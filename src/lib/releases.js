@@ -755,6 +755,15 @@ Find it at galaxymc.us/partner.`,
 - **Automatic:** new blocks are recognized the first time anyone builds with them.
 - **Redrawing:** the land around players is refreshed gradually, so older areas update as people explore.`,
   },
+  {
+    id: "2026-11-28-partner-multiple",
+    title: "Send more than one partner application",
+    body: `The Partner page now takes more than one application from the same person.
+- **Several servers:** send an application for each server or community you run.
+- **Both options:** the same name can apply as a Partner and as a Network Server.
+- **Your applications:** come back to the page any time to see every application you sent, its status, and a "New reply" marker when our staff has written back. Each one keeps its own private chat.
+Find it at galaxymc.us/partner.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

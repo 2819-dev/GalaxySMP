@@ -4955,4 +4955,10 @@ html[data-theme="light"] .mk-balance { color: rgb(160,110,8); }
 .pt-needs b { color: var(--text); }
 .pt-form .seg { max-width: 420px; }
 .pt-form textarea { min-height: 96px; }
+.pt-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+.pt-apps { list-style: none; margin: 0 0 16px; padding: 0; max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+.pt-app { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; transition: border-color .15s; }
+.pt-app:hover, .pt-app:focus-visible { border-color: var(--accent-text); }
+.pt-app b { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.pt-new { font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--accent-tint); color: var(--accent-text); text-transform: uppercase; letter-spacing: .03em; }
 @media (max-width: 720px) { .pt-card .btn { align-self: stretch; } }

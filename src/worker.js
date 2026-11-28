@@ -131,6 +131,7 @@ const routes = [
   ["GET", "/api/shops", (req, env) => shops.listShops(req, env)],
   ["POST", "/api/join-requests", (req, env) => joinreq.createJoinRequest(req, env)],
   ["POST", "/api/partner-requests", (req, env) => partners.createRequest(req, env)],
+  ["POST", "/api/partner-requests/summary", (req, env) => partners.summary(req, env)],
   ["GET", "/api/partner-requests/:token", partners.getRequest],
   ["POST", "/api/partner-requests/:token/messages", partners.postMessage],
   ["POST", "/api/partner/sync", (req, env) => partners.sync(req, env)],

@@ -20,6 +20,8 @@
 ## Partner kit (Network Servers)
 
 - `/partner` page + Control Panel > Join requests > Partners (`src/routes/partners.js`). Replies to applicants always show as "Staff".
+  A person can send several applications (one open per kind + name, 5 a day per address); the page keeps a list of their private tokens in the browser
+  and reads it through `POST /api/partner-requests/summary`.
 - A Network Server is a server someone fully owns. Its plugin is `endstone-partner/` (ranks, GalaxySMP owner/admins as operators,
   logo pack; no menu, no chat sync). It has NO plugin secret: each server has its own token (only the hash is stored), made and reset
   in the Control Panel. Never give partners the main plugin or its secret.

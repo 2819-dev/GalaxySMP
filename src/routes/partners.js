@@ -24,6 +24,8 @@ const MAX_MSG = 500;
 const KINDS = { partner: "Partner", network: "Network Server" };
 const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} _'&.!+-]{0,38}[\p{L}\p{N}!.]$/u;
 const ONLINE_SECONDS = 180;
+const MAX_PER_DAY = 5;          // applications from one network address per day (anti-spam; each can be a different server or kind)
+const MAX_LIST = 20;            // applications one browser can list at once
 
 function token(prefix = "", bytes = 24) {
   const b = new Uint8Array(bytes);
@@ -86,9 +88,11 @@ export async function createRequest(request, env) {
   const extra = extraRaw ? clip(await cleanText(sql, extraRaw), MAX_MSG) : "";
   const ip = await sha(`${clientIp(request)}:${env.PLUGIN_SECRET || ""}`);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM partner_requests WHERE ip_hash = ${ip} AND created_at > now() - interval '1 day'`;
-  if (n >= 3) throw new HttpError(429, "You've sent a few applications today. Please wait for an answer to the one you sent.");
-  const [open] = await sql`SELECT id FROM partner_requests WHERE lower(name) = lower(${name}) AND status = 'open'`;
-  if (open) throw new HttpError(409, "There's already an application for this name. Open it from the browser or link you used.");
+  if (n >= MAX_PER_DAY) throw new HttpError(429, "You've sent several applications today. Please try again tomorrow, or write to us in one you've already sent.");
+  // More than one application is fine (another server, or both a Partner and a Network Server for the same name).
+  // Only a second open application of the same kind and name is refused, so nobody sends the same one twice by accident.
+  const [open] = await sql`SELECT id FROM partner_requests WHERE lower(name) = lower(${name}) AND kind = ${kind} AND status = 'open'`;
+  if (open) throw new HttpError(409, `You already have an open ${KINDS[kind]} application for this name. Open it from "Your applications" on this page, or use the private link you saved.`);
   const t = token();
   const [r] = await sql`INSERT INTO partner_requests (token, kind, name, contact, about, link, ip_hash, owner_unread)
                         VALUES (${t}, ${kind}, ${name}, ${contact}, ${about}, ${link || null}, ${ip}, 1) RETURNING id`;
@@ -96,6 +100,23 @@ export async function createRequest(request, env) {
   await sql`INSERT INTO partner_request_messages (request_id, from_owner, body) VALUES (${r.id}, false, ${first})`;
   await tellOwner(env, sql, `${KINDS[kind]} application: ${name}`, about);
   return json({ ok: true, token: t });
+}
+
+// POST /api/partner-requests/summary { tokens: [...] }: "Your applications" on the page. Only the private tokens the browser
+// holds are looked up, and nothing is marked as read here (opening an application does that).
+export async function summary(request, env) {
+  await rateLimit(env, "POLL_LIMITER", `partnerlist:${clientIp(request)}`);
+  const b = await readJson(request);
+  const tokens = [...new Set((Array.isArray(b.tokens) ? b.tokens : []).map(String).filter((t) => /^[A-Za-z0-9_-]{24,48}$/.test(t)))].slice(0, MAX_LIST);
+  if (!tokens.length) return json({ ok: true, requests: [], missing: [] });
+  const sql = getDb(env);
+  const rows = await sql`SELECT token, kind, name, status, created_at, last_at, req_unread FROM partner_requests WHERE token = ANY(${tokens})`;
+  const found = new Set(rows.map((r) => r.token));
+  return json({
+    ok: true,
+    requests: rows.map((r) => ({ token: r.token, kind: r.kind, kindName: KINDS[r.kind], name: r.name, status: r.status, createdAt: r.created_at, lastAt: r.last_at, newReply: r.req_unread > 0 })),
+    missing: tokens.filter((t) => !found.has(t)),
+  });
 }
 
 // GET /api/partner-requests/:token
