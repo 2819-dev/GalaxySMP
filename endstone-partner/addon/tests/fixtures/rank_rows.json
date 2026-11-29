@@ -1,0 +1,11 @@
+[
+ {"gamertag":"OwnerPerson","rank_name":"Ownership","rank_prefix":"OWNER","rank_color":"f","rank_icon":"crown","rank_gradient":"galaxy","rank_position":1,"rank_priority":5,"plan":"pro"},
+ {"gamertag":"AdminPerson","rank_name":"Admin","rank_prefix":"ADMIN","rank_color":"f","rank_icon":"star","rank_gradient":"gold","rank_position":2,"rank_priority":10,"plan":"pro"},
+ {"gamertag":"FakeOwner123","rank_name":"Redstone Pro","rank_prefix":"REDSTONE PRO","rank_color":"4","rank_icon":"redstone","rank_gradient":null,"rank_position":4,"rank_priority":20,"plan":null},
+ {"gamertag":"TrustedOne","rank_name":"Trusted Member","rank_prefix":"TRUSTED MEMBER","rank_color":"b","rank_icon":"diamond","rank_gradient":null,"rank_position":5,"rank_priority":25,"plan":"pro"},
+ {"gamertag":"TrustedTwo","rank_name":"Trusted Member","rank_prefix":"TRUSTED MEMBER","rank_color":"b","rank_icon":"diamond","rank_gradient":null,"rank_position":5,"rank_priority":25,"plan":null},
+ {"gamertag":"TrustedThree","rank_name":"Trusted Member","rank_prefix":"TRUSTED MEMBER","rank_color":"b","rank_icon":"diamond","rank_gradient":null,"rank_position":5,"rank_priority":25,"plan":null},
+ {"gamertag":"Plus Person","rank_name":null,"rank_prefix":null,"rank_color":null,"rank_icon":null,"rank_gradient":null,"rank_position":null,"rank_priority":null,"plan":"plus"},
+ {"gamertag":"Pro Only","rank_name":null,"rank_prefix":null,"rank_color":null,"rank_icon":null,"rank_gradient":null,"rank_position":null,"rank_priority":null,"plan":"pro"},
+ {"gamertag":"Low Rank Pro","rank_name":"Helper","rank_prefix":"HELPER","rank_color":"e","rank_icon":null,"rank_gradient":null,"rank_position":9,"rank_priority":80,"plan":"pro"}
+]

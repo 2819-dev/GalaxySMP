@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Builds a Network Server's logo pack: a small logo in the top-right corner of every player's screen.
 
-    python3 build_logo_pack.py --name "Retro Realm" [--logo their_logo.png] [--out folder] [--height 10] [--pixel] [--preview mockup.png]
+    python3 build_logo_pack.py --name "Retro Realm" [--logo their_logo.png] [--out folder] [--height 10] [--pixel] [--phone-down 24]
+                               [--preview mockup.png] [--preview-touch mockup_touch.png]
 
   --name     the server's name (also names the pack; each server gets its own pack id, the same one every time you rebuild)
   --logo     a PNG with a transparent background (a retro games server gets a retro games logo). Without it: the GalaxySMP logo.
   --height   how tall it is on screen, in Minecraft's UI units (default 10: small, like a little corner badge; the hotbar is 22)
   --pixel    the logo is pixel art: scale it up with hard edges instead of smoothing
+  --phone-down  on phones and tablets (touch screens) put the logo this many UI units down from the top, so it sits under the
+             hunger bar (Minecraft's touch layout puts the hunger bar in the top-right corner, 2 units from the top, and the
+             air bubbles under it at 12). Other screens keep the very corner. Without it, every screen uses the corner.
   --preview  also writes a mockup picture of where it sits (a drawing, not a real screenshot)
+  --preview-touch  the same for the touch layout, with the hunger bar drawn in
 Make the logo yourself, or design one for the server's theme and pass it with --logo.
 """
 import argparse
@@ -54,17 +59,29 @@ def sized(image, height_units, pixel):
     return out, round(units_w), round(units_h)
 
 
-def hud_json(w, h):
+def hud_json(w, h, phone_down=None):
+    logo = {"type": "image", "texture": TEXTURE, "size": [w, h],
+            "anchor_from": "top_right", "anchor_to": "top_right", "offset": [-3, 3], "layer": 1, "alpha": 0.92}
+    root = {"modifications": [{"array_name": "controls", "operation": "insert_back",
+                               "value": [{"gsmp_network_logo@hud.gsmp_network_logo": {}}]}]}
+    if phone_down is None:
+        return {"namespace": "hud", "gsmp_network_logo": logo, "root_panel": root}
+    # touch screens get a lower copy; the screen type picks one (the same way Minecraft's own hotbar picks desktop or touch)
     return {
         "namespace": "hud",
-        "gsmp_network_logo": {
-            "type": "image", "texture": TEXTURE, "size": [w, h],
-            "anchor_from": "top_right", "anchor_to": "top_right", "offset": [-3, 3], "layer": 1, "alpha": 0.92,
+        "gsmp_network_logo": logo,
+        "gsmp_network_logo_phone": {**logo, "offset": [-3, phone_down]},
+        "gsmp_network_logo_chooser": {
+            "type": "panel", "size": ["100%", "100%"],
+            "$ignore_normal": False, "$ignore_phone": True,
+            "variables": [{"requires": "$pocket_screen", "$ignore_normal": True, "$ignore_phone": False}],
+            "controls": [
+                {"normal@hud.gsmp_network_logo": {"ignored": "$ignore_normal"}},
+                {"phone@hud.gsmp_network_logo_phone": {"ignored": "$ignore_phone"}},
+            ],
         },
-        "root_panel": {
-            "modifications": [{"array_name": "controls", "operation": "insert_back",
-                               "value": [{"gsmp_network_logo@hud.gsmp_network_logo": {}}]}],
-        },
+        "root_panel": {"modifications": [{"array_name": "controls", "operation": "insert_back",
+                                          "value": [{"gsmp_network_logo_chooser@hud.gsmp_network_logo_chooser": {}}]}]},
     }
 
 
@@ -113,7 +130,33 @@ def mockup(logo, h_units, path, name):
     img.convert("RGB").save(path)
 
 
-def build(name, logo_path, out_dir, version, height, pixel, preview):
+def mockup_touch(logo, h_units, phone_down, path, name):
+    """A rough drawing of a touch screen (phone or iPad, UI scale 3): hearts top-left, the hunger bar top-right (2 units from
+    the top), air bubbles under it (12) and the logo below them. Not a screenshot."""
+    W, H, s = 1280, 720, 3
+    img = Image.new("RGBA", (W, H))
+    px = img.load()
+    for y in range(H):
+        for x in range(W):
+            t = y / H
+            px[x, y] = (int(34 + 70 * (1 - t)), int(44 + 90 * (1 - t)), int(80 + 110 * (1 - t)), 255)
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, int(H * 0.72), W, H], fill=(70, 110, 60, 255))
+    for i in range(10):   # hearts, top-left (2, 2), 8 units apart
+        x = (2 + i * 8) * s
+        d.rectangle([x, 2 * s, x + 8 * s, 11 * s], fill=(200, 40, 50, 255), outline=(60, 10, 10, 255))
+    for i in range(10):   # hunger bar, top-right (-2, 2)
+        x = W - (2 + (10 - i) * 8) * s
+        d.rectangle([x, 2 * s, x + 8 * s, 11 * s], fill=(190, 120, 50, 255), outline=(70, 40, 10, 255))
+    d.text((W - 90 * s, 12 * s + 2), "hunger bar", fill=(255, 255, 255, 255))
+    scaled = logo.resize((round(logo.width * s * h_units / logo.height), h_units * s), Image.LANCZOS)
+    img.alpha_composite(scaled, (W - scaled.width - 3 * s, phone_down * s))
+    d.text((12, H - 22), f"Mockup of the touch layout, not a real screenshot: {name}. The logo starts {phone_down} units down, under the hunger bar and the air bubbles.", fill=(255, 255, 255, 255))
+    img.convert("RGB").save(path)
+
+
+def pack_files(name, logo_path, version, height, pixel, phone_down=None):
+    """-> ({file name: bytes}, (width units, height units), the trimmed logo picture)."""
     if not 2 <= len(name.strip()) <= 40:
         sys.exit("The server name has to be 2 to 40 characters.")
     src = Image.open(logo_path)
@@ -125,8 +168,13 @@ def build(name, logo_path, out_dir, version, height, pixel, preview):
         "manifest.json": json.dumps(manifest(name.strip(), version), indent=2).encode(),
         "pack_icon.png": png_bytes(pack_icon(logo)),
         TEXTURE + ".png": png_bytes(texture),
-        "ui/hud_screen.json": json.dumps(hud_json(w_units, h_units), indent=2).encode(),
+        "ui/hud_screen.json": json.dumps(hud_json(w_units, h_units, phone_down), indent=2).encode(),
     }
+    return files, (w_units, h_units), logo
+
+
+def build(name, logo_path, out_dir, version, height, pixel, preview, phone_down=None, preview_touch=None):
+    files, (w_units, h_units), logo = pack_files(name, logo_path, version, height, pixel, phone_down)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     pack = out / f"{slug(name)}_Network_Logo.mcpack"
@@ -135,6 +183,8 @@ def build(name, logo_path, out_dir, version, height, pixel, preview):
             z.writestr(filename, data)
     if preview:
         mockup(logo, h_units, preview, name)
+    if preview_touch and phone_down is not None:
+        mockup_touch(logo, h_units, phone_down, preview_touch, name)
     return pack, (w_units, h_units)
 
 
@@ -146,11 +196,15 @@ if __name__ == "__main__":
     ap.add_argument("--version", default="1.0.0", help="x.y.z; raise it when you change the logo so players download it again")
     ap.add_argument("--height", type=int, default=10)
     ap.add_argument("--pixel", action="store_true")
+    ap.add_argument("--phone-down", type=int, default=None, help="on touch screens, this many UI units down from the top (e.g. 24, under the hunger bar)")
     ap.add_argument("--preview")
+    ap.add_argument("--preview-touch")
     a = ap.parse_args()
     if not re.fullmatch(r"\d+\.\d+\.\d+", a.version):
         sys.exit("--version looks like 1.0.0")
     if not 6 <= a.height <= 16:
         sys.exit("--height is between 6 and 16")
-    pack, size = build(a.name, a.logo, a.out, [int(x) for x in a.version.split(".")], a.height, a.pixel, a.preview)
+    if a.phone_down is not None and not 14 <= a.phone_down <= 60:
+        sys.exit("--phone-down is between 14 and 60")
+    pack, size = build(a.name, a.logo, a.out, [int(x) for x in a.version.split(".")], a.height, a.pixel, a.preview, a.phone_down, a.preview_touch)
     print(f"{pack}  (logo {size[0]} x {size[1]} UI units, top-right corner)")

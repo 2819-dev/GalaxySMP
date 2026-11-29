@@ -1,0 +1,55 @@
+{{SERVER}} ADD-ON GUIDE
+=======================
+
+This is a file you import into the {{SERVER}} world. It adds:
+  - the {{SERVER}} logo in the top-right corner of the screen. On phones and iPads it sits a little lower,
+    under the hunger bar, so it doesn't cover it.
+  - GalaxySMP rank tags above players' heads, the same colours as on GalaxySMP.
+  - a rainbow [{{OWNER_LABEL}}] tag for {{OWNER}}, the owner of {{SERVER}}.
+    (It shows instead of any GalaxySMP rank they have.)
+  - optional: the same tags in chat (see "CHAT TAGS" below).
+
+The rank tags are a snapshot of GalaxySMP from {{DATE}}. This file can't look ranks up live (only a server
+with the GalaxySMP plugin can). When someone gets a new rank, ask GalaxySMP for a fresh file.
+
+STEP 1: IMPORT (about 1 minute)
+  1. Open {{FILE}} on the device you play on (from Files, Downloads, AirDrop, a chat app...).
+     Choose "Open in Minecraft" or "Minecraft".
+  2. Minecraft says "Import started..." and then "Successfully imported". It adds two packs:
+       "{{SERVER}} Network Logo"   (a resource pack)
+       "{{SERVER}} Ranks"          (a behavior pack)
+
+STEP 2: TURN THEM ON IN THE WORLD
+  1. Go to Play, then tap the pencil next to the world (Edit).
+  2. Open "Resource Packs", then "My Packs". Tap Activate next to "{{SERVER}} Network Logo".
+  3. Open "Behavior Packs", then "My Packs". Tap Activate next to "{{SERVER}} Ranks".
+  4. Go back and start the world. Join it.
+
+CHECK THAT IT WORKS
+  - The logo shows in the top-right corner. On a phone or iPad it is under the hunger bar.
+  - Players with a rank have it above their head, and {{OWNER}} shows the rainbow [{{OWNER_LABEL}}].
+    (You can't see your own tag. Ask a second player, or look at a friend.)
+
+CHAT TAGS (optional) - {{CHAT_FILE}}
+  Minecraft still calls the part of its scripting that changes chat a "beta", so this one needs one switch:
+  1. Import {{CHAT_FILE}} the same way (open it with Minecraft).
+  2. Edit the world, open "Experiments" and turn on "Beta APIs". (This turns off achievements in that world.)
+  3. Open "Behavior Packs", then "My Packs", and activate "{{SERVER}} Chat Tags (needs Beta APIs)".
+  After that, chat shows  [TAG] Name: message  for ranked players. Everyone else chats as usual.
+  If Minecraft says this pack needs a different version, tell GalaxySMP which Minecraft version you have
+  (Settings, then About) and we will send a matching one in a minute. The tags above heads don't need any of this.
+
+ON A REALM
+  Import the file first, then open your Realm's settings and add the same packs to the Realm. Name tags use no
+  experiments and should work. Chat tags need "Beta APIs", which a Realm may not allow.
+
+ON A SERVER
+  Copy the folders {{BASE}}_RP and {{BASE}}_BP (open the .mcaddon as a zip file) into your server's resource_packs and
+  behavior_packs folders and add them to the world's world_resource_packs.json and world_behavior_packs.json. Set
+  texturepack-required=true in server.properties so every player gets the logo.
+
+IF SOMETHING IS OFF
+  - No logo: check that "{{SERVER}} Network Logo" is active under Resource Packs, then leave the world and join again.
+  - No tags above heads: check that "{{SERVER}} Ranks" is active under Behavior Packs. Tags show on other players, not on you.
+  - The logo is in the wrong place on one device: tell GalaxySMP the device and screen and we will move it.
+  - To change the owner, the logo or the ranks: ask GalaxySMP for a new file and import it again over the old one.

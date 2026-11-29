@@ -27,6 +27,13 @@
 - A Network Server is a server someone fully owns. Its plugin is `endstone-partner/` (ranks, GalaxySMP owner/admins as operators,
   logo pack; no menu, no chat sync). It has NO plugin secret: each server has its own token (only the hash is stored), made and reset
   in the Control Panel. Never give partners the main plugin or its secret.
+- Add-on route (a world, Realm or server that can't run plugins): `endstone-partner/addon/` builds a `.mcaddon` (logo, rank tags above
+  heads, a local rainbow owner role) plus an optional chat-tag pack. Get the rank rows (SQL at the top of `export_ranks.mjs`), then
+  `node export_ranks.mjs --rows rows.json --plan-priority '{"pro":30,"plus":35}' --out ranks.json` and
+  `python3 build_addon.py --name "Retro Games" --owner <gamertag> --logo logo.png --ranks ranks.json`; tests: `node endstone-partner/addon/tests/test_addon.mjs`.
+  An add-on can't look ranks up live: it carries a snapshot, so rebuild when ranks change (never commit the rows or the snapshot). The
+  chat pack needs the world's Beta APIs and follows the game's beta script version (`--beta-version`). First one: Retro Games
+  (owner Frostyplayz5034). Touch screens put the hunger bar top-right, so `--phone-down 24` puts the logo under it there.
 - Make a kit: `endstone-partner/make_kit.sh --name "Server Name" [--logo logo.png] [--pixel]`; tests: `cd endstone-partner &&
   PYTHONPATH=src:logo-pack python3 tests/test_partner.py`. The setup file (token) is sent to the partner separately, never put in a kit.
 
