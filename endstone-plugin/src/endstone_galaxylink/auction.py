@@ -69,6 +69,10 @@ class AuctionHouse:
 
     def list_stack(self, player, stack, cents, clear):
         """Lists a stack (from the hand, or a slot picked on the website). Returns (ok, message)."""
+        legend = getattr(self.plugin, "legend", None)
+        if legend is not None and legend.is_legend(stack):
+            player.send_message("§cLegendary gear can't be sold.")
+            return False, "Legendary gear can't be sold."
         self.expire()
         count = self.db.execute("SELECT count(*) FROM ah WHERE seller = ? AND status = 'active'", (str(player.xuid),)).fetchone()[0]
         plans = getattr(self.plugin, "plans", None)

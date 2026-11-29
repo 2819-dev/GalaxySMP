@@ -54,6 +54,9 @@ class Trades:
         plots = getattr(self.plugin, "plots", None)
         if plots is not None and plots.tool_kind(stack):
             return False  # plot tools can't be traded
+        legend = getattr(self.plugin, "legend", None)
+        if legend is not None and legend.is_legend(stack):
+            return False  # legendary gear can't be traded
         return True
 
     # ---------- asked by the website ----------

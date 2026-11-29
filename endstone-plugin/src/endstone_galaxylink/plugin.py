@@ -54,7 +54,7 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 
-VERSION = "2.97.0"
+VERSION = "2.98.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -123,6 +123,7 @@ class GalaxyLink(Plugin):
         "cosmetics": _cmd("Pick a particle trail and join effects.", "/cosmetics", "galaxylink.command.cosmetics", ["trails"]),
         "jobs": _cmd("Pick a job and earn money while you play.", "/jobs", "galaxylink.command.jobs", ["job"]),
         "crates": _cmd("Crates: place them, edit prizes, give keys (staff).", "/crates", "galaxylink.command.crates"),
+        "legend": _cmd("Legendary gear: make it, give it to a player, take it back (owner only).", "/legend [sword|bow|mace|spear|armor|all|revoke] [player: message]", "galaxylink.command.legend"),
         "givekey": _cmd("Give crate keys (staff).", "/givekey <player: message>", "galaxylink.command.givekey"),
         "elevator": _cmd("Get the Elevator Tool back, or open it (Galaxy+, Pro+ and staff).", "/elevator", "galaxylink.command.elevator", ["elevators"]),
         "votecomputer": _cmd("Set up Voting Computers and open or close Player of the Month voting (staff).", "/votecomputer", "galaxylink.command.votecomputer", ["potm"]),
@@ -215,6 +216,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.jobs": _perm("Allows /jobs.", True),
         "galaxylink.command.cosmetics": _perm("Allows /cosmetics.", True),
         "galaxylink.command.crates": _perm("Allows /crates (operators, or give it with a rank).", "op"),
+        "galaxylink.command.legend": _perm("Allows /legend (the command only works for the owner).", "op"),
         "galaxylink.command.givekey": _perm("Allows /givekey (operators, or give it with a rank).", "op"),
         "galaxylink.command.leaderboard": _perm("Allows /leaderboard (operators, or give it with a rank).", "op"),
         "galaxylink.command.daily": _perm("Allows /daily.", True),
@@ -292,6 +294,8 @@ class GalaxyLink(Plugin):
         self.jobs = Jobs(self)
         self.shopchests = ShopChests(self)
         self.servercontrol = ServerControl(self)  # maintenance mode, scheduled restart, welcome kit (website)
+        from endstone_galaxylink.legend import Legend
+        self.legend = Legend(self)  # owner-only legendary gear (George the Sword, Bow of Beluga...)
         from endstone_galaxylink.backup import Backups
         self.backups = Backups(self)  # nightly world backups (server + website)
         self.crates = Crates(self)
@@ -372,6 +376,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("elevators.check_tools", self.elevators.check_tools), delay=1200, period=1200)
         self.server.scheduler.run_task(self, self._safe("jobs.tick", self.jobs.tick), delay=100, period=100)
         self.server.scheduler.run_task(self, self._safe("servercontrol.tick", self.servercontrol.tick), delay=20, period=20)
+        self.server.scheduler.run_task(self, self._safe("legend.tick", self.legend.tick), delay=10, period=10)  # Beluga arrows, George's Armor
         self.server.scheduler.run_task(self, self._safe("cosmetics.tick", self.cosmetics.tick), delay=TRAIL_TICKS, period=TRAIL_TICKS)
         self.server.scheduler.run_task(self, self._watched("updating floating texts", self.floating.update), delay=1400, period=1200)
         self.server.scheduler.run_task(self, self._watched("updating floating leaderboards", self.leaderboards.update), delay=1300, period=1200)
@@ -543,6 +548,10 @@ class GalaxyLink(Plugin):
         self.elevators.check_tool(player)
         self.cosmetics.on_join(player)
         try:
+            self.legend.on_join(player)
+        except Exception as e:
+            self.logger.warning(f"Legend on join failed: {e}")
+        try:
             self.gamechat.on_join(player, self.cosmetics.join_text(player))   # "Steve joined the game" in #Chat on the website
         except Exception as e:
             self.logger.warning(f"Chat join line failed: {e}")
@@ -566,7 +575,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "gamechat.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "gamechat.on_quit", "legend.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -605,6 +614,7 @@ class GalaxyLink(Plugin):
 
     @event_handler
     def on_player_death(self, event: PlayerDeathEvent):
+        self.legend.on_death(event)  # "struck down by ... George the Sword"
         self.teleports.on_death(event.player)
         self.progress.on_death(event.player)
 
@@ -657,6 +667,8 @@ class GalaxyLink(Plugin):
 
     @event_handler
     def on_actor_damage(self, event: ActorDamageEvent):
+        if self.legend.on_damage(event):  # George's Armor: nothing can hurt the wearer (before Bedwars, PvP, everything)
+            return
         self.sift.piles.on_damage(event)  # hitting a Blub pile knocks it over (never cancels the hit)
         if self.welcome.on_damage(event):  # nobody gets hurt on the welcome screen
             return
@@ -1047,6 +1059,7 @@ class GalaxyLink(Plugin):
             "ranktags": lambda: self.ranktags.command(sender, args),
             "crates": lambda: self.crates.admin_menu(sender),
             "givekey": lambda: self.crates.givekey_command(sender, args),
+            "legend": lambda: self.legend.command(sender, args),
             "mod": lambda: self.moderation.panel(sender),
             "modban": lambda: self.moderation.ban_command(sender, args),
             "inspect": lambda: self.blocklog.toggle(sender),
