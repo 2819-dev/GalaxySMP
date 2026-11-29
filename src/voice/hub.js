@@ -506,6 +506,9 @@ export class VoiceHub extends DurableObject {
     if (msg.type === "ah_sale") {  // for the Auction House price history
       return import("../routes/community.js").then((m) => m.recordAhSale(this.env, msg)).catch((e) => console.error("ah sale failed", e));
     }
+    if (msg.type === "gamepresence") {  // someone joined or left the game: a small line in #Chat
+      return import("../routes/gamechat.js").then((m) => m.presence(this.env, msg)).catch((e) => console.error("game presence failed", e));
+    }
     if (msg.type === "gamechat") {  // someone chatted in Minecraft: show it in #Chat
       return import("../routes/gamechat.js").then((m) => m.fromGame(this.env, msg)).catch((e) => console.error("game chat failed", e));
     }

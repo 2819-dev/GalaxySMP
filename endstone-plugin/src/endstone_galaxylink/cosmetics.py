@@ -164,6 +164,15 @@ class Cosmetics:
             items.update(JOIN)
         return items
 
+    def join_text(self, player):
+        """The player's own join message (the Store cosmetic), if they have it and wrote one. Also shown in #Chat on the website."""
+        try:
+            if "join_message" in self.has(player):
+                return " ".join(str(self.settings(player).get("message") or "").split())[:60]
+        except Exception:
+            pass
+        return ""
+
     def settings(self, player):
         return self.choice.setdefault(str(player.xuid), {"trail": None, "firework": True, "sound": True, "message": ""})
 

@@ -764,6 +764,14 @@ Find it at galaxymc.us/partner.`,
 - **Your applications:** come back to the page any time to see every application you sent, its status, and a "New reply" marker when our staff has written back. Each one keeps its own private chat.
 Find it at galaxymc.us/partner.`,
   },
+  {
+    id: "2026-11-28-chat-joins-leaves",
+    title: "Joins and leaves now show in the website chat",
+    body: `When someone joins or leaves the game, #Chat on the website now shows a small line, like "Steve joined the game".
+- **Your own join message:** if you've set one from the Store, it shows there too, for example "has entered the galaxy!".
+- **Quiet by design:** these lines never count as unread messages, never send notifications and clear out after two days.
+- **No flicker:** if someone reconnects within a few seconds, nothing is shown.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

@@ -26,7 +26,7 @@ export async function hubBroadcast(env, event) {
 // ---------- unread counts ----------
 // Each member's place in each channel. A channel you've never opened starts as read (no 500-message badges).
 const mentionRe = (name) => `@${String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\W|$)`;
-async function unreadCounts(sql, user, ids) {
+export async function unreadCounts(sql, user, ids) {
   if (!ids.length) return {};
   await sql`INSERT INTO channel_reads (user_id, channel_id, last_id)
             SELECT ${user.id}, c.id, coalesce((SELECT max(m.id) FROM messages m WHERE m.channel_id = c.id), 0) FROM channels c WHERE c.id = ANY(${ids})
@@ -34,9 +34,9 @@ async function unreadCounts(sql, user, ids) {
   const rows = await sql`
     SELECT r.channel_id,
            (SELECT count(*) FROM (SELECT 1 FROM messages m WHERE m.channel_id = r.channel_id AND m.id > r.last_id AND m.deleted_at IS NULL
-                                     AND m.user_id IS DISTINCT FROM ${user.id} LIMIT 100) x)::int AS n,
+                                     AND m.kind IS DISTINCT FROM 'presence' AND m.user_id IS DISTINCT FROM ${user.id} LIMIT 100) x)::int AS n,
            (SELECT count(*) FROM (SELECT 1 FROM messages m LEFT JOIN messages p ON p.id = m.reply_to
-                                   WHERE m.channel_id = r.channel_id AND m.id > r.last_id AND m.deleted_at IS NULL AND m.user_id IS DISTINCT FROM ${user.id}
+                                   WHERE m.channel_id = r.channel_id AND m.id > r.last_id AND m.deleted_at IS NULL AND m.kind IS DISTINCT FROM 'presence' AND m.user_id IS DISTINCT FROM ${user.id}
                                      AND (m.content ~* ${mentionRe(user.username)} OR p.user_id = ${user.id}) LIMIT 100) y)::int AS mentions
       FROM channel_reads r WHERE r.user_id = ${user.id} AND r.channel_id = ANY(${ids})`;
   return Object.fromEntries(rows.filter((r) => r.n > 0).map((r) => [r.channel_id, { n: r.n, mentions: r.mentions }]));

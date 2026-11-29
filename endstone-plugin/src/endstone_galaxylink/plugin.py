@@ -54,7 +54,7 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 
-VERSION = "2.96.0"
+VERSION = "2.97.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -542,6 +542,10 @@ class GalaxyLink(Plugin):
         self.shopchests.on_join(player)
         self.elevators.check_tool(player)
         self.cosmetics.on_join(player)
+        try:
+            self.gamechat.on_join(player, self.cosmetics.join_text(player))   # "Steve joined the game" in #Chat on the website
+        except Exception as e:
+            self.logger.warning(f"Chat join line failed: {e}")
         self.bedwars.on_join(player)  # items from a Bedwars game they disconnected from come back
         self.pvp.on_join(player)      # ...and from PvP
         self.trades.on_join(player)   # trade items bought or returned while they were offline
@@ -562,7 +566,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "gamechat.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)

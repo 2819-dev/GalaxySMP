@@ -91,7 +91,7 @@ export async function away(request, env) {
   const staff = can(user, "staff_chat");
   const [channels, top, members, events, mine] = await Promise.all([
     sql`SELECT c.id, c.slug, c.name, count(*)::int AS n FROM messages m JOIN channels c ON c.id = m.channel_id
-         WHERE m.created_at > ${from}::timestamptz AND m.deleted_at IS NULL AND NOT c.hidden AND (NOT c.staff_only OR ${staff})
+         WHERE m.created_at > ${from}::timestamptz AND m.deleted_at IS NULL AND m.kind IS DISTINCT FROM 'presence' AND NOT c.hidden AND (NOT c.staff_only OR ${staff})
          GROUP BY c.id ORDER BY n DESC LIMIT 3`,
     sql`SELECT m.id, m.channel_id, left(m.content, 140) AS content, coalesce(u.username, m.game_name) AS author, c.name AS channel, count(r.*)::int AS reactions
           FROM messages m JOIN channels c ON c.id = m.channel_id JOIN reactions r ON r.message_id = m.id LEFT JOIN users u ON u.id = m.user_id

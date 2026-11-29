@@ -429,6 +429,15 @@ body.app-mode #main > .container { max-width: none; padding: 0; }
 
 .msg { position: relative; display: flex; gap: 14px; padding: 6px 20px 4px; margin-top: 10px; }
 .msg.grouped { margin-top: 0; padding-top: 2px; }
+/* "Steve joined the game": a quiet one-line row, in the avatar column's width so names stay lined up */
+.msg.presence { align-items: baseline; gap: 8px; margin-top: 2px; padding: 1px 20px 1px 18px; font-size: .82rem; color: var(--text-3); border-left-color: transparent; }
+.msg.presence:hover { background: none; }
+.msg.presence .presence-mark { flex: none; width: 36px; margin-right: 6px; text-align: center; font-weight: 700; }
+.msg.presence.join .presence-mark { color: var(--ok); }
+.msg.presence.leave .presence-mark { color: var(--bad); }
+.msg.presence .presence-name { font-weight: 600; }
+.msg.presence .presence-text { color: var(--text-3); min-width: 0; overflow-wrap: anywhere; }
+.msg.presence time { margin-left: auto; flex: none; font-size: .72rem; color: var(--text-3); opacity: .8; }
 .msg.grouped .avatar { visibility: hidden; height: 0; }
 .msg:hover, .msg.active { background: rgba(255, 255, 255, .025); }
 .msg.flash { animation: flash 1.6s ease; }

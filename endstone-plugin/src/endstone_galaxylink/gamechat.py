@@ -19,9 +19,54 @@ class _Member:
         self.unique_id = None
 
 
+LEAVE_GRACE_TICKS = 300   # 15 seconds: someone who reconnects straight away doesn't show up as left and joined again
+
+
 class GameChat:
     def __init__(self, plugin):
         self.plugin = plugin
+        self.shown = {}      # xuid -> name: who #Chat has been told is in the game
+        self.leaving = {}    # xuid -> marker: who just left (their "left the game" line waits a moment in case they come right back)
+
+    # ---------- joining and leaving: small lines in #Chat ("Steve joined the game") ----------
+    def presence(self, event, xuid, name, text=""):
+        voice = getattr(self.plugin, "_voice", None)
+        if voice is None:
+            return
+        msg = {"type": "gamepresence", "event": event, "xuid": str(xuid), "name": name}
+        if text:
+            msg["text"] = text[:60]
+        voice.send_json(msg)
+
+    def on_join(self, player, own_message=""):
+        """own_message: the player's own join message (the Store cosmetic), shown instead of "joined the game"."""
+        xuid = str(player.xuid)
+        if not xuid:
+            return
+        self.leaving.pop(xuid, None)       # back before their "left" line went out: nothing to show for either
+        if xuid in self.shown:
+            self.shown[xuid] = player.name
+            return
+        self.shown[xuid] = player.name
+        self.presence("join", xuid, player.name, own_message)
+
+    def on_quit(self, player):
+        xuid = str(player.xuid)
+        if xuid not in self.shown:         # never announced (kicked on the way in): nothing to take back
+            return
+        marker = object()
+        self.leaving[xuid] = marker
+        name = player.name
+
+        def later():
+            if self.leaving.get(xuid) is marker:   # still gone
+                self.leaving.pop(xuid, None)
+                self.shown.pop(xuid, None)
+                self.presence("leave", xuid, name)
+        try:
+            self.plugin.server.scheduler.run_task(self.plugin, later, delay=LEAVE_GRACE_TICKS)
+        except Exception:
+            later()
 
     def to_website(self, player, text):
         voice = getattr(self.plugin, "_voice", None)

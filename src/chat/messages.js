@@ -102,7 +102,7 @@ export async function searchMessages(sql, { q, channelId, from, staff = false, l
   const rows = await sql.query(
     `${SELECT}
       JOIN channels ch ON ch.id = m.channel_id
-     WHERE m.deleted_at IS NULL AND ch.kind = 'text' AND NOT ch.hidden AND (NOT ch.staff_only OR $4::boolean)
+     WHERE m.deleted_at IS NULL AND m.kind IS DISTINCT FROM 'presence' AND ch.kind = 'text' AND NOT ch.hidden AND (NOT ch.staff_only OR $4::boolean)
        AND ($1::int IS NULL OR m.channel_id = $1)
        AND ($2::text IS NULL OR u.username_lower = lower($2))
        AND (SELECT bool_and(m.content ILIKE w) FROM unnest($3::text[]) w)

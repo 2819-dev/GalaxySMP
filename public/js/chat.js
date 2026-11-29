@@ -830,11 +830,30 @@ function linkify(box, text) {
   return box;
 }
 
+// "Steve joined the game" / "left the game": one quiet line (no avatar, reactions or reply), written by the plugin when
+// someone joins or leaves Minecraft. A player's own join message (a Store cosmetic) replaces "joined the game".
+function renderPresence(m) {
+  const leave = m.meta?.event === "leave";
+  const row = el("div", `msg presence ${leave ? "leave" : "join"}`);
+  row.dataset.id = m.id;
+  const mark = el("span", "presence-mark", leave ? "−" : "+");
+  mark.setAttribute("aria-hidden", "true");
+  const who = el("span", "presence-name");
+  who.append(paint(m.author.username, rankFor(m.author.id, m.author.rank)));
+  const t = el("time", "", timeFmt.format(new Date(m.createdAt)));
+  t.dateTime = m.createdAt;
+  t.title = new Date(m.createdAt).toLocaleString();
+  row.append(mark, who, el("span", "presence-text", m.content), t);
+  return row;
+}
+
 function isGrouped(m, prev) {
+  if (m.kind === "presence" || prev?.kind === "presence") return false;
   return prev && prev.author.id === m.author.id && prev.author.username === m.author.username && !m.bot && !prev.bot && !m.replyTo && new Date(m.createdAt) - new Date(prev.createdAt) < 5 * 60_000;
 }
 
 function renderMessage(m, prev, opts = {}) {
+  if (m.kind === "presence") return renderPresence(m);
   const grouped = !opts.thread && isGrouped(m, prev);
   const row = el("div", "msg" + (grouped ? " grouped" : ""));
   row.dataset.id = m.id;
@@ -1111,7 +1130,24 @@ function nearBottom() {
   return box.scrollHeight - box.scrollTop - box.clientHeight < 120;
 }
 
+// A join or leave line arriving live: it just appears if you're looking at that channel. It never adds to the unread
+// badge, never moves you to "jump to latest", and never counts as being seen.
+function addPresence(m) {
+  if (m.channelId !== state.channelId) return;
+  const stick = nearBottom();
+  const last = sortedMessages().at(-1);
+  state.messages.set(m.id, m);
+  if (!last || m.id > last.id) {
+    const box = $("messages");
+    const d = new Date(m.createdAt);
+    if (!last || new Date(last.createdAt).toDateString() !== d.toDateString()) box.append(el("div", "day-divider", dayLabel(d)));
+    box.append(renderMessage(m, last));
+  } else renderMessages();
+  if (stick) $("messages").scrollTop = $("messages").scrollHeight;
+}
+
 function addMessage(m) {
+  if (m.kind === "presence") return addPresence(m);
   if (!state.members.has(m.author.id)) {
     state.members.set(m.author.id, { id: m.author.id, username: m.author.username, role: m.author.role });
     renderMembers();

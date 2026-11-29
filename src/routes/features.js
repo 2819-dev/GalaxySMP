@@ -599,6 +599,8 @@ export async function tick(env) {
   // the welcome screen's live info (latest news, next event) stays fresh in game
   await import("./help.js").then(async (m) => (await import("./economy.js")).toPlugin(env, await m.welcomeMessage(sql))).catch((e) => console.error("welcome news failed", e));
   await sql`DELETE FROM filter_blocks WHERE created_at < now() - interval '7 days'`.catch(() => {});  // the blocked-messages log keeps 7 days
+  // "Steve joined the game" lines in #Chat stay two days (checked once an hour)
+  if (new Date().getUTCMinutes() < 5) await sql`DELETE FROM messages WHERE kind = 'presence' AND created_at < now() - interval '2 days'`.catch(() => {});
   // server diagnostics: the console and health readings keep 3 days; errors and start/stop events 30 days
   await sql`DELETE FROM server_console WHERE at < now() - interval '3 days'`.catch(() => {});
   await sql`DELETE FROM server_health WHERE at < now() - interval '3 days'`.catch(() => {});

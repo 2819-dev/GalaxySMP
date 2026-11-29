@@ -108,7 +108,7 @@ async function serverFacts(sql, p, deltas) {
     sql`SELECT count(*)::int AS n FROM players WHERE first_seen >= ${p.start}::date AND first_seen < ${p.end}::date`,
     sql`SELECT (started_at AT TIME ZONE ${TZ})::date::text AS day, max(peak)::int AS peak FROM server_uptime
          WHERE started_at >= ${p.start}::date AND started_at < ${p.end}::date GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1`,
-    sql`SELECT count(*)::int AS n FROM messages WHERE deleted_at IS NULL AND created_at >= ${p.start}::date AND created_at < ${p.end}::date`,
+    sql`SELECT count(*)::int AS n FROM messages WHERE deleted_at IS NULL AND kind IS DISTINCT FROM 'presence' AND created_at >= ${p.start}::date AND created_at < ${p.end}::date`,
     sql`SELECT count(*)::int AS n, coalesce(sum(reward_cents), 0)::bigint AS paid FROM jobs WHERE status = 'done' AND finished_at >= ${p.start}::date AND finished_at < ${p.end}::date`.catch(() => [{ n: 0, paid: 0 }]),
     Promise.resolve([...deltas].sort((a, b) => b.playtime_s - a.playtime_s).filter((d) => d.playtime_s > 0).slice(0, 5)),
   ]);

@@ -5,6 +5,8 @@
 - Small database changes can go in `src/lib/autoschema.js` (they run automatically, must be safe to run twice).
   Also keep a copy in `migrations/`.
 - Never use the word "Webshop" on the site; it's the "Store".
+- Join/leave lines in #Chat are messages with `kind = 'presence'` and no `user_id`. Anything that counts, searches or notifies about
+  messages must leave them out (unread counts, search, "while you were away" and Wrapped already do).
 - Never clutter the navigation, sidebar, drawer, footer or Community channel list with new pages. Put new features
   inside existing pages (a tab, a section, a dialog or a button on a related page) unless the owner asks for a page.
 - NEVER post anything in #Suggestions, and never change anything there (no new posts, no status changes, no

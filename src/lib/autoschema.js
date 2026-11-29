@@ -426,6 +426,10 @@ export const PENDING = [
     "CREATE TABLE IF NOT EXISTS partner_servers ( id bigserial PRIMARY KEY, request_id bigint REFERENCES partner_requests(id) ON DELETE SET NULL, name text NOT NULL, token_hash text NOT NULL UNIQUE, token_hint text NOT NULL, active boolean NOT NULL DEFAULT true, ops_enabled boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(), last_seen_at timestamptz, players_online integer NOT NULL DEFAULT 0, plugin_version text )",
     "INSERT INTO schema_migrations (version) VALUES ('0096_partners') ON CONFLICT DO NOTHING",
   ]],
+  ["0097_chat_presence", [
+    "CREATE INDEX IF NOT EXISTS messages_presence_idx ON messages (created_at) WHERE kind = 'presence'",
+    "INSERT INTO schema_migrations (version) VALUES ('0097_chat_presence') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;
