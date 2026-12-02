@@ -12,6 +12,7 @@ import { linkCards } from "/js/link-cards.js";
 import { setupMentions } from "/js/mentions.js";
 import { faceSvg } from "/js/face.js";
 import { openDialog, h } from "/js/dialog.js";
+import { surprise } from "/js/chat-fx.js";
 
 // A member's current rank (live updates win over what an older message recorded).
 const rankFor = (id, fallback) => (state.members.has(id) ? state.members.get(id).rank : fallback) || null;
@@ -1179,6 +1180,7 @@ function addMessage(m) {
   if (stick) $("messages").scrollTop = $("messages").scrollHeight;
   else $("jump-latest").hidden = false;
   markSeen();
+  if (!(state.app && state.screen === "list") && currentChannel()?.slug === "chat") surprise(m);
 }
 
 export function removeMessage(id) {

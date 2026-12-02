@@ -5116,3 +5116,7 @@ html[data-theme="light"] .mk-balance { color: rgb(160,110,8); }
 .pt-app b { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
 .pt-new { font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--accent-tint); color: var(--accent-text); text-transform: uppercase; letter-spacing: .03em; }
 @media (max-width: 720px) { .pt-card .btn { align-self: stretch; } }
+
+.msg.fx-pop { animation: fx-pop .9s cubic-bezier(.2,1.4,.3,1); }
+@keyframes fx-pop { 0% { transform: scale(1); filter: none; } 10% { transform: scale(1.1); filter: brightness(2.4) saturate(1.6); } 100% { transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .msg.fx-pop { animation: none; } }
