@@ -796,6 +796,16 @@ Find it at galaxymc.us/partner.`,
 - **Server leaders:** a new slide with who mined, built, fought, earned and won the most.
 - **Updated recaps:** if you've already watched yours, it's refreshed with the new details the next time you open it.`,
   },
+  {
+    id: "2026-12-02-wrapped-party",
+    title: "Galaxy Wrapped now has a soundtrack and a whole new look",
+    body: `Wrapped is louder, brighter and more fun to watch.
+- **New music:** an upbeat dance track with a build-up, big drops and a breakdown, all made in your browser. The screen pulses with the beat and flashes when the music drops.
+- **Living backgrounds:** every slide has its own moving scene, like a hyperspace jump, northern lights, a spinning sunburst, a glowing grid road and rolling waves.
+- **Brighter colors:** new neon color palettes that glide from one slide to the next, with colorful icons, charts and neon-glow numbers.
+- **Text with attitude:** headings now drop, spin, flip or zoom in letter by letter, with a wave of color running through them. Lines wipe open and every title gets a glowing accent bar.
+- **Still gentle on request:** with reduce motion turned on you get the same colors and the same recap, without the moving parts.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

@@ -3,6 +3,7 @@
 // a few slides about the whole server, and a share card at the end. All text goes in with textContent.
 import { iconEl, toast } from "/js/site.js";
 import { h, getJson, postJson } from "/js/dialog.js";
+import { Music } from "/js/wrapped-music.js";
 
 const root = document.getElementById("wr-root");
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("en-US");
@@ -29,124 +30,15 @@ const hexRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16
 const lighten = (hex, k) => `rgb(${hexRgb(hex).map((v) => Math.round(v + (255 - v) * k)).join(",")})`;
 
 // ===================================================================
-// Music: a calm loop made with the Web Audio API (nothing is downloaded).
-// Chords Am - F - C - G, a soft pad, a plucked arpeggio, light drums.
-// ===================================================================
-class Music {
-  constructor() { this.ctx = null; this.timer = null; this.step = 0; }
-  start() {
-    if (this.ctx) { this.ctx.resume(); return; }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    const ctx = this.ctx = new AC();
-    this.master = ctx.createGain();
-    this.master.gain.value = 0;
-    const comp = ctx.createDynamicsCompressor();
-    this.master.connect(comp).connect(ctx.destination);
-    // a little echo
-    this.delay = ctx.createDelay(1);
-    this.delay.delayTime.value = 0.32;
-    const fb = ctx.createGain(); fb.gain.value = 0.28;
-    const wet = ctx.createGain(); wet.gain.value = 0.22;
-    this.delay.connect(fb).connect(this.delay);
-    this.delay.connect(wet).connect(this.master);
-    this.setMuted(muted);
-    this.bpm = 92;
-    this.next = ctx.currentTime + 0.1;
-    this.timer = setInterval(() => this.schedule(), 50);
-  }
-  setMuted(m) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.master.gain.cancelScheduledValues(t);
-    this.master.gain.setTargetAtTime(m ? 0 : 0.55, t, m ? 0.08 : 0.8);
-  }
-  stop() {
-    if (!this.ctx) return;
-    clearInterval(this.timer);
-    const ctx = this.ctx;
-    this.master.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
-    setTimeout(() => ctx.close(), 1500);
-    this.ctx = null;
-  }
-  note(freq, at, len, { type = "triangle", vol = 0.2, cutoff = 2400, echo = false } = {}) {
-    const ctx = this.ctx;
-    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
-    o.type = type; o.frequency.value = freq;
-    f.type = "lowpass"; f.frequency.value = cutoff;
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(vol, at + Math.min(0.02, len / 4));
-    g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-    o.connect(f).connect(g).connect(this.master);
-    if (echo) g.connect(this.delay);
-    o.start(at); o.stop(at + len + 0.05);
-  }
-  pad(freqs, at, len) {
-    for (const fq of freqs) for (const det of [-6, 6]) {
-      const ctx = this.ctx;
-      const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
-      o.type = "sawtooth"; o.frequency.value = fq; o.detune.value = det;
-      f.type = "lowpass"; f.frequency.setValueAtTime(500, at); f.frequency.linearRampToValueAtTime(1100, at + len / 2); f.frequency.linearRampToValueAtTime(500, at + len);
-      g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.028, at + 0.6); g.gain.linearRampToValueAtTime(0.0001, at + len + 0.3);
-      o.connect(f).connect(g).connect(this.master);
-      o.start(at); o.stop(at + len + 0.4);
-    }
-  }
-  kick(at) {
-    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.setValueAtTime(120, at); o.frequency.exponentialRampToValueAtTime(42, at + 0.18);
-    g.gain.setValueAtTime(0.5, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
-    o.connect(g).connect(this.master); o.start(at); o.stop(at + 0.32);
-  }
-  hat(at, vol = 0.05) {
-    const ctx = this.ctx;
-    if (!this.noise) {
-      this.noise = ctx.createBuffer(1, ctx.sampleRate * 0.1, ctx.sampleRate);
-      const d = this.noise.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = this.noise; f.type = "highpass"; f.frequency.value = 7000;
-    g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
-    s.connect(f).connect(g).connect(this.master); s.start(at); s.stop(at + 0.06);
-  }
-  schedule() {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const sixteenth = 60 / this.bpm / 4;
-    const hz = (n) => 440 * 2 ** ((n - 69) / 12);
-    // Am, F, C, G (MIDI notes)
-    const chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
-    const arp = [0, 1, 2, 1, 2, 0, 1, 2];
-    while (this.next < ctx.currentTime + 0.25) {
-      const s = this.step, bar = Math.floor(s / 16) % 4, inBar = s % 16;
-      const ch = chords[bar];
-      const t = this.next;
-      const groove = Math.floor(s / 64) % 4 !== 0; // the first bars are quiet, then the beat comes in
-      if (inBar === 0) { this.pad(ch.map((n) => hz(n)), t, sixteenth * 16); this.note(hz(ch[0] - 12), t, sixteenth * 14, { type: "sine", vol: 0.16, cutoff: 600 }); }
-      if (inBar % 2 === 0) this.note(hz(ch[arp[(inBar / 2) % 8]] + 12), t, sixteenth * 3, { vol: 0.07, cutoff: 3200, echo: true });
-      // the screen pulses with the beat (only while the music is audible)
-      if (inBar % 4 === 0 && this.onBeat) {
-        const strength = inBar === 0 ? 1 : groove ? 0.7 : 0.4;
-        setTimeout(() => { if (this.ctx && !muted) this.onBeat(strength); }, Math.max(0, (t - ctx.currentTime) * 1000));
-      }
-      if (groove && (inBar === 0 || inBar === 8 || inBar === 10)) this.kick(t);
-      if (groove && inBar % 4 === 2) this.hat(t, 0.045);
-      if (groove && inBar % 4 === 0 && inBar) this.hat(t, 0.02);
-      this.next += sixteenth;
-      this.step++;
-    }
-  }
-}
-
-// ===================================================================
 // Slides
 // ===================================================================
 const THEMES = [
-  ["#2b0f5e", "#ff4fd8", "#4febfd"], ["#08264a", "#3daaf4", "#9dff6a"], ["#3b0a1e", "#ff7a3d", "#ffd84f"],
-  ["#0b2f2a", "#2fe0a8", "#4f7dff"], ["#26093f", "#8a5cff", "#ff5c8a"], ["#331d02", "#ffb020", "#ff4f6d"],
-  ["#071a3a", "#4f9dff", "#c86bff"], ["#0f2f12", "#7dff5a", "#3ff0e6"],
+  ["#240a52", "#ff2d95", "#27e6ff", "#ffe14a"], ["#06224d", "#2f8bff", "#2cff9a", "#d6ff4a"], ["#3a0b16", "#ff6a1f", "#ffcf3d", "#ff3d8b"],
+  ["#052d29", "#19f0b4", "#3d7bff", "#e0ff4f"], ["#2a0847", "#9a4dff", "#ff4fa3", "#4ff3ff"], ["#3a1d05", "#ffb21f", "#ff3d5a", "#fff08a"],
+  ["#081a40", "#3d8dff", "#c25bff", "#5bffe0"], ["#0b3012", "#6dff3a", "#19f0e6", "#fff36a"],
 ];
+// the moving picture behind each palette
+const SCENES = ["warp", "aurora", "rays", "waves", "grid", "aurora", "warp", "rays"];
 
 // ===================================================================
 // Effects: a twinkling night sky that pulses with the music, shooting stars and confetti (all on <canvas>).
@@ -154,11 +46,13 @@ const THEMES = [
 // ===================================================================
 function makeFx(skyCv, fxCv, bgEl, still) {
   const sk = skyCv.getContext("2d"), fc = fxCv.getContext("2d");
-  const stars = [], dust = [], bits = [], streaks = [], timers = new Set();
-  let W = 0, H = 0, dpr = 1, raf = 0, last = 0, t = 0, beat = 0, lastPulse = -1, nextStreak = 2.5, stopped = false, dirty = false, seeded = false;
-  let cur = [[255, 255, 255], [255, 255, 255]], tgt = cur;
+  const stars = [], dust = [], bits = [], streaks = [], warpP = [], timers = new Set();
+  let W = 0, H = 0, dpr = 1, raf = 0, last = 0, t = 0, beat = 0, boost = 0, lastPulse = -1, nextStreak = 2.5, stopped = false, dirty = false, seeded = false;
+  let cur = [[255, 255, 255], [255, 255, 255], [255, 255, 255]], tgt = cur;
+  let scenes = [{ name: "stars", a: 1 }];
   const rnd = (a, b) => a + Math.random() * (b - a);
   const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  const WHITE = [255, 255, 255];
   const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); };
   // a four-pointed sparkle
   const spark = (g, x, y, r) => {
@@ -173,28 +67,123 @@ function makeFx(skyCv, fxCv, bgEl, still) {
     if (!W || !H) return;
     for (const cv of [skyCv, fxCv]) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     sk.setTransform(dpr, 0, 0, dpr, 0, 0); fc.setTransform(dpr, 0, 0, dpr, 0, 0);
-    stars.length = 0; dust.length = 0;
+    stars.length = 0; dust.length = 0; warpP.length = 0;
     const n = Math.round(Math.min(110, Math.max(45, (W * H) / 9000)));
     for (let k = 0; k < n; k++) { const big = Math.random() < 0.08; stars.push({ x: rnd(0, W), y: rnd(0, H), big, r: big ? rnd(1.5, 2) : rnd(0.5, 1.5), z: rnd(0.25, 1), ph: rnd(0, 6.3), sp: rnd(0.8, 2.4) }); }
-    if (!still) for (let k = 0; k < 16; k++) dust.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(3, 11), v: rnd(6, 20), ph: rnd(0, 6.3), k: k % 2 });
+    if (!still) for (let k = 0; k < 16; k++) dust.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(3, 11), v: rnd(6, 20), ph: rnd(0, 6.3), k: k % 3 });
+    for (let k = 0; k < (W * H > 500000 ? 130 : 95); k++) warpP.push({ a: rnd(0, 6.283), r: Math.random() ** 1.6, s: rnd(0.6, 1.4), k: k % 3 });
     if (still) drawSky(0);
   }
 
-  function setColors(c1, c2) {
-    tgt = [hexRgb(c1), hexRgb(c2)];
+  function setColors(c1, c2, c3) {
+    tgt = [hexRgb(c1), hexRgb(c2), hexRgb(c3)];
     if (!seeded || still) { cur = tgt.map((c) => [...c]); seeded = true; }   // the first colours appear at once, later ones fade in
     if (still) drawSky(0);
   }
+  // the animated picture behind everything: it changes from slide to slide and fades between them
+  function setScene(name) {
+    if (scenes[scenes.length - 1].name === name) return;
+    scenes.push({ name, a: still ? 1 : 0 });
+    if (still) scenes = [scenes[scenes.length - 1]];
+    if (still) drawSky(0);
+  }
+
+  const SCENE = {
+    stars() {},
+    // flying through space: streaks rush out from the middle
+    warp(a, dt) {
+      const cx = W / 2, cy = H * 0.46, maxR = Math.hypot(W, H) * 0.6, speed = 0.34 + boost * 2.4 + beat * 0.5;
+      sk.lineCap = "round";
+      for (const p of warpP) {
+        const before = p.r;
+        p.r += dt * speed * (0.1 + p.r * 1.7) * p.s;
+        if (p.r > 1) { p.r = rnd(0.01, 0.08); p.a = rnd(0, 6.283); p.s = rnd(0.6, 1.4); continue; }
+        const len = Math.max(0.003, p.r - before) * 1.2 + p.r * p.r * 0.09 * (0.7 + speed * 1.6);
+        const ca = Math.cos(p.a), sa = Math.sin(p.a), r0 = Math.max(0, p.r - len) * maxR, r1 = p.r * maxR;
+        sk.strokeStyle = rgba(p.k ? cur[p.k - 1] : WHITE, a * Math.min(1, p.r * 1.8) * 0.9);
+        sk.lineWidth = 0.6 + p.r * 2.6;
+        sk.beginPath(); sk.moveTo(cx + ca * r0, cy + sa * r0); sk.lineTo(cx + ca * r1, cy + sa * r1); sk.stroke();
+      }
+    },
+    // curtains of northern lights, swaying across the sky
+    aurora(a) {
+      sk.globalCompositeOperation = "lighter";
+      const strip = Math.max(2, Math.min(4, Math.round(W / 90)));
+      for (let i = 0; i < 3; i++) {
+        const base = H * (0.14 + i * 0.2), amp = H * (0.05 + 0.012 * i) * (1 + beat * 0.4), th = H * (0.2 + i * 0.03);
+        const f = 1.3 + i * 0.6, sp = 0.28 + i * 0.1, ph = i * 2.1;
+        const g = sk.createLinearGradient(0, 0, 0, th);        // drawn in local coordinates, so it moves with each strip
+        g.addColorStop(0, rgba(cur[i], 0)); g.addColorStop(0.18, rgba(cur[i], 0.5 * a)); g.addColorStop(0.6, rgba(cur[(i + 1) % 3], 0.2 * a)); g.addColorStop(1, rgba(cur[(i + 1) % 3], 0));
+        sk.fillStyle = g;
+        for (let x = 0; x < W; x += strip) {
+          const u = x / W, y = base + Math.sin(u * f * 6.283 + t * sp * 2 + ph) * amp + Math.sin(u * f * 2.3 * 6.283 - t * sp + ph) * amp * 0.4;
+          const k = 0.75 + 0.35 * Math.sin(u * 17 + t * 0.9 + ph) ** 2;
+          sk.setTransform(dpr, 0, 0, dpr * k, x * dpr, y * dpr);
+          sk.fillRect(0, 0, strip, th);
+        }
+        sk.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      sk.globalCompositeOperation = "source-over";
+    },
+    // a spinning sunburst
+    rays(a) {
+      const cx = W / 2, cy = H * 0.42, R = Math.hypot(W, H) * 0.75, n = 16, rot = t * 0.08;
+      const g = sk.createRadialGradient(cx, cy, 0, cx, cy, R);
+      g.addColorStop(0, rgba(cur[2], 0.2 * a * (1 + beat * 0.6))); g.addColorStop(0.5, rgba(cur[0], 0.12 * a)); g.addColorStop(1, rgba(cur[0], 0));
+      sk.fillStyle = g;
+      for (let k = 0; k < n; k++) {
+        const a0 = rot + (k / n) * 6.283, a1 = a0 + (6.283 / n) * 0.5;
+        sk.beginPath(); sk.moveTo(cx, cy); sk.lineTo(cx + Math.cos(a0) * R, cy + Math.sin(a0) * R); sk.lineTo(cx + Math.cos(a1) * R, cy + Math.sin(a1) * R); sk.closePath(); sk.fill();
+      }
+      const rr = 170 + beat * 50, core = sk.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      core.addColorStop(0, rgba(WHITE, 0.2 * a)); core.addColorStop(0.35, rgba(cur[2], 0.22 * a)); core.addColorStop(1, rgba(cur[2], 0));
+      sk.fillStyle = core; sk.beginPath(); sk.arc(cx, cy, rr, 0, 6.3); sk.fill();
+    },
+    // a glowing grid road running into a big sun
+    grid(a) {
+      const hy = H * 0.7, cx = W / 2, sr = Math.min(W * 0.3, H * 0.26) * (1 + beat * 0.05);
+      const sun = sk.createLinearGradient(0, hy - sr, 0, hy);
+      sun.addColorStop(0, rgba(cur[2], 0)); sun.addColorStop(0.45, rgba(cur[2], 0.42 * a)); sun.addColorStop(1, rgba(cur[1], 0.6 * a));
+      sk.fillStyle = sun; sk.beginPath(); sk.arc(cx, hy, sr, Math.PI, 0); sk.fill();
+      const floor = sk.createLinearGradient(0, hy, 0, H);
+      floor.addColorStop(0, rgba(cur[1], 0.28 * a)); floor.addColorStop(1, "rgba(0,0,0,0.35)");
+      sk.fillStyle = floor; sk.fillRect(0, hy, W, H - hy);
+      sk.strokeStyle = rgba(cur[2], 0.8 * a); sk.lineWidth = 2; sk.beginPath(); sk.moveTo(0, hy); sk.lineTo(W, hy); sk.stroke();
+      sk.lineWidth = 1.4;
+      const move = (t * (0.5 + boost) + beat * 0.02) % 1;
+      for (let i = 0; i < 12; i++) {
+        const z = (i + move) / 12, y = hy + (H - hy) * z * z;
+        sk.strokeStyle = rgba(cur[1], (0.15 + z * 0.65) * a); sk.beginPath(); sk.moveTo(0, y); sk.lineTo(W, y); sk.stroke();
+      }
+      sk.strokeStyle = rgba(cur[1], 0.5 * a);
+      for (let j = -9; j <= 9; j++) { sk.beginPath(); sk.moveTo(cx + j * W * 0.012, hy); sk.lineTo(cx + j * W * 0.2, H); sk.stroke(); }
+    },
+    // rolling waves along the bottom
+    waves(a) {
+      const step = Math.max(8, W / 48);
+      for (let i = 0; i < 4; i++) {
+        const base = H * (0.6 + i * 0.09), amp = H * (0.03 + i * 0.008) * (1 + beat * 0.6), f = 1.3 + i * 0.5, sp = 0.6 + i * 0.22, ph = i * 1.7;
+        const g = sk.createLinearGradient(0, base - amp, 0, H);
+        g.addColorStop(0, rgba(cur[i % 3], (0.42 - i * 0.06) * a)); g.addColorStop(1, rgba(cur[(i + 1) % 3], 0.06 * a));
+        sk.fillStyle = g; sk.beginPath(); sk.moveTo(0, H);
+        for (let x = 0; x <= W + step; x += step) sk.lineTo(x, base + Math.sin((x / W) * f * 6.283 + t * sp + ph) * amp);
+        sk.lineTo(W, H); sk.closePath(); sk.fill();
+      }
+    },
+  };
 
   function drawSky(dt) {
     sk.clearRect(0, 0, W, H);
-    for (let c = 0; c < 2; c++) for (let a = 0; a < 3; a++) cur[c][a] += (tgt[c][a] - cur[c][a]) * Math.min(1, dt * 2.5);
+    for (let c = 0; c < 3; c++) for (let a = 0; a < 3; a++) cur[c][a] += (tgt[c][a] - cur[c][a]) * Math.min(1, dt * 2.5);
+    scenes.forEach((s, k) => { s.a = k === scenes.length - 1 ? Math.min(1, s.a + dt * 1.6) : Math.max(0, s.a - dt * 1.6); });
+    scenes = scenes.filter((s, k) => k === scenes.length - 1 || s.a > 0);
+    for (const s of scenes) SCENE[s.name]?.(s.a, dt);
     for (const p of dust) {
       p.y -= p.v * dt; p.x += Math.sin(t * 0.4 + p.ph) * 6 * dt;
       if (p.y < -30) { p.y = H + 30; p.x = rnd(0, W); }
-      const r = p.r * (1 + beat * 0.35), col = cur[p.k];
+      const r = p.r * (1 + beat * 0.35);
       const glow = sk.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.6);
-      glow.addColorStop(0, rgba(col, 0.34)); glow.addColorStop(0.5, rgba(col, 0.14)); glow.addColorStop(1, rgba(col, 0));
+      glow.addColorStop(0, rgba(cur[p.k], 0.34)); glow.addColorStop(0.5, rgba(cur[p.k], 0.14)); glow.addColorStop(1, rgba(cur[p.k], 0));
       sk.fillStyle = glow; sk.beginPath(); sk.arc(p.x, p.y, r * 2.6, 0, 6.3); sk.fill();
     }
     sk.fillStyle = "#fff";
@@ -211,7 +200,7 @@ function makeFx(skyCv, fxCv, bgEl, still) {
     // a shooting star every few seconds
     nextStreak -= dt;
     if (nextStreak <= 0) {
-      nextStreak = rnd(3.5, 7);
+      nextStreak = rnd(3, 6);
       const a = rnd(0.45, 0.8), sp = rnd(520, 760);
       streaks.push({ x: rnd(W * 0.3, W * 1.05), y: rnd(-10, H * 0.35), vx: -Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.9, max: 0.9 });
     }
@@ -228,7 +217,7 @@ function makeFx(skyCv, fxCv, bgEl, still) {
   }
 
   // ----- confetti and sparkles -----
-  const palette = () => [rgba(cur[0].map((v) => v + (255 - v) * 0.3), 1), rgba(cur[1].map((v) => v + (255 - v) * 0.3), 1), "#ffffff", "#ffd84f", "#ff5cc8", "#4febfd"];
+  const palette = () => [rgba(cur[0].map((v) => v + (255 - v) * 0.25), 1), rgba(cur[1].map((v) => v + (255 - v) * 0.25), 1), rgba(cur[2].map((v) => v + (255 - v) * 0.25), 1), "#ffffff", "#ffd84f", "#ff5cc8"];
   function add(b) { if (bits.length < 300) bits.push({ rot: rnd(0, 6.3), vr: rnd(-9, 9), wob: rnd(0, 6.3), ws: rnd(4, 11), ...b, max: b.life }); }
   function burst(x, y, n = 26, { power = 380, life = [1.1, 1.9], stars = false } = {}) {
     if (still || stopped) return;
@@ -278,6 +267,7 @@ function makeFx(skyCv, fxCv, bgEl, still) {
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now; t += dt;
     beat *= Math.exp(-dt * 5.5);
+    boost *= Math.exp(-dt * 1.3);
     drawSky(dt); drawFx(dt);
     const pv = beat < 0.01 ? 0 : Math.round(beat * 100) / 100;
     if (pv !== lastPulse) { lastPulse = pv; bgEl.style.setProperty("--pulse", String(pv)); }
@@ -287,8 +277,9 @@ function makeFx(skyCv, fxCv, bgEl, still) {
   if (!still) raf = requestAnimationFrame((n) => { last = n; frame(n); });
 
   return {
-    resize, setColors, burst, pop, cannons,
+    resize, setColors, setScene, burst, pop, cannons,
     pulse: (k) => { beat = Math.max(beat, k); },
+    warp: () => { boost = 1; },                         // hyperspace jump: the streaks rush for a moment
     size: () => ({ w: W, h: H }),
     stop() { stopped = true; cancelAnimationFrame(raf); for (const id of timers) clearTimeout(id); timers.clear(); },
   };
@@ -318,14 +309,18 @@ const big = (to, opts = {}) => {
   return el;
 };
 
-// Headings come in word by word.
+// Headings come in letter by letter (a different style on every slide).
 function splitWords(el) {
   const text = el.textContent;
-  const words = text.split(/\s+/).filter(Boolean);
   el.setAttribute("aria-label", text);
   el.classList.add("split");
-  el.replaceChildren(...words.flatMap((w, k) => [k ? document.createTextNode(" ") : null, h("span", { class: "wr-w", style: `--w:${k}`, "aria-hidden": "true", text: w })]).filter(Boolean));
+  let c = 0;
+  el.replaceChildren(...text.split(/\s+/).filter(Boolean).flatMap((w, k) => [
+    k ? document.createTextNode(" ") : null,
+    h("span", { class: "wr-w", "aria-hidden": "true" }, ...[...w].map((ch) => h("span", { class: "wr-l", style: `--c:${c++}`, text: ch }))),
+  ]).filter(Boolean));
 }
+
 const kicker = (t) => h("p", { class: "wr-k", text: t });
 const line = (t, cls = "") => h("p", { class: `wr-line ${cls}`, text: t });
 const pill = (t) => h("span", { class: "wr-pill", text: t });
@@ -378,7 +373,7 @@ function ring(label, pct, text) {
 function buildSlides(d, period) {
   const me = d.me, sv = d.server, slides = [];
   const year = period.kind === "year";
-  const add = (theme, ...children) => { const slide = { theme: THEMES[theme % THEMES.length], children }; slides.push(slide); return slide; };
+  const add = (theme, ...children) => { const slide = { theme: THEMES[theme % THEMES.length], scene: SCENES[theme % THEMES.length], children }; slides.push(slide); return slide; };
   if (!me) {
     add(0, kicker(period.title), h("h1", { class: "wr-title", text: year ? `GalaxySMP's ${period.short}` : `GalaxySMP in ${period.range}` }),
       line(d.linked ? "You didn't play in this period, but here's how the server did." : "Link your Minecraft account (type /link in game) to get your own recap. Here's how the server did."));
@@ -489,7 +484,7 @@ function buildSlides(d, period) {
   if (sv.top?.length) add(7, kicker("Most time played"), h("h2", { class: "wr-h", text: "Top players" }),
     h("ol", { class: "wr-top" }, ...sv.top.map((t, i) => h("li", { class: me && t.name === me.name ? "me" : "" }, h("span", { class: "wr-rank", text: String(i + 1) }), h("b", { text: t.name }), h("span", { text: `${t.hours}h` })))),
     sv.busiestDay ? line(`Busiest day: ${longDay(sv.busiestDay.day)}, with ${sv.busiestDay.peak} players online at once.`) : null);
-  slides.push({ theme: THEMES[2], share: true, fx: "cannons" });
+  slides.push({ theme: THEMES[2], scene: SCENES[2], share: true, fx: "cannons" });
   return slides;
 }
 
@@ -585,25 +580,33 @@ const DURATION = 7000;
 
 function play(d, period) {
   const slides = buildSlides(d, period);
-  const music = new Music();
+  const music = new Music({ muted: () => muted });
   const still = reduced();
   let i = -1, timer = null, fxTimer = null, started = 0, left = DURATION, paused = false, shared = null;
   const bars = h("div", { class: "wr-bars" }, ...slides.map(() => h("span", {}, h("i"))));
   const stage = h("div", { class: "wr-stage" });
   const sky = h("canvas", { class: "wr-sky", "aria-hidden": "true" });
   const confetti = h("canvas", { class: "wr-fx", "aria-hidden": "true" });
-  const bg = h("div", { class: "wr-bg" }, h("div", { class: "wr-orbs" }, h("i", { class: "b1" }), h("i", { class: "b2" }), h("i", { class: "b3" })), sky);
+  const bg = h("div", { class: "wr-bg" }, h("div", { class: "wr-orbs" }, h("i", { class: "b1" }), h("i", { class: "b2" }), h("i", { class: "b3" }), h("i", { class: "b4" })), sky);
+  const flash = h("div", { class: "wr-flash", "aria-hidden": "true" });
   const muteBtn = h("button", { class: "wr-ctl", type: "button", "aria-label": "Mute music" });
   const closeBtn = h("button", { class: "wr-ctl", type: "button", "aria-label": "Close" }, iconEl("close"));
   const drawMute = () => { muteBtn.replaceChildren(h("span", { class: "wr-mute-ic", text: muted ? "Music off" : "Music on" })); muteBtn.setAttribute("aria-pressed", String(!muted)); };
   drawMute();
   const top = h("div", { class: "wr-top-bar" }, bars, h("div", { class: "wr-ctls" }, h("span", { class: "wr-brand" }, iconEl("sparkles"), period.title), muteBtn, closeBtn));
   const ov = h("div", { class: "wr-overlay", role: "dialog", "aria-modal": "true", "aria-label": period.title }, bg, top, stage,
-    h("button", { class: "wr-tap prev", type: "button", "aria-label": "Previous" }), h("button", { class: "wr-tap next", type: "button", "aria-label": "Next" }), confetti);
+    h("button", { class: "wr-tap prev", type: "button", "aria-label": "Previous" }), h("button", { class: "wr-tap next", type: "button", "aria-label": "Next" }), flash, confetti);
   document.body.append(ov);
   document.body.classList.add("wr-open");
   const fx = makeFx(sky, confetti, bg, still);
   music.onBeat = (k) => fx.pulse(k);
+  // a burst of colour when the slide changes and when the music drops
+  const doFlash = (strong = false) => {
+    if (still) return;
+    flash.classList.remove("go", "big"); void flash.offsetWidth;
+    flash.classList.add("go"); if (strong) flash.classList.add("big");
+  };
+  music.onDrop = () => { fx.pulse(1.6); fx.warp(); doFlash(true); };
   const onResize = () => fx.resize();
   window.addEventListener("resize", onResize);
   // the card for the last slide is drawn in the background, so the slide opens without a stutter
@@ -631,22 +634,24 @@ function play(d, period) {
   const centerOf = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 
   function show(k, force = false) {
-    const next = Math.max(0, Math.min(slides.length - 1, k));
+    const next = Math.max(0, Math.min(slides.length - 1, k)), prev = i;
     if (next === i && !force) return;           // tapping "next" on the last slide shouldn't replay it
     clearTimeout(timer); clearTimeout(fxTimer);
     const dir = next >= i ? 1 : -1;
     i = next;
     const s = slides[i];
-    const [c0, c1, c2] = s.theme;
-    ov.style.setProperty("--c0", c0); ov.style.setProperty("--c1", c1); ov.style.setProperty("--c2", c2); ov.style.setProperty("--hi", lighten(c2, 0.45));
-    fx.setColors(c1, c2);
+    const [c0, c1, c2, c3] = s.theme;
+    ov.style.setProperty("--c0", c0); ov.style.setProperty("--c1", c1); ov.style.setProperty("--c2", c2); ov.style.setProperty("--c3", c3); ov.style.setProperty("--hi", lighten(c3, 0.5));
+    fx.setColors(c1, c2, c3); fx.setScene(s.scene || "stars");
+    if (prev >= 0) doFlash();
     // the old slide leaves in the direction we're moving, the new one comes in behind it
     for (const gone of stage.querySelectorAll(".wr-slide.out")) gone.remove();
     for (const old of stage.querySelectorAll(".wr-slide")) {
       old.querySelectorAll(".wr-big").forEach((el) => el._stop?.());
       if (still) old.remove(); else { old.style.setProperty("--dir", String(dir)); old.classList.add("out"); setTimeout(() => old.remove(), 380); }
     }
-    const card = h("div", { class: `wr-slide${s.share ? " is-share" : ""}` });
+    // every slide types its headings in with a different style
+    const card = h("div", { class: `wr-slide t${i === 0 ? 4 : i % 4}${s.share ? " is-share" : ""}` });
     card.style.setProperty("--dir", String(dir));
     if (s.share) card.append(...shareSlide());
     else card.append(...s.children.filter(Boolean));
@@ -668,7 +673,7 @@ function play(d, period) {
     if (i === 0) {
       card.append(h("button", { class: "btn wr-go", type: "button", text: "Let's go", onclick: (e) => {
         e.stopPropagation(); music.start();
-        const [x, y] = centerOf(e.currentTarget); fx.burst(x, y, 40, { power: 460 });
+        const [x, y] = centerOf(e.currentTarget); fx.burst(x, y, 40, { power: 460 }); fx.warp(); fx.pulse(1.4); doFlash(true);
         show(1);
       } }));
     } else if (i === 1) setTimeout(() => { try { getShare(); } catch { /* the card is made again when it's needed */ } }, 1200);
