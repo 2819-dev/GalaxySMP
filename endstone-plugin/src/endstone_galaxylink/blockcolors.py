@@ -3,8 +3,8 @@
 Vanilla blocks have a ready-made colour table (mapcolors.json). A block that comes from an add-on installed on the server
 (capsula_amatista, logo_3_0, weapon_stand...) isn't in it, so it used to be drawn as grey stone. Now the plugin finds the
 block's own picture in the add-on packs on the server (its behavior pack says which texture it uses, the resource pack
-says where that picture is), averages the top of it and snaps that to the nearest map colour, exactly how the vanilla table
-was made, so everything on the map has the same look. The answer is remembered, so each block is looked up only once.
+says where that picture is) and averages the top of it: the block's own colour, like every vanilla block (blockrgb.json).
+The answer is remembered, so each block is looked up only once.
 
 It runs on a background thread (reading packs and pictures takes a moment) and uses only the standard library.
 """
@@ -16,7 +16,7 @@ import time
 import zlib
 from pathlib import Path
 
-CONFIG_KEY = "map_addon_colors"
+CONFIG_KEY = "map_addon_rgb"   # (the first version, "map_addon_colors", snapped each colour to Minecraft's paper map colours)
 MAX_JSON = 2_000_000
 MAX_BLOCK_FILES = 6000
 MAX_PIXEL_BYTES = 8_000_000
@@ -317,7 +317,7 @@ class AddonColors:
                 if c is None:
                     failed[ident] = why
                 else:
-                    found[ident] = tuple(int(v) for v in nearest_map_colour(c, self.palette))
+                    found[ident] = tuple(max(0, min(255, int(round(v)))) for v in c)   # the block's own colour, as it looks
         except Exception as e:
             for ident in ids:
                 failed.setdefault(ident, f"{type(e).__name__}: {e}")

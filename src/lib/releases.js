@@ -814,6 +814,14 @@ Find it at galaxymc.us/partner.`,
 - **Photo pauses:** if a player keeps adding unsuitable photos, staff can stop them from adding more for a while. You'll see how long and why when you open your plot's photos, and you can always take your own photos down.
 - **A calmer map:** photos can be paused for everyone during a wave of trolling, so please keep photos about your plot.`,
   },
+  {
+    id: "2026-12-02-map-true-colors",
+    title: "The live map shows every block in its real color",
+    body: `The map on the website now draws each block the way it really looks.
+- **True colors:** oak, birch and spruce planks, stone, deepslate and granite, wool and concrete all look like themselves, instead of being squeezed into a few paper-map colors. Blocks from add-ons use their own pictures.
+- **Air is drawn as air:** empty space and the void now show as a dark sky color, so it's clear the place is empty and not just unexplored.
+- **Fills in as you play:** each area is redrawn the next time someone explores near it, so the new look spreads across the map over time.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

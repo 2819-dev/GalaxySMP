@@ -209,7 +209,7 @@ for _ in range(100):
     time.sleep(0.05)
 ok(len(tasks) == 1, "one batch for the blocks seen together")
 tasks.pop()()
-ok(ac.get("mx:capsula_amatista") == tuple(LM.MC["magenta"]) and ac.get("mx:weapon_stand") is not None and ac.get("ol:huevo") is not None, "the colours are learned and snapped to map colours")
+ok(near(ac.get("mx:capsula_amatista"), (160, 60, 210), 2) and near(ac.get("mx:weapon_stand"), (60, 180, 60), 2) and near(ac.get("ol:huevo"), (200, 40, 40), 2), "the colours are learned: each block's own colour, not squeezed into a map colour")
 ok("mx:ghost" in ac.failed and not ac.waiting("mx:ghost") and ac.get("mx:ghost") is None, "a block without a picture is marked failed (grey) and not asked again")
 ok(len(cfg[BC.CONFIG_KEY]) == 4 and changed == [1], "saved for next time, and the map was told to redraw")
 ok(any("learned the colours of 4 add-on block" in m for k, m in logs) and any("couldn't find the picture" in m and "ghost" in m for k, m in logs), "the owner's console says what was learned and what wasn't")
@@ -249,7 +249,8 @@ for _ in range(100):
     time.sleep(0.05)
 lm.drawn[(1, 1)] = 5
 tasks.pop()()
-ok(LM.color_of("mx:capsula_amatista") == tuple(LM.MC["magenta"]) and LM._cache["mx:capsula_amatista"] == tuple(LM.MC["magenta"]), "afterwards: its real colour, remembered")
+ok(near(LM.color_of("mx:capsula_amatista"), (160, 60, 210), 2) and near(LM._cache["mx:capsula_amatista"], (160, 60, 210), 2), "afterwards: its real colour, remembered")
+ok(near(LM.true_color_of("mx:capsula_amatista"), (160, 60, 210), 2) and "mx:capsula_amatista" in LM._rgb_cache, "the true-colour lookup gives the same, remembered")
 ok(not lm.drawn, "the land is queued to be drawn again")
 ok(LM.color_of("minecraft:stone") == tuple(LM.TABLE["stone"]) and LM.color_of("minecraft:grass_block") == tuple(LM.TABLE["grass_block"]), "vanilla blocks are exactly as before")
 ok(LM.color_of("minecraft:some_future_block") == LM.UNKNOWN and "some_future_block" in LM.unknown_seen, "a new vanilla block is still reported like before")

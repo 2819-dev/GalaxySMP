@@ -22,7 +22,7 @@ from importlib import resources
 RADIUS = 5              # chunks around each player
 PER_RUN = 2             # chunks drawn per run (every 2 seconds)
 REDRAW_SECONDS = 600
-STYLE = 4               # map look version (3 = with heights for the 3D view, 4 = every block has its own colour)
+STYLE = 5               # map look version (3 = with heights for the 3D view, 4 = every block has its own map colour, 5 = true colours + air)
 LIVE_EVERY = 5          # seconds between live player updates
 MARKERS_EVERY = 60
 
@@ -91,6 +91,16 @@ try:
 except Exception:
     TABLE = {}
 BELOW = "below"
+# The TRUE colour of every block (the average of its top picture, made by tools/genrgb.py). The website draws with these, so oak
+# and birch planks, deepslate and stone, concrete and wool each look like themselves; mapcolors.json (Minecraft's 59 paper-map
+# colours) is only the fallback for a block newer than the table.
+try:
+    RGB = {k: (tuple(v) if isinstance(v, list) else v) for k, v in
+           json.loads(resources.files("endstone_galaxylink").joinpath("blockrgb.json").read_text("utf-8")).items()}
+except Exception:
+    RGB = {}
+WATER_RGB = RGB.get("water") or (58, 102, 214)
+VOID = (7, 9, 22)           # air: a column with no block at all (the void). Not pure black, which means "not drawn yet".
 
 
 ADDONS = None   # blockcolors.AddonColors (set by LiveMap): the colours of blocks from add-ons, read from their own pictures
@@ -133,6 +143,30 @@ def color_of(block_id):
     c = TABLE[name] if addon and name in TABLE and key is None else (MC.get(key, UNKNOWN) if key else UNKNOWN)
     if not (addon and ADDONS.waiting(block_id)):   # an add-on block still being looked up gets its real colour in a few seconds
         _cache[block_id] = c
+    return c
+
+
+_rgb_cache = {}
+
+
+def true_color_of(block_id):
+    """What a block really looks like from above: (r, g, b), "below" (glass, rails, torches: look at the block under it) or None (invisible)."""
+    if block_id in _rgb_cache:
+        return _rgb_cache[block_id]
+    name = block_id.split(":", 1)[-1]
+    addon = ADDONS is not None and ":" in block_id and not block_id.startswith("minecraft:")
+    if addon:
+        c = ADDONS.get(block_id)          # a block from an add-on: its own picture (found once, in the background)
+        if c is not None:
+            _rgb_cache[block_id] = c
+            return c
+        ADDONS.want(block_id)
+        return color_of(block_id)         # until then a close match (not remembered, so it's drawn properly in a few seconds)
+    if name in RGB:
+        _rgb_cache[block_id] = RGB[name]
+        return RGB[name]
+    c = color_of(block_id)                # a block newer than the table: the closest map colour
+    _rgb_cache[block_id] = c
     return c
 
 
@@ -196,6 +230,7 @@ class LiveMap:
         for k in [k for k, c in _cache.items() if c is UNKNOWN or c == UNKNOWN]:
             if ":" in k and not k.startswith("minecraft:"):
                 _cache.pop(k, None)
+                _rgb_cache.pop(k, None)
         self.drawn.clear()
 
     def set_enabled(self, on):
@@ -305,24 +340,35 @@ class LiveMap:
                     errors.append(e)
                 heights[(i, j)] = y
                 c = None
+                used = None
                 if y is not None and kind not in (None, "minecraft:air"):
-                    c = color_of(str(kind))
-                    # glass, rails, torches, barriers...: Minecraft maps show the block underneath
+                    used = str(kind)
+                    c = true_color_of(used)
+                    # glass, rails, torches, barriers...: look at the block underneath
                     down = 0
                     while (c is None or c == BELOW) and down < 24:
                         down += 1
                         try:
-                            c = color_of(str(dim.get_block_at(x0 + i, y - down, z0 + j).type))
+                            used = str(dim.get_block_at(x0 + i, y - down, z0 + j).type)
+                            c = true_color_of(used)
                         except Exception:
                             c = None
                             break
                     if c == BELOW:
                         c = None
+                if c is None and y is not None:
+                    # nothing there but air (the void): drawn as air, so it isn't mistaken for land nobody has seen yet
+                    heights[(i, j)] = None
+                    c = VOID
+                    k = (j * 16 + i) * 3
+                    out[k], out[k + 1], out[k + 2] = c
+                    continue
                 if c is None:
                     c = (0, 0, 0)
                     blank += 1
                 else:
-                    if c == MC["water"]:
+                    if used is not None and color_of(used) == MC["water"]:
+                        c = WATER_RGB
                         # deep water is darker, with Minecraft's checkered look in between
                         depth = 1
                         while depth < 10:
