@@ -430,6 +430,11 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS messages_presence_idx ON messages (created_at) WHERE kind = 'presence'",
     "INSERT INTO schema_migrations (version) VALUES ('0097_chat_presence') ON CONFLICT DO NOTHING",
   ]],
+  ["0098_plot_photo_blocks", [
+    `CREATE TABLE IF NOT EXISTS plot_photo_blocks (xuid text PRIMARY KEY, until timestamptz NOT NULL, reason text NOT NULL DEFAULT '',
+       by_user bigint REFERENCES users(id) ON DELETE SET NULL, created_at timestamptz NOT NULL DEFAULT now())`,
+    "INSERT INTO schema_migrations (version) VALUES ('0098_plot_photo_blocks') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

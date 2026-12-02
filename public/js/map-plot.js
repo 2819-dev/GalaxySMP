@@ -67,11 +67,18 @@ function editPhotos(id, d, onChange) {
   const input = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", multiple: true, id: "mp-files" });
   const caption = h("textarea", { class: "input", id: "mp-caption", rows: 2, maxlength: 200, placeholder: "Tell visitors about your plot (optional)" });
   caption.value = d.caption || "";
+  const stop = d.photoStop;     // staff stopped photos for you, or they're paused for everyone
+  if (stop) { input.disabled = true; caption.disabled = true; }
   openDialog({
     title: "Plot photos",
-    body: h("div", { class: "form" }, field("Photos (up to 4, replaces the current ones)", input), field("Description", caption),
+    body: h("div", { class: "form" },
+      stop ? h("p", { class: "note", text: `${stop.message}${stop.reason ? ` Reason: ${stop.reason}` : ""}` }) : null,
+      field("Photos (up to 4, replaces the current ones)", input), field("Description", caption),
       h("p", { class: "text-3 small", style: "margin:0", text: "Photos show when players tap your plot on the map. Follow the rules: staff can remove them." })),
-    actions: [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: async () => {
+    actions: stop ? [{ label: "Close" }, { label: "Remove my photos", kind: "danger", onClick: async () => {
+      const r = await postJson(`/api/map/plots/${encodeURIComponent(id)}`, { action: "photos", images: [], caption: "", clearPhotos: true });
+      toast(r.message); onChange?.();
+    } }] : [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: async () => {
       const files = [...(input.files || [])].slice(0, 4);
       const images = [];
       for (const f of files) images.push(await readPhoto(f));

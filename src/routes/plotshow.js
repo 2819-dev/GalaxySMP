@@ -10,6 +10,7 @@ import { limit as rateLimit } from "../lib/ratelimit.js";
 import { voiceStub } from "./voice.js";
 import { decodeImages } from "./features.js";
 import { checkMessage, compileWordList } from "../lib/filter.js";
+import { activeBlock, photosPaused } from "./plotmod.js";
 import { Buffer } from "node:buffer";
 
 const MAX_PHOTOS = 4;
@@ -49,11 +50,26 @@ export async function plotCard(request, env, ctx, url, params) {
   const [show] = await sql`SELECT caption FROM plot_showcase WHERE plot_id = ${String(p.id)}`;
   const photos = await sql`SELECT id, width, height FROM plot_photos WHERE plot_id = ${String(p.id)} ORDER BY position`;
   const [lk] = await sql`SELECT count(*)::int AS n, bool_or(user_id = ${user.id}) AS mine FROM plot_likes WHERE plot_id = ${String(p.id)}`;
+  const stop = p.ownerXuid === me ? await photoStop(sql, user, me) : null;
   return json({ ok: true, plot: {
+    photoStop: stop,
     id: p.id, name: p.label || `${p.owner}'s plot`, owner: p.owner, public: vis === "public", visibility: vis, mine: p.ownerXuid === me,
     caption: show?.caption || "", photos: photos.map((x) => ({ id: Number(x.id), w: x.width, h: x.height })),
     likes: lk?.n || 0, liked: Boolean(lk?.mine), x: showWhere ? Math.round((p.x1 + p.x2) / 2) : null, z: showWhere ? Math.round((p.z1 + p.z2) / 2) : null,
   } });
+}
+
+// Why this player can't add plot photos right now (or null): stopped by staff for a while, uploads turned off, or photos paused for everyone.
+async function photoStop(sql, user, xuid) {
+  const b = await activeBlock(sql, xuid);
+  if (b) {
+    const forever = new Date(b.until).getFullYear() > new Date().getFullYear() + 50;
+    return { message: forever ? "Staff have turned off adding plot photos for you." : `You can't add plot photos until ${new Date(b.until).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC.`, reason: b.reason || "", until: forever ? null : b.until };
+  }
+  const [u] = await sql`SELECT uploads_blocked FROM users WHERE id = ${user.id}`;
+  if (u?.uploads_blocked) return { message: "Picture uploads are turned off for your account.", reason: "", until: null };
+  if (await photosPaused(sql)) return { message: "Plot photos are paused for everyone right now. Please check back later.", reason: "", until: null };
+  return null;
 }
 
 // POST /api/map/plots/:id { action: "public" | "private" | "like" | "photos", images?, caption? }
@@ -89,6 +105,12 @@ export async function plotAction(request, env, ctx, url, params) {
     if (imgs.length > MAX_PHOTOS) throw new HttpError(400, `Up to ${MAX_PHOTOS} photos.`);
     const decoded = decodeImages(imgs);
     const caption = String(body.caption || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    // while photos are stopped for them, they can still take their own photos and description down, but not add anything
+    const stop = await photoStop(sql, user, me);
+    if (stop) {
+      const [cur] = await sql`SELECT caption FROM plot_showcase WHERE plot_id = ${id}`;
+      if (imgs.length || (caption && caption !== (cur?.caption || ""))) throw new HttpError(403, `${stop.message}${stop.reason ? ` Reason: ${stop.reason}` : ""}`);
+    }
     if (caption) {
       const check = checkMessage(caption, compileWordList(await sql`SELECT word, match FROM filter_words WHERE NOT EXISTS (SELECT 1 FROM economy_config WHERE key = 'chatfilter_off')`), { allowLinks: false, maxLength: 200 });
       if (!check.ok) throw new HttpError(400, check.message || "That isn't allowed.");

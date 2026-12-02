@@ -7,6 +7,7 @@ import { ranksDialog } from "/js/rank-picker.js";
 import { setupAppeals } from "/js/appeals-panel.js";
 import { setupEmoji } from "/js/emoji-panel.js";
 import { setupRooms } from "/js/rooms-panel.js";
+import { setupPlotPhotos } from "/js/plotphotos-panel.js";
 import { setupPromos } from "/js/promos-panel.js";
 import { setupBadges } from "/js/badges-panel.js";
 import { setupPayments } from "/js/payments-panel.js";
@@ -1131,7 +1132,7 @@ $("welcome-reset").addEventListener("click", () => openDialog({
   // what this person's ranks allow (the owner can do everything)
   const has = (k) => Boolean(user.owner || (user.perms || []).includes(k));
   const TAB_PERMS = { ranks: "manage_ranks", economy: "manage_economy", badges: "manage_badges", promos: "promo_codes", help: "help_menu", emoji: "custom_emoji", rooms: "voice_rooms",
-    tickets: "answer_tickets", appeals: "review_appeals", reports: "handle_reports" };
+    tickets: "answer_tickets", appeals: "review_appeals", reports: "handle_reports", plotphotos: "remove_pictures" };
   let summary = {};
   try { summary = await getJson("/api/mod/summary"); } catch { /* use defaults */ }
   const panelName = summary.panel || (power >= 100 ? "Admin Panel" : "Staff Panel");
@@ -1145,6 +1146,7 @@ $("welcome-reset").addEventListener("click", () => openDialog({
   if (has("promo_codes")) setupPromos({ loaders, toast });
   if (has("custom_emoji")) setupEmoji({ loaders, toast });
   if (has("voice_rooms")) setupRooms({ loaders, toast });
+  if (has("remove_pictures")) setupPlotPhotos({ loaders, toast });
   if (has("moderate_streams")) import("/js/streams-panel.js").then((m) => m.setupStreamsMod({ loaders, toast })).catch(() => {});
   if (has("manage_badges")) setupBadges({ loaders, toast });
   if (summary.owner) {

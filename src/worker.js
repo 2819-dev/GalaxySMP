@@ -17,6 +17,7 @@ import * as staffroom from "./routes/staffroom.js";
 import * as shifts from "./routes/shifts.js";
 import * as jobs from "./routes/jobs.js";
 import * as plotshow from "./routes/plotshow.js";
+import * as plotmod from "./routes/plotmod.js";
 import * as checklist from "./routes/checklist.js";
 import * as giftcards from "./routes/giftcards.js";
 import * as looks from "./routes/looks.js";
@@ -263,6 +264,9 @@ const routes = [
   ["GET", "/api/map/plots/:id", plotshow.plotCard],
   ["POST", "/api/map/plots/:id", plotshow.plotAction],
   ["GET", "/api/map/plot-photo/:id", plotshow.plotPhoto],
+  ["GET", "/api/panel/plot-photos", plotmod.list],
+  ["POST", "/api/panel/plot-photos", plotmod.act],
+  ["GET", "/api/panel/plot-photos/:id/image", plotmod.image],
   ["GET", "/api/looks", (req, env) => looks.mine(req, env)],
   ["POST", "/api/looks", (req, env) => looks.choose(req, env)],
   ["GET", "/api/jobs", (req, env) => jobs.list(req, env)],

@@ -806,6 +806,14 @@ Find it at galaxymc.us/partner.`,
 - **Text with attitude:** headings now drop, spin, flip or zoom in letter by letter, with a wave of color running through them. Lines wipe open and every title gets a glowing accent bar.
 - **Still gentle on request:** with reduce motion turned on you get the same colors and the same recap, without the moving parts.`,
   },
+  {
+    id: "2026-12-02-plot-photo-moderation",
+    title: "Plot photos: new moderation tools",
+    body: `Plot photos are for showing off your builds, and staff now have more ways to keep them friendly.
+- **Removing photos:** staff can remove photos and descriptions that don't follow the rules. You get a notification if one of yours is removed.
+- **Photo pauses:** if a player keeps adding unsuitable photos, staff can stop them from adding more for a while. You'll see how long and why when you open your plot's photos, and you can always take your own photos down.
+- **A calmer map:** photos can be paused for everyone during a wave of trolling, so please keep photos about your plot.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

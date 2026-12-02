@@ -5120,3 +5120,12 @@ html[data-theme="light"] .mk-balance { color: rgb(160,110,8); }
 .msg.fx-pop { animation: fx-pop .9s cubic-bezier(.2,1.4,.3,1); }
 @keyframes fx-pop { 0% { transform: scale(1); filter: none; } 10% { transform: scale(1.1); filter: brightness(2.4) saturate(1.6); } 100% { transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .msg.fx-pop { animation: none; } }
+
+/* Control Panel > Plot photos */
+.pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.pp-card { margin: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); overflow: hidden; }
+.pp-card img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--surface-3, #0001); }
+.pp-card figcaption { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
+.pp-cap { font-style: italic; overflow-wrap: anywhere; }
+.pp-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pp-more { display: block; margin: 14px auto 0; }
