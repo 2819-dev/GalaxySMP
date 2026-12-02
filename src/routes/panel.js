@@ -8,13 +8,14 @@ import { requireUser } from "../lib/auth.js";
 import { isOwner } from "../lib/names.js";
 import { voiceStub } from "./voice.js";
 import { toPlugin } from "./economy.js";
+import { redrawState, redrawProgress, saveRedraw } from "./map.js";
 import { openTicketCount } from "./support.js";
 import { headUrlFor, setPicture } from "./heads.js";
 import { sendPlans } from "./plans.js";
 import { SHOP_ITEMS, GAME_SHOP as SHOP } from "../store/shop.js";
 
 const MOD = 50;
-export const LATEST_PLUGIN = "2.99.0"; // the GalaxyLink version made for this website
+export const LATEST_PLUGIN = "2.99.1"; // the GalaxyLink version made for this website
 export const LATEST_ICONS = "1.9.0"; // the GalaxySMP Icons resource pack version that goes with it
 const older = (a, b) => { const x = String(a).split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 const ADMIN = 100;
@@ -69,6 +70,7 @@ export async function overview(request, env) {
     voiceStub(env).fetch("https://voice/internal/map").then((r) => r.json()).catch(() => ({})),
     sql`SELECT value FROM economy_config WHERE key = 'map_enabled'`,
   ]);
+  const redraw = await redrawSummary(sql);
   return json({
     ok: true,
     owner: user.owner,
@@ -84,7 +86,8 @@ export async function overview(request, env) {
       reports: counts.game_reports + counts.chat_reports, punishmentsWeek: counts.punishments_week, plans: counts.plans,
     },
     online: online.map((p) => ({ xuid: p.xuid, name: p.gamertag, head: headUrl(p) })),
-    map: { enabled: mapOn?.value === true, chunks: mapRow.chunks, lastChunk: mapRow.last, liveAt: mapLive.playersAt || null, error: mapLive.status?.error || null, reportAt: mapLive.statusAt || null },
+    map: { enabled: mapOn?.value === true, chunks: mapRow.chunks, lastChunk: mapRow.last, liveAt: mapLive.playersAt || null, error: mapLive.status?.error || null, reportAt: mapLive.statusAt || null,
+      redraw: redraw },
     recent: recent.map((r) => ({ action: r.action, details: r.details, at: r.created_at, actor: r.actor || "System" })),
   });
 }
@@ -119,6 +122,47 @@ export async function setMap(request, env) {
   await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, ${enabled ? "map.on" : "map.off"}, '{}'::jsonb)`;
   try { await toPlugin(env, { type: "map", enabled }); } catch { /* server offline: it's told when it connects */ }
   return json({ ok: true, enabled });
+}
+
+// The "Redraw the whole map" progress for the Overview. A finished redraw switches itself off.
+export async function redrawSummary(sql) {
+  const st = await redrawState(sql);
+  if (!st.on) return { on: false, doneAt: st.doneAt, skipped: st.skipped, since: st.since };
+  const { left, total } = await redrawProgress(sql, st.since);
+  if (left === 0) {  // nothing left (the server may not have said so): finish it here
+    await saveRedraw(sql, { on: false, since: st.since, by: st.by, doneAt: new Date().toISOString(), skipped: 0 }, "system");
+    return { on: false, doneAt: new Date().toISOString(), skipped: 0, since: st.since };
+  }
+  return { on: true, since: st.since, left, total, by: st.by };
+}
+
+// POST /api/panel/map/redraw { action: "start" | "stop" } (Admins): the server draws every chunk the map already has once more.
+export async function setMapRedraw(request, env) {
+  const user = await requireStaff(request, env, "server_map");
+  const body = await readJson(request);
+  const sql = getDb(env);
+  const st = await redrawState(sql);
+  if (body.action === "start") {
+    const [on] = await sql`SELECT value FROM economy_config WHERE key = 'map_enabled'`;
+    if (on?.value !== true) throw new HttpError(400, "Turn the map on first.");
+    if (st.on) return json({ ok: true, message: "The map is already being redrawn." });
+    const [{ n }] = await sql`SELECT count(*)::int AS n FROM map_chunks WHERE dim = 'overworld'`;
+    if (!n) throw new HttpError(400, "There's nothing on the map to redraw yet.");
+    const [{ t }] = await sql`SELECT now() AS t`;   // the database's own clock: the same one that stamps each drawn chunk
+    await saveRedraw(sql, { on: true, since: new Date(t).toISOString(), by: user.username, doneAt: null, skipped: 0 }, user.username);
+    await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, 'map.redraw.start', ${JSON.stringify({ chunks: n })}::jsonb)`;
+    let sent = false;
+    try { sent = await toPlugin(env, { type: "map_redraw", on: true }); } catch { /* server offline: it's told when it connects */ }
+    return json({ ok: true, chunks: n, message: sent ? `The server is redrawing ${n.toLocaleString("en-US")} chunks. This takes a while; the map updates as it goes.` : `Redraw started for ${n.toLocaleString("en-US")} chunks. The server is offline: it starts when it comes back.` });
+  }
+  if (body.action === "stop") {
+    if (!st.on) return json({ ok: true, message: "The map isn't being redrawn." });
+    await saveRedraw(sql, { on: false, since: st.since, by: st.by, doneAt: null, skipped: 0, stoppedBy: user.username }, user.username);
+    await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, 'map.redraw.stop', '{}'::jsonb)`;
+    try { await toPlugin(env, { type: "map_redraw", on: false }); } catch { /* offline */ }
+    return json({ ok: true, message: "Stopped. Start it again any time: it carries on with what's left." });
+  }
+  throw new HttpError(400, "Unknown action.");
 }
 
 export async function announce(request, env) {

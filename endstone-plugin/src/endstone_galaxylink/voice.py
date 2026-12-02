@@ -333,6 +333,14 @@ class VoiceLink:
             lm = getattr(self.plugin, "livemap", None)
             if lm is not None:
                 self._on_main(lambda: lm.set_enabled(bool(msg.get("enabled"))))
+        elif msg.get("type") == "map_redraw":  # "Redraw the whole map" started / stopped in the Control Panel
+            lm = getattr(self.plugin, "livemap", None)
+            if lm is not None:
+                self._on_main(lambda: lm.set_redraw(bool(msg.get("on"))))
+        elif msg.get("type") == "map_todo":    # the chunks to redraw next
+            lm = getattr(self.plugin, "livemap", None)
+            if lm is not None:
+                self._on_main(lambda: lm.on_todo(msg))
         elif msg.get("type") == "icons":
             self.wanted = {k.lower(): v for k, v in (msg.get("icons") or {}).items()}
             self.plugin.server.scheduler.run_task(self.plugin, self._apply_icons)

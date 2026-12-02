@@ -2054,6 +2054,10 @@ a.tl-name:hover { color: var(--text); text-decoration: underline; }
 .map-soon-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 .ov-mapline { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 2px 2px 14px; }
 .ov-mapline svg { width: 14px; height: 14px; vertical-align: -2px; }
+.ov-mapbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.ov-redraw { padding: 0 2px 14px; }
+.ov-redraw-bar { height: 8px; border-radius: 99px; background: var(--surface-2, rgba(128,128,160,.2)); overflow: hidden; }
+.ov-redraw-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #22d3ee, #3b82f6, #a855f7); transition: width .6s ease; }
 
 /* Pinned messages and search */
 .msg-pinned { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; font-size: .7rem; font-weight: 700; color: var(--accent-text); }

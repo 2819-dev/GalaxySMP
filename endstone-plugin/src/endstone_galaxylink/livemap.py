@@ -22,6 +22,11 @@ from importlib import resources
 RADIUS = 5              # chunks around each player
 PER_RUN = 2             # chunks drawn per run (every 2 seconds)
 REDRAW_SECONDS = 600
+REDRAW_BATCH = 6        # "Redraw the whole map": chunks loaded at a time (each gets its own tiny ticking area: unexplored land is never generated)
+REDRAW_PER_TICK = 3     # ... and drawn per run (every 2 seconds)
+REDRAW_WAIT = 30        # seconds a batch may take to load before the chunks that didn't load are skipped
+REDRAW_MIN_TPS = 17.5   # the redraw pauses while the server runs slower than this
+AREA = "gsmp_map_"      # ticking areas gsmp_map_0 ... gsmp_map_9
 STYLE = 5               # map look version (3 = with heights for the 3D view, 4 = every block has its own map colour, 5 = true colours + air)
 LIVE_EVERY = 5          # seconds between live player updates
 MARKERS_EVERY = 60
@@ -190,6 +195,18 @@ class LiveMap:
         self.method = None       # how the top block is read (some server versions lack the fast way)
         self.started = False
         self.enabled = False     # switched on from the Control Panel (the website tells us when we connect)
+        self.redraw = False      # "Redraw the whole map" (Control Panel > Overview): every chunk the website has is drawn again
+        self.rd_queue = []       # (cx, cz) the website gave us, not started yet
+        self.rd_batch = []       # (cx, cz) being loaded / drawn right now
+        self.rd_areas = []       # names of the ticking areas holding that batch
+        self.rd_after = None     # where we are in the website's list
+        self.rd_waiting = 0      # when we asked for more (0 = not asking)
+        self.rd_finished = False # the website has nothing more
+        self.rd_started = 0      # when the current batch started loading
+        self.rd_hold = 0         # no new batch before this time (busy server, or no free ticking area)
+        self.rd_drawn = 0
+        self.rd_skipped = 0
+        self.rd_size = REDRAW_BATCH
         global ADDONS
         from endstone_galaxylink.blockcolors import AddonColors
         ADDONS = AddonColors(plugin, MC)
@@ -203,15 +220,23 @@ class LiveMap:
         """Every 2 seconds."""
         voice = self.voice()
         if voice is None or not self.enabled:
+            if self.rd_batch:   # the map was switched off or the website went away: let go of the chunks
+                self.drop_batch(requeue=True)
             return
         if not self.started:
             self.started = True
-            pass
+            self.clean_areas()   # areas left behind by a crash in the middle of a redraw
         now = time.time()
         try:
             self.draw_some(voice, now)
         except Exception as e:
             self.fail(f"Map drawing failed: {e}")
+        if self.redraw:
+            try:
+                self.redraw_step(voice, now)
+            except Exception as e:
+                self.fail(f"Map redraw failed: {e}")
+                self.drop_batch(requeue=False)
         if now >= self.next_live:
             self.next_live = now + LIVE_EVERY
             try:
@@ -236,6 +261,8 @@ class LiveMap:
     def set_enabled(self, on):
         if bool(on) != self.enabled:
             self.enabled = bool(on)
+            if not on and self.rd_batch:
+                self.drop_batch(requeue=True)
             self.plugin.logger.info("Live map: on (drawing for galaxymc.us/map)" if on else "Live map: off (switched off in the Control Panel)")
             self.next_live = self.next_markers = 0
 
@@ -287,20 +314,162 @@ class LiveMap:
             return
         chunks = []
         for _, (cx, cz), dim in todo:
-            drawn = self.draw_chunk(dim, cx, cz)
+            c = self.pack(dim, cx, cz)
             self.drawn[(cx, cz)] = now
-            if drawn is not None:
-                rgb, heights = drawn
-                chunks.append({"cx": cx, "cz": cz, "rgb": base64.b64encode(rgb).decode("ascii"),
-                               "h": base64.b64encode(heights).decode("ascii")})
+            if c:
+                chunks.append(c)
         if len(self.drawn) > 20000:  # forget the oldest so memory stays small
             for k in sorted(self.drawn, key=self.drawn.get)[:5000]:
                 self.drawn.pop(k, None)
-        if chunks:
-            voice.send_json({"type": "map_chunks", "dim": "overworld", "style": STYLE, "chunks": chunks})
-            self.sent += len(chunks)
-            if self.last_error and self.last_error.startswith("Map drawing failed"):
-                self.last_error = None
+        self.flush(voice, chunks)
+
+    def pack(self, dim, cx, cz):
+        """One chunk as the website wants it, or None when it couldn't be read."""
+        drawn = self.draw_chunk(dim, cx, cz)
+        if drawn is None:
+            return None
+        rgb, heights = drawn
+        return {"cx": cx, "cz": cz, "rgb": base64.b64encode(rgb).decode("ascii"), "h": base64.b64encode(heights).decode("ascii")}
+
+    def flush(self, voice, chunks):
+        if not chunks:
+            return
+        voice.send_json({"type": "map_chunks", "dim": "overworld", "style": STYLE, "chunks": chunks})
+        self.sent += len(chunks)
+        if self.last_error and self.last_error.startswith("Map drawing failed"):
+            self.last_error = None
+
+    # ---------- redraw the whole map ----------
+    # The website lists the chunks it already has (a few hundred at a time, in tidy order). We load a handful, draw them
+    # and let them go, so the whole map gets the current look without anyone walking there. Only chunks the website
+    # already has are touched, so land nobody explored is never generated.
+    def set_redraw(self, on):
+        on = bool(on)
+        if on == self.redraw:
+            return
+        self.redraw = on
+        self.drop_batch(requeue=False)
+        self.rd_queue, self.rd_after, self.rd_waiting, self.rd_finished = [], None, 0, False
+        self.rd_drawn = self.rd_skipped = 0
+        self.rd_size = REDRAW_BATCH
+        self.rd_hold = 0
+        self.plugin.logger.info("Live map: redrawing every mapped chunk (switched on in the Control Panel)" if on else "Live map: redraw stopped")
+
+    def on_todo(self, msg):
+        """The website's answer: the next chunks to redraw."""
+        self.rd_waiting = 0
+        if not self.redraw:
+            return
+        for c in msg.get("chunks") or []:
+            try:
+                self.rd_queue.append((int(c[0]), int(c[1])))
+            except Exception:
+                continue
+        a = msg.get("after")
+        if isinstance(a, list) and len(a) == 4:
+            self.rd_after = [int(n) for n in a]
+        if msg.get("done") or not msg.get("chunks"):
+            self.rd_finished = True
+
+    def cmd(self, line):
+        from endstone_galaxylink.safety import run_cmd
+        return run_cmd(self.plugin, f"execute in overworld run {line}", quiet=True)
+
+    def clean_areas(self):
+        for i in range(10):
+            try:
+                self.cmd(f"tickingarea remove {AREA}{i}")
+            except Exception:
+                pass
+
+    def drop_batch(self, requeue):
+        """Lets go of the chunks being loaded (their ticking areas are removed). requeue=True: they're tried again later."""
+        if requeue and self.rd_batch:
+            self.rd_queue[:0] = self.rd_batch
+        elif self.rd_batch:
+            self.rd_skipped += len(self.rd_batch)
+        self.rd_batch = []
+        for name in self.rd_areas:
+            try:
+                self.cmd(f"tickingarea remove {name}")
+            except Exception:
+                pass
+        self.rd_areas = []
+
+    def busy(self):
+        try:
+            tps = float(getattr(self.plugin.server, "current_tps", 20.0))
+        except Exception:
+            return False
+        return tps < REDRAW_MIN_TPS
+
+    def redraw_step(self, voice, now):
+        dim = self.plugin.server.level.get_dimension("Overworld")
+        if dim is None:
+            return
+        if self.rd_batch:    # a batch is loading or being drawn
+            loaded = self.loaded(dim)
+            ready = [c for c in self.rd_batch if c in loaded]
+            if len(ready) < len(self.rd_batch) and now - self.rd_started < REDRAW_WAIT:
+                return       # still loading
+            self.loaded_now = loaded
+            todo = ready[:REDRAW_PER_TICK]
+            chunks = []
+            for cx, cz in todo:
+                try:
+                    c = self.pack(dim, cx, cz)
+                except Exception:
+                    c = None
+                self.drawn[(cx, cz)] = now
+                if c:
+                    chunks.append(c)
+                else:
+                    self.rd_skipped += 1
+            self.flush(voice, chunks)
+            self.rd_drawn += len(chunks)
+            self.rd_batch = [c for c in self.rd_batch if c not in todo]
+            if not any(c in loaded for c in self.rd_batch):   # what's left never loaded: skip it
+                self.drop_batch(requeue=False)
+            return
+        if now < self.rd_hold:
+            return
+        if self.busy():      # the server is struggling: wait, never make it worse
+            self.rd_hold = now + 10
+            return
+        if not self.rd_queue:
+            if self.rd_finished:
+                self.finish_redraw(voice)
+            elif not self.rd_waiting or now - self.rd_waiting > 30:
+                self.rd_waiting = now
+                voice.send_json({"type": "map_todo", "after": self.rd_after})
+            return
+        loaded = self.loaded(dim)
+        batch = self.rd_queue[:self.rd_size]
+        del self.rd_queue[:self.rd_size]
+        self.rd_batch, self.rd_started = list(batch), now
+        for cx, cz in batch:
+            if (cx, cz) in loaded:
+                continue     # already in memory (a player is near): no area needed
+            name = f"{AREA}{len(self.rd_areas)}"
+            x, z = cx * 16, cz * 16
+            ok = False
+            try:
+                ok = self.cmd(f"tickingarea add {x} 0 {z} {x + 15} 0 {z + 15} {name} true")
+            except Exception:
+                ok = False
+            if not ok:       # no free ticking area (the world only has a few): shrink the batches and try again soon
+                self.rd_size = max(1, len(self.rd_areas))
+                self.rd_hold = now + 20
+                i = self.rd_batch.index((cx, cz))
+                self.rd_queue[:0] = self.rd_batch[i:]
+                self.rd_batch = self.rd_batch[:i]
+                break
+            self.rd_areas.append(name)
+
+    def finish_redraw(self, voice):
+        self.redraw = False
+        self.plugin.logger.info(f"Live map: redraw finished ({self.rd_drawn} chunks drawn, {self.rd_skipped} skipped)")
+        voice.send_json({"type": "map_redraw_done", "drawn": self.rd_drawn, "skipped": self.rd_skipped})
 
     def draw_chunk(self, dim, cx, cz):
         x0, z0 = cx * 16, cz * 16

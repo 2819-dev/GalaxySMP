@@ -23,6 +23,54 @@ export async function recordChunks(env, msg) {
     ON CONFLICT (dim, cx, cz) DO UPDATE SET rgb = EXCLUDED.rgb, heights = coalesce(EXCLUDED.heights, map_chunks.heights), updated_at = now()`));
 }
 
+// ---------- Redraw the whole map (Control Panel > Overview) ----------
+// The server walks through every chunk the map already has (never exploring new land) and draws it again with the
+// current look. economy_config 'map_redraw' = { on, since, by, doneAt, skipped }: a chunk still needs redrawing while
+// its updated_at is before `since`, so a stopped or interrupted redraw picks up where it left off.
+export async function redrawState(sql) {
+  const [row] = await sql`SELECT value FROM economy_config WHERE key = 'map_redraw'`;
+  const v = row?.value && typeof row.value === "object" ? row.value : {};
+  return { on: v.on === true, since: typeof v.since === "string" ? v.since : null, by: v.by || null, doneAt: v.doneAt || null, skipped: Number(v.skipped) || 0 };
+}
+
+export async function saveRedraw(sql, value, by) {
+  await sql`INSERT INTO economy_config (key, value, updated_by) VALUES ('map_redraw', ${JSON.stringify(value)}::jsonb, ${by || "system"})
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`;
+}
+
+// How many chunks are still waiting (and how many there are).
+export async function redrawProgress(sql, since) {
+  if (!since) return { left: 0, total: 0 };
+  const [r] = await sql`SELECT count(*)::int AS total, (count(*) FILTER (WHERE updated_at < ${since}::timestamptz))::int AS left FROM map_chunks WHERE dim = 'overworld'`;
+  return { left: r.left, total: r.total };
+}
+
+// The plugin asks for the next chunks to redraw: { after: [a, b, c, d] } = where it stopped (nothing = from the start).
+// They come in tidy order (4 x 4 chunk blocks), so the server loads neighbours together and walks the map once.
+export async function redrawTodo(env, msg) {
+  const sql = getDb(env);
+  const st = await redrawState(sql);
+  if (!st.on || !st.since) return { type: "map_todo", chunks: [], done: true };
+  const a = Array.isArray(msg.after) && msg.after.length === 4 && msg.after.every((n) => Number.isInteger(n) && Math.abs(n) < 1e7) ? msg.after : [-1e7, -1e7, -1e7, -1e7];
+  const rows = await sql`
+    SELECT cx, cz, floor(cx::numeric / 4)::int AS bx, floor(cz::numeric / 4)::int AS bz FROM map_chunks
+     WHERE dim = 'overworld' AND updated_at < ${st.since}::timestamptz
+       AND (floor(cx::numeric / 4)::int, floor(cz::numeric / 4)::int, cx, cz) > (${a[0]}, ${a[1]}, ${a[2]}, ${a[3]})
+     ORDER BY 3, 4, 1, 2 LIMIT 240`;
+  const last = rows[rows.length - 1];
+  return { type: "map_todo", chunks: rows.map((r) => [r.cx, r.cz]), after: last ? [last.bx, last.bz, last.cx, last.cz] : a, done: rows.length === 0 };
+}
+
+// The plugin reached the end: how many it drew and how many it couldn't (not loadable).
+export async function redrawFinished(env, msg) {
+  const sql = getDb(env);
+  const st = await redrawState(sql);
+  if (!st.on) return;
+  const { left } = await redrawProgress(sql, st.since);
+  await saveRedraw(sql, { on: false, since: st.since, by: st.by, doneAt: new Date().toISOString(), skipped: left }, "server");
+  await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (NULL, 'map.redraw.done', ${JSON.stringify({ skipped: left, drawn: Number(msg.drawn) || 0 })}::jsonb)`;
+}
+
 // GET /api/map/info: which regions have land, and the live players + markers.
 export async function mapInfo(request, env) {
   const sql = getDb(env);

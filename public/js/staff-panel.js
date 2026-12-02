@@ -32,6 +32,7 @@ const ACTION_WORDS = {
   "ticket.update": "updated a ticket", "game.announce": "announced in game", "game.givekey": "gave crate keys", "game.op": "made a player operator", "game.deop": "removed an operator", "game.warn": "warned a player",
   "game.mute": "muted a player", "game.unmute": "unmuted a player", "game.kick": "kicked a player", "game.ban": "banned a player", "game.unban": "unbanned a player",
   "rank.assign": "gave a rank", "rank.remove": "removed a rank", "rank.update": "edited a rank", "rank.create": "made a rank", "rank.delete": "deleted a rank",
+  "map.on": "turned the map on", "map.off": "turned the map off", "map.redraw.start": "started redrawing the map", "map.redraw.stop": "stopped redrawing the map", "map.redraw.done": "finished redrawing the map",
   "plan.give": "gave a plan", "plan.remove": "removed a plan", "economy.money": "changed money", "economy.shop": "changed shop prices", "promo.create": "made a promo code", "promo.pause": "paused a promo code", "promo.resume": "turned on a promo code", "promo.delete": "deleted a promo code",
   mute: "muted a member", unmute: "unmuted a member", ban: "banned a member", unban: "unbanned a member", role: "changed a role", delete: "deleted a message",
 };
@@ -66,6 +67,7 @@ function headImg(src, size = 36, name = "") {
 
 export function setupPanel({ loaders, power, owner, selectTab, toast, setBadge }) {
   const admin = power >= 100;
+  let redrawTimer = 0;   // refreshes the Overview while the map is being redrawn
 
   // ---------- Overview ----------
   loaders.overview = async () => {
@@ -145,10 +147,24 @@ export function setupPanel({ loaders, power, owner, selectTab, toast, setBadge }
         try { await postJson("/api/panel/map", { enabled: !m.enabled }); toast(m.enabled ? "The map is off: galaxymc.us/map says Coming soon." : "The map is on: the server starts drawing it."); loaders.overview(); }
         catch (err) { toast(err.message); e.target.disabled = false; }
       } }) : null;
+    // Redraw the whole map: the server draws every mapped chunk again (never explores new land); this shows how far it is.
+    const rd = m.redraw || {};
+    const redrawBtn = admin && m.enabled && m.chunks ? h("button", { class: "btn btn-secondary btn-sm", type: "button", text: rd.on ? "Stop redrawing" : "Redraw the whole map",
+      onclick: async (e) => {
+        e.target.disabled = true;
+        try { const r = await postJson("/api/panel/map/redraw", { action: rd.on ? "stop" : "start" }); toast(r.message); loaders.overview(); }
+        catch (err) { toast(err.message); e.target.disabled = false; }
+      } }) : null;
+    const redrawLine = rd.on
+      ? h("div", { class: "ov-redraw" }, h("div", { class: "ov-redraw-bar", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(100 * (1 - rd.left / Math.max(1, rd.total))) },
+          h("i", { style: `width:${Math.max(2, Math.round(100 * (1 - rd.left / Math.max(1, rd.total))))}%` })),
+        h("p", { class: "text-3 small", style: "margin:4px 0 0", text: `Redrawing the map: ${(rd.total - rd.left).toLocaleString()} of ${rd.total.toLocaleString()} chunks done. It draws a few at a time so the server stays smooth, and it only redraws land that is already on the map.${d.server.online ? "" : " The server is offline, so it waits."}` }))
+      : rd.doneAt ? h("p", { class: "text-3 small", style: "margin:0 0 10px", text: `The last redraw finished ${ago(rd.doneAt)}${rd.skipped ? ` (${rd.skipped.toLocaleString()} chunks couldn't be loaded and kept their old look)` : ""}.` }) : null;
+    if (rd.on) { clearTimeout(redrawTimer); redrawTimer = setTimeout(() => { if (document.getElementById("overview")?.offsetParent) loaders.overview(); }, 20000); }
     const mapLine = h("div", { class: "ov-mapline" }, h("p", { class: "text-3 small", style: "margin:0" }, iconEl("map"), " Server map: ",
       m.enabled ? (m.chunks ? `on · ${m.chunks.toLocaleString()} chunks mapped, last drawn ${ago(m.lastChunk)}. ` : "on · nothing mapped yet. ") : "off · galaxymc.us/map shows Coming soon. ",
-      m.enabled ? h("a", { href: "/map", text: "Open the map" }) : null), mapToggle);
-    box.replaceChildren(...[warn, packWarn, conflicts, mapWarn].filter(Boolean), grid, mapLine, h("div", { class: "ov-cols" }, quick, h("div", { class: "stack", style: "gap:16px" }, online, recent)));
+      m.enabled ? h("a", { href: "/map", text: "Open the map" }) : null), h("div", { class: "ov-mapbtns" }, redrawBtn, mapToggle));
+    box.replaceChildren(...[warn, packWarn, conflicts, mapWarn].filter(Boolean), grid, mapLine, redrawLine, h("div", { class: "ov-cols" }, quick, h("div", { class: "stack", style: "gap:16px" }, online, recent)));
   };
 
   // ---------- Tickets ----------

@@ -360,6 +360,7 @@ const routes = [
   ["GET", "/api/pvp/top", (req, env, ctx, url) => import("./routes/pvp.js").then((m) => m.top(req, env, ctx, url))],
   ["GET", "/api/map/info", (req, env) => livemap.mapInfo(req, env)],
   ["POST", "/api/panel/map", (req, env) => panel.setMap(req, env)],
+  ["POST", "/api/panel/map/redraw", (req, env) => panel.setMapRedraw(req, env)],
   ["GET", "/api/panel/voice-rooms", (req, env) => panel.voiceRooms(req, env)],
   ["GET", "/api/voice/rooms", (req, env) => panel.publicVoiceRooms(req, env)],
   ["POST", "/api/panel/voice-rooms", (req, env) => panel.voiceRooms(req, env)],

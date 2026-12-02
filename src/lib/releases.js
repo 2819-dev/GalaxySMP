@@ -822,6 +822,14 @@ Find it at galaxymc.us/partner.`,
 - **Air is drawn as air:** empty space and the void now show as a dark sky color, so it's clear the place is empty and not just unexplored.
 - **Fills in as you play:** each area is redrawn the next time someone explores near it, so the new look spreads across the map over time.`,
   },
+  {
+    id: "2026-12-02-map-redraw",
+    title: "Redraw the whole map in one go",
+    body: `The map no longer has to wait for players to walk around to show its new look.
+- **One button:** the Control Panel now has a "Redraw the whole map" button on the Overview. The server goes through every area that is already on the map and draws it again with the current colors.
+- **Gentle on the server:** it loads a few areas at a time, pauses whenever the server slows down, and never explores or creates new land. You can stop it at any time and start it again later: it carries on with what is left.
+- **Shows its progress:** the Overview shows how many areas are done, and says when it has finished.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

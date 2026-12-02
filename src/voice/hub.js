@@ -22,7 +22,7 @@ import { planMessage } from "../routes/plans.js";
 import { pluginMessage as serverControlMessage } from "../routes/servercontrol.js";
 import { hubStub } from "../routes/chat.js";
 import { notify } from "../routes/notify.js";
-import { recordChunks } from "../routes/map.js";
+import { recordChunks, redrawState, redrawTodo, redrawFinished } from "../routes/map.js";
 import { tradeFromGame } from "../routes/trades.js";
 
 const DOWN_AFTER_MS = 3 * 60 * 1000; // quick restarts (under 3 minutes) don't send notifications
@@ -531,6 +531,13 @@ export class VoiceHub extends DurableObject {
     if (msg.type === "map_chunks") {
       return recordChunks(this.env, msg).catch((e) => console.error("map chunks failed", e));
     }
+    if (msg.type === "map_todo") {   // the server asks which chunks to redraw next
+      return redrawTodo(this.env, msg).then((reply) => { const plugin = this.pluginSocket(); if (plugin) this.send(plugin, reply); })
+        .catch((e) => console.error("map todo failed", e));
+    }
+    if (msg.type === "map_redraw_done") {
+      return redrawFinished(this.env, msg).catch((e) => console.error("map redraw done failed", e));
+    }
     if (msg.type === "map_live") {
       const players = (Array.isArray(msg.players) ? msg.players : []).slice(0, 200).map((p) => ({
         name: String(p.name || "").slice(0, 32), xuid: String(p.xuid || "").slice(0, 20), x: Number(p.x) || 0, z: Number(p.z) || 0, yaw: Number(p.yaw) || 0 }));
@@ -871,6 +878,7 @@ export class VoiceHub extends DurableObject {
     try {
       const [row] = await getDb(this.env)`SELECT value FROM economy_config WHERE key = 'map_enabled'`;
       this.send(plugin, { type: "map", enabled: row?.value === true });
+      this.send(plugin, { type: "map_redraw", on: (await redrawState(getDb(this.env))).on });
     } catch (e) {
       console.error("map setting failed", e);
     }
