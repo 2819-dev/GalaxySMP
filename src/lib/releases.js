@@ -772,6 +772,17 @@ Find it at galaxymc.us/partner.`,
 - **Quiet by design:** these lines never count as unread messages, never send notifications and clear out after two days.
 - **No flicker:** if someone reconnects within a few seconds, nothing is shown.`,
   },
+  {
+    id: "2026-12-02-wrapped-animations",
+    title: "Galaxy Wrapped is now more alive",
+    body: `Your recap has a fresh look, with smoother motion from the first slide to the last.
+- **A living night sky:** twinkling stars, drifting lights and shooting stars, and the whole sky pulses gently with the music.
+- **Slides that flow:** each slide glides out and the next one comes in, with headings arriving word by word and everything appearing one piece at a time.
+- **Numbers that count up:** hours, blocks and money count up and finish with a little sparkle.
+- **Celebrations:** confetti for your player type and at the end, plus a burst for your gaming partner and achievements.
+- **A nicer share card:** a new design with a glowing frame, colored stat cards and a spotlight on your player type. On a computer it tilts towards your mouse.
+- **Gentle on request:** if your device is set to reduce motion, Wrapped plays without the moving parts and shows every number straight away.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
