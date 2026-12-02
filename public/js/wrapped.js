@@ -338,6 +338,43 @@ function blockCompare(n) {
   return "Every block counts!";
 }
 
+const hour12 = (n) => `${n % 12 || 12} ${n < 12 ? "AM" : "PM"}`;
+const hourTick = (n) => (n % 6 ? "" : n === 0 ? "12a" : n < 12 ? `${n}a` : n === 12 ? "12p" : `${n - 12}p`);
+const topPct = (pct) => (pct >= 100 ? "#1" : `Top ${Math.max(1, 100 - pct)}%`);
+const niceHours = (v) => `${Number(v) % 1 ? Number(v).toFixed(1) : Number(v)} hour${Number(v) === 1 ? "" : "s"}`;
+const minutesText = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`);
+const monthYear = (s) => new Date(`${s}T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+// something fun to compare the hours with
+function timeFun(hours) {
+  if (hours >= 48) { const d = Number((hours / 24).toFixed(hours / 24 >= 10 ? 0 : 1)); return `That's ${d} days without a single break.`; }
+  if (hours >= 8) return `That's about ${Math.round(hours / 2)} movies back to back.`;
+  return null;
+}
+
+// bars that grow (values are compared with the biggest one)
+function chart(values, labels, { peak = -1, label = "" } = {}) {
+  const top = Math.max(1e-9, ...values);
+  return h("div", { class: "wr-chart", role: "img", "aria-label": label },
+    ...values.map((v, k) => h("div", { class: `wr-col${k === peak ? " peak" : ""}`, style: `--k:${k}` },
+      h("div", { class: "wr-bar" }, h("i", { style: `height:${Math.max(v > 0 ? 7 : 2, Math.round((v / top) * 100))}%` })),
+      h("small", { text: labels[k] || "" }))));
+}
+
+// a ring that fills up to pct (0 to 100)
+function ring(label, pct, text) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("aria-hidden", "true");
+  for (const cls of ["track", "arc"]) {
+    const c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", "50"); c.setAttribute("cy", "50"); c.setAttribute("r", "41"); c.setAttribute("class", cls);
+    if (cls === "arc") { c.setAttribute("pathLength", "100"); c.style.setProperty("--p", String(Math.max(4, Math.min(100, Number(pct) || 0)))); }
+    svg.append(c);
+  }
+  return h("div", { class: "wr-ring" }, h("div", { class: "wr-ring-box" }, svg, h("b", { text })), h("small", { text: label }));
+}
+
 function buildSlides(d, period) {
   const me = d.me, sv = d.server, slides = [];
   const year = period.kind === "year";
@@ -347,44 +384,89 @@ function buildSlides(d, period) {
       line(d.linked ? "You didn't play in this period, but here's how the server did." : "Link your Minecraft account (type /link in game) to get your own recap. Here's how the server did."));
   } else {
     add(0, kicker(period.title), h("h1", { class: "wr-title", text: `${me.name}, ${year ? `this was your ${period.short}` : "here are your last 2 months"}` }),
-      line(year ? "Let's look back at your year on GalaxySMP." : `${period.range} on GalaxySMP.`), h("div", { class: "wr-spark" }, iconEl("sparkles")));
+      line(year ? "Let's look back at your year on GalaxySMP." : `${period.range} on GalaxySMP.`),
+      me.since ? h("div", { class: "wr-pills" }, pill(`On GalaxySMP since ${monthYear(me.since)}`)) : null,
+      h("div", { class: "wr-spark" }, iconEl("sparkles")));
     if (me.quiet) {
       add(1, kicker("A quiet one"), h("h2", { class: "wr-h", text: me.hours ? `You played ${me.hours} hour${me.hours === 1 ? "" : "s"}` : "You took a little break" }),
         line("Play more and your next recap will be packed with stats. We'll be here!"));
     } else {
+      // time played, with a comparison and how it stacks up
+      const fun = timeFun(me.hours);
+      const more = me.vsPrev && me.vsPrev.pct >= 5 ? pill(`${fmt(me.vsPrev.pct)}% more than ${year ? "last year" : "last time"}`) : null;
+      const rank = me.rank && me.rank <= 10 && me.ranked >= 5 ? pill(`#${me.rank} most time played`) : null;
       add(1, kicker("Time played"), big(me.hours, { decimals: me.hours < 100 && me.hours % 1 ? 1 : 0 }), h("p", { class: "wr-unit", text: "hours on GalaxySMP" }),
-        me.playPct >= 50 ? line(`${beat(me.playPct)}${me.playPct >= 100 ? "" : "."}`, "hl") : line("Every hour counts."),
-        h("div", { class: "wr-pills" }, pill(`${me.days} day${me.days === 1 ? "" : "s"} played`), pill(`${fmt(me.sessions)} sessions`)));
+        fun ? line(fun) : null,
+        me.playPct >= 50 ? line(`${beat(me.playPct)}${me.playPct >= 100 ? "" : "."}`, "hl") : fun ? null : line("Every hour counts."),
+        h("div", { class: "wr-pills" }, pill(`${me.days} day${me.days === 1 ? "" : "s"} played`), pill(`${fmt(me.sessions)} sessions`), more, rank));
+      // the year month by month / the 2 months week by week
+      if (me.buckets?.length >= 3) {
+        const vals = me.buckets.map((b) => b.hours), peak = vals.indexOf(Math.max(...vals)), pk = me.buckets[peak];
+        add(5, kicker(year ? "Your year, month by month" : "Your 2 months, week by week"), h("h2", { class: "wr-h", text: year ? `${pk.name} was your month` : "Your busiest week" }),
+          chart(vals, me.buckets.map((b) => b.label), { peak, label: `Hours played: ${me.buckets.map((b) => `${b.label} ${b.hours}`).join(", ")}` }),
+          line(`${niceHours(pk.hours)} in ${pk.name}, your busiest ${year ? "month" : "week"}.`, "hl"));
+      }
       if (me.partOfDay) {
         const [ic, title, text] = PARTS[me.partOfDay];
         add(2, kicker("When you play"), h("div", { class: "wr-icon" }, iconEl(ic)), h("h2", { class: "wr-h", text: title }), line(text),
-          h("div", { class: "wr-pills" }, me.favoriteDay ? pill(`Favorite day: ${me.favoriteDay}`) : null, me.longestMin ? pill(`Longest session: ${me.longestMin >= 60 ? `${Math.floor(me.longestMin / 60)}h ${me.longestMin % 60}m` : `${me.longestMin} min`}`) : null));
+          me.hourBars?.length === 24 ? chart(me.hourBars, me.hourBars.map((_, n) => hourTick(n)), { peak: me.peakHour ?? -1, label: "When you play, hour by hour" }) : null,
+          h("div", { class: "wr-pills" }, me.peakHour != null ? pill(`Peak hour: ${hour12(me.peakHour)}`) : null, me.favoriteDay ? pill(`Favorite day: ${me.favoriteDay}`) : null,
+            me.longestMin ? pill(`Longest session: ${minutesText(me.longestMin)}`) : null));
+      }
+      // dedication: a streak of days in a row, or the single biggest day
+      if (me.streak >= 3) {
+        add(7, kicker("Dedication"), h("div", { class: "wr-icon" }, iconEl("flame")), big(me.streak), h("p", { class: "wr-unit", text: "days in a row" }),
+          me.bestDay ? line(`Your biggest day was ${longDay(me.bestDay.day)}: ${minutesText(me.bestDay.minutes)} in one day.`, "hl") : line("That's your longest streak."));
+      } else if (me.bestDay && me.bestDay.minutes >= 180) {
+        add(7, kicker("Your biggest day"), h("div", { class: "wr-icon" }, iconEl("calendar")), h("h2", { class: "wr-h", text: longDay(me.bestDay.day) }),
+          line(`You played ${minutesText(me.bestDay.minutes)} that day, your longest of ${year ? "the year" : "these 2 months"}.`, "hl"));
       }
       if (me.mined) add(3, kicker("Blocks mined"), h("div", { class: "wr-icon" }, iconEl("pickaxe")), big(me.mined), line(blockCompare(me.mined)),
         me.minedPct >= 50 ? h("div", { class: "wr-pills" }, pill(beat(me.minedPct))) : null);
       if (me.placed) add(4, kicker("Blocks placed"), h("div", { class: "wr-icon" }, iconEl("bricks")), big(me.placed), line(me.placed > me.mined ? "You built more than you broke. A true builder!" : "Block by block, you left your mark."),
         me.placedPct >= 50 ? h("div", { class: "wr-pills" }, pill(beat(me.placedPct))) : null);
-      if (me.kills || me.bwWins) add(5, kicker("In battle"), h("div", { class: "wr-icon" }, iconEl("sword")),
-        h("div", { class: "wr-duo" },
-          me.kills ? h("div", {}, big(me.kills), h("p", { class: "wr-unit", text: "mobs defeated" })) : null,
-          me.bwWins ? h("div", {}, big(me.bwWins), h("p", { class: "wr-unit", text: `Bedwars win${me.bwWins === 1 ? "" : "s"}` })) : null),
-        me.bwKills ? line(`Plus ${fmt(me.bwKills)} Bedwars kills.`) : null);
+      const pv = me.pvp, bw = me.bedwars;
+      if (me.kills || me.bwWins || pv || bw) {
+        const stats = [me.kills ? [me.kills, "mobs defeated"] : null, me.bwWins ? [me.bwWins, `Bedwars win${me.bwWins === 1 ? "" : "s"}`] : null, pv?.wins ? [pv.wins, `PvP win${pv.wins === 1 ? "" : "s"}`] : null].filter(Boolean).slice(0, 2);
+        add(5, kicker("In battle"), h("div", { class: "wr-icon" }, iconEl("sword")),
+          stats.length ? h("div", { class: "wr-duo" }, ...stats.map(([n, t]) => h("div", {}, big(n), h("p", { class: "wr-unit", text: t })))) : h("h2", { class: "wr-h", text: "You joined the fight" }),
+          h("div", { class: "wr-pills" }, pv ? pill(`${pv.matches} PvP match${pv.matches === 1 ? "" : "es"}`) : null, pv?.rating > 0 ? pill(`+${pv.rating} PvP rating`) : null,
+            bw ? pill(`${bw.games} Bedwars game${bw.games === 1 ? "" : "s"}`) : null, bw?.beds > 0 ? pill(`${bw.beds} bed${bw.beds === 1 ? "" : "s"} destroyed`) : null,
+            me.bwKills ? pill(`${fmt(me.bwKills)} Bedwars kills`) : null));
+      }
       if (me.money > 0 || me.web.jobsDone || me.quests) add(6, kicker("Money"), h("div", { class: "wr-icon" }, iconEl("coins")),
         me.money > 0 ? h("div", {}, big(me.money, { format: (v) => `+${usd(v)}` }), h("p", { class: "wr-unit", text: "added to your balance" })) : null,
         h("div", { class: "wr-pills" }, me.quests ? pill(`${fmt(me.quests)} quests done`) : null, me.web.jobsDone ? pill(`${me.web.jobsDone} #Jobs done (${usd(me.web.jobsEarned)})`) : null, me.web.trades ? pill(`${me.web.trades} trades`) : null));
+      // how you compare with everyone else
+      const cats = [["Playtime", me.playPct, me.hours > 0], ["Mining", me.minedPct, me.mined > 0], ["Building", me.placedPct, me.placed > 0],
+        ["Fighting", me.killsPct, me.kills > 0], ["Earning", me.moneyPct, me.money > 0]]
+        .filter(([, pct, has]) => has && Number.isFinite(pct)).sort((a, b) => b[1] - a[1]).slice(0, 4);
+      if (cats.length >= 2 && cats[0][1] >= 50) {
+        add(0, kicker("How you stack up"), h("h2", { class: "wr-h", text: "Among all players" }),
+          h("div", { class: "wr-rings" }, ...cats.map(([name, pct]) => ring(name, pct, topPct(pct)))),
+          line(`Your strongest: ${cats[0][0].toLowerCase()}, ${cats[0][1] >= 100 ? "number one on the server" : `in the top ${Math.max(1, 100 - cats[0][1])}%`}.`, "hl"));
+      }
       if (me.friends?.length) {
         const [f, ...rest] = me.friends;
         add(7, kicker("Your gaming partner"), h("div", { class: "wr-icon" }, iconEl("users")), h("h2", { class: "wr-h wr-name", text: f.name }),
           line(`You played together for ${f.hours} hour${f.hours === 1 ? "" : "s"}.`, "hl"),
+          me.friendCount > 1 ? line(`You shared the server with ${me.friendCount} different players.`) : null,
           rest.length ? h("div", { class: "wr-pills" }, ...rest.map((r) => pill(`${r.name} · ${r.hours}h`))) : null).fx = "burst";
       }
+      if (me.pets || me.items >= 3) {
+        add(3, kicker("Along the way"), h("div", { class: "wr-icon" }, iconEl("paw")),
+          h("h2", { class: "wr-h", text: me.pets ? `You welcomed ${me.pets.total} new pet${me.pets.total === 1 ? "" : "s"}` : `${fmt(me.items)} new items discovered` }),
+          me.pets ? h("div", { class: "wr-pills" }, ...me.pets.names.map((n) => pill(n)), me.items >= 3 ? pill(`${fmt(me.items)} new items in your collection`) : null) : line("Another page filled in your collection book."));
+      }
       if (me.achievements) add(0, kicker("Achievements"), h("div", { class: "wr-icon" }, iconEl("trophy2")), big(me.achievements), h("p", { class: "wr-unit", text: `achievement${me.achievements === 1 ? "" : "s"} unlocked` }),
-        me.rarest ? line(`Your rarest: ${me.rarest.name}. Only ${me.rarest.pct}% of players have it.`, "hl") : null).fx = "burst";
+        me.rarest ? line(`Your rarest: ${me.rarest.name}. Only ${me.rarest.pct}% of players have it.`, "hl") : null,
+        me.topAch?.length > 1 ? h("div", { class: "wr-pills" }, ...me.topAch.slice(1).map((a) => pill(`${a.name} · ${a.pct}% have it`))) : null).fx = "burst";
       if (me.web.messages || me.web.dms || me.web.builds) add(1, kicker("In the community"), h("div", { class: "wr-icon" }, iconEl("chat")),
         big(me.web.messages + me.web.dms), h("p", { class: "wr-unit", text: "messages sent on the website" }),
         h("div", { class: "wr-pills" }, me.web.channel ? pill(`Favorite channel: #${me.web.channel}`) : null, me.web.reactions ? pill(`${fmt(me.web.reactions)} reactions on your messages`) : null,
           me.web.emoji && me.web.emoji.length <= 8 ? pill(`Your emoji: ${me.web.emoji}`) : null, me.web.builds ? pill(`${me.web.builds} build${me.web.builds === 1 ? "" : "s"} shared`) : null));
-      add(4, kicker("Your player type"), h("div", { class: "wr-type" }, h("div", { class: "wr-type-ic" }, iconEl(me.type.icon)), h("h2", { class: "wr-h", text: me.type.name })), line(me.type.line)).fx = "cannons";
+      add(4, kicker("Your player type"), h("div", { class: "wr-type" }, h("div", { class: "wr-type-ic" }, iconEl(me.type.icon)), h("h2", { class: "wr-h", text: me.type.name })), line(me.type.line),
+        me.alsoType ? h("div", { class: "wr-pills" }, pill(`Also a bit of ${me.alsoType.name}`)) : null).fx = "cannons";
     }
   }
   // the whole server
@@ -396,6 +478,14 @@ function buildSlides(d, period) {
       h("div", {}, big(sv.players), h("p", { class: "wr-unit", text: "players" }))),
     h("div", { class: "wr-pills" }, sv.newPlayers ? pill(`${sv.newPlayers} new player${sv.newPlayers === 1 ? "" : "s"} joined`) : null,
       sv.messages ? pill(`${fmt(sv.messages)} messages`) : null, sv.jobsDone ? pill(`${sv.jobsDone} jobs done`) : null, sv.bwWins ? pill(`${fmt(sv.bwWins)} Bedwars wins`) : null));
+  // who did the most of each thing
+  const L = sv.leaders || {};
+  const rows = [["pickaxe", "Most blocks mined", L.miner, (v) => `${fmt(v)} blocks`], ["bricks", "Most blocks placed", L.builder, (v) => `${fmt(v)} blocks`],
+    ["sword", "Most mobs defeated", L.fighter, (v) => `${fmt(v)} mobs`], ["coins", "Biggest earner", L.earner, (v) => `+${usd(v)}`], ["trophy2", "Most Bedwars wins", L.winner, (v) => `${fmt(v)} wins`]]
+    .filter(([, , who]) => who);
+  if (rows.length >= 3) add(5, kicker("Server leaders"), h("h2", { class: "wr-h", text: "Who did the most" }),
+    h("ol", { class: "wr-top wr-lead" }, ...rows.map(([ic, label, who, val]) => h("li", { class: me && who.name === me.name ? "me" : "" },
+      h("span", { class: "wr-rank" }, iconEl(ic)), h("span", { class: "wr-lead-who" }, h("b", { text: who.name }), h("small", { text: me && who.name === me.name ? `${label} · That's you!` : label })), h("span", { text: val(who.value) })))));
   if (sv.top?.length) add(7, kicker("Most time played"), h("h2", { class: "wr-h", text: "Top players" }),
     h("ol", { class: "wr-top" }, ...sv.top.map((t, i) => h("li", { class: me && t.name === me.name ? "me" : "" }, h("span", { class: "wr-rank", text: String(i + 1) }), h("b", { text: t.name }), h("span", { text: `${t.hours}h` })))),
     sv.busiestDay ? line(`Busiest day: ${longDay(sv.busiestDay.day)}, with ${sv.busiestDay.peak} players online at once.`) : null);
@@ -450,6 +540,10 @@ function shareCanvas(d, period) {
   g.fillText(name.length > 22 ? `${name.slice(0, 21)}…` : name, 90, 430);
   const bar = g.createLinearGradient(90, 0, 330, 0); bar.addColorStop(0, "#ff5cc8"); bar.addColorStop(1, "#4febfd");
   g.fillStyle = bar; g.beginPath(); g.roundRect(90, 456, 240, 10, 5); g.fill();
+  if (me && !me.quiet && me.playPct >= 50) {
+    const tag = me.rank && me.rank <= 10 && me.ranked >= 5 ? `#${me.rank} most time played` : `Top ${Math.max(1, 100 - me.playPct)}% in playtime`;
+    g.fillStyle = "#9ff4ff"; g.font = font(800, 40); g.fillText(tag, 90, 522);
+  }
   // the stat cards
   const rows = me && !me.quiet ? [
     ["Hours played", String(me.hours)], ["Blocks mined", fmt(me.mined)], ["Blocks placed", fmt(me.placed)],
@@ -557,7 +651,7 @@ function play(d, period) {
     if (s.share) card.append(...shareSlide());
     else card.append(...s.children.filter(Boolean));
     [...card.children].forEach((c, n) => c.style.setProperty("--i", String(n)));
-    for (const box of card.querySelectorAll(".wr-pills, .wr-top, .wr-grid, .wr-duo, .wr-share")) [...box.children].forEach((c, n) => c.style.setProperty("--j", String(n)));
+    for (const box of card.querySelectorAll(".wr-pills, .wr-top, .wr-grid, .wr-duo, .wr-share, .wr-rings")) [...box.children].forEach((c, n) => c.style.setProperty("--j", String(n)));
     card.querySelectorAll(".wr-title, .wr-h").forEach(splitWords);
     stage.append(card);
     // numbers start counting once they've come in

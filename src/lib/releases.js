@@ -783,6 +783,19 @@ Find it at galaxymc.us/partner.`,
 - **A nicer share card:** a new design with a glowing frame, colored stat cards and a spotlight on your player type. On a computer it tilts towards your mouse.
 - **Gentle on request:** if your device is set to reduce motion, Wrapped plays without the moving parts and shows every number straight away.`,
   },
+  {
+    id: "2026-12-02-wrapped-recap",
+    title: "Galaxy Wrapped: a richer recap",
+    body: `Your recap now tells more of your story, with new slides and details.
+- **Your year in months:** a chart of your playtime month by month (week by week in a 2-month recap), with your busiest one highlighted.
+- **When you play:** your hour-by-hour pattern and your peak hour.
+- **Dedication:** your longest streak of days in a row and your biggest single day.
+- **How you stack up:** rings showing where you rank among all players in playtime, mining, building, fighting and earning.
+- **More of what you did:** PvP and Bedwars games, new pets and collection items, your top three rarest achievements, and how many different players you shared the server with.
+- **Compared with before:** how your playtime changed since your last recap, plus a fun comparison for your hours.
+- **Server leaders:** a new slide with who mined, built, fought, earned and won the most.
+- **Updated recaps:** if you've already watched yours, it's refreshed with the new details the next time you open it.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
