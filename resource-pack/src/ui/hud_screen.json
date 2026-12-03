@@ -296,5 +296,49 @@
         }
       }
     ]
+  },
+  // The GalaxySMP logo, small, in the top-right corner of every player's screen (made by resource-pack/draw_hud_logo.py).
+  // Touch screens (phones, iPads) put the hunger bar in the top-right corner, so there it sits lower, under the hunger bar and air bubbles.
+  "galaxysmp_corner_logo": {
+    "type": "image",
+    "texture": "textures/ui/gsmp_hud_logo",
+    "size": [ 63, 10 ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "offset": [ -3, 3 ],
+    "layer": 1,
+    "alpha": 0.92
+  },
+  "galaxysmp_corner_logo_touch": {
+    "type": "image",
+    "texture": "textures/ui/gsmp_hud_logo",
+    "size": [ 63, 10 ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "offset": [ -3, 24 ],
+    "layer": 1,
+    "alpha": 0.92
+  },
+  "galaxysmp_corner_logo_chooser": {
+    "type": "panel",
+    "size": [ "100%", "100%" ],
+    "$ignore_normal": false,
+    "$ignore_touch": true,
+    "variables": [
+      { "requires": "$pocket_screen", "$ignore_normal": true, "$ignore_touch": false }
+    ],
+    "controls": [
+      { "normal@hud.galaxysmp_corner_logo": { "ignored": "$ignore_normal" } },
+      { "touch@hud.galaxysmp_corner_logo_touch": { "ignored": "$ignore_touch" } }
+    ]
+  },
+  "root_panel": {
+    "modifications": [
+      {
+        "array_name": "controls",
+        "operation": "insert_back",
+        "value": [ { "galaxysmp_corner_logo_chooser@hud.galaxysmp_corner_logo_chooser": {} } ]
+      }
+    ]
   }
 }
