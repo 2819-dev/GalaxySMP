@@ -506,7 +506,7 @@ html[data-theme="light"] .member .av-wrap::after { border-color: #fff; }
 html[data-theme="light"] .server-head .server-icon { box-shadow: 0 0 0 1px var(--glass-border), 0 4px 14px rgba(40, 56, 130, .16); }
 html[data-theme="light"] .name:has(.rank-tag-smooth), html[data-theme="light"] .name:has([style*="color"]),
 html[data-theme="light"] .who strong:has(.rank-tag-smooth), html[data-theme="light"] .who strong:has([style*="color"]) {
-  filter: drop-shadow(0 0 .7px rgba(12, 20, 80, .95)) drop-shadow(0 .5px 0 rgba(12, 20, 80, .3));
+  filter: brightness(.58) saturate(1.5);
 }
 /* Phones use their own app layout with solid panels: skip the blur there (smoother scrolling) */
 body.cx-app .chat-side, body.cx-app .chat-members, body.cx-app .chat-top, body.cx-app .composer { -webkit-backdrop-filter: none; backdrop-filter: none; }
