@@ -382,7 +382,7 @@ export function setSkin(v) {
 try { const v = localStorage.getItem("gx_skin"); if (v) document.documentElement.dataset.skin = v; } catch { /* storage blocked */ }
 
 // ---------- Light / dark mode: Auto (follows the device), Light or Dark. Saved in this browser. ----------
-export function themePref() { try { return localStorage.getItem("gx_theme") || "auto"; } catch { return "auto"; } }
+export function themePref() { try { return localStorage.getItem("gx_theme") || "dark"; } catch { return "dark"; } }
 function applyTheme() {
   const pref = themePref();
   const light = pref === "light" || (pref === "auto" && window.matchMedia?.("(prefers-color-scheme: light)").matches);

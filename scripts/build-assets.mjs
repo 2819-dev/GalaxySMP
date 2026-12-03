@@ -22,6 +22,7 @@ const TYPES = {
   ".txt": "text/plain; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".wav": "audio/wav",
+  ".woff2": "font/woff2",
 };
 const TEXT = new Set([".html", ".css", ".js", ".json", ".svg", ".txt", ".webmanifest"]);
 
@@ -42,7 +43,7 @@ const files = walk(publicDir)
 const versionHash = createHash("sha256");
 for (const f of files) versionHash.update(f.rel).update(readFileSync(f.file));
 const version = versionHash.digest("hex").slice(0, 10);
-const ASSET_REF = /(["'(])(\/(?:css|js|img)\/[^"'()?#\s]+|\/config\.js|\/favicon\.png|\/apple-touch-icon\.png)(?=["')])/g;
+const ASSET_REF = /(["'(])(\/(?:css|js|img|fonts)\/[^"'()?#\s]+|\/config\.js|\/favicon\.png|\/apple-touch-icon\.png)(?=["')])/g;
 
 const assets = {};
 for (const { file, rel } of files) {

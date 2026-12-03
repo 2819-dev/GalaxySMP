@@ -158,6 +158,10 @@ export function setupServerControl({ loaders, toast }) {
     title.value = l.title || "";
     const msg = h("textarea", { class: "input", id: "sc-lock-msg", rows: 4, maxlength: 600, placeholder: "e.g. The website and server are closed while we install a big update. We'll be back on Sunday!" });
     msg.value = l.message || "";
+    // Optional launch time: the lock screen shows a countdown to it (you still unlock the site yourself).
+    const opens = h("input", { class: "input", id: "sc-lock-opens", type: "datetime-local" });
+    if (l.launchAt) { const d = new Date(l.launchAt); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); opens.value = d.toISOString().slice(0, 16); }
+    const launchIso = () => (opens.value ? new Date(opens.value).toISOString() : "");
     const preview = h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "Preview", onclick: () => openDialog({
       title: "Preview",
       body: h("div", { class: "lock-preview" },
@@ -175,16 +179,18 @@ export function setupServerControl({ loaders, toast }) {
         body: h("div", { class: "text-2" },
           h("p", { style: "margin:0 0 8px", text: "Everyone except you will only see the lock screen with your title and message. The Minecraft server closes to players too: everyone is moved out with your message and nobody can join." }),
           h("p", { style: "margin:0", text: "Unlock it here any time. If you get signed out, use \"Owner sign-in\" at the bottom of the lock screen." })),
-        actions: [{ label: "Cancel" }, { label: "Lock the website", kind: "danger", onClick: () => save({ action: "lockdown", on: true, title: title.value, message: msg.value }) }],
+        actions: [{ label: "Cancel" }, { label: "Lock the website", kind: "danger", onClick: () => save({ action: "lockdown", on: true, title: title.value, message: msg.value, launchAt: launchIso() }) }],
       });
     });
     const update = h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "Save changes", hidden: !l.on,
-      onclick: () => save({ action: "lockdown", on: true, title: title.value, message: msg.value }).catch((e) => toast(e.message)) });
+      onclick: () => save({ action: "lockdown", on: true, title: title.value, message: msg.value, launchAt: launchIso() }).catch((e) => toast(e.message)) });
     return h("section", { class: `panel sc-card${l.on ? " sc-locked" : ""}` },
       h("div", { class: "sc-head" }, h("h2", { text: "Lock the website" }),
         h("span", { class: `sg-status ${l.on ? "declined" : "done"}`, text: l.on ? `Locked since ${nice(l.since || Date.now())}` : "Open" })),
       h("p", { class: "text-2", text: "Closes the whole website and the Minecraft server. Visitors see a lock icon with your title and message; only you can still use the site." }),
       field("Title", title), field("Message", msg),
+      field("Opens at (optional)", opens),
+      h("p", { class: "text-3 small", style: "margin:-6px 0 12px", text: "Shows a countdown on the lock screen. The site stays locked until you unlock it here." }),
       h("div", { class: "cx-row" }, btn, update, preview));
   }
 

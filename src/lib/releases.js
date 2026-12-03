@@ -838,6 +838,15 @@ Find it at galaxymc.us/partner.`,
 - **Who can post:** the GalaxySMP team posts there. Everyone can read it and react to messages.
 - **Temporary:** we'll remove it once the server is steady again.`,
   },
+  {
+    id: "2026-12-03-new-look",
+    title: "A brand-new look for GalaxySMP",
+    body: `The whole website has been redesigned.
+- **New home page:** a fresh front page with live server status, the server address and port in one tap, live player numbers and a clear tour of everything you can do on GalaxySMP.
+- **A deep-space look everywhere:** new typography, softer glass cards, rounded buttons and a calmer, more polished feel on every page. Dark is now the default; you can still choose Light or Auto in **Account > Looks**.
+- **Smoother on your phone:** layouts, menus and the footer were refined for small screens.
+- **Same features:** your account, chat, Marketplace, Store and everything else work exactly as before.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
@@ -1156,7 +1165,9 @@ async function postOfficialSuggestions(sql, author) {
 }
 
 // Posts any release note that hasn't been posted yet (oldest first). Safe to call often.
+// While the website is locked (Control Panel > Server control) nothing is announced: the notes wait and go out after unlocking.
 export async function postReleases(env, sql) {
+  try { if ((await (await import("./lockdown.js")).lockdownState(env)).on) return; } catch { /* no answer: carry on */ }
   const keys = RELEASES.map((r) => `release:${r.id}`);
   const done = new Set((await sql`SELECT key FROM economy_config WHERE key = ANY(${[...keys, ...OFFICIAL_SUGGESTIONS.map((x) => `suggestion:${x.id}`)]})`).map((r) => r.key));
   if (OFFICIAL_SUGGESTIONS.some((x) => !done.has(`suggestion:${x.id}`))) {

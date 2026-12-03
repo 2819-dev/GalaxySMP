@@ -25,13 +25,26 @@ const short = (v) => {
   if (v >= 1e4) return `${Math.round(v / 1e3)}K`;
   return v.toLocaleString();
 };
+// Numbers count up once when they are first shown (not with reduced motion).
+const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+function show(el, text) {
+  const m = /^([\d,]*\.?\d+)([KMBT]?)$/.exec(text);
+  if (!el || reduceMotion || !m) { if (el) el.textContent = text; return; }
+  const end = parseFloat(m[1].replace(/,/g, "")), unit = m[2], decimals = m[1].includes(".") ? 1 : 0, t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / 1100), v = end * (1 - Math.pow(1 - k, 3));
+    el.textContent = (decimals ? v.toFixed(1) : Math.round(v).toLocaleString()) + unit;
+    if (k < 1) requestAnimationFrame(step); else el.textContent = text;
+  };
+  requestAnimationFrame(step);
+}
 fetch("/api/leaderboards?board=playtime").then((r) => r.json()).then((d) => {
   if (!d.ok) return;
-  document.getElementById("hs-players").textContent = short(d.totals.players);
-  document.getElementById("hs-hours").textContent = short(Math.round(d.totals.playtime / 3600));
-  document.getElementById("hs-blocks").textContent = short(d.totals.mined);
+  show(document.getElementById("hs-players"), short(d.totals.players));
+  show(document.getElementById("hs-hours"), short(Math.round(d.totals.playtime / 3600)));
+  show(document.getElementById("hs-blocks"), short(d.totals.mined));
   const online = document.getElementById("hs-online");
-  if (online.textContent === "–") online.textContent = d.totals.online.toLocaleString();
+  if (online.textContent === "–") show(online, d.totals.online.toLocaleString());
 }).catch(() => {});
 
 // The server-wide goal (Control Panel > Server control), with a progress bar.
@@ -59,11 +72,11 @@ fetch("/api/goals/current", { credentials: "same-origin" }).then((r) => r.json()
 import("/js/checklist.js").then(async ({ checklistCard }) => {
   const card = await checklistCard();
   if (!card) return;
-  const hero = document.querySelector("main .hero");
+  const anchor = document.querySelector("main .stats-strip-wrap");
   const wrap = document.createElement("div");
   wrap.className = "container ck-wrap";
   wrap.append(card);
-  hero?.after(wrap);
+  anchor?.after(wrap);
 }).catch(() => {});
 
 // ---------- Online now: who's in game and what they're doing (names for signed-in members) ----------

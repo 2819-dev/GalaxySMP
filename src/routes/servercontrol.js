@@ -30,7 +30,7 @@ export async function loadServerControl(sql) {
     maintenance: { on: Boolean(maintenance?.on), message: maintenance?.message || DEFAULT_BANNER, since: maintenance?.since || null },
     restart: r,
     kit: kit || DEFAULT_KIT,
-    lockdown: { on: Boolean(lockdown?.on), title: lockdown?.title || "", message: lockdown?.message || "", since: lockdown?.since || null },
+    lockdown: { on: Boolean(lockdown?.on), title: lockdown?.title || "", message: lockdown?.message || "", since: lockdown?.since || null, launchAt: lockdown?.launchAt || null },
     holidays: { on: holidays?.on !== false },  // Jewish holiday decorations by the logo and on the home page (on unless turned off)
   };
 }
@@ -94,7 +94,13 @@ export async function saveServerControl(request, env) {
     const cur = await loadServerControl(sql);
     const title = cleanText(b.title, 80).replace(/\n/g, " ") || cur.lockdown.title || "GalaxySMP is closed right now";
     const text = cleanText(b.message, 600) || cur.lockdown.message || "We'll be back soon.";
-    await setKey(sql, "lockdown", { on, title, message: text, since: on ? cur.lockdown.since || new Date().toISOString() : null }, user.username);
+    // Optional "opens at" time for the countdown on the lock screen (an ISO date; empty clears it; leaving it out keeps the old one).
+    let launchAt = cur.lockdown.launchAt || null;
+    if (b.launchAt !== undefined) {
+      const t = b.launchAt ? new Date(String(b.launchAt)).getTime() : NaN;
+      launchAt = Number.isFinite(t) && t > Date.now() - 864e5 && t < Date.now() + 366 * 864e5 ? new Date(t).toISOString() : null;
+    }
+    await setKey(sql, "lockdown", { on, title, message: text, since: on ? cur.lockdown.since || new Date().toISOString() : null, launchAt: on ? launchAt : null }, user.username);
     if (on) {
       // remember whether maintenance was already on before the lockdown, so unlocking doesn't turn it off
       const [m] = await sql`SELECT value FROM economy_config WHERE key = 'maintenance'`;

@@ -14,6 +14,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0a0c1b">
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/cosmic.css">
+  <script type="module" src="/js/cosmos.js"></script>
   <script type="module" src="/js/home.js"></script>
 </head>
 <body>
@@ -22,67 +24,85 @@
   <div id="site-header" class="site-header-slot"></div>
 
   <main id="main">
-    <section class="hero">
+    <section class="hero hero-stage">
+      <canvas class="cosmos" aria-hidden="true"></canvas>
       <div class="container hero-grid">
-        <div>
-          <img class="hero-wordmark" src="/img/wordmark.png" alt="GalaxySMP" width="582" height="101">
+        <div class="hero-copy">
           <a href="/status" class="status-line" data-status aria-live="polite">
             <span class="dot"></span><span data-status-text>Checking server</span>
           </a>
-          <h1>A Minecraft community for <span class="grad-text">Bedrock players.</span></h1>
-          <p class="lead">Survival with jobs, shops and plots, plus minigames like Skyblock and Bedwars and proximity voice chat. Online 24/7, actively moderated, family-friendly and free to play.</p>
+          <h1>A whole <span class="grad-text">galaxy</span> of Minecraft, built for Bedrock.</h1>
+          <p class="lead">Survival with jobs, shops and plots, minigames like Skyblock and Bedwars, and proximity voice chat. Online 24/7, actively moderated, family-friendly and free to play.</p>
           <div class="hero-actions">
             <a class="btn btn-primary btn-lg" href="/join">How to Join</a>
             <a class="btn btn-secondary btn-lg" href="/community">Community Chat</a>
           </div>
+          <ul class="hero-perks">
+            <li>Free to play</li>
+            <li>Phone, console and Windows</li>
+            <li>Voice chat built in</li>
+          </ul>
         </div>
 
-        <aside class="server-card" aria-label="Server details">
-          <div class="server-card-head">
-            <span class="title">Server details</span>
-            <span class="text-3 small">Bedrock Edition</span>
+        <div class="orb-wrap" aria-hidden="true">
+          <div class="orb">
+            <span class="ring ring-back"></span>
+            <div class="planet"></div>
+            <span class="ring ring-front"></span>
+          </div>
+          <span class="cube c1"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="cube c2"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="cube c3"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="cube c4"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="float-chip f1"><span class="gi" data-icon="mic"></span>Proximity voice</span>
+          <span class="float-chip f2"><span class="gi" data-icon="shield"></span>Actively moderated</span>
+          <span class="float-chip f3"><span class="gi" data-icon="always"></span>Online 24/7</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="launch-wrap">
+      <div class="container">
+        <aside class="server-card launch-bar" aria-label="Server details">
+          <div data-hosting="server">
+            <div class="server-row">
+              <div class="col"><span class="k">Server address</span><span class="v" data-config="bedrockAddress"></span></div>
+              <button class="btn btn-secondary btn-sm" type="button" data-copy-config="bedrockAddress">Copy</button>
+            </div>
           </div>
           <div data-hosting="server">
             <div class="server-row">
-              <span class="k">Address</span>
-              <span class="v" data-config="bedrockAddress"></span>
-              <button class="btn btn-secondary btn-sm" type="button" data-copy-config="bedrockAddress">Copy</button>
-            </div>
-            <div class="server-row">
-              <span class="k">Port</span>
-              <span class="v" data-config="bedrockPort"></span>
+              <div class="col"><span class="k">Port</span><span class="v" data-config="bedrockPort"></span></div>
               <button class="btn btn-secondary btn-sm" type="button" data-copy-config="bedrockPort">Copy</button>
             </div>
+          </div>
+          <div data-hosting="server">
             <div class="server-row">
-              <span class="k">Edition</span>
-              <span class="v plain">Bedrock (phone, tablet, console, Windows)</span>
+              <div class="col"><span class="k">Edition</span><span class="v plain">Bedrock: phone, tablet, console, Windows</span></div>
             </div>
           </div>
           <div data-hosting="realm" hidden>
             <div class="server-row">
-              <span class="k">Status</span>
-              <span class="v plain" data-status-message>Checking…</span>
+              <div class="col"><span class="k">Status</span><span class="v plain" data-status-message>Checking…</span></div>
             </div>
+          </div>
+          <div data-hosting="realm" hidden>
             <div class="server-row">
-              <span class="k">Hosting</span>
-              <span class="v plain">Minecraft Realms</span>
+              <div class="col"><span class="k">Hosting</span><span class="v plain">Minecraft Realms · private (invite only)</span></div>
             </div>
+          </div>
+          <div data-hosting="realm" hidden>
             <div class="server-row">
-              <span class="k">Access</span>
-              <span class="v plain">Private (invite only)</span>
-            </div>
-            <div class="server-row">
-              <span class="k">Coming</span>
-              <span class="v plain">Our own Bedrock server</span>
+              <div class="col"><span class="k">Coming</span><span class="v plain">Our own Bedrock server</span></div>
             </div>
           </div>
         </aside>
       </div>
-    </section>
+    </div>
 
     <section class="stats-strip-wrap">
       <div class="container">
-        <div class="stats-strip" id="home-stats">
+        <div class="stats-strip reveal" id="home-stats">
           <div><span class="num" id="hs-online">–</span><span class="lbl">Playing now</span></div>
           <div><span class="num" id="hs-players">–</span><span class="lbl">Players</span></div>
           <div><span class="num" id="hs-hours">–</span><span class="lbl">Hours played</span></div>
@@ -95,10 +115,10 @@
 
     <section class="section">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <span class="eyebrow">Features</span>
-          <h2>What's on GalaxySMP</h2>
-          <p>Everything you can do on the server, all in one world.</p>
+          <h2>Everything you can do, <span class="grad-text">in one world.</span></h2>
+          <p>Build, earn, compete and talk, all in a single server that never closes.</p>
         </div>
         <div class="worlds" id="worlds"></div>
       </div>
@@ -106,10 +126,12 @@
 
     <section class="section">
       <div class="container">
-        <div class="voice-band">
+        <div class="voice-band reveal">
           <div>
-            <h2>Proximity voice chat, built in</h2>
+            <span class="eyebrow">Voice</span>
+            <h2>Proximity voice chat, <span class="grad-text">built in.</span></h2>
             <p class="text-2">Talk to players near you in game: voices get quieter as people walk away, and come from the direction they're standing. Create a group to talk from anywhere. No mods and no extra accounts: it uses your linked GalaxySMP account.</p>
+            <div class="waves" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i><i style="--i:12"></i><i style="--i:13"></i><i style="--i:14"></i><i style="--i:15"></i><i style="--i:16"></i><i style="--i:17"></i><i style="--i:18"></i><i style="--i:19"></i><i style="--i:20"></i><i style="--i:21"></i><i style="--i:22"></i><i style="--i:23"></i><i style="--i:24"></i><i style="--i:25"></i><i style="--i:26"></i><i style="--i:27"></i></div>
             <a class="btn btn-primary" href="/voice">Open Voice</a>
           </div>
           <ul class="icon-legend" aria-label="Voice icons shown above players' heads">
@@ -126,18 +148,40 @@
 
     <section class="section">
       <div class="container">
-        <div class="grid grid-3">
-          <div class="feature">
+        <div class="section-head reveal">
+          <span class="eyebrow">Safe by design</span>
+          <h2>A server parents and players can <span class="grad-text">trust.</span></h2>
+        </div>
+        <div class="trust-grid">
+          <div class="feature reveal">
             <span class="ico" data-icon="shield"></span>
             <div><h3>Actively moderated</h3><p>Messages are screened for inappropriate language, links and personal information, and staff review every report.</p></div>
           </div>
-          <div class="feature">
+          <div class="feature reveal" style="--d:90ms">
             <span class="ico" data-icon="lock"></span>
             <div><h3>Privacy first</h3><p>Accounts need only a Minecraft username and a password. We never ask for email addresses, phone numbers or birthdays, and you choose who can see your name.</p></div>
           </div>
-          <div class="feature">
+          <div class="feature reveal" style="--d:180ms">
             <span class="ico" data-icon="link"></span>
             <div><h3>Verified accounts</h3><p>Each account is confirmed in game with a one-time code, so no one can impersonate another player.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="cta-band reveal">
+          <span class="eyebrow">Ready when you are</span>
+          <h2>Your spot in the galaxy is <span class="grad-text">waiting.</span></h2>
+          <p>Add the server in Minecraft Bedrock, join in seconds and meet the community.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="/join">How to Join</a>
+            <a class="btn btn-secondary btn-lg" href="/community">Community Chat</a>
+          </div>
+          <div class="cta-addr" data-hosting="server">
+            <span data-config="bedrockAddress"></span><span class="p">port <span data-config="bedrockPort"></span></span>
+            <button class="btn btn-secondary btn-sm" type="button" data-copy-config="bedrockAddress">Copy</button>
           </div>
         </div>
       </div>
