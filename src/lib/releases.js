@@ -896,6 +896,16 @@ Find it at galaxymc.us/partner.`,
 - **Season Pass, Galaxy Wrapped, Crate Odds and gift cards:** richer progress bars, glowing reward cards, colour-coded crates and a friendlier gift page.
 - Everything works in dark and light mode and on phones.`,
   },
+  {
+    id: "2026-12-03-bring-your-pets",
+    title: "Bring your pets to you with /pet",
+    body: `Named Penguins, Dumplings and Blubs now come when you call them.
+- **/pet:** opens a list of your named pets. Tap one to bring it to you, or choose **Bring everyone**.
+- **/pet <name>:** brings one pet, for example **/pet Bubbles**. A shortened name works too. **/pet all** brings every pet at once.
+- **Far away is fine:** the server remembers where each pet was last seen and loads that spot for a moment, so a pet left behind on an old adventure still finds its way to you.
+- **Good to know:** pets stay out of spawn and can't cross into another dimension, and you can call every few seconds. A pet that hasn't been seen since this update is remembered the first time you are near it.
+- Your **Pets** page in the Profile menu now reminds you about the command.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

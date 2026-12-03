@@ -54,7 +54,7 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 
-VERSION = "2.100.0"
+VERSION = "2.101.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -102,6 +102,7 @@ class GalaxyLink(Plugin):
         "border": _cmd("World borders: a menu of them, teleport to one, get the Border Axe, or reset.", "/border [tp|list|axe|reset] [name: message]", "galaxylink.command.border"),
         "portal": _cmd("Picture portals: get the Portal Axe, list or remove portals.", "/portal [action: message]", "galaxylink.command.portal"),
         "menu": _cmd("The GalaxySMP Main Menu: Featured Servers, How to Play, Rules, What's New and Store.", "/menu", "galaxylink.command.menu", ["mainmenu", "hub"]),
+        "pet": _cmd("Bring your named pets (penguins, blubs, dumplings) to you: /pet, /pet <name> or /pet all.", "/pet [name: message]", "galaxylink.command.pet", ["pets", "bringpet"]),
         "tpa": _cmd("Ask to teleport to a player.", "/tpa <player: player>", "galaxylink.command.tpa"),
         "tpahere": _cmd("Ask a player to teleport to you.", "/tpahere <player: player>", "galaxylink.command.tpahere"),
         "tpaccept": _cmd("Accept a teleport request.", "/tpaccept [player: message]", "galaxylink.command.tpaccept", ["tpyes"]),
@@ -181,6 +182,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.portal": _perm("Allows /portal (server operators).", "op"),
         "galaxylink.command.party": _perm("Allows /party and /p.", True),
         "galaxylink.command.call": _perm("Allows /call (voice calls with friends).", True),
+        "galaxylink.command.pet": _perm("Allows /pet (bring your named pets to you).", True),
         "galaxylink.command.tpa": _perm("Allows /tpa.", True),
         "galaxylink.command.tpahere": _perm("Allows /tpahere.", True),
         "galaxylink.command.tpaccept": _perm("Allows /tpaccept.", True),
@@ -1008,7 +1010,7 @@ class GalaxyLink(Plugin):
         player_only = {"pay", "shop", "sell", "ah", "baltop", "shopnpc", "ranks", "tpa", "tpahere", "tpaccept",
                        "tpdeny", "spawn", "setspawn", "home", "sethome", "delhome", "homes", "back", "plan", "plot", "plotaxe", "minigames", "tpd", "plate",
                        "report", "mod", "inspect", "rollback", "daily", "quests", "achievements", "stats", "leaderboard", "jobs", "crates", "elevator",
-                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call"}
+                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call", "pet"}
         if name in player_only and not isinstance(sender, Player):
             sender.send_message(f"/{name} can only be used in game.")
             return True
@@ -1042,6 +1044,7 @@ class GalaxyLink(Plugin):
             "border": lambda: self.borders.command(sender, args),
             "party": lambda: self._party(sender, args),
             "call": lambda: self.calls.command(sender, args),
+            "pet": lambda: self.pets.command(sender, args),
             "p": lambda: self.social.party_chat(sender, " ".join(args).strip()) if args else sender.send_message("§eUsage: /p <message>"),
             "tpa": lambda: tp.request(sender, args, "to"),
             "tpahere": lambda: tp.request(sender, args, "here"),

@@ -237,6 +237,12 @@
    "example": "/crates"
   },
   {
+   "command": "/pet [name]",
+   "description": "Bring a named pet (penguin, dumpling or blub) to you, even from far away. /pet opens a list, /pet Bubbles brings one, /pet all brings every pet. Pets can't come into spawn.",
+   "example": "/pet Bubbles",
+   "staff": false
+  },
+  {
    "command": "Potato chips",
    "description": "Four OP flavors with powers like Potato Power and Cosmic Crunch. Super rare from Galaxy Crates, or from staff. Can't be eaten during minigames.",
    "example": "/crates"

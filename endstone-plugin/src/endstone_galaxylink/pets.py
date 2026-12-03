@@ -5,13 +5,15 @@
   asked to name it. Babies grow up in 20 minutes; baby Dumplings mix their parents' colors (done by the add-on).
 - Crouch + tap your own Blub: it hops onto your shoulder (tap again to put it down).
 - Jump on a Dumpling: boing! It bounces you up high, with no fall damage when you land.
+- /pet brings your named pets to you (even ones left far away: the plugin remembers where each was last seen and loads
+  that spot for a moment). /pet <name> brings one, /pet all brings them all.
 """
 
 import re
 import time
 import uuid
 
-from endstone_galaxylink.penguins import OWNABLE, OWNER_TAG, NAME_TAG, owner_of, type_of
+from endstone_galaxylink.penguins import OWNABLE, OWNER_TAG, NAME_TAG, EDGE, owner_of, type_of
 from endstone_galaxylink.floating import dim_cmd
 
 NAME_MAX = 20
@@ -19,6 +21,11 @@ BOUNCE_COOLDOWN = 1.2   # seconds between bounces for one player
 SAFE_LANDING = 4.0      # seconds without fall damage after a bounce
 LIFT_TAG = "gsmp_lift"
 PID_TAG = "gsmp_pid_"   # + a short id, so the same pet keeps its entry in My Pets
+CALL_COOLDOWN = 8.0     # seconds between /pet calls for one player
+SCAN_EVERY = 30.0       # seconds between looks at where every tamed pet is
+FETCH_AREAS = 4         # most spots loaded at once to find far-away pets
+FETCH_TRIES = (30, 70)  # ticks after loading a spot when we look for the pets (about 1.5 s, then 3.5 s)
+AREA = "gx_pet_"        # temporary ticking areas used to reach pets in unloaded land
 
 
 def clean_name(text):
@@ -41,7 +48,15 @@ class Pets:
         self.on_shoulder = {}  # player uuid -> blub actor id
         self.waiting = []    # pets that just spawned: (time, actor) checked for babies
         self.db = plugin.economy.db
+        self.called = {}     # player uuid -> last /pet time
+        self.fetching = set()   # player uuids whose pets are being fetched from unloaded land
+        self.scanned = 0.0
+        self.cleaned = False
         self.db.execute("CREATE TABLE IF NOT EXISTS pet_book (pet_id TEXT PRIMARY KEY, xuid TEXT, kind TEXT, name TEXT, tamed REAL)")
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(pet_book)").fetchall()}
+        for col, kind in (("dim", "TEXT"), ("x", "REAL"), ("y", "REAL"), ("z", "REAL"), ("seen", "REAL")):   # where it was last seen
+            if col not in have:
+                self.db.execute(f"ALTER TABLE pet_book ADD COLUMN {col} {kind}")
         self.db.commit()
 
     # ---------- My Pets (in game on the Profile page, and on galaxymc.us profiles) ----------
@@ -64,9 +79,11 @@ class Pets:
             return
         kind = str(what).lower()
         row = self.db.execute("SELECT name, tamed FROM pet_book WHERE pet_id = ?", (pid,)).fetchone()
-        self.db.execute("INSERT OR REPLACE INTO pet_book (pet_id, xuid, kind, name, tamed) VALUES (?,?,?,?,?)",
+        self.db.execute("INSERT INTO pet_book (pet_id, xuid, kind, name, tamed) VALUES (?,?,?,?,?) "
+                        "ON CONFLICT(pet_id) DO UPDATE SET xuid = excluded.xuid, kind = excluded.kind, name = excluded.name, tamed = excluded.tamed",
                         (pid, str(xuid), kind, name if name is not None else (row[0] if row else None), row[1] if row else time.time()))
         self.db.commit()
+        self.note(actor, pid)
         self.sync(xuid)
 
     def on_death(self, actor):
@@ -95,6 +112,270 @@ class Pets:
                 voice.send_json({"type": "pets", "xuid": str(xuid), "pets": self.of(xuid)[:60]})
         except Exception:
             pass
+
+    # ---------- where each pet was last seen ----------
+    def note(self, actor, pid=None):
+        """Remember where a pet is right now, so /pet can still find it after the area unloads."""
+        try:
+            pid = pid or self.pet_id(actor)
+            l = actor.location
+            self.db.execute("UPDATE pet_book SET dim = ?, x = ?, y = ?, z = ?, seen = ? WHERE pet_id = ?",
+                            (actor.dimension.name, float(l.x), float(l.y), float(l.z), time.time(), pid))
+            self.db.commit()
+        except Exception:
+            pass
+
+    @staticmethod
+    def pid_of(actor):
+        try:
+            for t in actor.scoreboard_tags:
+                if str(t).startswith(PID_TAG):
+                    return str(t)[len(PID_TAG):]
+        except Exception:
+            pass
+        return None
+
+    def scan(self, only=None):
+        """A look at every loaded tamed pet: keeps its last-seen spot (and a name given with a name tag) up to date."""
+        changed = False
+        for dim in self.plugin.server.level.dimensions:
+            try:
+                actors = dim.actors
+            except Exception:
+                continue
+            for a in actors:
+                try:
+                    kind = type_of(a)
+                    if kind not in OWNABLE:
+                        continue
+                    xuid, _ = owner_of(a)
+                    if not xuid or (only and xuid != only):
+                        continue
+                    tag = clean_name(getattr(a, "name_tag", "") or "")
+                    pid = self.pid_of(a)
+                    if not pid:
+                        if not tag:
+                            continue            # an unnamed pet from before: not in the pet list
+                        self.remember(a, xuid, OWNABLE[kind][0], tag)   # named with a name tag: add it
+                        continue
+                    row = self.db.execute("SELECT name, dim, x, y, z FROM pet_book WHERE pet_id = ?", (pid,)).fetchone()
+                    if row is None:
+                        self.remember(a, xuid, OWNABLE[kind][0], tag or None)
+                        continue
+                    if tag and tag != (row[0] or ""):
+                        self.remember(a, xuid, OWNABLE[kind][0], tag)   # renamed with a name tag
+                        continue
+                    l = a.location
+                    if row[2] is None or row[1] != dim.name or abs(row[2] - l.x) > 6 or abs(row[3] - l.y) > 6 or abs(row[4] - l.z) > 6:
+                        self.db.execute("UPDATE pet_book SET dim = ?, x = ?, y = ?, z = ?, seen = ? WHERE pet_id = ?",
+                                        (dim.name, float(l.x), float(l.y), float(l.z), time.time(), pid))
+                        changed = True
+                except Exception:
+                    continue
+        if changed:
+            self.db.commit()
+
+    # ---------- /pet: bring your named pets to you ----------
+    def named(self, xuid):
+        rows = self.db.execute("SELECT pet_id, kind, name, dim, x, y, z FROM pet_book WHERE xuid = ? AND COALESCE(name, '') != '' ORDER BY tamed",
+                               (str(xuid),)).fetchall()
+        return [{"id": r[0], "kind": r[1], "name": r[2], "dim": r[3], "x": r[4], "y": r[5], "z": r[6]} for r in rows]
+
+    @staticmethod
+    def pick(pets, text):
+        """The pets that /pet <text> means: an exact name first, otherwise names that start with it."""
+        t = clean_name(text).casefold()
+        if not t:
+            return []
+        exact = [p for p in pets if p["name"].casefold() == t]
+        return exact or [p for p in pets if p["name"].casefold().startswith(t)]
+
+    def command(self, player, args):
+        if not hasattr(player, "xuid"):
+            return
+        text = " ".join(args).strip()
+        if text.split(" ", 1)[0].lower() in ("tp", "bring", "call", "come") and len(text.split(" ", 1)) > 1:
+            text = text.split(" ", 1)[1].strip()
+        elif text.lower() in ("tp", "bring", "call", "come"):
+            text = ""
+        pets = self.named(player.xuid)
+        if not pets:
+            return player.send_message("§eYou don't have a named pet yet. §7Tame a Penguin, Dumpling or Blub and give it a name, then §f/pet§7 brings it to you.")
+        if not text:
+            return self.menu(player, pets)
+        if text.lower() in ("list", "ls"):
+            return player.send_message("§bYour pets: §f" + ", ".join(f"{p['name']} §7({p['kind'].title()})§f" for p in pets))
+        t = text.casefold()
+        chosen = [p for p in pets if p["name"].casefold() == t]      # a pet's exact name wins, even "All"
+        if not chosen and t == "all":
+            chosen = pets
+        if not chosen:
+            chosen = self.pick(pets, text)
+        if not chosen:
+            return player.send_message(f"§cYou don't have a pet called {clean_name(text) or text}. §7Type §f/pet§7 to see them.")
+        self.bring(player, chosen)
+
+    def menu(self, player, pets):
+        from endstone.form import ActionForm
+        form = ActionForm(title="§lMy Pets", content="Tap a pet to bring it to you. Pets can't come into spawn or another dimension.")
+        if len(pets) > 1:
+            form.add_button("§l§bBring everyone§r\n§8" + f"{len(pets)} pets", on_click=lambda p: self.bring(p, self.named(p.xuid)))
+        for pet in pets[:40]:
+            form.add_button(f"§l{pet['name']}§r\n§8{pet['kind'].title()}", on_click=lambda p, pid=pet["id"]: self.bring(p, [x for x in self.named(p.xuid) if x["id"] == pid]))
+        player.send_form(form)
+
+    def locate(self, pids, xuid):
+        """{pet id: actor} for the wanted pets that are loaded right now (and really belong to this owner)."""
+        found = {}
+        for dim in self.plugin.server.level.dimensions:
+            try:
+                actors = dim.actors
+            except Exception:
+                continue
+            for a in actors:
+                try:
+                    if type_of(a) not in OWNABLE:
+                        continue
+                    pid = self.pid_of(a)
+                    if pid in pids and owner_of(a)[0] == str(xuid):
+                        found[pid] = a
+                except Exception:
+                    continue
+        return found
+
+    def in_spawn(self, player):
+        try:
+            pg = self.plugin.penguins
+            l = player.location
+            return any(pg.inside(area, player.dimension.name, l.x, l.z, EDGE + 2) for area in pg.spawns())
+        except Exception:
+            return False
+
+    def bring(self, player, pets):
+        uid, now = str(player.unique_id), time.time()
+        if uid in self.fetching:
+            return player.send_message("§7Your pets are still on their way…")
+        wait = CALL_COOLDOWN - (now - self.called.get(uid, 0))
+        if wait > 0:
+            return player.send_message(f"§7Give them a moment: you can call your pets again in {int(wait) + 1} s.")
+        tp = getattr(self.plugin, "teleports", None)
+        if tp is not None and tp.in_minigame(player):
+            return player.send_message("§cYou can't call pets during a minigame.")
+        if self.in_spawn(player):
+            return player.send_message("§cPets wait outside spawn (it's not safe for them there). Walk a few steps out and try again.")
+        self.called[uid] = now
+        wanted = {p["id"]: p for p in pets}
+        found = self.locate(set(wanted), player.xuid)
+        self.arrive(player, [wanted[pid] for pid in wanted if pid in found], found)
+        missing = [p for pid, p in wanted.items() if pid not in found]
+        if not missing:
+            return
+        far = [p for p in missing if p.get("dim") and p.get("x") is not None]
+        for p in missing:
+            if p not in far:
+                player.send_message(f"§e{p['name']} §7isn't remembered yet. Go near §f{p['name']}§7 once, then §f/pet§7 will always find it.")
+        if not far:
+            return
+        spots = {}
+        for p in far:
+            spots.setdefault((p["dim"], int(p["x"] // 16), int(p["z"] // 16)), []).append(p)
+        from endstone_galaxylink.safety import run_cmd
+        names, left = [], {}
+        for i, ((dim, cx, cz), group) in enumerate(spots.items()):
+            name = f"{AREA}{i}"
+            ok = False
+            if i < FETCH_AREAS:
+                try:
+                    run_cmd(self.plugin, f"tickingarea remove {name}", quiet=True)    # a leftover with the same name
+                except Exception:
+                    pass
+                line = f"execute in {dim_cmd(dim)} run tickingarea add {(cx - 1) * 16} 0 {(cz - 1) * 16} {(cx + 2) * 16 - 1} 0 {(cz + 2) * 16 - 1} {name} true"
+                try:
+                    ok = run_cmd(self.plugin, line, quiet=True)
+                except Exception:
+                    ok = False
+            if ok:
+                names.append(name)
+                left.update({p["id"]: p for p in group})
+            else:
+                for p in group:
+                    player.send_message(f"§c{p['name']} is too far away to reach right now. §7Try again in a moment, or walk closer.")
+        if not left:
+            return self.clean_areas(names)
+        self.fetching.add(uid)
+        player.send_message("§7Calling " + ", ".join(f"§f{p['name']}§7" for p in left.values()) + " from far away…")
+        self.fetch_step(player, left, names, 0)
+
+    def fetch_step(self, player, left, names, step):
+        """Looks for pets whose area was just loaded. Tries a couple of times, then gives up and unloads the area."""
+        def run():
+            try:
+                if not player.is_valid:
+                    return self.finish_fetch(player, names)
+                found = self.locate(set(left), player.xuid)
+                if found:
+                    self.arrive(player, [left[pid] for pid in found], found)
+                    for pid in found:
+                        left.pop(pid, None)
+                if left and step + 1 < len(FETCH_TRIES):
+                    return self.fetch_step(player, left, names, step + 1)
+                for p in left.values():
+                    player.send_message(f"§c{p['name']} wasn't where it was last seen. §7It may have wandered off. Walk around the area to find it.")
+            except Exception as e:
+                self.plugin.logger.warning(f"/pet fetch failed: {e}")
+            self.finish_fetch(player, names)
+        delay = FETCH_TRIES[step] - (FETCH_TRIES[step - 1] if step else 0)
+        self.plugin.server.scheduler.run_task(self.plugin, run, delay=delay)
+
+    def finish_fetch(self, player, names):
+        self.fetching.discard(str(player.unique_id))
+        self.clean_areas(names)
+
+    def clean_areas(self, names=None):
+        from endstone_galaxylink.safety import run_cmd
+        for name in (names if names is not None else [f"{AREA}{i}" for i in range(FETCH_AREAS)]):
+            try:
+                run_cmd(self.plugin, f"tickingarea remove {name}", quiet=True)
+            except Exception:
+                pass
+
+    def arrive(self, player, pets, found):
+        """Moves the found pets next to the player, in a little fan in front of them."""
+        import math
+        from endstone.level import Location
+        if not pets:
+            return 0
+        uid = str(player.unique_id)
+        l = player.location
+        n, count = len(pets), 0
+        for i, pet in enumerate(pets):
+            a = found.get(pet["id"])
+            try:
+                if a is None or not a.is_valid:
+                    continue
+                if a.dimension.name != player.dimension.name:
+                    player.send_message(f"§e{pet['name']} §7is in {self.dim_label(a.dimension.name)}. Go there to bring it to you.")
+                    continue
+                if self.on_shoulder.get(uid) == a.id:
+                    player.send_message(f"§b{pet['name']} §7is already on your shoulder.")
+                    continue
+                yaw = math.radians(getattr(l, "yaw", 0.0) + (i - (n - 1) / 2) * 40)
+                x, z = l.x - math.sin(yaw) * 1.8, l.z + math.cos(yaw) * 1.8
+                a.teleport(Location(player.dimension, x, l.y, z))
+                self.note(a, pet["id"])
+                count += 1
+                self.plugin.server.scheduler.run_task(self.plugin, lambda a=a: self.plugin.penguins.hearts(a) if a.is_valid else None, delay=3)
+            except Exception as e:
+                self.plugin.logger.warning(f"/pet couldn't move {pet['name']}: {e}")
+        if count:
+            names = [p["name"] for p in pets if found.get(p["id"]) is not None]
+            player.send_message("§aHere " + ("they come" if count > 1 else "it comes") + f": §f{', '.join(names[:6])}" + (f" and {len(names) - 6} more" if len(names) > 6 else "") + "§a!")
+        return count
+
+    @staticmethod
+    def dim_label(name):
+        n = str(name).lower()
+        return "the Nether" if "nether" in n else "the End" if "end" in n else "the Overworld"
 
     # ---------- names ----------
     def ask_name(self, player, actor, what, baby=False):
@@ -219,14 +500,25 @@ class Pets:
 
     def on_quit(self, player):
         uid = str(player.unique_id)
-        for d in (self.bounced, self.landing, self.on_shoulder):
+        for d in (self.bounced, self.landing, self.on_shoulder, self.called):
             d.pop(uid, None)
+        self.fetching.discard(uid)
+        try:
+            self.scan(only=str(player.xuid))     # their pets stay where they are: remember the spot
+        except Exception:
+            pass
 
     # ---------- dumpling bounce ----------
     def tick(self):
         """Every few ticks: players standing on a dumpling get bounced up (boing!)."""
         self.check_babies()
         now = time.time()
+        if not self.cleaned:        # a crash may have left a pet-finding area behind
+            self.cleaned = True
+            self.clean_areas()
+        if now - self.scanned >= SCAN_EVERY:
+            self.scanned = now
+            self.scan()
         if now < self.no_dumplings_until:   # none anywhere last time: look again in a couple of seconds
             return
         server = self.plugin.server
