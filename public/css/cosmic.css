@@ -425,7 +425,6 @@ html.js-reveal .reveal.in { opacity: 1; transform: none; }
 .msg { border-radius: 12px; margin-left: 6px; margin-right: 6px; padding-left: 14px; padding-right: 14px; }
 .msg:hover, .msg.active { background: rgba(120, 140, 255, .06); }
 .msg .avatar { box-shadow: 0 0 0 1px var(--glass-border); border-radius: 12px; }
-.msg-head .name { letter-spacing: -.005em; }
 .reaction { border-radius: 999px; background: rgba(120, 140, 255, .08); border-color: var(--glass-border); transition: transform .15s var(--ease), border-color .15s; }
 .reaction:hover { transform: translateY(-1px); border-color: rgba(134, 230, 255, .4); }
 .reaction.mine { background: rgba(59, 107, 255, .26); border-color: rgba(134, 230, 255, .5); }
@@ -511,3 +510,9 @@ html[data-theme="light"] .who strong:has(.rank-tag-smooth), html[data-theme="lig
 }
 /* Phones use their own app layout with solid panels: skip the blur there (smoother scrolling) */
 body.cx-app .chat-side, body.cx-app .chat-members, body.cx-app .chat-top, body.cx-app .composer { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Player names keep the familiar system font (the owner prefers it); titles and everything else use the new fonts */
+:root { --font-names: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.name, .msg-reply b, .presence-name, #me-name, .me-panel .who strong, .pc-name, .pc-realname, .lb-name, .pp-name, .cmp-name, .wl-name, .fs-name, .fr-name, .group-name {
+  font-family: var(--font-names); letter-spacing: normal; font-feature-settings: normal;
+}
