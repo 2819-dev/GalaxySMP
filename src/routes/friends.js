@@ -1,6 +1,7 @@
 // Friends: send a request, the other member accepts or declines. Friends see each other in the Friends list
 // (in game right now or not), and get a notification when a friend joins the server.
 // Also: Build Contest results from the plugin (wins on profiles and the leaderboard, a #Timeline post).
+import { assertMayRequest } from "../lib/trust.js";
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { requireUser } from "../lib/auth.js";
@@ -82,6 +83,7 @@ export async function actAs(env, me, body) {
     if (state === "friends") return json({ ok: true, state });
     if (state === "outgoing") return json({ ok: true, state });
     if (state === "incoming") return accept();
+    await assertMayRequest(env, sql, me, HttpError);   // trust levels: new accounts can only have a few requests waiting
     const [{ n }] = await sql`SELECT count(*)::int AS n FROM friends WHERE (a = ${me.id} OR b = ${me.id})`;
     if (n >= MAX_FRIENDS) throw new HttpError(409, `You can have up to ${MAX_FRIENDS} friends and requests.`);
     await sql`INSERT INTO friends (a, b, requested_by, status) VALUES (${a}, ${b}, ${me.id}, 'pending') ON CONFLICT DO NOTHING`;

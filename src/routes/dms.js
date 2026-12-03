@@ -12,6 +12,7 @@ import { headUrlFor } from "./heads.js";
 import { toPlugin } from "./economy.js";
 import { checkPlugin } from "./ranks.js";
 import { notify as pushNotify } from "./notify.js";
+import { assertMayDm } from "../lib/trust.js";
 
 const MAX = 500;
 const clean = (v) => String(v ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim().slice(0, MAX);
@@ -66,6 +67,7 @@ async function sendDm(env, sql, from, to, text, via, audioId = null, imageId = n
   }
   const [blocked] = await sql`SELECT 1 FROM dm_blocks WHERE (user_id = ${to.id} AND blocked_id = ${from.id}) OR (user_id = ${from.id} AND blocked_id = ${to.id})`;
   if (blocked) throw new HttpError(403, "You can't message this member.");
+  await assertMayDm(env, sql, from, to, HttpError);   // trust levels: new accounts can't start a DM with a stranger
   const [{ n }] = await sql`
     SELECT count(*)::int AS n FROM dm_messages m JOIN dm_threads t ON t.id = m.thread_id
      WHERE m.sender_id = ${from.id} AND m.created_at > now() - interval '1 minute'`;

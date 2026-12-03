@@ -3,6 +3,7 @@
 import { h, openDialog, postJson, getJson, field, select } from "/js/dialog.js";
 import { iconEl } from "/js/site.js";
 import { renderMarkdown } from "/js/markdown.js";
+import { mountRaids, scheduleDialog } from "/js/raids-panel.js";
 
 const day = (d) => new Date(d).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 const time = (d) => new Date(d).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -33,6 +34,7 @@ const intro = (text, ...extra) => h("section", { class: "panel cx-intro" }, h("p
 // Events
 // =====================================================================
 const EVENT_KINDS = { event: "Event", bedwars: "Bedwars", build: "Build contest", party: "Party", update: "Server update" };
+const KIND_NAMES = { ...EVENT_KINDS, raid: "Boss raid" };   // (boss raids are scheduled with their own button)
 const ACCESS_NAMES = { all: "Everyone", plus: "Galaxy+ and Pro+", pro: "Galaxy Pro+ only" };
 
 export function renderEvents(p, { toast, setTimer }) {
@@ -42,12 +44,18 @@ export function renderEvents(p, { toast, setTimer }) {
   const streams = h("div", { class: "stack", style: "gap:8px" });
   const streamsHead = h("h2", { class: "cx-h", text: "Scheduled stages", hidden: true });
   const add = h("button", { class: "btn btn-primary btn-sm", type: "button", text: "New event", hidden: true });
+  const addRaid = h("button", { class: "btn btn-secondary btn-sm", type: "button", text: "Schedule a boss raid", hidden: true });
+  const raids = h("div", { class: "stack", style: "gap:10px" });
+  let raidInfo = null;
+  const raidPanel = mountRaids(raids, { toast, onData: (d) => { raidInfo = d; addRaid.hidden = !d.canManage; } });
+  addRaid.onclick = () => raidInfo && scheduleDialog(raidInfo.bosses, () => { raidPanel.reload(); load(); }, toast);
   const sessions = h("section", { class: "ps-wrap" });
   let ps = null;
   import("/js/play-sessions.js").then((m) => { ps = m.renderPlaySessions(sessions, { toast }); });
   p.append(h("div", { class: "cp-wrap" },
     intro("Upcoming server events. Tap Remind me to get a notification 15 minutes before it starts. The server also announces each event in game when it begins.",
-      h("div", { class: "cx-row" }, add)),
+      h("div", { class: "cx-row" }, add, addRaid)),
+    raids,
     sessions,
     h("h2", { class: "cx-h", text: "Upcoming" }), upcoming,
     streamsHead, streams,
@@ -97,7 +105,7 @@ function eventCard(e, canManage, reload, toast) {
   });
   const cal = h("a", { class: "btn btn-ghost btn-sm", href: `/api/community/events/${e.id}/calendar`, download: `galaxysmp-event-${e.id}.ics` }, iconEl("calendar"), "Add to calendar");
   const actions = h("div", { class: "ev-actions" }, happening ? h("span", { class: "sg-status done", text: "Happening now" }) : remind, happening ? null : cal);
-  if (canManage) {
+  if (canManage && e.kind !== "raid") {   // raids are started/cancelled from the boss raid card
     actions.append(
       h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "Edit", onclick: () => eventDialog(e, reload, toast) }),
       h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "Remove", onclick: () => openDialog({
@@ -110,7 +118,7 @@ function eventCard(e, canManage, reload, toast) {
       h("span", { class: "ev-mon", text: start.toLocaleDateString([], { month: "short" }) }),
       h("span", { class: "ev-day", text: String(start.getDate()) })),
     h("div", { class: "ev-info" },
-      h("div", { class: "ev-kind", text: EVENT_KINDS[e.kind] || "Event" }),
+      h("div", { class: "ev-kind", text: KIND_NAMES[e.kind] || "Event" }),
       h("h3", { class: "sg-title", text: e.title }),
       h("p", { class: "ev-when" }, `${day(e.startsAt)}, ${time(e.startsAt)}${e.endsAt ? ` – ${time(e.endsAt)}` : ""}`, h("span", { class: "ev-until", text: ` · ${until(e.startsAt)}` })),
       e.location ? h("p", { class: "ev-where" }, iconEl("pin"), e.location) : null,

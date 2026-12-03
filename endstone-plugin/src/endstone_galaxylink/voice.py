@@ -282,6 +282,8 @@ class VoiceLink:
             self._on_main(lambda: self.plugin.visits.web_tpa(msg))
         elif msg.get("type") == "market":  # Marketplace on the website: sell from your inventory, buy orders
             self._on_main(lambda: self.plugin.market.from_website(msg))
+        elif msg.get("type") in ("raid_start", "raid_stop"):  # a boss raid from the website
+            self._on_main(lambda: self.plugin.raids.from_website(msg))
         elif msg.get("type") == "goal":  # the server-wide goal and its progress (website, every few minutes)
             self._on_main(lambda: self.plugin.goals.from_website(msg))
         elif msg.get("type") == "plot_public":  # the owner made their plot public/private on the website map

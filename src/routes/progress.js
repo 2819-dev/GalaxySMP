@@ -263,6 +263,9 @@ export async function profile(request, env, ctx, url, params) {
       bedwars: { games: Number(p.bw_games || 0), wins: Number(p.bw_wins || 0), kills: Number(p.bw_kills || 0), finals: Number(p.bw_finals || 0), beds: Number(p.bw_beds || 0) },
       pvp: { kills: Number(p.pvp_kills || 0), deaths: Number(p.pvp_deaths || 0), wins: Number(p.pvp_wins || 0), losses: Number(p.pvp_losses || 0),
              bestStreak: Number(p.pvp_best_streak || 0), rating: Number(p.pvp_rating || 0), events: Number(p.pvp_events || 0), ratings: p.pvp_ratings || {} },
+      // boss raids and co-op dungeons (a failed lookup never breaks the profile)
+      raids: await import("./raids.js").then((m) => m.profileStats(sql, p.xuid)).catch(() => null),
+      dungeons: await import("./dungeons.js").then((m) => m.profileStats(sql, p.xuid)).catch(() => null),
       stats: { playtime: Number(p.playtime_s), mined: Number(p.mined), placed: Number(p.placed), kills: Number(p.kills), deaths: Number(p.deaths),
                quests: p.quests_done, streak: p.streak, bestStreak: p.best_streak },
       streakInfo: { freezes: Number(p.freezes || 0), log: p.streak_log || {}, lastDaily: p.last_daily ? new Date(p.last_daily).toISOString().slice(0, 10) : null },

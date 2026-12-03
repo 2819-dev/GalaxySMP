@@ -516,3 +516,27 @@ body.cx-app .chat-side, body.cx-app .chat-members, body.cx-app .chat-top, body.c
 .name, .msg-reply b, .presence-name, #me-name, .me-panel .who strong, .pc-name, .pc-realname, .lb-name, .pp-name, .cmp-name, .wl-name, .fs-name, .fr-name, .group-name {
   font-family: var(--font-names); letter-spacing: normal; font-feature-settings: normal;
 }
+
+/* ---------- BOSS RAIDS (Events channel) ---------- */
+.raid-live { padding: 18px 20px; border-color: color-mix(in srgb, #ff5d73 45%, var(--line, rgba(255,255,255,.12)));
+  background: linear-gradient(135deg, color-mix(in srgb, #ff5d73 10%, var(--surface)), var(--surface) 60%); }
+.raid-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.raid-head .sg-title { margin: 0; flex: 1 1 auto; }
+.raid-pill { font: 800 .68rem/1 var(--font); letter-spacing: .14em; padding: 5px 9px; border-radius: 99px; color: #fff; background: #e5354f; animation: raid-pulse 1.8s ease-in-out infinite; }
+@keyframes raid-pulse { 50% { box-shadow: 0 0 0 6px rgba(229, 53, 79, .0), 0 0 14px rgba(229, 53, 79, .55); } }
+.raid-bar { height: 16px; border-radius: 99px; background: rgba(127, 127, 127, .22); overflow: hidden; }
+.raid-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff5d73, #ff9f43); transition: width .8s ease; }
+.raid-hp { margin: 6px 0 0; font-weight: 700; font-size: .9rem; }
+.raid-sub { margin: 0 0 6px; font: 700 .72rem/1 var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3, var(--accent-text)); }
+.raid-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.raid-top li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); }
+.raid-top li.you { outline: 2px solid var(--accent); }
+.raid-rank { width: 1.6em; font-weight: 800; color: var(--accent-text); }
+.raid-name { flex: 1 1 auto; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raid-dmg { font-variant-numeric: tabular-nums; opacity: .85; font-size: .88rem; }
+.raid-next, .raid-recent { padding: 12px 16px; }
+.raid-up { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
+.raid-up-actions { margin-left: auto; display: flex; gap: 4px; }
+.raid-recent { border-bottom: 1px solid rgba(127, 127, 127, .18); padding: 8px 0; }
+.raid-recent-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .raid-pill { animation: none; } .raid-bar span { transition: none; } }

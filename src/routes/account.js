@@ -1,5 +1,6 @@
 // Account settings (the profile menu in the top right > Account): profile, subscription, purchases,
 // password, signed-in devices and blocked members. Notification settings live in notify.js.
+import { trustFor } from "../lib/trust.js";
 import { balance as creditBalance, history as creditHistory } from "../store/credits.js";
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
@@ -87,6 +88,7 @@ export async function getAccount(request, env) {
     realName: u.real_name || null, realNameHidden: Boolean(u.real_name_hidden), wishlistHidden: Boolean(u.wishlist_hidden), showActivity: u.show_activity !== false, hasXbox: Boolean(u.xuid),
     social: { bio: u.bio || "", interests: u.interests || [], color: u.profile_color || null },
     sessions: sessions[0].n,
+    trust: await trustFor(env, sql, user.id).catch(() => null),
     blocked: blocked.map((b) => ({ id: Number(b.blocked_id), username: b.username })),
   });
 }

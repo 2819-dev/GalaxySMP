@@ -164,6 +164,14 @@ ACHIEVEMENTS = [
     ("pvp_streak_10", "Unstoppable", "Get a 10 kill streak in PvP", "🔥", 5000, lambda s, x: s.get("pvp_best_streak", 0) >= 10),
     ("pvp_galaxy", "Galaxy Tier", "Reach Galaxy tier in ranked PvP", "🌌", 25000, lambda s, x: s.get("pvp_rating", 0) >= 1700),
     ("pvp_champion", "Champion", "Win a PvP event", "🏅", 10000, lambda s, x: s.get("pvp_events", 0) >= 1),
+    ("raid_first", "Raid Rookie", "Fight in a boss raid", "🐉", 1500, lambda s, x: s.get("raids", 0) >= 1),
+    ("raid_win", "Boss Slayer", "Help defeat a raid boss", "⚔️", 5000, lambda s, x: s.get("raid_wins", 0) >= 1),
+    ("raid_wins_10", "Raid Veteran", "Help defeat 10 raid bosses", "🏰", 20000, lambda s, x: s.get("raid_wins", 0) >= 10),
+    ("raid_last_hit", "Finishing Blow", "Land the last hit on a raid boss", "💥", 7500, lambda s, x: s.get("raid_last_hits", 0) >= 1),
+    ("dungeon_first", "Dungeon Delver", "Clear a co-op dungeon", "🗝️", 2500, lambda s, x: s.get("dungeon_clears", 0) >= 1),
+    ("dungeon_10", "Dungeon Regular", "Clear 10 co-op dungeons", "🕯️", 10000, lambda s, x: s.get("dungeon_clears", 0) >= 10),
+    ("dungeon_hard", "Dungeon Master", "Clear a Hard co-op dungeon", "👑", 15000, lambda s, x: s.get("dungeon_hard", 0) >= 1),
+    ("dungeon_team", "Better Together", "Clear a dungeon with a full party of 4", "🤝", 7500, lambda s, x: s.get("dungeon_full_party", 0) >= 1),
 ]
 ACH_BY_ID = {a[0]: a for a in ACHIEVEMENTS}
 

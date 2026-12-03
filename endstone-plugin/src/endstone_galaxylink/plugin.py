@@ -54,7 +54,7 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 
-VERSION = "2.99.1"
+VERSION = "2.100.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -148,6 +148,8 @@ class GalaxyLink(Plugin):
         "bedwars": _cmd("Play Bedwars.", "/bedwars [action: message]", "galaxylink.command.bedwars", ["bw"]),
         "leave": _cmd("Leave Bedwars, PvP or a Build Contest and get your own items back.", "/leave", "galaxylink.command.bedwars"),
         "pvp": _cmd("GalaxySMP PvP: free-for-all, duels, ranked, party fights and events. Staff: /pvp build|status|event.", "/pvp [action: message]", "galaxylink.command.pvp"),
+        "raid": _cmd("Boss raids: join the fight with /raid. Staff: /raid setspot, /raid start, /raid stop.", "/raid [action: message]", "galaxylink.command.raid"),
+        "dungeon": _cmd("Co-op dungeons: fight through a private dungeon with your party. /dungeon leave to go back. Staff: /dungeon status|stop|clear.", "/dungeon [action: message]", "galaxylink.command.dungeon", ["dungeons"]),
         "duel": _cmd("Challenge a player to a PvP duel: /duel <player> [kit], /duel accept, /duel deny.", "/duel [action: message]", "galaxylink.command.pvp"),
         "trade": _cmd("See trade offers to you (offer items at galaxymc.us/trades).", "/trade", "galaxylink.command.trade"),
         "afk": _cmd("Mark yourself as away (AFK), or back.", "/afk", "galaxylink.command.afk"),
@@ -201,6 +203,8 @@ class GalaxyLink(Plugin):
         "galaxylink.command.minigames": _perm("Allows /minigames.", True),
         "galaxylink.command.bedwars": _perm("Allows /bedwars and /leave.", True),
         "galaxylink.command.pvp": _perm("Allows /pvp and /duel (building the arenas needs operator).", True),
+        "galaxylink.command.dungeon": _perm("Allows /dungeon (status, stop and clear need operator).", True),
+        "galaxylink.command.raid": _perm("Allows /raid (setting up the raid spot and starting raids needs operator).", True),
         "galaxylink.command.trade": _perm("Allows /trade.", True),
         "galaxylink.command.report": _perm("Allows /report.", True),
         "galaxylink.command.shift": _perm("Allows /shift (the website decides who is staff).", True),
@@ -345,6 +349,10 @@ class GalaxyLink(Plugin):
         self.bedwars = Bedwars(self)
         from endstone_galaxylink.pvp import PvP
         self.pvp = PvP(self)          # GalaxySMP PvP: space arenas over the End's void
+        from endstone_galaxylink.raids import Raids
+        self.raids = Raids(self)       # boss raids (scheduled on the website, or /raid start)
+        from endstone_galaxylink.dungeons import Dungeons
+        self.dungeons = Dungeons(self)  # co-op dungeons (private, built in the End's void)
         from endstone_galaxylink.livemap import LiveMap
         self.livemap = LiveMap(self)
         ranks_module.PICTURES = self.ranktags
@@ -388,6 +396,8 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("social.tick", self.social.tick), delay=600, period=600)
         self.server.scheduler.run_task(self, self._safe("bedwars.tick", self.bedwars.tick), delay=100, period=10)
         self.server.scheduler.run_task(self, self._safe("pvp.tick", self.pvp.tick), delay=100, period=5)
+        self.server.scheduler.run_task(self, self._safe("raids.tick", self.raids.tick), delay=100, period=20)
+        self.server.scheduler.run_task(self, self._safe("dungeons.tick", self.dungeons.tick), delay=100, period=10)
         self.server.scheduler.run_task(self, self._safe("pvp.builder.tick", self.pvp.builder.tick), delay=40, period=1)
         self.server.scheduler.run_task(self, self._watched("drawing the website map", self.livemap.tick), delay=200, period=40)  # website map
         self.server.scheduler.run_task(self, self._watched("a plot job (save/reset)", self.plots.tick, lambda: self.plots.jobs), delay=1, period=1)
@@ -498,6 +508,10 @@ class GalaxyLink(Plugin):
         except Exception:
             pass
         self.server.scheduler.run_task(self, lambda: self.penguins.on_join(player) if player.is_valid else None, delay=40)  # normal speed and hearts
+        try:
+            self.dungeons.on_join(player)   # logged off inside a dungeon: back to spawn
+        except Exception as e:
+            self.logger.warning(f"dungeons.on_join failed: {e}")
         welcomed = False
         try:
             self.social.on_join(player)   # friends and link status from the website (in the background)
@@ -575,7 +589,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "gamechat.on_quit", "legend.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -621,6 +635,12 @@ class GalaxyLink(Plugin):
     @event_handler
     def on_actor_death(self, event: ActorDeathEvent):
         """A player defeated a mob: counts for stats, quests and achievements. (A pet that died leaves My Pets.)"""
+        if getattr(self, "raids", None) is not None and self.raids.on_death(event):  # the raid boss itself (kept alive by the raid)
+            return
+        try:
+            from_dungeon = "gx_dungeon_mob" in event.actor.scoreboard_tags
+        except Exception:
+            from_dungeon = False
         if getattr(self, "pets", None) is not None and not hasattr(event.actor, "xuid"):
             try:
                 self.pets.on_death(event.actor)
@@ -635,7 +655,8 @@ class GalaxyLink(Plugin):
         player = self.server.get_player(killer.unique_id) if hasattr(killer, "unique_id") else None
         if player is not None:
             self.progress.on_kill(player, event.actor.type)
-            self.jobs.on_kill(player, event.actor.type, short_id(event.actor.type) in HOSTILE)
+            if not from_dungeon:   # (no job money for dungeon monsters: the dungeon pays its own loot)
+                self.jobs.on_kill(player, event.actor.type, short_id(event.actor.type) in HOSTILE)
 
     @event_handler
     def on_interact_actor(self, event: PlayerInteractActorEvent):
@@ -672,6 +693,10 @@ class GalaxyLink(Plugin):
         self.sift.piles.on_damage(event)  # hitting a Blub pile knocks it over (never cancels the hit)
         if self.welcome.on_damage(event):  # nobody gets hurt on the welcome screen
             return
+        if self.raids.on_damage(event):  # hits on a raid boss count as raid damage
+            return
+        if self.dungeons.on_damage(event):  # dungeon lives (a knock-out instead of a death), no player-vs-player
+            return
         if self.bedwars.on_damage(event):  # Bedwars deaths, teams and the waiting room
             return
         if self.pvp.on_damage(event):  # PvP fights, deaths and the lobby
@@ -685,6 +710,8 @@ class GalaxyLink(Plugin):
     @event_handler
     def on_block_break(self, event: BlockBreakEvent):
         if self.blocklog.on_break(event):  # block inspector
+            return
+        if self.dungeons.on_block(event):  # a dungeon's blocks stay as they are
             return
         if self.bedwars.on_break(event):  # beds and the arena
             return
@@ -711,6 +738,8 @@ class GalaxyLink(Plugin):
     @event_handler
     def on_block_place(self, event: BlockPlaceEvent):
         if self.blocklog.on_place(event):
+            return
+        if self.dungeons.on_block(event):
             return
         if self.bedwars.on_place(event):  # the arena keeps track of placed blocks
             return
@@ -928,6 +957,10 @@ class GalaxyLink(Plugin):
             self.sift.stopping()
         if getattr(self, "pvp", None):
             self.pvp.stopping()
+        if getattr(self, "raids", None):
+            self.raids.stopping()
+        if getattr(self, "dungeons", None):
+            self.dungeons.stopping()
         if getattr(self, "_voice", None):
             self.economy.sync()
             self._voice.stop()
@@ -1031,8 +1064,10 @@ class GalaxyLink(Plugin):
             "parkour": lambda: self.parkour.command(sender, args),
             "minigames": lambda: self.minigames.open(sender),
             "bedwars": lambda: self.bedwars.command(sender, args),
-            "leave": lambda: self.buildcontest.leave(sender) or self.bedwars.leave(sender) or self.pvp.leave_command(sender),
+            "leave": lambda: self.buildcontest.leave(sender) or self.bedwars.leave(sender) or self.pvp.leave_command(sender) or self.dungeons.leave_command(sender),
             "pvp": lambda: self.pvp.command(sender, args),
+            "raid": lambda: self.raids.command(sender, args),
+            "dungeon": lambda: self.dungeons.command(sender, args),
             "duel": lambda: self.pvp.duel_command(sender, args),
             "trade": lambda: self.trades.command(sender),
             "chatfilter": lambda: self.chatfilter.command(sender, args),

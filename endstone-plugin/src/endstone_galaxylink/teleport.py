@@ -71,8 +71,10 @@ class Teleports:
         """Players in Bedwars or building in the Build Contest can't teleport out (they'd keep the game's items)."""
         bw = getattr(self.plugin, "bedwars", None)
         bc = getattr(self.plugin, "buildcontest", None)
+        dg = getattr(self.plugin, "dungeons", None)
         try:
-            return bool((bw is not None and bw.playing(player)) or (bc is not None and bc.building(player)))
+            return bool((bw is not None and bw.playing(player)) or (bc is not None and bc.building(player))
+                        or (dg is not None and dg.playing(player)))
         except Exception:
             return False
 

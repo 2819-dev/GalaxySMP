@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 
 export { money };
 export const hours = (s) => (s >= 3600 ? `${Math.floor(s / 3600).toLocaleString()}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`);
-const plural = (v, word) => `${v.toLocaleString()} ${word}${v === 1 ? "" : "s"}`;
+const plural = (v, word, many = `${word}s`) => `${v.toLocaleString()} ${v === 1 ? word : many}`;
 const FORMAT = {
   money: money,
   playtime: hours,
@@ -33,14 +33,18 @@ const GROUPS = [
   { key: "bedwars", name: "Bedwars", boards: ["bw_wins", "bw_finals", "bw_beds"] },
   { key: "pvp", name: "PvP", boards: ["pvp_rating", "pvp_wins", "pvp_kills"] },
   { key: "parkour", name: "Parkour", boards: ["parkour"] },
+  { key: "raids", name: "Raids", boards: ["raids_all", "raids_week"] },
+  { key: "dungeons", name: "Dungeons", boards: ["dun_easy", "dun_normal", "dun_hard"] },
 ];
 SHORT.parkour = "Parkour";
+Object.assign(SHORT, { raids_all: "All time", raids_week: "This week", dun_easy: "Easy", dun_normal: "Normal", dun_hard: "Hard" });
+let dunSize = "all";   // Dungeons: everyone, solo clears or team clears
 let course = new URLSearchParams(location.search).get("course") || null;   // Parkour: which course
 const pkClock = (ms) => { const s = ms / 1000; return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`; };
 const groupOf = (key) => GROUPS.find((g) => g.boards.includes(key)) || GROUPS[0];
 export const profileUrl = (name) => `/player/${encodeURIComponent(name)}`;
 
-let board = new URLSearchParams(location.search).get("board") || (location.hash === "#bedwars" ? "bw_wins" : location.hash === "#pvp" ? "pvp_rating" : "money");
+let board = new URLSearchParams(location.search).get("board") || ({ "#bedwars": "bw_wins", "#pvp": "pvp_rating", "#raids": "raids_all", "#dungeons": "dun_normal" }[location.hash] || "money");
 let bwRange = "all";  // Bedwars: all time, this week or this month
 if (!GROUPS.some((g) => g.boards.includes(board))) board = "money";
 
@@ -67,17 +71,22 @@ function tabs() {
   sub.hidden = group.boards.length < 2;
   tabRow(sub, group.boards.map((b) => [b, SHORT[b]]), board, pick);
   let range = document.getElementById("lb-range");
-  if (group.key === "bedwars" || (group.key === "pvp" && board !== "pvp_rating")) {
+  const rangeRow = group.key === "dungeons"
+    ? { items: [["all", "Everyone"], ["solo", "Solo"], ["team", "Teams"]], value: dunSize, pick: (k) => { dunSize = k; load(); }, label: "Party size" }
+    : group.key === "bedwars" || (group.key === "pvp" && board !== "pvp_rating")
+      ? { items: [["all", "All time"], ["week", "This week"], ["month", "This month"]], value: bwRange, pick: (k) => { bwRange = k; load(); }, label: "Time range" }
+      : null;
+  if (rangeRow) {
     if (!range) {
       range = document.createElement("div");
       range.className = "lb-subtabs lb-range";
       range.id = "lb-range";
       range.setAttribute("role", "tablist");
-      range.setAttribute("aria-label", "Time range");
       sub.after(range);
     }
+    range.setAttribute("aria-label", rangeRow.label);
     range.hidden = false;
-    tabRow(range, [["all", "All time"], ["week", "This week"], ["month", "This month"]], bwRange, (k) => { bwRange = k; load(); });
+    tabRow(range, rangeRow.items, rangeRow.value, rangeRow.pick);
   } else if (range) range.hidden = true;
   bwLive(group.key === "bedwars");
 }
@@ -158,8 +167,74 @@ async function loadParkour() {
   $("lb-updated").textContent = `${c.name}: ${c.checkpoints} checkpoint${c.checkpoints === 1 ? "" : "s"}${c.reward ? ` · first finish pays ${money(c.reward)}` : ""}. Best time per player. Play with /parkour in game.`;
 }
 
+// ---------- Raids: the most damage dealt to bosses ----------
+async function loadRaids() {
+  const list = $("lb-list");
+  tabs();
+  $("lb-players").closest("section").hidden = true;
+  let d;
+  try { d = await (await fetch(`/api/raids/top?range=${board === "raids_week" ? "week" : "all"}`)).json(); } catch { d = null; }
+  list.replaceChildren();
+  if (!d?.ok) {
+    const li = document.createElement("li"); li.className = "empty";
+    if (d) li.innerHTML = 'Sign in to see who\'s on top. <a href="/community">Sign in</a>'; else li.textContent = "The raid board couldn't be loaded. Please try again later.";
+    list.append(li);
+    return;
+  }
+  if (!d.players.length) {
+    const li = document.createElement("li"); li.className = "empty"; li.textContent = "No boss has been fought yet. Staff schedule raids in the Events calendar."; list.append(li);
+  }
+  d.players.forEach((p, i) => {
+    const li = document.createElement("li");
+    if (i < 3) li.dataset.top = String(i + 1);
+    const rank = document.createElement("span"); rank.className = "lb-rank"; rank.textContent = `#${i + 1}`;
+    const name = document.createElement("a"); name.className = "lb-name"; name.textContent = p.name; name.href = profileUrl(p.name);
+    const val = document.createElement("span"); val.className = "lb-money"; val.textContent = `${p.damage.toLocaleString()} damage`;
+    val.title = `${plural(p.raids, "raid")} fought, ${plural(p.wins, "boss", "bosses")} defeated`;
+    li.append(rank, name, val);
+    list.append(li);
+  });
+  $("lb-updated").textContent = `Boss raids: damage dealt to raid bosses${board === "raids_week" ? " this week" : ""}. Staff schedule raids in the Events calendar, and you join with /raid in game.`;
+}
+
+// ---------- Dungeons: the fastest clears ----------
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+async function loadDungeons() {
+  const list = $("lb-list");
+  tabs();
+  $("lb-players").closest("section").hidden = true;
+  const diff = board.slice(4);
+  let d;
+  try { d = await (await fetch(`/api/dungeons/top?difficulty=${encodeURIComponent(diff)}&size=${dunSize}`)).json(); } catch { d = null; }
+  list.replaceChildren();
+  if (!d?.ok) {
+    const li = document.createElement("li"); li.className = "empty";
+    if (d) li.innerHTML = 'Sign in to see who\'s on top. <a href="/community">Sign in</a>'; else li.textContent = "The dungeon board couldn't be loaded. Please try again later.";
+    list.append(li);
+    return;
+  }
+  if (!d.runs.length) {
+    const li = document.createElement("li"); li.className = "empty"; li.textContent = "Nobody has cleared this one yet. Be the first! Type /dungeon in game."; list.append(li);
+  }
+  d.runs.forEach((r, i) => {
+    const li = document.createElement("li");
+    if (i < 3) li.dataset.top = String(i + 1);
+    const rank = document.createElement("span"); rank.className = "lb-rank"; rank.textContent = `#${i + 1}`;
+    const solo = r.party === 1 && r.names;
+    const name = document.createElement(solo ? "a" : "span"); name.className = "lb-name"; name.textContent = r.names || "Unknown";
+    if (solo) name.href = profileUrl(r.names);
+    const val = document.createElement("span"); val.className = "lb-money"; val.textContent = clock(r.seconds);
+    val.title = `${r.party === 1 ? "Solo" : `${r.party} players`} · ${plural(r.deaths, "knock-out")}`;
+    li.append(rank, name, val);
+    list.append(li);
+  });
+  $("lb-updated").textContent = `${SHORT[board]} dungeon: the fastest clears (${(d.total || 0).toLocaleString()} so far). Bring up to 3 friends with a party: /dungeon in game.`;
+}
+
 async function load() {
   if (board === "parkour") return loadParkour();
+  if (board.startsWith("raids_")) return loadRaids();
+  if (board.startsWith("dun_")) return loadDungeons();
   $("lb-players").closest("section").hidden = false;
   const list = $("lb-list");
   try {

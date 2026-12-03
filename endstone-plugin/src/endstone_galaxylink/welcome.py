@@ -184,7 +184,9 @@ class Welcome:
         try:
             bw = getattr(self.plugin, "bedwars", None)
             bc = getattr(self.plugin, "buildcontest", None)
-            return (bw is not None and bw.playing(player)) or (bc is not None and bc.building(player))
+            dg = getattr(self.plugin, "dungeons", None)
+            return ((bw is not None and bw.playing(player)) or (bc is not None and bc.building(player))
+                    or (dg is not None and dg.playing(player)))
         except Exception:
             return False
 

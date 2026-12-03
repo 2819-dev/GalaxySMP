@@ -403,7 +403,23 @@ const SECTIONS = {
       return card("Wishlist", "Things you hearted in the Store show on your profile, so friends can gift them to you.",
         h("label", { class: "acc-rn-switch", for: "acc-wish" }, box, h("span", { text: "Hide my wishlist from other players" })));
     })();
+    const trustCard = (() => {
+      const t = data.trust;
+      if (!t) return null;
+      const mark = (ok) => h("span", { class: ok ? "" : "text-3", text: ok ? "✓" : "○", style: `display:inline-block;width:1.4em;${ok ? "color:#46d39a;font-weight:700" : ""}` });
+      const via = { staff: "You're on the team, so you're always a Member.", plan: "Your Galaxy+ / Pro+ plan makes you a Member.", earned: "You earned it by playing, thanks for being a good neighbour." }[t.via];
+      return card(`Trust level: ${t.name}`, "New accounts have a few safety limits. They lift on their own as you play, no application needed.",
+        h("p", { class: "text-2", style: "margin:0 0 10px" }, h("b", { text: `Level ${t.level} of 2` }), t.level >= 2 ? ` · ${via}` : ""),
+        t.level >= 2 ? null : h("div", { style: "display:grid;gap:6px;margin:0 0 10px" },
+          h("div", {}, mark(t.hours.ok), `Play ${t.hours.need} hours on the server (`, h("b", { text: `${t.hours.have}` }), ` so far)`),
+          h("div", {}, mark(t.age.ok), "Account at least a day old"),
+          h("div", {}, mark(t.clean.ok), `No warnings or mutes in the last ${t.clean.days} days`)),
+        h("p", { class: "text-3 small", style: "margin:0", text: t.level >= 2
+          ? "As a Member you can message anyone and send as many friend requests as you like (unless they have blocked you)."
+          : "Until then you can message your friends, staff and anyone who messages you first, and keep up to 5 friend requests waiting." }));
+    })();
     return [
+      trustCard,
       realName,
       activity,
       wish,

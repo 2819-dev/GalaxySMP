@@ -54,7 +54,7 @@ const id = (v) => {
 // =====================================================================
 // Events calendar
 // =====================================================================
-const EVENT_KINDS = ["event", "bedwars", "build", "party", "update"];
+const EVENT_KINDS = ["event", "bedwars", "build", "party", "update"];   // (boss raids are made from their own button, kind "raid")
 
 const eventOut = (e) => ({
   id: Number(e.id), title: e.title, description: e.description, kind: e.kind, location: e.location,
@@ -643,6 +643,7 @@ export async function tick(env) {
     ["release notes", () => import("../lib/releases.js").then((m) => m.postReleases(env, sql))],
     ["anniversaries", () => import("./anniversary.js").then((m) => m.anniversaryTick(env, sql))],
     ["bedwars champion", () => import("./bedwars.js").then((m) => m.weeklyChampion(env, sql))],
+    ["boss raids", () => import("./raids.js").then((m) => m.raidsTick(env, sql))],
     ["pro+ streak freezes", () => proFreezes(sql)],
     // each member chooses how long the bell keeps notifications (Account > Notifications); a month if they haven't chosen
     ["inbox cleanup", () => sql`DELETE FROM notifications n WHERE n.created_at < now() - coalesce((SELECT CASE p.keep WHEN 'day' THEN interval '1 day' WHEN 'week' THEN interval '7 days'

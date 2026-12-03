@@ -144,6 +144,9 @@ class Social:
             bc = getattr(self.plugin, "buildcontest", None)
             if bc is not None and bc.building(p):
                 return "In the Build Contest"
+            dg = getattr(self.plugin, "dungeons", None)
+            if dg is not None and dg.playing(p):
+                return "In a dungeon"
             wl = getattr(self.plugin, "welcome", None)
             if wl is not None and wl.waiting(p):
                 return "On the Main Menu"

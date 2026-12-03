@@ -848,6 +848,35 @@ Find it at galaxymc.us/partner.`,
 - **Smoother on your phone:** layouts, menus and the footer were refined for small screens.
 - **Same features:** your account, chat, Marketplace, Store and everything else work exactly as before.`,
   },
+  {
+    id: "2026-12-03-account-levels",
+    title: "Account levels for new players",
+    body: `To keep the community friendly and safe, accounts now have a level.
+- **Level 1 (New):** every new account starts here. You can chat in the community, message your friends and staff, and reply to anyone who messages you first. Starting a conversation with a stranger and having more than 5 friend requests waiting at once need Level 2.
+- **Level 2 (Member):** you get there automatically after 3 hours of play, once your account is a day old and has a clean record for 14 days. Staff and Galaxy+ and Galaxy Pro+ members are Level 2 from the start.
+- **Your progress:** see exactly what is left in **Account > Privacy**.`,
+  },
+  {
+    id: "2026-12-03-boss-raids",
+    title: "Boss raids",
+    body: `A new kind of event has arrived: boss raids.
+- **How it works:** staff schedule a raid in the **Events** calendar. At the start time a huge boss appears and everyone fights it together. Join with **/raid**.
+- **Live on the website:** the Events page shows the boss's health bar and the top fighters while the fight is on, and the raid history afterwards.
+- **Loot for everyone who helps:** money and keys, with the most for the top fighters and a bonus for the final blow. If the boss gets away, fighters still get a small thank-you.
+- **Leaderboards:** the new **Raids** tab ranks the most damage dealt to bosses, all time and this week.
+- **Achievements:** four new ones, from your first raid to the final blow.`,
+  },
+  {
+    id: "2026-12-03-co-op-dungeons",
+    title: "Co-op dungeons",
+    body: `Grab your friends and take on a dungeon.
+- **Start one:** type **/dungeon**, choose **Easy**, **Normal** or **Hard**, and bring up to 3 friends with a party (Main Menu > Social). You can also go solo.
+- **What's inside:** three rooms of monsters (the third with a mini-boss), then **The Hollow King**. Each gate opens when the room is cleared, and more players mean tougher monsters.
+- **Three lives each:** if you are knocked out you restart at the room's entrance. Out of lives means out of the run, so look after each other.
+- **Loot for every clear:** money and keys. The first 3 clears each day pay in full; after that the money is halved and there are no keys.
+- **Leaderboards:** the new **Dungeons** tab shows the fastest clears for each difficulty, solo and in teams, and your best times are on your profile.
+- **Achievements:** four new ones, including clearing Hard and clearing with a full party of four.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

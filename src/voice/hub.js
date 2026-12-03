@@ -619,6 +619,12 @@ export class VoiceHub extends DurableObject {
     if (msg.type === "pvp_match") {  // a PvP match finished: match history
       return import("../routes/pvp.js").then((m) => m.recordMatch(this.env, msg)).catch((e) => console.error("pvp match failed", e));
     }
+    if (msg.type === "raid_state" || msg.type === "raid_end") {  // a boss raid: health, top fighters, the result
+      return import("../routes/raids.js").then((m) => m.fromGame(this.env, msg)).catch((e) => console.error("raid update failed", e));
+    }
+    if (msg.type === "dungeon_run") {  // a co-op dungeon was cleared: the fastest-clear board
+      return import("../routes/dungeons.js").then((m) => m.recordRun(this.env, msg)).catch((e) => console.error("dungeon run failed", e));
+    }
     if (msg.type === "bw_lobby") {  // players waiting for Bedwars: alerts for members who want them
       return import("../routes/bedwars.js").then((m) => m.lobbyAlert(this.env, this.ctx.storage, msg)).catch((e) => console.error("bw lobby failed", e));
     }

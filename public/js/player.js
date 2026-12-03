@@ -23,6 +23,8 @@ const ACH_ICONS = {
   generous: "handshake", job_10: "wrench", job_21: "medal", traveler: "portal", engineer: "elevator",
   bw_first_game: "sword", bw_first_win: "trophy2", bw_wins_10: "crown", bw_beds_10: "pickaxe", bw_finals_25: "skull",
   pvp_first_win: "sword", pvp_wins_25: "shield", pvp_streak_10: "flame", pvp_galaxy: "orbit", pvp_champion: "medal",
+  raid_first: "sword", raid_win: "skull", raid_wins_10: "castle", raid_last_hit: "flame",
+  dungeon_first: "scroll", dungeon_10: "castle", dungeon_hard: "crown", dungeon_team: "handshake",
 };
 const achIcon = (id) => ACH_ICONS[id] || "star";
 
@@ -219,6 +221,18 @@ async function load() {
       h("span", { class: `pvp-kit tier-${pvpTier(r).toLowerCase()}`, text: `${PVP_KITS[k] || k} · ${pvpTier(r)} ${r}` }))) : null,
     pvpHistory(p.name)) : null;
 
+  // ---- boss raids and co-op dungeons ----
+  const rd = p.raids || {}, dg = p.dungeons || {};
+  const DUNGEONS = { easy: "Easy", normal: "Normal", hard: "Hard" };
+  const mmssPve = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const pve = (rd.raids || dg.clears) ? section("Raids & dungeons",
+    h("div", { class: "pp-stats" },
+      rd.raids ? stat("skull", "Raids fought", short(rd.raids), `${short(rd.wins)} boss${rd.wins === 1 ? "" : "es"} defeated`) : null,
+      rd.damage ? stat("sword", "Boss damage", short(rd.damage), rd.lastHits ? `${rd.lastHits} final blow${rd.lastHits === 1 ? "" : "s"}` : null) : null,
+      dg.clears ? stat("scroll", "Dungeon clears", short(dg.clears)) : null,
+      ...Object.entries(DUNGEONS).filter(([k]) => dg.by?.[k]).map(([k, name]) =>
+        stat("clock", `${name} best`, mmssPve(dg.by[k].best), `${dg.by[k].clears} clear${dg.by[k].clears === 1 ? "" : "s"}`)))) : null;
+
   // ---- activity over time (charts) ----
   const charts = section("Activity", h("p", { class: "text-3 small", style: "margin:0", text: "Loading…" }));
   loadCharts(p.name, charts);
@@ -282,7 +296,7 @@ async function load() {
       social.isMe ? h("p", { class: "text-3 small", style: "margin:10px 0 0", text: social.wishlistHidden ? "Only you can see your wishlist. Change this in Account settings." : "Everyone signed in can see this. You can hide it in Account settings." }) : null);
   }
 
-  box.replaceChildren(...[hero, showcase].filter(Boolean), h("div", { class: "pp-cols" }, h("div", { class: "pp-col" }, about, streakBox, stats, bedwars, pvp, charts), h("div", { class: "pp-col" }, wishlist, achievements, petsBox, collection, screens)));
+  box.replaceChildren(...[hero, showcase].filter(Boolean), h("div", { class: "pp-cols" }, h("div", { class: "pp-col" }, about, streakBox, stats, bedwars, pvp, pve, charts), h("div", { class: "pp-col" }, wishlist, achievements, petsBox, collection, screens)));
 }
 
 // The Dumplings, Blubs and Penguins they've tamed in game (named in the popup when they tame them)
