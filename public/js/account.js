@@ -426,7 +426,8 @@ const SECTIONS = {
       card("Blocked members", "Blocked members can't send you direct messages.", blocked),
       card("Your data", null,
         h("p", { class: "text-2", style: "margin:0 0 10px", text: "Read what we store and why in the privacy policy. To have your account and messages deleted, open a ticket in Community → Support." }),
-        h("div", { class: "acc-card-foot" }, h("a", { class: "btn btn-secondary btn-sm", href: "/privacy", text: "Privacy policy" }),
+        h("p", { class: "text-3 small", style: "margin:0 0 10px", text: "You can also download a copy of your data: your profile, purchases, credits, friends, wishlist and the messages you've sent. It never includes your password or sign-in details." }),
+        h("div", { class: "acc-card-foot" }, downloadButton(), h("a", { class: "btn btn-secondary btn-sm", href: "/privacy", text: "Privacy policy" }),
           h("a", { class: "btn btn-ghost btn-sm", href: "/community#support", text: "Contact support" }))),
     ];
   },
@@ -522,6 +523,33 @@ function twoStepCard() {
   }
   draw();
   return box;
+}
+
+// ---------- Download my data (Privacy) ----------
+function downloadButton() {
+  const btn = h("button", { class: "btn btn-primary btn-sm", type: "button", text: "Download my data" });
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    btn.textContent = "Preparing…";
+    try {
+      const r = await fetch("/api/account/export", { credentials: "same-origin", cache: "no-store" });
+      if (!r.ok) {
+        let msg = "Couldn't prepare your data. Try again in a minute.";
+        try { msg = (await r.json()).error || msg; } catch { /* not JSON */ }
+        throw new Error(msg);
+      }
+      const url = URL.createObjectURL(await r.blob());
+      const a = h("a", { href: url, download: `galaxysmp-my-data-${new Date().toISOString().slice(0, 10)}.json` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast("Your data was downloaded.");
+    } catch (e) { toast(e.message); }
+    btn.disabled = false;
+    btn.textContent = "Download my data";
+  });
+  return btn;
 }
 
 // ---------- Signed-in devices (Security) ----------

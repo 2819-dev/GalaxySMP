@@ -98,6 +98,31 @@ export async function eventsList(request, env) {
   });
 }
 
+// GET /api/community/events/month?month=2026-12: everything planned in that month for the calendar view (events, Bedwars
+// nights, build contests, boss raids and public stages). The range is a day wider on both sides so any time zone fits.
+export async function eventsMonth(request, env, ctx, url) {
+  const user = await requireUser(request, env);
+  const m = /^(\d{4})-(\d{2})$/.exec(url.searchParams.get("month") || "");
+  const now = new Date();
+  const year = m ? Number(m[1]) : now.getUTCFullYear();
+  const mon = m ? Number(m[2]) - 1 : now.getUTCMonth();
+  if (year < 2024 || year > 2100 || mon < 0 || mon > 11) throw new HttpError(400, "Pick a month.");
+  const from = new Date(Date.UTC(year, mon, 1) - 86400000).toISOString();
+  const to = new Date(Date.UTC(year, mon + 1, 1) + 86400000).toISOString();
+  const sql = getDb(env);
+  const [events, stages] = await Promise.all([
+    sql`SELECT e.*, (SELECT count(*) FROM event_reminders r WHERE r.event_id = e.id) AS reminders,
+               EXISTS (SELECT 1 FROM event_reminders r WHERE r.event_id = e.id AND r.user_id = ${user.id}) AS reminding
+          FROM events e WHERE e.deleted_at IS NULL AND e.starts_at >= ${from}::timestamptz AND e.starts_at < ${to}::timestamptz
+         ORDER BY e.starts_at LIMIT 200`,
+    import("./streams.js").then((s) => s.scheduledBetween(sql, from, to)).catch(() => []),
+  ]);
+  return json({
+    ok: true, month: `${year}-${String(mon + 1).padStart(2, "0")}`, canManage: isStaff(user), now: now.toISOString(),
+    events: events.map(eventOut), stages,
+  }, 200, { "Cache-Control": "no-store" });
+}
+
 export async function eventSave(request, env) {
   const user = await requireUser(request, env);
   if (!isStaff(user)) throw new HttpError(403, "Only staff can add events.");

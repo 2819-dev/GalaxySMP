@@ -1,5 +1,5 @@
 import { startStatus, statusText } from "/js/site.js";
-import { timelineChart, busiestHours, barChart } from "/js/charts.js";
+import { timelineChart, busiestHours, barChart, weekGrid, weekHeat } from "/js/charts.js";
 
 const $ = (id) => document.getElementById(id);
 const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -88,6 +88,19 @@ document.querySelectorAll("#tl-range button").forEach((b) => b.addEventListener(
 }));
 loadTimeline();
 setInterval(loadTimeline, 120000);
+
+// ---------- Best times to play: a day x hour grid from the last two weeks ----------
+async function loadWeek() {
+  let d;
+  try { d = await fetch("/api/timeline?days=14").then((r) => r.json()); } catch { return; }
+  if (!d?.ok || !Array.isArray(d.players)) return;
+  const box = $("wk-box");
+  box.hidden = !d.players.length;
+  if (!d.players.length) return;
+  $("wk-grid").replaceChildren(weekHeat({ grid: weekGrid(d), note: $("wk-note") }));
+}
+loadWeek();
+setInterval(loadWeek, 600000);
 
 // ---------- Uptime: the last 30 days, one bar per day, and recent outages ----------
 async function loadUptime() {

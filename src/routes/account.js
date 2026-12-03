@@ -131,6 +131,68 @@ export async function setRealNameVisibility(request, env) {
   return json({ ok: true, hidden: Boolean(body.hidden) });
 }
 
+// ---------- Download my data (Account settings > Privacy) ----------
+// GET /api/account/export: a JSON copy of what the website keeps about you. Never includes your password, sign-in
+// tokens, two-step secret or other people's private details; direct messages are only the ones you sent.
+export async function exportMyData(request, env) {
+  const me = await requireUser(request, env);
+  if (me.acting_by || me.owner_as) throw new HttpError(403, "This can only be done from your own sign-in.");
+  await limit(env, "AUTH_LIMITER", "export:" + me.id);
+  const sql = getDb(env);
+  const safe = (q) => q.catch(() => []);   // one missing table must never break the whole download
+  const u = await profileRow(sql, me.id);
+  const [orders, ledger, friends, blocked, prefs, wishes, chat, dms, tickets, devices, badges, referrals] = await Promise.all([
+    u.xuid ? safe(sql`SELECT item, option, price_cents, source, created_at FROM shop_orders WHERE xuid = ${u.xuid} ORDER BY id DESC LIMIT 1000`) : [],
+    safe(sql`SELECT delta_cents, reason, detail, created_at FROM credit_ledger WHERE user_id = ${me.id} ORDER BY id DESC LIMIT 2000`),
+    safe(sql`SELECT x.username, f.status, f.created_at, f.accepted_at FROM friends f JOIN users x ON x.id = CASE WHEN f.a = ${me.id} THEN f.b ELSE f.a END
+              WHERE f.a = ${me.id} OR f.b = ${me.id} ORDER BY x.username`),
+    safe(sql`SELECT x.username, b.created_at FROM dm_blocks b JOIN users x ON x.id = b.blocked_id WHERE b.user_id = ${me.id} ORDER BY x.username`),
+    safe(sql`SELECT prefs FROM notification_prefs WHERE user_id = ${me.id}`),
+    safe(sql`SELECT item, created_at FROM wishlist WHERE user_id = ${me.id} ORDER BY created_at DESC`),
+    safe(sql`SELECT c.name AS channel, m.content, m.created_at FROM messages m JOIN channels c ON c.id = m.channel_id
+              WHERE m.user_id = ${me.id} AND m.deleted_at IS NULL AND m.kind IS DISTINCT FROM 'presence' ORDER BY m.id DESC LIMIT 5000`),
+    safe(sql`SELECT x.username AS "to", m.body, m.via, m.created_at FROM dm_messages m JOIN dm_threads t ON t.id = m.thread_id
+              JOIN users x ON x.id = CASE WHEN t.user_a = ${me.id} THEN t.user_b ELSE t.user_a END
+              WHERE m.sender_id = ${me.id} AND m.body <> '' ORDER BY m.id DESC LIMIT 5000`),
+    safe(sql`SELECT subject, status, label, created_at FROM tickets WHERE user_id = ${me.id} ORDER BY id DESC LIMIT 200`),
+    safe(sql`SELECT user_agent, created_at, last_used_at FROM sessions WHERE user_id = ${me.id} AND expires_at > now() AND acting_by IS NULL AND owner_as IS NULL`),
+    safe(sql`SELECT b.name, ub.awarded_at FROM user_badges ub JOIN badges b ON b.id = ub.badge_id WHERE ub.user_id = ${me.id}`),
+    safe(sql`SELECT count(*)::int AS n FROM users WHERE referred_by = ${me.id}`),
+  ]);
+  const body = {
+    about: "A copy of the data GalaxySMP keeps for your account, made " + new Date().toISOString() + ". Your password, sign-in tokens and two-step secret are never included.",
+    account: {
+      username: u.username, platform: u.platform, joined: u.created_at, bio: u.bio || "", interests: u.interests || [],
+      profileColor: u.profile_color || null, realName: u.real_name || null, realNameHidden: Boolean(u.real_name_hidden),
+      wishlistHidden: Boolean(u.wishlist_hidden), showXboxActivity: u.show_activity !== false,
+    },
+    player: u.xuid ? {
+      gamertag: u.gamertag || null, xuid: u.xuid, firstSeen: u.first_seen, lastSeen: u.last_seen,
+      playtimeHours: Math.round(Number(u.playtime_s || 0) / 360) / 10, streak: u.streak || 0, money: Number(u.balance_cents || 0) / 100,
+      plan: u.plan || null, planExpires: u.plan_expires || null, extraPlots: u.extra_plots || 0, extraShopPlots: u.extra_shop_plots || 0, cosmetics: u.cosmetics || [],
+    } : null,
+    badges: badges.map((b) => ({ name: b.name, awarded: b.awarded_at })),
+    purchases: orders.map((o) => ({ item: o.item, option: o.option, price: o.price_cents / 100, source: o.source, at: o.created_at })),
+    galaxyCredits: { balance: await creditBalance(sql, me.id).then((c) => c / 100).catch(() => 0),
+      history: ledger.map((l) => ({ amount: Number(l.delta_cents) / 100, reason: l.reason, detail: l.detail, at: l.created_at })) },
+    friends: friends.map((f) => ({ username: f.username, status: f.status, since: f.accepted_at || f.created_at })),
+    blockedMembers: blocked.map((b) => ({ username: b.username, at: b.created_at })),
+    notificationPreferences: prefs[0]?.prefs || {},
+    wishlist: wishes.map((w) => ({ item: w.item, at: w.created_at })),
+    communityMessages: chat.map((m) => ({ channel: m.channel, text: m.content, at: m.created_at })),
+    directMessagesYouSent: dms.map((m) => ({ to: m.to, text: m.body, from: m.via, at: m.created_at })),
+    supportTickets: tickets.map((t) => ({ subject: t.subject, status: t.status, topic: t.label, opened: t.created_at })),
+    signedInDevices: devices.map((d) => ({ device: deviceName(d.user_agent), signedIn: d.created_at, lastUsed: d.last_used_at })),
+    peopleYouInvited: referrals[0]?.n || 0,
+  };
+  const day = new Date().toISOString().slice(0, 10);
+  return new Response(JSON.stringify(body, null, 2), { status: 200, headers: {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Disposition": `attachment; filename="galaxysmp-my-data-${day}.json"`,
+    "Cache-Control": "no-store",
+  } });
+}
+
 // ---------- Signed-in devices (Account settings) ----------
 // A readable name for a browser: "Chrome on Windows", "Safari on iPhone"...
 function deviceName(ua) {

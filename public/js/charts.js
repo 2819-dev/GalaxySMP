@@ -212,3 +212,67 @@ export function busiestHours(data) {
   }
   return counts.map((c) => c / daysSeen);
 }
+
+// Busiest times: the average number of players online for each day of the week and hour (in the viewer's time),
+// from the sessions. Rows are Monday to Sunday, columns the 24 hours.
+export const WEEK_DAYS = [1, 2, 3, 4, 5, 6, 0];
+export function weekGrid(data) {
+  const H = 36e5;
+  const sum = Array.from({ length: 7 }, () => new Array(24).fill(0));
+  const seen = Array.from({ length: 7 }, () => new Array(24).fill(0));
+  for (let t = Math.floor(data.from / H) * H; t < data.now; t += H) {
+    const d = new Date(t);
+    seen[d.getDay()][d.getHours()] += (Math.min(data.now, t + H) - Math.max(data.from, t)) / H;
+  }
+  for (const p of data.players) {
+    for (const [a, b] of p.sessions) {
+      for (let t = Math.floor(a / H) * H; t < b; t += H) {
+        const overlap = Math.min(b, t + H) - Math.max(a, t);
+        if (overlap > 0) { const d = new Date(t); sum[d.getDay()][d.getHours()] += overlap / H; }
+      }
+    }
+  }
+  return sum.map((row, d) => row.map((v, h) => (seen[d][h] >= 0.5 ? v / seen[d][h] : 0)));
+}
+
+// A day x hour grid. Tapping (or focusing) a square tells you its day, hour and average in `note`.
+export function weekHeat({ grid, note }) {
+  const max = Math.max(0, ...grid.flat());
+  const dayName = (d) => new Date(2024, 0, 7 + d).toLocaleDateString([], { weekday: "long" });
+  const dayShort = (d) => new Date(2024, 0, 7 + d).toLocaleDateString([], { weekday: "short" });
+  const hourName = (h) => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: "numeric" });
+  const describe = (d, h) => {
+    const v = grid[d][h];
+    return `${dayName(d)}, ${hourName(h)} to ${hourName((h + 1) % 24)}: ${v < 0.05 ? "usually empty" : `about ${Math.round(v * 10) / 10} player${Math.round(v * 10) / 10 === 1 ? "" : "s"} on average`}`;
+  };
+  const wrap = html("div", "wk");
+  wrap.setAttribute("role", "group");
+  wrap.setAttribute("aria-label", "Average players online for each day and hour");
+  const head = html("div", "wk-row wk-head");
+  head.append(html("span", "wk-day"));
+  for (let h = 0; h < 24; h++) head.append(html("span", "wk-h", h % 6 === 0 ? hourName(h).replace(/\s/g, "").toLowerCase() : ""));
+  wrap.append(head);
+  let best = null;
+  for (const d of WEEK_DAYS) {
+    const row = html("div", "wk-row");
+    row.append(html("span", "wk-day", dayShort(d)));
+    for (let h = 0; h < 24; h++) {
+      const v = grid[d][h];
+      const lvl = max <= 0 || v < 0.05 ? 0 : Math.max(1, Math.min(4, Math.ceil((v / max) * 4)));
+      if (v > 0 && (!best || v > best.v)) best = { d, h, v };
+      const c = html("button", "wk-c");
+      c.type = "button";
+      c.dataset.l = String(lvl);
+      c.setAttribute("aria-label", describe(d, h));
+      c.title = describe(d, h);
+      const show = () => { if (note) note.textContent = describe(d, h); };
+      c.addEventListener("click", show);
+      c.addEventListener("focus", show);
+      c.addEventListener("mouseenter", show);
+      row.append(c);
+    }
+    wrap.append(row);
+  }
+  if (note) note.textContent = best ? `Busiest: ${describe(best.d, best.h)}.` : "";
+  return wrap;
+}

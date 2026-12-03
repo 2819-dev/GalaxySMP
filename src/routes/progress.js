@@ -176,6 +176,45 @@ export async function timeline(request, env, ctx, url) {
   }, 200, { "Cache-Control": "private, no-store" });
 }
 
+// Achievements with a number to count up to: the stat they count and the target ("h" = hours, "$" = money).
+// (One-off achievements like "Die for the first time" have no bar.) The achievement ids come from the plugin's list.
+const ACH_GOALS = {
+  play_1h: ["hours", 1, "h"], play_10h: ["hours", 10, "h"], play_100h: ["hours", 100, "h"], play_500h: ["hours", 500, "h"],
+  mine_1k: ["mined", 1000], mine_10k: ["mined", 10000], mine_100k: ["mined", 100000],
+  build_1k: ["placed", 1000], build_10k: ["placed", 10000], build_100k: ["placed", 100000],
+  hunt_100: ["kills", 100], hunt_1k: ["kills", 1000], hunt_10k: ["kills", 10000],
+  deaths_100: ["deaths", 100],
+  streak_7: ["bestStreak", 7], streak_30: ["bestStreak", 30], streak_100: ["bestStreak", 100],
+  quests_10: ["quests", 10], quests_100: ["quests", 100], quests_500: ["quests", 500],
+  rich_1k: ["money", 1000, "$"], rich_10k: ["money", 10000, "$"], rich_100k: ["money", 100000, "$"], rich_1m: ["money", 1000000, "$"],
+  bw_wins_10: ["bwWins", 10], bw_beds_10: ["bwBeds", 10], bw_finals_25: ["bwFinals", 25],
+  pvp_wins_25: ["pvpWins", 25], pvp_streak_10: ["pvpStreak", 10], pvp_galaxy: ["pvpRating", 1700],
+  raid_wins_10: ["raidWins", 10], dungeon_10: ["dungeons", 10],
+};
+
+// The numbers behind those goals, from a players row (+ the raid and dungeon totals).
+function goalValues(p, raids, dungeons) {
+  const n = (v) => Number(v || 0);
+  return {
+    hours: n(p.playtime_s) / 3600, mined: n(p.mined), placed: n(p.placed), kills: n(p.kills), deaths: n(p.deaths),
+    quests: n(p.quests_done), bestStreak: n(p.best_streak), money: n(p.balance_cents) / 100,
+    bwWins: n(p.bw_wins), bwBeds: n(p.bw_beds), bwFinals: n(p.bw_finals),
+    pvpWins: n(p.pvp_wins), pvpStreak: n(p.pvp_best_streak),
+    pvpRating: n(p.pvp_wins) + n(p.pvp_losses) > 0 ? n(p.pvp_rating) : 0,   // no rating until they've played ranked
+    raidWins: n(raids?.wins), dungeons: n(dungeons?.clears),
+  };
+}
+
+// { achievementId: { value, target, unit } } for every achievement that has a goal (value never goes past the target).
+function goalProgress(values) {
+  const out = {};
+  for (const [id, [stat, target, unit]] of Object.entries(ACH_GOALS)) {
+    const v = Math.min(target, Math.max(0, values[stat] || 0));
+    out[id] = { value: unit === "h" ? Math.round(v * 10) / 10 : Math.floor(v), target, unit: unit || "" };
+  }
+  return out;
+}
+
 export async function recordAchievementDefs(env, list) {
   const defs = (Array.isArray(list) ? list : []).slice(0, 200).map((a) => ({
     id: String(a.id || "").slice(0, 40), name: String(a.name || "").slice(0, 60), desc: String(a.desc || "").slice(0, 120), emoji: String(a.emoji || "").slice(0, 8),
@@ -243,6 +282,9 @@ export async function profile(request, env, ctx, url, params) {
   const p = rows[0];
   const defs = await achievementDefs(sql);
   const have = new Set(p.achievements || []);
+  const raidStats = await import("./raids.js").then((m) => m.profileStats(sql, p.xuid)).catch(() => null);
+  const dungeonStats = await import("./dungeons.js").then((m) => m.profileStats(sql, p.xuid)).catch(() => null);
+  const progress = goalProgress(goalValues(p, raidStats, dungeonStats));
   const rankAt = async (col, value) => {
     if (!value) return null;
     const [r] = await sql.query(`SELECT count(*)::int + 1 AS pos FROM players WHERE ${col} > $1`, [value]);
@@ -264,8 +306,8 @@ export async function profile(request, env, ctx, url, params) {
       pvp: { kills: Number(p.pvp_kills || 0), deaths: Number(p.pvp_deaths || 0), wins: Number(p.pvp_wins || 0), losses: Number(p.pvp_losses || 0),
              bestStreak: Number(p.pvp_best_streak || 0), rating: Number(p.pvp_rating || 0), events: Number(p.pvp_events || 0), ratings: p.pvp_ratings || {} },
       // boss raids and co-op dungeons (a failed lookup never breaks the profile)
-      raids: await import("./raids.js").then((m) => m.profileStats(sql, p.xuid)).catch(() => null),
-      dungeons: await import("./dungeons.js").then((m) => m.profileStats(sql, p.xuid)).catch(() => null),
+      raids: raidStats,
+      dungeons: dungeonStats,
       stats: { playtime: Number(p.playtime_s), mined: Number(p.mined), placed: Number(p.placed), kills: Number(p.kills), deaths: Number(p.deaths),
                quests: p.quests_done, streak: p.streak, bestStreak: p.best_streak },
       streakInfo: { freezes: Number(p.freezes || 0), log: p.streak_log || {}, lastDaily: p.last_daily ? new Date(p.last_daily).toISOString().slice(0, 10) : null },
@@ -277,12 +319,19 @@ export async function profile(request, env, ctx, url, params) {
         // rarity: the share of players who have each achievement
         const counts = new Map((await sql`SELECT a AS id, count(*)::int AS n FROM players, unnest(achievements) a GROUP BY a`).map((r) => [r.id, r.n]));
         const [{ total }] = await sql`SELECT count(*)::int AS total FROM players WHERE cardinality(achievements) > 0`;
-        return defs.map((a) => ({ ...a, unlocked: have.has(a.id), pct: total ? Math.max(1, Math.round(((counts.get(a.id) || 0) / total) * 100)) : null }));
+        return defs.map((a) => ({ ...a, unlocked: have.has(a.id), pct: total ? Math.max(1, Math.round(((counts.get(a.id) || 0) / total) * 100)) : null,
+          progress: !have.has(a.id) && progress[a.id] ? progress[a.id] : null }));
       })(),
       // the viewer's own Minecraft name and achievements (for the achievements guide and Compare)
       viewer: await (async () => {
-        const [v] = await sql`SELECT p.gamertag, p.achievements FROM users u JOIN players p ON p.uuid = u.mc_uuid WHERE u.id = ${me.id}`;
-        return v ? { name: v.gamertag, achievements: v.achievements || [] } : null;
+        const [v] = await sql`SELECT p.xuid, p.gamertag, p.achievements, p.playtime_s, p.mined, p.placed, p.kills, p.deaths, p.quests_done, p.best_streak, p.balance_cents,
+                                     p.bw_wins, p.bw_beds, p.bw_finals, p.pvp_wins, p.pvp_losses, p.pvp_best_streak, p.pvp_rating
+                                FROM users u JOIN players p ON p.uuid = u.mc_uuid WHERE u.id = ${me.id}`;
+        if (!v) return null;
+        // how far along the viewer is on each achievement they don't have yet (for the achievements guide)
+        const vr = await import("./raids.js").then((m) => m.profileStats(sql, v.xuid)).catch(() => null);
+        const vd = await import("./dungeons.js").then((m) => m.profileStats(sql, v.xuid)).catch(() => null);
+        return { name: v.gamertag, achievements: v.achievements || [], progress: goalProgress(goalValues(v, vr, vd)) };
       })(),
       // the owner can pick this player's picture: Xbox picture or player head (their own Pro+ picture comes first)
       ...(me.owner ? { picture: { xuid: p.xuid, source: p.pic_source || "auto", hasHead: Boolean(p.has_head), custom: p.pic_source === "custom" && Boolean(p.has_custom) } } : {}),

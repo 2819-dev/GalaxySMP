@@ -509,6 +509,14 @@ export async function upcomingForEvents(sql) {
   return rows.map((s) => streamOut(s));
 }
 
+// Public stages planned between two times (the Events month calendar). Team-only stages stay out of it.
+export async function scheduledBetween(sql, from, to) {
+  const rows = await sql`SELECT s.* FROM streams_v s WHERE s.status = 'scheduled' AND NOT s.team_only
+                            AND s.scheduled_at >= ${from}::timestamptz AND s.scheduled_at < ${to}::timestamptz
+                          ORDER BY s.scheduled_at LIMIT 100`;
+  return rows.map((s) => streamOut(s));
+}
+
 // Every 5 minutes: scheduled streams that never started 3 hours after their time are closed.
 export async function tick(env) {
   const sql = getDb(env);

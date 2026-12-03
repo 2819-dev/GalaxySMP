@@ -877,6 +877,25 @@ Find it at galaxymc.us/partner.`,
 - **Leaderboards:** the new **Dungeons** tab shows the fastest clears for each difficulty, solo and in teams, and your best times are on your profile.
 - **Achievements:** four new ones, including clearing Hard and clearing with a full party of four.`,
   },
+  {
+    id: "2026-12-03-calendar-progress-times",
+    title: "Events calendar, achievement progress and busiest times",
+    body: `Four new ways to plan your play and see how far you've come.
+- **Events month calendar:** in **#Events**, switch from **List** to **Month** to see every event, Bedwars night, build contest, boss raid and stage on a calendar. Tap a day to read the details, set a reminder or add it to your own calendar.
+- **Achievement progress:** locked achievements on a profile now show a progress bar, and a short **Next up** strip points to the ones you are closest to finishing.
+- **Best times to play:** on the **Status** page, a weekly chart shows when the server is busiest so you can find a lively hour, or a quiet one.
+- **Download my data:** in **Account**, under **Your data**, you can download a copy of your account information as a file. Passwords and sign-in secrets are never included.`,
+  },
+  {
+    id: "2026-12-03-finishing-touches",
+    title: "A refreshed look across the website",
+    body: `More of the website now shares the same cosmic look as the Home page, Store and Community.
+- **Player profiles:** a new hero with a glowing banner, a quick stats strip and tidier sections.
+- **Channels:** **News**, **Polls** and **Builds** have clearer cards, gradient poll bars and a highlighted Build of the Week.
+- **Map and Voice:** a glass side panel and controls on the map, and refreshed call controls, member list and rooms on the Voice page.
+- **Season Pass, Galaxy Wrapped, Crate Odds and gift cards:** richer progress bars, glowing reward cards, colour-coded crates and a friendlier gift page.
+- Everything works in dark and light mode and on phones.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

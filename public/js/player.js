@@ -28,6 +28,19 @@ const ACH_ICONS = {
 };
 const achIcon = (id) => ACH_ICONS[id] || "star";
 
+// "640 of 1,000" / "3.5 of 10 hours" / "$640 of $1,000": how close an achievement is
+function progressText(pr) {
+  const f = (n) => Number(n).toLocaleString();
+  return pr.unit === "$" ? `$${f(pr.value)} of $${f(pr.target)}` : pr.unit === "h" ? `${f(pr.value)} of ${f(pr.target)} hours` : `${f(pr.value)} of ${f(pr.target)}`;
+}
+// A thin bar with the numbers under it (the achievement isn't unlocked yet)
+function progressBar(pr) {
+  const w = Math.max(2, Math.min(100, Math.round((pr.value / pr.target) * 100)));
+  return h("div", { class: "ach-prog", role: "img", "aria-label": progressText(pr) },
+    h("div", { class: "ach-prog-bar" }, h("span", { style: `width:${w}%` })),
+    h("span", { class: "ach-prog-text", text: progressText(pr) }));
+}
+
 const $ = (id) => document.getElementById(id);
 const PLANS = { free: "Galaxy Free", plus: "Galaxy+", pro: "Galaxy Pro+" };
 const name = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] || new URLSearchParams(location.search).get("name") || "");
@@ -160,12 +173,18 @@ async function load() {
     }
   }
 
+  // the numbers people look for first, right under the name
+  const quick = h("div", { class: "pp-quick" },
+    ...[["Played", hours(s.playtime)], ["Money", p.money == null ? "–" : money(p.money)], ["Blocks mined", short(s.mined)],
+      ["Achievements", `${unlocked.length} / ${p.achievements.length}`]].map(([k, v]) =>
+      h("div", { class: "pp-quick-i" }, h("b", { text: v }), h("span", { text: k }))));
   const hero = h("section", { class: "panel pp-hero" }, banner,
     h("div", { class: "pp-hero-body" },
       avatarWrap,
       h("div", { class: "pp-who" }, nameEl, sub.childNodes.length ? sub : null, tags,
         p.badges?.length ? h("div", { class: "pp-badges" }, badgeRow(p.badges, 40)) : null, picBox),
       actions),
+    quick,
     activity);
 
   // ---- about ----
@@ -246,18 +265,25 @@ async function load() {
   // ---- achievements (earned in game) ----
   const total = p.achievements.length;
   const pct = total ? Math.round((unlocked.length / total) * 100) : 0;
+  // the three locked achievements they're closest to (at least a tenth of the way there)
+  const nextUp = p.achievements.filter((a) => !a.unlocked && a.progress && a.progress.value / a.progress.target >= 0.1)
+    .sort((a, b) => b.progress.value / b.progress.target - a.progress.value / a.progress.target).slice(0, 3);
   const achievements = section("Achievements",
     h("div", { class: "pp-ach-tools" }, h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => achievementsGuide(p) }, iconEl("book"), "Achievements guide")),
     total ? h("div", { class: "pp-progress" },
       h("div", { class: "pp-progress-bar" }, h("span", { style: `width:${pct}%` })),
       h("span", { class: "text-3 small", text: `${unlocked.length} of ${total} unlocked` })) : null,
+    nextUp.length ? h("div", { class: "ach-next" }, h("h4", { class: "ach-next-h", text: "Closest to unlocking" }),
+      ...nextUp.map((a) => h("div", { class: "ach-next-row" }, h("span", { class: "e" }, iconEl(achIcon(a.id))),
+        h("div", { class: "ach-next-text" }, h("b", { text: a.name }), progressBar(a.progress))))) : null,
     total
       ? h("div", { class: "badges" }, [...[...unlocked].sort((a, b) => (a.pct ?? 100) - (b.pct ?? 100)), ...p.achievements.filter((a) => !a.unlocked)].map((a) => {
         // rarity: the share of players who have it
         const tier = a.pct == null ? null : a.pct <= 5 ? ["legendary", "Legendary"] : a.pct <= 15 ? ["epic", "Epic"] : a.pct <= 35 ? ["rare", "Rare"] : null;
-        return h("div", { class: `badge${a.unlocked ? "" : " locked"}${tier ? ` r-${tier[0]}` : ""}`, title: a.desc },
+        return h("div", { class: `badge${a.unlocked ? "" : " locked"}${!a.unlocked && a.progress ? " has-prog" : ""}${tier ? ` r-${tier[0]}` : ""}`, title: a.desc },
           h("span", { class: "e" }, iconEl(a.unlocked ? achIcon(a.id) : "lock")),
           h("div", {}, h("b", { text: a.name }), h("span", { text: a.desc }),
+            !a.unlocked && a.progress ? progressBar(a.progress) : null,
             a.pct != null ? h("span", { class: "ach-rarity" }, tier ? h("i", { class: `ach-tier ${tier[0]}`, text: tier[1] }) : null, `${a.pct}% of players`) : null));
       }))
       : h("p", { class: "text-3", style: "margin:0", text: "Achievements appear once the server has sent them." }),
@@ -529,7 +555,8 @@ function achievementsGuide(p) {
       const tier = a.pct == null ? null : a.pct <= 5 ? "Legendary" : a.pct <= 15 ? "Epic" : a.pct <= 35 ? "Rare" : null;
       return h("div", { class: `ag-row${have ? " have" : ""}` },
         h("span", { class: "ag-ic" }, iconEl(have ? "check" : achIcon(a.id))),
-        h("div", { class: "ag-text" }, h("b", { text: a.name }), h("span", { class: "text-2 small", text: a.desc })),
+        h("div", { class: "ag-text" }, h("b", { text: a.name }), h("span", { class: "text-2 small", text: a.desc }),
+          !have && p.viewer?.progress?.[a.id] ? progressBar(p.viewer.progress[a.id]) : null),
         h("div", { class: "ag-pct" }, h("b", { text: a.pct == null ? "–" : `${a.pct}%` }), h("span", { class: "text-3 small", text: tier || "of players" })));
     }) : [h("p", { class: "text-3", style: "margin:0", text: filter === "todo" ? "You have every achievement. Amazing!" : "None yet." })]));
   };

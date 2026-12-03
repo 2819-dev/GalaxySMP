@@ -48,21 +48,44 @@ export function renderEvents(p, { toast, setTimer }) {
   const raids = h("div", { class: "stack", style: "gap:10px" });
   let raidInfo = null;
   const raidPanel = mountRaids(raids, { toast, onData: (d) => { raidInfo = d; addRaid.hidden = !d.canManage; } });
-  addRaid.onclick = () => raidInfo && scheduleDialog(raidInfo.bosses, () => { raidPanel.reload(); load(); }, toast);
+  addRaid.onclick = () => raidInfo && scheduleDialog(raidInfo.bosses, () => { raidPanel.reload(); load(); month?.reload(); }, toast);
   const sessions = h("section", { class: "ps-wrap" });
   let ps = null;
   import("/js/play-sessions.js").then((m) => { ps = m.renderPlaySessions(sessions, { toast }); });
+  // List or Month: the month view shows everything planned on a calendar grid
+  const listTitle = h("h2", { class: "cx-h", style: "margin:0", text: "Upcoming" });
+  const listBtn = h("button", { type: "button", text: "List" });
+  const monthBtn = h("button", { type: "button", text: "Month" });
+  const listWrap = h("div", { class: "stack", style: "gap:10px" }, upcoming, streamsHead, streams,
+    h("details", { class: "cx-past" }, h("summary", { text: "Past events" }), past));
+  const monthWrap = h("div", { class: "stack", style: "gap:10px", hidden: true });
+  let month = null;
+  let view = "list";
+  try { if (localStorage.getItem("cx-ev-view") === "month") view = "month"; } catch { /* storage blocked */ }
+  function showView(v) {
+    view = v;
+    try { localStorage.setItem("cx-ev-view", v); } catch { /* storage blocked */ }
+    listBtn.setAttribute("aria-pressed", String(v === "list"));
+    monthBtn.setAttribute("aria-pressed", String(v === "month"));
+    listTitle.textContent = v === "month" ? "Calendar" : "Upcoming";
+    listWrap.hidden = v === "month";
+    monthWrap.hidden = v !== "month";
+    if (v === "month" && !month) {
+      import("/js/events-month.js").then((m) => { month = m.mountMonth(monthWrap, { renderCard: (e, canManage, reload) => eventCard(e, canManage, reload, toast), onChange: load }); });
+    }
+  }
+  listBtn.addEventListener("click", () => showView("list"));
+  monthBtn.addEventListener("click", () => showView("month"));
   p.append(h("div", { class: "cp-wrap" },
     intro("Upcoming server events. Tap Remind me to get a notification 15 minutes before it starts. The server also announces each event in game when it begins.",
       h("div", { class: "cx-row" }, add, addRaid)),
     raids,
     sessions,
-    h("h2", { class: "cx-h", text: "Upcoming" }), upcoming,
-    streamsHead, streams,
+    h("div", { class: "cx-viewrow" }, listTitle, h("div", { class: "tabs-mini", role: "group", "aria-label": "Show events as" }, listBtn, monthBtn)),
+    listWrap, monthWrap,
     h("h2", { class: "cx-h", text: "Minigames running now" }),
     h("p", { class: "text-3 small", style: "margin:-8px 0 0" }, "Hosted by players and run by Minigame Staff. Join at a Minigame Computer or with ", h("code", { text: "/minigames" }), "."),
-    live,
-    h("details", { class: "cx-past" }, h("summary", { text: "Past events" }), past)));
+    live));
 
   async function load() {
     let d;
@@ -88,7 +111,8 @@ export function renderEvents(p, { toast, setTimer }) {
     past.replaceChildren(...(d.past.length ? d.past.map((e) => h("div", { class: "cx-past-row" }, h("b", { text: e.title }), h("span", { class: "text-3", text: ` · ${day(e.startsAt)}` }))) : [h("p", { class: "text-3 small", text: "None yet." })]));
   }
   load();
-  setTimer(setInterval(() => { load(); ps?.reload(); }, 30000));
+  showView(view);
+  setTimer(setInterval(() => { load(); ps?.reload(); if (view === "month") month?.reload(); }, 30000));
 }
 
 function eventCard(e, canManage, reload, toast) {
