@@ -435,6 +435,17 @@ export const PENDING = [
        by_user bigint REFERENCES users(id) ON DELETE SET NULL, created_at timestamptz NOT NULL DEFAULT now())`,
     "INSERT INTO schema_migrations (version) VALUES ('0098_plot_photo_blocks') ON CONFLICT DO NOTHING",
   ]],
+  // TEMPORARY #Server Stuff channel (to take it away: UPDATE channels SET hidden = true WHERE slug = 'server-stuff')
+  ["0099_server_stuff_channel", [
+    `UPDATE channels SET position = position + 1
+      WHERE category_id = (SELECT category_id FROM channels WHERE slug = 'announcements') AND position >= 2
+        AND NOT EXISTS (SELECT 1 FROM channels WHERE slug = 'server-stuff')`,
+    `INSERT INTO channels (category_id, slug, name, topic, position, min_post_power, kind)
+     SELECT category_id, 'server-stuff', 'Server Stuff', 'News about the server and its status: restarts, maintenance and fixes. Only the GalaxySMP team posts here.', 2, 100, 'text'
+       FROM channels WHERE slug = 'announcements'
+     ON CONFLICT (slug) DO NOTHING`,
+    "INSERT INTO schema_migrations (version) VALUES ('0099_server_stuff_channel') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

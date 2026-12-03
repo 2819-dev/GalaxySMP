@@ -830,6 +830,14 @@ Find it at galaxymc.us/partner.`,
 - **Gentle on the server:** it loads a few areas at a time, pauses whenever the server slows down, and never explores or creates new land. You can stop it at any time and start it again later: it carries on with what is left.
 - **Shows its progress:** the Overview shows how many areas are done, and says when it has finished.`,
   },
+  {
+    id: "2026-12-03-server-stuff",
+    title: "New #Server Stuff channel for server news",
+    body: `There is a new temporary channel, **#Server Stuff**, right under #Announcements.
+- **What it's for:** news about the server and how it's doing: restarts, maintenance, fixes and when things are back.
+- **Who can post:** the GalaxySMP team posts there. Everyone can read it and react to messages.
+- **Temporary:** we'll remove it once the server is steady again.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
