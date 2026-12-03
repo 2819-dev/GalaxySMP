@@ -844,6 +844,7 @@ Find it at galaxymc.us/partner.`,
     body: `The whole website has been redesigned.
 - **New home page:** a fresh front page with live server status, the server address and port in one tap, live player numbers and a clear tour of everything you can do on GalaxySMP.
 - **A deep-space look everywhere:** new typography, softer glass cards, rounded buttons and a calmer, more polished feel on every page. Dark is now the default; you can still choose Light or Auto in **Account > Looks**.
+- **Community chat, refined:** a calmer glass look for the channel list, messages and message box, with a clearer highlight for the channel you're in. In Light mode, pale rank colours are now easier to read.
 - **Smoother on your phone:** layouts, menus and the footer were refined for small screens.
 - **Same features:** your account, chat, Marketplace, Store and everything else work exactly as before.`,
   },
