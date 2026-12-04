@@ -24,6 +24,10 @@
     "galaxysmp:small": {
      "type": "bool",
      "default": false
+    },
+    "galaxysmp:sitting": {
+     "type": "bool",
+     "default": false
     }
    }
   },
@@ -56,7 +60,16 @@
    },
    "galaxysmp:tame": {
     "minecraft:is_tamed": {},
-    "minecraft:sittable": {},
+    "minecraft:sittable": {
+     "sit_event": {
+      "event": "galaxysmp:sit",
+      "target": "self"
+     },
+     "stand_event": {
+      "event": "galaxysmp:stand",
+      "target": "self"
+     }
+    },
     "minecraft:type_family": {
      "family": [
       "blub",
@@ -72,8 +85,8 @@
     "minecraft:behavior.follow_owner": {
      "priority": 5,
      "speed_multiplier": 1.2,
-     "start_distance": 8,
-     "stop_distance": 2
+     "start_distance": 12,
+     "stop_distance": 3
     },
     "minecraft:healable": {
      "items": [
@@ -129,6 +142,16 @@
    "galaxysmp:adult": {
     "minecraft:scale": {
      "value": 1.0
+    }
+   },
+   "galaxysmp:baby_forever": {
+    "minecraft:is_baby": {},
+    "minecraft:scale": {
+     "value": 0.55
+    },
+    "minecraft:behavior.follow_parent": {
+     "priority": 6,
+     "speed_multiplier": 1.1
     }
    }
   },
@@ -291,6 +314,48 @@
    "galaxysmp:pile_off": {
     "set_property": {
      "galaxysmp:piled": false
+    }
+   },
+   "galaxysmp:stay_young": {
+    "remove": {
+     "component_groups": [
+      "galaxysmp:baby",
+      "galaxysmp:adult"
+     ]
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:baby_forever"
+     ]
+    },
+    "set_property": {
+     "galaxysmp:small": true
+    }
+   },
+   "galaxysmp:grow_now": {
+    "remove": {
+     "component_groups": [
+      "galaxysmp:baby",
+      "galaxysmp:baby_forever"
+     ]
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:adult"
+     ]
+    },
+    "set_property": {
+     "galaxysmp:small": false
+    }
+   },
+   "galaxysmp:sit": {
+    "set_property": {
+     "galaxysmp:sitting": true
+    }
+   },
+   "galaxysmp:stand": {
+    "set_property": {
+     "galaxysmp:sitting": false
     }
    }
   }

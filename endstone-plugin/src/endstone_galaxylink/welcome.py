@@ -1310,7 +1310,7 @@ class Welcome:
                                                          + ([f"§7and {len(mine) - 8} more"] if len(mine) > 8 else [])
                                                          or ["§7No pets yet. Tame a Dumpling or Blub in the Sift, or a Penguin."])
         if mine:
-            lines.append("§7Type §f/pet§7 to bring a named pet to you.")
+            lines.append("§7Type §f/pet§7 to bring a pet to you, see its mood or keep it little forever.")
         lines.append("")
         lines += ["§7Friends " + ("§ccan't see§7" if hidden else "§acan see§7") + " your card.",
                   "§aYour account is linked." if linked else "§7Link your account to chat, add friends and see your stats on §bgalaxymc.us§7."]

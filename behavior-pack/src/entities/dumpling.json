@@ -5,7 +5,13 @@
    "identifier": "galaxysmp:dumpling",
    "is_spawnable": true,
    "is_summonable": true,
-   "is_experimental": false
+   "is_experimental": false,
+   "properties": {
+    "galaxysmp:sitting": {
+     "type": "bool",
+     "default": false
+    }
+   }
   },
   "component_groups": {
    "galaxysmp:wild": {
@@ -36,7 +42,16 @@
    },
    "galaxysmp:tame": {
     "minecraft:is_tamed": {},
-    "minecraft:sittable": {},
+    "minecraft:sittable": {
+     "sit_event": {
+      "event": "galaxysmp:sit",
+      "target": "self"
+     },
+     "stand_event": {
+      "event": "galaxysmp:stand",
+      "target": "self"
+     }
+    },
     "minecraft:type_family": {
      "family": [
       "dumpling",
@@ -51,8 +66,8 @@
     "minecraft:behavior.follow_owner": {
      "priority": 5,
      "speed_multiplier": 1.2,
-     "start_distance": 8,
-     "stop_distance": 2
+     "start_distance": 12,
+     "stop_distance": 3
     },
     "minecraft:healable": {
      "items": [
@@ -148,6 +163,16 @@
    "galaxysmp:v7": {
     "minecraft:variant": {
      "value": 7
+    }
+   },
+   "galaxysmp:baby_forever": {
+    "minecraft:is_baby": {},
+    "minecraft:scale": {
+     "value": 0.55
+    },
+    "minecraft:behavior.follow_parent": {
+     "priority": 6,
+     "speed_multiplier": 1.1
     }
    }
   },
@@ -345,6 +370,42 @@
      "component_groups": [
       "galaxysmp:adult"
      ]
+    }
+   },
+   "galaxysmp:stay_young": {
+    "remove": {
+     "component_groups": [
+      "galaxysmp:baby",
+      "galaxysmp:adult"
+     ]
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:baby_forever"
+     ]
+    }
+   },
+   "galaxysmp:grow_now": {
+    "remove": {
+     "component_groups": [
+      "galaxysmp:baby",
+      "galaxysmp:baby_forever"
+     ]
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:adult"
+     ]
+    }
+   },
+   "galaxysmp:sit": {
+    "set_property": {
+     "galaxysmp:sitting": true
+    }
+   },
+   "galaxysmp:stand": {
+    "set_property": {
+     "galaxysmp:sitting": false
     }
    }
   }

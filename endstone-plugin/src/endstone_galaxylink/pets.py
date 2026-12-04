@@ -6,7 +6,9 @@
 - Crouch + tap your own Blub: it hops onto your shoulder (tap again to put it down).
 - Jump on a Dumpling: boing! It bounces you up high, with no fall damage when you land.
 - /pet brings your named pets to you (even ones left far away: the plugin remembers where each was last seen and loads
-  that spot for a moment). /pet <name> brings one, /pet all brings them all.
+  that spot for a moment). /pet <name> brings one, /pet all brings them all. Tap a pet in the list for its page:
+  its mood, "keep little forever" (or let it grow up) and bring.
+- Pets play by themselves, look before they leap and have a Fun meter (petlife.py).
 """
 
 import re
@@ -15,6 +17,7 @@ import uuid
 
 from endstone_galaxylink.penguins import OWNABLE, OWNER_TAG, NAME_TAG, EDGE, owner_of, type_of
 from endstone_galaxylink.floating import dim_cmd
+from endstone_galaxylink.petlife import PetLife, YOUNG_TAG
 
 NAME_MAX = 20
 BOUNCE_COOLDOWN = 1.2   # seconds between bounces for one player
@@ -54,10 +57,12 @@ class Pets:
         self.cleaned = False
         self.db.execute("CREATE TABLE IF NOT EXISTS pet_book (pet_id TEXT PRIMARY KEY, xuid TEXT, kind TEXT, name TEXT, tamed REAL)")
         have = {r[1] for r in self.db.execute("PRAGMA table_info(pet_book)").fetchall()}
-        for col, kind in (("dim", "TEXT"), ("x", "REAL"), ("y", "REAL"), ("z", "REAL"), ("seen", "REAL")):   # where it was last seen
+        for col, kind in (("dim", "TEXT"), ("x", "REAL"), ("y", "REAL"), ("z", "REAL"), ("seen", "REAL"),   # where it was last seen
+                          ("fun", "REAL"), ("young", "INTEGER")):                                       # its Fun meter, and "little forever"
             if col not in have:
                 self.db.execute(f"ALTER TABLE pet_book ADD COLUMN {col} {kind}")
         self.db.commit()
+        self.life = PetLife(self)   # play, ledges, falls and the Fun meter
 
     # ---------- My Pets (in game on the Profile page, and on galaxymc.us profiles) ----------
     @staticmethod
@@ -158,10 +163,14 @@ class Pets:
                             continue            # an unnamed pet from before: not in the pet list
                         self.remember(a, xuid, OWNABLE[kind][0], tag)   # named with a name tag: add it
                         continue
-                    row = self.db.execute("SELECT name, dim, x, y, z FROM pet_book WHERE pet_id = ?", (pid,)).fetchone()
+                    row = self.db.execute("SELECT name, dim, x, y, z, young FROM pet_book WHERE pet_id = ?", (pid,)).fetchone()
                     if row is None:
                         self.remember(a, xuid, OWNABLE[kind][0], tag or None)
                         continue
+                    young = 1 if YOUNG_TAG in set(a.scoreboard_tags) else 0
+                    if bool(row[5]) != bool(young):
+                        self.db.execute("UPDATE pet_book SET young = ? WHERE pet_id = ?", (young, pid))
+                        changed = True
                     if tag and tag != (row[0] or ""):
                         self.remember(a, xuid, OWNABLE[kind][0], tag)   # renamed with a name tag
                         continue
@@ -177,9 +186,9 @@ class Pets:
 
     # ---------- /pet: bring your named pets to you ----------
     def named(self, xuid):
-        rows = self.db.execute("SELECT pet_id, kind, name, dim, x, y, z FROM pet_book WHERE xuid = ? AND COALESCE(name, '') != '' ORDER BY tamed",
+        rows = self.db.execute("SELECT pet_id, kind, name, dim, x, y, z, young FROM pet_book WHERE xuid = ? AND COALESCE(name, '') != '' ORDER BY tamed",
                                (str(xuid),)).fetchall()
-        return [{"id": r[0], "kind": r[1], "name": r[2], "dim": r[3], "x": r[4], "y": r[5], "z": r[6]} for r in rows]
+        return [{"id": r[0], "kind": r[1], "name": r[2], "dim": r[3], "x": r[4], "y": r[5], "z": r[6], "young": bool(r[7])} for r in rows]
 
     @staticmethod
     def pick(pets, text):
@@ -206,6 +215,12 @@ class Pets:
         if text.lower() in ("list", "ls"):
             return player.send_message("§bYour pets: §f" + ", ".join(f"{p['name']} §7({p['kind'].title()})§f" for p in pets))
         t = text.casefold()
+        word, _, rest = text.partition(" ")
+        if word.lower() in ("young", "little", "baby", "grow") and not any(p["name"].casefold() == t for p in pets):
+            chosen = self.pick(pets, rest) if rest.strip() else []
+            if len(chosen) != 1:
+                return player.send_message(f"§7Type §f/pet {word.lower()} <name>§7 with one pet's name. §8(or tap a pet in /pet)")
+            return self.set_young(player, chosen[0], word.lower() in ("young", "little", "baby"))
         chosen = [p for p in pets if p["name"].casefold() == t]      # a pet's exact name wins, even "All"
         if not chosen and t == "all":
             chosen = pets
@@ -217,12 +232,58 @@ class Pets:
 
     def menu(self, player, pets):
         from endstone.form import ActionForm
-        form = ActionForm(title="§lMy Pets", content="Tap a pet to bring it to you. Pets can't come into spawn or another dimension.")
+        form = ActionForm(title="§lMy Pets", content="Tap a pet to bring it to you, or to keep it little forever. Pets can't come into spawn or another dimension.")
         if len(pets) > 1:
             form.add_button("§l§bBring everyone§r\n§8" + f"{len(pets)} pets", on_click=lambda p: self.bring(p, self.named(p.xuid)))
         for pet in pets[:40]:
-            form.add_button(f"§l{pet['name']}§r\n§8{pet['kind'].title()}", on_click=lambda p, pid=pet["id"]: self.bring(p, [x for x in self.named(p.xuid) if x["id"] == pid]))
+            label, colour, _ = self.life.mood(pet["id"])
+            form.add_button(f"§l{pet['name']}§r\n§8{pet['kind'].title()}{' · little forever' if pet.get('young') else ''} · {colour}{label}",
+                            on_click=lambda p, pid=pet["id"]: self.page(p, pid))
         player.send_form(form)
+
+    def page(self, player, pid):
+        """One pet's page: bring it, keep it little forever (or let it grow up)."""
+        from endstone.form import ActionForm
+        pet = next((x for x in self.named(player.xuid) if x["id"] == pid), None)
+        if pet is None:
+            return player.send_message("§cThat pet isn't in your list any more.")
+        label, colour, tip = self.life.mood(pid)
+        lines = [f"§7{pet['kind'].title()} · Mood: {colour}{label}§7 · " + ("§bStays little forever" if pet["young"] else "§7Grows up normally")]
+        if tip:
+            lines.append(f"§8{tip}")
+        form = ActionForm(title=f"§l{pet['name']}", content="\n".join(lines))
+        form.add_button(f"§lBring {pet['name']} to me", on_click=lambda p: self.bring(p, [pet]))
+        if pet["young"]:
+            form.add_button(f"§lLet {pet['name']} grow up§r\n§8Back to normal growing", on_click=lambda p: self.set_young(p, pet, False))
+        else:
+            form.add_button(f"§lKeep {pet['name']} little forever§r\n§8Stays a baby, never grows up", on_click=lambda p: self.set_young(p, pet, True))
+        form.add_button("§lBack", on_click=lambda p: self.command(p, []))
+        player.send_form(form)
+
+    def set_young(self, player, pet, on):
+        """Keeps a pet a baby forever (or lets it grow up). The pet has to be close enough to be found."""
+        a = self.locate({pet["id"]}, player.xuid).get(pet["id"])
+        if a is None:
+            return player.send_message(f"§e{pet['name']} §7is too far away for that. Bring it to you first, then try again.")
+        if not self.life.on_pet(a, "event entity {pet} " + ("galaxysmp:stay_young" if on else "galaxysmp:grow_now")):
+            return player.send_message("§cThat needs the newest GalaxySMP add-on on the server. Ask the owner to install it.")
+        try:
+            if on:
+                a.add_scoreboard_tag(YOUNG_TAG)
+            else:
+                a.remove_scoreboard_tag(YOUNG_TAG)
+        except Exception:
+            pass
+        self.db.execute("UPDATE pet_book SET young = ? WHERE pet_id = ?", (1 if on else 0, pet["id"]))
+        self.db.commit()
+        try:
+            self.plugin.penguins.hearts(a)
+        except Exception:
+            pass
+        if on:
+            player.send_message(f"§b{pet['name']} §7will stay little forever. §8(Type /pet to let it grow up again.)")
+        else:
+            player.send_message(f"§a{pet['name']} §7is growing up!")
 
     def locate(self, pids, xuid):
         """{pet id: actor} for the wanted pets that are loaded right now (and really belong to this owner)."""
@@ -392,7 +453,7 @@ class Pets:
                     raw = json.loads(data)[0] if isinstance(data, str) else data[0]
                 except Exception:
                     raw = ""
-                self.set_name(p, actor, what, raw)
+                self.set_name(p, actor, what, raw, baby)
             try:
                 player.send_form(ModalForm(title=f"Name your {'baby ' if baby else ''}{what}",
                                            controls=[TextInput(label, f"e.g. {self.example(what)}", "")],
@@ -406,7 +467,7 @@ class Pets:
     def example(what):
         return {"Dumpling": "Bao", "Blub": "Bubbles", "Penguin": "Pebble"}.get(what, "Buddy")
 
-    def set_name(self, player, actor, what, raw):
+    def set_name(self, player, actor, what, raw, baby=False):
         name = clean_name(raw)
         if not name:
             return
@@ -425,6 +486,8 @@ class Pets:
             return
         self.remember(actor, player.xuid, what, name)
         player.send_message(f"§aSay hi to §f{name}§a, your {what.lower()}!")
+        if baby:
+            player.send_message(f"§7Tip: type §f/pet§7 and tap §f{name}§7 to keep it little forever.")
 
     # ---------- babies ----------
     def on_spawn(self, event):
@@ -505,6 +568,7 @@ class Pets:
         self.fetching.discard(uid)
         try:
             self.scan(only=str(player.xuid))     # their pets stay where they are: remember the spot
+            self.life.flush()
         except Exception:
             pass
 
@@ -512,6 +576,10 @@ class Pets:
     def tick(self):
         """Every few ticks: players standing on a dumpling get bounced up (boing!)."""
         self.check_babies()
+        try:
+            self.life.tick()        # play, ledges, falls
+        except Exception as e:
+            self.plugin.logger.warning(f"Pet life failed: {e}")
         now = time.time()
         if not self.cleaned:        # a crash may have left a pet-finding area behind
             self.cleaned = True

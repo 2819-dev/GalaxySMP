@@ -238,7 +238,7 @@
   },
   {
    "command": "/pet [name]",
-   "description": "Bring a named pet (penguin, dumpling or blub) to you, even from far away. /pet opens a list, /pet Bubbles brings one, /pet all brings every pet. Pets can't come into spawn.",
+   "description": "Your named pets (penguin, dumpling, blub). /pet opens a list: tap a pet to bring it to you, see its mood, or keep it little forever. /pet Bubbles brings one, /pet all brings every pet, even from far away. Pets can't come into spawn. Pets play by themselves in a pen with water, ice, trees, fish and friends.",
    "example": "/pet Bubbles",
    "staff": false
   },

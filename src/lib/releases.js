@@ -916,6 +916,15 @@ Find it at galaxymc.us/partner.`,
 - **Console players:** if you join through a friend or the Galaxy Cube, nothing changes on your side.
 - The Join page, Status page and the in-game help already show the new port.`,
   },
+  {
+    id: "2026-12-04-pets-play",
+    title: "Pets that play, stay safe and can stay little",
+    body: `Your Penguins, Dumplings and Blubs now have a life of their own.
+- **Playtime:** give your pets a little room with water, ice, trees, fish and other pets, and they will go off and play: splashing in the water, sliding across the ice, chasing fish, hopping around trees and frolicking with friends. Playing fills their **Fun** meter, which you can see in **/pet**, and keeps them in good health. A bare pen leaves them bored.
+- **Smarter pets:** they stop at the edge of a drop that is too high to jump, and a penguin that still falls from up high flaps its wings and lands safely.
+- **Stay little forever:** open **/pet**, tap a pet and choose **Keep little forever**. Choose **Let it grow up** to change your mind.
+- **More freedom:** pets now follow you only when you are more than 12 blocks away. **/pet** brings them back whenever you like.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
