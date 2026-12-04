@@ -11,6 +11,8 @@ from endstone_galaxylink import pets as P
 from endstone_galaxylink import petlife as L
 from endstone_galaxylink.penguins import Penguins, OWNER_TAG, NAME_TAG, PENGUIN, DUMPLING, BLUB
 
+import math
+math_hyp = math.hypot
 fails = 0
 def ok(c, label):
     global fails
@@ -50,6 +52,7 @@ class Actor:
 class World:
     def __init__(s, name="Overworld"):
         s.name, s.actors, s.blocks = name, [], {}
+        s.loaded_chunks = [types.SimpleNamespace(x=cx, z=cz) for cx in range(-30, 30) for cz in range(-30, 30)]
     def get_block_at(s, x, y, z):
         return types.SimpleNamespace(type=s.blocks.get((x, y, z), "minecraft:air"))
     def fill(s, x1, y1, z1, x2, y2, z2, t):
@@ -66,7 +69,7 @@ class Player:
     def said(s, text): return any(text in m for m in s.sent)
 class Server:
     def __init__(s, dims):
-        s.level = types.SimpleNamespace(dimensions=dims)
+        s.level = types.SimpleNamespace(dimensions=dims, get_dimension=lambda n: next((d for d in dims if d.name == n), None))
         s.command_sender, s.lines, s.tasks, s.online_players, s.accept = object(), [], [], [], True
         s.scheduler = types.SimpleNamespace(run_task=lambda plugin, fn, delay=0, period=0: s.tasks.append((delay, fn)))
     def dispatch_command(s, sender, line):
@@ -396,6 +399,200 @@ life2 = L.PetLife(pets)
 ok(abs(life2.fun_of(pid) - 15.0) < 0.1, "the Fun meter is saved and comes back")
 life.add_fun(e, 500)
 ok(life.fun_of(pid) == 100.0, "Fun tops out at 100")
+
+# ---------- lives at home (2.105): stays instead of following ----------
+pets, life, plugin, dim, owner = make()
+peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 5.0)
+pid = pets.named("1")[0]["id"]
+fam = life.fam_of(pid)
+ok(not life.stays_home(fam), "a pet with no home follows its owner")
+life.set_home(pid, "Overworld", 5, 64, 5, manual=False)
+ok(not life.stays_home(fam), "a spot the pet picked itself never keeps it from following")
+life.set_home(pid, "Overworld", 5, 64, 5, manual=True)
+ok(life.stays_home(fam), "a home the owner chose is where it lives")
+life.set_stays(pid, False)
+ok(not life.stays_home(fam), "...unless the owner says it follows")
+life.set_home(pid, "Overworld", 6, 64, 6, manual=True)
+ok(life.stays_home(fam) and fam["stays"] is None, "choosing a home again means it lives there again")
+life.set_stays(pid, False)
+life.flush()
+life2 = L.PetLife(pets)
+ok(life2.fam_of(pid)["stays"] is False, "follow or stay is saved and comes back")
+life.set_stays(pid, None); life.flush()
+ok(L.PetLife(pets).fam_of(pid)["stays"] is None, "...and 'by its home' is saved too")
+
+# the add-on is told: stay_home for a pet that lives at its home, follow_me when it follows again
+pets, life, plugin, dim, owner = make()
+peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 5.0)
+pid = pets.named("1")[0]["id"]
+watch(life)
+ok(not plugin.server.said("galaxysmp:stay_home") and L.STAY_TAG not in peng.tags, "a pet with no home is left following its owner")
+life.set_home(pid, "Overworld", 5, 64, 5, manual=True)
+life.refresh(time.time() + 1)
+ok(plugin.server.said("event entity @e[tag=gsmp_fx] galaxysmp:stay_home") and L.STAY_TAG in peng.tags,
+   "a pet whose home the owner chose is told to stay (the add-on stops its following) and carries the tag")
+n = len(plugin.server.lines)
+life.refresh(time.time() + 5)
+ok(not any("stay_home" in l for l in plugin.server.lines[n:]), "...only once, not on every look")
+life.set_stays(pid, False)
+life.refresh(time.time() + 6)
+ok(plugin.server.said("galaxysmp:follow_me") and L.STAY_TAG not in peng.tags, "told to follow again: the add-on is asked and the tag goes")
+# an old add-on that does not know the events
+pets, life, plugin, dim, owner = make()
+peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 5.0)
+pid = pets.named("1")[0]["id"]
+life.set_home(pid, "Overworld", 5, 64, 5, manual=True)
+plugin.server.accept = False
+warned = []
+plugin.logger.warning = lambda m: warned.append(m)
+watch(life)
+ok(L.STAY_TAG not in peng.tags and len(warned) == 1 and "behavior pack 1.0.36" in warned[0], "an old add-on: nothing is tagged and the log says what is needed (once)")
+n = len(plugin.server.lines)
+life.refresh(time.time() + 2)
+ok(len(plugin.server.lines) == n, "...and it does not ask again straight away")
+life.refresh(time.time() + 70)
+ok(len(plugin.server.lines) > n and len(warned) == 1, "...but tries again after a minute, without more warnings")
+
+# the owner's commands and buttons
+pets, life, plugin, dim, owner = make()
+peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 5.0)
+dum = pet(pets, dim, DUMPLING, "Fluff", 6.0, 6.0)
+pids = {p["name"]: p["id"] for p in pets.named("1")}
+pets.command(owner, ["stay", "Pebble"])
+ok(owner.said("Pebble has no home yet"), "/pet stay needs a home first")
+pets.command(owner, ["settle", "Pebble"])
+ok(life.stays_home(life.fam_of(pids["Pebble"])), "/pet settle: a pet whose home you chose lives there")
+ok(owner.said("stay there when you walk away"), "...and the owner is told")
+pets.command(owner, ["follow", "Pebble"])
+ok(not life.stays_home(life.fam_of(pids["Pebble"])) and owner.said("Pebble follows you now"), "/pet follow makes it follow again")
+pets.command(owner, ["stay", "Pebble"])
+ok(life.stays_home(life.fam_of(pids["Pebble"])) and owner.said("Pebble lives at home now"), "/pet stay makes it live at its home")
+pets.command(owner, ["follow", "all"])
+ok(not life.stays_home(life.fam_of(pids["Pebble"])), "/pet follow all")
+form = None
+owner.forms.clear()
+pets.page(owner, pids["Pebble"])
+labels = [plain(b[0]) for b in owner.forms[-1].buttons]
+ok(any("Let Pebble live at home" in l for l in labels) and not any("follow me" in l.lower() for l in labels), "its page offers 'live at home' while it follows")
+pets.set_stay(owner, [{"id": pids["Pebble"], "name": "Pebble"}], True)
+owner.forms.clear(); pets.page(owner, pids["Pebble"])
+labels = [plain(b[0]) for b in owner.forms[-1].buttons]
+ok(any("Let Pebble follow me" in l for l in labels) and "it stays there when you walk away" in plain(owner.forms[-1].content), "...and 'follow me' once it lives at home")
+# calling it makes it follow; sending it home makes it live there again
+owner.sent.clear()
+pets.called.clear()
+pets.bring(owner, [p for p in pets.named("1") if p["name"] == "Pebble"])
+ok(not life.stays_home(life.fam_of(pids["Pebble"])) and owner.said("Pebble follows you now"), "calling a pet to you makes it follow you until it is sent home")
+pets.called.clear()
+pets.send_home(owner, [p for p in pets.named("1") if p["name"] == "Pebble"][0])
+ok(life.stays_home(life.fam_of(pids["Pebble"])) and owner.said("It stays there now"), "sending it home makes it live there again")
+
+# ---------- the whole room: far water, around a wall, back home ----------
+def room():
+    pets, life, plugin, dim, owner = make()
+    dim.fill(-5, 63, -5, 60, 63, 30, "minecraft:stone")
+    peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 5.0)
+    pid = pets.named("1")[0]["id"]
+    life.set_home(pid, "Overworld", 5, 64, 5, manual=True)
+    return pets, life, plugin, dim, owner, peng, pid
+pets, life, plugin, dim, owner, peng, pid = room()
+dim.fill(22, 63, 3, 25, 63, 7, "minecraft:water")               # a pond 17+ blocks away: far beyond the 6-block look
+e = watch(life)["Pebble"]; e.next_play = 0
+ok(not life.toys(e), "(control) nothing to play with close by")
+f0 = life.fun_of(e.fun_key)
+with force("water"): started = life.consider(e, time.time())
+ok(started, "a pet that lives at home finds the pond across its room")
+plugin.server.run_all()
+ok(peng.location.x > 19 and life.fun_of(e.fun_key) > f0 + 5, "...walks all the way to it and plays")
+# the same pet, following its owner, doesn't wander off across the room
+pets, life, plugin, dim, owner, peng, pid = room()
+dim.fill(22, 63, 3, 25, 63, 7, "minecraft:water")
+life.set_stays(pid, False)
+e = watch(life)["Pebble"]; e.next_play = 0
+with force("water"): started = life.consider(e, time.time())
+ok(not started, "a pet that follows its owner only plays with what is close")
+# snow and ice far away, fish in a far pond
+pets, life, plugin, dim, owner, peng, pid = room()
+dim.fill(20, 63, 3, 24, 63, 6, "minecraft:snow")
+e = watch(life)["Pebble"]; e.next_play = 0
+with force("snow"): started = life.consider(e, time.time())
+plugin.server.run_all()
+ok(started and peng.location.x > 17, "penguins walk across the room to play in the snow")
+pets, life, plugin, dim, owner, peng, pid = room()
+dim.fill(22, 63, 3, 25, 63, 7, "minecraft:water")
+cod = Actor("minecraft:cod", dim, 23.5, 63.5, 5.5)
+e = watch(life)["Pebble"]; e.next_play = 0
+ok("fish" in life.far_toys(e, time.time()), "a fish in a far pond is seen across the room")
+with force("fish"): started = life.consider(e, time.time())
+plugin.server.run_all()
+ok(started and peng.location.x > 18, "...and chased there")
+# a wall with a gap: it walks around
+pets, life, plugin, dim, owner, peng, pid = room()
+dim.fill(22, 63, 3, 25, 63, 7, "minecraft:water")
+dim.fill(12, 64, -5, 12, 66, 14, "minecraft:glass")              # a wall from the south edge to z = 14; the gap is beyond it
+e = watch(life)["Pebble"]; e.next_play = 0
+with force("water"): started = life.consider(e, time.time())
+plugin.server.run_all()
+ok(started and peng.location.x > 19, "a wall with a gap in the way: it walks around it")
+# a wall with no gap: it does not even try
+pets, life, plugin, dim, owner, peng, pid = room()
+dim.fill(22, 63, 3, 25, 63, 7, "minecraft:water")
+dim.fill(12, 64, -5, 12, 66, 30, "minecraft:glass")
+e = watch(life)["Pebble"]; e.next_play = 0
+with force("water"): started = life.consider(e, time.time())
+ok(not started and not peng.moves, "a closed-off pond is not worth the walk")
+reads = []
+orig_get = dim.get_block_at
+dim.get_block_at = lambda x, y, z: (reads.append(1), orig_get(x, y, z))[1]
+e.next_play = 0
+with force("water"): again = life.consider(e, time.time())
+ok(not again and len(reads) < 1500, f"...and it does not search for a way again for a while ({len(reads)} block reads)")
+dim.get_block_at = orig_get
+# it drifted too far from its home: it walks back (or goes back when it is shut out)
+pets, life, plugin, dim, owner, peng, pid = room()
+peng.location = Loc(dim, 40.0, 64.0, 5.0)
+e = watch(life)["Pebble"]; e.next_play = 0
+ok(life.consider(e, time.time()), "a pet that lives at home and has drifted far away starts back")
+plugin.server.run_all()
+ok(math_hyp(peng.location.x - 5.0, peng.location.z - 5.0) < 6, "...and gets home")
+pets, life, plugin, dim, owner, peng, pid = room()
+dim.fill(20, 64, -5, 20, 66, 30, "minecraft:glass")
+peng.location = Loc(dim, 40.0, 64.0, 5.0)
+e = watch(life)["Pebble"]; e.next_play = 0
+life.consider(e, time.time())
+plugin.server.run_all()
+ok(abs(peng.location.x - 5.0) < 1 and owner.said("went back home"), "shut out by a wall, it still goes home (and says so)")
+pets, life, plugin, dim, owner, peng, pid = room()
+life.set_stays(pid, False)
+peng.location = Loc(dim, 40.0, 64.0, 5.0)
+e = watch(life)["Pebble"]; e.next_play = 0
+life.consider(e, time.time())
+plugin.server.run_all()
+ok(peng.location.x >= 40, "a pet that follows its owner is not sent home")
+# the room counts: standing at the far end of a good room is still a good home
+pets, life, plugin, dim, owner, peng, pid = room()
+dim.fill(2, 63, 2, 8, 63, 8, "minecraft:water"); dim.fill(0, 63, 0, 1, 63, 9, "minecraft:ice"); dim.fill(-1, 64, 2, 1, 64, 4, "minecraft:snow")
+cod = Actor("minecraft:cod", dim, 4.5, 63.5, 4.5)
+peng.location = Loc(dim, 24.0, 64.0, 5.0)                       # at the bare far end of its room
+e = watch(life)["Pebble"]
+life.look(e, time.time())
+ok(life.fam_of(pid)["comfort"] >= 55, f"a pet at the bare end of its room still counts the room it lives in ({life.fam_of(pid)['comfort']})")
+
+# ---------- the add-on has what the plugin asks for ----------
+import json, os
+bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "behavior-pack", "src")
+for name in ("penguin", "dumpling", "blub"):
+    ent = json.load(open(os.path.join(bp, "entities", name + ".json")))["minecraft:entity"]
+    g, ev = ent["component_groups"], ent["events"]
+    ok("minecraft:behavior.follow_owner" in g["galaxysmp:tame"] and "minecraft:behavior.follow_owner" not in g["galaxysmp:tame_home"],
+       f"{name}: following the owner is in the tame group and not in the stay-at-home group")
+    ok({k: v for k, v in g["galaxysmp:tame"].items() if k != "minecraft:behavior.follow_owner"} == g["galaxysmp:tame_home"],
+       f"{name}: a pet that stays at home is otherwise exactly like a tame pet (sit, heal, breed...)")
+    ok(ev["galaxysmp:stay_home"] == {"remove": {"component_groups": ["galaxysmp:tame"]}, "add": {"component_groups": ["galaxysmp:tame_home"]}}
+       and ev["galaxysmp:follow_me"] == {"remove": {"component_groups": ["galaxysmp:tame_home"]}, "add": {"component_groups": ["galaxysmp:tame"]}},
+       f"{name}: stay_home and follow_me swap the two groups")
+manifest = json.load(open(os.path.join(bp, "manifest.json")))
+ok(manifest["header"]["version"] == [1, 0, 36] and manifest["modules"][0]["version"] == [1, 0, 36], "the behavior pack is 1.0.36 (the plugin's log message names it)")
 
 # ---------- the pacing from Pets.tick never raises ----------
 pets, life, plugin, dim, owner = make()

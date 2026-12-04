@@ -54,7 +54,7 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 
-VERSION = "2.104.1"
+VERSION = "2.105.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -102,7 +102,7 @@ class GalaxyLink(Plugin):
         "border": _cmd("World borders: a menu of them, teleport to one, get the Border Axe, or reset.", "/border [tp|list|axe|reset] [name: message]", "galaxylink.command.border"),
         "portal": _cmd("Picture portals: get the Portal Axe, list or remove portals.", "/portal [action: message]", "galaxylink.command.portal"),
         "menu": _cmd("The GalaxySMP Main Menu: Featured Servers, How to Play, Rules, What's New and Store.", "/menu", "galaxylink.command.menu", ["mainmenu", "hub"]),
-        "pet": _cmd("Your named pets (penguins, blubs, dumplings): /pet, /pet <name> or /pet all brings them; /pet settle makes the room you stand in their home.", "/pet [name: message]", "galaxylink.command.pet", ["pets", "bringpet"]),
+        "pet": _cmd("Your named pets (penguins, blubs, dumplings): /pet, /pet <name> or /pet all brings them; /pet settle makes the room you stand in their home (they stay there); /pet follow <name> lets one follow you.", "/pet [name: message]", "galaxylink.command.pet", ["pets", "bringpet"]),
         "tpa": _cmd("Ask to teleport to a player.", "/tpa <player: player>", "galaxylink.command.tpa"),
         "tpahere": _cmd("Ask a player to teleport to you.", "/tpahere <player: player>", "galaxylink.command.tpahere"),
         "tpaccept": _cmd("Accept a teleport request.", "/tpaccept [player: message]", "galaxylink.command.tpaccept", ["tpyes"]),

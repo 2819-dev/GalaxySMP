@@ -151,6 +151,110 @@
      ]
     }
    },
+   "galaxysmp:tame_home": {
+    "minecraft:is_tamed": {},
+    "minecraft:sittable": {
+     "sit_event": {
+      "event": "galaxysmp:sit",
+      "target": "self"
+     },
+     "stand_event": {
+      "event": "galaxysmp:stand",
+      "target": "self"
+     }
+    },
+    "minecraft:behavior.stay_while_sitting": {
+     "priority": 3
+    },
+    "minecraft:behavior.owner_hurt_by_target": {
+     "priority": 1
+    },
+    "minecraft:behavior.owner_hurt_target": {
+     "priority": 2
+    },
+    "minecraft:behavior.hurt_by_target": {
+     "priority": 2
+    },
+    "minecraft:behavior.nearest_attackable_target": {
+     "priority": 3,
+     "must_see": true,
+     "reselect_targets": true,
+     "within_radius": 12,
+     "entity_types": [
+      {
+       "filters": {
+        "test": "is_family",
+        "subject": "other",
+        "value": "monster"
+       },
+       "max_dist": 12
+      }
+     ]
+    },
+    "minecraft:behavior.melee_attack": {
+     "priority": 3,
+     "speed_multiplier": 1.4,
+     "track_target": true
+    },
+    "minecraft:attack": {
+     "damage": 8
+    },
+    "minecraft:healable": {
+     "items": [
+      {
+       "item": "minecraft:cod",
+       "heal_amount": 8
+      },
+      {
+       "item": "minecraft:salmon",
+       "heal_amount": 8
+      },
+      {
+       "item": "minecraft:tropical_fish",
+       "heal_amount": 6
+      },
+      {
+       "item": "minecraft:cooked_cod",
+       "heal_amount": 12
+      },
+      {
+       "item": "minecraft:cooked_salmon",
+       "heal_amount": 12
+      }
+     ]
+    },
+    "minecraft:breedable": {
+     "require_tame": true,
+     "inherit_tamed": true,
+     "breed_items": [
+      "minecraft:cod",
+      "minecraft:salmon",
+      "minecraft:tropical_fish",
+      "minecraft:cooked_cod",
+      "minecraft:cooked_salmon"
+     ],
+     "love_filters": {
+      "test": "is_sitting",
+      "value": false
+     },
+     "breeds_with": {
+      "mate_type": "galaxysmp:penguin",
+      "baby_type": "galaxysmp:penguin",
+      "breed_event": {
+       "event": "minecraft:entity_born",
+       "target": "baby"
+      }
+     }
+    },
+    "minecraft:type_family": {
+     "family": [
+      "penguin",
+      "galaxysmp_pet",
+      "galaxysmp_tamed",
+      "mob"
+     ]
+    }
+   },
    "galaxysmp:baby": {
     "minecraft:is_baby": {},
     "minecraft:scale": {
@@ -360,6 +464,30 @@
    "galaxysmp:stand": {
     "set_property": {
      "galaxysmp:sitting": false
+    }
+   },
+   "galaxysmp:stay_home": {
+    "remove": {
+     "component_groups": [
+      "galaxysmp:tame"
+     ]
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:tame_home"
+     ]
+    }
+   },
+   "galaxysmp:follow_me": {
+    "remove": {
+     "component_groups": [
+      "galaxysmp:tame_home"
+     ]
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:tame"
+     ]
     }
    }
   }

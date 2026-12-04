@@ -11,12 +11,19 @@
   COMFORT score; near its home in a comfortable spot it slowly gets used to the place ("settled in"): it plays more, heals a
   little at home and gets bored more slowly. The owner sets the home in /pet (or the pet picks a comfortable spot itself).
 
+- Lives at home (2.105): a pet whose home the owner chose stays there instead of following its owner around (and teleporting to
+  them while they build): the add-on's "follow the owner" behaviour is switched off for it (event galaxysmp:stay_home, and
+  galaxysmp:follow_me turns it back on). A pet that lives at home explores the whole room: it looks far (FAR_R blocks) for water,
+  ice, snow, trees and fish, walks around whatever is in the way, and walks back if it drifts away. /pet stay and /pet follow
+  (or the button on its page) change it; /pet <name> (bring) makes it follow you until you send it home.
+
 Everything here runs from Pets.tick (every few ticks) and is paced by the clock, so it costs very little: only tamed pets
 that are close to a player are looked at, and a play session is a short script that moves the pet in small steps.
 """
 import math
 import random
 import time
+import types
 
 from endstone_galaxylink.penguins import OWNABLE, PENGUIN, DUMPLING, BLUB, EDGE, owner_of, type_of
 from endstone_galaxylink.floating import dim_cmd
@@ -30,6 +37,11 @@ PLAY_EVERY = (9.0, 18.0)  # seconds a pet rests between play sessions
 FLUSH_EVERY = 60.0      # seconds between saving the Fun meters
 SENSE_R = 6             # how far around itself a pet looks for toys (blocks)
 FISH_R = 9              # a fish this close is worth chasing
+FAR_R = 22              # a pet that lives at its home looks this far (blocks) for something to play with
+FAR_EVERY = 45.0        # seconds a far look at the room is remembered
+FAR_STEP = 3            # ...looking at every third block
+DRIFT = 6               # blocks past HOME_R before a pet that lives at home walks back
+PATH_NODES = 600        # the most cells a search for a way around a wall looks at
 FRIEND_R = 9            # another pet this close is worth playing with
 LOOK = 1.1              # blocks ahead a walking pet looks for a drop (more when it runs)
 DANGER = 8              # a drop of this many blocks is too high to jump
@@ -41,6 +53,7 @@ ASK_TAG = "gsmp_pc"     # ...and these two when we ask the game whether it is si
 OK_TAG = "gsmp_pa"
 PILE_TAG = "gsmp_pile"  # blub piles are left alone
 YOUNG_TAG = "gsmp_young"  # this pet stays little forever
+STAY_TAG = "gsmp_stay"  # this pet lives at its home: the add-on no longer makes it follow its owner
 FUN_START = 55.0
 FUN_LOSS = 1.2          # Fun points lost per minute of being looked after with nothing to do
 MOODS = [(80, "Overjoyed", "§d"), (55, "Happy", "§a"), (30, "Okay", "§e"), (10, "Bored", "§6"), (0, "Lonely", "§c")]
@@ -63,11 +76,11 @@ HOSTILE = {"minecraft:zombie", "minecraft:skeleton", "minecraft:creeper", "minec
            "minecraft:shulker", "minecraft:vex", "minecraft:breeze", "minecraft:bogged"}
 # what each kind enjoys, as weights (0 = not at all). Dumplings and Blubs keep out of water.
 LIKES = {
-    PENGUIN: {"water": 3, "ice": 3, "fish": 4, "trees": 1, "friend": 2},
+    PENGUIN: {"water": 3, "ice": 3, "snow": 2, "fish": 4, "trees": 1, "friend": 2},
     DUMPLING: {"water": 0, "ice": 1, "fish": 0, "trees": 2, "friend": 4},
     BLUB: {"water": 0, "ice": 1, "fish": 0, "trees": 3, "friend": 4},
 }
-GAIN = {"water": 8, "ice": 9, "fish": 12, "trees": 6, "friend": 10}
+GAIN = {"water": 8, "ice": 9, "snow": 6, "fish": 12, "trees": 6, "friend": 10}
 DANGEROUS = ("lava", "fire", "cactus", "magma", "campfire", "berry_bush", "wither_rose", "powder_snow", "sculk_sensor", "bed")
 PLANTS = ("grass", "fern", "flower", "tulip", "dandelion", "poppy", "orchid", "allium", "bluet", "cornflower", "sapling",
           "mushroom", "vine", "carpet", "torch", "button", "lever", "wheat", "carrots", "potatoes", "beetroot", "snow_layer")
@@ -117,6 +130,11 @@ class Entry:
         self.key = actor.id
         self.fun_key = pid or f"~{actor.id}"
         self.fam = None         # how settled in it is, its home and its comfort (PetLife.fam_of)
+        self.stay_tag = False   # the pet carries STAY_TAG: the add-on has been told it lives at home
+        self.mode_at = 0.0      # when the add-on may be asked again to change that
+        self.far = None         # (time, dimension name, what the last far look found)
+        self.homing_at = 0.0    # when it last walked back home
+        self.bad = {}           # far spots it found no way to: (toy, area) -> when to try again
         self.rows, self.tip = [], ""   # what the last look found around it
         self.looked = 0.0
         self.next_look = time.time() + random.uniform(2, 8)
@@ -193,8 +211,9 @@ class PetLife:
                 if f is None or key.startswith("~"):
                     continue
                 home = f["home"] or (None, None, None, None, False)
-                self.pets.db.execute("UPDATE pet_book SET settled = ?, comfort = ?, home_dim = ?, home_x = ?, home_y = ?, home_z = ?, home_manual = ? WHERE pet_id = ?",
-                                     (round(f["settled"], 1), f["comfort"], home[0], home[1], home[2], home[3], 1 if home[4] else 0, key))
+                self.pets.db.execute("UPDATE pet_book SET settled = ?, comfort = ?, home_dim = ?, home_x = ?, home_y = ?, home_z = ?, home_manual = ?, stays = ? WHERE pet_id = ?",
+                                     (round(f["settled"], 1), f["comfort"], home[0], home[1], home[2], home[3], 1 if home[4] else 0,
+                                      None if f.get("stays") is None else (1 if f["stays"] else 0), key))
             self.pets.db.commit()
         except Exception:
             pass
@@ -206,10 +225,10 @@ class PetLife:
         f = self.famdata.get(key)
         if f is not None:
             return f
-        f = {"settled": 0.0, "comfort": None, "home": None, "tier": 0}
+        f = {"settled": 0.0, "comfort": None, "home": None, "tier": 0, "stays": None}   # stays: True lives at home, False follows its owner, None = by its home
         if not key.startswith("~"):
             try:
-                r = self.pets.db.execute("SELECT settled, comfort, home_dim, home_x, home_y, home_z, home_manual FROM pet_book WHERE pet_id = ?", (key,)).fetchone()
+                r = self.pets.db.execute("SELECT settled, comfort, home_dim, home_x, home_y, home_z, home_manual, stays FROM pet_book WHERE pet_id = ?", (key,)).fetchone()
             except Exception:
                 r = None
             if r:
@@ -217,6 +236,7 @@ class PetLife:
                 f["comfort"] = None if r[1] is None else float(r[1])
                 if r[2] is not None and r[3] is not None:
                     f["home"] = (str(r[2]), float(r[3]), float(r[4] or 0.0), float(r[5] or 0.0), bool(r[6]))
+                f["stays"] = None if r[7] is None else bool(r[7])
         f["tier"] = H.tier_index(f["settled"])
         self.famdata[key] = f
         return f
@@ -232,7 +252,51 @@ class PetLife:
                 f["settled"] *= 0.6 if manual else 0.5
             f["home"] = (dim_name, float(x), float(y), float(z), manual)
         f["tier"] = H.tier_index(f["settled"])
+        if manual:
+            f["stays"] = None            # the owner chose this place: the pet lives here (unless it is told to follow again)
         self.dirty_fam.add(key)
+
+    def stays_home(self, fam):
+        """True when this pet lives at its home instead of following its owner. The owner's choice wins; otherwise a pet follows
+        unless its home is one the owner chose (a spot the pet picked for itself never keeps it from following)."""
+        if not fam:
+            return False
+        if fam.get("stays") is not None:
+            return bool(fam["stays"])
+        home = fam.get("home")
+        return bool(home and home[4])
+
+    def set_stays(self, key, stays):
+        """The owner says: lives at home (True), follows me (False), or by its home again (None)."""
+        f = self.fam_of(key)
+        f["stays"] = stays
+        self.dirty_fam.add(key)
+        for e in self.roster.values():
+            if e.pid == key:
+                e.mode_at = 0.0               # tell the add-on at the next look
+
+    def apply_mode(self, e, now):
+        """Keeps the add-on's follow behaviour in step with what the owner wants: a pet that lives at home no longer follows its
+        owner (or teleports to them); one that follows does. Asked at most once a minute (the add-on may be an old one)."""
+        if now < e.mode_at or not e.fam or not e.valid():
+            return
+        want = self.stays_home(e.fam)
+        if want == e.stay_tag:
+            return
+        if not self.on_pet(e.actor, "event entity {pet} " + ("galaxysmp:stay_home" if want else "galaxysmp:follow_me")):
+            e.mode_at = now + 60.0
+            if not getattr(self, "mode_warned", False):
+                self.mode_warned = True
+                self.plugin.logger.warning("Pets can't be told to stay at home or follow: the GalaxySMP add-on on the server is too old (needs behavior pack 1.0.36).")
+            return
+        try:
+            if want:
+                e.actor.add_scoreboard_tag(STAY_TAG)
+            else:
+                e.actor.remove_scoreboard_tag(STAY_TAG)
+        except Exception:
+            pass
+        e.stay_tag = want
 
     def recognise(self, key, comfort):
         """The owner showed a pet its home (/pet settle). A pet that likes the place starts out already a little used to it."""
@@ -326,6 +390,14 @@ class PetLife:
             e.next_look = now + 6                    # a pet at the edge of the loaded land does not look at what isn't there
             return
         comfort, e.rows, e.tip = self.survey(dim, l, e.kind, skip=e)
+        home = e.fam["home"] if e.fam else None
+        if home and home[0] == dim.name and math.hypot(l.x - home[1], l.z - home[3]) > 4 and self.at_home(e, l) \
+                and self.loaded_around(dim, home[1], home[3], RADIUS_LOOK):
+            # standing at the far end of its room does not make the room any worse: what its home offers counts too
+            there = types.SimpleNamespace(x=home[1], y=home[2], z=home[3])
+            c2, rows2, tip2 = self.survey(dim, there, e.kind, skip=e)
+            if c2 > comfort:
+                comfort, e.rows, e.tip = c2, rows2, tip2
         self.settle(e, comfort, dt, l, dim.name, now)
 
     def settle(self, e, comfort, dt, l, dim_name, now):
@@ -443,18 +515,21 @@ class PetLife:
                         l = a.location
                         if not any(abs(l.x - p.x) < NEAR_PLAYER and abs(l.z - p.z) < NEAR_PLAYER for p in here):
                             continue
-                        if any(str(t).startswith(PILE_TAG) for t in a.scoreboard_tags):
+                        tags = {str(t) for t in a.scoreboard_tags}
+                        if any(t.startswith(PILE_TAG) for t in tags):
                             continue
                         e = self.roster.get(a.id)
                         if e is None:
                             e = self.roster[a.id] = Entry(a, kind, self.pets.pid_of(a), xuid)
                             e.fam = self.fam_of(e.fun_key)
                         e.actor = a
+                        e.stay_tag = STAY_TAG in tags
                         seen.add(a.id)
                         dt = min(5.0, now - e.aged)
                         e.aged = now
                         if dt > 0:
                             self.add_fun(e, -FUN_LOSS * dt / 60.0 * self.loss_factor(e))
+                        self.apply_mode(e, now)
                     elif kind in FISH:
                         fl = a.location          # read now, while this object is fresh; it is not kept
                         fish.setdefault(dim.name, []).append((a.id, fl.x, fl.y, fl.z))
@@ -673,6 +748,39 @@ class PetLife:
                 except Exception:
                     pass
 
+    def scan(self, dim, bx, by, bz, radius, step, levels, want):
+        """Spots around (bx, by, bz) with something to play on: {water, ice, snow, trees, trunks: [(x, y, z)]} (only the wanted kinds)."""
+        found = {"water": [], "ice": [], "snow": [], "trees": [], "trunks": []}
+        for dx in range(-radius, radius + 1, step):
+            for dz in range(-radius, radius + 1, step):
+                for dy in levels:
+                    t = self.block(dim, bx + dx, by + dy, bz + dz)
+                    if "water" in t and "lily" not in t and "water" in want:
+                        found["water"].append((bx + dx + 0.5, by + dy, bz + dz + 0.5))
+                    elif is_ice(t) and "ice" in want:
+                        found["ice"].append((bx + dx + 0.5, by + dy + 1, bz + dz + 0.5))
+                    elif bare(t) in ("snow", "snow_layer", "snow_block") and "snow" in want:
+                        found["snow"].append((bx + dx + 0.5, by + dy + (0 if bare(t) == "snow_layer" else 1), bz + dz + 0.5))
+                    elif is_tree(t) and "trees" in want:
+                        trunk = bare(t).endswith(("_log", "_wood", "_stem")) or bare(t) in ("log", "log2")
+                        found["trunks" if trunk else "trees"].append((bx + dx + 0.5, by + dy, bz + dz + 0.5))
+        return found
+
+    @staticmethod
+    def pick_spots(found, l, pick=None):
+        """{toy: spot} from what a scan found: the closest spot of each kind (or pick(spots) when given)."""
+        pick = pick or (lambda spots: min(spots, key=lambda s: (s[0] - l.x) ** 2 + (s[2] - l.z) ** 2))
+        out = {}
+        if len(found["water"]) >= 2:
+            out["water"] = pick(found["water"])
+        if found["ice"]:
+            out["ice"] = pick(found["ice"])
+        if found["snow"]:
+            out["snow"] = pick(found["snow"])
+        if len(found["trees"]) + len(found["trunks"]) >= 2:
+            out["trees"] = pick(found["trunks"] or found["trees"])      # a trunk to run to, or else the leaves
+        return out
+
     def toys(self, e):
         """What this pet could play with right now: {toy: target} for the toys it likes and can see."""
         a = e.actor
@@ -682,28 +790,10 @@ class PetLife:
         out = {}
         if not self.loaded_around(dim, l.x, l.z, SENSE_R + 1):
             return out
-        found = {"water": [], "ice": [], "trees": [], "trunks": []}
         bx, by, bz = int(math.floor(l.x)), int(math.floor(l.y)), int(math.floor(l.z))
-        want = [k for k in ("water", "ice", "trees") if likes.get(k)]
+        want = [k for k in ("water", "ice", "snow", "trees") if likes.get(k)]
         if want:
-            for dx in range(-SENSE_R, SENSE_R + 1, 2):
-                for dz in range(-SENSE_R, SENSE_R + 1, 2):
-                    for dy in (-1, 0, 1, 3, 5):
-                        t = self.block(dim, bx + dx, by + dy, bz + dz)
-                        if "water" in t and "lily" not in t and "water" in want:
-                            found["water"].append((bx + dx + 0.5, by + dy, bz + dz + 0.5))
-                        elif is_ice(t) and "ice" in want:
-                            found["ice"].append((bx + dx + 0.5, by + dy + 1, bz + dz + 0.5))
-                        elif is_tree(t) and "trees" in want:
-                            trunk = bare(t).endswith(("_log", "_wood", "_stem")) or bare(t) in ("log", "log2")
-                            found["trunks" if trunk else "trees"].append((bx + dx + 0.5, by + dy, bz + dz + 0.5))
-        near = lambda spots: min(spots, key=lambda s: (s[0] - l.x) ** 2 + (s[2] - l.z) ** 2)
-        if len(found["water"]) >= 2:
-            out["water"] = near(found["water"])
-        if found["ice"]:
-            out["ice"] = near(found["ice"])
-        if len(found["trees"]) + len(found["trunks"]) >= 2:
-            out["trees"] = near(found["trunks"] or found["trees"])      # a trunk to run to, or else the leaves
+            out.update(self.pick_spots(self.scan(dim, bx, by, bz, SENSE_R, 2, (-1, 0, 1, 3, 5), want), l))
         if likes.get("fish"):
             for fish in self.fish.get(dim.name, []):          # (id, x, y, z) as of the last look
                 if math.hypot(fish[1] - l.x, fish[3] - l.z) <= FISH_R and abs(fish[2] - l.y) <= 5:
@@ -721,6 +811,35 @@ class PetLife:
                 out["friend"] = best[1]
         return {k: v for k, v in out.items() if likes.get(k)}
 
+    def far_toys(self, e, now):
+        """What a pet that lives at its home can walk to across its whole room: {toy: spot}, a different spot each time.
+        The room is looked at once in a while (FAR_EVERY) and remembered; the fish are the ones seen at the last roster look."""
+        a = e.actor
+        dim = a.dimension
+        l = a.location
+        likes = LIKES.get(e.kind, {})
+        home = e.fam["home"] if e.fam else None
+        if home and home[0] == dim.name and self.at_home(e, l):
+            cx, cy, cz = home[1], home[2], home[3]         # the room is looked at from its heart
+        else:
+            cx, cy, cz = l.x, l.y, l.z
+        want = [k for k in ("water", "ice", "snow", "trees") if likes.get(k)]
+        if want and (e.far is None or e.far[1] != dim.name or now - e.far[0] >= FAR_EVERY):
+            found = None
+            if self.loaded_around(dim, cx, cz, FAR_R + 1):
+                found = self.scan(dim, int(math.floor(cx)), int(math.floor(cy)), int(math.floor(cz)), FAR_R, FAR_STEP, (-2, -1, 0, 2), want)
+            e.far = (now, dim.name, found)
+        found = e.far[2] if e.far and want else None
+        out = {}
+        if found:
+            far = {k: [s for s in v if math.hypot(s[0] - l.x, s[2] - l.z) > 2.5 and abs(s[1] - l.y) <= 8] for k, v in found.items()}
+            out.update(self.pick_spots(far, l, pick=random.choice))
+        if likes.get("fish"):
+            fish = [f for f in self.fish.get(dim.name, []) if math.hypot(f[1] - l.x, f[3] - l.z) <= FAR_R + 4 and abs(f[2] - l.y) <= 8]
+            if fish:
+                out["fish"] = random.choice(fish)
+        return {k: v for k, v in out.items() if likes.get(k)}
+
     def consider(self, e, now):
         """Maybe start a play session. True when one started."""
         if not e.valid():
@@ -735,16 +854,62 @@ class PetLife:
             return False
         if self.in_spawn(a.dimension.name, l.x, l.z) or not self.awake(a):
             return False
+        lives_here = self.stays_home(e.fam)
+        if lives_here and self.drifted(e, l, a.dimension.name):
+            self.start(e, self.go_home(e))
+            return True
         toys = self.toys(e)
-        if not toys:
-            return False
+        near = set(toys)
+        if lives_here:                       # a pet that lives at home explores its whole room, not only what is next to it
+            for k, v in self.far_toys(e, now).items():
+                toys.setdefault(k, v)
         likes = LIKES[e.kind]
-        names = list(toys)
-        pick = random.choices(names, weights=[likes[n] for n in names])[0]
-        play = {"water": self.play_water, "ice": self.play_ice, "fish": self.play_fish,
-                "friend": self.play_friend, "trees": self.play_trees}[pick]
-        self.start(e, play(e, toys[pick]))
-        return True
+        while toys:
+            names = list(toys)
+            pick = random.choices(names, weights=[likes[n] for n in names])[0]
+            target = toys.pop(pick)
+            if pick not in near:
+                g = target[1:] if pick == "fish" else target
+                key = (pick, int(g[0] // 10), int(g[2] // 10))
+                if now < e.bad.get(key, 0.0):
+                    continue                  # it found no way there a little while ago: not worth another search
+                if not self.can_reach(a.dimension, l, g, 1.8):
+                    if len(e.bad) > 40:
+                        e.bad.clear()
+                    e.bad[key] = now + 180.0
+                    continue                  # something is in the way: try something else
+            play = {"water": self.play_water, "ice": self.play_ice, "snow": self.play_snow, "fish": self.play_fish,
+                    "friend": self.play_friend, "trees": self.play_trees}[pick]
+            self.start(e, play(e, target))
+            return True
+        return False
+
+    def drifted(self, e, l, dim_name):
+        """True when a pet that lives at its home has wandered too far from it (and should walk back)."""
+        home = e.fam["home"] if e.fam else None
+        if not home or home[0] != dim_name or time.time() - e.homing_at < 120.0:
+            return False
+        d = math.hypot(l.x - home[1], l.z - home[3])
+        return HOME_R + DRIFT < d <= 80 and not self.in_spawn(dim_name, home[1], home[3])
+
+    def go_home(self, e):
+        """Walks back to the home it drifted away from (and, if something blocks the way, goes there)."""
+        e.homing_at = time.time()
+        home = e.fam["home"]
+        got = yield from self.walk(e, lambda: (home[1], home[2], home[3]), 3.0)
+        if not got and e.valid():
+            a = e.actor
+            l = a.location
+            if math.hypot(l.x - home[1], l.z - home[3]) > 6:        # it could not walk there: it goes
+                dim = a.dimension
+                if self.loaded_around(dim, home[1], home[3], 3):
+                    try:
+                        a.teleport(self.loc(dim, home[1], home[2], home[3]))
+                        e.last = (home[1], home[3], time.time())
+                    except Exception:
+                        pass
+                    self.say(e, "homing", f"§b{self.name(e)} §7wandered off and went back home.", every=600)
+        self.finish(e, "home", False)
 
     def start(self, e, script):
         """Runs a play script: a generator that yields the ticks to wait before its next move."""
@@ -766,9 +931,84 @@ class PetLife:
             scheduler.run_task(self.plugin, step, delay=max(1, int(delay)))
         step()
 
-    def walk(self, e, goal, reach, steps=20):
-        """Walks (or swims) toward goal() in small steps. Yields tick delays; the result is True when it got there."""
-        for _ in range(steps):
+    def route(self, dim, l, g, reach):
+        """A way to walk from l to within reach of g around walls and fences: cell centres [(x, y, z)] (the start left out), or
+        None when there is none (or it is too far to be worth working out). A plain search over the blocks, cell by cell."""
+        import heapq
+        sx, sy, sz = int(math.floor(l.x)), int(math.floor(l.y + 0.01)), int(math.floor(l.z))
+        cache = {}
+
+        def cell(x, y, z):
+            k = (x, y, z)
+            v = cache.get(k)
+            if v is None:
+                v = cache[k] = classify(self.block(dim, x, y, z))
+            return v
+
+        def level(x, z, y):
+            """The height a pet can stand at in column (x, z) when it comes from height y (level, a step up or a step or two down)."""
+            for dy in (0, 1, -1, -2):
+                yy = y + dy
+                here, above = cell(x, yy, z), cell(x, yy + 1, z)
+                if (here == "A" and above == "A" and cell(x, yy - 1, z) == "S") or (here == "W" and above in ("W", "A")):
+                    return yy
+            return None
+
+        def done(x, z):
+            return math.hypot(x + 0.5 - g[0], z + 0.5 - g[2]) <= reach
+
+        def h(x, z):
+            return math.hypot(x + 0.5 - g[0], z + 0.5 - g[2])
+        start = (sx, sy, sz)
+        best, parent = {start: 0.0}, {start: None}
+        heap = [(h(sx, sz), 0.0, start)]
+        seen = 0
+        while heap:
+            _, cost, cur = heapq.heappop(heap)
+            if cost > best.get(cur, 1e9):
+                continue
+            x, y, z = cur
+            if done(x, z) and abs(y - g[1]) <= 4:
+                out = []
+                while cur is not None and cur != start:
+                    cx, cy, cz = cur
+                    out.append((cx + 0.5, cy + (0.1 if cell(cx, cy, cz) == "W" else 0.0), cz + 0.5))
+                    cur = parent[cur]
+                return out[::-1]
+            seen += 1
+            if seen > PATH_NODES:
+                return None
+            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                nx, nz = x + dx, z + dz
+                if self.in_spawn(dim.name, nx + 0.5, nz + 0.5):
+                    continue
+                ny = level(nx, nz, y)
+                if ny is None:
+                    continue
+                if dx and dz and (level(x + dx, z, y) is None or level(x, z + dz, y) is None):
+                    continue                              # no cutting the corner of a wall
+                step = (1.414 if dx and dz else 1.0) + (0.5 if ny != y else 0.0)
+                node = (nx, ny, nz)
+                if cost + step < best.get(node, 1e9):
+                    best[node] = cost + step
+                    parent[node] = cur
+                    heapq.heappush(heap, (cost + step + h(nx, nz), cost + step, node))
+        return None
+
+    def can_reach(self, dim, l, g, reach):
+        """True when a pet standing at l can walk to within reach of g (it only looks, nothing moves)."""
+        if math.hypot(g[0] - l.x, g[2] - l.z) <= reach:
+            return True
+        return self.route(dim, l, g, reach) is not None
+
+    def walk(self, e, goal, reach, steps=None):
+        """Walks (or swims) toward goal() in small steps, straight on while that works and around walls and fences when it
+        doesn't. Yields tick delays; the result is True when it got there. A long way gets more steps (steps=None: the
+        distance decides)."""
+        route, ri, replans = None, 0, 0
+        n, i = steps, 0
+        while n is None or i < n:
+            i += 1
             if not e.valid():
                 return False
             g = goal()
@@ -778,14 +1018,36 @@ class PetLife:
             l = a.location
             dx, dz = g[0] - l.x, g[2] - l.z
             dist = math.hypot(dx, dz)
+            if n is None:
+                n = min(130, int(dist / STEP * 1.6) + 18)
             if dist <= reach:
                 return True
-            nx, nz = l.x + dx / dist * STEP, l.z + dz / dist * STEP
-            pos = self.next_pos(a.dimension, nx, l.y, nz, want_y=g[1])
-            if pos is None or self.in_spawn(a.dimension.name, nx, nz):
-                return False
+            pos = None
+            if route is None:
+                pos = self.next_pos(a.dimension, l.x + dx / dist * STEP, l.y, l.z + dz / dist * STEP, want_y=g[1])
+                if pos is not None and self.in_spawn(a.dimension.name, pos[0], pos[2]):
+                    return False
+                if pos is None:                              # something is in the way: find a way around it
+                    replans += 1
+                    if replans > 3:
+                        return False
+                    route, ri = self.route(a.dimension, l, g, reach), 0
+                    if route is None:
+                        return False
+            if pos is None:
+                while ri < len(route) and math.hypot(route[ri][0] - l.x, route[ri][2] - l.z) < 0.45:
+                    ri += 1
+                if ri >= len(route):
+                    route = None                             # it has followed the whole way: straight on from here
+                    continue
+                wx, wy, wz = route[ri]
+                d = math.hypot(wx - l.x, wz - l.z)
+                pos = self.next_pos(a.dimension, l.x + (wx - l.x) / d * min(STEP, d), l.y, l.z + (wz - l.z) / d * min(STEP, d), want_y=wy)
+                if pos is None or self.in_spawn(a.dimension.name, pos[0], pos[2]):
+                    route = None                             # the way has changed: look again
+                    continue
             try:
-                a.teleport(self.loc(a.dimension, pos[0], pos[1], pos[2], math.degrees(math.atan2(-dx, dz))))
+                a.teleport(self.loc(a.dimension, pos[0], pos[1], pos[2], math.degrees(math.atan2(-(pos[0] - l.x), pos[2] - l.z))))
             except Exception:
                 return False
             e.last = (pos[0], pos[2], time.time())
@@ -874,7 +1136,7 @@ class PetLife:
                     fl = f.location
                     state["pos"] = (fl.x, fl.y, fl.z)
             return state["pos"]
-        got = yield from self.walk(e, goal, 1.3, steps=22)
+        got = yield from self.walk(e, goal, 1.3)
         if got and e.valid():
             for _ in range(2):
                 self.at(e.actor, "particle minecraft:water_splash_particle {x} {y} {z}", dy=0.5)
@@ -885,7 +1147,7 @@ class PetLife:
 
     def play_friend(self, e, other):
         got = yield from self.walk(e, lambda: (other.actor.location.x, other.actor.location.y, other.actor.location.z) if other.valid() else None,
-                                   1.8, steps=18)
+                                   1.8)
         if got and e.valid():
             for _ in range(2):
                 self.hop(e)
@@ -898,6 +1160,17 @@ class PetLife:
                 self.add_fun(other, GAIN["friend"])
                 other.next_play = max(other.next_play, time.time() + random.uniform(*PLAY_EVERY))
         self.finish(e, "friend", got)
+
+    def play_snow(self, e, spot):
+        got = yield from self.walk(e, lambda: spot, 1.5)
+        if got:
+            for _ in range(2):
+                if not e.valid():
+                    return
+                self.hop(e)
+                self.at(e.actor, "particle minecraft:snowball_poof_particle {x} {y} {z}", dy=0.4)
+                yield 8
+        self.finish(e, "snow", got)
 
     def play_trees(self, e, spot):
         got = yield from self.walk(e, lambda: spot, 1.8)

@@ -67,7 +67,8 @@ class Pets:
         for col, kind in (("dim", "TEXT"), ("x", "REAL"), ("y", "REAL"), ("z", "REAL"), ("seen", "REAL"),   # where it was last seen
                           ("fun", "REAL"), ("young", "INTEGER"),                                        # its Fun meter, and "little forever"
                           ("settled", "REAL"), ("comfort", "REAL"), ("home_dim", "TEXT"), ("home_x", "REAL"),   # habitat: how settled in it is,
-                          ("home_y", "REAL"), ("home_z", "REAL"), ("home_manual", "INTEGER")):                 # how comfortable, and its home
+                          ("home_y", "REAL"), ("home_z", "REAL"), ("home_manual", "INTEGER"),                  # how comfortable, and its home
+                          ("stays", "INTEGER")):                                                       # lives at its home (1), follows its owner (0), by its home (NULL)
             if col not in have:
                 self.db.execute(f"ALTER TABLE pet_book ADD COLUMN {col} {kind}")
         self.db.commit()
@@ -245,6 +246,11 @@ class Pets:
             return self.guide(player)
         if word.lower() in ("settle", "here", "room") and not named_exactly:
             return self.settle_here(player, pets, rest.strip())
+        if word.lower() in ("stay", "follow") and not named_exactly:
+            chosen = pets if rest.strip().lower() == "all" else self.pick(pets, rest) if rest.strip() else (pets if len(pets) == 1 else [])
+            if not chosen:
+                return player.send_message(f"§7Type §f/pet {word.lower()} <name>§7 (or §f/pet {word.lower()} all§7). §8(or tap a pet in /pet)")
+            return self.set_stay(player, chosen, word.lower() == "stay")
         if word.lower() in ("home", "sethome") and not named_exactly:
             chosen = self.pick(pets, rest) if rest.strip() else (pets if len(pets) == 1 else [])
             if len(chosen) != 1:
@@ -315,6 +321,7 @@ class Pets:
             except Exception:
                 pass
             lines.append(f"§fHome §8     §7{self.spot(home)} §8({'you chose it' if home[4] else 'it picked it'}){away}")
+            lines.append("§fLives §8    §7" + ("at its home §8(it stays there when you walk away)" if self.life.stays_home(self.life.fam_of(pid)) else "with you §8(it follows you around)"))
         else:
             lines.append("§fHome §8     §7not chosen yet. §8It picks a comfortable spot itself, or you can set it below.")
         if st["tip"]:
@@ -325,6 +332,10 @@ class Pets:
         form.add_button(f"§lBring {pet['name']} to me", icon=KIND_ICON.get(pet["kind"]), on_click=lambda p: self.bring(p, [pet]))
         form.add_button("§lSet its home here§r\n§8Where I'm standing now", icon="textures/blocks/planks_oak", on_click=lambda p: self.set_home_here(p, pet))
         if home:
+            if self.life.stays_home(self.life.fam_of(pid)):
+                form.add_button(f"§lLet {pet['name']} follow me§r\n§8Now it stays at its home", icon="textures/items/lead", on_click=lambda p: self.set_stay(p, [pet], False))
+            else:
+                form.add_button(f"§lLet {pet['name']} live at home§r\n§8Now it follows you around", icon="textures/blocks/planks_oak", on_click=lambda p: self.set_stay(p, [pet], True))
             form.add_button(f"§lSend {pet['name']} home§r\n§8It walks back to its home", icon="textures/blocks/log_oak", on_click=lambda p: self.send_home(p, pet))
         form.add_button("§lHabitat§r\n§8What it likes around it", icon="textures/blocks/grass_side_carried", on_click=lambda p: self.habitat_page(p, pid))
         form.add_button("§lRename§r\n§8Pick a new name", icon="textures/items/name_tag", on_click=lambda p: self.rename_form(p, pet))
@@ -379,7 +390,8 @@ class Pets:
                  "heals a little while it rests there and gets bored more slowly.", ""]
         for kind, name, likes in H.guide():
             lines += [f"§l{OWNABLE[kind][0]} §r§8· §f{name}", f"§7Loves: {', '.join(likes)}.", f"§8{H.BUILD.get(kind, '')}", ""]
-        lines.append("§7Stand in its room and type §f/pet settle§7: the pets near you look around, learn the place and make it their home.")
+        lines.append("§7Stand in its room and type §f/pet settle§7: the pets near you look around, learn the place and make it their home. "
+                     "A pet that lives at a home you chose stays there when you walk away and explores the whole room.")
         form = ActionForm(title="§l§bPets & habitats", content="\n".join(lines))
         form.add_button("§lBack", on_click=lambda p: self.command(p, []))
         player.send_form(form)
@@ -456,6 +468,23 @@ class Pets:
                     player.send_message(f"§e{tip}")
             if actors.get(pet["id"]) is None:
                 player.send_message(f"§8{name} isn't close right now. Bring it with /pet {name} and it will settle in.")
+        player.send_message("§8Pets with a home you chose stay there when you walk away. §8/pet follow <name> lets one follow you again.")
+        self.life.flush()
+
+    def set_stay(self, player, chosen, stay):
+        """/pet stay and /pet follow (and the button on a pet's page): a pet that lives at its home stays there when you walk away
+        (it no longer follows you or teleports to you); one that follows you goes where you go."""
+        done = []
+        for pet in list(chosen)[:12]:
+            if stay and not self.life.fam_of(pet["id"])["home"]:
+                player.send_message(f"§e{pet['name']} has no home yet. §7Stand in its room and type §f/pet settle {pet['name']}§7 first.")
+                continue
+            self.life.set_stays(pet["id"], stay)
+            done.append(pet["name"])
+        if done:
+            names = ", ".join(done[:6]) + (f" and {len(done) - 6} more" if len(done) > 6 else "")
+            player.send_message(f"§a{names} §7" + (("live" if len(done) > 1 else "lives") + " at home now and stay there when you walk away." if stay
+                                                  else ("follow" if len(done) > 1 else "follows") + " you now."))
         self.life.flush()
 
     def send_home(self, player, pet):
@@ -489,7 +518,8 @@ class Pets:
         except Exception:
             return player.send_message("§cIt couldn't get home just now. Try again in a moment.")
         self.note(a, pid)
-        player.send_message(f"§a{pet['name']} §7is home.")
+        self.life.set_stays(pid, True)
+        player.send_message(f"§a{pet['name']} §7is home. §8It stays there now.")
 
     # ---------- rename ----------
     def rename_form(self, player, pet):
@@ -669,7 +699,7 @@ class Pets:
             return 0
         uid = str(player.unique_id)
         l = player.location
-        n, count = len(pets), 0
+        n, count, followed = len(pets), 0, []
         for i, pet in enumerate(pets):
             a = found.get(pet["id"])
             try:
@@ -686,12 +716,17 @@ class Pets:
                 a.teleport(Location(player.dimension, x, l.y, z))
                 self.note(a, pet["id"])
                 count += 1
+                if self.life.stays_home(self.life.fam_of(pet["id"])):
+                    self.life.set_stays(pet["id"], False)          # you called it: it follows you until it is sent home
+                    followed.append(pet["name"])
                 self.hearts_later(a.id, a.dimension.name)
             except Exception as e:
                 self.plugin.logger.warning(f"/pet couldn't move {pet['name']}: {e}")
         if count:
             names = [p["name"] for p in pets if found.get(p["id"]) is not None]
             player.send_message("§aHere " + ("they come" if count > 1 else "it comes") + f": §f{', '.join(names[:6])}" + (f" and {len(names) - 6} more" if len(names) > 6 else "") + "§a!")
+        if followed:
+            player.send_message(f"§8{', '.join(followed[:4])} {'follow' if len(followed) > 1 else 'follows'} you now. Open /pet and tap Send home to let {'them' if len(followed) > 1 else 'it'} live at home again.")
         return count
 
     def hearts_later(self, aid, dim_name):

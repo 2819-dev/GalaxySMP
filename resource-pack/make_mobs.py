@@ -2,6 +2,8 @@
 # Nesters, the Sifter orb, and the picture portal screen. For each: the behavior pack entity, the resource pack
 # client entity, model (geometry), animations and pixel-art texture. Penguins get babies and breeding too.
 #   python3 make_mobs.py        (run from resource-pack/; writes into src/ and ../behavior-pack/src/)
+# NOTE: the three pet entity files in behavior-pack/src/entities (penguin, dumpling, blub) have been edited by hand since
+# (stay_young / grow_now, and stay_home / follow_me with the galaxysmp:tame_home group). Running this again would overwrite those.
 import json, math, os, random
 from PIL import Image, ImageDraw
 

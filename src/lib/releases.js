@@ -963,6 +963,15 @@ Find it at galaxymc.us/partner.`,
 - **The cause:** a pet that started playing with a fish could, in a very small number of cases, touch that fish a moment after it had despawned. The plugin now remembers only where the fish was, looks the fish up again each time, and stops playing if it has gone.
 - **Safer pets:** pet effects, particles and messages now confirm the pet is still in the world before they use it.
 - **Plugin update:** this ships in **GalaxyLink 2.104.1**. Replace the plugin file on the server and restart once to use it.`,
+  },  {
+    id: "2026-12-04-pets-live-at-home",
+    title: "Pets: they live at home and explore their whole room",
+    body: `Pets are now smarter about the place you give them.
+- **They stay home:** a pet whose home you chose with **/pet settle** (or its page in **/pet**) now lives there. It no longer follows you around or teleports to you while you build somewhere else. **/pet follow Bubbles** lets one come along again, and **/pet stay Bubbles** sends it back to its home. Calling a pet with **/pet Bubbles** makes it follow you until you send it home.
+- **They explore the whole room:** a pet at home now looks across its entire room for water, ice, snow, trees and fish, and walks there to play, around walls and fences. Penguins also love playing in the snow.
+- **They find their way back:** a pet that wanders too far from its home walks back, and a pet that is shut out goes home.
+- **A fairer habitat score:** a pet at the far end of its room is judged by the room it lives in, not by the spot it happens to stand on.
+- **Needs the add-on:** this uses **behavior pack 1.0.36** (in the new GalaxySMP.mcaddon) together with **GalaxyLink 2.105.0**.`,
   },
 ];
 

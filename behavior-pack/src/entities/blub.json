@@ -119,6 +119,61 @@
      }
     }
    },
+   "galaxysmp:tame_home": {
+    "minecraft:is_tamed": {},
+    "minecraft:sittable": {
+     "sit_event": {
+      "event": "galaxysmp:sit",
+      "target": "self"
+     },
+     "stand_event": {
+      "event": "galaxysmp:stand",
+      "target": "self"
+     }
+    },
+    "minecraft:type_family": {
+     "family": [
+      "blub",
+      "galaxysmp_pet",
+      "galaxysmp_tamed",
+      "mob",
+      "parrot_tame"
+     ]
+    },
+    "minecraft:behavior.stay_while_sitting": {
+     "priority": 3
+    },
+    "minecraft:healable": {
+     "items": [
+      {
+       "item": "minecraft:glow_berries",
+       "heal_amount": 6
+      }
+     ]
+    },
+    "minecraft:breedable": {
+     "require_tame": true,
+     "inherit_tamed": true,
+     "breed_items": [
+      "minecraft:glow_berries"
+     ],
+     "love_filters": {
+      "test": "is_sitting",
+      "value": false
+     },
+     "breeds_with": {
+      "mate_type": "galaxysmp:blub",
+      "baby_type": "galaxysmp:blub",
+      "breed_event": {
+       "event": "minecraft:entity_born",
+       "target": "baby"
+      }
+     },
+     "mutation_factor": {
+      "variant": 0.15
+     }
+    }
+   },
    "galaxysmp:baby": {
     "minecraft:is_baby": {},
     "minecraft:scale": {
@@ -356,6 +411,30 @@
    "galaxysmp:stand": {
     "set_property": {
      "galaxysmp:sitting": false
+    }
+   },
+   "galaxysmp:stay_home": {
+    "remove": {
+     "component_groups": [
+      "galaxysmp:tame"
+     ]
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:tame_home"
+     ]
+    }
+   },
+   "galaxysmp:follow_me": {
+    "remove": {
+     "component_groups": [
+      "galaxysmp:tame_home"
+     ]
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:tame"
+     ]
     }
    }
   }
