@@ -362,6 +362,7 @@ class PlotPlus:
                 name = f"gsmp_plot_{pid}_up{n + i}"
                 self.plots.cmd(f"structure save {name} {x1} {y1} {z1} {x2} {y2} {z2} false disk true", plot)
                 extra.append({"name": name, "x": x1, "y": y1, "z": z1})
+                yield 4   # one strip per few ticks, so a big upgrade doesn't freeze the server in a single tick
             yield 10
         except Exception as e:
             # it didn't work: the plot stays as it was and the payment comes back

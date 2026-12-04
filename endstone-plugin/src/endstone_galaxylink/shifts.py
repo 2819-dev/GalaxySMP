@@ -14,7 +14,7 @@ class Shifts:
         if action is None:
             return player.send_message("§7Use §e/shift on§7, §e/shift break§7, §e/shift back§7, §e/shift off§7 or §e/shift status§7.")
 
-        def done(ok, data):
+        def done(p, ok, data):   # p: fresh player; the website answers later and they may have left (a stale player object can crash the server)
             msg = str((data or {}).get("message") or ("Done." if ok else "The website couldn't be reached. Try again in a moment."))
-            player.send_message(("§a" if ok else "§c") + msg)
-        self.plugin.moderation.web("/api/plugin/shift", {"xuid": str(player.xuid), "action": action}, done)
+            p.send_message(("§a" if ok else "§c") + msg)
+        self.plugin.moderation.web_for(player, "/api/plugin/shift", {"xuid": str(player.xuid), "action": action}, done)

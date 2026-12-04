@@ -14,7 +14,7 @@ import random
 from endstone.event import PlayerInteractEvent
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
 
-from endstone_galaxylink import money
+from endstone_galaxylink import money, ui
 from endstone_galaxylink.announcements import show_title
 
 TYPES = [("common", "Common Crate", "§a"), ("rare", "Rare Crate", "§9"), ("galaxy", "Galaxy Crate", "§d")]
@@ -161,16 +161,19 @@ class Crates:
         total = sum(r["weight"] for r in rewards) or 1
         lines = [f"{reward_name(r)} §8({r['weight'] * 100 / total:.1f}%)" for r in sorted(rewards, key=lambda r: -r["weight"])]
         keys = self.plugin.progress.keys(player).get(kind, 0)
-        form = ActionForm(title=f"{color}§l{name}", content=f"Your {name.replace(' Crate', '')} keys: §l{keys}§r\n\n§lPrizes:§r\n" + "\n".join(lines))
+        form = ActionForm(title=f"§l{color}{name}",
+                          content=ui.page([ui.intro(f"Open it with a {name.replace(' Crate', '')} key."),
+                                           ui.kv(f"{name.replace(' Crate', '')} keys", keys),
+                                           ui.section("Possible prizes") + "\n" + "\n".join(lines)]))
         if keys:
-            form.add_button(f"{color}§lOpen (uses 1 key)", icon="textures/ui/gift_square", on_click=lambda p: self.open(p, kind))
+            form.add_button(ui.button("Open the crate", "Uses 1 key", color), icon="textures/ui/gift_square", on_click=lambda p: self.open(p, kind))
         if kind == "common":
-            form.add_button(f"§lBuy a Common key§r\n§8{money.exact(self.key_price)}", icon="textures/ui/MCoin", on_click=self.buy_key)
+            form.add_button(ui.button("Buy a Common key", money.exact(self.key_price), "§e"), icon="textures/ui/MCoin", on_click=self.buy_key)
         if not keys:
-            form.add_button("§7How do I get keys?", on_click=lambda p: p.send_message(
+            form.add_button(ui.button("How do I get keys?", "Quests, daily rewards, events"), icon="textures/ui/book_edit_default", on_click=lambda p: p.send_message(
                 "§7Common keys: finish all 3 /quests in a day, or buy one in the /shop. Rare keys: day 7 of /daily. "
                 "Galaxy keys: events, staff, or a lucky prize in another crate."))
-        form.add_button("Close")
+        ui.close(form)
         player.send_form(form)
 
     def buy_key(self, player):

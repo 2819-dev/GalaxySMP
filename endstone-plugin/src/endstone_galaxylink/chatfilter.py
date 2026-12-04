@@ -10,6 +10,7 @@ Staff turn it on or off for the whole server with /chatfilter or on the website.
 
 import random
 import re
+import time
 import unicodedata
 
 LEET = {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "@": "a", "$": "s", "!": "i", "|": "i", "€": "e"}
@@ -38,10 +39,23 @@ def normalize(text):
 
 
 MAX_SPACED = 24   # the longest spaced-out word ("s h i t") we look for, in letters
+SPACED_BUDGET = 0.03   # seconds one message may spend on spaced-out letters (a normal one needs a fraction of a millisecond)
 
 
 def letter_pattern(word):
-    return "".join(f"{re.escape(c)}+" for c in normalize(word) if c.isalnum())
+    # Stretched letters (caaats): every letter may repeat. A doubled letter in the word ("ass") is written once as
+    # s{2,} instead of s+s+: the same matches, but two quantifiers in a row on the same letter make the regex try
+    # every way of splitting a long run of that letter (a message of 500 'f's took seconds to check against "ffs").
+    out = []
+    chars = [c for c in normalize(word) if c.isalnum()]
+    i = 0
+    while i < len(chars):
+        j = i
+        while j < len(chars) and chars[j] == chars[i]:
+            j += 1
+        out.append(re.escape(chars[i]) + ("+" if j - i == 1 else "{%d,}" % (j - i)))
+        i = j
+    return "".join(out)
 
 
 def compile_words(rows):
@@ -128,16 +142,27 @@ class ChatFilter:
             tokens.append((start, start + len(core), re.sub(r"[^a-z]", "", normalize(core)), core))
         spans = [(s, e) for s, e, letters, core in tokens if self._bad(letters) or self._wild_bad(core)]
         # Spaced-out letters: "s h i t", "s.h.i.t" -> runs of one-letter tokens.
+        # A message of a few hundred single letters ("a b c d ...") would be thousands of checks against the whole word
+        # list on the server's main thread (seconds, for every message anyone sends): the same stretch of letters is only
+        # checked once, and the work stops after a short time budget (real spaced-out words are short and are found first).
         run = []
+        seen = {}
+        budget_end = time.perf_counter() + SPACED_BUDGET
         for tok in tokens + [(None, None, "", "")]:
             if len(tok[2]) == 1:
                 run.append(tok)
                 continue
-            if len(run) > 1:
+            if len(run) > 1 and time.perf_counter() < budget_end:
                 letters = "".join(t[2] for t in run)
                 for i in range(len(run)):
+                    if time.perf_counter() >= budget_end:
+                        break
                     for j in range(i + 1, min(len(run), i + MAX_SPACED)):   # no bad word is longer than that
-                        if self._bad(letters[i:j + 1]):
+                        part = letters[i:j + 1]
+                        bad = seen.get(part)
+                        if bad is None:
+                            bad = seen[part] = self._bad(part)
+                        if bad:
                             spans.append((run[i][0], run[j][1]))
             run = []
         # Words hidden across spaces ("contains" words only): check the whole message's letters.

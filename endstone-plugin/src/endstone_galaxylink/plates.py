@@ -65,7 +65,9 @@ class Plates:
             player.send_message("§cStand on a pressure plate first, then type §e/plate <command>§c, for example §e/plate guide§c.")
             return
         cmd = " ".join(args).strip().lstrip("/")[:200]
-        if cmd.split(" ")[0].lower() in ("plate", "op", "deop", "stop", "reload"):
+        words = [w.lower() for w in cmd.replace("minecraft:", "").split()]
+        # (also behind "execute ... run": a plate must never be able to stop or reload the server)
+        if words[:1] and words[0] in ("plate", "op", "deop", "stop", "reload") or any(a == "run" and b in ("stop", "reload", "op", "deop") for a, b in zip(words, words[1:])):
             player.send_message("§cThat command can't go on a plate.")
             return
         self.plates[key] = {"cmd": cmd, "by": player.name}

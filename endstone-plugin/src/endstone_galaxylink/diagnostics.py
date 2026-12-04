@@ -28,6 +28,11 @@ MAX_PENDING = 3000         # console lines kept while the website is unreachable
 MAX_BATCH = 400            # lines per message
 LINE_CHARS = 4000          # a traceback is one "line" with several rows
 SLOW_TASK_MS = 250
+DISK_SECONDS = 300         # how often the folders that can grow are measured (in a background thread)
+TICKING_SECONDS = 300      # how often the ticking areas are counted
+MAX_ERRORS = 200           # different errors kept while the website can't be reached
+MAX_READ = 200_000         # bytes of the console read per round (more is read the next second)
+LOW_DISK_MB = 1500
 
 PREFIX = re.compile(r"^\[(\d{1,2}):(\d{2}):(\d{2})(?:[.:,]\d+)?[^\]]*\]\s*\[([^\]/]+)/([A-Za-z]+)\]:?\s?(.*)$")
 ERROR_LEVELS = {"ERROR", "CRITICAL", "SEVERE", "FATAL"}
@@ -126,6 +131,64 @@ def cpu_limit():
     return round(q / p, 2) if q and p and q > 0 else None
 
 
+def dir_mb(path, deadline=None):
+    """Disk space used (MB, what the files really occupy) by everything under path, links not followed. None if it isn't
+    there. Plain file-system calls only: meant for a background thread, never the server's main thread."""
+    if not os.path.isdir(path):
+        return None
+    total, stack, n = 0, [str(path)], 0
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as it:
+                for e in it:
+                    try:
+                        if e.is_symlink():
+                            continue
+                        if e.is_dir(follow_symlinks=False):
+                            stack.append(e.path)
+                        else:
+                            st = e.stat(follow_symlinks=False)
+                            total += (getattr(st, "st_blocks", 0) * 512) or st.st_size
+                    except OSError:
+                        continue
+                    n += 1
+                    if n % 500 == 0:
+                        time.sleep(0.002)   # gentle on the disk
+                        if deadline and time.time() > deadline:
+                            return round(total / 1048576, 1)
+        except OSError:
+            continue
+    return round(total / 1048576, 1)
+
+
+def children_mb(path, deadline=None, skip=()):
+    """{name: MB} for each thing directly inside path (except the names in skip)."""
+    out = {}
+    try:
+        names = sorted(os.listdir(path))
+    except OSError:
+        return out
+    for name in names:
+        if name in skip:
+            continue
+        full = os.path.join(path, name)
+        if os.path.isdir(full) and not os.path.islink(full):
+            v = dir_mb(full, deadline)
+        else:
+            try:
+                st = os.stat(full)
+                v = round(((getattr(st, "st_blocks", 0) * 512) or st.st_size) / 1048576, 1)
+            except OSError:
+                v = None
+        if v is not None:
+            out[name] = v
+    return out
+
+
+def top(sizes, n):
+    return dict(sorted(sizes.items(), key=lambda kv: -kv[1])[:n])
+
+
 class Diagnostics:
     def __init__(self, plugin):
         self.plugin = plugin
@@ -141,6 +204,12 @@ class Diagnostics:
         self.last_health = 0
         self.last_read = 0
         self.cpu_prev = (time.time(), cpu_stat())
+        self.disk = None                # the folder sizes of the last measurement (see _scan_disk)
+        self.last_disk = time.time() - DISK_SECONDS + 90   # the first measurement 90 seconds after the start
+        self._disk_busy = False
+        self.ticking = None             # the ticking areas of the last count (see ticking_areas)
+        self.last_ticking = time.time() - TICKING_SECONDS + 120
+        self.low_disk_warned = 0
         self.start_info = self._start_info()
         self.sent_start = False
         prev_hook = threading.excepthook
@@ -199,6 +268,73 @@ class Diagnostics:
         if now - self.last_send >= SEND_SECONDS:
             self.last_send = now
             self.flush()
+        if now - self.last_disk >= DISK_SECONDS and not self._disk_busy:
+            self.last_disk = now
+            self._disk_busy = True   # the walk through the folders runs in its own thread; this only starts it
+            try:
+                # (the plugin's folder is read here, on the main thread: the thread itself never touches the plugin or game objects)
+                threading.Thread(target=self._scan_disk, args=(Path(self.plugin.data_folder),), name="disk-scan", daemon=True).start()
+            except Exception:
+                self._disk_busy = False
+        if now - self.last_ticking >= TICKING_SECONDS:
+            self.last_ticking = now
+            try:
+                self.ticking_areas()
+            except Exception:
+                pass
+
+    # ---------- disk: what could fill it (measured every 5 minutes, off the main thread) ----------
+    def _scan_disk(self, data):
+        """Sizes in MB of the folders that can grow, for the health reading and the crash report: if the host's disk limit
+        is what stops the server, the report shows which folder was growing. Runs in a background thread and only touches
+        the file system (no game objects)."""
+        try:
+            try:
+                os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 15)   # this thread only: the game comes first
+            except Exception:
+                pass
+            t0 = time.time()
+            deadline = t0 + 60
+            cwd = Path.cwd()
+            worlds = children_mb(cwd / "worlds", deadline)
+            plugin = children_mb(data, deadline)
+            server = children_mb(cwd, deadline, skip=("worlds",)) if len(os.listdir(cwd)) < 500 else {}
+            server["worlds"] = round(sum(worlds.values()), 1)   # measured above
+            usage = shutil.disk_usage(cwd)
+            disk = {
+                "at": int(time.time() * 1000), "scanSeconds": round(time.time() - t0, 1),
+                "totalMB": round(usage.total / 1048576), "usedMB": round(usage.used / 1048576), "freeMB": round(usage.free / 1048576),
+                "serverMB": round(sum(server.values())), "serverTop": top(server, 8),
+                "worldsMB": round(sum(worlds.values()), 1), "worlds": top(worlds, 6),
+                "pluginDataMB": round(sum(plugin.values()), 1), "pluginTop": top(plugin, 6),
+                "backupsMB": server.get("backups"), "logsMB": server.get("logs"), "crashReportsMB": server.get("crash_reports"),
+                # the live map keeps no tiles on this server (they go to the website); anything map-like in the plugin folder shows in pluginTop
+                "mapMB": round(sum(v for k, v in plugin.items() if "map" in k.lower() or "tile" in k.lower()), 1),
+            }
+            self.disk = {k: v for k, v in disk.items() if v is not None}
+        except Exception:
+            pass
+        finally:
+            self._disk_busy = False
+
+    def ticking_areas(self):
+        """How many ticking areas are loaded (the game lists them; the reply is read, not printed to the console). Areas that
+        are never removed keep their chunks loaded for good, which is memory that only grows."""
+        s = self.plugin.server
+        from endstone.command import CommandSenderWrapper
+        from endstone_galaxylink.safety import message_text
+        text = ""
+        for cmd in ("tickingarea list all-dimensions", "tickingarea list"):
+            out = []
+
+            def add(m):
+                out.append(message_text(s, m))
+            s.dispatch_command(CommandSenderWrapper(s.command_sender, on_message=add, on_error=add), cmd)
+            text = "\n".join(out).strip()
+            if text and "from" in text.lower():
+                break
+        rows = [ln for ln in text.splitlines() if re.search(r"\bfrom\b.*\bto\b|^\s*[-*\u2022]\s", ln, re.I)]
+        self.ticking = {"n": len(rows), "raw": text[:300]}
 
     def timed(self, what, ms):
         """A plugin task took `ms` milliseconds (only slow ones are noted)."""
@@ -220,8 +356,10 @@ class Diagnostics:
             return
         with open(self.log_file, "rb") as fh:
             fh.seek(self.offset)
-            data = fh.read(min(size - self.offset, 2_000_000))
+            data = fh.read(min(size - self.offset, MAX_READ))
         self.offset += len(data)
+        if self.offset < size:
+            self.last_read = 0   # more is waiting: the next second reads on (a big read at once would stall the game for a moment)
         data = self.partial + data
         lines = data.split(b"\n")
         self.partial = lines.pop()        # an unfinished last line waits for the next read
@@ -285,7 +423,7 @@ class Diagnostics:
         if e:
             e["count"] += 1
             e["last"] = at
-        else:
+        elif len(self.errors) < MAX_ERRORS:   # (kept until the website is reachable: never an unlimited number)
             rows = [x for x in text.splitlines() if x.strip()]
             msg = rows[-1] if len(rows) > 1 and "Traceback" in text else (rows[0] if rows else "")
             self.errors[sig] = {"sig": sig, "level": level, "message": msg[:300], "detail": text[:LINE_CHARS], "count": 1, "first": at, "last": at}
@@ -340,6 +478,15 @@ class Diagnostics:
             h["diskFreeMB"] = round(shutil.disk_usage(Path.cwd()).free / 1048576)
         except Exception:
             pass
+        if self.disk:
+            h["disk"] = self.disk
+            free = self.disk.get("freeMB")
+            if free is not None and free < LOW_DISK_MB and time.time() - self.low_disk_warned > 1800:
+                self.low_disk_warned = time.time()
+                self.plugin.logger.warning(f"Disk space is low: {free} MB free. Biggest: {self.disk.get('serverTop')}")
+        if self.ticking:
+            h["tickingAreas"] = self.ticking["n"]
+            h["tickingRaw"] = self.ticking["raw"]
         cw = getattr(self.plugin, "crashwatch", None)
         if cw:
             h["doing"] = cw.doing
@@ -371,26 +518,33 @@ class Diagnostics:
         if not self.sent_start:
             self.sent_start = True
             v.send_json({"type": "diag_event", "event": "start", "data": self.start_info})
+        deadline = time.time() + 3   # (only matters when sync: the server is stopping and must not wait on a dead connection)
         if self.errors:
             errs, self.errors = list(self.errors.values()), {}
             for e in errs:
                 e["first"], e["last"] = int(e["first"] * 1000), int(e["last"] * 1000)
-            self._out(v, {"type": "diag_errors", "errors": errs[:50]}, sync)
+            if not self._out(v, {"type": "diag_errors", "errors": errs[:50]}, sync):
+                return
         while self.pending:
+            if sync and time.time() > deadline:
+                return
             batch = [self.pending.popleft() for _ in range(min(MAX_BATCH, len(self.pending)))]
-            self._out(v, {"type": "diag_console", "lines": batch, "dropped": self.dropped}, sync)
+            if not self._out(v, {"type": "diag_console", "lines": batch, "dropped": self.dropped}, sync):
+                return
             self.dropped = 0
 
     @staticmethod
     def _out(v, obj, sync):
+        """True if it was handed over (queued, or sent when sync)."""
         if sync:
             try:
                 import json
-                v.ws.send_text(json.dumps(obj))
+                v.ws.send_text(json.dumps(obj), wait=2)   # at shutdown: never wait on a dead connection
+                return True
             except Exception:
-                pass
-        else:
-            v.send_json(obj)
+                return False   # one failure and the rest is skipped (each try can take 2 seconds)
+        v.send_json(obj)
+        return True
 
     def stopping(self, reason="The server is stopping"):
         """A normal stop: send what's left, and note that it stopped properly."""
@@ -426,6 +580,12 @@ def crash_cause(prev, now_info):
     if trail and lim and (max(trail[-5:]) >= lim * 0.8 or (len(trail) >= 5 and trail[-1] - min(trail[-15:]) > lim * 0.25)):
         return ("It most likely ran out of memory: memory shot up in the last seconds before it stopped "
                 f"(to {trail[-1]} MB of {lim} MB). The memory trail below shows it second by second.")
+    health = prev.get("health") or {}
+    free = health.get("diskFreeMB")
+    server_mb = (health.get("disk") or {}).get("serverMB")
+    if free is not None and free < 300:
+        return (f"The disk was almost full just before it stopped ({free} MB free; the server's own folders held about {server_mb} MB). "
+                "Hosts stop a server that goes over its disk limit. The disk figures in the health reading show which folder grew.")
     if container_new:
         return ("It was stopped from outside: the hosting panel or the host restarted the server's container. "
                 "There was no error and no shutdown message, which is what a Kill/Restart in the panel or a host restart looks like.")

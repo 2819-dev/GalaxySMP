@@ -6,6 +6,8 @@ while they're online. Reply sends a DM like /dm does.
 
 import threading
 
+from endstone_galaxylink.safety import alive
+
 
 class Mail:
     def __init__(self, plugin):
@@ -26,13 +28,20 @@ class Mail:
 
     def refresh(self, player, then=None, mark_read=False):
         uid = str(player.unique_id)
+        who = player.unique_id   # (the UUID itself: server.get_player(<text>) would look for a player NAMED that)
 
         def done(res):
+            # The answer comes back seconds later. The player may have left in the meantime: then there is nobody to
+            # update (and storing it would leave a note behind that nothing ever removes), and the player object we were
+            # given earlier must not be touched any more (a stale player object can crash the server).
+            fresh = alive(self.plugin, who)
+            if fresh is None:
+                return
             if res and res.get("ok"):
                 mod = getattr(self.plugin, "moderation", None)
-                if mod is not None and res.get("linked") and player.is_valid:
+                if mod is not None and res.get("linked"):
                     try:
-                        mod.check_web_mute(player, res.get("muted"))
+                        mod.check_web_mute(fresh, res.get("muted"))
                     except Exception as e:
                         self.plugin.logger.warning(f"Website mute check failed: {e}")
                 self.box[uid] = {"linked": bool(res.get("linked")), "threads": res.get("threads") or [],
@@ -49,10 +58,13 @@ class Mail:
         return int(b.get("unread") or 0) if b else 0
 
     def on_join(self, player):
+        who = player.unique_id
+
         def redraw():
             social = getattr(self.plugin, "social", None)
-            if self.unread(player) and social is not None:
-                social.redraw_title(player)   # shows the unread count on the Mail button
+            fresh = alive(self.plugin, who)
+            if fresh is not None and self.unread(fresh) and social is not None:
+                social.redraw_title(fresh)   # shows the unread count on the Mail button
         self.refresh(player, then=redraw)
 
     def on_quit(self, player):
@@ -61,8 +73,11 @@ class Mail:
     def thread(self, player, thread_id, then):
         """The last messages of one conversation (then(messages)); opening it marks it read."""
         uid = str(player.unique_id)
+        who = player.unique_id
 
         def done(res):
+            if alive(self.plugin, who) is None:
+                return   # they left while it loaded: nobody to show it to
             msgs = res.get("messages") if res and res.get("ok") else [{"from": "", "mine": False, "body": "§cCouldn't load this conversation."}]
             b = self.box.get(uid)
             if b:

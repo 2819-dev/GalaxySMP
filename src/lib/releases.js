@@ -936,6 +936,17 @@ Find it at galaxymc.us/partner.`,
 - **Picture viewer:** tap a picture to see it large, then swipe or use the arrow keys to move through the pictures in the channel.
 - **Copy text and copy link:** the **...** button on a message copies its text, or a link that opens the channel right at that message.`,
   },
+  {
+    id: "2026-12-04-pet-habitats-steadier-server",
+    title: "Pet habitats, a fresh look for menus and a steadier server",
+    body: `A big round of care for your pets, the in-game menus and the server itself.
+- **Pet habitats:** every pet now has a natural habitat. **Penguins** love an icy shore (water, ice, snow and fish), **Dumplings** a sunny meadow (grass, flowers, trees and friends) and **Blubs** a glowing grove (trees, moss, grass and friends). A pet that spends time in a spot it likes gets used to it and becomes **settled in**: New here, Settling in, At home, Totally settled. Settled pets have more fun, play more often, get bored more slowly and heal a little.
+- **A home for each pet:** open **/pet**, tap a pet and choose **Set its home here**. Pets stay near their home and **Send home** walks them back.
+- **A new pet manager:** **/pet** now shows every pet with its mood and how settled in it is. Each pet has its own page with its Fun meter, its Habitat (what it likes around it, and what to add) and its Home. **Habitat guide** explains what each kind loves.
+- **A fresh look for in-game menus:** the Shop, Auction House, Daily Reward, Quests, Achievements, Stats, Jobs, Warps, Plots, Crates, Cosmetics, PvP, Bedwars and Help now share one clean layout: a coloured title, a short line of explanation, clear sections, progress bars and the same Back and Close buttons everywhere.
+- **A steadier server:** we went through the whole plugin to remove everything that could stop or slow the server down. Pets, player menus and website replies now always look a player up again before touching them, the live map and the Sift builder pause when the server is busy, low on memory or short of disk space, and a planned restart can no longer run twice. Nightly backups now check that the world is really ready, always release it afterwards, and clean up after themselves.
+- **Holidays on the website:** the Jewish holiday decorations were redesigned. The logo gets a small holiday emblem, and the home page shows a calm greeting band with the holiday name, its dates and a candle row for Chanukah. You can close it for the rest of the holiday.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

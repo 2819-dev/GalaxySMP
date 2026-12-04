@@ -22,7 +22,7 @@ import random
 import time
 
 from endstone.form import ActionForm
-from endstone_galaxylink import money
+from endstone_galaxylink import money, ui
 from endstone_galaxylink import pvp_arenas as A
 
 MARK = "§8GalaxySMP PvP"
@@ -114,6 +114,7 @@ class PvP:
         self.busy = {}          # arena id -> match id (or "reset" while a Build arena is being cleaned)
         self.placed = {}        # arena id -> {(x, y, z): time placed}
         self.challenges = {}    # target uuid -> {from uuid: (kit, time)}
+        self.reset_queue = []   # clean-up commands for a Build arena after a match, run a few per tick
         self.event = None
         self.boards = {}
         self._n = 0
@@ -769,19 +770,25 @@ class PvP:
         self.end_match(m, top[0] if len(top) == 1 else None, "time's up")
 
     def player_out(self, m, uid, killer_uid=None):
-        from endstone import GameMode
         if uid not in m["alive"]:
             return
         m["alive"].discard(uid)
+        # this can be called from inside a damage event: the game mode and position change a tick later, on a fresh player object
+        self.plugin.server.scheduler.run_task(self.plugin, lambda: self._out_now(m, uid), delay=1)
+
+    def _out_now(self, m, uid):
+        from endstone import GameMode
         p = self.online(uid)
-        if p is not None:
-            arena = A.BY_ID[m["arena"]]
-            try:
-                p.game_mode = GameMode.SPECTATOR
-                p.teleport(self.at(arena, (0.5, 7, 0.5, 0.0)))
-            except Exception:
-                pass
-            self.title(p, "§c§lOUT!", "§7Watch the rest of the fight", 0, 30, 10)
+        st = self.players.get(uid)
+        if p is None or st is None or st.get("match") != m["id"]:   # left, or already moved on (back to the lobby)
+            return
+        arena = A.BY_ID[m["arena"]]
+        try:
+            p.game_mode = GameMode.SPECTATOR
+            p.teleport(self.at(arena, (0.5, 7, 0.5, 0.0)))
+        except Exception:
+            pass
+        self.title(p, "§c§lOUT!", "§7Watch the rest of the fight", 0, 30, 10)
 
     def forfeit(self, player, st, quit=False):
         """Leaving (or disconnecting from) a match: you lose it."""
@@ -914,7 +921,8 @@ class PvP:
         target.send_message(f"§b⚔ {player.name}§f challenged you to a §e{KITS[kit]['name']}§f duel! §7Type §a/duel accept§7 or §c/duel deny§7.")
         self.sound(target, "note.pling", 0.8, 1.5)
         form = ActionForm(title="§l§bDuel challenge", content=f"§f{player.name}§7 challenged you to a §e{KITS[kit]['name']}§7 duel.\n\n§8{KITS[kit]['about']}")
-        form.add_button("§a§lAccept", on_click=lambda p: self.accept(p, str(player.unique_id)))
+        from_uid = str(player.unique_id)   # not the Player object itself: it can be gone when the target answers
+        form.add_button("§a§lAccept", on_click=lambda p: self.accept(p, from_uid))
         form.add_button("§c§lNo thanks", on_click=lambda p: self.deny(p))
         try:
             if self.state(target) is None or self.state(target)["where"] == "lobby":
@@ -1306,7 +1314,7 @@ class PvP:
                 event.is_cancelled = True
                 return True
             return False
-        if st["where"] not in ("ffa", "match"):
+        if st["where"] not in ("ffa", "match") or st.get("dying"):
             event.is_cancelled = True
             return True
         m = self.matches.get(st.get("match")) if st["where"] == "match" else None
@@ -1356,8 +1364,20 @@ class PvP:
         if dmg >= victim.health:
             event.is_cancelled = True
             killer = auid if ast else (st["last_hit"][0] if st.get("last_hit") and t - st["last_hit"][1] < COMBAT_TAG else None)
-            self.died(victim, killer, "void" if "void" in kind else "killed")
+            # Not inside the damage event: re-kitting, moving and changing the game mode of the player being hit (and the
+            # killer's kit) is done a tick later, with fresh player objects. Further hits in between are cancelled.
+            st["dying"] = True
+            how = "void" if "void" in kind else "killed"
+            self.plugin.server.scheduler.run_task(self.plugin, lambda: self._die_later(uid, killer, how), delay=1)
         return True
+
+    def _die_later(self, uid, killer_uid, how):
+        st = self.players.get(uid)
+        if st is not None:
+            st.pop("dying", None)
+        p = self.online(uid)
+        if p is not None and st is not None:
+            self.died(p, killer_uid, how)
 
     def on_knockback(self, event):
         """GalaxySMP's own knockback feel for some kits."""
@@ -1415,23 +1435,44 @@ class PvP:
 
     def reset_arena(self, a):
         """A Build arena after a match: the placed blocks, water, lava and what they made are cleared."""
+        # A big Build match leaves hundreds of blocks and a few 30,000-block fills: queued and run a little each tick
+        # (drain_resets), and the arena counts as busy until the queue for it is empty.
         spots = self.placed.pop(a["id"], {})
-        for x, y, z in spots:
-            self.end_cmd(f"setblock {x} {y} {z} air")
+        cmds = [f"setblock {x} {y} {z} air" for x, y, z in spots]
         x1, z1, x2, z2 = A.bounds(a)
         for blk in ("water", "flowing_water", "lava", "flowing_lava", "cobblestone", "stone", "obsidian", "white_wool"):
-            for c in A.fill(x1, A.Y - 8, z1, x2, A.Y + 12, z2, "minecraft:air", f"replace minecraft:{blk}"):
+            cmds += A.fill(x1, A.Y - 8, z1, x2, A.Y + 12, z2, "minecraft:air", f"replace minecraft:{blk}")
+        cmds.append(f"kill @e[type=item,x={x1},y={A.Y - 10},z={z1},dx={x2 - x1},dy=30,dz={z2 - z1}]")
+        self.busy[a["id"]] = "reset"
+        self.reset_queue.extend(cmds)
+        self.reset_queue.append(("free", a["id"]))
+
+    def drain_resets(self):
+        """Runs the queued Build-arena clean-up: a few commands per tick, at most about 5 ms of it."""
+        start = time.perf_counter()
+        n = 0
+        while self.reset_queue and n < 60:
+            c = self.reset_queue[0]
+            if n and time.perf_counter() - start > 0.005:
+                break
+            self.reset_queue.pop(0)
+            n += 1
+            if isinstance(c, tuple):
+                if self.busy.get(c[1]) == "reset":
+                    self.busy.pop(c[1], None)
+            else:
                 self.end_cmd(c)
-        self.end_cmd(f"kill @e[type=item,x={x1},y={A.Y - 10},z={z1},dx={x2 - x1},dy=30,dz={z2 - z1}]")
 
     def decay_tick(self, t):
         """Build free-for-all: placed blocks fade after a few seconds."""
+        left = 150   # at most this many blocks fade per call (the rest next time), so a big burst never lands in one tick
         for aid, spots in self.placed.items():
             a = A.BY_ID.get(aid)
             if a is None or a["kind"] != "ffa":
                 continue
             for spot, at in list(spots.items()):
-                if t - at >= DECAY:
+                if t - at >= DECAY and left > 0:
+                    left -= 1
                     spots.pop(spot, None)
                     self.end_cmd(f"setblock {spot[0]} {spot[1]} {spot[2]} air")
 
@@ -1476,9 +1517,14 @@ class PvP:
         key = self.mark_of(item) if item is not None else None
         if key:
             event.is_cancelled = True
-            {"ffa": self.ffa_menu, "duels": self.duels_menu, "ranked": self.ranked_menu, "party": self.party_menu,
-             "events": self.events_menu, "kits": self.kits_menu, "stats": self.stats_menu, "leave": self.leave,
-             "save": self.save_layout}.get(key, lambda x: None)(p)
+            action = {"ffa": self.ffa_menu, "duels": self.duels_menu, "ranked": self.ranked_menu, "party": self.party_menu,
+                      "events": self.events_menu, "kits": self.kits_menu, "stats": self.stats_menu, "leave": self.leave,
+                      "save": self.save_layout}.get(key, lambda x: None)
+            if key in ("leave", "save"):   # these swap the whole inventory / game mode / position: not inside the interact event
+                from endstone_galaxylink.safety import later
+                later(self.plugin, p, action, 1)
+            else:
+                action(p)
             return True
         if item is not None and money.item_id(item) == "minecraft:ender_pearl" and st["where"] in ("ffa", "match"):
             t = now()
@@ -1536,19 +1582,20 @@ class PvP:
 
     # ---------- menus ----------
     def ffa_menu(self, player):
-        form = ActionForm(title="§l§bFree-for-all", content="§7Jump in any time. Kill streaks pay more. §f/leave§7 brings you back here.")
+        form = ActionForm(title=ui.title("Free-for-all", "play"), content=ui.intro("Jump in any time. Kill streaks pay more. /leave brings you back here.", divider=False))
         for kit in ("potion", "classic", "sumo", "build"):
             a = self.ffa_arena(kit)
-            form.add_button(f"§l{KITS[kit]['name']}§r\n§8{a['name']} · {self.ffa_count(a['id'])} fighting", icon=KITS[kit]["icon"],
+            form.add_button(ui.button(KITS[kit]["name"], f"{a['name']} · {self.ffa_count(a['id'])} fighting"), icon=KITS[kit]["icon"],
                             on_click=lambda p, k=kit: self.join_ffa(p, k))
+        ui.close(form)
         player.send_form(form)
 
     def duels_menu(self, player, ranked=False):
         uid = str(player.unique_id)
         q = self.queued(uid)
         d = self.data(player.xuid)
-        title = "§l§6Ranked" if ranked else "§l§aDuels"
-        text = ("§7Win to climb: §cBronze §7· §7Silver §7· §6Gold §7· §3Platinum §7· §bDiamond §7· §dGalaxy§7. Everyone starts at 1000."
+        title = ui.title("Ranked", "build") if ranked else ui.title("Duels", "money")
+        text = ("§7Win to climb: §cBronze §7· §fSilver §7· §6Gold §7· §3Platinum §7· §bDiamond §7· §dGalaxy§7. Everyone starts at 1000."
                 if ranked else "§7Casual 1v1s. Pick a kit, or challenge someone.")
         if q:
             text += f"\n\n§aYou're in the {'ranked ' if q[1] else ''}{KITS[q[0]]['name']} queue."
@@ -1558,11 +1605,12 @@ class PvP:
         for kit, K in KITS.items():
             waiting = len(self.queues.get((kit, ranked), []))
             sub = f"{tier_text(self.rating(d, kit))}§8 · {waiting} waiting" if ranked else f"{waiting} waiting"
-            form.add_button(f"§l{K['name']}§r\n§8{sub}", icon=K["icon"], on_click=lambda p, k=kit: self.queue(p, k, ranked))
+            form.add_button(ui.button(K["name"], sub), icon=K["icon"], on_click=lambda p, k=kit: self.queue(p, k, ranked))
         if not ranked:
-            form.add_button("§lChallenge a player§r\n§8/duel <name> [kit] works too", icon="textures/ui/FriendsIcon", on_click=self.challenge_menu)
+            form.add_button(ui.button("Challenge a player", "/duel <name> [kit] works too"), icon="textures/ui/FriendsIcon", on_click=self.challenge_menu)
             if self.matches:
-                form.add_button(f"§lWatch a match§r\n§8{len(self.matches)} on now", icon="textures/ui/camera-yo", on_click=self.watch_menu)
+                form.add_button(ui.button("Watch a match", f"{len(self.matches)} on now"), icon="textures/ui/camera-yo", on_click=self.watch_menu)
+        ui.close(form)
         player.send_form(form)
 
     def ranked_menu(self, player):
@@ -1767,6 +1815,8 @@ class PvP:
                 self.player_tick(p, st, t)
             self.match_tick(t)
             self.event_tick(t)
+            if self.reset_queue:
+                self.drain_resets()
             if self._n % 2 == 0:
                 self.match_queues()
             if self._n % 4 == 0:
@@ -1847,6 +1897,12 @@ class PvP:
 
     def sweep(self):
         """Every 30 seconds: dropped items, arrows and any mobs that wandered onto the arenas are cleared."""
+        for tu in list(self.challenges):   # challenges nobody answered
+            mine = {u: v for u, v in self.challenges[tu].items() if now() - v[1] < 60}
+            if mine:
+                self.challenges[tu] = mine
+            else:
+                del self.challenges[tu]
         x1, z1, x2, z2 = A.ZONE
         self.end_cmd(f"kill @e[type=item,x={x1},y={A.Y - 30},z={z1},dx={x2 - x1},dy=70,dz={z2 - z1}]")
         self.end_cmd(f"kill @e[type=arrow,x={x1},y={A.Y - 30},z={z1},dx={x2 - x1},dy=70,dz={z2 - z1}]")

@@ -133,8 +133,13 @@ class Penguins:
         if owner is None:
             held = player.inventory.item_in_main_hand
             if held is not None and item_id(held) in food:
-                # the first player to feed it tames it (the add-on tames it on the same tap)
-                self.claim(actor, player)
+                # the first player to feed it tames it (the add-on tames it on the same tap). The owner tags go on a
+                # tick later, on a fresh look at the animal (an animal isn't changed inside the tap event itself)
+                try:
+                    aid, dim_name, xuid, gamertag = actor.id, actor.dimension.name, str(player.xuid), player.name
+                    self.plugin.server.scheduler.run_task(self.plugin, lambda: self.claim_later(aid, dim_name, xuid, gamertag), delay=1)
+                except Exception:
+                    pass
                 self.hearts(actor)
                 pets = getattr(self.plugin, "pets", None)
                 if pets is not None:
@@ -156,6 +161,18 @@ class Penguins:
         try:
             actor.add_scoreboard_tag(OWNER_TAG + str(player.xuid))
             actor.add_scoreboard_tag(NAME_TAG + player.name.replace(" ", "_"))
+        except Exception:
+            pass
+
+    def claim_later(self, aid, dim_name, xuid, gamertag):
+        """The owner tags, a tick after the tap. The animal is found again by its id; if it's gone, nothing happens."""
+        from endstone_galaxylink.safety import find_actor
+        actor = find_actor(self.plugin, aid, dim_name)
+        if actor is None or owner_of(actor)[0]:
+            return   # gone, or somebody claimed it in the meantime
+        try:
+            actor.add_scoreboard_tag(OWNER_TAG + xuid)
+            actor.add_scoreboard_tag(NAME_TAG + gamertag.replace(" ", "_"))
         except Exception:
             pass
 
@@ -186,10 +203,14 @@ class Penguins:
         if not spawns:
             return
         from endstone.level import Location
+        from endstone_galaxylink.safety import area_loaded
+        active = self.active_dims()
+        if not active:
+            return
         for dim in self.plugin.server.level.dimensions:
             here = [a for a in spawns if a["dim"] == dim.name]
-            if not here:
-                continue
+            if not here or dim.name not in active:
+                continue   # (looking through every entity is slow: only where a player is)
             try:
                 actors = dim.actors
             except Exception:
@@ -201,6 +222,8 @@ class Penguins:
                 for area in here:
                     if self.inside(area, dim.name, l.x, l.z, EDGE):
                         nx, nz = self.outside_spot(area, l.x, l.z)
+                        if not area_loaded(dim, nx - 1, nz - 1, nx + 1, nz + 1):
+                            break   # the spot outside isn't loaded: never look at its blocks or send an animal into it
                         try:
                             y = dim.get_highest_block_y_at(int(nx // 1), int(nz // 1)) + 1
                         except Exception:
@@ -210,6 +233,16 @@ class Penguins:
                         except Exception:
                             pass
                         break
+
+    def active_dims(self):
+        """Names of the dimensions that have a player in them (entities are only loaded where someone is)."""
+        names = set()
+        for p in self.plugin.server.online_players:
+            try:
+                names.add(p.dimension.name)
+            except Exception:
+                continue
+        return names
 
     def on_teleport(self, event):
         """A pet can't teleport to its owner inside spawn (it waits outside)."""
@@ -333,8 +366,10 @@ class Penguins:
         self.speed_boost(p, 0.1)
 
     def on_quit(self, p):
-        self.apply_body(p, {})
-        self.graced.pop(str(p.unique_id), None)
+        # (hearts are put back to normal when they join again, see on_join: a leaving player isn't changed here)
+        uid = str(p.unique_id)
+        self.graced.pop(uid, None)
+        self.hud.pop(uid, None)
 
     def tick(self):
         """Every half second: Penguin's Grace, chip powers (speed, hearts, healing), what you see while a power is on
@@ -348,55 +383,65 @@ class Penguins:
             except Exception:
                 pass
         if self.ticks % 2 == 0:
-            self.graced = self.grace_check()
-        now = time.time()
-        for p in server.online_players:
-            uid = str(p.unique_id)
-            mine = {k: v for k, v in (self.powers.get(uid) or {}).items() if v[1] > now}
-            if mine and self.in_minigame(p):
-                mine = {}
-                p.send_message("§7Your chip power ended because you joined a minigame.")
-            if mine:
-                self.powers[uid] = mine
-            else:
-                self.powers.pop(uid, None)
-            perks = self.perks(p, now)
-            self.apply_body(p, perks)
-            if perks.get("speed") and self.ticks % 2 == 0:
-                self.speed_boost(p, perks["speed"])
-            if perks.get("regen") and self.ticks % 4 == 0:
-                try:
-                    if 0 < p.health < p.max_health:
-                        p.health = min(p.max_health, p.health + int(perks["regen"]))
-                except Exception:
-                    pass
-            grace = self.graced.get(uid)
-            pointer = self.pointer(p)
-            if not mine and not grace and not pointer:
-                self.hud.pop(uid, None)
-                continue
-            parts = [f"{v[0]}§l{k}§r §7{int((v[1] - now) // 60)}:{int((v[1] - now) % 60):02d}" for k, v in mine.items()]
-            if grace:
-                parts.append("§b§lPenguin's Grace")
-            if pointer:
-                parts.append(pointer)
-            self.hud[uid] = "  ".join(parts)   # shown under your money above the hotbar (economy.py)
-            # particles around you (everyone nearby sees them)
-            looks = [LOOKS[k][1] for k in mine] + ([GRACE_LOOK[1]] if grace else [])
-            if not looks:
-                continue
             try:
-                from endstone_galaxylink.floating import dim_cmd
-                import random
-                l = p.location
-                where = dim_cmd(p.dimension.name)
-                for names in looks:
-                    for _ in range(2):
-                        part = random.choice(names)
-                        server.dispatch_command(server.command_sender,
-                            f"execute in {where} run particle {part} {l.x + random.uniform(-0.6, 0.6):.2f} {l.y + random.uniform(0.2, 1.9):.2f} {l.z + random.uniform(-0.6, 0.6):.2f}")
+                self.graced = self.grace_check()
+            except Exception:
+                self.graced = {}
+        now = time.time()
+        for p in list(server.online_players):
+            try:
+                self.tick_player(p, now)
+            except Exception:
+                continue   # one player's problem doesn't stop the others
+
+    def tick_player(self, p, now):
+        server = self.plugin.server
+        uid = str(p.unique_id)
+        mine = {k: v for k, v in (self.powers.get(uid) or {}).items() if v[1] > now}
+        if mine and self.in_minigame(p):
+            mine = {}
+            p.send_message("§7Your chip power ended because you joined a minigame.")
+        if mine:
+            self.powers[uid] = mine
+        else:
+            self.powers.pop(uid, None)
+        perks = self.perks(p, now)
+        self.apply_body(p, perks)
+        if perks.get("speed") and self.ticks % 2 == 0:
+            self.speed_boost(p, perks["speed"])
+        if perks.get("regen") and self.ticks % 4 == 0:
+            try:
+                if 0 < p.health < p.max_health:
+                    p.health = min(p.max_health, p.health + int(perks["regen"]))
             except Exception:
                 pass
+        grace = self.graced.get(uid)
+        pointer = self.pointer(p)
+        if not mine and not grace and not pointer:
+            self.hud.pop(uid, None)
+            return
+        parts = [f"{v[0]}§l{k}§r §7{int((v[1] - now) // 60)}:{int((v[1] - now) % 60):02d}" for k, v in mine.items()]
+        if grace:
+            parts.append("§b§lPenguin's Grace")
+        if pointer:
+            parts.append(pointer)
+        self.hud[uid] = "  ".join(parts)   # shown under your money above the hotbar (economy.py)
+        # particles around you (everyone nearby sees them)
+        looks = [LOOKS[k][1] for k in mine] + ([GRACE_LOOK[1]] if grace else [])
+        if not looks:
+            return
+        try:
+            from endstone_galaxylink.floating import dim_cmd
+            import random
+            l = p.location
+            where = dim_cmd(p.dimension.name)
+            for names in looks:
+                for _ in range(2):
+                    part = random.choice(names)
+                    server.dispatch_command(server.command_sender,
+                        f"execute in {where} run particle {part} {l.x + random.uniform(-0.6, 0.6):.2f} {l.y + random.uniform(0.2, 1.9):.2f} {l.z + random.uniform(-0.6, 0.6):.2f}")
+        except Exception:
+            pass
 
     def pointer(self, p):
         """When your penguin is more than 16 blocks away: a penguin icon, an arrow toward it and how far it is.
@@ -422,8 +467,13 @@ class Penguins:
         """Finds every tamed penguin, and gives Penguin's Grace to owners whose penguin is within 16 blocks and who
         are in water or on ice. Returns {uuid: "water" or "ice"}."""
         level = self.plugin.server.level
+        active = self.active_dims()
+        if not active:
+            return {}   # nobody is on: nothing to look at
         near = {}   # owner xuid -> list of (dim, x, y, z)
         for dim in level.dimensions:
+            if dim.name not in active:
+                continue   # (looking through every entity is slow: only where a player is)
             try:
                 actors = dim.actors
             except Exception:

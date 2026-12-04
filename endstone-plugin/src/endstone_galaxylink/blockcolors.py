@@ -68,7 +68,12 @@ def png_average(data):
     if len(raw) < want:
         return None
     rows, prev, p = [], bytearray(stride), 0
-    for _ in range(rows_wanted):
+    # this runs on a background thread but shares the server's Python lock: for a big picture (an HD pack) give the server a breath every
+    # few rows, so a texture of a million pixels doesn't slow every tick for seconds
+    big = w * rows_wanted > 128 * 128
+    for n_row in range(rows_wanted):
+        if big and n_row % 16 == 15:
+            time.sleep(0.002)
         f = raw[p]
         line = bytearray(raw[p + 1:p + 1 + stride])
         p += 1 + stride
@@ -95,7 +100,9 @@ def png_average(data):
     sr = sg = sb = total = 0
     mask = (1 << depth) - 1
     step = 2 if depth == 16 else 1
-    for line in rows:
+    for n_row, line in enumerate(rows):
+        if big and n_row % 16 == 15:
+            time.sleep(0.002)
         for x in range(w):
             if ctype == 6:
                 i = x * 4 * step

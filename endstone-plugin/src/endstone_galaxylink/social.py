@@ -18,6 +18,8 @@ import time
 
 from endstone.form import ActionForm, ModalForm, TextInput
 
+from endstone_galaxylink.safety import alive, later_uid, online_ids
+
 PARTY_MAX = 4
 RECENT_KEEP = 20
 RECENT_RANGE = 24
@@ -60,8 +62,10 @@ class Social:
             return
 
         def done(res):
+            here = online_ids(self.plugin)   # the answer is seconds old: players who left since must not get a note back (nothing would ever remove it)
             for uid, st in ((res or {}).get("players") or {}).items():
-                self.state[uid] = st
+                if str(uid) in here:
+                    self.state[uid] = st
             if then:
                 then()
         self._bg(lambda: self.plugin._request("/api/plugin/social", {"uuids": uuids}), done)
@@ -71,6 +75,8 @@ class Social:
         uid = str(player.unique_id)
 
         def done(res):
+            if uid not in online_ids(self.plugin):
+                return   # they left while the website was answering
             if res and res.get("linked"):
                 self.state.setdefault(uid, {})["linked"] = True
                 self.links.pop(uid, None)
@@ -83,13 +89,14 @@ class Social:
 
     def on_join(self, player):
         # when the website answers, redraw the Main Menu's title screen so the friends box is right
-        self.refresh([player], then=lambda: self.redraw_title(player))
-        self.link_info(player, then=lambda: self.redraw_title(player))
+        who = player.unique_id   # (not the player object: it can be gone by the time the website answers)
+        self.refresh([player], then=lambda: later_uid(self.plugin, who, self.redraw_title, 1))
+        self.link_info(player, then=lambda: later_uid(self.plugin, who, self.redraw_title, 1))
 
     def redraw_title(self, player):
         try:
             wl = getattr(self.plugin, "welcome", None)
-            st = wl.state(player) if wl is not None and player.is_valid else None
+            st = wl.state(player) if wl is not None and getattr(player, "is_valid", True) else None
             if st is not None and st.get("screen") == "title" and st.get("shown"):
                 wl.show(player)
         except Exception:
@@ -125,11 +132,15 @@ class Social:
 
     def act(self, player, action, then=None, **target):
         body = {"uuid": str(player.unique_id), "action": action, **target}
+        who = player.unique_id
 
         def done(res):
+            me = alive(self.plugin, who)   # the website answers seconds later: ask for the player again, they may have left
+            if me is None:
+                return
             if not res or res.get("ok") is False:
-                player.send_message(f"§c{(res or {}).get('error') or 'That didn’t work. Please try again.'}")
-            self.refresh([player] + [p for f, p in self.online_friends(player)], then)
+                me.send_message(f"§c{(res or {}).get('error') or 'That didn’t work. Please try again.'}")
+            self.refresh([me] + [p for f, p in self.online_friends(me)], then)
         self._bg(lambda: self.plugin._request("/api/plugin/social/act", body), done)
 
     # ---------- where someone is ----------

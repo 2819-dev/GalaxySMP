@@ -5,6 +5,8 @@
 /r <message>             replies to the last person who sent you a DM.
 """
 
+from endstone_galaxylink.safety import alive
+
 PREFIX = "§d§l[DM]§r"
 
 
@@ -55,16 +57,20 @@ class DirectMessages:
         if mod and mod.muted(sender):
             return sender.send_message("§cYou can't send messages while you're muted.")
         body = {"fromXuid": str(sender.xuid), "to": to, "text": text[:500]}
+        uid = sender.unique_id
 
         def done(ok, data):
+            me = alive(self.plugin, uid)   # the website answers seconds later: ask for the player again, they may have left
+            if me is None:
+                return
             if not data.get("ok"):
-                return sender.send_message(f"§c{data.get('message') or 'Your message could not be sent. Try again later.'}")
+                return me.send_message(f"§c{data.get('message') or 'Your message could not be sent. Try again later.'}")
             name = data.get("to") or to
-            sender.send_message(f"{PREFIX} §7to §f{name}§7: §f{data.get('text') or text}")
+            me.send_message(f"{PREFIX} §7to §f{name}§7: §f{data.get('text') or text}")
             target = self.online(data.get("toXuid")) if data.get("toXuid") else None
-            if target is not None and target is not sender:
-                self.last[str(target.xuid)] = sender.name
-                target.send_message(f"{PREFIX} §f{sender.name}§7: §f{data.get('text') or text}\n§7Reply with §e/r <message>")
+            if target is not None and str(target.unique_id) != str(uid):
+                self.last[str(target.xuid)] = me.name
+                target.send_message(f"{PREFIX} §f{me.name}§7: §f{data.get('text') or text}\n§7Reply with §e/r <message>")
                 try:
                     target.play_sound(target.location, "random.orb", 0.6, 1.4)
                 except Exception:

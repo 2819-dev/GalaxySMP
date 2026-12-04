@@ -111,7 +111,9 @@ class _Socket:
         data, self.buffer = self.buffer[:n], self.buffer[n:]
         return data
 
-    def send_frame(self, opcode, payload=b""):
+    def send_frame(self, opcode, payload=b"", wait=None):
+        """wait: seconds to wait for the sending lock (None = as long as it takes). Used when the server is stopping: a
+        dead connection must never keep the main thread waiting (the host kills a server that takes too long to stop)."""
         header = bytes([0x80 | opcode])
         n = len(payload)
         if n < 126:
@@ -122,11 +124,19 @@ class _Socket:
             header += bytes([0x80 | 127]) + struct.pack("!Q", n)
         mask = os.urandom(4)
         masked = _xor(payload, mask)
-        with self.lock:
+        if wait is None:
+            with self.lock:
+                self.sock.sendall(header + mask + masked)
+            return
+        if not self.lock.acquire(timeout=wait):
+            raise TimeoutError("the connection is busy")
+        try:
             self.sock.sendall(header + mask + masked)
+        finally:
+            self.lock.release()
 
-    def send_text(self, text):
-        self.send_frame(0x1, text.encode("utf-8"))
+    def send_text(self, text, wait=None):
+        self.send_frame(0x1, text.encode("utf-8"), wait)
 
     def recv_text(self):
         message = b""
@@ -159,7 +169,28 @@ class _Socket:
         except Exception:
             pass
         try:
-            self.send_frame(0x8, struct.pack("!H", 1000))
+            self.sock.settimeout(2)   # a dead connection must not hold the stopping server for the usual 90 seconds
+            self.send_frame(0x8, struct.pack("!H", 1000), wait=1)   # never wait long: close() runs on the main thread when the server stops
+        except Exception:
+            pass
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except Exception:
+            pass
+        try:
+            self.sock.close()
+        except Exception:
+            pass
+
+    def drop(self):
+        """Throws away a connection that already failed: frees its socket and ends its sending thread (without this, every
+        reconnect left one blocked thread and one open socket behind for the rest of the run)."""
+        try:
+            self.queue.put_nowait(None)
+        except Exception:
+            pass
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)   # wakes a sender that is stuck on this dead connection
         except Exception:
             pass
         try:
@@ -196,20 +227,31 @@ class VoiceLink:
     def _run(self):
         delay = 2
         while not self.stopped:
+            dead = None
+            connected_at = None
             try:
                 self.ws = _Socket(self.url, {
                     "Authorization": "Bearer " + self.secret,
                     "User-Agent": "GalaxyLink-Endstone/2.98.0",
                 })
+                dead = self.ws   # (thrown away below once it fails)
                 self.plugin.logger.info("Voice chat connected.")
                 self.plugin.server.scheduler.run_task(self.plugin, self.announce_online)
-                delay = 2
+                connected_at = time.time()
                 threading.Thread(target=self._keepalive, args=(self.ws,), daemon=True).start()
                 while not self.stopped:
-                    self._on_message(self.ws.recv_text())
+                    text = self.ws.recv_text()
+                    try:
+                        self._on_message(text)
+                    except Exception as e:   # one odd message must not drop the connection (every reconnect sends everything again)
+                        self.plugin.logger.warning(f"Couldn't read a message from the website: {type(e).__name__}: {e}")
             except Exception as e:
                 if not self.stopped:
                     self.plugin.logger.warning(f"Voice chat disconnected ({e}). Retrying in {delay}s.")
+            if dead is not None:
+                dead.drop()
+            if connected_at is not None and time.time() - connected_at > 30:
+                delay = 2   # it was a real connection; a connection that drops at once keeps backing off instead of resending everything every 2 seconds
             self.active = False
             self.ws = None
             self.wanted = {}
@@ -234,6 +276,8 @@ class VoiceLink:
             msg = json.loads(text)
         except ValueError:
             return
+        if not isinstance(msg, dict):
+            return
         if msg.get("type") == "active":
             self.active = bool(msg.get("on"))
         elif msg.get("type") == "teams":
@@ -243,7 +287,7 @@ class VoiceLink:
         elif msg.get("type") == "potm_result":
             self._on_main(lambda m=msg: self.plugin.potm.result(m))
         elif msg.get("type") == "teamchat":
-            self.plugin.server.scheduler.run_task(self.plugin, lambda m=msg: self.plugin.teams.from_website(m))
+            self._on_main(lambda m=msg: self.plugin.teams.from_website(m))   # (errors are caught and logged once per message)
         elif msg.get("type") == "ranks":
             self._on_main(lambda m=msg: self.plugin.ranks.update(m))
         elif msg.get("type") == "shop":

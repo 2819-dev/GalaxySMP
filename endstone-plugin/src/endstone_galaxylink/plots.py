@@ -24,6 +24,8 @@ import time
 
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput, Toggle
 
+from endstone_galaxylink import ui
+
 TOOL_MARK = "§8galaxysmp tool:"
 TOOLS = {
     "axe": ("minecraft:wooden_axe", "§6§lPlot Axe", ["§7Left-click: point 1", "§7Right-click: point 2",
@@ -511,8 +513,14 @@ class Plots:
     def recover(self):
         """Plots left half-done by a restart: resets and deletes run again, a paid upgrade is refunded, and a plot
         that was being saved is saved again. (Otherwise they'd say "being reset" forever.)"""
+        from endstone_galaxylink.safety import run_cmd
         for pid, plot in list(self.plots.items()):
             st = plot.get("status")
+            if not (st in ("resetting", "deleting") or (st == "saving" and not plot.get("pending_upgrade"))):   # (those jobs run again below and remove it themselves)
+                try:   # a stop in the middle of a job (restore edge, keep, upgrade) leaves its ticking area in the world: let it go
+                    run_cmd(self.plugin, f"execute in {dim_cmd(plot['dim'])} run tickingarea remove gsmp_plot_{pid}", quiet=True)
+                except Exception:
+                    pass
             try:
                 if st == "resetting":
                     self.run(self._job_reset(pid))
@@ -654,6 +662,7 @@ class Plots:
             yield 60
             for name, ax, az, bx, bz in self.tiles(plot):
                 self.cmd(f"structure save {name} {ax} {plot['bottom']} {az} {bx} {plot['top']} {bz} false disk true", plot)
+                yield 4   # one 64 x 64 piece per few ticks: a tall piece is over a million blocks, and all of them in one tick would freeze the server
             yield 5
             if plot["kind"] == "plot":
                 yield from self._wait_loaded(plot)
@@ -679,8 +688,10 @@ class Plots:
             yield 60
             for name, ax, az, bx, bz in self.tiles(plot):
                 self.cmd(f"structure load {name} {ax} {plot['bottom']} {az} 0_degrees none false true", plot)
+                yield 4   # one piece per few ticks (see _job_create)
             for t in plot.get("extra_tiles") or []:   # strips added by plot upgrades
                 self.cmd(f"structure load {t['name']} {t['x']} {t['y']} {t['z']} 0_degrees none false true", plot)
+                yield 4
             yield 10
             if plot["kind"] == "plot":
                 yield from self._wait_loaded(plot)
@@ -718,6 +729,7 @@ class Plots:
         yield 2
         for name, ax, az, bx, bz in self.tiles(plot):
             self.cmd(f"structure save {name} {ax} {plot['bottom']} {az} {bx} {plot['top']} {bz} false disk true", plot)
+            yield 4   # one piece per few ticks (see _job_create)
         yield 10
         plot["status"] = "ready"
         self.save(pid)
@@ -728,16 +740,18 @@ class Plots:
     def _job_delete(self, pid):
         plot = self.plots[pid]
         self._keep_loaded(plot, True)
-        yield 40
-        if plot["kind"] == "plot" and not plot.get("owner"):
-            yield from self._wait_loaded(plot)
-            if self.edges_loaded(plot):
-                self.restore_edge(plot)
-        for name, *_ in self.tiles(plot):
-            self.cmd(f"structure delete {name}", plot)
-        for t in plot.get("extra_tiles") or []:
-            self.cmd(f"structure delete {t['name']}", plot)
-        self._keep_loaded(plot, False)
+        try:
+            yield 40
+            if plot["kind"] == "plot" and not plot.get("owner"):
+                yield from self._wait_loaded(plot)
+                if self.edges_loaded(plot):
+                    self.restore_edge(plot)
+            for name, *_ in self.tiles(plot):
+                self.cmd(f"structure delete {name}", plot)
+            for t in plot.get("extra_tiles") or []:
+                self.cmd(f"structure delete {t['name']}", plot)
+        finally:
+            self._keep_loaded(plot, False)   # also when something above fails: a ticking area left behind stays in the world for good
         self.plots.pop(pid, None)
         self._index = None
         self.db.execute("DELETE FROM plots WHERE id = ?", (pid,))
@@ -773,14 +787,16 @@ class Plots:
                                    "§7Get more with an extra plot or Galaxy+/Pro+ (galaxymc.us/store)."))
             return
         w, l = plot["x2"] - plot["x1"] + 1, plot["z2"] - plot["z1"] + 1
-        form = ActionForm(title=f"Claim {self.label(plot)}?",
-                          content=f"Size: §f{w} x {l}§r blocks, {plot['top'] - plot['y0']} up from the ground.\n\n"
-                                  + ("§6This is a shop plot.§r Put shop chests here to sell to other players (sneak + tap a chest).\n"
-                                     if shop else "") +
-                                  f"It becomes yours: only you and players you add can build here.\n"
-                                  f"§7Your {word}s: {have}/{limit}. Your shovel breaks when you claim.")
-        form.add_button(f"§2§lClaim this {word}", on_click=lambda p: self.claim(p, plot["id"]))
-        form.add_button("Cancel")
+        form = ActionForm(title=ui.title(f"Claim {self.label(plot)}?", "build"),
+                          content=ui.page([
+                              ui.intro("It becomes yours: only you and the players you add can build here."),
+                              ui.kv("Size", f"{w} x {l} blocks", 8) + "\n" + ui.kv("Height", f"{plot['top'] - plot['y0']} up from the ground", 8)
+                              + "\n" + ui.kv(f"Your {word}s", f"{have}/{limit}", 8),
+                              ("§6This is a shop plot.§r §7Put shop chests here to sell to other players (sneak + tap a chest)." if shop else ""),
+                              "§8Your shovel breaks when you claim.",
+                          ]))
+        form.add_button(ui.button(f"Claim this {word}", "Make it yours", "§2"), icon="textures/ui/check", on_click=lambda p: self.claim(p, plot["id"]))
+        ui.close(form, "Not now")
         player.send_form(form)
 
     def claim(self, player, pid):
@@ -815,10 +831,11 @@ class Plots:
             return
         if len(mine) == 1:
             return self.manage(player, mine[0]["id"])
-        form = ActionForm(title="Your plots", content="Choose a plot.")
+        form = ActionForm(title=ui.title("Your plots", "build"), content=ui.intro("Choose a plot to manage."))
         for p in mine:
-            form.add_button(f"§l{self.label(p)}§r\n§8{p['x2'] - p['x1'] + 1}x{p['z2'] - p['z1'] + 1} · {len(p.get('members') or {})} members",
-                            on_click=lambda pl, pid=p["id"]: self.manage(pl, pid))
+            form.add_button(ui.button(self.label(p), f"{p['x2'] - p['x1'] + 1}x{p['z2'] - p['z1'] + 1} · {len(p.get('members') or {})} members"),
+                            icon="textures/ui/world_glyph_color", on_click=lambda pl, pid=p["id"]: self.manage(pl, pid))
+        ui.close(form)
         player.send_form(form)
 
     def manage(self, player, pid):
@@ -828,26 +845,30 @@ class Plots:
         members = plot.get("members") or {}
         lit = str(player.unique_id) in self.highlight
         center = ((plot["x1"] + plot["x2"]) // 2, plot["y0"] + 1, (plot["z1"] + plot["z2"]) // 2)
-        content = (f"§l{self.label(plot)}§r  §7({plot['dim']} {center[0]}, {center[2]})\n"
-                   f"Size: {plot['x2'] - plot['x1'] + 1} x {plot['z2'] - plot['z1'] + 1}\n"
-                   f"Members: {', '.join(m['name'] for m in members.values()) or 'none'}")
-        form = ActionForm(title="Plot Manager", content=content)
-        form.add_button(f"§lMembers§r\n§8{len(members)} added · Builders and Visitors", icon="textures/ui/multiplayer_glyph_color",
+        names = ', '.join(m['name'] for m in members.values())
+        content = ui.page([
+            ui.intro(f"{self.label(plot)} · {plot['dim']} {center[0]}, {center[2]}"),
+            ui.kv("Size", f"{plot['x2'] - plot['x1'] + 1} x {plot['z2'] - plot['z1'] + 1}", 8) + "\n"
+            + ui.kv("Members", ui.clip(names, 40) if names else "none", 8),
+        ])
+        form = ActionForm(title=ui.title("Plot Manager", "build"), content=content)
+        form.add_button(ui.button("Members", f"{len(members)} added · Builders and Visitors"), icon="textures/ui/multiplayer_glyph_color",
                         on_click=lambda p: self.members_menu(p, pid))
-        form.add_button(f"§lHighlight Plot: {'§aOn' if lit else '§cOff'}§r\n§8Show the border around your plot",
+        form.add_button(ui.button(f"Highlight: {'§aOn' if lit else '§cOff'}", "Show the border around your plot"),
                         icon="textures/ui/world_glyph_color", on_click=lambda p: self.toggle_highlight(p, pid))
-        form.add_button("§lTeleport to plot§r\n§8Go to the middle of your plot", icon="textures/ui/realmsIcon",
+        form.add_button(ui.button("Teleport to plot", "Go to the middle of your plot"), icon="textures/ui/realmsIcon",
                         on_click=lambda p: self.plugin.teleports.go(p, lambda: {"dim": plot["dim"], "x": center[0] + 0.5, "y": center[1], "z": center[2] + 0.5}, self.label(plot))
                         if getattr(self.plugin, "teleports", None) else None)
         if plot.get("shop"):
-            form.add_button("§6§lShop name and sign§r\n§8Name your shop, put its sign where you stand", icon="textures/ui/store_home_icon",
+            form.add_button(ui.button("Shop name and sign", "Name your shop, sign where you stand", "§6"), icon="textures/ui/store_home_icon",
                             on_click=lambda p: self.shop_sign_form(p, pid))
         pp = getattr(self.plugin, "plotplus", None)
         if pp is not None:
-            form.add_button("§lUpgrade plot§r\n§8Make it wider, longer or taller", icon="textures/ui/up_arrow", on_click=lambda p: pp.upgrade_menu(p, pid))
-            form.add_button("§lSell or rent§r\n§8List it in the Marketplace", icon="textures/ui/MCoin", on_click=lambda p: pp.listing_menu(p, pid))
-        form.add_button("§c§lUnclaim plot§r\n§8Deletes everything and frees the plot", icon="textures/ui/trash",
+            form.add_button(ui.button("Upgrade plot", "Make it wider, longer or taller"), icon="textures/ui/up_arrow", on_click=lambda p: pp.upgrade_menu(p, pid))
+            form.add_button(ui.button("Sell or rent", "List it in the Marketplace"), icon="textures/ui/MCoin", on_click=lambda p: pp.listing_menu(p, pid))
+        form.add_button(ui.button("Unclaim plot", "Deletes everything and frees it", "§c"), icon="textures/ui/trash",
                         on_click=lambda p: self.confirm_unclaim(p, pid))
+        ui.close(form)
         player.send_form(form)
 
     def _owns(self, player, pid):
@@ -907,12 +928,13 @@ class Plots:
     def members_menu(self, player, pid):
         plot = self.plots[pid]
         members = plot.get("members") or {}
-        form = ActionForm(title="Members", content="§lBuilders§r can build, break and open chests.\n"
-                          "§lVisitors§r can use doors, buttons and chests.\nTap a member to change or remove them.")
-        form.add_button("§2§lAdd a player", icon="textures/ui/color_plus", on_click=lambda p: self.add_member_form(p, pid))
+        form = ActionForm(title=ui.title("Members", "build"),
+                          content=ui.page([ui.intro("Tap a member to change or remove them."),
+                                           "§fBuilders§7 can build, break and open chests.\n§fVisitors§7 can use doors, buttons and chests."]))
+        form.add_button(ui.button("Add a player", "Builder or Visitor", "§2"), icon="textures/ui/color_plus", on_click=lambda p: self.add_member_form(p, pid))
         for key, m in sorted(members.items()):
-            form.add_button(f"{m['name']}\n§8{m['role'].title()}", on_click=lambda p, key=key: self.member_form(p, pid, key))
-        form.add_button("§l< Back", on_click=lambda p: self.manage(p, pid))
+            form.add_button(ui.button(m['name'], m['role'].title()), on_click=lambda p, key=key: self.member_form(p, pid, key))
+        ui.back(form, lambda p: self.manage(p, pid))
         player.send_form(form)
 
     def add_member_form(self, player, pid):
@@ -942,7 +964,7 @@ class Plots:
     def member_form(self, player, pid, key):
         plot = self.plots[pid]
         m = plot["members"][key]
-        form = ActionForm(title=m["name"], content=f"{m['name']} is a {m['role'].title()}.")
+        form = ActionForm(title=ui.title(m["name"], "build"), content=ui.intro(f"{m['name']} is a {m['role'].title()} on this plot."))
         other = "visitor" if m["role"] == "builder" else "builder"
 
         def set_role(p):
@@ -959,18 +981,18 @@ class Plots:
             self.save(pid)
             p.send_message(f"§7Removed {m['name']}.")
             self.members_menu(p, pid)
-        form.add_button(f"Make {other.title()}", on_click=set_role)
-        form.add_button("§cRemove from plot", on_click=remove)
-        form.add_button("§l< Back", on_click=lambda p: self.members_menu(p, pid))
+        form.add_button(ui.button(f"Make {other.title()}", "Change what they can do"), on_click=set_role)
+        form.add_button(ui.button("Remove from plot", "They lose access", "§c"), icon="textures/ui/trash", on_click=remove)
+        ui.back(form, lambda p: self.members_menu(p, pid))
         player.send_form(form)
 
     def confirm_unclaim(self, player, pid):
         plot = self.plots[pid]
-        form = ActionForm(title=f"Unclaim {self.label(plot)}?",
-                          content="§c§lEverything in this plot will be deleted§r§c and it goes back to how it was.§r\n"
-                                  "This can't be undone. Take your items out first!")
-        form.add_button("§c§lYes, unclaim and delete everything", on_click=lambda p: self.unclaim(p, pid))
-        form.add_button("No, keep my plot", on_click=lambda p: self.manage(p, pid))
+        form = ActionForm(title=ui.title(f"Unclaim {self.label(plot)}?", "play"),
+                          content=ui.page([ui.intro("§cEverything in this plot will be deleted§7 and it goes back to how it was."),
+                                           "§7This can't be undone. Take your items out first!"]))
+        form.add_button(ui.button("Yes, unclaim it", "Deletes everything inside", "§c"), icon="textures/ui/trash", on_click=lambda p: self.unclaim(p, pid))
+        form.add_button(ui.button("No, keep my plot", "Go back"), icon=ui.BACK_ICON, on_click=lambda p: self.manage(p, pid))
         player.send_form(form)
 
     def unclaim(self, player, pid, by_admin=False, keep=False):

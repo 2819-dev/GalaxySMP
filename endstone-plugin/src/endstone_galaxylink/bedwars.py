@@ -21,7 +21,7 @@ import time
 
 from endstone.form import ActionForm, ModalForm, TextInput
 
-from endstone_galaxylink import money
+from endstone_galaxylink import money, ui
 from endstone_galaxylink.announcements import show_title
 
 TEAMS = [  # key, name, colour code, block colour, leather colour
@@ -59,6 +59,8 @@ UPGRADES = {
     "trap": ("It's a Trap!", "The next enemy who comes near your bed is blinded and slowed, and your team is warned. Up to 3 traps.", [1, 1, 1]),
 }
 TRAP_RANGE = 7
+CLEAR_PER_CALL = 400    # blocks put back to air per call when a game ends (the rest follow on the next ticks)
+PILE_CAP = {"iron": 160, "gold": 40, "diamond": 24, "emerald": 24}   # items a generator leaves lying around before it waits for a pick-up
 RESPAWN_SECONDS = 5
 ALLOWED_COMMANDS = {"leave", "bedwars", "bw", "report", "dm", "r", "tell", "msg", "w", "guide", "me"}
 DEFAULT_CFG = {"lobby": None, "bounds": None, "teams": {}, "diamond": [], "emerald": [],
@@ -366,27 +368,30 @@ class Bedwars:
         g = self.game
         status = ("§aA game is running" + (f" ({mmss(now() - g['started'])})" if g else "")) if g else (
             f"§e{len(self.queue)} waiting" + (f", starting in {int(self.countdown_at - now())}s" if self.countdown_at else ""))
-        form = ActionForm(title="§l§cBedwars", content=f"Protect your bed and destroy everyone else's. Last team standing wins.\n\n{status}")
+        form = ActionForm(title=ui.title("Bedwars", "play"), content=ui.page([
+            ui.intro("Protect your bed and destroy everyone else's. Last team standing wins."), status]))
         if not self.ready():
             form.content += "\n\n§7Bedwars isn't set up yet."
         elif uid in self.queue or uid in self.players:
-            form.add_button("§c§lLeave Bedwars§r\n§8Get your own items back", icon="textures/ui/cancel", on_click=self.confirm_leave)
+            form.add_button(ui.button("Leave Bedwars", "Get your own items back", "§c"), icon="textures/ui/cancel", on_click=self.confirm_leave)
         else:
-            form.add_button("§a§lPlay Bedwars§r\n§8Your items are kept safe until you leave", icon="textures/ui/sword", on_click=self.join)
+            form.add_button(ui.button("Play Bedwars", "Your items are kept safe until you leave", "§a"), icon="textures/ui/sword", on_click=self.join)
         if self.ready() and uid not in self.players:
             party = self.party_of(uid)
             inv = self.invites.get(uid)
-            label = f"§lParty§r\n§8{len(party)} in your party" if party else ("§lParty§r\n§aYou have an invite!" if inv else "§lParty§r\n§8Play on the same team as friends")
+            label = ui.button("Party", f"{len(party)} in your party") if party else (
+                f"§lParty§r\n§aYou have an invite!" if inv else ui.button("Party", "Play on the same team as friends"))
             form.add_button(label, icon="textures/ui/FriendsIcon", on_click=self.party_menu)
             if not self.game:
                 mode = MODES[self.current_mode()]
-                form.add_button(f"§lVote for a mode§r\n§8Next game: {mode}", icon="textures/ui/icon_recipe_item", on_click=self.mode_menu)
-            form.add_button("§lMap voting§r\n§8Coming soon", icon="textures/ui/world_glyph_color", on_click=lambda p: p.send_message("§7Map voting is coming soon, once there's more than one Bedwars map."))
+                form.add_button(ui.button("Vote for a mode", f"Next game: {mode}"), icon="textures/ui/icon_recipe_item", on_click=self.mode_menu)
+            form.add_button(ui.button("Map voting", "Coming soon"), icon="textures/ui/world_glyph_color", on_click=lambda p: p.send_message("§7Map voting is coming soon, once there's more than one Bedwars map."))
         if self.game and uid in self.players and not self.players[uid].get("alive"):
-            form.add_button("§lWatch a player§r\n§8Teleport to someone still playing", icon="textures/ui/camera-yo", on_click=self.spectate_menu)
-        form.add_button("§lHow to play§r", icon="textures/ui/how_to_play_button_default", on_click=self.how_to)
+            form.add_button(ui.button("Watch a player", "Teleport to someone still playing"), icon="textures/ui/camera-yo", on_click=self.spectate_menu)
+        form.add_button(ui.button("How to play"), icon="textures/ui/how_to_play_button_default", on_click=self.how_to)
         if player.is_op:
-            form.add_button("§6§lArena setup§r\n§8Admins", icon="textures/ui/hammer_l", on_click=self.setup_menu)
+            form.add_button(ui.button("Arena setup", "Admins", "§6"), icon="textures/ui/hammer_l", on_click=self.setup_menu)
+        ui.close(form)
         player.send_form(form)
 
     # ---------- parties (always put on the same team) ----------
@@ -608,6 +613,10 @@ class Bedwars:
 
     def on_quit(self, player):
         uid = str(player.unique_id)
+        # per-player bookkeeping must not grow forever
+        self.warned.pop(uid, None)
+        self.mode_votes.pop(uid, None)
+        self.invites.pop(uid, None)
         if uid in self.queue:
             self.queue.remove(uid)
             self.hud_drop(uid)
@@ -1050,10 +1059,25 @@ class Bedwars:
                     return key
         return None
 
-    def remove_bed(self, key):
-        for b in self.cfg["teams"].get(key, {}).get("bed") or []:
+    def remove_bed(self, key, tries=0):
+        """Takes a team's bed away. Only touches loaded chunks (a block in an unloaded chunk can crash the server);
+        if the island isn't loaded yet it tries again every second for up to 20 seconds while the game runs."""
+        from endstone_galaxylink.safety import loaded_chunks
+        blocks = self.cfg["teams"].get(key, {}).get("bed") or []
+        if not blocks:
+            return
+        try:
+            dim = self.dim()
+            have = loaded_chunks(dim, max_age=0)
+        except Exception:
+            return
+        if any((int(b[0]) >> 4, int(b[2]) >> 4) not in have for b in blocks):
+            if tries < 20 and self.game and not self.game.get("ending"):
+                self.plugin.server.scheduler.run_task(self.plugin, lambda: self.remove_bed(key, tries + 1), delay=20)
+            return
+        for b in blocks:
             try:
-                self.dim().get_block_at(b[0], b[1], b[2]).set_type("minecraft:air", False)
+                dim.get_block_at(b[0], b[1], b[2]).set_type("minecraft:air", False)
             except Exception:
                 pass
 
@@ -1142,7 +1166,8 @@ class Bedwars:
     def break_bed(self, key, breaker):
         g = self.game
         g["teams"][key]["bed"] = False
-        self.remove_bed(key)
+        # not inside the block-break event itself: the block is changed a tick later
+        self.plugin.server.scheduler.run_task(self.plugin, lambda: self.remove_bed(key), delay=1)
         st = self.players[str(breaker.unique_id)]
         st["beds"] += 1
         color, name = TEAM[key][2], TEAM[key][1]
@@ -1165,6 +1190,7 @@ class Bedwars:
         """Removes blocks players placed. Only in loaded chunks (touching an unloaded one can crash the server);
         the rest are kept in the list and removed later, once they're loaded."""
         from endstone_galaxylink.safety import loaded_chunks
+        self.more_placed = False
         rows = self.db.execute("SELECT x, y, z FROM bw_placed").fetchall()
         if not rows:
             return
@@ -1174,6 +1200,9 @@ class Bedwars:
         for x, y, z in rows:
             if (int(x) >> 4, int(z) >> 4) not in have:
                 continue
+            if len(done) >= CLEAR_PER_CALL:   # a big game can leave thousands of blocks: never all in one tick
+                self.more_placed = True       # the lobby tick comes back for the rest
+                break
             try:
                 dim.get_block_at(x, y, z).set_type("minecraft:air", False)
             except Exception:
@@ -1223,7 +1252,7 @@ class Bedwars:
         st = self.players.get(uid)
         if st is None:
             return False
-        if not self.game or not st.get("alive") or st.get("respawn_at"):
+        if not self.game or not st.get("alive") or st.get("respawn_at") or st.get("dying"):
             event.is_cancelled = True
             return True
         attacker = None
@@ -1251,8 +1280,20 @@ class Bedwars:
         if dmg >= victim.health:
             event.is_cancelled = True
             killer = auid if ast else (st["last_hit"][0] if st.get("last_hit") and now() - st["last_hit"][1] < 10 else None)
-            self.died(victim, killer, "void" if "void" in kind else "killed")
+            # Not inside the damage event: changing the game mode, inventory and position of the player being hit
+            # (and giving the killer items) is done a tick later, with a fresh player object.
+            st["dying"] = True
+            how = "void" if "void" in kind else "killed"
+            self.plugin.server.scheduler.run_task(self.plugin, lambda: self._die_later(uid, killer, how), delay=1)
         return True
+
+    def _die_later(self, uid, killer_uid, how):
+        st = self.players.get(uid)
+        if st is not None:
+            st.pop("dying", None)
+        p = self.online(uid)
+        if p is not None and self.game:
+            self.died(p, killer_uid, how)
 
     def died(self, player, killer_uid, how):
         from endstone import GameMode
@@ -1406,8 +1447,11 @@ class Bedwars:
         for uid in list(self.players):
             p = self.online(uid)
             if p is not None:
-                self.restore_player(p)
-                p.send_message("§aThanks for playing Bedwars! Your items are back.")
+                try:   # one failing player must not leave the others stuck in the game
+                    self.restore_player(p)
+                    p.send_message("§aThanks for playing Bedwars! Your items are back.")
+                except Exception as e:
+                    self.plugin.logger.warning(f"Bedwars: couldn't restore {uid}: {e}")
         self.players = {}
         self.game = None
         self.remove_shops()
@@ -1431,8 +1475,8 @@ class Bedwars:
                 self.game_tick(t)
             else:
                 self.lobby_tick(t)
-                if self._tick % 20 == 0:   # finish a map reset that had to wait for chunks to load
-                    if getattr(self, "beds_pending", False):
+                if self._tick % 20 == 0 or getattr(self, "more_placed", False):   # finish a map reset (waiting for chunks, or sliced over ticks)
+                    if self._tick % 20 == 0 and getattr(self, "beds_pending", False):
                         self.restore_beds()
                     self.clear_placed()
             if self._tick % 2 == 0:
@@ -1483,25 +1527,45 @@ class Bedwars:
             return
         dim = self.dim()
         from endstone.inventory import ItemStack
-        # generators
+        from endstone_galaxylink.safety import loaded_chunks
+        have = loaded_chunks(dim)       # dropping an item into an unloaded chunk can crash the server: skip those
+        piles = g.setdefault("piles", {})   # items each generator has dropped since someone last stood next to it
+
+        def drop(pile_key, kind, pos):
+            if (int(pos[0]) >> 4, int(pos[2]) >> 4) not in have:
+                return
+            if piles.get(pile_key, 0) >= PILE_CAP[kind]:
+                return   # nobody collects here: stop adding to the pile instead of filling the world with items
+            piles[pile_key] = piles.get(pile_key, 0) + 1
+            try:
+                dim.drop_item(self.loc(pos, 0.5), ItemStack(CURRENCY[kind], 1))
+            except Exception:
+                pass
+        if g.get("piles_check", 0) <= t:   # every 2 seconds: a player next to a generator empties its pile
+            g["piles_check"] = t + 2
+            near = []
+            for uid, st in self.players.items():
+                p = self.online(uid) if st.get("alive") else None
+                if p is not None:
+                    l = p.location
+                    near.append((l.x, l.y, l.z))
+            gens = [(f"{kind}:{key}", self.cfg["teams"][key]["gen"]) for key in g["teams"] for kind in ("iron", "gold")]
+            gens += [(f"{kind}@{i}", pos) for kind in ("diamond", "emerald") for i, pos in enumerate(self.cfg.get(kind) or [])]
+            for pk, pos in gens:
+                if piles.get(pk) and any(abs(x - pos[0] - 0.5) < 4 and abs(y - pos[1]) < 4 and abs(z - pos[2] - 0.5) < 4 for x, y, z in near):
+                    piles[pk] = 0
         for key in g["teams"]:
             gen = self.cfg["teams"][key]["gen"]
             for kind, every in (("iron", IRON_EVERY), ("gold", GOLD_EVERY)):
                 k = f"{kind}:{key}"
                 if t >= g["next"][k]:
                     g["next"][k] = t + every
-                    try:
-                        dim.drop_item(self.loc(gen, 0.5), ItemStack(CURRENCY[kind], 1))
-                    except Exception:
-                        pass
+                    drop(k, kind, gen)
         for kind, table in (("diamond", DIAMOND_EVERY), ("emerald", EMERALD_EVERY)):
             if t >= g["next"][kind]:
                 g["next"][kind] = t + table[g["tiers"][kind]]
-                for pos in self.cfg.get(kind) or []:
-                    try:
-                        dim.drop_item(self.loc(pos, 0.5), ItemStack(CURRENCY[kind], 1))
-                    except Exception:
-                        pass
+                for i, pos in enumerate(self.cfg.get(kind) or []):
+                    drop(f"{kind}@{i}", kind, pos)
         # timeline
         elapsed = t - g["started"]
         for at, kind, tier, label in TIMELINE:

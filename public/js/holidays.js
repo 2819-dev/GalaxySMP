@@ -100,57 +100,66 @@ let uid = 0;  // every copy gets its own gradient ids, so a hidden copy never bl
 export function emblemSvg(id, night) { const n = ++uid; return (ART[id]?.(night) || "").replace(/hg-(gold|flame)/g, `hg-$1-${n}`); }
 
 let done = false;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
 export function decorate() {
   if (done) return;
   const t = todaysHoliday();
   if (!t) return;
   done = true;
   const hol = HOLIDAYS[t.id];
-  const label = t.id === "chanukah" ? `${hol.greet}: night ${t.night}` : hol.greet;
+  const chanukah = t.id === "chanukah";
+  const label = chanukah ? `${hol.greet}: night ${t.night}` : hol.greet;
   document.documentElement.dataset.holiday = t.id;
+  // a round gold medallion next to the logo on every page (with the night number on Chanukah)
   for (const brand of document.querySelectorAll(".site-header .brand, .drawer .brand, .site-drawer .brand")) {
     if (brand.querySelector(".holiday-emblem")) continue;
-    const e = document.createElement("span");
-    e.className = "holiday-emblem";
+    const e = el("span", "holiday-emblem");
     e.title = label;
     e.innerHTML = emblemSvg(t.id, t.night);
+    if (chanukah) e.append(el("i", "he-night", String(t.night)));
     brand.append(e);
   }
-  // the greeting on the home page
-  const hero = document.querySelector(".hero-wordmark");
+  // the festive band at the top of the home page
+  const hero = document.querySelector(".hero-stage, .hero-wordmark");
   let dismissed = false;
   try { dismissed = localStorage.getItem("gx_holiday_hide") === `${t.id}-${new Date().getFullYear()}`; } catch { /* ignore */ }
-  if (!hero || dismissed || document.querySelector(".holiday-greeting")) return;
-  const card = document.createElement("div");
-  card.className = "holiday-greeting";
-  card.setAttribute("role", "note");
-  const art = document.createElement("span");
-  art.className = "hg-art";
+  if (!hero || dismissed || document.querySelector(".holiday-band")) return;
+  const band = el("aside", "holiday-band");
+  band.dataset.holiday = t.id;
+  band.setAttribute("role", "note");
+  band.setAttribute("aria-label", label);
+  const inner = el("div", "hb-inner");
+  const art = el("span", "hb-art");
   art.innerHTML = emblemSvg(t.id, t.night);
-  const words = document.createElement("div");
-  words.className = "hg-words";
-  const top = document.createElement("div");
-  top.className = "hg-top";
-  const b = document.createElement("b");
-  b.textContent = hol.greet;
-  const he = document.createElement("span");
-  he.className = "hg-he";
+  for (let i = 0; i < 5; i++) art.append(el("i", "hb-spark"));
+  const words = el("div", "hb-words");
+  const top = el("div", "hb-top");
+  const he = el("span", "hb-he", hol.he);
   he.lang = "he";
   he.dir = "rtl";
-  he.textContent = hol.he;
-  top.append(b, he);
-  const p = document.createElement("p");
-  p.textContent = typeof hol.text === "function" ? hol.text(t.night) : hol.text;
-  words.append(top, p);
-  const x = document.createElement("button");
+  top.append(el("b", "", hol.greet), he);
+  words.append(top, el("p", "", typeof hol.text === "function" ? hol.text(t.night) : hol.text));
+  const side = el("div", "hb-side");
+  if (chanukah) {
+    const dots = el("span", "hb-dots");
+    dots.setAttribute("role", "img");
+    dots.setAttribute("aria-label", `Night ${t.night} of 8`);
+    for (let i = 0; i < 8; i++) dots.append(el("i", i < t.night ? "on" : ""));
+    side.append(dots, el("span", "hb-night", `Night ${t.night} of 8`));
+  } else {
+    side.append(el("span", "hb-chip", hol.name));
+  }
+  const x = el("button", "hb-close");
   x.type = "button";
-  x.className = "hg-close";
   x.setAttribute("aria-label", "Hide greeting");
   x.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
   x.addEventListener("click", () => {
-    card.remove();
+    band.classList.add("leaving");
+    setTimeout(() => band.remove(), 220);
     try { localStorage.setItem("gx_holiday_hide", `${t.id}-${new Date().getFullYear()}`); } catch { /* ignore */ }
   });
-  card.append(art, words, x);
-  hero.after(card);
+  inner.append(art, words, side, x);
+  band.append(inner);
+  hero.before(band);
 }

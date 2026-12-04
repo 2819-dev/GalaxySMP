@@ -21,6 +21,8 @@ import random
 import time
 
 from endstone.form import ActionForm
+
+from endstone_galaxylink import ui
 from endstone_galaxylink.announcements import show_title
 
 try:
@@ -452,24 +454,29 @@ class Progress:
         for d in range(1, 8):
             amount = self.daily_text(player, d)
             if d < day or (d == day and not can):
-                lines.append(f"§a✔ Day {d}: {amount}")
+                lines.append(ui.check(True, f"Day {d}  §a{amount}"))
             elif d == day:
-                lines.append(f"§e➜ Day {d}: {amount}  §l(today)")
+                lines.append(f"§e[>] §f§lDay {d}  §r§e{amount}  §l(today)")
             else:
-                lines.append(f"§7   Day {d}: {amount}")
+                lines.append(ui.check(False, f"Day {d}  {amount}"))
         now = datetime.datetime.now(TZ)
         midnight = datetime.datetime.combine(now.date() + datetime.timedelta(days=1), datetime.time(), tzinfo=TZ)
         left = int((midnight - now).total_seconds())
         fz = self.stats(player).get("freezes", 0)
-        info = (f"Streak: §l{streak} day{'s' if streak != 1 else ''}§r · Streak Freezes: §b{fz}§r\n"
-                "§7A freeze saves your streak by itself if you miss a day. You earn one every 7 days (more in the Store).§r"
-                f"\n\n" + "\n".join(lines) + f"\n\n§7Next reward in {left // 3600}h {left % 3600 // 60}m.")
-        form = ActionForm(title="§l§6Daily Reward", content=info)
+        done = day if not can else day - 1
+        info = ui.page([
+            ui.intro("Log in every day for a bigger reward. A Streak Freeze keeps your streak alive if you miss a day."),
+            f"{ui.kv('Streak', f'{streak} day' + ('s' if streak != 1 else ''), 14)}\n{ui.kv('Streak Freezes', f'§b{fz}', 14)}\n"
+            f"§7You earn a free one every 7 days. More are in the Store.",
+            ui.section("This week") + "\n" + ui.meter(min(7, done), 7, 14) + "\n\n" + "\n".join(lines),
+            f"§7Next reward in §f{ui.countdown(left)}§7.",
+        ])
+        form = ActionForm(title=ui.title("Daily Reward", "progress"), content=info)
         if can:
-            form.add_button(f"§a§lClaim Day {day}§r\n§8{self.daily_text(player, day)}", icon="textures/ui/gift_square",
+            form.add_button(ui.button(f"Claim Day {day}", self.daily_text(player, day), "§a"), icon="textures/ui/gift_square",
                             on_click=lambda p: (self.claim_daily(p), None)[1])
-        form.add_button("§lQuests", icon="textures/ui/book_edit_default", on_click=self.quests_menu)
-        form.add_button("Close")
+        form.add_button(ui.button("Daily quests", "3 small goals, new every day"), icon="textures/ui/book_edit_default", on_click=self.quests_menu)
+        ui.close(form)
         player.send_form(form)
 
     # ---------- quests ----------
@@ -515,22 +522,33 @@ class Progress:
                 self.check_achievements(player)
 
     def quests_menu(self, player):
-        lines = []
-        for q, tier in zip(self.quests_for(player), ("easy", "medium", "hard")):
+        blocks = []
+        quests = self.quests_for(player)
+        for q, tier in zip(quests, ("easy", "medium", "hard")):
             if q["id"] not in QUEST_BY_ID:
                 continue
             _, (qid, label, kind, test, goal) = QUEST_BY_ID[q["id"]]
             color = {"easy": "§a", "medium": "§e", "hard": "§c"}[tier]
             n = int(q["n"])
-            prog = "§a§lDONE" if q["done"] else f"{bar(n, goal)} §f{n:,}/{goal:,}"
-            lines.append(f"{color}§l{tier.upper()}§r  {label}\n   {prog}  §7reward {dollars(QUEST_REWARD[tier])}")
+            if q["done"]:
+                blocks.append(f"{color}§l{tier.upper()}§r  §8{label}\n   §a§lDONE§r §7(+{dollars(QUEST_REWARD[tier])})")
+            else:
+                blocks.append(f"{color}§l{tier.upper()}§r  §f{label}\n   {ui.meter(n, goal, 10, color)}  §7+{dollars(QUEST_REWARD[tier])}")
+        finished = sum(1 for q in quests if q.get("done"))
         now = datetime.datetime.now(TZ)
         midnight = datetime.datetime.combine(now.date() + datetime.timedelta(days=1), datetime.time(), tzinfo=TZ)
         left = int((midnight - now).total_seconds())
-        form = ActionForm(title="§l§bDaily Quests", content="\n\n".join(lines) + f"\n\n§7New quests in {left // 3600}h {left % 3600 // 60}m.")
-        form.add_button("§lDaily reward", icon="textures/ui/gift_square", on_click=self.daily_menu)
-        form.add_button("§lAchievements", icon="textures/ui/achievements", on_click=self.achievements_menu)
-        form.add_button("Close")
+        bonus = "§6All done! You earned today's bonus key." if finished == len(quests) and quests else "§7Finish all three for a free Common crate key."
+        content = ui.page([
+            ui.intro(f"Three goals a day. {finished}/{len(quests)} done."),
+            "\n\n".join(blocks),
+            bonus,
+            f"§7New quests in §f{ui.countdown(left)}§7.",
+        ])
+        form = ActionForm(title=ui.title("Daily Quests", "progress"), content=content)
+        form.add_button(ui.button("Daily reward", "Your streak and today's gift"), icon="textures/ui/gift_square", on_click=self.daily_menu)
+        form.add_button(ui.button("Achievements", "Long-term goals"), icon="textures/ui/achievements", on_click=self.achievements_menu)
+        ui.close(form)
         player.send_form(form)
 
     # ---------- achievements ----------
@@ -572,13 +590,21 @@ class Progress:
     def achievements_menu(self, player):
         s = self.stats(player)
         got = s["achievements"]
-        lines = []
+        todo, have = [], []
         for aid, name, desc, emoji, cents, test in ACHIEVEMENTS:
-            mark = "§a✔" if aid in got else "§8✖"
-            lines.append(f"{mark} §{'f' if aid in got else '7'}§l{name}§r§7: {desc}{f' ({dollars(achievement_cents(cents))})' if cents else ''}")
-        form = ActionForm(title="§l§dAchievements", content=f"{len(got)}/{len(ACHIEVEMENTS)} unlocked. Your achievements show on your galaxymc.us profile.\n\n" + "\n".join(lines))
-        form.add_button("§lMy stats", icon="textures/ui/icon_book_writable", on_click=lambda p: self.stats_menu(p, p))
-        form.add_button("Close")
+            reward = f" §a{dollars(achievement_cents(cents))}" if cents else ""
+            if aid in got:
+                have.append(ui.check(True, name))
+            else:
+                todo.append(f"{ui.check(False, '§l' + name)}\n      §8{desc}{reward}")
+        parts = [ui.intro("They also show on your galaxymc.us profile."), f"{ui.meter(len(got), len(ACHIEVEMENTS), 14, '§d')}  §7unlocked"]
+        if todo:
+            parts.append(ui.section("Still to earn") + "\n" + "\n".join(todo))
+        if have:
+            parts.append(ui.section("Unlocked") + "\n" + "\n".join(have))
+        form = ActionForm(title=ui.title("Achievements", "progress"), content=ui.page(parts))
+        form.add_button(ui.button("My stats", "Playtime, blocks, streaks"), icon="textures/ui/icon_book_writable", on_click=lambda p: self.stats_menu(p, p))
+        ui.close(form)
         player.send_form(form)
 
     # ---------- /stats ----------
@@ -586,14 +612,21 @@ class Progress:
         s = self.stats(target)
         h = s["playtime"] // 3600
         m = s["playtime"] % 3600 // 60
-        text = (f"§lPlaytime:§r {h}h {m}m\n§lMoney:§r {dollars(self.eco.get(target.xuid))}\n§lBlocks mined:§r {s['mined']:,}\n"
-                f"§lBlocks placed:§r {s['placed']:,}\n§lMobs defeated:§r {s['kills']:,}\n§lDeaths:§r {s['deaths']:,}\n"
-                f"§lQuests completed:§r {s['quests']:,}\n§lDaily streak:§r {s['streak']} (best {s['best_streak']})\n"
-                f"§lAchievements:§r {len(s['achievements'])}/{len(ACHIEVEMENTS)}\n"
-                f"§lCrate keys:§r {', '.join(f'{n} {KEY_NAMES[k]}' for k, n in s['crate_keys'].items() if n) or 'none'}\n\n"
-                f"§7Full profile: galaxymc.us/player/{target.name.replace(' ', '%20')}")
-        form = ActionForm(title=f"§l{target.name}", content=text)
-        form.add_button("Close")
+        keys = ", ".join(f"{n} {KEY_NAMES[k]}" for k, n in s["crate_keys"].items() if n) or "none"
+        content = ui.page([
+            ui.intro(f"{len(s['achievements'])}/{len(ACHIEVEMENTS)} achievements unlocked", divider=False),
+            ui.section("Overview") + "\n" + "\n".join([
+                ui.kv("Playtime", f"{h}h {m}m", 16), ui.kv("Money", dollars(self.eco.get(target.xuid)), 16),
+                ui.kv("Daily streak", f"{s['streak']} (best {s['best_streak']})", 16), ui.kv("Quests done", f"{s['quests']:,}", 16)]),
+            ui.section("Building") + "\n" + "\n".join([
+                ui.kv("Blocks mined", f"{s['mined']:,}", 16), ui.kv("Blocks placed", f"{s['placed']:,}", 16)]),
+            ui.section("Fighting") + "\n" + "\n".join([
+                ui.kv("Mobs defeated", f"{s['kills']:,}", 16), ui.kv("Deaths", f"{s['deaths']:,}", 16)]),
+            ui.section("Crate keys") + "\n§f" + keys,
+            f"§7Full profile: §bgalaxymc.us/player/{target.name.replace(' ', '%20')}",
+        ])
+        form = ActionForm(title=ui.title(target.name, "progress"), content=content)
+        ui.close(form)
         viewer.send_form(form)
 
     def stats_command(self, sender, args):

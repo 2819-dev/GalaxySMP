@@ -15,8 +15,10 @@ Get there: the "The Sift" card on the Main Menu, a Sift portal (Portal Axe), or 
 
 import math
 import random
+import shutil
 import time
 from collections import deque
+from pathlib import Path
 
 CX, CZ = 50000, 50000   # middle of the Sift
 BASE = 68               # ground height
@@ -30,6 +32,7 @@ PER_TICK = 50           # at most this many commands per tick while building...
 BUDGET = 0.005          # ...and at most 5 ms of each tick (a tick is 50 ms), so the server stays smooth
 BUSY_MSPT = 30          # if the server is already slow (ms per tick), wait instead of building
 MEM_PAUSE = 0.55        # pause building while the server uses more than this share of its memory limit
+DISK_MIN_FREE_MB = 1024  # pause building when the disk has less free than this (a full disk corrupts the world and stops the server)
 TILE_REST = 300         # ticks to rest between pieces (15 seconds), so new land can settle and memory drop
 QUIET = 1               # it finishes by itself only while at most this many players are on...
 QUIET_MSPT = 20         # ...the server is running smoothly (ms per tick)...
@@ -285,6 +288,7 @@ def land_tiles():
 
 BUILT, PIECES = f"sift_v{VERSION}_built", f"sift_v{VERSION}_tiles"   # saved progress (a new version builds again)
 AUTO, MID, STOPS = "sift_auto", "sift_piece_now", "sift_stops"      # builds by itself? / the piece being built / stops mid-piece
+AREA_NOW = "sift_area_now"   # name of the ticking area the builder has made right now (so a stop can never leave it behind)
 FOG = "galaxysmp:sift"
 
 
@@ -302,6 +306,9 @@ class Sift:
         self.started = time.time()
         self.retry_at = 0        # after a piece wouldn't build: when to try again by itself
         self.booted = False
+        self.added = True        # did the last 'tickingarea add' work?
+        self.add_cmd = None
+        self.ok_until = 0.0      # the piece's chunks were seen loaded until this time (monotonic)
         from endstone_galaxylink.blubpile import BlubPiles
         self.piles = BlubPiles(plugin, self.cmd)   # now and then, resting wild Blubs pile up
 
@@ -324,6 +331,12 @@ class Sift:
         from running; staff can still /sift build."""
         self.booted = True
         eco = self.plugin.economy
+        left = eco.get_config(AREA_NOW)
+        if left:
+            # a stop (normal or not) mid-piece leaves that piece's ticking area in the world: it would load far-away land and hold
+            # one of the world's ~10 ticking-area slots on every start. Let it go.
+            self.cmd(f"tickingarea remove {left}")
+            eco.set_config(AREA_NOW, None)
         if not eco.get_config(MID):
             return
         stops = int(eco.get_config(STOPS) or 0) + 1
@@ -354,7 +367,7 @@ class Sift:
                 return
         except Exception:
             pass
-        if self.memory_high():
+        if self.memory_high() or self.disk_low():
             return
         self.start_build(None, auto=True)
 
@@ -381,6 +394,13 @@ class Sift:
             if sender is not None:
                 try:
                     sender.send_message("§eThe server is using a lot of memory right now. §7Try /sift build again later (when it's quieter).")
+                except Exception:
+                    pass
+            return None
+        if self.disk_low():
+            if sender is not None:
+                try:
+                    sender.send_message("§eThe server's disk is almost full. §7Free some space first, then try /sift build again.")
                 except Exception:
                     pass
             return None
@@ -414,6 +434,7 @@ class Sift:
         if not self.todo:
             self.tile, self.auto = None, False
             self.plugin.economy.set_config(MID, None)
+            self.plugin.economy.set_config(AREA_NOW, None)
             if getattr(self, "incomplete", False):
                 self.incomplete = False
                 self.retry_at = time.time() + 1800
@@ -433,7 +454,10 @@ class Sift:
         self.plugin.economy.set_config(MID, [tx, tz])   # cleared when the server shuts down normally
         self.queue = deque(tile_commands(tx, tz))
         self.area = f"{AREA}_{(tx + 128) // TILE}{(tz + 128) // TILE}"
-        self.cmd(f"tickingarea add {CX + tx} {BASE} {CZ + tz} {CX + tx + TILE - 1} {BASE} {CZ + tz + TILE - 1} {self.area} true")
+        self.plugin.economy.set_config(AREA_NOW, self.area)   # written BEFORE the area exists, so a stop can't leave it unnoticed
+        self.add_cmd = f"tickingarea add {CX + tx} {BASE} {CZ + tz} {CX + tx + TILE - 1} {BASE} {CZ + tz + TILE - 1} {self.area} true"
+        self.added = self.cmd(self.add_cmd) is not False
+        self.ok_until = 0.0
         self.wait = TILE_REST   # rest, then let the chunks load
 
     def build_tick(self):
@@ -443,12 +467,20 @@ class Sift:
         if self.wait > 0:
             self.wait -= 1
             return
-        if not self.loaded():
+        if self.ok_until < time.monotonic() and not self.loaded():
+            if not self.added and self.add_cmd:   # the area wasn't made (a removed name is free a moment later, or no free slot): ask again
+                self.added = self.cmd(self.add_cmd) is not False
             self.waited = getattr(self, "waited", 0) + 20
             if self.waited < 1800:   # up to 90 seconds for the land to load
                 self.wait = 20
                 return
+            # it never loaded: don't fire tens of thousands of commands at land that isn't there, try the piece again later
+            self.waited = 0
+            self.queue.clear()
+            self.piece_failed()
+            return
         self.waited = 0
+        self.ok_until = time.monotonic() + 1.0   # reading every loaded chunk costs a little: once a second is plenty
         try:
             if float(self.plugin.server.current_mspt) > BUSY_MSPT:
                 return   # the server is busy right now: build a little later
@@ -456,6 +488,9 @@ class Sift:
             pass
         if self.memory_high():
             self.wait = 200   # memory is high: wait 10 seconds and check again
+            return
+        if self.disk_low():
+            self.wait = 1200   # the disk is nearly full: new land would only make it worse. Wait a minute and look again
             return
         if self.auto and self.players() > QUIET:
             self.wait = 200   # building by itself: pause while more players are on
@@ -469,16 +504,7 @@ class Sift:
             return
         tx, tz = self.tile
         if not all(self.cmd(c) is not False for c in probes(tx, tz)):
-            # the area wasn't loaded: build this piece again (more patiently), up to 3 times
-            tries = self.tries.get(self.tile, 0) + 1
-            self.tries[self.tile] = tries
-            self.plugin.logger.warning(f"The Sift: piece {self.tile} didn't build, try {tries}")
-            if tries < 4:
-                self.todo.insert(0, self.tile)
-            else:
-                self.incomplete = True
-            self.next_tile()
-            self.wait = 200 * tries
+            self.piece_failed()   # the area wasn't loaded: build this piece again (more patiently), up to 3 times
             return
         tiles = [t for t in (self.plugin.economy.get_config(PIECES) or []) if tuple(t) != self.tile]
         tiles.append(list(self.tile))
@@ -487,6 +513,24 @@ class Sift:
         # leaves and plants cut by the build drop items: clear them, so they don't pile up as thousands of entities
         self.cmd(f"execute in overworld run kill @e[type=item,x={CX + tx},y={LOW - 10},z={CZ + tz},dx={TILE},dy={CLEAR_TO - LOW + 20},dz={TILE}]")
         self.next_tile()
+
+    def piece_failed(self):
+        tries = self.tries.get(self.tile, 0) + 1
+        self.tries[self.tile] = tries
+        self.plugin.logger.warning(f"The Sift: piece {self.tile} didn't build, try {tries}")
+        if tries < 4:
+            self.todo.insert(0, self.tile)
+        else:
+            self.incomplete = True
+        self.next_tile()
+        self.wait = 200 * tries
+
+    @staticmethod
+    def disk_low():
+        try:
+            return shutil.disk_usage(Path.cwd()).free < DISK_MIN_FREE_MB * 1048576
+        except Exception:
+            return False
 
     def memory_high(self):
         """True while the server uses more than MEM_PAUSE of its memory limit (or when we can't tell, False)."""
@@ -536,7 +580,10 @@ class Sift:
         """2 seconds after arriving (the area is loaded now): if the ground isn't there, the build didn't take.
         Send them back to spawn and build the Sift again."""
         try:
+            from endstone_galaxylink.safety import area_loaded
             top = column(0, 0)[0]
+            if not area_loaded(player.dimension, CX, CZ, CX, CZ, max_age=0):
+                return   # they're not there (or it isn't loaded): reading a block of an unloaded chunk can crash the server
             name = str(getattr(player.dimension.get_block_at(CX, top, CZ), "type", ""))
         except Exception:
             return
@@ -574,6 +621,8 @@ class Sift:
     def tick(self):
         """Every 5 seconds: wild mobs show up around players in the Sift, and fireflies at night.
         Until it's finished: carry on building it while the server is quiet."""
+        if not self.booted:
+            self.boot()
         if not self.built():
             self.auto_check()
             return
@@ -661,6 +710,7 @@ class Sift:
             self.cmd(f"tickingarea remove {getattr(self, 'area', AREA)}")
             self.tile, self.queue, self.todo, self.auto = None, deque(), [], False
             self.plugin.economy.set_config(MID, None)
+            self.plugin.economy.set_config(AREA_NOW, None)
             sender.send_message("§eStopped building the Sift. §7Finished pieces are kept. It won't build by itself until "
                                 "§e/sift build§7 or §e/sift auto on§7.")
             return True

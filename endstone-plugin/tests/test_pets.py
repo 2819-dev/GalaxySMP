@@ -15,6 +15,15 @@ def ok(c, label):
     fails += 0 if c else 1
     print(("PASS " if c else "FAIL ") + label)
 plain = lambda s: re.sub("§.", "", s or "")
+def tap(form, text):
+    """Presses the button of a form whose label has this text. Returns the label."""
+    for label, fn in form.buttons:
+        if text.lower() in plain(label).lower():
+            fn(p1_for_taps[0])
+            return label
+    raise AssertionError(f"no button {text!r} in {[plain(b[0]) for b in form.buttons]}")
+def has(form, text): return any(text.lower() in plain(b[0]).lower() for b in form.buttons)
+p1_for_taps = [None]
 
 # ---------- stand-ins for Endstone ----------
 class Loc:
@@ -80,6 +89,7 @@ def tame(pets, dim, kind, name, x, z, xuid="1", pid=None):
     a = Actor(kind, dim, x, 64.0, z, owner=xuid, pid=pid)
     dim.actors.append(a)
     pets.remember(a, xuid, P.OWNABLE[kind][0], name)
+    pets.plugin.server.run_tasks()      # a tick later the pet's id tag is written
     return a
 
 from endstone_galaxylink.penguins import PENGUIN, DUMPLING, BLUB
@@ -138,7 +148,8 @@ ok(p1.said("don't have a named pet"), "no pets: a friendly hint")
 bub = tame(pets, over, BLUB, "Bubbles", 600, 600)
 bao = tame(pets, over, DUMPLING, "Bao", 610, 600)
 pets.command(p1, [])
-ok(len(p1.forms) == 1 and p1.forms[0].title == "§lMy Pets" and len(p1.forms[0].buttons) == 3, "/pet opens a list with a Bring everyone button")
+p1_for_taps[0] = p1
+ok(len(p1.forms) == 1 and p1.forms[0].title == "§l§bMy Pets" and len(p1.forms[0].buttons) == 4 and has(p1.forms[0], "Bring everyone") and has(p1.forms[0], "Habitat guide"), "/pet opens a list with a Bring everyone button and the habitat guide")
 p1.sent.clear()
 pets.command(p1, ["list"])
 ok(p1.said("Bubbles") and p1.said("Bao"), "/pet list names them")
@@ -146,7 +157,7 @@ pets.command(p1, ["nobody"])
 ok(p1.said("don't have a pet called nobody"), "an unknown name says so")
 p1.forms[0].buttons[1][1](p1)       # the Bubbles button opens its page
 page = p1.forms[-1]
-ok(page.title == "§lBubbles" and "Mood" in page.content and "Grows up normally" in page.content, "tapping a pet in the list opens its page")
+ok(page.title == "§lBubbles" and "Fun" in plain(page.content) and "Settled" in plain(page.content) and "Home" in plain(page.content) and "little forever" not in plain(page.content), "tapping a pet in the list opens its page")
 ok(bub.location.x == 600, "(it hasn't moved yet)")
 page.buttons[0][1](p1)              # Bring Bubbles to me
 ok(bub.location.x != 600 and abs(bub.location.x - 500) < 3 and abs(bub.location.z - 500) < 3, "the page's Bring button brings it")
@@ -165,12 +176,12 @@ ok("gsmp_young" in bub.tags and "gsmp_fx" not in bub.tags, "the pet is marked, a
 ok(pets.named("1")[0]["young"] is True and p1.said("will stay little forever"), "it is remembered, and the owner is told")
 ok(hearts == [bub], "with hearts")
 pets.command(p1, [])
-ok("little forever" in p1.forms[-1].buttons[1][0], "the list shows who stays little")
+p1_for_taps[0] = p1
 pets.page(p1, pets.named("1")[0]["id"])
 pg = p1.forms[-1]
-ok("Stays little forever" in pg.content and "grow up" in pg.buttons[1][0].lower(), "its page now offers to let it grow up")
+ok("stays little forever" in plain(pg.content) and has(pg, "grow up"), "its page now says it stays little, and offers to let it grow up")
 server.lines.clear(); p1.sent.clear()
-pg.buttons[1][1](p1)
+tap(pg, "grow up")
 ok(any("galaxysmp:grow_now" in l for l in server.lines) and "gsmp_young" not in bub.tags and pets.named("1")[0]["young"] is False, "tapping it lets the pet grow up again")
 ok(p1.said("is growing up"), "...and says so")
 p1.sent.clear(); server.lines.clear()
@@ -206,7 +217,7 @@ ok([p["young"] for p in pets.named("1") if p["name"] == "Bao"] == [False], "...a
 bub2 = Actor(BLUB, over, 700, 64, 700, owner="1")
 over.actors.append(bub2)
 pets.set_name(p1, bub2, "Blub", "Drip", baby=True)
-ok(p1.said("keep it little forever"), "naming a baby points to the little-forever button")
+ok(p1.said("keep it little forever") and p1.said("set its home"), "naming a baby points to the home and little-forever buttons")
 
 # ---------- bringing pets that are loaded ----------
 pets, plugin, over, nether, hearts = make()

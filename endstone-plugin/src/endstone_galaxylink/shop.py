@@ -10,7 +10,7 @@ from importlib import resources
 
 from endstone.form import ActionForm, ModalForm, TextInput
 
-from endstone_galaxylink import money
+from endstone_galaxylink import money, ui
 
 MAX_BUY = 36 * 64  # one full inventory
 
@@ -184,34 +184,35 @@ class Shop:
 
     # ---------- menus ----------
     def open(self, player):
-        form = ActionForm(title="§lShop", content=f"Balance: §e{self.eco.balance_text(player)}§r\nChoose a category.")
+        form = ActionForm(title=ui.title("Shop", "shop"), content=ui.page([
+            ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 8), ui.intro("Pick a category.", divider=False)]))
         for c in self.categories:
-            form.add_button(f"§l{c['name']}§r\n§8{len(c['items'])} items", icon=c["icon"] or None,
+            form.add_button(ui.button(c["name"], f"{len(c['items'])} items"), icon=c["icon"] or None,
                             on_click=lambda p, c=c: self.open_category(p, c))
-        form.add_button("§l§6Sell items§r\n§8Sell what you have", icon="textures/ui/MCoin", on_click=self.open_sell)
+        form.add_button(ui.button("Sell items", "Sell what you have", "§6"), icon="textures/ui/MCoin", on_click=self.open_sell)
         crates = getattr(self.plugin, "crates", None)
         if crates:
-            form.add_button(f"§l§dCrate Keys§r\n§8Common key {money.exact(crates.key_price)}", icon="textures/ui/gift_square",
+            form.add_button(ui.button("Crate Keys", f"Common key {money.exact(crates.key_price)}", "§d"), icon="textures/ui/gift_square",
                             on_click=lambda p: crates.crate_menu(p, "common"))
+        ui.close(form)
         player.send_form(form)
 
     def open_category(self, player, cat):
-        form = ActionForm(title=f"§l{cat['name']}", content=f"Balance: §e{self.eco.balance_text(player)}")
+        form = ActionForm(title=ui.title(cat["name"], "shop"), content=ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 8))
         for it in cat["items"]:
             buy = f"§2Buy {money.fmt(it['buy'])}" if it["buy"] else "§8Can't buy"
             sell = f"§6Sell {money.fmt(it['sell'])}" if it["sell"] else "§8Can't sell"
-            form.add_button(f"{it['name']}\n{buy} §8| {sell}", icon=it["icon"] or None,
+            form.add_button(f"§l{it['name']}§r\n{buy} §8| {sell}", icon=it["icon"] or None,
                             on_click=lambda p, it=it: self.open_item(p, it, cat))
-        form.add_button("§l< Back", on_click=self.open)
+        ui.back(form, self.open)
         player.send_form(form)
 
     def open_item(self, player, it, cat):
         have = self.count(player, it["id"])
-        lines = [f"§l{it['name']}§r", ""]
-        lines.append(f"Buy price: §a{money.exact(it['buy'])}§r each" if it["buy"] else "§7This item can't be bought.")
-        lines.append(f"Sell price: §6{money.exact(it['sell'])}§r each" if it["sell"] else "§7The shop doesn't buy this item.")
-        lines += ["", f"You have: §f{have}", f"Balance: §e{self.eco.balance_text(player)}"]
-        form = ActionForm(title=it["name"], content="\n".join(lines))
+        prices = [ui.kv("Buy price", f"§a{money.exact(it['buy'])}§7 each", 12) if it["buy"] else "§7This item can't be bought.",
+                  ui.kv("Sell price", f"§6{money.exact(it['sell'])}§7 each", 12) if it["sell"] else "§7The shop doesn't buy this item."]
+        mine = [ui.kv("You have", have, 12), ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 12)]
+        form = ActionForm(title=ui.title(it["name"], "shop"), content=ui.page(["\n".join(prices), "\n".join(mine)]))
         try:
             from endstone.inventory import ItemStack
             stack_size = ItemStack(it["id"], 1).max_stack_size
@@ -221,14 +222,14 @@ class Shop:
         if it["buy"]:
             amounts = [1] if stack_size == 1 else [1, 16, stack_size] if stack_size > 16 else [1, stack_size]
             for n in amounts:
-                form.add_button(f"§2Buy {n}§r\n§8{money.fmt(it['buy'] * n)}",
+                form.add_button(ui.button(f"Buy {n}", money.fmt(it["buy"] * n), "§2"),
                                 on_click=lambda p, n=n: (self.buy(p, it, n), again(p)))
-            form.add_button("§2Buy a custom amount", on_click=lambda p: self.custom(p, it, cat, "buy"))
+            form.add_button(ui.button("Buy a custom amount", "", "§2"), on_click=lambda p: self.custom(p, it, cat, "buy"))
         if it["sell"] and have:
-            form.add_button(f"§6Sell 1§r\n§8{money.fmt(it['sell'])}", on_click=lambda p: (self.sell(p, it["id"], 1), again(p)))
-            form.add_button(f"§6Sell all ({have})§r\n§8{money.fmt(it['sell'] * have)}",
+            form.add_button(ui.button("Sell 1", money.fmt(it["sell"]), "§6"), on_click=lambda p: (self.sell(p, it["id"], 1), again(p)))
+            form.add_button(ui.button(f"Sell all ({have})", money.fmt(it["sell"] * have), "§6"),
                             on_click=lambda p: (self.sell(p, it["id"]), again(p)))
-        form.add_button("§l< Back", on_click=lambda p: self.open_category(p, cat))
+        ui.back(form, lambda p: self.open_category(p, cat))
         player.send_form(form)
 
     def custom(self, player, it, cat, mode):
@@ -256,21 +257,24 @@ class Shop:
     def open_sell(self, player):
         found = self.sellable(player)
         if not found:
-            form = ActionForm(title="§lSell items", content="You have nothing the shop buys right now.\n\n"
-                              "§7Named and enchanted items are never sold here. Sell those on the Auction House (/ah).")
-            form.add_button("Open the Shop", on_click=self.open)
+            form = ActionForm(title=ui.title("Sell Items", "shop"), content=ui.page([
+                "You have nothing the shop buys right now.",
+                "§7Named and enchanted items are never sold here. Sell those on the Auction House (/ah)."]))
+            ui.back(form, self.open, "Back to the Shop")
             player.send_form(form)
             return
         total = sum(n * self.sell_prices[i] for i, n in found.items())
-        form = ActionForm(title="§lSell items", content=f"Balance: §e{self.eco.balance_text(player)}§r\n"
-                          "Tap an item to sell all of it.\n§7Shortcuts: /sell hand and /sell all")
-        form.add_button(f"§l§6Sell everything§r\n§8{money.fmt(total)}", icon="textures/ui/MCoin",
+        form = ActionForm(title=ui.title("Sell Items", "shop"), content=ui.page([
+            ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 8),
+            "§7Tap an item to sell all of it.  Shortcuts: §f/sell hand§7 and §f/sell all"]))
+        form.add_button(ui.button("Sell everything", money.fmt(total), "§6"), icon="textures/ui/MCoin",
                         on_click=self.sell_everything)
         icons = {it["id"]: it["icon"] for c in self.categories for it in c["items"]}
         for item, n in sorted(found.items(), key=lambda kv: -kv[1] * self.sell_prices[kv[0]]):
-            form.add_button(f"{self.names.get(item, money.pretty_id(item))} x{n}\n§6{money.fmt(n * self.sell_prices[item])}",
+            form.add_button(f"§l{self.names.get(item, money.pretty_id(item))}§r §7x{n}\n§6{money.fmt(n * self.sell_prices[item])}",
                             icon=icons.get(item) or None,
                             on_click=lambda p, item=item: (self.sell(p, item), self.open_sell(p)))
+        ui.back(form, self.open)
         player.send_form(form)
 
     def cmd_sell(self, player, args):

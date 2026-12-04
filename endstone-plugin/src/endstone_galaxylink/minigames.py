@@ -18,6 +18,8 @@ import time
 
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
 
+from endstone_galaxylink import ui
+
 COMPUTER = "galaxysmp:computer"
 STAFF_PERMISSION = "galaxylink.minigames.staff"
 ACCESS = [("all", "Everyone"), ("plus", "Galaxy+ and Pro+"), ("pro", "Galaxy Pro+ only")]
@@ -138,23 +140,24 @@ class Minigames:
         return True
 
     def open(self, player):
-        form = ActionForm(title="§l§bMinigame Center", content="What would you like to do?")
+        form = ActionForm(title=ui.title("Minigame Center", "play"), content=ui.intro("Play, host or watch. What's it going to be?", divider=False))
         bw = getattr(self.plugin, "bedwars", None)
         if bw is not None:
             state = ("game running" if bw.game else f"{len(bw.queue)} waiting") if bw.ready() else "coming soon"
-            form.add_button(f"§c§lBedwars§r\n§8{state}", icon="textures/items/bed_red", on_click=bw.menu)
-        locked = "" if self.plan_level(player) >= 1 or player.is_op else " §c(Galaxy+ only)"
-        form.add_button(f"§lHost a Minigame{locked}§r\n§8Ask staff to run your own game", icon="textures/ui/icon_crown",
+            form.add_button(ui.button("Bedwars", state, "§c"), icon="textures/items/bed_red", on_click=bw.menu)
+        locked = "" if self.plan_level(player) >= 1 or player.is_op else " §c(Galaxy+)"
+        form.add_button(ui.button(f"Host a Minigame{locked}", "Ask staff to run your own game"), icon="textures/ui/icon_crown",
                         on_click=self.host_form)
         n = len(self.open_for_signup())
-        form.add_button(f"§lJoin a Minigame§r\n§8{n} taking players" if n else "§lJoin a Minigame§r\n§8None open right now",
+        form.add_button(ui.button("Join a Minigame", f"{n} taking players" if n else "None open right now"),
                         icon="textures/ui/sword", on_click=self.join_menu)
-        form.add_button(f"§lWatch a Minigame§r\n§8{len(self.live())} going on", icon="textures/ui/camera-yo",
+        form.add_button(ui.button("Watch a Minigame", f"{len(self.live())} going on"), icon="textures/ui/camera-yo",
                         on_click=self.watch_menu)
         if self.is_staff(player):
             p = len(self.pending())
-            form.add_button(f"§d§lMinigame Staff§r\n§8{p} request{'s' if p != 1 else ''} waiting" if p else "§d§lMinigame Staff§r\n§8Requests and running games",
+            form.add_button(ui.button("Minigame Staff", f"{p} request{'s' if p != 1 else ''} waiting" if p else "Requests and running games", "§d"),
                             icon="textures/ui/permissions_op_crown", on_click=self.staff_menu)
+        ui.close(form)
         player.send_form(form)
 
     def staff_menu(self, player):
@@ -546,6 +549,8 @@ class Minigames:
     # ---------- housekeeping + website ----------
     def tick(self):
         now = time.time()
+        for u in [u for u, t in self.tpd.items() if t["until"] < now]:   # waiting /tpd teleports nobody used
+            self.tpd.pop(u, None)
         for e in list(self.events.values()):
             if e["status"] == "accepted" and e.get("ends", now + 1) < now:
                 if e.get("contest") and self.bc() is not None:

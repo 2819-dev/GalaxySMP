@@ -368,7 +368,9 @@ class Borders:
 
         def land(pl, tries=0):
             try:
-                y = pl.dimension.get_highest_block_y_at(int(x), int(z))
+                from endstone_galaxylink.safety import area_loaded
+                # only read the ground height once that chunk is loaded (a height read in an unloaded chunk can crash the server)
+                y = pl.dimension.get_highest_block_y_at(int(x), int(z)) if area_loaded(pl.dimension, int(x), int(z), int(x), int(z), max_age=0) else None
             except Exception:
                 y = None
             if (y is None or y < -60) and tries < 5:   # the land isn't loaded yet: try again in a second

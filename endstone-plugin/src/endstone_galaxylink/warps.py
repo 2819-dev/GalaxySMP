@@ -8,6 +8,8 @@ import time
 
 from endstone.form import ActionForm
 
+from endstone_galaxylink import ui
+
 from endstone_galaxylink.teleport import where
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,16}$")
@@ -67,10 +69,11 @@ class Warps:
         warps = self.all()
         if not warps:
             return player.send_message("§7No warps yet. §dGalaxy Pro+§7 members can make one with §e/setwarp <name>§7.")
-        form = ActionForm(title="§lWarps", content="Public places players made. Tap one to teleport there.")
+        form = ActionForm(title=ui.title("Warps", "social"), content=ui.intro(f"{len(warps)} public place{'s' if len(warps) != 1 else ''} made by players. Tap one to go there.", divider=False))
         for w in warps[:60]:
-            form.add_button(f"{w['name']}\n§8by {w['ownerName']} · {w['visits']} visit{'s' if w['visits'] != 1 else ''}",
+            form.add_button(ui.button(w["name"], f"by {w['ownerName']} · {w['visits']} visit{'s' if w['visits'] != 1 else ''}"), icon="textures/ui/world_glyph_color",
                             on_click=lambda p, n=w["name"]: self.warp(p, [n]))
+        ui.close(form)
         player.send_form(form)
 
     def set_warp(self, player, args):

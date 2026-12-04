@@ -35,11 +35,22 @@ class ServerControl:
         self.owners = set(saved.get("owners") or [])
         self.kit = saved.get("kit") or DEFAULT_KIT
         self.restart = saved.get("restart")        # {"at": epoch seconds, "reason": str} or None
+        # The `at` of the restart that last stopped the server. The website keeps a plan for 2 minutes after its time and
+        # sends it again whenever the plugin connects, so the server that just restarted would get the same plan back, find
+        # it "due" and stop AGAIN (two restarts for one). A plan that already ran or whose time passed is never run.
+        self.fired = float(saved.get("fired") or 0)
+        if self.restart:
+            try:
+                if float(self.restart["at"]) <= time.time() or float(self.restart["at"]) == self.fired:
+                    self.restart = None
+            except Exception:
+                self.restart = None
         self.warned = set()
         self.stopping = False
 
     def save(self):
-        self.eco.set_config("server_control", {"maintenance": self.maintenance, "owners": sorted(self.owners), "kit": self.kit, "restart": self.restart})
+        self.eco.set_config("server_control", {"maintenance": self.maintenance, "owners": sorted(self.owners), "kit": self.kit, "restart": self.restart,
+                                               "fired": self.fired})
 
     # ---------- from the website ----------
     def update(self, msg):
@@ -54,6 +65,10 @@ class ServerControl:
         if "restart" in msg:
             r = msg.get("restart")
             new = {"at": float(r["at"]), "reason": str(r.get("reason") or "")[:120]} if isinstance(r, dict) and r.get("at") else None
+            if new and new != self.restart and (new["at"] <= time.time() or new["at"] == self.fired):
+                # a plan that is already due when it arrives is a leftover (see __init__), never a new request
+                self.plugin.logger.info("[Website] Ignoring a scheduled restart whose time has already passed.")
+                new = self.restart
             if new != self.restart:
                 self.warned = set()
                 if new and not self.restart:
@@ -105,13 +120,23 @@ class ServerControl:
                 for p in list(self.plugin.server.online_players):
                     p.send_title("§eRestarting", f"§fin {when_text(mark)}", 0, 30 if mark <= 10 else 60, 10)
         if left <= 0:
+            # The ONLY place in the whole plugin that stops the server, and only for a restart the owner scheduled in the
+            # Control Panel. Remember it as done (saved before stopping) so it can never run twice.
             self.stopping = True
+            self.fired = float(r["at"])
             self.restart = None
             self.save()
             self.plugin.logger.info("[Website] Scheduled restart: stopping the server now.")
             for p in list(self.plugin.server.online_players):
                 p.kick("§eGalaxySMP is restarting.\n§7Please join again in a few minutes.")
-            self.plugin.server.scheduler.run_task(self.plugin, self.plugin.server.shutdown, delay=40)
+            self.plugin.server.scheduler.run_task(self.plugin, self._shutdown, delay=40)
+
+    def _shutdown(self):
+        try:
+            self.plugin.server.shutdown()
+        except Exception as e:
+            self.stopping = False   # it didn't stop: a later scheduled restart can try again
+            self.plugin.logger.warning(f"[Website] The scheduled restart couldn't stop the server: {e}")
 
     # ---------- welcome kit ----------
     def welcome(self, player):

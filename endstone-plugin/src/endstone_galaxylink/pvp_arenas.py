@@ -446,6 +446,13 @@ class ArenaBuilder:
     def boot(self):
         self.booted = True
         eco = self.eco()
+        # If the server stopped while an arena was being built, that arena's ticking area is saved with the world and would
+        # keep its chunks loaded for good. Take away the ones for arenas that aren't finished (nothing is building yet).
+        if self.cur is None:
+            done = self.done_ids()
+            for a in ARENAS:
+                if a["id"] not in done:
+                    self.cmd(f"tickingarea remove gsmp_pvp_{a['id']}")
         if not eco.get_config(MID):
             return
         stops = int(eco.get_config(STOPS) or 0) + 1

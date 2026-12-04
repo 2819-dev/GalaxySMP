@@ -10,6 +10,8 @@ from importlib import resources
 
 from endstone.form import ActionForm
 
+from endstone_galaxylink import ui
+
 # The GalaxySMP logo, drawn by the GalaxySMP Icons resource pack (font/glyph_F8.png).
 LOGO = "".join(chr(0xF800 + i) for i in range(6))
 
@@ -39,35 +41,40 @@ class HelpMenu:
 
     # ---------- main menu ----------
     def open(self, player):
-        form = ActionForm(title="§lGalaxySMP Help", content="What would you like to see?")
-        form.add_button("§lServer Information§r\n§8About GalaxySMP and the website", icon=INFO_ICON, on_click=self.open_info)
-        form.add_button("§lRules§r\n§8How we keep GalaxySMP fun and safe", icon=RULES_ICON, on_click=self.open_rules)
-        form.add_button("§lCommands§r\n§8What you can type and how", icon=COMMANDS_ICON, on_click=self.open_commands)
+        online = len(list(self.plugin.server.online_players))
+        form = ActionForm(title=ui.title("GalaxySMP Help", "help"), content=ui.page([
+            ui.intro("Everything you need, in one place."),
+            f"§7{online} player{'s' if online != 1 else ''} online now.  Type §f/menu§7 any time for the Main Menu.",
+        ]))
+        form.add_button(ui.button("Server Information", "About GalaxySMP and the website"), icon=INFO_ICON, on_click=self.open_info)
+        form.add_button(ui.button("Rules", "How we keep it fun and safe"), icon=RULES_ICON, on_click=self.open_rules)
+        form.add_button(ui.button("Commands", "What you can type, with examples"), icon=COMMANDS_ICON, on_click=self.open_commands)
         welcome = getattr(self.plugin, "welcome", None)
         if welcome is not None:
-            form.add_button("§lMain Menu§r\n§8Featured Servers, How to Play, Store", icon="textures/items/galaxysmp_menu",
+            form.add_button(ui.button("Main Menu", "Featured Servers, How to Play, Store"), icon="textures/items/galaxysmp_menu",
                             on_click=welcome.open_menu)
+        ui.close(form)
         player.send_form(form)
 
     def back_button(self, form):
-        form.add_button("§l< Back", on_click=self.open)
+        ui.back(form, self.open)
 
     # ---------- pages ----------
     def open_info(self, player):
         text = bold(self.data.get("info") or "")
-        form = ActionForm(title="Server Information", content=f"§r{LOGO}\n\n{text}")
+        form = ActionForm(title=ui.title("Server Information", "help"), content=f"§r{LOGO}\n\n{text}")
         self.back_button(form)
         player.send_form(form)
 
     def open_rules(self, player):
-        lines = []
+        lines = [ui.intro("Be kind, play fair, have fun.")]
         for section in self.data.get("rules") or []:
-            lines.append(f"§l§6{section.get('title', '')}§r")
+            block = [ui.section(section.get("title", ""))]
             for item in section.get("items") or []:
-                lines.append(f"§7•§r {bold(item)}")
-            lines.append("")
-        lines.append("§7Full rules: galaxymc.us/rules")
-        form = ActionForm(title="Rules", content="\n".join(lines))
+                block.append(f"§6-§r {bold(item)}")
+            lines.append("\n".join(block))
+        lines.append("§7Full rules: §bgalaxymc.us/rules")
+        form = ActionForm(title=ui.title("Rules", "help"), content=ui.page(lines))
         self.back_button(form)
         player.send_form(form)
 
@@ -77,11 +84,10 @@ class HelpMenu:
 
     def open_commands(self, player):
         cmds = self.visible_commands(player)
-        form = ActionForm(title="Commands", content="Tap a command to see an example.")
+        form = ActionForm(title=ui.title("Commands", "help"), content=ui.intro(f"{len(cmds)} commands. Tap one to see how it works.", divider=False))
         for i, c in enumerate(cmds):
             staff = " §c(staff)" if c.get("staff") else ""
-            form.add_button(f"§l{c['command']}{staff} §r§8»\n§8{c.get('description', '')}",
-                            on_click=lambda p, i=i: self.open_command(p, i))
+            form.add_button(ui.button(f"{c['command']}{staff}", c.get("description", "")), on_click=lambda p, i=i: self.open_command(p, i))
         self.back_button(form)
         player.send_form(form)
 
@@ -90,9 +96,9 @@ class HelpMenu:
         if index >= len(cmds):
             return self.open_commands(player)
         c = cmds[index]
-        content = f"§l{c['command']}§r\n{c.get('description', '')}"
+        parts = [f"§l§f{c['command']}§r\n§7{c.get('description', '')}"]
         if c.get("example"):
-            content += f"\n\n§7Example:§r\n§e{c['example']}"
-        form = ActionForm(title=c["command"].split(" ")[0], content=content)
-        form.add_button("§l< All commands", on_click=self.open_commands)
+            parts.append(ui.section("Try it") + f"\n§e{c['example']}")
+        form = ActionForm(title=ui.title(c["command"].split(" ")[0], "help"), content=ui.page(parts))
+        ui.back(form, self.open_commands, "All commands")
         player.send_form(form)

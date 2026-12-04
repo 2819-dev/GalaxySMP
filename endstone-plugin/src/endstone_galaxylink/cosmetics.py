@@ -8,6 +8,7 @@ plan includes (plans.json "cosmetics"). Night Vision bought in the Store is kept
 import json
 import time
 
+from endstone_galaxylink import ui
 from endstone_galaxylink.safety import later
 from endstone.form import ActionForm, ModalForm, TextInput, Toggle
 
@@ -128,19 +129,20 @@ class Cosmetics:
     def bw_menu(self, player):
         owned = self.bw_owned(player)
         cfg = self.settings(player)
-        form = ActionForm(title="§l§cKill & victory effects", content=(
-            "§7They play in Bedwars and PvP: victory effects when you win, kill effects when you knock someone out.\n"
-            "§7Get more in the Store, the Season Pass, or by winning games (Bedwars and PvP wins: 10, 25, 50 and 100)."))
+        form = ActionForm(title=ui.title("Kill & victory effects", "play"), content=ui.page([
+            ui.intro("They play in Bedwars and PvP: victory effects when you win, kill effects when you knock someone out."),
+            "§7Get more in the Store, the Season Pass, or by winning games (Bedwars and PvP wins: 10, 25, 50 and 100)."]))
         for kind, table, key in (("Victory", BW_WIN, "bw_win"), ("Kill", BW_KILL, "bw_kill")):
             for cid, name in table.items():
                 if cid in owned:
                     on = cfg.get(key) == cid
-                    form.add_button(f"§l{kind}: {name}§r\n{'§aSelected' if on else '§8Tap to use'}", on_click=lambda p, k=key, c=cid: self.bw_pick(p, k, c))
+                    form.add_button(ui.button(f"{kind}: {name}", "Selected" if on else "Tap to use", "§a" if on else ""), icon="textures/ui/check" if on else None,
+                                    on_click=lambda p, k=key, c=cid: self.bw_pick(p, k, c))
                 else:
                     need = WIN_EARNED.get(cid)
-                    form.add_button(f"§7{kind}: {name}§r\n§8{f'Win {need} games' if need else 'Store or Season Pass'}", on_click=self.bw_menu)
-        form.add_button("§lNo effects", on_click=lambda p: self.bw_pick(p, None, None))
-        form.add_button("§l< Back", on_click=self.menu)
+                    form.add_button(ui.button(f"{kind}: {name}", f"Win {need} games" if need else "Store or Season Pass", "§7"), on_click=self.bw_menu)
+        form.add_button(ui.button("No effects", "Turn them all off"), icon="textures/ui/cancel", on_click=lambda p: self.bw_pick(p, None, None))
+        ui.back(form, self.menu)
         player.send_form(form)
 
     def bw_pick(self, player, key, cid):
@@ -187,23 +189,23 @@ class Cosmetics:
         s = self.settings(player)
         trail = TRAILS.get(s.get("trail") or "", (None,))[0]
         nv = self.night.get(str(player.xuid), 0)
-        lines = [f"Trail: §l{trail or 'off'}§r"]
+        lines = [ui.kv("Trail", trail or "off", 12)]
         if nv > time.time():
             left = int(nv - time.time())
-            lines.append(f"Night Vision: §a{left // 86400}d {left % 86400 // 3600}h left")
+            lines.append(ui.kv("Night Vision", f"{left // 86400}d {left % 86400 // 3600}h left", 12))
         if not mine:
-            lines.append("\n§7You don't have any cosmetics yet. Get trails and join effects at galaxymc.us/store "
+            lines.append("§7You don't have any cosmetics yet. Get trails and join effects at galaxymc.us/store "
                          "(Galaxy+ and Pro+ include some).")
-        form = ActionForm(title="§l§dCosmetics", content="\n".join(lines))
+        form = ActionForm(title=ui.title("Cosmetics", "pets"), content=ui.intro("Trails, join effects and more.") + "\n" + "\n".join(lines))
         for cid, (name, _, icon) in TRAILS.items():
             if cid in mine:
                 on = s.get("trail") == cid
-                form.add_button(f"{'§a✔ ' if on else ''}§l{name} trail§r\n§8{'Tap to turn off' if on else 'Tap to use'}", icon=icon,
+                form.add_button(ui.button(f"{name} trail", "On · tap to turn off" if on else "Tap to use", "§a" if on else ""), icon=icon,
                                 on_click=lambda p, c=cid: self.pick_trail(p, c))
         if any(j in mine for j in JOIN):
-            form.add_button("§lJoin effects§r\n§8Firework, chime, message", icon="textures/items/fireworks", on_click=self.join_form)
-        form.add_button("§lKill & victory effects§r\n§8Bedwars and PvP", icon="textures/items/bed_red", on_click=self.bw_menu)
-        form.add_button("Close")
+            form.add_button(ui.button("Join effects", "Firework, chime, message"), icon="textures/items/fireworks", on_click=self.join_form)
+        form.add_button(ui.button("Kill & victory effects", "Bedwars and PvP"), icon="textures/items/bed_red", on_click=self.bw_menu)
+        ui.close(form)
         player.send_form(form)
 
     def pick_trail(self, player, cid):
@@ -253,19 +255,31 @@ class Cosmetics:
         s = self.settings(player)
         if s.get("trail") and s["trail"] not in mine:  # e.g. their plan ended
             s["trail"] = None
+        # The message and the sound go out a second after the join event (not inside it: the joining player is not in
+        # the world yet, and a sound at a location that isn't there yet is not safe), to everyone online then.
         if "join_message" in mine and s.get("message"):
-            for p in self.plugin.server.online_players:
-                p.send_message(f"§d✦ §f{player.name}§d {s['message']}")
+            text = f"§d✦ §f{player.name}§d {s['message']}"
+            later(self.plugin, player, lambda _p: self.tell_all(text), 20)
         if "join_sound" in mine and s.get("sound", True):
-            for p in self.plugin.server.online_players:
-                try:
-                    p.play_sound(p.location, "random.levelup", 0.6, 1.4)
-                except Exception:
-                    pass
+            later(self.plugin, player, lambda _p: self.sound_all(), 20)
         if "join_firework" in mine and s.get("firework", True):
             later(self.plugin, player, self.firework, 40)
         if self.night.get(str(player.xuid), 0) > time.time():
             later(self.plugin, player, self.night_vision_for, 40)
+
+    def tell_all(self, text):
+        for p in list(self.plugin.server.online_players):
+            try:
+                p.send_message(text)
+            except Exception:
+                pass
+
+    def sound_all(self):
+        for p in list(self.plugin.server.online_players):
+            try:
+                p.play_sound(p.location, "random.levelup", 0.6, 1.4)
+            except Exception:
+                pass
 
     def firework(self, player):
         try:
@@ -315,6 +329,11 @@ class Cosmetics:
         if self._nv_ticks >= 600:
             self._nv_ticks = 0
             self.apply_night_vision()
+            # forget the trail spot of everyone who left (the dict would only ever grow)
+            if self.last:
+                here = {str(p.xuid) for p in self.plugin.server.online_players}
+                for k in [k for k in self.last if k not in here]:
+                    self.last.pop(k, None)
         players = list(self.plugin.server.online_players)
         if not players or not self.choice:
             return

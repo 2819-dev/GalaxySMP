@@ -30,6 +30,7 @@ class Portals:
         self.corner = {}    # player uuid -> first corner (dim, x, y, z)
         self.used = {}      # player uuid -> time of the last portal trip
         self.checked = 0.0
+        self.repaired = {}  # portal id -> when its picture was last put back (not again for a few minutes)
 
     def portals(self):
         return list(self.plugin.economy.get_config("portals") or [])
@@ -120,7 +121,8 @@ class Portals:
         items = self.portals()
         items.append(item)
         self.save(items)
-        self.summon(item)
+        # the picture is made a tick later, not inside the form reply itself
+        self.plugin.server.scheduler.run_task(self.plugin, lambda: self.summon(item), delay=1)
         p.send_message(f"§aPortal made! §7It goes to §f{dest}§7. Crouch + tap it with the axe to remove it.")
 
     # ---------- the picture ----------
@@ -138,6 +140,7 @@ class Portals:
         yaw = 0 if along_x else 90
         name = f"gsmp_portal_{item['id']}"
         where = f"execute in {dim_cmd(item['dim'])} run"
+        self.remove_picture(item)   # never two pictures for one portal (the same name is killed first)
         self.cmd(f"{where} summon galaxysmp:portal_screen {cx:.2f} {item['y1']} {cz:.2f} {yaw} 0 minecraft:entity_spawned {name}")
         sel = f"@e[type=galaxysmp:portal_screen,name={name}]"
         for ev in (f"galaxysmp:w{w}", f"galaxysmp:h{h}", f"galaxysmp:img{item['img']}"):
@@ -158,7 +161,8 @@ class Portals:
         items = self.portals()
         gone = [i for i in items if i["id"] == pid]
         for i in gone:
-            self.remove_picture(i)
+            self.repaired.pop(i["id"], None)
+            self.plugin.server.scheduler.run_task(self.plugin, lambda i=i: self.remove_picture(i), delay=1)   # not inside the form reply
         self.save([i for i in items if i["id"] != pid])
         p.send_message("§ePortal removed." if gone else "§cNo such portal.")
 
@@ -214,17 +218,30 @@ class Portals:
             self.repair(items)
 
     def repair(self, items):
-        """Puts a portal's picture back if it went missing (only near players, where the chunks are loaded)."""
+        """Puts a portal's picture back if it went missing (only near players, and only where the chunks are loaded).
+        One look through each dimension's entities for all its portals (not one per portal), and a picture is never
+        put back more than once in 5 minutes (if the check were ever wrong, pictures would pile up)."""
+        from endstone_galaxylink.safety import area_loaded
+        now = time.time()
         players = list(self.plugin.server.online_players)
+        todo = {}   # dimension name -> [(item, player near it)]
         for item in items:
             try:
-                near = [p for p in players if p.dimension.name == item["dim"] and
-                        (p.location.x - item["x1"]) ** 2 + (p.location.z - item["z1"]) ** 2 < 40 * 40]
-                if not near:
+                if now - self.repaired.get(item["id"], 0) < 300:
                     continue
-                name = f"gsmp_portal_{item['id']}"
-                if not any(str(a.type) == "galaxysmp:portal_screen" and a.name_tag == name for a in near[0].dimension.actors):
-                    self.summon(item)
+                near = next((p for p in players if p.dimension.name == item["dim"] and
+                             (p.location.x - item["x1"]) ** 2 + (p.location.z - item["z1"]) ** 2 < 40 * 40), None)
+                if near is not None and area_loaded(near.dimension, item["x1"], item["z1"], item["x2"], item["z2"]):
+                    todo.setdefault(item["dim"], []).append((item, near))
+            except Exception:
+                continue
+        for dim_name, found in todo.items():
+            try:
+                present = {str(a.name_tag) for a in found[0][1].dimension.actors if str(a.type) == "galaxysmp:portal_screen"}
+                for item, _ in found:
+                    if f"gsmp_portal_{item['id']}" not in present:
+                        self.repaired[item["id"]] = now
+                        self.summon(item)
             except Exception:
                 continue
 

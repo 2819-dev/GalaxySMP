@@ -36,6 +36,8 @@ class Teleports:
     def location(self, spot):
         from endstone.level import Location
         dim = self.plugin.server.level.get_dimension(spot["dim"])
+        if dim is None:   # a saved spot in a world that isn't there: a Location with no dimension must never reach teleport()
+            raise ValueError(f"no dimension called {spot['dim']}")
         return Location(dim, spot["x"], spot["y"], spot["z"], spot.get("pitch", 0.0), spot.get("yaw", 0.0))
 
     def go(self, player, get_spot, label, run=None):
@@ -92,8 +94,13 @@ class Teleports:
         if spot is None:
             player.send_message("§cThat place isn't available any more.")
             return
+        try:
+            loc = self.location(spot)
+        except Exception:
+            player.send_message("§cThat place isn't available any more.")
+            return
         self.back[str(player.unique_id)] = where(player)
-        player.teleport(self.location(spot))
+        player.teleport(loc)
         player.send_message(f"§aTeleported to {label}.")
         self.arrived(player)
 
@@ -170,16 +177,24 @@ class Teleports:
         ok = server.dispatch_command(server.command_sender, f'spreadplayers {x} {z} 0 1 "{name}"')
         uid = player.unique_id
 
-        def check():
+        def check(waited=0):
             p = server.get_player(uid)
             if p is None:
                 return
-            try:
-                l = p.location
-                below = str(p.dimension.get_block_at(math.floor(l.x), math.floor(l.y) - 1, math.floor(l.z)).type)
-                at = str(p.dimension.get_block_at(math.floor(l.x), math.floor(l.y), math.floor(l.z)).type)
-            except Exception:
-                below = at = ""
+            # Reading a block in a chunk that isn't loaded yet can crash the whole server, and after a long teleport the new
+            # chunk can still be loading: wait for it (up to about 3 seconds), and skip the water/lava look if it never is.
+            ready = self._landing_loaded(p)
+            if not ready and waited < 6:
+                server.scheduler.run_task(self.plugin, lambda: check(waited + 1), delay=10)
+                return
+            below = at = ""
+            if ready:
+                try:
+                    l = p.location
+                    below = str(p.dimension.get_block_at(math.floor(l.x), math.floor(l.y) - 1, math.floor(l.z)).type)
+                    at = str(p.dimension.get_block_at(math.floor(l.x), math.floor(l.y), math.floor(l.z)).type)
+                except Exception:
+                    below = at = ""
             moved = math.dist((p.location.x, p.location.z), (start["x"], start["z"])) > 50
             if not moved:   # Minecraft didn't move them (e.g. no ground found there): another spot
                 if tries > 1:
@@ -198,6 +213,17 @@ class Teleports:
             player.send_message("§cRandom teleport didn't work. Please tell staff.")
             return
         server.scheduler.run_task(self.plugin, check, delay=10)
+
+    @staticmethod
+    def _landing_loaded(p):
+        """True when the chunk the player stands in is loaded, so its blocks can be read safely."""
+        try:
+            from endstone_galaxylink.safety import area_loaded
+            l = p.location
+            x, z = math.floor(l.x), math.floor(l.z)
+            return area_loaded(p.dimension, x, z, x, z, max_age=0)
+        except Exception:
+            return True   # can't tell: carry on as before
 
     def on_death(self, player):
         self.back[str(player.unique_id)] = where(player)

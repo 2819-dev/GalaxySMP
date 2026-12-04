@@ -210,15 +210,19 @@ class Welcome:
                 pass
 
     def on_join(self, player, brand_new):
-        self.lock(player, False)   # in case they left while locked
+        """Called inside the join event: only notes the state here. The commands that freeze or free the player run
+        a moment later (a player who is still joining may not be in the world yet), on a fresh player object."""
+        from endstone_galaxylink.safety import later
         if not self.enabled() or self.in_minigame(player):
+            later(self.plugin, player, lambda p: self.lock(p, False), 5)   # in case they left while locked
             return False
         if not brand_new and self.prefs(player)["skip"]:
+            later(self.plugin, player, lambda p: self.lock(p, False), 5)
             return False   # Settings: "Show the Main Menu when I join" is off (/menu still opens it)
         self.open[str(player.unique_id)] = self.new_state(brand_new, player=player)
         self.open[str(player.unique_id)]["seen"] = time.time()
-        self.lock(player, True)
-        from endstone_galaxylink.safety import later
+        # free them first (in case they left while locked), then freeze them if the menu is still open
+        later(self.plugin, player, lambda p: (self.lock(p, False), self.lock(p, True) if self.waiting(p) else None), 5)
         later(self.plugin, player, self.time_out, 20 * 180)   # never stuck for more than 3 minutes
         return True
 
@@ -295,6 +299,19 @@ class Welcome:
     def send(self, player, form):
         form.on_close = self.closed
         player.send_form(form)
+
+    def after_reply(self, player, fn):
+        """For things that finish later, when the website has answered (friends, mail, link code): a callback that
+        finds the player again by id and does fn(player) only if they're still online. (The answer can take seconds;
+        a player object kept that long can be stale after they left, and touching it can crash the server.)"""
+        uid = player.unique_id
+
+        def run(*args):
+            from endstone_galaxylink.safety import alive
+            p = alive(self.plugin, uid)
+            if p is not None:
+                fn(p, *args)
+        return run
 
     def music(self, player, on):
         st = self.state(player)
@@ -459,7 +476,7 @@ class Welcome:
         if not info:
             if social is not None and not st.get("link_asked"):
                 st["link_asked"] = True
-                social.link_info(player, then=lambda: self.show(player) if self.state(player) and self.state(player)["screen"] == "link" else None)
+                social.link_info(player, then=self.after_reply(player, lambda p: self.show(p) if self.state(p) and self.state(p)["screen"] == "link" else None))
             st["link_asked"] = False   # Refresh asks the website again (in case the first try failed)
             return self.page(player, "Link Account", ["Refresh"], 0, "§7Getting your code...")
         body = (f"§l§fLink your account§r\n\n"
@@ -477,8 +494,8 @@ class Welcome:
         social = getattr(self.plugin, "social", None)
         if social is None:
             return
-        social.link_info(player, then=lambda: (social.refresh([player], then=lambda: self.go(player, "title")) if social.linked(player)
-                                               else self.show(player)))
+        social.link_info(player, then=self.after_reply(player, lambda p: (
+            social.refresh([p], then=self.after_reply(p, lambda q: self.go(q, "title"))) if social.linked(p) else self.show(p))))
 
     # ---------- Social ----------
     SOCIAL_TABS = ["Friends", "Requests", "Party", "Recent", "My Card"]
@@ -497,7 +514,7 @@ class Welcome:
             return self.show_title(player)
         if not st.get("social_loaded"):
             st["social_loaded"] = True
-            social.refresh([player], then=lambda: self.show(player) if self.state(player) and self.state(player)["screen"] == "social" else None)
+            social.refresh([player], then=self.after_reply(player, lambda p: self.show(p) if self.state(p) and self.state(p)["screen"] == "social" else None))
         tab = st["tab"]
         labels = self.social_tabs(player, tab)
         form = ActionForm(title=f"{PAGE}{self.codes(st)}§lSocial", content="")
@@ -521,7 +538,7 @@ class Welcome:
                 lines.append(f"§f{f['name']}  {status}")
                 form.add_button(f"{'§a● ' if p else '§8○ '}§f{f['name']}", on_click=lambda pl, f=f: self.friend_menu(pl, f))
             form.add_button("§a+ Add Friend", on_click=lambda p: social.ask_name(p, "Add Friend", "Their gamertag",
-                            lambda pl, name: social.act(pl, "request", then=lambda: self.go(pl, "social", 0), username=name),
+                            lambda pl, name: social.act(pl, "request", then=self.after_reply(pl, lambda q: self.go(q, "social", 0)), username=name),
                             back=lambda pl: self.go(pl, "social", 0)))
         elif tab == 1:
             data = social.state.get(uid) or {}
@@ -531,11 +548,11 @@ class Welcome:
                 lines.append("§7No requests right now.")
             for f in inc:
                 lines.append(f"§e{f['name']} §7wants to be friends")
-                form.add_button(f"§aAccept §f{f['name']}", on_click=lambda p, f=f: social.act(p, "accept", then=lambda: self.go(p, "social", 1), userId=f["id"]))
-                form.add_button(f"§cDecline §f{f['name']}", on_click=lambda p, f=f: social.act(p, "decline", then=lambda: self.go(p, "social", 1), userId=f["id"]))
+                form.add_button(f"§aAccept §f{f['name']}", on_click=lambda p, f=f: social.act(p, "accept", then=self.after_reply(p, lambda q: self.go(q, "social", 1)), userId=f["id"]))
+                form.add_button(f"§cDecline §f{f['name']}", on_click=lambda p, f=f: social.act(p, "decline", then=self.after_reply(p, lambda q: self.go(q, "social", 1)), userId=f["id"]))
             for f in out:
                 lines.append(f"§7Waiting for §f{f['name']}")
-                form.add_button(f"§7Cancel §f{f['name']}", on_click=lambda p, f=f: social.act(p, "cancel", then=lambda: self.go(p, "social", 1), userId=f["id"]))
+                form.add_button(f"§7Cancel §f{f['name']}", on_click=lambda p, f=f: social.act(p, "cancel", then=self.after_reply(p, lambda q: self.go(q, "social", 1)), userId=f["id"]))
         elif tab == 2:
             party = social.party_of(uid)
             lines = ["§l§fParty§r §7(up to 4 players)", ""]
@@ -569,7 +586,7 @@ class Welcome:
                 when = "just now" if ago < 2 else (f"{ago} min ago" if ago < 60 else (f"{ago // 60} h ago" if ago < 1440 else f"{ago // 1440} d ago"))
                 lines.append(f"§f{name} §7· {when}" + (" §a(friend)" if other in friend_x else ""))
                 if other not in friend_x and linked:
-                    form.add_button(f"§a+ Add §f{name}", on_click=lambda p, n=name: social.act(p, "request", then=lambda: self.go(p, "social", 3), username=n))
+                    form.add_button(f"§a+ Add §f{name}", on_click=lambda p, n=name: social.act(p, "request", then=self.after_reply(p, lambda q: self.go(q, "social", 3)), username=n))
         else:
             hidden = social.card_hidden(player.xuid)
             lines = [social.card_text(str(player.xuid), player.name, player), "", "§7Friends " + ("§ccan't see§7" if hidden else "§acan see§7") + " your card."]
@@ -592,14 +609,24 @@ class Welcome:
         form = ActionForm(title=f"{PAGE}{self.codes(st)}§l{f['name']}", content=body)
         form.add_button("§l< Friends", on_click=lambda p: self.go(p, "social", 0))
         if p_on is not None:
-            form.add_button("Teleport request", on_click=lambda p: self.friend_tpa(p, p_on.name))
-            if str(p_on.unique_id) not in social.party_of(str(player.unique_id)):
-                form.add_button("Invite to party", on_click=lambda p: (social.invite(p, p_on), self.go(p, "social", 2)))
+            # the friend's name and id are kept, never their player object (they may have left by the time this is tapped)
+            friend_name, friend_uid = p_on.name, p_on.unique_id
+            form.add_button("Teleport request", on_click=lambda p: self.friend_tpa(p, friend_name))
+            if str(friend_uid) not in social.party_of(str(player.unique_id)):
+                form.add_button("Invite to party", on_click=lambda p: (self.invite_uid(p, friend_uid), self.go(p, "social", 2)))
         form.add_button("Message", on_click=lambda p: social.ask_message(p, f["name"], then=lambda pl: self.go(pl, "social", 0)))
         if getattr(self.plugin, "calls", None) is not None:   # a call (you talk from your DMs on galaxymc.us)
             form.add_button("📞 Call", on_click=lambda p: (self.plugin.calls.command(p, [f["name"]]), self.go(p, "social", 0)))
-        form.add_button("§cRemove friend", on_click=lambda p: social.act(p, "remove", then=lambda: self.go(p, "social", 0), userId=f["id"]))
+        form.add_button("§cRemove friend", on_click=lambda p: social.act(p, "remove", then=self.after_reply(p, lambda q: self.go(q, "social", 0)), userId=f["id"]))
         self.send(player, form)
+
+    def invite_uid(self, player, uid):
+        """Party invite to someone who was online when the menu was drawn: looked up again now, they may have left."""
+        from endstone_galaxylink.safety import alive
+        other = alive(self.plugin, uid)
+        if other is None:
+            return player.send_message("§7That player just left.")
+        self.plugin.social.invite(player, other)
 
     def friend_tpa(self, player, name):
         tp = getattr(self.plugin, "teleports", None)
@@ -632,7 +659,7 @@ class Welcome:
         form = ActionForm(title=f"{PAGE}{self.codes(st)}§lInvite to Party", content="§7Who should play with you?" if others else "§7Nobody else is online right now.")
         form.add_button("§l< Party", on_click=lambda p: self.go(p, "social", 2))
         for o in others[:40]:
-            form.add_button(f"{'§a★ ' if str(o.xuid) in friend_x else ''}§f{o.name}", on_click=lambda p, o=o: (social.invite(p, o), self.go(p, "social", 2)))
+            form.add_button(f"{'§a★ ' if str(o.xuid) in friend_x else ''}§f{o.name}", on_click=lambda p, ouid=o.unique_id: (self.invite_uid(p, ouid), self.go(p, "social", 2)))
         self.send(player, form)
 
     # ---------- Featured Servers ----------
@@ -888,11 +915,15 @@ class Welcome:
             except Exception:
                 pass
             return tp.go(player, lambda: spot, label)
-        self.done(player, spot=spot, label=label, greet=False)
-        try:
-            player.close_form()
-        except Exception:
-            pass
+        from endstone_galaxylink.safety import later
+
+        def go(p):   # a tick later, on a fresh player object (never a teleport inside the form reply itself)
+            self.done(p, spot=spot, label=label, greet=False)
+            try:
+                p.close_form()
+            except Exception:
+                pass
+        later(self.plugin, player, go, 1)
 
     def subform(self, player, form):
         """A popup on top of the menu (name a home, confirm a delete...): closing it goes back to the menu."""
@@ -1186,7 +1217,7 @@ class Welcome:
             return self.send(player, form)
         if not st.get("mail_loaded"):
             st["mail_loaded"] = True
-            mail.refresh(player, then=lambda: self.show(player) if self.state(player) and self.state(player)["screen"] == "mail" else None)
+            mail.refresh(player, then=self.after_reply(player, lambda p: self.show(p) if self.state(p) and self.state(p)["screen"] == "mail" else None))
         box = mail.of(player) or {"threads": [], "notifications": []}
         threads, notes = box.get("threads") or [], box.get("notifications") or []
         tab = int(st.get("tab") or 0)   # 0 messages, 1 notifications, 2+ a conversation
@@ -1217,7 +1248,7 @@ class Welcome:
                 body.append("§7Nothing new.")
             form.content = "\n".join(body)
             if unread_notes:
-                form.add_button("Mark all as read", on_click=lambda p: mail.refresh(p, then=lambda: self.go(p, "mail", 1), mark_read=True))
+                form.add_button("Mark all as read", on_click=lambda p: mail.refresh(p, then=self.after_reply(p, lambda q: self.go(q, "mail", 1)), mark_read=True))
         else:
             tid = st.get("mail_tid")
             k = next((i for i, x in enumerate(threads) if x.get("id") == tid), tab - 2) if tid is not None else tab - 2
@@ -1227,8 +1258,8 @@ class Welcome:
             msgs = st.setdefault("mail_thread", {}).get(t["id"])
             if msgs is None:
                 st["mail_thread"][t["id"]] = []
-                mail.thread(player, t["id"], then=lambda m: (st["mail_thread"].update({t["id"]: m}),
-                                                            self.show(player) if self.state(player) and self.state(player)["screen"] == "mail" else None))
+                mail.thread(player, t["id"], then=self.after_reply(player, lambda p, m: (st["mail_thread"].update({t["id"]: m}),
+                                                                                          self.show(p) if self.state(p) and self.state(p)["screen"] == "mail" else None)))
                 msgs = []
                 body = [f"§l§f{t['with']}§r", "", "§7Loading..."]
             else:
@@ -1310,7 +1341,7 @@ class Welcome:
                                                          + ([f"§7and {len(mine) - 8} more"] if len(mine) > 8 else [])
                                                          or ["§7No pets yet. Tame a Dumpling or Blub in the Sift, or a Penguin."])
         if mine:
-            lines.append("§7Type §f/pet§7 to bring a pet to you, see its mood or keep it little forever.")
+            lines.append("§7Type §f/pet§7 to bring a pet to you, set its home or see how settled in it is.")
         lines.append("")
         lines += ["§7Friends " + ("§ccan't see§7" if hidden else "§acan see§7") + " your card.",
                   "§aYour account is linked." if linked else "§7Link your account to chat, add friends and see your stats on §bgalaxymc.us§7."]
@@ -1330,6 +1361,7 @@ class Welcome:
             return
         st["closes"] += 1
         delay = 2 if st["screen"] != "title" else 10   # the game was still loading: try again in half a second
+        delay = max(delay, min(100, st["closes"] - 10))   # (and wait longer and longer if it keeps closing: at most 5 seconds)
         if st["screen"] == "title" and st.get("reopened"):
             # a menu opened later (from /menu) can simply be closed
             self.open.pop(str(player.unique_id), None)

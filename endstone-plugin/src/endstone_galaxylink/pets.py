@@ -5,19 +5,22 @@
   asked to name it. Babies grow up in 20 minutes; baby Dumplings mix their parents' colors (done by the add-on).
 - Crouch + tap your own Blub: it hops onto your shoulder (tap again to put it down).
 - Jump on a Dumpling: boing! It bounces you up high, with no fall damage when you land.
-- /pet brings your named pets to you (even ones left far away: the plugin remembers where each was last seen and loads
-  that spot for a moment). /pet <name> brings one, /pet all brings them all. Tap a pet in the list for its page:
-  its mood, "keep little forever" (or let it grow up) and bring.
-- Pets play by themselves, look before they leap and have a Fun meter (petlife.py).
+- /pet is the pet manager: every pet with its mood and how settled in it is. /pet <name> brings one, /pet all brings them
+  all (even ones left far away: the plugin remembers where each was last seen and loads that spot for a moment). Tap a pet
+  for its page: Fun, Settled in, Habitat, Home; bring it, set its home where you stand, send it home, see what it likes
+  around it, rename it, keep it little forever. /pet home <name> sets a home, /pet guide explains habitats.
+- Pets play by themselves, look before they leap, have a Fun meter and get used to a home they like (petlife.py, habitat.py).
 """
 
 import re
 import time
 import uuid
 
-from endstone_galaxylink.penguins import OWNABLE, OWNER_TAG, NAME_TAG, EDGE, owner_of, type_of
+from endstone_galaxylink.penguins import OWNABLE, OWNER_TAG, NAME_TAG, EDGE, PENGUIN, DUMPLING, BLUB, owner_of, type_of
 from endstone_galaxylink.floating import dim_cmd
-from endstone_galaxylink.petlife import PetLife, YOUNG_TAG
+from endstone_galaxylink.petlife import PetLife, YOUNG_TAG, TIP
+from endstone_galaxylink import habitat as H
+from endstone_galaxylink.safety import alive, find_actor
 
 NAME_MAX = 20
 BOUNCE_COOLDOWN = 1.2   # seconds between bounces for one player
@@ -29,6 +32,8 @@ SCAN_EVERY = 30.0       # seconds between looks at where every tamed pet is
 FETCH_AREAS = 4         # most spots loaded at once to find far-away pets
 FETCH_TRIES = (30, 70)  # ticks after loading a spot when we look for the pets (about 1.5 s, then 3.5 s)
 AREA = "gx_pet_"        # temporary ticking areas used to reach pets in unloaded land
+KIND_TYPE = {"penguin": PENGUIN, "dumpling": DUMPLING, "blub": BLUB}
+KIND_ICON = {"penguin": "textures/items/feather", "dumpling": "textures/items/galaxysmp_dumpling_treat", "blub": "textures/items/amethyst_shard"}
 
 
 def clean_name(text):
@@ -49,7 +54,7 @@ class Pets:
         self.no_dumplings_until = 0   # no dumplings anywhere: skip the bounce check until then
         self.landing = {}    # player uuid -> no fall damage until
         self.on_shoulder = {}  # player uuid -> blub actor id
-        self.waiting = []    # pets that just spawned: (time, actor) checked for babies
+        self.waiting = []    # pets that just spawned: (time, actor id, dimension name) checked for babies
         self.db = plugin.economy.db
         self.called = {}     # player uuid -> last /pet time
         self.fetching = set()   # player uuids whose pets are being fetched from unloaded land
@@ -58,21 +63,38 @@ class Pets:
         self.db.execute("CREATE TABLE IF NOT EXISTS pet_book (pet_id TEXT PRIMARY KEY, xuid TEXT, kind TEXT, name TEXT, tamed REAL)")
         have = {r[1] for r in self.db.execute("PRAGMA table_info(pet_book)").fetchall()}
         for col, kind in (("dim", "TEXT"), ("x", "REAL"), ("y", "REAL"), ("z", "REAL"), ("seen", "REAL"),   # where it was last seen
-                          ("fun", "REAL"), ("young", "INTEGER")):                                       # its Fun meter, and "little forever"
+                          ("fun", "REAL"), ("young", "INTEGER"),                                        # its Fun meter, and "little forever"
+                          ("settled", "REAL"), ("comfort", "REAL"), ("home_dim", "TEXT"), ("home_x", "REAL"),   # habitat: how settled in it is,
+                          ("home_y", "REAL"), ("home_z", "REAL"), ("home_manual", "INTEGER")):                 # how comfortable, and its home
             if col not in have:
                 self.db.execute(f"ALTER TABLE pet_book ADD COLUMN {col} {kind}")
         self.db.commit()
+        self.pending_pid = {}       # actor id -> pet id whose tag is about to be written (see pet_id)
         self.life = PetLife(self)   # play, ledges, falls and the Fun meter
 
     # ---------- My Pets (in game on the Profile page, and on galaxymc.us profiles) ----------
-    @staticmethod
-    def pet_id(actor):
+    def pet_id(self, actor):
+        """The pet's id in My Pets. A pet that has none yet gets one now, but its tag is written a tick later (on a fresh look
+        at the pet): this is often called from inside a game event, and changing an actor in the middle of one can crash the server."""
         try:
             for t in actor.scoreboard_tags:
                 if str(t).startswith(PID_TAG):
                     return str(t)[len(PID_TAG):]
+            aid, dim_name = actor.id, actor.dimension.name
+            if aid in self.pending_pid:          # asked again before the tag was written: the same id
+                return self.pending_pid[aid]
             pid = uuid.uuid4().hex[:12]
-            actor.add_scoreboard_tag(PID_TAG + pid)
+            self.pending_pid[aid] = pid
+
+            def tag():
+                self.pending_pid.pop(aid, None)
+                a = find_actor(self.plugin, aid, dim_name)
+                if a is not None and self.pid_of(a) is None:
+                    try:
+                        a.add_scoreboard_tag(PID_TAG + pid)
+                    except Exception:
+                        pass
+            self.plugin.server.scheduler.run_task(self.plugin, tag, delay=1)
             return pid
         except Exception:
             return None
@@ -216,6 +238,14 @@ class Pets:
             return player.send_message("§bYour pets: §f" + ", ".join(f"{p['name']} §7({p['kind'].title()})§f" for p in pets))
         t = text.casefold()
         word, _, rest = text.partition(" ")
+        named_exactly = any(p["name"].casefold() == t for p in pets)
+        if t in ("guide", "habitat", "habitats") and not named_exactly:
+            return self.guide(player)
+        if word.lower() in ("home", "sethome") and not named_exactly:
+            chosen = self.pick(pets, rest) if rest.strip() else (pets if len(pets) == 1 else [])
+            if len(chosen) != 1:
+                return player.send_message("§7Stand where you want its home and type §f/pet home <name>§7 with one pet's name. §8(or tap a pet in /pet)")
+            return self.set_home_here(player, chosen[0])
         if word.lower() in ("young", "little", "baby", "grow") and not any(p["name"].casefold() == t for p in pets):
             chosen = self.pick(pets, rest) if rest.strip() else []
             if len(chosen) != 1:
@@ -230,35 +260,210 @@ class Pets:
             return player.send_message(f"§cYou don't have a pet called {clean_name(text) or text}. §7Type §f/pet§7 to see them.")
         self.bring(player, chosen)
 
+    # ---------- the pet manager ----------
     def menu(self, player, pets):
+        """My Pets: every pet with its mood and how settled in it is, and one tap to its page."""
         from endstone.form import ActionForm
-        form = ActionForm(title="§lMy Pets", content="Tap a pet to bring it to you, or to keep it little forever. Pets can't come into spawn or another dimension.")
-        if len(pets) > 1:
-            form.add_button("§l§bBring everyone§r\n§8" + f"{len(pets)} pets", on_click=lambda p: self.bring(p, self.named(p.xuid)))
-        for pet in pets[:40]:
-            label, colour, _ = self.life.mood(pet["id"])
-            form.add_button(f"§l{pet['name']}§r\n§8{pet['kind'].title()}{' · little forever' if pet.get('young') else ''} · {colour}{label}",
-                            on_click=lambda p, pid=pet["id"]: self.page(p, pid))
+        rows = [(pet, self.life.status(pet["id"])) for pet in pets[:40]]
+        happy = sum(1 for _, st in rows if st["fun"] >= 55)
+        bored = [pet["name"] for pet, st in rows if st["fun"] < 30]
+        lines = [f"§7{len(rows)} pet{'s' if len(rows) != 1 else ''}  §8·  §a{happy} happy"
+                 + (f"  §8·  §e{len(bored)} could use some fun" if bored else ""),
+                 "§8Tap a pet to see how it is doing, bring it to you or choose its home. Pets can't come into spawn or another dimension."]
+        form = ActionForm(title="§l§bMy Pets", content="\n".join(lines))
+        if len(rows) > 1:
+            form.add_button("§l§bBring everyone§r\n§8" + f"{len(rows)} pets", icon="textures/ui/FriendsIcon",
+                            on_click=lambda p: self.bring(p, self.named(p.xuid)))
+        for pet, st in rows:
+            form.add_button(f"§l{pet['name']}§r\n§8{pet['kind'].title()} §8· {st['mood_colour']}{st['mood']} §8· {st['tier_colour']}{st['tier']}",
+                            icon=KIND_ICON.get(pet["kind"]), on_click=lambda p, pid=pet["id"]: self.page(p, pid))
+        form.add_button("§lHabitat guide§r\n§8What each pet loves", icon="textures/blocks/grass_side_carried", on_click=self.guide)
         player.send_form(form)
 
+    @staticmethod
+    def spot(home):
+        """'the Overworld, 120 64 -30' for a home spot."""
+        return f"{Pets.dim_label(home[0])}, {int(home[1])} {int(home[2])} {int(home[3])}"
+
     def page(self, player, pid):
-        """One pet's page: bring it, keep it little forever (or let it grow up)."""
+        """One pet's page: its feelings, where it lives, and everything you can do for it."""
         from endstone.form import ActionForm
         pet = next((x for x in self.named(player.xuid) if x["id"] == pid), None)
         if pet is None:
             return player.send_message("§cThat pet isn't in your list any more.")
-        label, colour, tip = self.life.mood(pid)
-        lines = [f"§7{pet['kind'].title()} · Mood: {colour}{label}§7 · " + ("§bStays little forever" if pet["young"] else "§7Grows up normally")]
-        if tip:
-            lines.append(f"§8{tip}")
-        form = ActionForm(title=f"§l{pet['name']}", content="\n".join(lines))
-        form.add_button(f"§lBring {pet['name']} to me", on_click=lambda p: self.bring(p, [pet]))
-        if pet["young"]:
-            form.add_button(f"§lLet {pet['name']} grow up§r\n§8Back to normal growing", on_click=lambda p: self.set_young(p, pet, False))
+        st = self.life.status(pid)
+        hab = H.habitat_of(KIND_TYPE.get(pet["kind"]))
+        fun_col = st["mood_colour"]
+        lines = [f"§7{pet['kind'].title()}" + (" §b· stays little forever" if pet["young"] else "") + (f" §8· {hab['name']}" if hab else ""), "",
+                 f"§fFun §8     {H.bar(st['fun'], 14, fun_col)} {fun_col}{st['mood']}",
+                 f"§fSettled §8 {H.bar(st['settled'], 14, st['tier_colour'])} {st['tier_colour']}{st['tier']}"]
+        if st["comfort"] is not None:
+            lines.append(f"§fHabitat §8 {H.bar(st['comfort'], 14, st['level_colour'])} {st['level_colour']}{st['level']}")
+        home = st["home"]
+        if home:
+            away = ""
+            try:
+                if home[0] == player.dimension.name:
+                    d = int(((player.location.x - home[1]) ** 2 + (player.location.z - home[3]) ** 2) ** 0.5)
+                    away = f" §8· {d} blocks from you"
+            except Exception:
+                pass
+            lines.append(f"§fHome §8     §7{self.spot(home)} §8({'you chose it' if home[4] else 'it picked it'}){away}")
         else:
-            form.add_button(f"§lKeep {pet['name']} little forever§r\n§8Stays a baby, never grows up", on_click=lambda p: self.set_young(p, pet, True))
+            lines.append("§fHome §8     §7not chosen yet. §8It picks a comfortable spot itself, or you can set it below.")
+        if st["tip"]:
+            lines += ["", f"§e{st['tip']}"]
+        elif st["mood"] in ("Bored", "Lonely"):
+            lines += ["", f"§e{TIP}"]
+        form = ActionForm(title=f"§l{pet['name']}", content="\n".join(lines))
+        form.add_button(f"§lBring {pet['name']} to me", icon=KIND_ICON.get(pet["kind"]), on_click=lambda p: self.bring(p, [pet]))
+        form.add_button("§lSet its home here§r\n§8Where I'm standing now", icon="textures/blocks/planks_oak", on_click=lambda p: self.set_home_here(p, pet))
+        if home:
+            form.add_button(f"§lSend {pet['name']} home§r\n§8It walks back to its home", icon="textures/blocks/log_oak", on_click=lambda p: self.send_home(p, pet))
+        form.add_button("§lHabitat§r\n§8What it likes around it", icon="textures/blocks/grass_side_carried", on_click=lambda p: self.habitat_page(p, pid))
+        form.add_button("§lRename§r\n§8Pick a new name", icon="textures/items/name_tag", on_click=lambda p: self.rename_form(p, pet))
+        if pet["young"]:
+            form.add_button(f"§lLet {pet['name']} grow up§r\n§8Back to normal growing", icon="textures/items/apple", on_click=lambda p: self.set_young(p, pet, False))
+        else:
+            form.add_button(f"§lKeep {pet['name']} little forever§r\n§8Stays a baby, never grows up", icon="textures/items/cake", on_click=lambda p: self.set_young(p, pet, True))
         form.add_button("§lBack", on_click=lambda p: self.command(p, []))
         player.send_form(form)
+
+    def habitat_page(self, player, pid, here=False):
+        """What a pet likes, and how its surroundings (or the spot you stand on) measure up."""
+        from endstone.form import ActionForm
+        pet = next((x for x in self.named(player.xuid) if x["id"] == pid), None)
+        if pet is None:
+            return player.send_message("§cThat pet isn't in your list any more.")
+        kind = KIND_TYPE.get(pet["kind"])
+        hab = H.habitat_of(kind)
+        if hab is None:
+            return self.page(player, pid)
+        st = self.life.status(pid)
+        likes = ", ".join(H.LABELS[k].lower() for k in sorted(hab["wants"], key=lambda k: -hab["wants"][k][0]))
+        lines = [f"§f{hab['name']}", f"§7{pet['name']} likes: {likes}, and room to roam.", ""]
+        if here:
+            try:
+                comfort, rows, tip = self.life.survey(player.dimension, player.location, kind)
+            except Exception:
+                comfort, rows, tip = 0, [], "I couldn't look at this spot."
+            level, col = H.level_of(comfort)
+            lines += [f"§fWhere you stand: {H.bar(comfort, 14, col)} {col}{level}", ""]
+        else:
+            rows, tip, comfort = st["rows"], st["tip"], st["comfort"]
+            if comfort is None:
+                lines += ["§8It hasn't looked around yet. Stay near it for a little while,", "§8or tap Check this spot to see how a place suits it.", ""]
+            else:
+                level, col = H.level_of(comfort)
+                lines += [f"§fWhere it is: {H.bar(comfort, 14, col)} {col}{level}" + ("" if st["loaded"] else " §8(last time)"), ""]
+        lines += H.describe(rows)
+        if tip:
+            lines += ["", f"§e{tip}"]
+        lines += ["", f"§8{H.BUILD.get(kind, '')}"]
+        form = ActionForm(title=f"§l{pet['name']}'s habitat", content="\n".join(lines))
+        form.add_button("§lCheck the spot I'm on§r\n§8See how it would suit " + pet["name"], icon="textures/ui/magnifyingGlass", on_click=lambda p: self.habitat_page(p, pid, True))
+        form.add_button("§lSet its home here", icon="textures/blocks/planks_oak", on_click=lambda p: self.set_home_here(p, pet))
+        form.add_button("§lBack", on_click=lambda p: self.page(p, pid))
+        player.send_form(form)
+
+    def guide(self, player):
+        """The habitat guide: what each kind of pet loves and how to build it a home."""
+        from endstone.form import ActionForm
+        lines = ["§7Every pet has a natural habitat. A pet that has a comfortable home gets used to it: it plays more, "
+                 "heals a little while it rests there and gets bored more slowly.", ""]
+        for kind, name, likes in H.guide():
+            lines += [f"§l{OWNABLE[kind][0]} §r§8· §f{name}", f"§7Loves: {', '.join(likes)}.", f"§8{H.BUILD.get(kind, '')}", ""]
+        lines.append("§7Set a pet's home in §f/pet§7 > its page > Set its home here.")
+        form = ActionForm(title="§l§bPets & habitats", content="\n".join(lines))
+        form.add_button("§lBack", on_click=lambda p: self.command(p, []))
+        player.send_form(form)
+
+    # ---------- homes ----------
+    def set_home_here(self, player, pet):
+        """The spot you stand on becomes the pet's home. It gets used to it over time."""
+        tp = getattr(self.plugin, "teleports", None)
+        if tp is not None and tp.in_minigame(player):
+            return player.send_message("§cYou can't set a home during a minigame.")
+        if self.in_spawn(player):
+            return player.send_message("§cPets can't live at spawn. Walk a few steps out and try again.")
+        l, dim = player.location, player.dimension
+        kind = KIND_TYPE.get(pet["kind"])
+        try:
+            comfort, _, tip = self.life.survey(dim, l, kind)
+        except Exception:
+            comfort, tip = None, ""
+        self.life.set_home(pet["id"], dim.name, l.x, l.y, l.z, manual=True)
+        self.life.flush()
+        msg = f"§a{pet['name']}'s home is here. §7It will get used to it the more time it spends here."
+        if comfort is not None:
+            level, col = H.level_of(comfort)
+            msg += f" §8This spot is {col}{level.lower()} §8for a {pet['kind']}."
+        player.send_message(msg)
+        if tip and comfort is not None and comfort < 55:
+            player.send_message(f"§e{tip}")
+
+    def send_home(self, player, pet):
+        """A pet that is close enough walks (jumps) back to its home. Home has to be loaded."""
+        from endstone.level import Location
+        pid = pet["id"]
+        home = self.life.fam_of(pid)["home"]
+        if not home:
+            return player.send_message(f"§e{pet['name']} has no home yet. §7Stand where you want it and tap Set its home here.")
+        uid, now = str(player.unique_id), time.time()
+        wait = CALL_COOLDOWN - (now - self.called.get(uid, 0))
+        if wait > 0:
+            return player.send_message(f"§7Give it a moment: try again in {int(wait) + 1} s.")
+        tp = getattr(self.plugin, "teleports", None)
+        if tp is not None and tp.in_minigame(player):
+            return player.send_message("§cYou can't send pets home during a minigame.")
+        a = self.locate({pid}, player.xuid).get(pid)
+        if a is None:
+            return player.send_message(f"§e{pet['name']} §7is too far away to send. Bring it to you first, then send it home.")
+        dim = self.plugin.server.level.get_dimension(home[0])
+        if dim is None or a.dimension.name != home[0]:
+            return player.send_message(f"§e{pet['name']}'s home is in {self.dim_label(home[0])}. §7Pets can't cross dimensions on their own.")
+        if self.life.in_spawn(home[0], home[1], home[3]):
+            return player.send_message("§cThat home is inside spawn, where pets can't go. Pick a new home.")
+        from endstone_galaxylink.safety import area_loaded
+        if not area_loaded(dim, home[1] - 2, home[3] - 2, home[1] + 2, home[3] + 2):
+            return player.send_message(f"§e{pet['name']}'s home isn't loaded right now. §7Walk closer to it first.")
+        self.called[uid] = now
+        try:
+            a.teleport(Location(dim, home[1], home[2], home[3]))
+        except Exception:
+            return player.send_message("§cIt couldn't get home just now. Try again in a moment.")
+        self.note(a, pid)
+        player.send_message(f"§a{pet['name']} §7is home.")
+
+    # ---------- rename ----------
+    def rename_form(self, player, pet):
+        from endstone.form import ModalForm, TextInput
+        pid, what = pet["id"], pet["kind"].title()
+
+        def submit(p, data):
+            try:
+                import json
+                raw = json.loads(data)[0] if isinstance(data, str) else data[0]
+            except Exception:
+                raw = ""
+            uid = p.unique_id
+            self.plugin.server.scheduler.run_task(self.plugin, lambda: self.rename_later(uid, pid, what, raw), delay=2)
+        try:
+            player.send_form(ModalForm(title=f"Rename {pet['name']}", controls=[TextInput("New name", f"e.g. {self.example(what)}", pet["name"])],
+                                       submit_button="Done", on_submit=submit))
+        except Exception as e:
+            self.plugin.logger.warning(f"Pet rename popup failed: {e}")
+
+    def rename_later(self, uid, pid, what, raw):
+        player = alive(self.plugin, uid)
+        if player is None:
+            return
+        if not clean_name(raw):
+            return
+        actor = self.locate({pid}, player.xuid).get(pid)
+        if actor is None:
+            return player.send_message("§eYour pet has to be close by to be renamed. §7Bring it to you first, then rename it.")
+        self.set_name(player, actor, what, raw)
 
     def set_young(self, player, pet, on):
         """Keeps a pet a baby forever (or lets it grow up). The pet has to be close enough to be found."""
@@ -295,7 +500,7 @@ class Pets:
                 continue
             for a in actors:
                 try:
-                    if type_of(a) not in OWNABLE:
+                    if type_of(a) not in OWNABLE or not getattr(a, "is_valid", True):
                         continue
                     pid = self.pid_of(a)
                     if pid in pids and owner_of(a)[0] == str(xuid):
@@ -425,13 +630,21 @@ class Pets:
                 a.teleport(Location(player.dimension, x, l.y, z))
                 self.note(a, pet["id"])
                 count += 1
-                self.plugin.server.scheduler.run_task(self.plugin, lambda a=a: self.plugin.penguins.hearts(a) if a.is_valid else None, delay=3)
+                self.hearts_later(a.id, a.dimension.name)
             except Exception as e:
                 self.plugin.logger.warning(f"/pet couldn't move {pet['name']}: {e}")
         if count:
             names = [p["name"] for p in pets if found.get(p["id"]) is not None]
             player.send_message("§aHere " + ("they come" if count > 1 else "it comes") + f": §f{', '.join(names[:6])}" + (f" and {len(names) - 6} more" if len(names) > 6 else "") + "§a!")
         return count
+
+    def hearts_later(self, aid, dim_name):
+        """A few hearts over a pet a moment from now (a fresh look at it, in case it has gone)."""
+        def show():
+            a = find_actor(self.plugin, aid, dim_name)
+            if a is not None:
+                self.plugin.penguins.hearts(a)
+        self.plugin.server.scheduler.run_task(self.plugin, show, delay=3)
 
     @staticmethod
     def dim_label(name):
@@ -440,28 +653,57 @@ class Pets:
 
     # ---------- names ----------
     def ask_name(self, player, actor, what, baby=False):
-        """A popup to name the pet. Closing it keeps the pet nameless (you can name it later with a name tag)."""
+        """A popup to name the pet. Closing it keeps the pet nameless (you can name it later with a name tag).
+        Only the pet's id is kept while the popup is open: the pet may wander off, die or unload before the player
+        finishes typing, and touching a pet that is gone can crash the whole server."""
+        try:
+            aid, dim_name, pid = actor.id, actor.dimension.name, self.pid_of(actor)
+        except Exception:
+            return
+        uid = player.unique_id
+
         def show():
-            if not player.is_valid or not getattr(actor, "is_valid", True):
+            p = alive(self.plugin, uid)
+            if p is None or find_actor(self.plugin, aid, dim_name) is None:
                 return
             from endstone.form import ModalForm, TextInput
             label = f"What would you like to name your {'baby ' if baby else ''}{what}?"
 
-            def submit(p, data):
+            def submit(pl, data):
                 try:
                     import json
                     raw = json.loads(data)[0] if isinstance(data, str) else data[0]
                 except Exception:
                     raw = ""
-                self.set_name(p, actor, what, raw, baby)
+                # not inside the form reply itself: the change is made a moment later, on a fresh look at the pet
+                self.plugin.server.scheduler.run_task(
+                    self.plugin, lambda: self.set_name_later(uid, aid, dim_name, pid, what, raw, baby), delay=2)
             try:
-                player.send_form(ModalForm(title=f"Name your {'baby ' if baby else ''}{what}",
-                                           controls=[TextInput(label, f"e.g. {self.example(what)}", "")],
-                                           submit_button="Done", on_submit=submit))
+                p.send_form(ModalForm(title=f"Name your {'baby ' if baby else ''}{what}",
+                                      controls=[TextInput(label, f"e.g. {self.example(what)}", "")],
+                                      submit_button="Done", on_submit=submit))
             except Exception as e:
                 self.plugin.logger.warning(f"Pet name popup failed: {e}")
         # a moment later, so the taming hearts show first
         self.plugin.server.scheduler.run_task(self.plugin, show, delay=12)
+
+    def set_name_later(self, uid, aid, dim_name, pid, what, raw, baby=False):
+        """The naming popup was answered: find the pet again (by its game id, or else by its pet-list id) and name it."""
+        player = alive(self.plugin, uid)
+        if player is None:
+            return
+        actor = find_actor(self.plugin, aid, dim_name)
+        if actor is None and pid:
+            actor = self.locate({pid}, player.xuid).get(pid)       # it was replaced by a new body (growing up, a new area)
+        try:
+            if actor is not None and owner_of(actor)[0] != str(player.xuid):
+                actor = None
+        except Exception:
+            actor = None
+        if actor is None:
+            player.send_message(f"§7Your {what.lower()} wandered off before it got its name. §fRename it from §b/pet§f when it is back with you.")
+            return
+        self.set_name(player, actor, what, raw, baby)
 
     @staticmethod
     def example(what):
@@ -475,7 +717,7 @@ class Pets:
         try:
             if filt is not None and filt.bad_spans(name):
                 player.send_message("§cPlease pick a different name.")
-                return self.ask_name(player, actor, what)
+                return self.ask_name(player, actor, what, baby)
         except Exception:
             pass
         try:
@@ -486,15 +728,14 @@ class Pets:
             return
         self.remember(actor, player.xuid, what, name)
         player.send_message(f"§aSay hi to §f{name}§a, your {what.lower()}!")
-        if baby:
-            player.send_message(f"§7Tip: type §f/pet§7 and tap §f{name}§7 to keep it little forever.")
+        player.send_message(f"§7Tip: type §f/pet§7 and tap §f{name}§7 to set its home. Pets get used to a place they like." + (" You can also keep it little forever there." if baby else ""))
 
     # ---------- babies ----------
     def on_spawn(self, event):
         """A pet just appeared: if it's next to two pets with the same owner, it's their baby."""
         try:
             if type_of(event.actor) in OWNABLE:
-                self.waiting.append((time.time(), event.actor))
+                self.waiting.append((time.time(), event.actor.id, event.actor.dimension.name))   # its id, not the object: it is looked up fresh later
         except Exception:
             pass
 
@@ -502,10 +743,12 @@ class Pets:
         if not self.waiting:
             return
         now = time.time()
-        ready, self.waiting = [a for t, a in self.waiting if now - t >= 0.4], [(t, a) for t, a in self.waiting if now - t < 0.4]
-        for baby in ready:
+        ready, self.waiting = [w for w in self.waiting if now - w[0] >= 0.4], [w for w in self.waiting if now - w[0] < 0.4]
+        ready, self.waiting = ready[:4], ready[4:] + self.waiting      # a few per look (each one looks through a world's mobs)
+        for _, aid, dim_name in ready:
             try:
-                if not baby.is_valid or owner_of(baby)[0]:
+                baby = find_actor(self.plugin, aid, dim_name)
+                if baby is None or owner_of(baby)[0]:
                     continue
                 kind = type_of(baby)
                 b = baby.location

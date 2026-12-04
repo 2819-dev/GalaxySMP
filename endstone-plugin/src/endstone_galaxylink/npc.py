@@ -5,8 +5,8 @@ move or remove it). Everyone else taps it to use it. NPCs don't move and can't b
 If one ever goes missing, /shopnpc fix puts back the NPCs near you.
 
 Crash-safe: we never keep hold of an NPC's mob between ticks (touching a remembered mob later can crash
-the server). We only touch the mob inside events that hand it to us fresh (spawn, tap, hit), and use
-commands that find it by its tag.
+the server). A mob is only read inside the event that hands it to us fresh (spawn, tap, hit); anything that CHANGES
+it (name, tags, moving it back) happens a tick later, on a mob found again by its id, and commands find it by its tag.
 """
 
 import json
@@ -111,7 +111,7 @@ class NpcManager:
         return "nether" if "nether" in n else "the_end" if "end" in n else "overworld"
 
     def on_spawn(self, event):
-        """ActorSpawnEvent: the NPC we're summoning right now."""
+        """ActorSpawnEvent: the NPC we're summoning right now. Only its id is noted here."""
         want = self.expecting
         if want is None:
             return
@@ -120,20 +120,23 @@ class NpcManager:
             actor = event.actor
             if actor.type != kind:
                 return
+            aid = actor.id
         except Exception:
             return
         self.expecting = None
-        # set it up on the next tick, once it's fully in the world
-        self.plugin.server.scheduler.run_task(self.plugin, lambda: self.setup(nid, actor), delay=1)
+        # set it up on the next tick, once it's fully in the world (found again by its id, the object isn't kept)
+        self.plugin.server.scheduler.run_task(self.plugin, lambda: self.setup(nid, aid), delay=1)
 
-    def setup(self, nid, actor):
+    def setup(self, nid, aid):
         """Right after it spawned (the next tick): tag it, name it, and make it stand still."""
+        from endstone_galaxylink.safety import find_actor
         rec = self.npcs.get(nid)
         if rec is None:
             return
+        actor = find_actor(self.plugin, aid)   # None: it disappeared in that tick (its area unloaded): never touch it
+        if actor is None:
+            return
         try:
-            if not actor.is_valid:   # it disappeared in that tick (its area unloaded): never touch it
-                return
             actor.add_scoreboard_tag(TAG)
             actor.add_scoreboard_tag(f"{TAG}_{nid}")
             actor.name_tag = rec["name"]
@@ -165,15 +168,31 @@ class NpcManager:
         return False
 
     def tidy(self, nid, actor):
-        """Inside a tap/hit event (the mob is fresh): fix its name and put it back on its spot if it moved."""
+        """Inside a tap/hit event (the mob is fresh, so it's only READ here): if its name is wrong or it moved off its
+        spot, fix that a tick later (changing a mob inside the event itself isn't safe)."""
         rec = self.npcs.get(nid)
         if rec is None:
             return
         try:
-            if actor.name_tag != rec["name"]:
-                actor.name_tag = rec["name"]
+            aid = actor.id
             l = actor.location
-            if math.dist((l.x, l.y, l.z), (rec["x"], rec["y"], rec["z"])) > 0.5:
+            wrong_name = actor.name_tag != rec["name"]
+            moved = math.dist((l.x, l.y, l.z), (rec["x"], rec["y"], rec["z"])) > 0.5
+        except Exception:
+            return
+        if wrong_name or moved:
+            self.plugin.server.scheduler.run_task(self.plugin, lambda: self.tidy_later(nid, aid, wrong_name, moved), delay=1)
+
+    def tidy_later(self, nid, aid, wrong_name, moved):
+        from endstone_galaxylink.safety import find_actor
+        rec = self.npcs.get(nid)
+        actor = find_actor(self.plugin, aid) if rec is not None else None
+        if actor is None:
+            return
+        try:
+            if wrong_name:
+                actor.name_tag = rec["name"]
+            if moved:
                 from endstone.level import Location
                 actor.teleport(Location(actor.dimension, rec["x"], rec["y"], rec["z"], 0.0, rec["yaw"]))
         except Exception:
@@ -207,6 +226,8 @@ class NpcManager:
         if nid in self.npcs:
             self.kill_tagged(nid)
         self.npcs.pop(nid, None)
+        self.held.discard(nid)
+        self.last_try.pop(nid, None)
         self.db.execute("DELETE FROM npcs WHERE id = ?", (nid,))
         self.db.commit()
 

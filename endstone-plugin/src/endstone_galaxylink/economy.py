@@ -11,7 +11,7 @@ import time
 
 from endstone.form import ActionForm
 
-from endstone_galaxylink import money
+from endstone_galaxylink import money, ui
 
 START_CENTS = 1000 * 100     # every new player gets $1,000
 HUD_TICKS = 20               # money display refresh (once a second)
@@ -280,13 +280,12 @@ class Economy:
         rows = self.top(10)
         lines = []
         for i, (xuid, name, cents) in enumerate(rows, 1):
-            medal = {1: "§6", 2: "§7", 3: "§c"}.get(i, "§f")
-            lines.append(f"{medal}#{i} §f{name} §8- §e{money.fmt(cents)}")
+            medal = {1: "§6§l", 2: "§f§l", 3: "§c§l"}.get(i, "§7")
+            lines.append(f"{medal}{i:>2}§r  §f{name}  §e{money.fmt(cents)}")
         if not lines:
             lines.append("§7No one has any money yet.")
-        lines.append("")
-        lines.append(f"§7You: §e{self.balance_text(player)}")
-        lines.append("§8Full list: galaxymc.us/leaderboard")
-        form = ActionForm(title="§lMoney Leaderboard", content="\n".join(lines))
-        form.add_button("Close")
+        form = ActionForm(title=ui.title("Richest Players", "money"), content=ui.page([
+            ui.intro("The top 10 on the server.", divider=False), "\n".join(lines),
+            f"{ui.kv('You', self.balance_text(player), 6)}\n§8Full list: galaxymc.us/leaderboard"]))
+        ui.close(form)
         player.send_form(form)

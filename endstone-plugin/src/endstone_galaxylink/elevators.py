@@ -136,6 +136,9 @@ class Elevators:
         """Iron doors right next to the cabin at a floor (their bottom half)."""
         d = self.dim(e)
         out = []
+        from endstone_galaxylink.safety import area_loaded
+        if not area_loaded(d, e["x1"] - 1, e["z1"] - 1, e["x2"] + 1, e["z2"] + 1):
+            return out   # the chunks next to the shaft aren't loaded: leave the doors alone
         for x in range(e["x1"] - 1, e["x2"] + 2):
             for z in range(e["z1"] - 1, e["z2"] + 2):
                 if e["x1"] <= x <= e["x2"] and e["z1"] <= z <= e["z2"]:
@@ -220,7 +223,8 @@ class Elevators:
             event.cancel()
             if self._debounce(p):
                 if not self.allowed(p):
-                    self.check_tool(p)
+                    from endstone_galaxylink.safety import later
+                    later(self.plugin, p, self.check_tool, 1)   # takes the tool out of their inventory: not inside the tap itself
                 else:
                     self.menu(p)
             return True
@@ -269,7 +273,8 @@ class Elevators:
     def call(self, player, eid, y):
         e = self.list[eid]
         if e["row"] == y and eid not in self.trips:
-            self.set_doors(e, y, True)
+            # (changing blocks isn't done inside a tap or a form reply: a tick later)
+            self.plugin.server.scheduler.run_task(self.plugin, lambda: self.set_doors(e, y, True), delay=1)
             return player.send_tip(f"§aThe elevator is here: {self.floor_name(e, y)}")
         if y not in e["queue"]:
             e["queue"].append(y)
@@ -348,49 +353,59 @@ class Elevators:
         if self.ticks % 50 == 0 and self.list:
             self.repair()
         for eid in list(self.trips):
-            t = self.trips[eid]
-            e = self.list.get(eid)
-            if not e:
+            try:
+                self.move(eid, Location)
+            except Exception as ex:   # one broken elevator (e.g. its world is gone) must not stop the others
                 self.trips.pop(eid, None)
+                if time.time() - getattr(self, "_warned", 0) > 60:
+                    self._warned = time.time()
+                    self.plugin.logger.warning(f"Elevator {eid} stopped: {type(ex).__name__}: {ex}")
+
+    def move(self, eid, Location):
+        """One step of one trip."""
+        t = self.trips[eid]
+        e = self.list.get(eid)
+        if not e:
+            self.trips.pop(eid, None)
+            return
+        if not self._loaded(e):
+            return   # nobody is near and its chunks unloaded: wait until they load again
+        if t["wait"] > 0:
+            t["wait"] -= 2
+            if t["wait"] <= 0:
+                t["riders"] = [str(p.unique_id) for p in self.riders(e)]
+            return
+        distance = abs(t["to"] - t["from"])
+        t["p"] = min(distance, t["p"] + STEP)
+        floor_top = t["from"] + 1 + t["dir"] * t["p"]  # where riders' feet are
+        row = math.floor(floor_top - 1) if t["dir"] == 1 else math.floor(floor_top - 1 - 1e-9)
+        if t["p"] >= distance:
+            row = t["to"]  # stop exactly at the floor
+        if row != e["row"]:
+            # going up: put the floor under them first; going down: lower it first. Then clear the old row.
+            old = e["row"]
+            self.set_row(e, row, e["floor_block"])
+            self.set_row(e, old, None)
+            e["row"] = row
+        dim = self.dim(e)
+        for uid in t["riders"] or []:
+            p = next((x for x in self.plugin.server.online_players if str(x.unique_id) == uid), None)
+            if p is None or p.dimension.name != e["dim"]:
                 continue
-            if not self._loaded(e):
-                continue   # nobody is near and its chunks unloaded: wait until they load again
-            if t["wait"] > 0:
-                t["wait"] -= 2
-                if t["wait"] <= 0:
-                    t["riders"] = [str(p.unique_id) for p in self.riders(e)]
-                continue
-            distance = abs(t["to"] - t["from"])
-            t["p"] = min(distance, t["p"] + STEP)
-            floor_top = t["from"] + 1 + t["dir"] * t["p"]  # where riders' feet are
-            row = math.floor(floor_top - 1) if t["dir"] == 1 else math.floor(floor_top - 1 - 1e-9)
-            if t["p"] >= distance:
-                row = t["to"]  # stop exactly at the floor
-            if row != e["row"]:
-                # going up: put the floor under them first; going down: lower it first. Then clear the old row.
-                old = e["row"]
-                self.set_row(e, row, e["floor_block"])
-                self.set_row(e, old, None)
-                e["row"] = row
-            dim = self.dim(e)
-            for uid in t["riders"] or []:
-                p = next((x for x in self.plugin.server.online_players if str(x.unique_id) == uid), None)
-                if p is None or p.dimension.name != e["dim"]:
-                    continue
-                l = p.location
-                if not (e["x1"] - 0.3 <= l.x < e["x2"] + 1.3 and e["z1"] - 0.3 <= l.z < e["z2"] + 1.3):
-                    continue  # stepped out
-                p.teleport(Location(dim, l.x, floor_top, l.z, l.pitch, l.yaw))
-                arrow = "§a▲" if t["dir"] == 1 else "§c▼"
-                nearest = min(e["floors"], key=lambda f: abs(f["y"] + 1 - floor_top))
-                try:
-                    p.send_tip(f"{arrow} §f{nearest['name']} §7→ §f{self.floor_name(e, t['to'])}")
-                except Exception:
-                    pass
-                if int(t["p"] / STEP) % 10 == 0:
-                    self._sound(p, "minecart.base", 0.25, 0.6)
-            if t["p"] >= distance:
-                self.arrive(eid)
+            l = p.location
+            if not (e["x1"] - 0.3 <= l.x < e["x2"] + 1.3 and e["z1"] - 0.3 <= l.z < e["z2"] + 1.3):
+                continue  # stepped out
+            p.teleport(Location(dim, l.x, floor_top, l.z, l.pitch, l.yaw))
+            arrow = "§a▲" if t["dir"] == 1 else "§c▼"
+            nearest = min(e["floors"], key=lambda f: abs(f["y"] + 1 - floor_top))
+            try:
+                p.send_tip(f"{arrow} §f{nearest['name']} §7→ §f{self.floor_name(e, t['to'])}")
+            except Exception:
+                pass
+            if int(t["p"] / STEP) % 10 == 0:
+                self._sound(p, "minecart.base", 0.25, 0.6)
+        if t["p"] >= distance:
+            self.arrive(eid)
 
     def _sound_uid(self, uid, sound, volume, pitch):
         from endstone_galaxylink.safety import alive

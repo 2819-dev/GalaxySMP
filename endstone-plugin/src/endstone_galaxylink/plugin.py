@@ -54,7 +54,7 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 
-VERSION = "2.102.0"
+VERSION = "2.103.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -443,11 +443,23 @@ class GalaxyLink(Plugin):
         return "§r ".join(tags) + "§r\n" + name if tags else name
 
     def refresh_tags(self):
-        if self._voice:
-            self._voice._apply_icons()
-        else:
-            for p in self.server.online_players:
-                p.name_tag = self.compose_tag(p, None)
+        """Puts every player's name tag right. Done a tick later (and once, however many ask), not inside the join, death or
+        form that asked: changing a player's name tag in the middle of an event is the kind of thing that can crash the server."""
+        if getattr(self, "_tags_queued", False):
+            return
+        self._tags_queued = True
+
+        def run():
+            self._tags_queued = False
+            try:
+                if self._voice:
+                    self._voice._apply_icons()
+                else:
+                    for p in self.server.online_players:
+                        p.name_tag = self.compose_tag(p, None)
+            except Exception as e:
+                self.logger.warning(f"Name tags failed: {type(e).__name__}: {e}")
+        self.server.scheduler.run_task(self, run, delay=1)
 
     # ---------- operator on/off from the website (Control Panel, owner only) ----------
     # Operator status saved by an old Realm lives in the player's own data, so the server's /deop
@@ -501,7 +513,7 @@ class GalaxyLink(Plugin):
     def on_player_join(self, event: PlayerJoinEvent):
         player = event.player
         if not self.servercontrol.can_login(player):  # in case the login check was skipped
-            player.kick(self.servercontrol.kick_text())
+            later(self, player, lambda p: p.kick(self.servercontrol.kick_text()), 1)   # not inside the join event itself
             return
         brand_new = self.progress.load(player.xuid) is None
         try:   # a cleaner join line in chat: [+] Name (welcome for brand-new players)
@@ -509,7 +521,7 @@ class GalaxyLink(Plugin):
                                   else f"§8[§a+§8] §7{player.name}")
         except Exception:
             pass
-        self.server.scheduler.run_task(self, lambda: self.penguins.on_join(player) if player.is_valid else None, delay=40)  # normal speed and hearts
+        later(self, player, self.penguins.on_join, 40)  # normal speed and hearts (a fresh player object, only if they're still online)
         try:
             self.dungeons.on_join(player)   # logged off inside a dungeon: back to spawn
         except Exception as e:
@@ -532,9 +544,9 @@ class GalaxyLink(Plugin):
                 self.welcome.after(player, fn)   # once they press Continue
         else:
             later(self, player, self.welcome.give_compass, 60)   # the GalaxySMP Menu compass in the last hotbar slot
-            self.server.scheduler.run_task(self, lambda: self.support.on_join(player) if player.is_valid else None, delay=60)  # staff answers to /support
-            self.server.scheduler.run_task(self, lambda: self.market.on_join(player) if player.is_valid else None, delay=80)  # items from buy orders
-            self.server.scheduler.run_task(self, lambda: self.visits.on_join(player) if player.is_valid else None, delay=100)  # Visit picked on the website
+            later(self, player, self.support.on_join, 60)  # staff answers to /support
+            later(self, player, self.market.on_join, 80)   # items from buy orders
+            later(self, player, self.visits.on_join, 100)  # Visit picked on the website
         pending = self._pending_ops()
         if str(player.xuid) in pending:
             try:
@@ -900,7 +912,13 @@ class GalaxyLink(Plugin):
 
         def run():
             if only_if is not None and not only_if():
-                return fn()
+                try:   # idle: no bookkeeping, but an error must still not escape (the server would print its whole traceback every tick)
+                    return fn()
+                except Exception as e:
+                    if time.time() - last[0] > 60:
+                        last[0] = time.time()
+                        self.logger.warning(f"{what} failed: {type(e).__name__}: {e}")
+                return
             cw.mark(what)
             t0 = time.perf_counter()
             try:
@@ -941,35 +959,44 @@ class GalaxyLink(Plugin):
             self.logger.info("Removed the old friend bot files (BisectHosting's Xbox Broadcast is used instead).")
 
     def on_disable(self) -> None:
-        if getattr(self, "blocklog", None):
-            self.blocklog.flush()
-        if getattr(self, "progress", None):
-            self.progress.save()
-        if getattr(self, "jobs", None):
+        # Each step on its own: an error in one must not skip the rest (the world must be released, the database closed and
+        # the "still running" note removed, or the next start reports a crash that didn't happen).
+        def step(what, fn):
             try:
-                self.jobs.save()
-            except Exception:
-                pass
-        if getattr(self, "diagnostics", None):
-            try:
-                self.diagnostics.stopping()
-            except Exception:
-                pass
-        if getattr(self, "sift", None):
-            self.sift.stopping()
-        if getattr(self, "pvp", None):
-            self.pvp.stopping()
-        if getattr(self, "raids", None):
-            self.raids.stopping()
-        if getattr(self, "dungeons", None):
-            self.dungeons.stopping()
-        if getattr(self, "_voice", None):
-            self.economy.sync()
-            self._voice.stop()
-        if getattr(self, "economy", None):
-            self.economy.db.close()
-        if getattr(self, "crashwatch", None):
-            self.crashwatch.stopped()
+                fn()
+            except Exception as e:
+                try:
+                    self.logger.warning(f"Stopping: {what} failed: {type(e).__name__}: {e}")
+                except Exception:
+                    pass
+        g = lambda name: getattr(self, name, None)
+        if g("backups"):
+            step("backups", self.backups.stopping)   # never leave the world held ("save hold")
+        if g("blocklog"):
+            step("block log", self.blocklog.flush)
+        if g("progress"):
+            step("progress", self.progress.save)
+        if g("jobs"):
+            step("jobs", self.jobs.save)
+        if g("diagnostics"):
+            step("diagnostics", self.diagnostics.stopping)
+        if g("sift"):
+            step("sift", self.sift.stopping)
+        if g("livemap"):
+            step("live map", self.livemap.stopping)   # chunks held for a map redraw are let go (no ticking area left behind)
+        if g("pvp"):
+            step("pvp", self.pvp.stopping)
+        if g("raids"):
+            step("raids", self.raids.stopping)
+        if g("dungeons"):
+            step("dungeons", self.dungeons.stopping)
+        if g("_voice"):
+            step("website sync", self.economy.sync)
+            step("website link", self._voice.stop)
+        if g("economy"):
+            step("economy database", self.economy.db.close)
+        if g("crashwatch"):
+            step("crash watch", self.crashwatch.stopped)
 
     # ---------- Website requests (run on a background thread) ----------
     def _request(self, path, body=None):

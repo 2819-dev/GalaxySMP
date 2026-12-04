@@ -187,7 +187,7 @@ r.command(op, ["stop"]); ok(r.raid is None, "staff can stop it")
 # wiring
 src = (Path(__file__).resolve().parents[1] / "src/endstone_galaxylink/plugin.py").read_text(encoding="utf-8")
 voice = (Path(__file__).resolve().parents[1] / "src/endstone_galaxylink/voice.py").read_text(encoding="utf-8")
-ok('"raid": lambda: self.raids.command(sender, args)' in src and '"galaxylink.command.raid"' in src and "raids.tick" in src and '"raids.on_quit"' in src and "self.raids.stopping()" in src, "command, permission, timer, quit and shutdown hooks are in")
+ok('"raid": lambda: self.raids.command(sender, args)' in src and '"galaxylink.command.raid"' in src and "raids.tick" in src and '"raids.on_quit"' in src and "self.raids.stopping" in src, "command, permission, timer, quit and shutdown hooks are in")
 ok("self.raids.on_damage(event)" in src and "self.raids.on_death(event)" in src, "damage and death hooks are in")
 ok('("raid_start", "raid_stop")' in voice and "plugin.raids.from_website" in voice, "the website's start and stop messages reach the raid")
 print("FAILS:", fails)

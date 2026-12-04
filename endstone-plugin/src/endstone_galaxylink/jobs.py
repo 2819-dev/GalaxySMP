@@ -15,6 +15,8 @@ import time
 
 from endstone.form import ActionForm
 
+from endstone_galaxylink import ui
+
 try:
     from zoneinfo import ZoneInfo
     TZ = ZoneInfo("America/New_York")
@@ -225,31 +227,35 @@ class Jobs:
             else:
                 prog = "Max level!"
             earned = info["earned_today"] if info.get("day") == self.today() else 0
-            head = (f"Your job: §l{name}§r, level {level} ({multiplier(level):.2f}x pay)\n{prog}\n"
-                    f"Earned today: {dollars(earned)} of {dollars(DAILY_CAP)}\n\n§7Switching jobs costs {dollars(SWITCH_CENTS)} and starts at level 1.")
+            head = ui.page([
+                ui.intro("Earn money while you play."),
+                f"{ui.kv('Your job', name, 14)}\n{ui.kv('Level', f'{level} ({multiplier(level):.2f}x pay)', 14)}\n§7{prog}",
+                f"{ui.kv('Earned today', f'{dollars(earned)} of {dollars(DAILY_CAP)}', 14)}\n{ui.meter(min(earned, DAILY_CAP), DAILY_CAP, 14, '§2')}",
+                f"§7Switching jobs costs {dollars(SWITCH_CENTS)} and starts at level 1."])
         else:
-            head = ("Pick a job to earn money while you play. Your first job is free!" if str(player.xuid) not in self.data
-                    else f"You don't have a job. Picking one costs {dollars(SWITCH_CENTS)}.")
-        form = ActionForm(title="§l§2Jobs", content=head)
+            head = ui.intro("Pick a job to earn money while you play. Your first job is free!" if str(player.xuid) not in self.data
+                            else f"You don't have a job. Picking one costs {dollars(SWITCH_CENTS)}.", divider=False)
+        form = ActionForm(title=ui.title("Jobs", "money"), content=head)
         for key, name, icon, pay in JOBS:
-            mark = " §a(your job)" if info and info["job"] == key else ""
-            form.add_button(f"§l{name}{mark}§r\n§8{pay[:44]}", icon=icon, on_click=lambda p, k=key: self.job_detail(p, k))
+            mark = " §a(yours)" if info and info["job"] == key else ""
+            form.add_button(ui.button(f"{name}{mark}", pay), icon=icon, on_click=lambda p, k=key: self.job_detail(p, k))
         if info:
-            form.add_button("§cLeave my job", on_click=self.confirm_leave)
-        form.add_button("Close")
+            form.add_button("§cLeave my job", icon="textures/ui/trash", on_click=self.confirm_leave)
+        ui.close(form)
         player.send_form(form)
 
     def job_detail(self, player, key):
         _, name, icon, pay = JOB_BY_KEY[key]
         info = self.info(player)
-        form = ActionForm(title=f"§l{name}", content=f"{pay}\n\nEach level pays 5% more, up to 2x at level {MAX_LEVEL}.")
+        form = ActionForm(title=ui.title(name, "money"), content=ui.page([
+            f"§f{pay}", ui.section("Levelling up") + f"\n§7Each level pays 5% more, up to 2x at level {MAX_LEVEL}."]))
         if info and info["job"] == key:
             form.add_button("§7This is your job")
         elif str(player.xuid) in self.data:
-            form.add_button(f"§lSwitch to {name}§r\n§8Costs {dollars(SWITCH_CENTS)}, starts at level 1", on_click=lambda p: self.join(p, key))
+            form.add_button(ui.button(f"Switch to {name}", f"Costs {dollars(SWITCH_CENTS)}, starts at level 1"), on_click=lambda p: self.join(p, key))
         else:
-            form.add_button(f"§a§lBecome a {name}§r\n§8Free", on_click=lambda p: self.join(p, key))
-        form.add_button("§l< Back", on_click=self.menu)
+            form.add_button(ui.button(f"Become a {name}", "Free", "§a"), on_click=lambda p: self.join(p, key))
+        ui.back(form, self.menu)
         player.send_form(form)
 
     def join(self, player, key):

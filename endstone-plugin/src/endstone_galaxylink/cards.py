@@ -5,7 +5,12 @@ import time
 
 from endstone.form import ActionForm
 
+from endstone_galaxylink import ui
+
 from endstone_galaxylink.progress import ACHIEVEMENTS, dollars
+
+
+DIVIDER_LINE = ui.DIVIDER
 
 
 class PlayerCards:
@@ -55,28 +60,28 @@ class PlayerCards:
         plan_name = {"plus": "§bGalaxy+", "pro": "§dGalaxy Pro+"}.get(plan_key, "§7Galaxy Free")
         s = self.plugin.progress.stats(target)
         h, m = s["playtime"] // 3600, s["playtime"] % 3600 // 60
-        lines = [
-            f"{tag}{name_text(target.name, style, True)}§r",
-            "",
-            f"§lPlan:§r {plan_name}§r",
-            f"§lPlaytime:§r {h}h {m}m",
-            f"§lMoney:§r {dollars(self.plugin.economy.get(target.xuid))}",
-            f"§lAchievements:§r {len(s['achievements'])}/{len(ACHIEVEMENTS)}",
-            f"§lDaily streak:§r {s['streak']} (best {s['best_streak']})",
-            f"§lBlocks mined:§r {s['mined']:,}",
-            f"§lBedwars wins:§r {int(s.get('bw_wins', 0)):,}",
-        ]
         warp = self.plugin.warps.of(str(target.xuid)) if getattr(self.plugin, "warps", None) else None
+        bw = int(s.get("bw_wins", 0))
+        parts = [
+            f"{tag}{name_text(target.name, style, True)}§r\n{plan_name}§r\n{DIVIDER_LINE}",
+            "\n".join([ui.kv("Playtime", f"{h}h {m}m", 14), ui.kv("Money", dollars(self.plugin.economy.get(target.xuid)), 14),
+                        ui.kv("Streak", f"{s['streak']} (best {s['best_streak']})", 14), ui.kv("Blocks mined", f"{s['mined']:,}", 14),
+                        ui.kv("Bedwars wins", f"{bw:,}", 14)]),
+            f"{ui.meter(len(s['achievements']), len(ACHIEVEMENTS), 12, '§d')}  §7achievements",
+        ]
         if warp:
-            lines.append(f"§lWarp:§r §e/warp {warp['name']}")
-        lines += ["", f"§7Full profile: galaxymc.us/player/{target.name.replace(' ', '%20')}"]
-        form = ActionForm(title=f"§l{target.name}", content="\n".join(lines))
+            parts.append(f"§7Warp  §e/warp {warp['name']}")
+        parts.append(f"§7Full profile: §bgalaxymc.us/player/{target.name.replace(' ', '%20')}")
+        form = ActionForm(title=ui.title(target.name, "social"), content=ui.page(parts))
         actions = []
         if target is not viewer and str(target.xuid) != str(viewer.xuid):
-            actions.append(("Ask to teleport to them", lambda p: self.plugin.teleports.request(p, [target.name], "to")))
+            tname = target.name   # read now: the button is tapped later, and by then that player may have left (a stale player object can crash the server)
+            actions.append((ui.button("Ask to teleport to them", "They get a request to accept"), "textures/ui/FriendsIcon",
+                            lambda p: self.plugin.teleports.request(p, [tname], "to")))
             if warp:
-                actions.append((f"Visit their warp ({warp['name']})", lambda p: self.plugin.warps.warp(p, [warp["name"]])))
-        for label, fn in actions:
-            form.add_button(label, on_click=fn)
-        form.add_button("Close")
+                actions.append((ui.button("Visit their warp", f"/warp {warp['name']}"), "textures/ui/world_glyph_color",
+                                lambda p: self.plugin.warps.warp(p, [warp["name"]])))
+        for label, icon, fn in actions:
+            form.add_button(label, icon=icon, on_click=fn)
+        ui.close(form)
         viewer.send_form(form)

@@ -193,6 +193,11 @@ class BuildContest:
             yield 1
         self._keep_loaded(False)
 
+    def _job_unload(self):
+        """The arena's ticking area is saved with the world: if the server stopped while a job held it, let it go."""
+        yield 100
+        self._keep_loaded(False)
+
     def reset_all(self):
         if self.ready():
             self.jobs.append([self._job_reset(list(range(MAX_PLAYERS))), 0])
@@ -320,6 +325,10 @@ class BuildContest:
             except Exception as ex:
                 self.plugin.logger.warning(f"Build Contest arena job failed: {ex}")
                 self.jobs.remove(job)
+                try:   # the job may have been holding the arena's chunks loaded
+                    self._keep_loaded(False)
+                except Exception:
+                    pass
         e, c = self.contest()
         if not c:
             return
@@ -601,8 +610,10 @@ class BuildContest:
     # ---------- events ----------
     def on_join(self, player):
         """Back after a disconnect: still building -> back to your plot; otherwise your items come back."""
+        xuid = str(player.xuid)   # read now: the Player object may be gone when this runs two seconds later
+
         def later():
-            p = self.online(player.xuid)
+            p = self.online(xuid)
             if p is None:
                 return
             e, c = self.contest()
@@ -619,15 +630,19 @@ class BuildContest:
     def recover(self):
         """At start: a contest that was going on when the server stopped is ended (prize refunded)."""
         mg = self.plugin.minigames
+        resets = False
         for e in mg.live():
             c = e.get("contest")
             if c and c.get("phase") in ("building", "voting"):
+                resets = True
                 self.refund(e)
                 c["phase"] = "done"
                 e.update({"status": "ended", "ended_at": time.time()})
                 mg.save(e["id"])
                 self.jobs.append([self._job_reset(list((c.get("plots") or {}).values())), 200])
                 mg.mail(e["host"], "§eYour Build Contest stopped because the server restarted. Sorry! The prize was given back.")
+        if self.cfg.get("arena") and not resets:   # (a reset job lets go of the arena itself when it's done)
+            self.jobs.append([self._job_unload(), 200])
 
     @staticmethod
     def _storage(type_id):

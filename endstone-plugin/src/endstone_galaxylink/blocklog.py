@@ -17,6 +17,10 @@ from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
 
 KEEP_DAYS = 14
 BATCH = 250
+MAX_ROWS = 1_000_000      # the log never grows past about this many changes (the oldest go first), so it can't fill the disk
+MAX_BUFFER = 20000        # changes waiting to be saved: if saving keeps failing (disk full), forget the oldest instead of growing without end
+MAX_ROLLBACK = 150000     # one rollback never plans more block changes than this (it holds them all in memory and runs one query for them)
+STEP_BUDGET = 0.012       # seconds of one tick a rollback may use
 SPANS = [(10, "10 minutes"), (60, "1 hour"), (360, "6 hours"), (1440, "1 day"), (4320, "3 days"), (10080, "7 days"), (20160, "14 days")]
 RADII = [(20, "20 blocks around me"), (50, "50 blocks around me"), (100, "100 blocks around me"), (None, "Everywhere")]
 INSPECT_PERMISSION = "galaxylink.command.inspect"
@@ -78,10 +82,27 @@ class BlockLog:
     # ---------- logging ----------
     def flush(self):
         if self.buffer:
-            self.db.executemany("""INSERT INTO block_log (t, xuid, name, action, dim, x, y, z, old_type, old_states, new_type, new_states)
-                                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""", self.buffer)
-            self.db.commit()
-            self.buffer = []
+            rows = self.buffer
+            try:
+                self.db.executemany("""INSERT INTO block_log (t, xuid, name, action, dim, x, y, z, old_type, old_states, new_type, new_states)
+                                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""", rows)
+                self.db.commit()
+                self.buffer = []
+            except Exception as e:
+                # a full disk or a locked database: keep the changes for the next try, but never grow without end, and don't let the
+                # error escape into the block break/place events (it would be raised again for every block)
+                try:
+                    self.db.rollback()
+                except Exception:
+                    pass
+                if len(self.buffer) > MAX_BUFFER:
+                    self.buffer = self.buffer[-MAX_BUFFER:]
+                if time.time() - getattr(self, "flush_warned", 0) > 60:
+                    self.flush_warned = time.time()
+                    try:
+                        self.plugin.logger.warning(f"Block log couldn't be saved ({type(e).__name__}: {e}); trying again.")
+                    except Exception:
+                        pass
 
     def prune(self):
         """Forgets changes older than KEEP_DAYS, 5,000 rows at a time (one batch per second until done), so a big
@@ -89,15 +110,21 @@ class BlockLog:
         self.flush()
         cur = self.db.execute("DELETE FROM block_log WHERE id IN (SELECT id FROM block_log WHERE t < ? LIMIT 5000)",
                               (time.time() - KEEP_DAYS * 86400,))
+        n = cur.rowcount
+        if n < 5000:
+            # old enough is done: also keep only the newest MAX_ROWS (ids only go up, so the oldest are the lowest ids)
+            top = self.db.execute("SELECT max(id) FROM block_log").fetchone()[0] or 0
+            n = max(n, self.db.execute("DELETE FROM block_log WHERE id IN (SELECT id FROM block_log WHERE id <= ? ORDER BY id LIMIT 5000)",
+                                       (top - MAX_ROWS,)).rowcount)
         self.db.commit()
-        self.pruning = cur.rowcount >= 5000
+        self.pruning = n >= 5000
         if not self.pruning:
             self.last_prune = time.time()
 
     def tick(self):
         """Every second: save logged changes; once a day, forget old ones."""
         self.flush()
-        if getattr(self, "pruning", False) or time.time() - self.last_prune > 86400:
+        if getattr(self, "pruning", False) or time.time() - self.last_prune > 600:   # every 10 minutes (it's two quick lookups when there's nothing to do)
             self.prune()
 
     def _add(self, player, action, block, old_type, old_states, new_type, new_states):
@@ -235,6 +262,8 @@ class BlockLog:
             cx, cz = int(center[0]), int(center[1])
             where += " AND dim = ? AND x BETWEEN ? AND ? AND z BETWEEN ? AND ?"
             args += [dim, cx - radius, cx + radius, cz - radius, cz + radius]
+        if self.db.execute(f"SELECT COUNT(*) FROM block_log WHERE {where}", args).fetchone()[0] > MAX_ROLLBACK:
+            return None, None   # far too many to hold in memory at once (the caller says so)
         rows = self.db.execute(f"SELECT id, dim, x, y, z, old_type, old_states, t FROM block_log WHERE {where} ORDER BY t ASC", args).fetchall()
         first, last, by_key, ids = {}, {}, {}, []
         for rid, d, x, y, z, ot, os_, t in rows:
@@ -266,6 +295,8 @@ class BlockLog:
         xuid, name = row
         center = (player.location.x, player.location.z)
         changes, ids = self.plan(xuid, time.time() - span[0] * 60, player.dimension.name, center, radius[0])
+        if changes is None:
+            return player.send_message(f"§e{name} changed more than {MAX_ROLLBACK:,} blocks in that time and place. §7Pick a shorter time or a smaller area and roll back in steps.")
         if not changes:
             return player.send_message(f"§7Nothing to roll back for {name} in the last {span[1]} {radius[1].replace('around me', 'around you').lower()}.")
         form = ActionForm(title="§lConfirm rollback",
@@ -303,10 +334,16 @@ class BlockLog:
         from endstone_galaxylink.safety import loaded_chunks
         batch, r["todo"] = r["todo"][:BATCH], r["todo"][BATCH:]
         r.setdefault("undone_ids", [])
-        for d, x, y, z, block_type, states in batch:
+        have, start = {}, time.perf_counter()   # what each world has loaded RIGHT NOW (read once per tick, not remembered from earlier ticks)
+        for n, (d, x, y, z, block_type, states) in enumerate(batch):
+            if n and time.perf_counter() - start > STEP_BUDGET:
+                r["todo"] = batch[n:] + r["todo"]   # out of time for this tick: the rest goes first next tick
+                break
             try:
                 # never touch an unloaded chunk (that can crash the server): those are left for a later rollback
-                if (int(x) >> 4, int(z) >> 4) not in loaded_chunks(self.plugin.server.level.get_dimension(d)):
+                if d not in have:
+                    have[d] = loaded_chunks(self.plugin.server.level.get_dimension(d), max_age=0)
+                if (int(x) >> 4, int(z) >> 4) not in have[d]:
                     r["failed"] += 1
                     continue
                 self.restore(d, x, y, z, block_type, states)
@@ -317,9 +354,13 @@ class BlockLog:
         if r["todo"]:
             self.plugin.server.scheduler.run_task(self.plugin, self._step, delay=1)
             return
-        self.db.executemany("UPDATE block_log SET undone = 1 WHERE id = ?", [(i,) for i in r.get("undone_ids", [])])
-        self.db.commit()
-        self.running = None
+        try:
+            self.db.executemany("UPDATE block_log SET undone = 1 WHERE id = ?", [(i,) for i in r.get("undone_ids", [])])
+            self.db.commit()
+        except Exception:
+            pass   # still tell them it's done; the "rolled back" marks can be missing
+        finally:
+            self.running = None   # never leave the rollback "running" for ever
         by = self.plugin.server.get_player(r["by_uid"]) if r.get("by_uid") is not None else None
         msg = f"§aRollback done: {r['done']} blocks restored for {r['name']}."
         if r["failed"]:

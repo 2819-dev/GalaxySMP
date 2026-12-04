@@ -25,7 +25,9 @@ async function setKey(sql, key, value, by) {
 
 export async function loadServerControl(sql) {
   const [maintenance, restart, kit, lockdown, holidays] = await Promise.all([getKey(sql, "maintenance"), getKey(sql, "restart_plan"), getKey(sql, "welcome_kit"), getKey(sql, "lockdown"), getKey(sql, "holiday_decor")]);
-  const r = restart && restart.at && restart.at * 1000 > Date.now() - 120e3 ? restart : null;
+  // a plan whose time has passed is dropped at once: the plugin gets the plan again whenever it connects, and a server that just
+  // restarted must not find the same plan "due" and stop a second time
+  const r = restart && restart.at && restart.at * 1000 > Date.now() ? restart : null;
   return {
     maintenance: { on: Boolean(maintenance?.on), message: maintenance?.message || DEFAULT_BANNER, since: maintenance?.since || null },
     restart: r,

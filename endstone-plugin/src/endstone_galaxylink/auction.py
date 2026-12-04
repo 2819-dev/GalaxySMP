@@ -10,7 +10,7 @@ import time
 
 from endstone.form import ActionForm, ModalForm, TextInput
 
-from endstone_galaxylink import money
+from endstone_galaxylink import money, ui
 
 DURATION = 48 * 3600
 FEE_PERCENT = 5
@@ -201,23 +201,24 @@ class AuctionHouse:
         rows = self.active(search, page)
         more = len(rows) > PAGE
         rows = rows[:PAGE]
-        head = f"Balance: §e{self.eco.balance_text(player)}§r\n"
-        head += f"Results for \"{search}\"" if search else "Newest items first. Sell yours with §e/ah sell <price>§r."
+        about = f"Results for \"{search}\"" if search else "Newest first. Sell yours with §f/ah sell <price>§7."
         if not rows:
-            head += "\n\n§7Nothing for sale" + (" matches that." if search else " yet.")
-        form = ActionForm(title="§lAuction House", content=head)
-        form.add_button("§lSearch§r\n§8Find an item", icon="textures/ui/magnifyingGlass", on_click=self.search)
-        form.add_button("§lMy listings§r\n§8Cancel or collect items", icon="textures/ui/inventory_icon", on_click=self.open_mine)
-        form.add_button("§lSell item in hand§r\n§8Set a price", icon="textures/ui/MCoin", on_click=self.sell_form)
-        form.add_button("§lPrice alerts§r\n§8Get told when it's cheap", icon="textures/ui/timer", on_click=self.alerts_menu)
-        form.add_button("§lBuy orders§r\n§8Sell to players who want items", icon="textures/ui/gift_square", on_click=lambda p: self.plugin.market.menu(p))
+            about += " Nothing for sale" + (" matches that." if search else " yet.")
+        form = ActionForm(title=ui.title("Auction House", "shop"), content=ui.page([
+            ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 8), f"§7{about}"]))
+        form.add_button(ui.button("Search", "Find an item"), icon="textures/ui/magnifyingGlass", on_click=self.search)
+        form.add_button(ui.button("My listings", "Cancel or collect items"), icon="textures/ui/inventory_icon", on_click=self.open_mine)
+        form.add_button(ui.button("Sell item in hand", "Set a price"), icon="textures/ui/MCoin", on_click=self.sell_form)
+        form.add_button(ui.button("Price alerts", "Get told when it's cheap"), icon="textures/ui/timer", on_click=self.alerts_menu)
+        form.add_button(ui.button("Buy orders", "Sell to players who want items"), icon="textures/ui/gift_square", on_click=lambda p: self.plugin.market.menu(p))
         for lid, seller, seller_name, label, item_id, amount, price, expires in rows:
-            form.add_button(f"{amount}x {label} §2{money.fmt(price)}\n§8{seller_name} · {left(expires - time.time())} left",
+            form.add_button(f"§l{amount}x {label}§r §2{money.fmt(price)}\n§8{seller_name} · {left(expires - time.time())} left",
                             on_click=lambda p, lid=lid: self.open_listing(p, lid, search, page))
         if more:
-            form.add_button("§lNext page >", on_click=lambda p: self.open(p, search, page + 1))
+            form.add_button("§lNext page", icon="textures/ui/arrow_right", on_click=lambda p: self.open(p, search, page + 1))
         if page:
-            form.add_button("§l< Previous page", on_click=lambda p: self.open(p, search, page - 1))
+            form.add_button("§lPrevious page", icon="textures/ui/arrow_left", on_click=lambda p: self.open(p, search, page - 1))
+        ui.close(form)
         player.send_form(form)
 
     def open_listing(self, player, lid, search="", page=0):
@@ -227,30 +228,30 @@ class AuctionHouse:
             return
         _, seller, seller_name, item, label, item_id, amount, price, expires, _ = row
         snap = json.loads(item)
-        lines = [f"§l{amount}x {label}§r", f"§8{item_id}"]
+        lines = [f"§l§f{amount}x {label}§r", f"§8{item_id}"]
         ench = (snap.get("meta") or {}).get("enchants") or {}
         if ench:
             lines.append("§bEnchantments: " + ", ".join(f"{money.pretty_id(k)} {v}" for k, v in ench.items()))
         lore = (snap.get("meta") or {}).get("lore")
         if lore:
             lines.append("§5" + " / ".join(lore))
-        lines += ["", f"Price: §e{money.exact(price)}", f"Seller: §f{seller_name}", f"Time left: §f{left(expires - time.time())}",
-                  "", f"Your balance: §e{self.eco.balance_text(player)}"]
-        form = ActionForm(title="Auction House", content="\n".join(lines))
+        facts = [ui.kv("Price", f"§e{money.exact(price)}", 12), ui.kv("Seller", seller_name, 12), ui.kv("Time left", left(expires - time.time()), 12),
+                 ui.kv("Your balance", f"§e{self.eco.balance_text(player)}", 12)]
+        form = ActionForm(title=ui.title("Auction House", "shop"), content=ui.page(["\n".join(lines), "\n".join(facts)]))
         if seller == str(player.xuid):
-            form.add_button("§cCancel listing", on_click=lambda p: (self.cancel(p, lid), self.open_mine(p)))
+            form.add_button("§cCancel listing", icon="textures/ui/trash", on_click=lambda p: (self.cancel(p, lid), self.open_mine(p)))
         else:
-            form.add_button(f"§2§lBuy for {money.fmt(price)}", on_click=lambda p: self.buy(p, lid))
-            form.add_button("§lPrice alert§r\n§8Tell me when it's cheaper", icon="textures/ui/timer",
+            form.add_button(ui.button(f"Buy for {money.fmt(price)}", "", "§2"), icon="textures/ui/MCoin", on_click=lambda p: self.buy(p, lid))
+            form.add_button(ui.button("Price alert", "Tell me when it's cheaper"), icon="textures/ui/timer",
                             on_click=lambda p: self.alert_form(p, item_id, label, price // max(1, amount)))
-        form.add_button("§l< Back", on_click=lambda p: self.open(p, search, page))
+        ui.back(form, lambda p: self.open(p, search, page))
         player.send_form(form)
 
     def open_mine(self, player):
         rows = self.mine(player.xuid)
-        form = ActionForm(title="§lMy listings",
-                          content="Items for sale and items to collect.\n§7Unsold items come back here after 48 hours." if rows
-                          else "You have no listings.\n§7Hold an item and use /ah sell <price>.")
+        form = ActionForm(title=ui.title("My Listings", "shop"),
+                          content=ui.intro("Items for sale and items to collect. Unsold items come back here after 48 hours.", divider=False) if rows
+                          else ui.intro("You have no listings. Hold an item and use /ah sell <price>.", divider=False))
         for lid, label, amount, price, expires, status in rows:
             if status == "active":
                 form.add_button(f"{amount}x {label} §2{money.fmt(price)}\n§8Selling · {left(expires - time.time())} left · tap to cancel",
@@ -305,16 +306,17 @@ class AuctionHouse:
 
     # ---------- price alerts (kept on the website, so they also work on galaxymc.us) ----------
     def _alerts(self, player, body, done):
+        """done(p, data) gets a fresh player (the website answers later, and the player may have left by then)."""
         body = dict(body, xuid=str(player.xuid))
 
-        def after(ok, data):
+        def after(p, ok, data):
             if not ok:
-                return player.send_message("§c" + (data.get("error") or "Couldn't reach the website. Try again in a minute."))
-            done(data)
-        self.plugin.moderation.web("/api/plugin/ah-alerts", body, after)
+                return p.send_message("§c" + (data.get("error") or "Couldn't reach the website. Try again in a minute."))
+            done(p, data)
+        self.plugin.moderation.web_for(player, "/api/plugin/ah-alerts", body, after)
 
     def alerts_menu(self, player):
-        def show(data):
+        def show(p0, data):
             alerts = data.get("alerts") or []
             text = ("Get a message when someone lists an item at or below your price (each). It works on galaxymc.us too.\n\n"
                     + ("\n".join(f"§f{a['label']}§7: {money.fmt(a['maxEach'])} each or less" for a in alerts) if alerts
@@ -324,9 +326,9 @@ class AuctionHouse:
             for a in alerts:
                 form.add_button(f"{a['label']} §2{money.fmt(a['maxEach'])}\n§8Tap to remove",
                                 on_click=lambda p, a=a: self._alerts(p, {"action": "remove", "id": a["id"]},
-                                                                     lambda d: (p.send_message(f"§7Removed the alert for §f{a['label']}§7."), self.alerts_menu(p))))
+                                                                     lambda p2, d: (p2.send_message(f"§7Removed the alert for §f{a['label']}§7."), self.alerts_menu(p2))))
             form.add_button("§l< Back", on_click=self.open)
-            player.send_form(form)
+            p0.send_form(form)
         self._alerts(player, {"action": "list"}, show)
 
     def alert_from_hand(self, player):
@@ -345,9 +347,9 @@ class AuctionHouse:
             if cents is None or cents < 1:
                 return p.send_message("§cEnter a price like 500, 2.5k or 1m.")
 
-            def saved(d):
+            def saved(p2, d):
                 extra = f" §e{d['forSale']} already for sale at that price§a: look in /ah." if d.get("forSale") else ""
-                p.send_message(f"§aPrice alert set: §f{label}§a at §e{money.fmt(cents)}§a each or less.{extra}")
+                p2.send_message(f"§aPrice alert set: §f{label}§a at §e{money.fmt(cents)}§a each or less.{extra}")
             self._alerts(p, {"action": "add", "item": item_id, "label": label, "maxEach": cents}, saved)
         player.send_form(ModalForm(
             title="Price alert",

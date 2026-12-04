@@ -152,6 +152,7 @@ class Dungeons:
         self._next = 1
         self._n = 0
         self._swept = False
+        self._live = None         # {actor id: actor} for the End, made fresh at the start of a tick and dropped at its end
 
     # ---------- small helpers ----------
     def cmd(self, text):
@@ -202,6 +203,46 @@ class Dungeons:
             return actor is not None and actor.is_valid and not actor.is_dead
         except Exception:
             return False
+
+    @staticmethod
+    def actor_id(actor):
+        return getattr(actor, "id", None) if getattr(actor, "id", None) is not None else getattr(actor, "runtime_id", None)
+
+    def scan(self):
+        """{id: actor} for everything in the End right now, or None if it couldn't be read. Only good until the end of
+        this tick: a mob that dies or despawns takes its native object with it, and using the old one can crash the server.
+        So a run remembers its monsters by id only and asks again every half second."""
+        try:
+            return {self.actor_id(a): a for a in self.dim().actors}
+        except Exception:
+            return None
+
+    def live(self):
+        return self._live if self._live is not None else self.scan()
+
+    def track(self, run, mob):
+        """Remembers a monster that was just spawned (by id; the object itself is only used in this tick)."""
+        run["mobs"].append(mob)
+        run["mob_ids"].append(self.actor_id(mob))
+        run.setdefault("born", {})[self.actor_id(mob)] = time.time()
+
+    def refresh(self, run, live):
+        """run["mobs"] and run["boss"] are rebuilt from the ids every half second: the monsters that are still there."""
+        if run["boss_id"] is None and run["boss"] is not None:   # a boss that was put in by hand
+            run["boss_id"] = self.actor_id(run["boss"])
+        mobs, keep = [], []
+        for i in run["mob_ids"]:
+            m = live.get(i)
+            if self.alive(m):
+                mobs.append(m)
+                keep.append(i)
+            elif m is None and time.time() - run.get("born", {}).get(i, 0) < 3:
+                keep.append(i)   # only just spawned and not in the list yet: still counts as there
+        run["mobs"], run["mob_ids"] = mobs, keep
+        boss = live.get(run["boss_id"]) if run["boss_id"] is not None else None
+        run["boss"] = boss if self.alive(boss) else None
+        if boss is not None:
+            run["boss_seen"] = True
 
     def run_of(self, player):
         rid = self.by_uid.get(str(player.unique_id))
@@ -275,9 +316,12 @@ class Dungeons:
         run = {"id": rid, "slot": slot, "diff": diff, "ox": ox, "oz": oz, "state": "building", "created": time.time(), "started": None,
                "queue": list(reversed(build_commands(ox, oz))), "wait": 0, "room": 0, "triggered": False, "wave": 0, "mobs": [],
                "boss": None, "bar": None, "phase": 0, "countdown_end": 0.0, "ends": 0.0, "party": len(members), "next_wave_at": 0.0,
-               "checkpoint": (ox + 4, Y + 1, oz + 11), "players": {}, "loaded_wait": 0, "sweep_at": 0.0, "won": False}
+               "checkpoint": (ox + 4, Y + 1, oz + 11), "players": {}, "loaded_wait": 0, "sweep_at": 0.0, "won": False,
+               "mob_ids": [], "boss_id": None}
         for p in members:
-            run["players"][str(p.unique_id)] = {"xuid": str(p.xuid), "name": p.name, "lives": START_LIVES, "deaths": 0, "out": False, "back": p.location}
+            l = p.location   # where to send them back: plain numbers, not the Location object (it can be long gone by then)
+            back = {"dim": p.dimension.name, "x": l.x, "y": l.y, "z": l.z, "yaw": getattr(l, "yaw", 0.0), "pitch": getattr(l, "pitch", 0.0)}
+            run["players"][str(p.unique_id)] = {"xuid": str(p.xuid), "name": p.name, "lives": START_LIVES, "deaths": 0, "out": False, "back": back}
             self.by_uid[str(p.unique_id)] = rid
         self.runs[rid] = run
         self.slots[slot] = rid
@@ -309,12 +353,17 @@ class Dungeons:
         if not self._swept and self._n > 20:
             self._swept = True
             self.boot_cleanup()
-        for run in list(self.runs.values()):
-            try:
-                self.step(run)
-            except Exception as e:
-                self.plugin.logger.warning(f"Dungeon {run['id']}: {e}")
-                self.end(run, "lost", "Something went wrong with the dungeon.")
+        # one look at the End per tick (only while a dungeon is being fought), shared by every run, dropped afterwards
+        self._live = self.scan() if any(r["state"] == "fighting" for r in self.runs.values()) else None
+        try:
+            for run in list(self.runs.values()):
+                try:
+                    self.step(run)
+                except Exception as e:
+                    self.plugin.logger.warning(f"Dungeon {run['id']}: {e}")
+                    self.end(run, "lost", "Something went wrong with the dungeon.")
+        finally:
+            self._live = None
 
     def step(self, run):
         state = run["state"]
@@ -334,7 +383,7 @@ class Dungeons:
             return
         if state == "fighting":
             return self.fight_step(run, t)
-        if state in ("won", "lost") and t >= run["ends"]:
+        if state in ("won", "lost") and t >= run["ends"] and not run.get("cleaning"):
             return self.cleanup(run)
 
     def build_step(self, run):
@@ -346,10 +395,13 @@ class Dungeons:
             run["loaded_wait"] += 1
             if run["loaded_wait"] < 60:
                 return
+        stop_at = time.perf_counter() + 0.012   # a fill can be 30,000 blocks: only a few of them per tick
         for _ in range(25):
             if not run["queue"]:
                 break
             self.cmd(run["queue"].pop())
+            if time.perf_counter() > stop_at:
+                break
         if run["queue"]:
             run["wait"] = 0
             return
@@ -420,6 +472,10 @@ class Dungeons:
     def fight_step(self, run, t):
         if t > run["ends"]:
             return self.end(run, "lost", "Time ran out.")
+        live = self.live()
+        if live is None:   # couldn't read the End this time: do nothing rather than guess
+            return
+        self.refresh(run, live)
         if t >= run["sweep_at"]:
             run["sweep_at"] = t + 6
             for c in sweep_commands(run["ox"], run["oz"]):
@@ -431,14 +487,14 @@ class Dungeons:
                 run["wave"] = 0
                 self.spawn_wave(run)
             return
-        run["mobs"] = [m for m in run["mobs"] if self.alive(m)]
         self.update_bar(run)
         if room == 3:   # the boss
-            if run["boss"] is not None and not self.alive(run["boss"]):
+            # gone: beaten (a boss that has not shown up in the list yet gets 3 seconds before it counts as gone)
+            if run["boss_id"] is not None and run["boss"] is None and (run.get("boss_seen") or time.time() >= run.get("boss_grace", 0)):
                 return self.win(run)
             self.boss_phases(run)
             return
-        if run["mobs"]:
+        if run["mob_ids"]:
             return
         if run["next_wave_at"] and t < run["next_wave_at"]:
             return
@@ -465,7 +521,7 @@ class Dungeons:
                 z = rng.uniform(oz + 3, oz + W - 4)
                 m = self.spawn_mob(MOBS[mob], x, z, HP_MULT[run["diff"]] * (3.0 if mob == "vindicator" and room == 2 else 1.0))
                 if m is not None:
-                    run["mobs"].append(m)
+                    self.track(run, m)
                     total += 1
         wave_text = f"Wave {run['wave'] + 1}" if len(WAVES[room][run["diff"]]) > 1 else ""
         title = "Mini-boss room!" if room == 2 else ("Monsters!" if run["wave"] == 0 else wave_text)
@@ -503,7 +559,11 @@ class Dungeons:
         if boss is None:
             return self.end(run, "lost", "The boss couldn't appear. Please try again.")
         run["boss"] = boss
+        run["boss_id"] = self.actor_id(boss)
+        run["boss_grace"] = time.time() + 3
         run["mobs"] = [boss]
+        run["mob_ids"] = [run["boss_id"]]
+        run.setdefault("born", {})[run["boss_id"]] = time.time()
         run["phase"] = 0
         try:
             from endstone.boss import BarColor, BarStyle
@@ -517,7 +577,9 @@ class Dungeons:
             self.sound(p, "mob.enderdragon.growl", 0.6, 1.1)
 
     def boss_phases(self, run):
-        boss = run["boss"]
+        boss = run["boss"]   # (fresh: looked up by refresh() at the start of this tick)
+        if boss is None:
+            return
         try:
             share = float(boss.health) / max(1.0, float(boss.max_health))
         except Exception:
@@ -530,7 +592,7 @@ class Dungeons:
                 for _ in range(n):
                     m = self.spawn_mob(MOBS["skeleton"], boss.location.x + rng.uniform(-6, 6), boss.location.z + rng.uniform(-6, 6), HP_MULT[run["diff"]])
                     if m is not None:
-                        run["mobs"].append(m)
+                        self.track(run, m)
                 self.say(run, f"{BOSS_NAME} §7calls skeletons to help!")
 
     def update_bar(self, run):
@@ -629,7 +691,7 @@ class Dungeons:
         run["ends"] = time.time() + CLEANUP_AFTER_WIN
 
     def end(self, run, result, text, quiet=False):
-        if run["state"] in ("won", "lost"):
+        if run["state"] in ("won", "lost") or run.get("cleaning"):
             return
         run["state"] = "lost"
         run["ends"] = time.time() + (0 if quiet else 6)
@@ -674,9 +736,9 @@ class Dungeons:
     def send_back(self, player, st):
         """Back to where they were, or to the spawn. A direct teleport (the normal /spawn waits 3 seconds)."""
         try:
-            loc = st.get("back")
-            if loc is not None:
-                return player.teleport(loc)
+            back = st.get("back")
+            if back is not None:
+                return player.teleport(self.plugin.teleports.location(back))
         except Exception:
             pass
         self.to_spawn(player)
@@ -702,13 +764,20 @@ class Dungeons:
                 pass
         later(self.plugin, player, check, 40)
 
-    def cleanup(self, run):
-        for m in run["mobs"] + ([run["boss"]] if run["boss"] is not None else []):
+    def cleanup(self, run, now=False):
+        """Takes the run down. The two big clear-the-dungeon fills run a tick apart (all at once when the server is
+        stopping, now=True), so no single tick has to clear 30,000 blocks."""
+        run["cleaning"] = True
+        live = self.live() or {}
+        # the monsters are looked up again by id: the objects from earlier ticks may be long gone
+        for i in set(run["mob_ids"]) | ({run["boss_id"]} if run["boss_id"] is not None else set()):
+            m = live.get(i)
             try:
                 if self.alive(m):
                     m.remove()
             except Exception:
                 pass
+        run["mobs"], run["boss"], run["mob_ids"] = [], None, []
         if run["bar"] is not None:
             try:
                 run["bar"].remove_all()
@@ -726,13 +795,21 @@ class Dungeons:
             self.by_uid.pop(uid, None)
         for c in monster_commands(run["ox"], run["oz"]) + sweep_commands(run["ox"], run["oz"]):
             self.cmd(c)
-        for c in clear_commands(run["ox"], run["oz"]):
+        halves = clear_commands(run["ox"], run["oz"])
+
+        def finish():
+            for c in halves[len(halves) // 2:]:
+                self.cmd(c)
+            self.cmd(f"tickingarea remove gx_dungeon_{run['slot']}")
+            self.slots.pop(run["slot"], None)
+            self.runs.pop(run["id"], None)
+            if not self.runs:
+                self.eco.set_config("dungeon_dirty", False)
+        for c in halves[:len(halves) // 2]:
             self.cmd(c)
-        self.cmd(f"tickingarea remove gx_dungeon_{run['slot']}")
-        self.slots.pop(run["slot"], None)
-        self.runs.pop(run["id"], None)
-        if not self.runs:
-            self.eco.set_config("dungeon_dirty", False)
+        if now:
+            return finish()
+        self.plugin.server.scheduler.run_task(self.plugin, finish, delay=2)
 
     def boot_cleanup(self):
         """After a crash or restart in the middle of a run: take every dungeon down and remove stray monsters."""
@@ -758,7 +835,7 @@ class Dungeons:
     def stopping(self):
         for run in list(self.runs.values()):
             try:
-                self.cleanup(run)
+                self.cleanup(run, now=True)   # (no waiting for a later tick while the server stops)
             except Exception:
                 pass
 
@@ -782,14 +859,29 @@ class Dungeons:
         if run["state"] != "fighting":
             event.is_cancelled = True    # building, counting down, or celebrating: nothing hurts
             return True
+        st = run["players"][str(victim.unique_id)]
+        if st.get("ko"):
+            event.is_cancelled = True    # already being sent back to the checkpoint
+            return True
         try:
             if float(victim.health) - float(event.damage) <= 0.5:
                 event.is_cancelled = True
-                self.knocked_out(victim)
+                # Not inside the damage event: healing, moving and sending the player away happens a tick later
+                st["ko"] = True
+                uid = str(victim.unique_id)
+                self.plugin.server.scheduler.run_task(self.plugin, lambda: self._knocked_out_later(uid), delay=1)
                 return True
         except Exception:
             pass
         return False
+
+    def _knocked_out_later(self, uid):
+        run = self.runs.get(self.by_uid.get(uid))
+        if run is not None and uid in run["players"]:
+            run["players"][uid].pop("ko", None)
+        p = self.online(uid)
+        if p is not None and self.run_of(p) is not None:
+            self.knocked_out(p)
 
     def on_block(self, event):
         """The dungeon's blocks stay as they are (and nobody builds in the dungeon zone)."""
@@ -808,6 +900,7 @@ class Dungeons:
             uid = str(player.unique_id)
             run["players"][uid]["out"] = True
             self.by_uid.pop(uid, None)
+            self.drop_bar(run, player)   # a boss bar must not keep a player who is leaving the server
 
     def leave(self, player):
         run = self.run_of(player)

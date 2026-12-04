@@ -5,6 +5,7 @@ for you and happens the next time you join. Plots: you land on the ground in fro
 own /spreadplayers finds a safe spot, like /rtp). Warps: the warp's exact spot.
 """
 
+from endstone_galaxylink.safety import later
 from endstone_galaxylink.teleport import where
 
 
@@ -53,8 +54,10 @@ class Visits:
         if str(player.dimension.name).lower() != str(plot.get("dim", "Overworld")).lower():
             from endstone.level import Location
             player.teleport(Location(server.level.get_dimension(plot.get("dim", "Overworld")), x + 0.5, 200.0, z + 0.5, 0.0, 0.0))
-        server.scheduler.run_task(self.plugin, lambda: (server.dispatch_command(server.command_sender, f'spreadplayers {x} {z} 0 1 "{name}"'),
-                                                        player.send_message(f"§aTeleported to {label}.") if player.is_valid else None), delay=5)
+        def land(p):   # 5 ticks later, with a fresh player object, and only if they're still online
+            server.dispatch_command(server.command_sender, f'spreadplayers {x} {z} 0 1 "{name}"')
+            p.send_message(f"§aTeleported to {label}.")
+        later(self.plugin, player, land, 5)
 
     # ---------- from the website ----------
     def from_website(self, msg):

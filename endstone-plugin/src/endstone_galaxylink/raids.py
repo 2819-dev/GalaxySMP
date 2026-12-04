@@ -129,6 +129,33 @@ class Raids:
         except Exception:
             return False
 
+    def fresh(self, r, ids):
+        """{runtime id: actor} for the raid's own mobs that exist right now, in the raid's dimension.
+
+        An actor object must never be kept from one tick to the next: once the mob dies or despawns, the native object is
+        gone and touching the old one can crash the whole server. So the raid only remembers ids and asks again here.
+        Use the result inside the same tick only."""
+        out = {}
+        if not ids:
+            return out
+        try:
+            dim = self.dim((r.get("spot") or {}).get("dim"))
+            for a in dim.actors:
+                try:
+                    rid = a.runtime_id
+                except Exception:
+                    continue
+                if rid in ids:
+                    out[rid] = a
+        except Exception:
+            pass
+        return out
+
+    def find_boss(self, r):
+        """The boss as a fresh object, or None when it is gone."""
+        b = self.fresh(r, {r["boss_id"]}).get(r["boss_id"]) if r.get("boss_id") is not None else None
+        return b if self.alive(b) else None
+
     @staticmethod
     def title(p, big, small="", stay=60):
         try:
@@ -204,7 +231,7 @@ class Raids:
             bar = None
         self.raid = {"id": raid_id, "boss_key": boss_key, "name": b["name"], "title": title or f"Boss raid: {b['name']}", "boss": boss,
                      "boss_id": getattr(boss, "runtime_id", None), "bar": bar, "bar_uids": set(), "hp_max": hp_max, "hp_left": hp_max,
-                     "fighters": {}, "last_hit": None, "phase": 0, "minions": [], "started": time.time(), "state_at": 0.0,
+                     "fighters": {}, "last_hit": None, "phase": 0, "minion_ids": [], "started": time.time(), "state_at": 0.0,
                      "ending": False, "respawns": 0, "spot": spot, "by": by}
         for p in self.players():
             self.title(p, "§c§lBOSS RAID", f"§f{b['name']} has appeared! §7Type §e/raid", 100)
@@ -302,14 +329,16 @@ class Raids:
             boss.name_tag = f"§c§l{b['name']}"
             boss.is_name_tag_always_visible = True
             boss.add_scoreboard_tag("gx_raid_boss")
-            r["boss"], r["boss_id"] = boss, getattr(boss, "runtime_id", None)
+            r["boss"], r["boss_id"] = boss, getattr(boss, "runtime_id", None)   # (object only valid this tick; tick() looks it up again)
         except Exception:
             self.finish(False, note="The boss could not be kept in the arena.")
 
     def reinforcements(self):
         r = self.raid
         b = BOSSES[r["boss_key"]]
-        boss = r["boss"]
+        boss = r["boss"]   # (looked up fresh by tick() just before this)
+        if boss is None:
+            return
         n = 2 + min(6, len(r["bar_uids"]) // 2)
         for _ in range(n):
             ang = random.uniform(0, math.tau)
@@ -317,7 +346,7 @@ class Raids:
                 m = boss.dimension.spawn_actor(self.loc(boss.location.x + math.cos(ang) * 5, boss.location.y, boss.location.z + math.sin(ang) * 5, boss.dimension), b["minion"])
                 m.name_tag = "§7Raid minion"
                 m.add_scoreboard_tag("gx_raid_minion")
-                r["minions"].append(m)
+                r["minion_ids"].append(m.runtime_id)   # the id, never the object (it is gone once the minion dies)
             except Exception:
                 break
         self.say_all(f"§c{r['name']} §7calls for help! Watch out for the minions.")
@@ -328,14 +357,14 @@ class Raids:
         r = self.raid
         t = time.time()
         if r is None:
-            if t - self._sweep_at > 120:   # leftovers from a crash or restart
+            if t - self._sweep_at > 600:   # leftovers from a crash or restart (it looks at every mob in a dimension: not often)
                 self._sweep_at = t
                 self.sweep()
             return
         if r["ending"]:
             return
-        boss = r["boss"]
-        if not self.alive(boss):
+        boss = r["boss"] = self.find_boss(r)   # a fresh object every second (never one kept from before)
+        if boss is None:
             if r["respawns"] >= 3 or t - r["started"] > MAX_SECONDS:
                 return self.finish(False, note="The boss could not be kept in the arena.")
             return
@@ -379,15 +408,16 @@ class Raids:
 
     def sweep(self):
         """Removes bosses and minions left behind (after a crash or a restart in the middle of a raid)."""
+        if self.spot() is None:   # no raid spot, so there has never been a boss
+            return
         try:
-            for dim in self.plugin.server.level.dimensions:
-                for a in list(dim.actors):
-                    try:
-                        tags = a.scoreboard_tags
-                    except Exception:
-                        continue
-                    if "gx_raid_boss" in tags or "gx_raid_minion" in tags:
-                        a.remove()
+            for a in list(self.dim().actors):   # only the raid's own dimension
+                try:
+                    tags = a.scoreboard_tags
+                except Exception:
+                    continue
+                if "gx_raid_boss" in tags or "gx_raid_minion" in tags:
+                    a.remove()
         except Exception:
             pass
 
@@ -415,14 +445,17 @@ class Raids:
             return
         self.raid = None
         result = result or ("won" if won else "failed")
-        boss = r["boss"]
+        # the boss and minions are looked up again by id now (they may have died or despawned since): never the old objects
+        ids = set(r["minion_ids"]) | ({r["boss_id"]} if r.get("boss_id") is not None else set())
+        mobs = self.fresh(r, ids)
+        boss = mobs.get(r.get("boss_id"))
         try:
-            loc = boss.location
             if won and self.alive(boss):
+                loc = boss.location
                 self.cmd(f"particle minecraft:huge_explosion_emitter {loc.x:.1f} {loc.y + 1:.1f} {loc.z:.1f}")
         except Exception:
             pass
-        for m in [boss] + r["minions"]:
+        for m in mobs.values():
             try:
                 if self.alive(m):
                     m.remove()
@@ -517,8 +550,9 @@ class Raids:
                 pass
         uid = str(player.unique_id)
         try:
-            if uid not in self.back:
-                self.back[uid] = player.location
+            if uid not in self.back:   # plain numbers, not the Location object (it can be long gone when they leave)
+                l = player.location
+                self.back[uid] = (player.dimension.name, l.x, l.y, l.z)
             s = r["spot"]
             d = self.dim(s.get("dim"))
             # a few steps away from the boss, never on top of it
@@ -535,7 +569,7 @@ class Raids:
         loc = self.back.pop(uid, None)
         try:
             if loc is not None:
-                player.teleport(loc)
+                player.teleport(self.loc(loc[1], loc[2], loc[3], self.dim(loc[0])))
             else:
                 self.cmd(f'tp "{player.name.replace(chr(34), "")}" ~ ~ ~')
                 self.plugin.teleports.spawn(player)

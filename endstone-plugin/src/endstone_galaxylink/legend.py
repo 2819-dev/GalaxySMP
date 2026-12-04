@@ -63,7 +63,7 @@ def quoted(name):
 class Legend:
     def __init__(self, plugin):
         self.plugin = plugin
-        self.show = {}              # victim's unique id -> {"victim", "attacker", "stage"} (the sword's show is running)
+        self.show = {}              # victim's unique id -> {"attacker", "stage"} (the sword's show is running; the player object is never kept)
         self.safe = {}              # xuid -> where a protected player last stood safely
         self.arrow_holders = set()  # xuids who currently carry a Beluga Arrow
         self.failed = set()         # enchantments this version of the game didn't take (logged once each)
@@ -276,33 +276,37 @@ class Legend:
         uid = str(victim.unique_id)
         if uid in self.show:
             return
-        self.show[uid] = {"victim": victim, "attacker": attacker.name, "stage": "burning"}
+        self.show[uid] = {"attacker": attacker.name, "stage": "burning"}
         sched = self.plugin.server.scheduler
         sched.run_task(self.plugin, lambda: self.launch(uid), delay=SHOW_LAUNCH)
 
     def _run(self, text):
         self.plugin.server.dispatch_command(self.plugin.server.command_sender, text)
 
+    def _victim(self, uid):
+        """A fresh player object for the show's victim, or None (and the show is forgotten) when they left, died or the show was
+        cancelled. The show runs over several seconds, so the player object from the hit is never kept: one kept across ticks
+        can be stale after they quit, and touching a stale one is a native crash that stops the whole server."""
+        if uid not in self.show:
+            return None
+        try:
+            v = next((p for p in self.plugin.server.online_players if str(p.unique_id) == uid), None)
+            if v is not None and v.is_valid and not v.is_dead:
+                return v
+        except Exception:
+            pass
+        self.show.pop(uid, None)
+        return None
+
     def _gone(self, uid):
         """True (and the show is forgotten) when the victim left, died or the show was cancelled."""
-        s = self.show.get(uid)
-        if s is None:
-            return True
-        v = s["victim"]
-        try:
-            if not v.is_valid or v.is_dead:
-                self.show.pop(uid, None)
-                return True
-        except Exception:
-            self.show.pop(uid, None)
-            return True
-        return False
+        return self._victim(uid) is None
 
     def launch(self, uid):
-        if self._gone(uid):
+        v = self._victim(uid)
+        if v is None:
             return
         s = self.show[uid]
-        v = s["victim"]
         if self.protected(v):                     # they put George's Armor on in time: the show is off
             self.show.pop(uid, None)
             return
@@ -318,10 +322,10 @@ class Legend:
         self.plugin.server.scheduler.run_task(self.plugin, lambda: self.finale(uid), delay=SHOW_FINALE)
 
     def finale(self, uid):
-        if self._gone(uid):
+        v = self._victim(uid)
+        if v is None:
             return
         s = self.show[uid]
-        v = s["victim"]
         n = quoted(v.name)
         if self.protected(v):
             self.show.pop(uid, None)
@@ -343,12 +347,8 @@ class Legend:
         s = self.show.get(uid)
         if s is None:
             return
-        v = s["victim"]
-        try:
-            alive = v.is_valid and not v.is_dead
-        except Exception:
-            alive = False
-        if alive and not self.protected(v):
+        v = self._victim(uid)   # (forgets the show when they're gone)
+        if v is not None and not self.protected(v):
             s["stage"] = "dead"
             self._run(f"effect {quoted(v.name)} clear")
             self.show.pop(uid, None)          # (the show's shield comes down first, so the kill below goes through)

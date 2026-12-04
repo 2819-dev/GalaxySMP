@@ -4,7 +4,8 @@ galaxysmp:floating_text entity from the GalaxySMP blocks pack.
 Crash-safe by design. Keeping hold of a label's entity and touching it later (to read or change its name) can
 crash the server, so we never do:
   - A label is placed with a targeted /kill at its exact spot (no duplicates) and a /summon. The spawn event
-    hands us the new entity, which we name on the next tick and then forget.
+    hands us the new entity: we only note its id, and name it on the next tick (found again by that id, never by
+    keeping the object) and then forget it.
   - To change a label's text we simply place it again. Labels are only placed while a player is near
     (the area is loaded), and placed again when someone comes back, and every few minutes as a refresh.
   - We never look through all the entities in the world.
@@ -30,6 +31,8 @@ class FloatingTexts:
         self.labels = self.eco.get_config("floating_texts") or {}  # key -> {id, dim, x, y, z, text}
         self.placed = {}        # label id -> (text, when) for labels placed while a player was near
         self.expecting = None   # the label being summoned right now
+        self.to_name = {}       # runtime id of a just-spawned label -> its text (named on the next tick)
+        self.name_queued = False
         self.errors = 0
 
     def save(self):
@@ -80,17 +83,20 @@ class FloatingTexts:
         run_cmd(self.plugin, line)
 
     def kill_at(self, lab):
-        """Removes floating text entities at exactly this label's spot (nothing else is touched)."""
-        self.run(f"execute in {dim_cmd(lab['dim'])} run kill @e[type={ENTITY},x={lab['x']},y={lab['y']},z={lab['z']},r=0.75]")
+        """Removes floating text entities at exactly this label's spot (nothing else is touched). When another label
+        is very close, the kill radius shrinks to stay clear of it."""
+        r = min(0.75, self.nearest(lab) * 0.45)
+        if r < 0.02:
+            return   # another label on the very same spot: killing here would remove it too
+        self.run(f"execute in {dim_cmd(lab['dim'])} run kill @e[type={ENTITY},x={lab['x']},y={lab['y']},z={lab['z']},r={r:.2f}]")
 
-    def crowded(self, lab):
-        """Another label right on this spot? (then /kill there would remove it too)"""
-        return any(o is not lab and o["dim"] == lab["dim"] and math.dist((o["x"], o["y"], o["z"]), (lab["x"], lab["y"], lab["z"])) < 1.0
-                   for o in self.labels.values())
+    def nearest(self, lab):
+        """Distance to the closest other label on the same dimension (a big number when there is none)."""
+        return min([math.dist((o["x"], o["y"], o["z"]), (lab["x"], lab["y"], lab["z"])) for o in self.labels.values()
+                    if o is not lab and o["dim"] == lab["dim"]] + [99.0])
 
     def summon(self, lab):
-        if not self.crowded(lab):
-            self.kill_at(lab)  # no duplicates: clear any old copy at this spot first
+        self.kill_at(lab)  # no duplicates: clear any old copy at this spot first
         self.placed[lab["id"]] = (lab["text"], time.time())
         self.expecting = lab
         try:
@@ -99,7 +105,7 @@ class FloatingTexts:
             self.expecting = None
 
     def on_spawn(self, event):
-        """ActorSpawnEvent: the label we're summoning right now. Named on the next tick, then forgotten."""
+        """ActorSpawnEvent: the label we're summoning right now. Only its id is noted here; it is named on the next tick."""
         lab = self.expecting
         if lab is None:
             return
@@ -107,11 +113,44 @@ class FloatingTexts:
             actor = event.actor
             if actor.type != ENTITY:
                 return
+            aid = actor.id
         except Exception:
             return
         self.expecting = None
-        text = lab["text"]
-        self.plugin.server.scheduler.run_task(self.plugin, lambda: self._name(actor, text) if getattr(actor, "is_valid", True) else None, delay=1)
+        if len(self.to_name) > 500:
+            self.to_name.clear()
+        self.to_name[aid] = lab["text"]
+        if not self.name_queued:
+            self.name_queued = True
+            self.plugin.server.scheduler.run_task(self.plugin, self.name_new, delay=1)
+
+    def name_new(self):
+        """A tick after the labels spawned: find them again by id (one pass over the entities for all of them) and name
+        them. A label that is already gone is skipped; no entity object is ever kept between ticks."""
+        self.name_queued = False
+        todo, self.to_name = self.to_name, {}
+        if not todo:
+            return
+        try:
+            for dim in self.plugin.server.level.dimensions:
+                try:
+                    actors = dim.actors
+                except Exception:
+                    continue
+                for a in actors:
+                    try:
+                        if a.id in todo and a.type == ENTITY:
+                            text = todo.pop(a.id)
+                            if getattr(a, "is_valid", True):
+                                self._name(a, text)
+                    except Exception:
+                        continue
+                if not todo:
+                    break
+        except Exception as e:
+            self.errors += 1
+            if self.errors <= 3:
+                self.plugin.logger.warning(f"Naming floating texts failed: {e}")
 
     def near(self, lab):
         for p in self.plugin.server.online_players:

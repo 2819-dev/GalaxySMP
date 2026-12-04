@@ -12,8 +12,10 @@ itself and the new badges show after the next restart (until then the tag is the
 """
 
 import json
+import os
 import shutil
 import struct
+import time
 import zlib
 from pathlib import Path
 
@@ -174,6 +176,34 @@ def png(width, height, pixels):
             + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
 
 
+def write_atomic(path, data):
+    """Writes a file so it can never be left half-written (a stop, a crash or a restart in the middle): the new bytes go
+    into a temp file next to it, which is then renamed over it. A half-written pack list can stop Bedrock from loading
+    its packs (or from starting), so every file this module writes into the server's folders goes through here.
+    Nothing is written when the file already has exactly these bytes. Returns True when it wrote."""
+    path = Path(path)
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    try:
+        if path.is_file() and path.read_bytes() == data:
+            return False
+    except OSError:
+        pass
+    tmp = path.with_name(path.name + ".gsmp_tmp")
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    return True
+
+
+def version_of(entry):
+    """A pack list entry's version as a list of numbers (so versions can always be compared)."""
+    v = entry.get("version") if isinstance(entry, dict) else None
+    return [x if isinstance(x, int) else 0 for x in v] if isinstance(v, list) else []
+
+
 def level_folder():
     """worlds/<level-name> from server.properties."""
     name = "Bedrock level"
@@ -255,12 +285,13 @@ GALAXY_PACKS = [("resource", "6b0f4c3e-2d1a-4a8e-9c5b-1f7e3a9d2c41", "GalaxySMP 
 
 def clean_world_packs(logger=None):
     """Removes old duplicate entries of our own packs from world_*_packs.json (keeps the newest version).
-    Stale entries make Minecraft say "at least one of your packs failed to load". Takes effect next restart."""
+    Stale entries make Minecraft say "at least one of your packs failed to load". Takes effect next restart.
+    Only rewrites a file when there is something to remove, and always atomically; entries are never reordered."""
     ours = {pid for _, pid, _ in GALAXY_PACKS}
     for kind in ("resource", "behavior"):
         path = level_folder() / f"world_{kind}_packs.json"
         try:
-            data = json.loads(path.read_text("utf-8"))
+            data = json.loads(path.read_text("utf-8-sig"))
         except Exception:
             continue
         if not isinstance(data, list):
@@ -268,12 +299,12 @@ def clean_world_packs(logger=None):
         best = {}
         for e in data:
             if isinstance(e, dict) and e.get("pack_id") in ours:
-                v = list(e.get("version") or [])
+                v = version_of(e)
                 if e["pack_id"] not in best or v > best[e["pack_id"]]:
                     best[e["pack_id"]] = v
         keep, removed = [], []
         for e in data:
-            if isinstance(e, dict) and e.get("pack_id") in ours and list(e.get("version") or []) != best[e["pack_id"]]:
+            if isinstance(e, dict) and e.get("pack_id") in ours and version_of(e) != best[e["pack_id"]]:
                 removed.append(e)
                 continue
             if isinstance(e, dict) and e.get("pack_id") in ours and any(isinstance(k, dict) and k.get("pack_id") == e["pack_id"] for k in keep):
@@ -281,7 +312,7 @@ def clean_world_packs(logger=None):
                 continue
             keep.append(e)
         if removed:
-            path.write_text(json.dumps(keep, indent=2), "utf-8")
+            write_atomic(path, json.dumps(keep, indent=2))
             if logger:
                 logger.info(f"Removed {len(removed)} old duplicate GalaxySMP pack entr{'y' if len(removed) == 1 else 'ies'} "
                             f"from world_{kind}_packs.json (fixes 'a pack failed to load' after the next restart).")
@@ -363,6 +394,8 @@ class RankTags:
         self.version = cfg.get("version", 0)
         self.built = cfg.get("built") or {}           # signature -> glyph string, in the pack file on disk
         self.history = cfg.get("history") or {}       # pack version -> its glyphs (the last few builds)
+        self.tried = set(cfg["tried"]) if isinstance(cfg.get("tried"), list) else None   # the tags the last build was made for (some may not have fit: no rebuild for them again, not even after a restart)
+        self.retry_after = 0.0                        # after a failed build: wait before trying again (never a rebuild on every join)
         # Only use pictures from the pack version the world really loaded (world_resource_packs.json).
         self.installed = installed_version(PACK_UUID)
         self.active = self.pick_active()  # what the server loaded at this start
@@ -396,7 +429,8 @@ class RankTags:
         keep = sorted(self.history, key=int)[-12:]
         self.history = {k: self.history[k] for k in keep}
         self.eco.set_config("ranktags", {"enabled": self.enabled, "chat": self.chat_pictures, "version": self.version,
-                                         "built": self.built, "history": self.history, "chat_on_2_85": True})
+                                         "built": self.built, "history": self.history, "chat_on_2_85": True,
+                                         "tried": sorted(self.tried) if self.tried else []})
 
     def pack_path(self):
         folder = Path(self.plugin.data_folder)
@@ -406,7 +440,9 @@ class RankTags:
     # ---------- installing the pack ourselves ----------
     def install(self, files):
         """files: {"manifest.json": bytes, "font/glyph_E9.png": bytes, ...}. Puts them in the pack folder the
-        server loads and lists this version in world_resource_packs.json (takes effect at the next start)."""
+        server loads and lists this version in world_resource_packs.json (takes effect at the next start).
+        Every file is written atomically and only when it changed, so a stop in the middle never leaves a broken
+        pack or pack list, and starting the server again never rewrites anything that is already right."""
         roots = [Path.cwd() / "resource_packs", level_folder() / "resource_packs", Path.cwd() / "development_resource_packs"]
         mine = []
         for root in roots:
@@ -421,26 +457,20 @@ class RankTags:
         for extra in mine[1:]:  # the same pack twice makes Minecraft refuse to load it
             shutil.rmtree(extra, ignore_errors=True)
         (folder / "font").mkdir(parents=True, exist_ok=True)
+        for stale in list(folder.rglob("*.gsmp_tmp")):  # left behind by a stop in the middle of a write
+            try:
+                stale.unlink()
+            except OSError:
+                pass
+        # the pictures first, the manifest (the version number) last
+        for name in sorted(files, key=lambda n: n == "manifest.json"):
+            target = folder / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            write_atomic(target, files[name])
         for old in (folder / "font").glob("glyph_*.png"):
             if f"font/{old.name}" not in files:
                 old.unlink()
-        for name, data in files.items():
-            target = folder / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-        # the world's pack list: exactly one entry for this pack, at the newest version
-        path = level_folder() / "world_resource_packs.json"
-        try:
-            listed = json.loads(path.read_text("utf-8"))
-            if not isinstance(listed, list):
-                listed = []
-        except Exception:
-            listed = []
-        version = json.loads(files["manifest.json"])["header"]["version"]
-        listed = [e for e in listed if not (isinstance(e, dict) and e.get("pack_id") == PACK_UUID)]
-        listed.append({"pack_id": PACK_UUID, "version": version})
-        if path.parent.is_dir():
-            path.write_text(json.dumps(listed, indent=2), "utf-8")
+        self.list_pack(json.loads(files["manifest.json"])["header"]["version"])
         # the old copy for the host's add-on installer would install a second copy: remove it
         old = Path.cwd() / "BDS-Addons" / FILE
         if old.exists():
@@ -448,6 +478,35 @@ class RankTags:
                 old.unlink()
             except Exception:
                 pass
+
+    def list_pack(self, version):
+        """The world's pack list: exactly one entry for this pack, at this version. Only OUR entry is touched: it
+        stays where it is in the list (new ones go last), every other entry (GalaxySMP Icons...) keeps its place and
+        version. A list that can't be read is left alone (it's never replaced by one that only has our pack)."""
+        path = level_folder() / "world_resource_packs.json"
+        if not path.parent.is_dir():
+            return
+        try:
+            listed = json.loads(path.read_text("utf-8-sig")) if path.exists() else []
+        except Exception as e:
+            self.plugin.logger.warning(f"Rank badges: left world_resource_packs.json alone, it couldn't be read ({e}).")
+            return
+        if not isinstance(listed, list):
+            self.plugin.logger.warning("Rank badges: left world_resource_packs.json alone, it isn't a list.")
+            return
+        entry = {"pack_id": PACK_UUID, "version": version}
+        out, placed = [], False
+        for e in listed:
+            if isinstance(e, dict) and e.get("pack_id") == PACK_UUID:
+                if not placed:
+                    out.append(entry)
+                    placed = True
+                continue   # (a second copy of our own entry is dropped)
+            out.append(e)
+        if not placed:
+            out.append(entry)
+        if out != listed:
+            write_atomic(path, json.dumps(out, indent=2))
 
     def ensure_installed(self):
         """At start: if the newest built pack isn't the one installed, install it (from the saved .mcpack)."""
@@ -496,12 +555,15 @@ class RankTags:
         return out
 
     def refresh(self, tags):
-        """Called when ranks arrive from the website: rebuild the pack if any tag changed."""
+        """Called when ranks arrive from the website: rebuild the pack if any tag changed. Runs on the server thread
+        (it's called from a scheduled task) and takes about 50 ms; nothing is downloaded here."""
         want = self.wanted(tags)
         newest = self.history.get(str(self.version))
         fingerprinted = isinstance(newest, dict) and bool(newest.get("hash"))  # builds before 2.26.1 have none: rebuild once
-        if fingerprinted and set(want) == set(self.built):
-            return False
+        if fingerprinted and (set(want) == set(self.built) or set(want) == self.tried):
+            return False   # nothing changed (or the only difference is a badge that didn't fit last time)
+        if time.time() < self.retry_after:
+            return False   # the last build failed a moment ago: don't redo it (and rewrite files) on every join
         built, pages = {}, {}
         cp = [0]
 
@@ -518,13 +580,23 @@ class RankTags:
             return "".join(chars)
 
         for sig, t in sorted(want.items()):
-            pixels, width, _ = render_badge(t["prefix"], t["stops"], t.get("icon"), font_char)
+            try:
+                pixels, width, _ = render_badge(t["prefix"], t["stops"], t.get("icon"), font_char)
+            except Exception as e:   # one bad rank colour must not stop every other badge
+                self.plugin.logger.warning(f"Rank badge for {t.get('prefix')!r} couldn't be drawn: {e}")
+                continue
             if cp[0] + (width + CELL - 1) // CELL > len(PAGES) * 256:
                 continue  # no room left: this one stays colored text
             built[sig] = place(tiles(pixels, width))
-        self.version += 1
-        prints = self.write_pack(pages)
+        version = self.version + 1
+        try:
+            prints = self.write_pack(pages, version)
+        except Exception:
+            self.retry_after = time.time() + 600
+            raise
+        self.version = version   # only once the pack is really written and listed
         self.built = built
+        self.tried = set(want)
         self.history[str(self.version)] = {"glyphs": built, "hash": prints}
         self.save()
         self.plugin.logger.info(f"Rank badges updated ({len(built)} badges). They show after the next server restart.")
@@ -533,14 +605,15 @@ class RankTags:
                 p.send_message("§7New rank badges are ready. §eThey show after the next server restart.")
         return True
 
-    def write_pack(self, pages):
+    def write_pack(self, pages, version=None):
         import io
         import zipfile
+        version = self.version if version is None else version
         manifest = {
             "format_version": 2,
             "header": {"name": "GalaxySMP Rank Tags", "description": "Rank badges (made by the GalaxyLink plugin)",
-                       "uuid": PACK_UUID, "version": [1, 0, self.version], "min_engine_version": [1, 21, 40]},
-            "modules": [{"type": "resources", "uuid": MODULE_UUID, "version": [1, 0, self.version]}],
+                       "uuid": PACK_UUID, "version": [1, 0, version], "min_engine_version": [1, 21, 40]},
+            "modules": [{"type": "resources", "uuid": MODULE_UUID, "version": [1, 0, version]}],
         }
         buf = io.BytesIO()
         files = {f"glyph_{page:02X}.png": png(16 * CELL, 16 * CELL, pixels) for page, pixels in pages.items()}
@@ -548,11 +621,9 @@ class RankTags:
             z.writestr("manifest.json", json.dumps(manifest, indent=2))
             for name, data in files.items():
                 z.writestr(f"font/{name}", data)
-        path = self.pack_path()
-        tmp = path.with_suffix(".tmp")
-        tmp.write_bytes(buf.getvalue())
-        tmp.replace(path)
+        # the server's pack folder and pack list first: if that fails, the saved .mcpack still matches what is saved in the settings
         self.install({"manifest.json": json.dumps(manifest, indent=2).encode(), **{f"font/{n}": d for n, d in files.items()}})
+        write_atomic(self.pack_path(), buf.getvalue())
         return fingerprint(files)
 
     def status(self):

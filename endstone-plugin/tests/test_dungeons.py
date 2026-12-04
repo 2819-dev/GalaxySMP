@@ -372,7 +372,7 @@ ok(w.dimension is ow and any("ended while you were away" in m for m in w.sent), 
 root = Path(__file__).resolve().parents[1] / "src/endstone_galaxylink"
 src = (root / "plugin.py").read_text(encoding="utf-8")
 ok('"dungeon": lambda: self.dungeons.command(sender, args)' in src and '"galaxylink.command.dungeon"' in src and "dungeons.tick" in src, "command, permission and timer are in")
-ok('"dungeons.on_quit"' in src and "self.dungeons.stopping()" in src and "self.dungeons.on_join(player)" in src, "quit, shutdown and join hooks are in")
+ok('"dungeons.on_quit"' in src and "self.dungeons.stopping" in src and "self.dungeons.on_join(player)" in src, "quit, shutdown and join hooks are in")
 ok("self.dungeons.on_damage(event)" in src and src.count("self.dungeons.on_block(event)") == 2, "damage and block hooks are in")
 ok("self.dungeons.leave_command(sender)" in src, "/leave leaves a dungeon too")
 ok("gx_dungeon_mob" in src, "dungeon monsters don't pay job money")

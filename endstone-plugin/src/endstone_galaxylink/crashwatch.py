@@ -16,6 +16,9 @@ from pathlib import Path
 BEAT_SECONDS = 2          # the "still running" note is refreshed this often (with a memory reading each time)
 MEM_WARN = 0.85           # memory guard: above this share of the limit, warn staff and pause heavy jobs
 LOG_LINES = 150
+_fault_files = []         # the crash tracer's files stay open for the whole run: faulthandler keeps writing to the raw file number, so
+                          # closing the file (e.g. when a reloaded plugin's old CrashWatch is thrown away) could make a later crash
+                          # write its report into whatever file or connection got that number next
 
 
 def _kb(path, key):
@@ -97,6 +100,7 @@ class CrashWatch:
         # down to the exact line. It goes into the next crash report.
         try:
             self._fault_fh = open(self.fault_file, "w", encoding="utf-8")
+            _fault_files.append(self._fault_fh)
             faulthandler.enable(file=self._fault_fh, all_threads=True)
         except Exception as e:
             plugin.logger.warning(f"Couldn't turn on the crash tracer: {e}")
@@ -105,12 +109,24 @@ class CrashWatch:
 
     # ---------- while running ----------
     def mark(self, what):
-        """Notes what the plugin is about to do (shown in the crash report if the server dies during it). Starting a
-        task writes the note straight away (a light write: no new memory readings); going back to idle doesn't."""
-        if what != self.doing:
-            self.doing = what
-            if what != "idle":
+        """Notes what the plugin is about to do (shown in the crash report if the server dies during it). A task that
+        starts is written straight away (a light write: no new memory readings). A task that finishes is written as "idle"
+        too, at most once a second: otherwise a task that runs every couple of seconds (the website map) would still be in
+        the note when the server stopped for another reason, and the report would blame it."""
+        if what == self.doing:
+            return
+        self.doing = what
+        now = time.time()
+        written = getattr(self, "_written", None)
+        if what == "idle":
+            if written != "idle" and now - getattr(self, "_idle_at", 0) >= 1.0:
+                self._idle_at, self._written = now, "idle"
                 self.beat(force=True, light=True)
+            return
+        # a task that runs every tick (a plot job...) is already in the note while it keeps running
+        if written != what:
+            self._written = what
+            self.beat(force=True, light=True)
 
     def beat(self, force=False, light=False):
         now = time.time()
@@ -139,6 +155,7 @@ class CrashWatch:
                     "bootTime": self.boot, "containerStart": self.container, "oomKills": cg.get("oomKills"), "cgroup": cg,
                     "health": getattr(diag, "latest", None), "memTrail": self.trail, "memLimit": limit}
             self.last_data = data
+        self._written = data.get("doing")   # what the note on disk says right now (see mark)
         try:
             tmp = self.file.with_suffix(".tmp")
             tmp.write_text(json.dumps(data), "utf-8")
@@ -226,6 +243,7 @@ class CrashWatch:
             "cause": cause,
             "downSeconds": round(self.started - last) if last else None,
             "lastHealth": prev.get("health") or None,
+            "disk": (prev.get("health") or {}).get("disk"),   # folder sizes at the last measurement (worlds, backups, logs, plugin data...)
             "cgroup": prev.get("cgroup") or {},
             "containerRestarted": bool(prev.get("containerStart") and self.container and abs(self.container - prev["containerStart"]) > 5),
             "lastSeen": fmt(last),

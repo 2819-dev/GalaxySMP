@@ -243,7 +243,11 @@ class ShopChests:
         if s["owner"] != str(p.xuid) and not p.is_op:
             event.cancel()
             return
-        self.remove_shop(sid, p)
+        # Giving the stock back changes an inventory and removes the floating label (a kill command): not inside the break event.
+        # A tick later, with a fresh player object (they may have left by then).
+        from endstone_galaxylink.safety import alive, guarded
+        uid = p.unique_id
+        self.plugin.server.scheduler.run_task(self.plugin, guarded(self.plugin, "Shop chest removal", lambda: self.remove_shop(sid, alive(self.plugin, uid))), delay=1)
         p.send_message("§7Shop chest removed. The stock went back to its owner.")
 
     # ---------- owner: setting up ----------

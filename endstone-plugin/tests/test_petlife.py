@@ -78,6 +78,10 @@ class Server:
                     if L.ASK_TAG in a.tags and not a.sitting:
                         a.tags.add(L.OK_TAG)
         return s.accept
+    def run_tasks(s):
+        todo, s.tasks = s.tasks, []
+        for _, fn in todo:
+            fn()
     def run_all(s, cap=400):
         for _ in range(cap):
             if not s.tasks:
@@ -110,6 +114,7 @@ def cliff(dim):
 def pet(pets, dim, kind, name, x, z, y=64.0, xuid="1"):
     a = Actor(kind, dim, x, y, z, owner=xuid, name=name)
     pets.remember(a, xuid, P.OWNABLE[kind][0], name)
+    pets.plugin.server.run_tasks()      # a tick later the pet's id tag is written
     return a
 
 class force:

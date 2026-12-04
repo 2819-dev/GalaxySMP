@@ -22,6 +22,7 @@ import time
 
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
 from endstone_galaxylink.announcements import show_title
+from endstone_galaxylink.safety import alive
 
 REPORT_REASONS = ["Cheating or hacking", "Griefing", "Stealing", "Bad language", "Bullying or harassment", "Spam", "Other"]
 MUTE_CHOICES = [(1, "1 minute"), (3, "3 minutes"), (5, "5 minutes"), (10, "10 minutes"), (60, "1 hour"), (1440, "1 day"), (10080, "7 days"),
@@ -204,6 +205,18 @@ class Moderation:
             self._main(lambda: done(ok, data))
         self._thread(work)
 
+    def web_for(self, player, path, body, done):
+        """Like web(), for an answer that is shown to a player: done(p, ok, data) gets a FRESH player object and is skipped
+        if they left while the website was answering. (A player object kept across that wait can be stale after they quit,
+        and touching a stale one is a native crash that stops the whole server.)"""
+        uid = player.unique_id   # read now, while this player object is still good
+
+        def after(ok, data):
+            p = alive(self.plugin, uid)
+            if p is not None:
+                done(p, ok, data)
+        self.web(path, body, after)
+
     def send(self, path, body):
         """Fire-and-forget website call that is retried until it gets through."""
         self.outbox.append({"path": path, "body": body})
@@ -275,11 +288,11 @@ class Moderation:
         if m:
             player.send_message(f"§cYou are muted for {time_left(m['until'])} more.")
         if self.is_staff(player):
-            def done(ok, data):
+            def done(p, ok, data):   # p: fresh player (this runs seconds later, after the website answered)
                 n = len(data.get("reports") or []) if ok else 0
-                if n and self.online(player.xuid):
-                    player.send_message(f"§e[Staff] {n} open report{'s' if n != 1 else ''}. §7Type /mod to see them.")
-            self.web("/api/plugin/reports", None, done)
+                if n:
+                    p.send_message(f"§e[Staff] {n} open report{'s' if n != 1 else ''}. §7Type /mod to see them.")
+            self.web_for(player, "/api/plugin/reports", None, done)
 
     # ---------- actions ----------
     def warn(self, actor, xuid, name, reason):
@@ -598,17 +611,17 @@ class Moderation:
 
     # ---------- reports in game ----------
     def reports_menu(self, player):
-        def done(ok, data):
+        def done(p, ok, data):   # p: fresh player (the website answers later; the staff member may have left)
             if not ok:
-                return player.send_message("§cCouldn't reach the website. §7Reports are also on galaxymc.us (Staff Tools > Reports).")
+                return p.send_message("§cCouldn't reach the website. §7Reports are also on galaxymc.us (Staff Tools > Reports).")
             reports = data.get("reports") or []
             self._reports = {r["id"]: r for r in reports}
             form = ActionForm(title="§lReports", content=f"{len(reports)} open report{'s' if len(reports) != 1 else ''}." if reports else "There are no open reports.")
             for r in reports:
                 form.add_button(f"§l{r['target']}§r: {r['reason']}\n§8by {r['reporter']}", on_click=lambda s, i=r["id"]: self.report_menu(s, i))
             form.add_button("§l< Back", on_click=self.panel)
-            player.send_form(form)
-        self.web("/api/plugin/reports", None, done)
+            p.send_form(form)
+        self.web_for(player, "/api/plugin/reports", None, done)
 
     def report_menu(self, player, rid):
         r = getattr(self, "_reports", {}).get(rid)
@@ -637,10 +650,10 @@ class Moderation:
         player.teleport(loc)
 
     def resolve(self, player, rid, outcome):
-        def done(ok, data):
+        def done(p, ok, data):   # p: fresh player (never the one captured before the website call)
             if ok:
-                player.send_message("§aReport resolved." if outcome == "resolved" else "§7Report dismissed.")
+                p.send_message("§aReport resolved." if outcome == "resolved" else "§7Report dismissed.")
             else:
-                player.send_message("§c" + (data.get("message") or "Couldn't reach the website. Try again."))
-            self.reports_menu(player)
-        self.web("/api/plugin/reports/resolve", {"id": rid, "outcome": outcome, "by": player.name, "byXuid": str(player.xuid)}, done)
+                p.send_message("§c" + (data.get("message") or "Couldn't reach the website. Try again."))
+            self.reports_menu(p)
+        self.web_for(player, "/api/plugin/reports/resolve", {"id": rid, "outcome": outcome, "by": player.name, "byXuid": str(player.xuid)}, done)
