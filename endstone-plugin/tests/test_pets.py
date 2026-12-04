@@ -149,7 +149,7 @@ bub = tame(pets, over, BLUB, "Bubbles", 600, 600)
 bao = tame(pets, over, DUMPLING, "Bao", 610, 600)
 pets.command(p1, [])
 p1_for_taps[0] = p1
-ok(len(p1.forms) == 1 and p1.forms[0].title == "§l§bMy Pets" and len(p1.forms[0].buttons) == 4 and has(p1.forms[0], "Bring everyone") and has(p1.forms[0], "Habitat guide"), "/pet opens a list with a Bring everyone button and the habitat guide")
+ok(len(p1.forms) == 1 and p1.forms[0].title == "§l§bMy Pets" and len(p1.forms[0].buttons) == 5 and has(p1.forms[0], "Bring everyone") and has(p1.forms[0], "Settle in here") and has(p1.forms[0], "Habitat guide"), "/pet opens a list with a Bring everyone button and the habitat guide")
 p1.sent.clear()
 pets.command(p1, ["list"])
 ok(p1.said("Bubbles") and p1.said("Bao"), "/pet list names them")

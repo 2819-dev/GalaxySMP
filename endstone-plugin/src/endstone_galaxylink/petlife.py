@@ -233,6 +233,16 @@ class PetLife:
         f["tier"] = H.tier_index(f["settled"])
         self.dirty_fam.add(key)
 
+    def recognise(self, key, comfort):
+        """The owner showed a pet its home (/pet settle). A pet that likes the place starts out already a little used to it."""
+        f = self.fam_of(key)
+        f["comfort"] = float(comfort)
+        floor = 30.0 if comfort >= 75 else 20.0 if comfort >= 55 else 0.0
+        if floor > f["settled"]:
+            f["settled"] = floor
+        f["tier"] = H.tier_index(f["settled"])
+        self.dirty_fam.add(key)
+
     def status(self, pid):
         """Everything /pet shows about one pet's feelings: Fun, mood, settled in, comfort, home."""
         fam = self.fam_of(pid)
@@ -305,6 +315,7 @@ class PetLife:
             except Exception:
                 continue
         hostile = any(math.hypot(x - l.x, z - l.z) < 12 and abs(y - l.y) < 6 for x, y, z in self.hostile.get(dim.name, []))
+        self.seen = (counts, fish, friends)       # what was around, for /pet settle to read right after
         return H.score(kind, counts, fish, friends, hostile)
 
     def look(self, e, now):

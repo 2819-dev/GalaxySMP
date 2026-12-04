@@ -142,6 +142,31 @@ def bar(pct, width=12, colour="§a"):
     return colour + "|" * filled + "§8" + "|" * (width - filled)
 
 
+def noticed(counts, fish=0, friends=0):
+    """Everything a pet can recognise around it (not only what its own kind wants), as words: ['a pond', 'ice', 'trees', 'room to roam']."""
+    c = counts or {}
+    out = []
+    for key, need, word in (("water", 2, "a pond"), ("ice", 1, "ice"), ("snow", 1, "snow"), ("trees", 1, "trees"), ("grass", 2, "grass"),
+                            ("flowers", 1, "flowers"), ("moss", 1, "moss")):
+        if c.get(key, 0) >= need:
+            out.append(word)
+    if fish:
+        out.append("fish")
+    if friends:
+        out.append("a friend" if friends == 1 else "friends")
+    if c.get("room", 0) >= ROOM[1]:
+        out.append("room to roam")
+    return out
+
+
+def words(items):
+    """['ice', 'water', 'trees'] -> 'ice, water and trees'."""
+    items = list(items)
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
 BUILD = {
     PENGUIN: "Dig a small pond, edge it with ice and snow, and let a few fish swim in it. Penguins love company, too.",
     DUMPLING: "A grassy yard with flowers and a couple of trees. Add a friend or two: Dumplings are social.",

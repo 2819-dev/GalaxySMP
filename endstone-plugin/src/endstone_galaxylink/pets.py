@@ -12,6 +12,7 @@
 - Pets play by themselves, look before they leap, have a Fun meter and get used to a home they like (petlife.py, habitat.py).
 """
 
+import math
 import re
 import time
 import uuid
@@ -28,6 +29,7 @@ SAFE_LANDING = 4.0      # seconds without fall damage after a bounce
 LIFT_TAG = "gsmp_lift"
 PID_TAG = "gsmp_pid_"   # + a short id, so the same pet keeps its entry in My Pets
 CALL_COOLDOWN = 8.0     # seconds between /pet calls for one player
+SETTLE_R = 40           # /pet settle: pets this close to you learn the spot
 SCAN_EVERY = 30.0       # seconds between looks at where every tamed pet is
 FETCH_AREAS = 4         # most spots loaded at once to find far-away pets
 FETCH_TRIES = (30, 70)  # ticks after loading a spot when we look for the pets (about 1.5 s, then 3.5 s)
@@ -241,6 +243,8 @@ class Pets:
         named_exactly = any(p["name"].casefold() == t for p in pets)
         if t in ("guide", "habitat", "habitats") and not named_exactly:
             return self.guide(player)
+        if word.lower() in ("settle", "here", "room") and not named_exactly:
+            return self.settle_here(player, pets, rest.strip())
         if word.lower() in ("home", "sethome") and not named_exactly:
             chosen = self.pick(pets, rest) if rest.strip() else (pets if len(pets) == 1 else [])
             if len(chosen) != 1:
@@ -277,6 +281,8 @@ class Pets:
         for pet, st in rows:
             form.add_button(f"§l{pet['name']}§r\n§8{pet['kind'].title()} §8· {st['mood_colour']}{st['mood']} §8· {st['tier_colour']}{st['tier']}",
                             icon=KIND_ICON.get(pet["kind"]), on_click=lambda p, pid=pet["id"]: self.page(p, pid))
+        form.add_button("§lSettle in here§r\n§8Pets nearby learn this spot", icon="textures/blocks/planks_oak",
+                        on_click=lambda p: self.settle_here(p, self.named(p.xuid), ""))
         form.add_button("§lHabitat guide§r\n§8What each pet loves", icon="textures/blocks/grass_side_carried", on_click=self.guide)
         player.send_form(form)
 
@@ -373,34 +379,84 @@ class Pets:
                  "heals a little while it rests there and gets bored more slowly.", ""]
         for kind, name, likes in H.guide():
             lines += [f"§l{OWNABLE[kind][0]} §r§8· §f{name}", f"§7Loves: {', '.join(likes)}.", f"§8{H.BUILD.get(kind, '')}", ""]
-        lines.append("§7Set a pet's home in §f/pet§7 > its page > Set its home here.")
+        lines.append("§7Stand in its room and type §f/pet settle§7: the pets near you look around, learn the place and make it their home.")
         form = ActionForm(title="§l§bPets & habitats", content="\n".join(lines))
         form.add_button("§lBack", on_click=lambda p: self.command(p, []))
         player.send_form(form)
 
     # ---------- homes ----------
+    def settle_here(self, player, pets, rest=""):
+        """/pet settle [name|all]: stand in a pet's room and the pets near you look around, learn the place and make it their home."""
+        if rest and rest.lower() != "all":
+            chosen = self.pick(pets, rest)
+            if not chosen:
+                return player.send_message(f"§cYou don't have a pet called {clean_name(rest) or rest}. §7Type §f/pet§7 to see them.")
+        elif rest.lower() == "all":
+            chosen = pets
+        else:
+            near = self.locate({p["id"] for p in pets}, player.xuid)
+            here = player.location
+            chosen = []
+            for p in pets:
+                a = near.get(p["id"])
+                try:
+                    if a is not None and a.dimension.name == player.dimension.name and math.hypot(a.location.x - here.x, a.location.z - here.z) <= SETTLE_R:
+                        chosen.append(p)
+                except Exception:
+                    continue
+            if not chosen and len(pets) == 1:
+                chosen = pets
+        if not chosen:
+            return player.send_message("§eNone of your pets are close. §7Bring them with §f/pet all§7 first, or name one: §f/pet settle <name>§7.")
+        self.settle_pets(player, chosen)
+
     def set_home_here(self, player, pet):
-        """The spot you stand on becomes the pet's home. It gets used to it over time."""
+        """The spot you stand on becomes the pet's home (the pet's page and /pet home <name> use this)."""
+        self.settle_pets(player, [pet])
+
+    def settle_pets(self, player, chosen):
+        """The spot you stand on becomes each pet's home. Each pet looks around and says what it recognises; a pet that likes
+        the place starts out already a little used to it, and then settles in properly the longer it lives there."""
         tp = getattr(self.plugin, "teleports", None)
         if tp is not None and tp.in_minigame(player):
             return player.send_message("§cYou can't set a home during a minigame.")
         if self.in_spawn(player):
             return player.send_message("§cPets can't live at spawn. Walk a few steps out and try again.")
         l, dim = player.location, player.dimension
-        kind = KIND_TYPE.get(pet["kind"])
-        try:
-            comfort, _, tip = self.life.survey(dim, l, kind)
-        except Exception:
-            comfort, tip = None, ""
-        self.life.set_home(pet["id"], dim.name, l.x, l.y, l.z, manual=True)
-        self.life.flush()
-        msg = f"§a{pet['name']}'s home is here. §7It will get used to it the more time it spends here."
-        if comfort is not None:
+        chosen = list(chosen)[:6]
+        actors = self.locate({p["id"] for p in chosen}, player.xuid)
+        for pet in chosen:
+            kind = KIND_TYPE.get(pet["kind"])
+            skip = next((o for o in self.life.roster.values() if o.pid == pet["id"]), None)   # a pet is not its own friend
+            try:
+                comfort, rows, tip = self.life.survey(dim, l, kind, skip=skip)
+            except Exception:
+                comfort, rows, tip = None, [], ""
+            self.life.set_home(pet["id"], dim.name, l.x, l.y, l.z, manual=True)
+            if comfort is not None:
+                self.life.recognise(pet["id"], comfort)
+            name = pet["name"]
+            what = H.words(H.noticed(*getattr(self.life, "seen", ({}, 0, 0)))) if comfort is not None else ""
+            if comfort is None:
+                player.send_message(f"§a{name}'s home is here. §7It will get used to it the more time it spends here.")
+                continue
             level, col = H.level_of(comfort)
-            msg += f" §8This spot is {col}{level.lower()} §8for a {pet['kind']}."
-        player.send_message(msg)
-        if tip and comfort is not None and comfort < 55:
-            player.send_message(f"§e{tip}")
+            seen = f" It spots {what}." if what else ""
+            if comfort >= 55:
+                player.send_message(f"§b{name} §7looks around...{seen} §a{name} loves it here! §7This is its habitat now. §8({col}{level}§8 for a {pet['kind']})")
+                a = actors.get(pet["id"])
+                try:
+                    if a is not None and a.dimension.name == dim.name:
+                        self.hearts_later(a.id, a.dimension.name)
+                except Exception:
+                    pass
+            else:
+                player.send_message(f"§b{name} §7looks around...{seen} §7It will live here, but it is only {col}{level.lower()}§7 for a {pet['kind']}.")
+                if tip:
+                    player.send_message(f"§e{tip}")
+            if actors.get(pet["id"]) is None:
+                player.send_message(f"§8{name} isn't close right now. Bring it with /pet {name} and it will settle in.")
+        self.life.flush()
 
     def send_home(self, player, pet):
         """A pet that is close enough walks (jumps) back to its home. Home has to be loaded."""
