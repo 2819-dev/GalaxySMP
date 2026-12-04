@@ -136,6 +136,7 @@ const ICONS = {
   sunrise: '<path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 3v4M4.2 9.2l1.4 1.4M19.8 9.2l-1.4 1.4M8 22h8"/>',
   dragon: '<path d="M4 18c4 0 5-3 8-3s3 3 6 3l2-3-3-2c1-2 0-5-3-6l-2-4-2 4c-3 1-5 4-5 7l-3 2z"/><circle cx="14" cy="9" r=".8" fill="currentColor"/>',
   ghost: '<path d="M5 21V10a7 7 0 0 1 14 0v11l-2.5-2-2.3 2-2.2-2-2.2 2-2.3-2z"/><circle cx="9.5" cy="10" r="1"/><circle cx="14.5" cy="10" r="1"/>',
+  more: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
   clover: '<path d="M12 12c-4-1-6-4-4-6s5 0 4 6c1-6 4-8 6-6s0 5-6 6c6-1 8 2 6 4s-5 0-6-4c1 4-2 6-4 4s0-5 4-6z"/><path d="M12 12c1 4 2 7 4 9"/>',
 };
 
@@ -281,7 +282,7 @@ export function toast(message) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
 }
 
-async function copyText(text) {
+export async function copyText(text, message = "Copied to clipboard") {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -294,7 +295,7 @@ async function copyText(text) {
     document.execCommand("copy");
     ta.remove();
   }
-  toast(`Copied to clipboard`);
+  toast(message);
 }
 
 document.addEventListener("click", (e) => {

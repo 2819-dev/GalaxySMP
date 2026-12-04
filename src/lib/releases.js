@@ -925,6 +925,17 @@ Find it at galaxymc.us/partner.`,
 - **Stay little forever:** open **/pet**, tap a pet and choose **Keep little forever**. Choose **Let it grow up** to change your mind.
 - **More freedom:** pets now follow you only when you are more than 12 blocks away. **/pet** brings them back whenever you like.`,
   },
+  {
+    id: "2026-12-04-community-emoji-drafts",
+    title: "Community: emoji picker, drafts and picture viewer",
+    body: `Community chat is now more comfortable to use, on computers and on phones.
+- **Emoji picker:** tap the smile button next to the message box to search emoji, browse them by group, find the ones you used lately and use the GalaxySMP emoji. Or type **:** and a few letters (like **:fire**) and pick from the list.
+- **React with any emoji:** tap **React** on a message, then **+** to choose any emoji, not only the first six.
+- **Big emoji:** a message with just a few emoji now shows them large.
+- **Drafts:** what you started typing is kept for each channel, so switching channels or reloading the page no longer loses it.
+- **Picture viewer:** tap a picture to see it large, then swipe or use the arrow keys to move through the pictures in the channel.
+- **Copy text and copy link:** the **...** button on a message copies its text, or a link that opens the channel right at that message.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

@@ -11,6 +11,9 @@ import { SpamTracker, LIMITS } from "../lib/spam.js";
 import { REACTIONS, loadMessage, loadReactions } from "./messages.js";
 import { notify } from "../routes/notify.js";
 
+// A reaction can be any single emoji (🔥, 🤝, 🚀...), not just the first six in the list.
+const STANDARD_EMOJI = /^\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*$/u;
+
 const WORDS_TTL_MS = 60_000;
 const BURST = { count: 5, windowMs: 10_000 };
 const SUSTAINED = { count: 20, windowMs: 60_000 };
@@ -503,7 +506,7 @@ export class CommunityHub extends DurableObject {
     const sql = getDb(this.env);
     const [target] = await sql`SELECT m.channel_id, c.staff_only FROM messages m JOIN channels c ON c.id = m.channel_id WHERE m.id = ${messageId}`;
     if (!target || (target.staff_only && !hubCan(user, "staff_chat"))) return;
-    if (!REACTIONS.includes(msg.emoji)) {  // a custom emoji: ":name:" that exists
+    if (!REACTIONS.includes(msg.emoji) && !(msg.emoji.length <= 16 && STANDARD_EMOJI.test(msg.emoji))) {  // a server emoji: ":name:" that exists
       const name = /^:([a-z0-9_]{2,24}):$/.exec(msg.emoji)?.[1];
       if (!name) return;
       if (!this.emojiAt || Date.now() - this.emojiAt > 60_000) {
@@ -516,9 +519,13 @@ export class CommunityHub extends DurableObject {
       DELETE FROM reactions WHERE message_id = ${messageId} AND user_id = ${user.id} AND emoji = ${msg.emoji}
       RETURNING message_id`;
     if (!removed.length) {
+      // any emoji works, but one message holds at most 20 different ones (joining one that is already there is always fine)
       const added = await sql`
         INSERT INTO reactions (message_id, user_id, emoji)
-        SELECT id, ${user.id}, ${msg.emoji} FROM messages WHERE id = ${messageId} AND deleted_at IS NULL
+        SELECT id, ${user.id}, ${msg.emoji} FROM messages
+         WHERE id = ${messageId} AND deleted_at IS NULL
+           AND (EXISTS (SELECT 1 FROM reactions x WHERE x.message_id = ${messageId} AND x.emoji = ${msg.emoji})
+                OR (SELECT count(DISTINCT y.emoji) FROM reactions y WHERE y.message_id = ${messageId}) < 20)
         ON CONFLICT DO NOTHING RETURNING message_id`;
       if (!added.length) return;
     }

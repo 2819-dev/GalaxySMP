@@ -4,6 +4,7 @@ import { toast } from "/js/site.js";
 import { h, getJson, postJson, openDialog } from "/js/dialog.js";
 import { chatState as state, messageBodyHooks, composerHooks } from "/js/chat.js";
 import { shrink } from "/js/community-extra.js";
+import { openLightbox } from "/js/lightbox.js";
 import { emojiMenu } from "/js/chat.js";
 import { openPlusMenu, giftDialog } from "/js/plus-menu.js";
 
@@ -71,6 +72,15 @@ messageBodyHooks.push((m, body, text) => {
   const width = Math.min(360, m.image.w || 360);
   const img = h("img", { class: "msg-pic", src: `/api/chat/images/${m.image.id}`, alt: "Picture", loading: "lazy", width, height: Math.round(width * ratio) });
   const a = h("a", { class: "msg-pic-link", href: `/api/chat/images/${m.image.id}`, target: "_blank", rel: "noopener" }, img);
+  // a tap opens the picture large on the page, with the other pictures of the channel one swipe away
+  a.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const all = [...document.querySelectorAll("#messages .msg-pic-link")];
+    const at = all.indexOf(a);
+    openLightbox(at < 0 ? [{ src: a.href }] : all.map((x) => ({ src: x.href })), Math.max(0, at));
+  });
   body.append(a);
 });
 

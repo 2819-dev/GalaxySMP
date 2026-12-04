@@ -1,5 +1,5 @@
 import { toast, config, inviteRef } from "/js/site.js";
-import { startChat, stopChat } from "/js/chat.js";
+import { startChat, stopChat, clearDrafts } from "/js/chat.js";
 import "/js/mod.js";
 import "/js/chat-polls.js";
 import "/js/chat-pictures.js";
@@ -8,6 +8,7 @@ import "/js/chat-threads.js";
 import "/js/chat-voice.js";
 import "/js/chat-engage.js";
 import "/js/staff-todo.js";  // the to-do list in #Ideas & To-Do (staff)
+import "/js/chat-more.js";   // keep last: its "..." button is the last one on a message
 import { maybeAskForNotifications, refreshSubscription, openPreferences } from "/js/notify.js";
 
 const $ = (id) => document.getElementById(id);
@@ -46,6 +47,7 @@ $("notify-prefs").addEventListener("click", () => openPreferences());
 
 $("sign-out").addEventListener("click", async () => {
   stopChat();
+  clearDrafts();   // unsent messages are not left behind on a shared computer
   const r = await api("/api/auth/logout", {}).catch(() => ({}));
   if (r?.backToOwner) { location.href = r.url; return; }  // acting as a member: back to the owner's account
   show("auth");

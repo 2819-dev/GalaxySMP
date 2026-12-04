@@ -11,6 +11,8 @@ const el = (tag, cls) => {
   return e;
 };
 
+const JUMBO = /^(?:\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*\s*){1,5}$/u;
+
 // ctx: { members: [{ id, username }], meName, onMention(member, node) }
 export function renderMarkdown(text, ctx = {}) {
   const root = document.createDocumentFragment();
@@ -22,6 +24,13 @@ export function renderMarkdown(text, ctx = {}) {
       for (const n of names) root.append(emojiNode(n, true));
       return root;
     }
+  }
+  // 1 to 5 ordinary emoji and nothing else: show them big too.
+  if (JUMBO.test(String(text).trim())) {
+    const big = el("span", "emoji-jumbo");
+    big.textContent = String(text).trim();
+    root.append(big);
+    return root;
   }
   const lines = String(text).split("\n");
   let i = 0;

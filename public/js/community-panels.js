@@ -9,6 +9,7 @@ import { faceSvg } from "/js/face.js";
 import * as extra from "/js/community-extra.js";
 import { sendTyping, emojiMenu, chatState, channelChoices } from "/js/chat.js";
 import { attachChannelSuggest } from "/js/channel-suggest.js";
+import { attachEmojiSuggest } from "/js/emoji-picker.js";
 import { openPlusMenu, giftDialog } from "/js/plus-menu.js";
 import { renderTimeline } from "/js/community-feed.js";
 import { helpCenterBlock } from "/js/help-center.js";
@@ -342,6 +343,7 @@ function renderDMs(p) {
     const log = h("div", { class: "dm-log", role: "log", "aria-live": "polite" });
     const input = h("textarea", { class: "input dm-input", rows: 1, maxlength: chatState.maxLength || 500, placeholder: `Message ${d.other.username}`, "aria-label": "Message" });
     attachChannelSuggest(input, channelChoices);
+    attachEmojiSuggest(input);
     const send = h("button", { class: "btn btn-primary", type: "button", text: "Send" });
     const blockBtn = h("button", { class: "btn btn-ghost btn-sm", type: "button", text: d.blocked ? "Unblock" : "Block" });
     blockBtn.addEventListener("click", () => openDialog({

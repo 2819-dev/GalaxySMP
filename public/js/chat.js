@@ -10,6 +10,7 @@ import { ticketEvent } from "/js/tickets.js";
 import { renderMarkdown, plainText, setCustomEmoji, customEmoji, emojiNode } from "/js/markdown.js";
 import { linkCards } from "/js/link-cards.js";
 import { setupMentions } from "/js/mentions.js";
+import { openEmojiPicker, insertEmoji, attachEmojiSuggest } from "/js/emoji-picker.js";
 import { faceSvg } from "/js/face.js";
 import { openDialog, h } from "/js/dialog.js";
 import { surprise } from "/js/chat-fx.js";
@@ -296,7 +297,47 @@ window.addEventListener("focus", reportView);
 window.addEventListener("blur", reportView);
 setInterval(reportView, 4 * 60_000); // still looking: say so again now and then
 
+// ---------- Drafts: what you typed and didn't send is kept per channel (in this browser only) ----------
+const DRAFT_DAYS = 14;
+const draftKey = (channelId) => `gx_draft_${state.me?.id}_${channelId}`;
+function saveDraft(channelId, text) {
+  if (!state.me || channelId == null) return;
+  try {
+    if (text && text.trim()) localStorage.setItem(draftKey(channelId), JSON.stringify({ t: text, at: Date.now() }));
+    else localStorage.removeItem(draftKey(channelId));
+  } catch { /* storage blocked: the draft just isn't kept */ }
+}
+function loadDraft(channelId) {
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey(channelId)) || "null");
+    if (d && typeof d.t === "string" && Date.now() - d.at < DRAFT_DAYS * 864e5) return d.t;
+    if (d) localStorage.removeItem(draftKey(channelId));
+  } catch { /* none */ }
+  return "";
+}
+export function clearDrafts() {
+  clearTimeout(draftTimer);
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith("gx_draft_")) localStorage.removeItem(k);
+  } catch { /* nothing to clear */ }
+}
+// does this channel have a normal message box? (not voice, support, Direct Messages, panels...)
+const hasComposer = (id) => { const c = state.channels.find((x) => x.id === id); return Boolean(c && (!c.kind || c.kind === "text")); };
+let draftTimer = null;
+function draftChanged() {
+  clearTimeout(draftTimer);
+  const id = state.channelId, text = $("composer-input").value;
+  draftTimer = setTimeout(() => { if (hasComposer(id)) saveDraft(id, text); }, 400);
+}
+function restoreDraft(channelId) {
+  const input = $("composer-input");
+  input.value = hasComposer(channelId) && !$("composer").hidden ? loadDraft(channelId).slice(0, state.maxLength || 500) : "";
+  autosize();
+}
+
 async function selectChannel(id) {
+  // keep what was typed here, so it is waiting when you come back
+  if (state.channelId != null && state.channelId !== id) { clearTimeout(draftTimer); if (hasComposer(state.channelId)) saveDraft(state.channelId, $("composer-input").value); }
   state.channelId = id;
   state.viewingOld = false;
   renderTyping();
@@ -329,9 +370,16 @@ async function selectChannel(id) {
   }
   hidePanel();
   renderComposer();
+  restoreDraft(id);
   const box = $("messages");
   box.classList.remove("cx-fade"); void box.offsetWidth; box.classList.add("cx-fade");
-  await loadMessages();
+  // a link to one message (/community#chat/m123) opens the channel at that message
+  const wantMsg = /^m(\d+)$/.exec(state.sub || "");
+  state.sub = null;
+  if (wantMsg) {
+    try { await openAt(id, Number(wantMsg[1])); }
+    catch { toast("That message could not be found."); await loadMessages(); }
+  } else await loadMessages();
   markRead();
 }
 
@@ -547,7 +595,7 @@ function wireSwipes() {
   let t = null;
   const scrollsSideways = (node) => {
     for (let n = node; n && n !== root; n = n.parentElement) {
-      if (n.matches?.("input, textarea, select, [data-noswipe], .emoji-menu, dialog")) return true;
+      if (n.matches?.("input, textarea, select, [data-noswipe], .emoji-menu, .ep, dialog")) return true;
       if (n.scrollWidth > n.clientWidth + 4) { const ox = getComputedStyle(n).overflowX; if (ox === "auto" || ox === "scroll") return true; }
     }
     return false;
@@ -986,6 +1034,7 @@ function renderReactions(m) {
 
 function openPicker(row, m, e) {
   e.stopPropagation();
+  const opener = e.currentTarget;
   document.querySelectorAll(".picker").forEach((p) => p.remove());
   const p = el("div", "picker");
   for (const emoji of state.reactions) {
@@ -1011,6 +1060,17 @@ function openPicker(row, m, e) {
     });
     p.append(b);
   }
+  const more = el("button", "picker-more");
+  more.type = "button";
+  more.title = "Any emoji";
+  more.setAttribute("aria-label", "Pick any emoji");
+  more.innerHTML = icon("plus");
+  more.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    p.remove();
+    openEmojiPicker(opener, { onPick: (emoji) => send({ type: "react", messageId: m.id, emoji }) });
+  });
+  p.append(more);
   row.append(p);
   setTimeout(() => document.addEventListener("click", () => p.remove(), { once: true }), 0);
 }
@@ -1030,35 +1090,9 @@ export async function openAt(channelId, id) {
   requestAnimationFrame(() => jumpTo(id));
 }
 
-// A grid of the server's custom emoji; picking one types :name: into the box.
+// The emoji picker (search, groups, recent, the server's own emoji); picking one puts it into the message box.
 export function emojiMenu(anchor, input) {
-  document.querySelectorAll(".emoji-menu").forEach((x) => x.remove());
-  const list = customEmoji();
-  const menu = el("div", "emoji-menu");
-  menu.setAttribute("role", "dialog");
-  menu.setAttribute("aria-label", "Server emoji");
-  if (!list.length) menu.append(el("p", "text-3 small", "No server emoji yet. Admins add them in the Control Panel."));
-  for (const { name } of list) {
-    const b = el("button", "");
-    b.type = "button";
-    b.title = `:${name}:`;
-    b.setAttribute("aria-label", `:${name}:`);
-    b.append(emojiNode(name));
-    b.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      const at = input.selectionStart ?? input.value.length;
-      const before = input.value.slice(0, at), after = input.value.slice(input.selectionEnd ?? at);
-      const add = `${before && !/\s$/.test(before) ? " " : ""}:${name}: `;
-      input.value = before + add + after;
-      input.focus();
-      input.selectionStart = input.selectionEnd = before.length + add.length;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      menu.remove();
-    });
-    menu.append(b);
-  }
-  (anchor.closest(".composer-wrap, .dm-chat") || document.body).append(menu);
-  setTimeout(() => document.addEventListener("click", (ev) => { if (!menu.contains(ev.target)) menu.remove(); }, { once: true }), 0);
+  openEmojiPicker(anchor, { onPick: (value) => insertEmoji(input, value) });
 }
 
 function messageRow(m, onOpen) {
@@ -1257,6 +1291,8 @@ function submit() {
   // "/level", "/roll 20"...: a command, not a message (chat-commands.js runs it)
   if (text.startsWith("/") && !picture && !state.pendingAudio && submitHooks.some((hook) => hook(text))) {
     input.value = "";
+    clearTimeout(draftTimer);
+    saveDraft(state.channelId, "");
     autosize();
     return;
   }
@@ -1273,6 +1309,8 @@ function submit() {
   send({ type: "send", channelId: state.channelId, content: text, replyTo: state.replyTo?.id || null, nonce, imageId: picture?.id || null, audioId: state.pendingAudio?.id || null });
   state.pendingAudio = null;
   input.value = "";
+  clearTimeout(draftTimer);
+  saveDraft(state.channelId, "");
   if (picture) { state.pendingImage = null; for (const hook of composerHooks) hook(currentChannel(), true); }
   state.replyTo = null;
   renderReplyBar();
@@ -1602,6 +1640,7 @@ function wireUi() {
   });
   const input = $("composer-input");
   input.addEventListener("input", autosize);
+  input.addEventListener("input", draftChanged);
   input.addEventListener("input", () => { if (input.value.trim() && state.channelId) sendTyping({ channelId: state.channelId }); });
   setupMentions(input, () => [...state.members.values()].filter((m) => m.id !== state.me?.id).map((m) => ({ id: m.id, username: m.username, head: m.head, online: state.online.has(m.id) })),
     () => (state.me?.role?.power || 0) >= 50);
@@ -1635,6 +1674,7 @@ function wireUi() {
   $("open-search").addEventListener("click", searchDialog);
   $("composer-emoji").addEventListener("click", (e) => emojiMenu(e.currentTarget, $("composer-input")));
   attachChannelSuggest($("composer-input"), channelChoices);
+  attachEmojiSuggest($("composer-input"));
   $("open-pins").addEventListener("click", pinsDialog);
 }
 
