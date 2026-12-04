@@ -184,7 +184,7 @@ async function run(request, env, ctx, sql, user, c, args, channel) {
         : "🔴 **GalaxySMP is offline** right now. Check back soon!");
     }
     case "ip":
-      return say("**How to join GalaxySMP** (Minecraft Bedrock)\nAddress: `galaxymc.smp.live` · Port: `9030`\nOn Xbox, PlayStation or Switch: add a friend on the GalaxySMP account and join from the Friends tab.");
+      return say("**How to join GalaxySMP** (Minecraft Bedrock)\nAddress: `galaxymc.smp.live` · Port: `1025`\nOn Xbox, PlayStation or Switch: add a friend on the GalaxySMP account and join from the Friends tab.");
     case "slowmode": {
       const { slowmode } = await import("./chat.js");
       const d = await callAs(request, slowmode, `/api/chat/channels/${channel.id}/slowmode`, { method: "POST", body: { seconds: Number(args.seconds) || 0 }, params: { id: String(channel.id) } }, env, ctx);

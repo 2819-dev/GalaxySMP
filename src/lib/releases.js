@@ -906,6 +906,16 @@ Find it at galaxymc.us/partner.`,
 - **Good to know:** pets stay out of spawn and can't cross into another dimension, and you can call every few seconds. A pet that hasn't been seen since this update is remembered the first time you are near it.
 - Your **Pets** page in the Profile menu now reminds you about the command.`,
   },
+  {
+    id: "2026-12-04-new-server-port",
+    title: "GalaxySMP has a new port: 1025",
+    body: `The server address stays the same, but the **port is now 1025**.
+- **Address:** galaxymc.smp.live
+- **Port:** 1025
+- **Already saved the server?** Open **Play > Servers**, edit GalaxySMP and change the port to **1025**.
+- **Console players:** if you join through a friend or the Galaxy Cube, nothing changes on your side.
+- The Join page, Status page and the in-game help already show the new port.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

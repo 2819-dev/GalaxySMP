@@ -24,7 +24,7 @@ const config = {
   // GalaxySMP is Bedrock only. Players need the address AND the port.
   // Replace "your.server.ip" with the real address from the BisectHosting panel.
   bedrockAddress: "galaxymc.smp.live",
-  bedrockPort: 9030,
+  bedrockPort: 1025,
 
   minecraftVersion: "1.21",
 
