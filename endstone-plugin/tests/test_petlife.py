@@ -148,7 +148,7 @@ cod = Actor("minecraft:cod", dim, 3, 63.5, 3)
 zom = Actor("minecraft:zombie", dim, 20, 64, 20)
 roster = watch(life)
 ok(set(roster) == {"Bubbles"}, "only tamed pets near a player are looked after (not far ones, not wild ones)")
-ok(life.fish[dim.name] == [cod] and len(life.hostile[dim.name]) == 1, "fish and monsters nearby are noted")
+ok(life.fish[dim.name] == [(cod.id, 3, 63.5, 3)] and len(life.hostile[dim.name]) == 1, "fish and monsters nearby are noted (as ids and spots, never the fish object itself)")
 pets.on_shoulder["u1"] = bub.id
 life.refresh(time.time())
 ok(not life.roster, "a Blub riding on a shoulder is left alone")
@@ -233,7 +233,7 @@ cod = Actor("minecraft:cod", dim, 9.5, 63.3, 5.5)
 roster = watch(life)
 toys = life.toys(roster["Pebble"])
 ok(set(toys) == {"water", "ice", "trees", "fish", "friend"}, "a penguin sees water, ice, trees, fish and a friend")
-ok(toys["fish"] is cod and toys["friend"] is roster["Bao"], "...and knows which fish and which friend")
+ok(toys["fish"][0] == cod.id and toys["friend"] is roster["Bao"], "...and knows which fish and which friend")
 dtoys = life.toys(roster["Bao"])
 ok("water" not in dtoys and "fish" not in dtoys and {"trees", "friend", "ice"} <= set(dtoys), "a dumpling keeps out of the water and ignores fish")
 bare = make()
@@ -282,6 +282,40 @@ with force("fish"): life.consider(e, time.time())
 plugin.server.run_all()
 ok(abs(peng.location.x - 12.5) < 2.0 and cod.is_valid, "a penguin swims over to the fish (and leaves it alone)")
 ok(plugin.server.said("basic_bubble_particle") and life.fun_of(e.fun_key) >= L.FUN_START + 10, "fish are the best fun")
+
+# ---------- a fish that is gone is never touched (reading a gone one crashes the whole server) ----------
+class Fish(Actor):
+    touched_after_death = 0
+    @property
+    def location(s):
+        if not s.is_valid:
+            Fish.touched_after_death += 1          # the real game would segfault here
+        return s._loc
+    @location.setter
+    def location(s, v): s._loc = v
+pets, life, plugin, dim, owner = make()
+dim.fill(8, 63, 3, 14, 63, 9, "minecraft:water")
+peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 6.0)
+cod = Fish("minecraft:cod", dim, 12.5, 63.2, 6.5)
+e = watch(life)["Pebble"]; e.next_play = 0
+cod.is_valid = False                                # the fish is eaten / despawns after the look, before the pet reacts
+seen = life.toys(e)
+life.survey(dim, e.actor.location, PENGUIN)
+with force("fish"): life.consider(e, time.time())
+plugin.server.run_all()
+ok(Fish.touched_after_death == 0, "a fish that is gone by the time the pet reacts is never touched")
+ok(not e.busy, "and the pet just carries on")
+# a fish that disappears in the middle of the chase
+pets, life, plugin, dim, owner = make()
+dim.fill(8, 63, 3, 14, 63, 9, "minecraft:water")
+peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 6.0)
+cod = Fish("minecraft:cod", dim, 12.5, 63.2, 6.5)
+e = watch(life)["Pebble"]; e.next_play = 0
+with force("fish"): life.consider(e, time.time())
+plugin.server.run_tasks(); plugin.server.run_tasks()
+cod.is_valid = False
+plugin.server.run_all()
+ok(Fish.touched_after_death == 0 and not e.busy, "a fish that vanishes mid-chase is never touched either")
 
 # ---------- play: friends ----------
 pets, life, plugin, dim, owner = make()

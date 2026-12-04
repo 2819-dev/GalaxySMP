@@ -956,6 +956,14 @@ Find it at galaxymc.us/partner.`,
 - **Choose who:** **/pet settle Bubbles** settles one pet by name, even if it is far away. **/pet settle all** settles every pet you have.
 - **In the menu:** the new **Settle in here** button in **/pet** does the same.`,
   },
+  {
+    id: "2026-12-04-pet-fish-crash-fix",
+    title: "Server stability: a crash fix for pets playing near fish",
+    body: `A rare server crash has been fixed.
+- **The cause:** a pet that started playing with a fish could, in a very small number of cases, touch that fish a moment after it had despawned. The plugin now remembers only where the fish was, looks the fish up again each time, and stops playing if it has gone.
+- **Safer pets:** pet effects, particles and messages now confirm the pet is still in the world before they use it.
+- **Plugin update:** this ships in **GalaxyLink 2.104.1**. Replace the plugin file on the server and restart once to use it.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

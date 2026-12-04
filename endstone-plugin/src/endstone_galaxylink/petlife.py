@@ -21,6 +21,7 @@ import time
 from endstone_galaxylink.penguins import OWNABLE, PENGUIN, DUMPLING, BLUB, EDGE, owner_of, type_of
 from endstone_galaxylink.floating import dim_cmd
 from endstone_galaxylink import habitat as H
+from endstone_galaxylink.safety import find_actor
 
 ROSTER_EVERY = 2.0      # seconds between looks at which tamed pets are near players
 WATCH_EVERY = 0.3       # seconds between ledge and fall checks
@@ -147,7 +148,7 @@ class PetLife:
         self.pets = pets
         self.plugin = pets.plugin
         self.roster = {}        # actor id -> Entry
-        self.fish = {}          # dimension name -> fish actors
+        self.fish = {}          # dimension name -> [(fish id, x, y, z)] as seen at the last look (never the fish object: it can be gone by now)
         self.hostile = {}       # dimension name -> [(x, y, z)]
         self.fun = {}           # fun key -> Fun points
         self.dirty = set()
@@ -266,7 +267,7 @@ class PetLife:
 
     def at_home(self, e, l=None):
         home = e.fam["home"] if e.fam else None
-        if not home:
+        if not home or not e.valid():
             return False
         try:
             a = e.actor
@@ -299,13 +300,9 @@ class PetLife:
         """How well the spot at l suits this kind of pet: (comfort 0-100, rows, tip). skip is a pet that is not its own friend."""
         counts = H.sense(lambda x, y, z: self.block(dim, x, y, z), l.x, l.y, l.z)
         fish = 0
-        for f in self.fish.get(dim.name, []):
-            try:
-                fl = f.location
-                if f.is_valid and math.hypot(fl.x - l.x, fl.z - l.z) <= FISH_R and abs(fl.y - l.y) <= 5:
-                    fish += 1
-            except Exception:
-                continue
+        for _, fx, fy, fz in self.fish.get(dim.name, []):
+            if math.hypot(fx - l.x, fz - l.z) <= FISH_R and abs(fy - l.y) <= 5:
+                fish += 1
         friends = 0
         for o in self.roster.values():
             try:
@@ -459,7 +456,8 @@ class PetLife:
                         if dt > 0:
                             self.add_fun(e, -FUN_LOSS * dt / 60.0 * self.loss_factor(e))
                     elif kind in FISH:
-                        fish.setdefault(dim.name, []).append(a)
+                        fl = a.location          # read now, while this object is fresh; it is not kept
+                        fish.setdefault(dim.name, []).append((a.id, fl.x, fl.y, fl.z))
                     elif kind in HOSTILE:
                         l = a.location
                         hostile.setdefault(dim.name, []).append((l.x, l.y, l.z))
@@ -528,6 +526,8 @@ class PetLife:
         from endstone_galaxylink.safety import run_cmd
         ok = True
         try:
+            if not actor.is_valid:           # gone since it was looked up: touching it would be a native crash
+                return False
             actor.add_scoreboard_tag(FX_TAG)
             for line in lines:
                 if run_cmd(self.plugin, line.replace("{pet}", f"@e[tag={FX_TAG}]"), quiet=True) is False:
@@ -545,6 +545,8 @@ class PetLife:
         """A particle or sound line with {x} {y} {z} filled in around the pet."""
         from endstone_galaxylink.safety import run_cmd
         try:
+            if not actor.is_valid:
+                return
             l = actor.location
             run_cmd(self.plugin, "execute in " + dim_cmd(actor.dimension.name) + " run " +
                     line.format(x=f"{l.x + dx:.2f}", y=f"{l.y + dy:.2f}", z=f"{l.z + dz:.2f}"), quiet=True)
@@ -554,7 +556,7 @@ class PetLife:
     def say(self, e, key, text, every=90.0):
         """Tells the owner something about their pet, not more than once in a while."""
         now = time.time()
-        if now - e.said.get(key, 0) < every:
+        if now - e.said.get(key, 0) < every or not e.valid():
             return
         for p in self.plugin.server.online_players:
             if str(p.xuid) == str(e.xuid):
@@ -569,6 +571,8 @@ class PetLife:
 
     def name(self, e):
         try:
+            if not e.valid():
+                return OWNABLE[e.kind][0]
             return str(e.actor.name_tag or "").strip() or OWNABLE[e.kind][0]
         except Exception:
             return "Your pet"
@@ -701,14 +705,10 @@ class PetLife:
         if len(found["trees"]) + len(found["trunks"]) >= 2:
             out["trees"] = near(found["trunks"] or found["trees"])      # a trunk to run to, or else the leaves
         if likes.get("fish"):
-            for f in self.fish.get(dim.name, []):
-                try:
-                    fl = f.location
-                    if f.is_valid and math.hypot(fl.x - l.x, fl.z - l.z) <= FISH_R and abs(fl.y - l.y) <= 5:
-                        out["fish"] = f
-                        break
-                except Exception:
-                    continue
+            for fish in self.fish.get(dim.name, []):          # (id, x, y, z) as of the last look
+                if math.hypot(fish[1] - l.x, fish[3] - l.z) <= FISH_R and abs(fish[2] - l.y) <= 5:
+                    out["fish"] = fish
+                    break
         if likes.get("friend"):
             best = None
             for o in self.roster.values():
@@ -802,7 +802,7 @@ class PetLife:
         gain = GAIN.get(toy, 6) if reached else 2
         self.add_fun(e, gain)
         a = e.actor
-        if reached:
+        if reached and e.valid():
             self.on_pet(a, "effect {pet} regeneration 3 0 true")
             if gain >= 9 or random.random() < 0.3:
                 try:
@@ -856,18 +856,24 @@ class PetLife:
 
     def play_fish(self, e, fish):
         try:
-            fid, dim_name = fish.id, e.actor.dimension.name
+            fid, dim_name = fish[0], e.actor.dimension.name
         except Exception:
             return
+        state = {"at": 0.0, "pos": (fish[1], fish[2], fish[3])}
 
         def goal():
-            for f in self.fish.get(dim_name, []):          # the list is looked up fresh every step: the fish may be gone
-                try:
-                    if f.id == fid and f.is_valid:
-                        return f.location.x, f.location.y, f.location.z
-                except Exception:
-                    continue
-            return None
+            # The fish is asked for again by id (at most once a second): an object kept from earlier can be a fish that is
+            # gone, and reading a gone one is a crash that stops the whole server.
+            now = time.time()
+            if state["pos"] is not None and now - state["at"] >= 1.0:
+                state["at"] = now
+                f = find_actor(self.plugin, fid, dim_name)
+                if f is None:
+                    state["pos"] = None
+                else:
+                    fl = f.location
+                    state["pos"] = (fl.x, fl.y, fl.z)
+            return state["pos"]
         got = yield from self.walk(e, goal, 1.3, steps=22)
         if got and e.valid():
             for _ in range(2):
