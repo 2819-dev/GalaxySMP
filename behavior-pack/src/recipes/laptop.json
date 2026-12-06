@@ -1,0 +1,19 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": { "identifier": "galaxysmp:laptop" },
+    "tags": [ "crafting_table" ],
+    "pattern": [
+      " G ",
+      "IRI",
+      "III"
+    ],
+    "key": {
+      "G": { "item": "minecraft:glass_pane" },
+      "R": { "item": "minecraft:redstone" },
+      "I": { "item": "minecraft:iron_ingot" }
+    },
+    "unlock": { "context": "AlwaysUnlocked" },
+    "result": { "item": "galaxysmp:laptop", "count": 1 }
+  }
+}

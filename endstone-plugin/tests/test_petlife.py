@@ -592,7 +592,7 @@ for name in ("penguin", "dumpling", "blub"):
        and ev["galaxysmp:follow_me"] == {"remove": {"component_groups": ["galaxysmp:tame_home"]}, "add": {"component_groups": ["galaxysmp:tame"]}},
        f"{name}: stay_home and follow_me swap the two groups")
 manifest = json.load(open(os.path.join(bp, "manifest.json")))
-ok(manifest["header"]["version"] == [1, 0, 36] and manifest["modules"][0]["version"] == [1, 0, 36], "the behavior pack is 1.0.36 (the plugin's log message names it)")
+ok(manifest["header"]["version"] >= [1, 0, 36] and manifest["header"]["version"] == manifest["modules"][0]["version"], "the behavior pack is at least 1.0.36 (the plugin's log message names it)")
 
 # ---------- the pacing from Pets.tick never raises ----------
 pets, life, plugin, dim, owner = make()

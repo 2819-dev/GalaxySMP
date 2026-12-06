@@ -981,6 +981,14 @@ Find it at galaxymc.us/partner.`,
  - **A new greeting banner:** deep blue with gold, with a new line for each of the eight nights and the night counter lit up.
  - **A festive home page:** the chanukiah glows in front of the planet, with floating stars of David and dreidels and a gentle golden sparkle. Everything is switched off for visitors who prefer reduced motion, and it works in dark and light mode and on phones.`,
   },
+  {
+    id: "2026-12-06-laptop-block",
+    title: "New in game: the Laptop",
+    body: `A modern laptop is now available as a decoration.
+- **What it looks like:** a thin silver laptop with a galaxy desktop on its screen, a backlit keyboard with a trackpad, and a glowing planet on the lid. It faces you when you place it, so it sits nicely on desks and in offices, bedrooms and shops.
+- **Where to get it:** buy it in **/shop** under **Decoration**, or craft it: a glass pane on top, redstone in the middle with an iron ingot on each side, and a full row of iron ingots underneath.
+- **Needs the add-on:** this uses **blocks pack 1.0.37** and **icons pack 1.34.0** (both in the new GalaxySMP.mcaddon) together with **GalaxyLink 2.106.0**. Players will download the updated pack the next time they join.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

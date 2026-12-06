@@ -31,6 +31,27 @@ def add_new_items(shop):
     return shop
 
 
+LAPTOP = "galaxysmp:laptop"
+
+
+def add_laptop(shop):
+    """Adds the Laptop to the Decoration category of a price list saved before it existed (the
+    category is made again if it is gone). Runs once, so an Admin who removes it later keeps it removed."""
+    cats = shop.setdefault("categories", [])
+    if any(it.get("id") == LAPTOP for c in cats for it in c.get("items", [])):
+        return shop
+    default_decor = next((c for c in default_shop()["categories"] if c.get("id") == "decor"), None)
+    laptop = next((dict(it) for it in (default_decor or {}).get("items", []) if it.get("id") == LAPTOP), None)
+    if not laptop:
+        return shop
+    decor = next((c for c in cats if c.get("id") == "decor"), None)
+    if decor is None:
+        cats.append({**default_decor, "items": [laptop]})
+    else:
+        decor.setdefault("items", []).append(laptop)
+    return shop
+
+
 class Shop:
     def __init__(self, plugin):
         self.plugin = plugin
@@ -40,6 +61,10 @@ class Shop:
             saved = add_new_items(saved)
             self.eco.set_config("shop", saved)
         self.eco.set_config("shop_added_computer", True)
+        if saved and not self.eco.get_config("shop_added_laptop"):
+            saved = add_laptop(saved)
+            self.eco.set_config("shop", saved)
+        self.eco.set_config("shop_added_laptop", True)
         self.set_shop(saved or default_shop(), save=False)
 
     # ---------- prices ----------

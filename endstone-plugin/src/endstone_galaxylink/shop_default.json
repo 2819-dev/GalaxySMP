@@ -676,6 +676,13 @@
      "buy": 500,
      "sell": null,
      "icon": "textures/ui/gsmp_computer_icon"
+    },
+    {
+     "id": "galaxysmp:laptop",
+     "name": "Laptop",
+     "buy": 900,
+     "sell": null,
+     "icon": "textures/ui/gsmp_laptop_icon"
     }
    ]
   }

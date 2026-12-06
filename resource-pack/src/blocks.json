@@ -5,5 +5,8 @@
   },
   "galaxysmp:desktop_computer": {
     "sound": "metal"
+  },
+  "galaxysmp:laptop": {
+    "sound": "metal"
   }
 }

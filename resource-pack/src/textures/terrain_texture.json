@@ -7,6 +7,9 @@
     },
     "galaxysmp_desktop_computer": {
       "textures": "textures/blocks/galaxysmp_desktop_computer"
+    },
+    "galaxysmp_laptop": {
+      "textures": "textures/blocks/galaxysmp_laptop"
     }
   }
 }
