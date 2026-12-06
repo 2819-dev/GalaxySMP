@@ -37,6 +37,7 @@ def textures():
     t = {}
     t.update(block_textures())
     t.update(utility_blocks())
+    t.update(more_blocks())
     # colour maps: bright minty grass and leaves, one gradient each
     for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
         im = Image.new("RGBA", (256, 256))
@@ -272,6 +273,57 @@ def utility_blocks():
     add("enchanting_table_bottom", pebbles((120, 90, 160), [(104, 76, 146)], (150, 120, 190), 8, 69))
     add("barrel_side", log_side((200, 156, 112))); add("barrel_bottom", planks((200, 156, 112), 5))
     bt = planks((200, 156, 112), 5); rr(bt, [2, 2, 13, 13], 4, (120, 86, 64)); add("barrel_top", bt); add("barrel_top_open", bt)
+    return t
+
+# ---- more woods, stones, wool, concrete and terracotta ----
+DYES = {"white": (252, 252, 255), "orange": (255, 190, 120), "magenta": (240, 150, 235), "light_blue": (140, 210, 255),
+        "yellow": (255, 240, 130), "lime": (190, 245, 120), "pink": (255, 190, 215), "gray": (170, 176, 190),
+        "silver": (214, 218, 228), "cyan": (120, 226, 230), "purple": (190, 150, 245), "blue": (130, 160, 255),
+        "brown": (206, 160, 120), "green": (130, 215, 150), "red": (255, 130, 140), "black": (96, 102, 124)}
+
+def more_blocks():
+    B = "textures/blocks/"; t = {}
+    def add(name, im, *aliases):
+        for n in (name,) + aliases: t[B + n + ".png"] = png(im)
+    # woods: Bedrock has used both "planks_x" and "x_planks" style names, so both are written
+    for name, c in {"mangrove": (214, 120, 120), "cherry": (252, 200, 214), "bamboo": (240, 226, 130), "crimson": (200, 110, 150), "warped": (110, 200, 190)}.items():
+        add(f"planks_{name}", planks(c, 1), f"{name}_planks")
+        add(f"log_{name}", log_side(lighten(c, -28)), f"{name}_log")
+        add(f"log_{name}_top", log_top(c, lighten(c, -34)), f"{name}_log_top")
+    for name, c in {"mangrove": (130, 210, 150), "cherry": (255, 205, 225)}.items():
+        add(f"leaves_{name}", pebbles(c, [lighten(c, -14)], lighten(c, 10), 14, len(name) + 70, rmin=1.4, rmax=2.6), f"{name}_leaves")
+    # stones
+    add("cobblestone_mossy", pebbles((178, 200, 190), [(150, 210, 150), (166, 186, 196)], (200, 232, 204), 14, 80, rmin=2.2, rmax=3.4))
+    add("stone_andesite_smooth", pebbles((208, 210, 218), [(200, 202, 212)], (222, 224, 232), 6, 81))
+    add("stone_diorite_smooth", pebbles((244, 244, 250), [(232, 234, 242)], (252, 252, 255), 6, 82))
+    add("stone_granite_smooth", pebbles((236, 186, 172), [(226, 174, 160)], (246, 202, 190), 6, 83))
+    add("stone_slab_top", pebbles((222, 228, 240), [(212, 218, 232)], (236, 240, 250), 6, 84))
+    add("tuff", pebbles((190, 196, 182), [(176, 184, 170), (204, 208, 196)], (214, 218, 206), 14, 85))
+    add("calcite", pebbles((250, 250, 252), [(238, 240, 246)], (255, 255, 255), 8, 86))
+    add("blackstone", pebbles((110, 106, 130), [(96, 92, 118), (126, 122, 148)], (140, 136, 160), 14, 87))
+    add("end_stone", pebbles((252, 244, 190), [(240, 230, 170)], (255, 252, 214), 12, 88))
+    add("nether_brick", bricks((200, 110, 130), (230, 180, 190)))
+    add("red_sand", pebbles((255, 190, 150), [(244, 172, 132)], (255, 212, 180), 14, 89, rmin=.8, rmax=1.6))
+    add("soul_sand", pebbles((190, 160, 150), [(172, 142, 134)], (210, 184, 176), 12, 90))
+    add("mycelium_top", pebbles((220, 190, 230), [(200, 170, 214)], (236, 214, 244), 14, 91))
+    add("dirt_podzol_top", pebbles((220, 170, 120), [(200, 150, 104)], (236, 190, 140), 14, 92))
+    add("prismarine_rough", pebbles((150, 230, 220), [(120, 214, 204)], (190, 246, 238), 12, 93))
+    add("quartz_block_side", pebbles((252, 250, 250), [(240, 238, 240)], (255, 255, 255), 6, 94))
+    add("quartz_block_top", pebbles((252, 250, 250), [(240, 238, 240)], (255, 255, 255), 6, 95))
+    add("quartz_block_bottom", pebbles((252, 250, 250), [(240, 238, 240)], (255, 255, 255), 6, 96))
+    # deepslate lives in its own folder in the game's packs
+    D = "textures/blocks/deepslate/"
+    for name, im in {"deepslate": pebbles((130, 134, 160), [(116, 120, 148)], (150, 154, 180), 14, 97), "deepslate_top": pebbles((136, 140, 166), [(122, 126, 154)], (156, 160, 186), 14, 98),
+                     "cobbled_deepslate": pebbles((120, 124, 150), [(104, 108, 136), (136, 140, 166)], (150, 154, 180), 12, 99, rmin=2.2, rmax=3.4),
+                     "polished_deepslate": pebbles((140, 144, 170), [(132, 136, 162)], (154, 158, 184), 6, 100),
+                     "deepslate_bricks": bricks((130, 134, 160), (96, 100, 126))}.items():
+        t[D + name + ".png"] = png(im)
+    # dyed blocks: soft fuzzy wool, smooth concrete, matte terracotta
+    for name, c in DYES.items():
+        add(f"wool_colored_{name}", pebbles(c, [lighten(c, -12)], lighten(c, 14), 14, len(name) + 110, rmin=.8, rmax=1.6))
+        add(f"concrete_{name}", tex(c, 2))
+        tc = tuple(int(v * .86 + 30) for v in c)
+        add(f"hardened_clay_stained_{name}", pebbles(tc, [lighten(tc, -8)], lighten(tc, 8), 6, len(name) + 130))
     return t
 
 # ---- water, sun, moon, clouds ----
