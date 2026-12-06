@@ -1,0 +1,71 @@
+// bve.galaxymc.us: the join request form and chat. Self-contained (talks to the same /api/join-requests as galaxymc.us/join).
+const KEY = "gx_join_request_bve";
+const box = document.getElementById("box");
+const STATUS = { open: ["Waiting for an answer", ""], approved: ["You're in!", "done"], declined: ["Closed", "no"] };
+const store = {
+  get() { try { return localStorage.getItem(KEY); } catch { return null; } },
+  set(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch { /* private mode */ } },
+};
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === "text") n.textContent = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v); } n.append(...kids.filter((x) => x != null)); return n; };
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok || !d.ok) throw Object.assign(new Error(d.error || "Something went wrong. Please try again."), { status: res.status });
+  return d;
+}
+
+function showForm() {
+  const tag = el("input", { id: "gt", maxlength: "16", autocomplete: "nickname", placeholder: "e.g. Steve1234", required: "" });
+  const msg = el("textarea", { id: "msg", rows: "3", maxlength: "500", placeholder: "Tell us a little about you (optional)" });
+  const err = el("div", { class: "err", role: "alert" });
+  const send = el("button", { class: "btn", type: "submit", text: "Send request" });
+  const form = el("form", { class: "form" },
+    el("div", {}, el("label", { for: "gt", text: "Xbox gamertag" }), tag, el("small", { text: "Exactly as it shows in Minecraft, including spaces." })),
+    el("div", {}, el("label", { for: "msg", text: "Message" }), msg), err, send);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault(); err.textContent = ""; send.disabled = true;
+    try {
+      const d = await api("/api/join-requests", { gamertag: tag.value, message: msg.value.trim() || undefined, server: "bve" });
+      store.set(d.token); history.replaceState(null, "", `/?r=${d.token}#join`); openChat(d.token);
+    } catch (x) { err.textContent = x.message; } finally { send.disabled = false; }
+  });
+  box.replaceChildren(form);
+}
+
+let timer = null;
+async function openChat(token) {
+  const log = el("div", { class: "log", "aria-live": "polite" });
+  const head = el("div", { class: "chat-head" });
+  const input = el("input", { maxlength: "500", placeholder: "Message the team", "aria-label": "Message the team" });
+  const err = el("div", { class: "err", role: "alert" });
+  const form = el("form", { class: "send" }, input, el("button", { class: "btn", type: "submit", text: "Send" }));
+  const link = `${location.origin}/?r=${token}#join`;
+  const save = el("p", { class: "hint", style: "margin:14px 0 0" }, "Save your private link to come back from another device: ",
+    el("a", { href: link, text: "your link" }), " ", el("button", { class: "btn ghost sm", type: "button", text: "Copy", onclick: async () => { try { await navigator.clipboard.writeText(link); err.textContent = "Link copied."; } catch { prompt("Your private link:", link); } } }));
+  box.replaceChildren(el("div", { class: "chat" }, head, log, form, err, save));
+  let data = null;
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault(); const text = input.value.trim(); if (!text) return; err.textContent = "";
+    try { await api(`/api/join-requests/${token}/messages`, { body: text }); input.value = ""; await load(); } catch (x) { err.textContent = x.message; }
+  });
+  async function load() {
+    try { data = await api(`/api/join-requests/${token}`); } catch (x) {
+      if (x.status === 404) { store.set(null); clearInterval(timer); showForm(); }
+      return;
+    }
+    const [label, cls] = STATUS[data.request.status] || STATUS.open;
+    head.replaceChildren(el("b", { text: data.request.gamertag }), el("span", { class: `tag ${cls}`, text: label }));
+    form.hidden = data.request.status === "declined";
+    log.replaceChildren(...data.messages.map((m) => el("div", { class: `msg${m.fromOwner ? "" : " me"}`, text: m.body })));
+    log.scrollTop = log.scrollHeight;
+  }
+  await load();
+  clearInterval(timer);
+  timer = setInterval(() => { if (!document.hidden) load(); }, 8000);
+}
+
+const fromLink = new URLSearchParams(location.search).get("r");
+if (fromLink) store.set(fromLink);
+const saved = fromLink || store.get();
+if (saved) openChat(saved); else showForm();

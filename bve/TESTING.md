@@ -56,7 +56,7 @@ Nothing in the add-on has been run in Minecraft yet. Work top to bottom and note
 - [ ] Remember: approving someone in the add-on does not invite them to the Realm. Invite them separately.
 
 ## 8. Website (after deploy and bve.galaxymc.us points at the Worker)
-- [ ] Open `bve.galaxymc.us`: it lands on `/join?server=bve` showing only the Brighter Visuals request panel.
+- [ ] Open `bve.galaxymc.us`: the bright Brighter Visuals home page loads (hero, look, how it works, request form, questions) on phone and desktop.
 - [ ] Send a request with a test gamertag. A private chat opens, and the link has `server=bve`.
 - [ ] Control Panel > Join requests: the request shows a "BVE" badge. Reply in chat: the person sees it within about 8 seconds.
 - [ ] Approve: it says to run `/tag <gamertag> add bve_member`, does NOT try the Minecraft server's allowlist, and the person sees the approval message.

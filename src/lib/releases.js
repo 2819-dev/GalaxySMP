@@ -1022,7 +1022,7 @@ Find it at galaxymc.us/partner.`,
   {
     id: "2026-12-06-bve-join-requests",
     title: "Brighter Visuals Experience: join requests",
-    body: `**Brighter Visuals Experience**, a new GalaxySMP network server, now takes join requests at **bve.galaxymc.us**. Enter your gamertag, chat with the team right on the page, and get approved. No account needed.`,
+    body: `**Brighter Visuals Experience**, a new GalaxySMP network server, has its own home at **bve.galaxymc.us**: a bright new page with previews of the new look, and join requests. Enter your gamertag, chat with the team right on the page, and get approved. No account needed.`,
   },
 ];
 

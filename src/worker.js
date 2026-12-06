@@ -545,17 +545,17 @@ export default {
     if (url.hostname.startsWith("cube.") && !url.pathname.startsWith("/api/")) {
       return Response.redirect(`https://galaxymc.us/cube${url.search}`, 302);
     }
-    // bve.galaxymc.us (Brighter Visuals Experience) opens its join request on the main site
-    if (url.hostname.startsWith("bve.") && !url.pathname.startsWith("/api/")) {
-      return Response.redirect(`https://galaxymc.us/join?server=bve${url.searchParams.get("r") ? `&r=${encodeURIComponent(url.searchParams.get("r"))}` : ""}#join-request`, 302);
-    }
     // Player Shops and Trades moved into #Marketplace in Community: old links (and the in-game text) still work
     if (url.pathname === "/shops" || url.pathname === "/shops.html") return Response.redirect(`${url.origin}/community#marketplace/shops`, 302);
     if (url.pathname === "/trades" || url.pathname === "/trades.html") return Response.redirect(`${url.origin}/community${url.search}#marketplace/trades`, 302);
     // Website lockdown (Control Panel): everyone but the owners sees the lock screen
     const locked = await lockdownGate(request, env, url);
     if (locked) return locked;
-    if (!url.pathname.startsWith("/api/")) return serveStatic(request);
+    if (!url.pathname.startsWith("/api/")) {
+      // bve.galaxymc.us (Brighter Visuals Experience) has its own home page; its styles, scripts and pictures come from the same files
+      if (url.hostname.startsWith("bve.") && (url.pathname === "/" || url.pathname === "/index.html")) return serveStatic(new Request(new URL(`/bve.html${url.search}`, url), request));
+      return serveStatic(request);
+    }
     try {
       // "Act as Member" sessions are look-only: no changes of any kind (except going back / signing out)
       if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !["/api/auth/logout", "/api/act-as/stop"].includes(url.pathname)
