@@ -158,14 +158,15 @@ function permutationFor(j, paletteIndex, stateIndex) {
 // Turns one step into a list of small jobs, each at most CONFIG.build.maxFillBlocks blocks: clear first, then the boxes.
 function planTasks(j, step) {
   const max = CONFIG.build.maxFillBlocks;
+  const side = CONFIG.build.maxPieceSide;
   const tasks = [];
   if (!j.air) j.air = BlockPermutation.resolve("minecraft:air");
   const air = j.air;
-  for (const piece of splitBox(offsetBox(step.area, j.anchor), max)) tasks.push({ box: piece, perm: air });
+  for (const piece of splitBox(offsetBox(step.area, j.anchor), max, side)) tasks.push({ box: piece, perm: air });
   for (const b of step.boxes || []) {
     const perm = permutationFor(j, b[0], b[1]);
     if (!perm) continue; // already listed as a problem
-    for (const piece of splitBox(offsetBox(b.slice(2), j.anchor), max)) tasks.push({ box: piece, perm });
+    for (const piece of splitBox(offsetBox(b.slice(2), j.anchor), max, side)) tasks.push({ box: piece, perm });
   }
   return tasks;
 }
@@ -276,6 +277,10 @@ function advance(j) {
     }
     if (now < s.retryAt) break;
     if (s.next >= s.tasks.length) {
+      if (s.lost) {
+        const why = `${s.lastError || "no error text"}; ${s.lastWhere || "no position"}; keep-loaded command: ${s.tickNote || "not used"}${s.nearNote && s.nearNote !== s.tickNote ? ` / near: ${s.nearNote}` : ""}`;
+        j.failures.push(`${s.label}: that area would not load (${why}), so ${s.lost} part(s) were not placed. Walk there and build it again.`);
+      }
       if (s.ticking) removeTickingArea();
       j.stepsDone += 1;
       j.i += 1;
@@ -318,23 +323,46 @@ function place(j, s, task) {
 // ticking areas) loaded, and an area is over 100 blocks wide, so the admin is moved right next to THIS piece (a piece is
 // at most 32 blocks wide) and a small ticking area is asked for around it. Gives up on the rest of the step after a while.
 function onUnloaded(j, s, now, task) {
-  if (s.firstUnloaded === null) s.firstUnloaded = now;
+  if (s.firstUnloaded === null) {
+    s.firstUnloaded = now;
+    s.tries = 0;
+  }
+  const where = () => {
+    const l = safe(() => j.admin.location, null);
+    const here = l ? `${Math.round(l.x)} ${Math.round(l.y)} ${Math.round(l.z)}` : "?";
+    return `piece ${task ? task.box.join(" ") : "?"}, admin at ${here}`;
+  };
   if (now - s.firstUnloaded > CONFIG.build.giveUpTicks) {
-    const why = `${s.lastError || "no error text"}; keep-loaded command: ${s.tickNote || "not used"}`;
-    j.failures.push(`${s.label}: that area would not load (${why}), so ${s.tasks.length - s.next} part(s) were not placed. Walk there and build it again.`);
-    s.next = s.tasks.length;
+    // this piece will not load: skip it and go on with the next one; after three skipped pieces the rest of the step is dropped
+    s.lost = (s.lost || 0) + 1;
+    s.skipped = (s.skipped || 0) + 1;
+    s.lastWhere = where();
+    if (s.skipped >= 3) {
+      s.lost += s.tasks.length - s.next - 1;
+      s.next = s.tasks.length;
+    } else {
+      s.next += 1;
+    }
+    s.firstUnloaded = null;
+    s.retryAt = 0;
     return;
   }
   s.retryAt = now + CONFIG.build.retryEveryTicks;
+  s.tries += 1;
+  s.lastWhere = where();
   const c = boxCentre(task ? task.box : s.step.area);
   const spot = { x: c.x, y: Math.max(CONFIG.build.minY + 2, Math.min(CONFIG.build.maxY - 2, Math.floor(c.y))), z: c.z };
   j.hold = spot;
-  safe(() => j.admin.teleport(spot, { dimension: overworld() }));
+  // move the admin next to the piece; once there, leave them alone (moving again and again can restart the loading),
+  // and only move again now and then in case something else moved them away
+  const l = safe(() => j.admin.location, null);
+  const far = !l || Math.abs(l.x - spot.x) > 12 || Math.abs(l.z - spot.z) > 12 || Math.abs(l.y - spot.y) > 40;
+  if (far || s.tries % 5 === 0) safe(() => j.admin.teleport(spot, { dimension: overworld() }));
   if (task && s.nearKey !== task.box.join(",")) {
     s.nearKey = task.box.join(",");
     safe(() => overworld().runCommand(`tickingarea remove ${CONFIG.build.tickingAreaNear}`));
     const near = addTicking(task.box, CONFIG.build.tickingAreaNear);
-    if (!near.ok && !s.tickNote) s.tickNote = near.note;
+    s.nearNote = near.note;
   }
 }
 

@@ -133,4 +133,9 @@ with a clear message; it must report "done" or exactly what it could not place.
   ticking area (`pp_near`) around it; the big per-step one (`pp_build`) is still tried. Give-up time is 2 minutes per stuck piece.
 - A give-up message says the game's own error text and what the keep-loaded command answered, so a failure explains itself.
 - After a build that includes the hub, the admin is taken to the hub unless the hub itself failed.
+- Second owner run (v1.0.7): everything built (7.2 million blocks) except Level 3: "3 unloaded chunks out of 9, keep-loaded command not
+  accepted (count 0)". The levels' boxes are all at most 15 wide, so it was not a long piece; most likely a hiccup in the game's chunk
+  loading. v1.0.8: pieces are at most 16 wide (`maxPieceSide`), a piece that will not load is skipped (after 90 s) and the step
+  goes on (3 skipped pieces drop the rest of the step), the admin is not teleported again and again while waiting, and the failure
+  message also says where the piece and the admin were. "Build or rebuild one level" re-does a level from anywhere.
 

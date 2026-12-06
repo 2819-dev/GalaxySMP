@@ -42,6 +42,22 @@ test("splitBox cuts big boxes into pieces of at most the limit, covering every b
   assert.ok(util.splitBox([0, 0, 0, 0, 0, 100000], 32768).every((p) => util.boxVolume(p) <= 32768), "a very long thin box too");
 });
 
+test("splitBox with a side limit: no piece is wider than the limit in x or z, and still every block once", async () => {
+  const { util } = await boot();
+  const box = [-3, -26, -67, 67, 15, 3]; // the hub area of the real map
+  const pieces = util.splitBox(box, 32768, 16);
+  assert.ok(pieces.every((p) => p[3] - p[0] < 16 && p[5] - p[2] < 16 && util.boxVolume(p) <= 32768));
+  assert.equal(pieces.reduce((n, p) => n + util.boxVolume(p), 0), util.boxVolume(box));
+  const seen = new Set();
+  for (const p of pieces) for (let x = p[0]; x <= p[3]; x += 2) for (let y = p[1]; y <= p[4]; y += 5) for (let z = p[2]; z <= p[5]; z += 2) {
+    const k = `${x},${y},${z}`;
+    assert.ok(!seen.has(k), "no overlap " + k);
+    seen.add(k);
+  }
+  assert.deepEqual(util.splitBox([0, 0, 0, 120, 0, 2], 32768, 16).length, 8, "a long thin bridge is cut along its length");
+  assert.deepEqual(util.splitBox([0, 0, 0, 5, 5, 5], 32768, 16), [[0, 0, 0, 5, 5, 5]], "small boxes stay whole");
+});
+
 test("standPos centres whole numbers on the block and leaves decimals alone", async () => {
   const { util } = await boot();
   assert.deepEqual(util.standPos({ x: 100, y: 50, z: 200 }, [3, 4, 5]), { x: 103.5, y: 54, z: 205.5 });

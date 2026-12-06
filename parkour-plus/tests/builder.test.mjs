@@ -142,9 +142,10 @@ test("a box bigger than one fill is split, and the pieces fill exactly the box",
   const { summary } = runBuild(env, admin, env.builder.selectSteps({ kind: "hub" }), "hub");
   assert.ok(summary.ok);
   const vol = (b) => (b[3] - b[0] + 1) * (b[4] - b[1] + 1) * (b[5] - b[2] + 1);
-  const gold = env.dim.fills.filter((f) => f.perm.type === "minecraft:gold_block" && vol(f.box) > 1000);
+  const inside = (b) => b[0] >= ANCHOR.x - 40 && b[3] <= ANCHOR.x + 40 && b[1] >= ANCHOR.y + 6 && b[4] <= ANCHOR.y + 12 && b[2] >= ANCHOR.z - 40 && b[5] <= ANCHOR.z + 40;
+  const gold = env.dim.fills.filter((f) => f.perm.type === "minecraft:gold_block" && inside(f.box) && vol(f.box) > 40);
   assert.ok(gold.length >= 2, "split into at least two fills");
-  assert.ok(gold.every((f) => vol(f.box) <= 32768));
+  assert.ok(gold.every((f) => vol(f.box) <= 32768 && f.box[3] - f.box[0] < 16 && f.box[5] - f.box[2] < 16), "and no piece is wider than 16 blocks");
   assert.equal(gold.reduce((n, f) => n + vol(f.box), 0), 81 * 7 * 81, "no block missed or done twice");
   assert.equal(typeAtRel(env, [-40, 12, -40]), "minecraft:gold_block");
   assert.equal(typeAtRel(env, [40, 6, 40]), "minecraft:gold_block");
@@ -316,6 +317,35 @@ test("the admin goes back to the hub after a build even when a far level failed"
   assert.equal(summary.ok, false);
   assert.ok(summary.failures.length > 0 && summary.failures.every((f) => !/^Hub/.test(f)), summary.failures.join(" | "));
   assert.deepEqual(admin.teleports.at(-1).loc, { x: 100.5, y: 51, z: 200.5 });
+});
+
+test("one piece that never loads is skipped and listed; the rest of the step is still built", async () => {
+  const env = await boot();
+  const admin = env.join("Boss", { op: true });
+  // a 10 x 10 spot inside level 1 that never loads
+  const bad = (x, z) => x >= ANCHOR.x + 22 && x <= ANCHOR.x + 28 && z >= ANCHOR.z + 3 && z <= ANCHOR.z + 9;
+  env.dim.loaded = (x, z) => !bad(x, z);
+  const { summary } = runBuild(env, admin, env.builder.selectSteps({ kind: "level", levelId: 1 }), "level 1", 30000);
+  assert.equal(summary.ok, false);
+  assert.equal(summary.failures.length, 1);
+  assert.match(summary.failures[0], /First Steps: that area would not load \(.*piece .*, admin at .*\), so [1-2] part\(s\) were not placed/);
+  assert.equal(typeAtRel(env, [30, 5, 14]), "minecraft:lava", "other parts of the level were built");
+});
+
+test("waiting for a piece does not teleport the admin again and again", async () => {
+  const env = await boot();
+  const admin = env.join("Boss", { op: true });
+  let ready = false;
+  env.dim.loaded = () => ready;
+  env.dim.commandResult = (c) => (c.startsWith("tickingarea") ? { successCount: 0 } : { successCount: 1 });
+  env.builder.startBuild(admin, env.builder.selectSteps({ kind: "hub" }), "hub", () => {});
+  const before = admin.teleports.length;
+  env.tick(400); // 20 seconds of waiting
+  const moves = admin.teleports.length - before;
+  assert.ok(moves >= 1 && moves <= 6, `moved ${moves} times in 20 seconds`);
+  ready = true;
+  for (let i = 0; i < 400 && env.builder.isBuilding(); i++) env.tick(2);
+  assert.equal(env.builder.isBuilding(), false);
 });
 
 test("a fill that says 'not loaded' in the middle of a step is retried later, without placing anything twice by mistake", async () => {

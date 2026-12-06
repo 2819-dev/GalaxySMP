@@ -112,11 +112,12 @@ export const CONFIG = {
   // The builder (admin menu). One pass every runEvery ticks does at most fillsPerRun fills (each at most maxFillBlocks blocks).
   build: {
     maxFillBlocks: 32768,
+    maxPieceSide: 16, // a piece is at most this wide in x and in z: standing at its middle, it touches at most 4 chunks, all right next to the player
     fillsPerRun: 4,
     runEvery: 2,
     loadWaitTicks: 100, // after adding a ticking area, wait this long for the chunks
     retryEveryTicks: 20, // an unloaded area is tried again this often
-    giveUpTicks: 2400, // ...for this long (2 minutes), then the parts are listed as not placed
+    giveUpTicks: 1800, // ...for this long (90 seconds), then that piece is skipped and listed (3 skipped pieces: the rest of the step too)
     tickingArea: "pp_build",
     tickingAreaNear: "pp_near", // a small one around the piece that is being waited for
     minY: -64,

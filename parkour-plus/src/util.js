@@ -31,21 +31,25 @@ export function boxCentre(box) {
   return { x: (box[0] + box[3] + 1) / 2, y: (box[1] + box[4] + 1) / 2, z: (box[2] + box[5] + 1) / 2 };
 }
 
-// Cuts a box in halves (along its longest side) until every piece has at most `max` blocks. Order is always the same.
-export function splitBox(box, max) {
-  if (boxVolume(box) <= max) return [box];
+// Cuts a box in halves until every piece has at most `max` blocks and is at most `maxSide` blocks wide in x and in z
+// (a long thin bridge is small in blocks but spans many chunks, and the game only has the chunks near the player loaded).
+// Order is always the same.
+export function splitBox(box, max, maxSide = Infinity) {
   const [x1, y1, z1, x2, y2, z2] = box;
   const sx = x2 - x1, sy = y2 - y1, sz = z2 - z1;
-  if (sx >= sy && sx >= sz) {
+  const tooWide = sx + 1 > maxSide || sz + 1 > maxSide;
+  if (boxVolume(box) <= max && !tooWide) return [box];
+  const cut = (a, b) => [...splitBox(a, max, maxSide), ...splitBox(b, max, maxSide)];
+  if (tooWide ? sx >= sz : sx >= sy && sx >= sz) {
     const m = x1 + Math.floor(sx / 2);
-    return [...splitBox([x1, y1, z1, m, y2, z2], max), ...splitBox([m + 1, y1, z1, x2, y2, z2], max)];
+    return cut([x1, y1, z1, m, y2, z2], [m + 1, y1, z1, x2, y2, z2]);
   }
-  if (sy >= sz) {
+  if (tooWide ? false : sy >= sz) {
     const m = y1 + Math.floor(sy / 2);
-    return [...splitBox([x1, y1, z1, x2, m, z2], max), ...splitBox([x1, m + 1, z1, x2, y2, z2], max)];
+    return cut([x1, y1, z1, x2, m, z2], [x1, m + 1, z1, x2, y2, z2]);
   }
   const m = z1 + Math.floor(sz / 2);
-  return [...splitBox([x1, y1, z1, x2, y2, m], max), ...splitBox([x1, y1, m + 1, x2, y2, z2], max)];
+  return cut([x1, y1, z1, x2, y2, m], [x1, y1, m + 1, x2, y2, z2]);
 }
 
 // A box in map coordinates -> world coordinates.
