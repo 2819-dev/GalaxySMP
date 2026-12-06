@@ -65,8 +65,8 @@ def check_inputs(assets, data, logo_override, partner):
     return logo
 
 
-def script_files(data_dir):
-    """{path inside the pack: bytes} for every script and the two map files."""
+def script_files(data_dir, admins=()):
+    """{path inside the pack: bytes} for every script and the two map files. Names in admins always get the Admin Menu."""
     files = {}
     src = HERE / "src"
     for path in sorted(src.glob("*.js")):
@@ -78,10 +78,26 @@ def script_files(data_dir):
             text = text.replace('"../data/', '"./data/')
         elif '../data/' in text:
             fail(f"src/{path.name} imports the map data directly. Only src/data.js may do that.")
+        if path.name == "config.js" and admins:
+            if text.count("  admins: [],") != 1:
+                fail("src/config.js should have exactly one line '  admins: [],' so names can be added to it.")
+            text = text.replace("  admins: [],", "  admins: " + json.dumps(list(admins)) + ",")
         files[f"scripts/{path.name}"] = text.encode("utf-8")
     for name in ("levels.js", "build.js"):
         files[f"scripts/data/{name}"] = (Path(data_dir) / name).read_bytes()
     return files
+
+
+def clean_admins(names):
+    """Gamertags that always get the Admin Menu (letters, digits, spaces, dots, dashes, underscores)."""
+    out = []
+    for n in names or []:
+        n = n.strip()
+        if not re.fullmatch(r"[A-Za-z0-9 ._-]{1,32}", n):
+            fail(f"'{n}' does not look like a gamertag (letters, numbers, spaces, dots, dashes and underscores only).")
+        if n.lower() not in [x.lower() for x in out]:
+            out.append(n)
+    return out
 
 
 def check_imports(files):
@@ -132,7 +148,7 @@ def build(a):
     rp["pack_icon.png"] = pack_icon
 
     # the game scripts (a behavior pack)
-    files = script_files(a.data)
+    files = script_files(a.data, clean_admins(a.admin))
     check_imports(files)
     bp = dict(files)
     bp.update(folder_files(HERE / "pack" / "bp"))
@@ -180,6 +196,8 @@ def main():
     ap.add_argument("--height", type=int, default=10, help="logo height in UI units")
     ap.add_argument("--smooth", action="store_true", help="smooth the logo when scaling (the default keeps hard pixel edges)")
     ap.add_argument("--phone-down", type=int, default=24, help="UI units down from the top on touch screens (under the hunger bar)")
+    ap.add_argument("--admin", action="append", default=[], metavar="GAMERTAG",
+                    help="a gamertag that always gets the Admin Menu, even if the game does not call it an operator (repeat for more)")
     ap.add_argument("--stable-version", default="2.0.0", help="the @minecraft/server version asked for (newer minor versions satisfy it)")
     ap.add_argument("--ui-version", default="2.0.0", help="the @minecraft/server-ui version asked for")
     a = ap.parse_args()
