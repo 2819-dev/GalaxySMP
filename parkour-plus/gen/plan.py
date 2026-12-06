@@ -262,7 +262,7 @@ class Planner:
                 for r in e.fat:
                     if rules.rects_overlap(box, r):
                         return True
-            for r in b.reserve:
+            for r in a.reserve + b.reserve:
                 if rules.rects_overlap(box, r):
                     return True
         for (box, a, b) in self.flights:
