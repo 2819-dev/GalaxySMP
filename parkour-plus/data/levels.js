@@ -39,7 +39,7 @@ export default {
       "index": 1,
       "name": "First Steps",
       "difficulty": 1,
-      "par": 30,
+      "par": 45,
       "start": {"pos": [116, 24, 8], "yaw": 0, "box": [114, 24, 6, 118, 28, 10]},
       "checkpoints": [{"pos": [126, 24, 26], "yaw": 180, "box": [124, 24, 24, 128, 29, 28]}],
       "finish": {"pos": [124, 21, -37], "box": [123, 21, -38, 125, 26, -36]},
@@ -53,7 +53,7 @@ export default {
       "index": 2,
       "name": "Daisy Chain",
       "difficulty": 1.1,
-      "par": 40,
+      "par": 60,
       "start": {"pos": [272, 23, -1], "yaw": -90, "box": [270, 23, -3, 274, 27, 1]},
       "checkpoints": [
         {"pos": [281, 23, -37], "yaw": -90, "box": [279, 23, -39, 283, 28, -35]},
@@ -70,7 +70,7 @@ export default {
       "index": 3,
       "name": "Buttercup Bridge",
       "difficulty": 1.2,
-      "par": 55,
+      "par": 80,
       "start": {"pos": [428, 20, -2], "yaw": 180, "box": [426, 20, -4, 430, 24, 0]},
       "checkpoints": [
         {"pos": [445, 20, -34], "yaw": -90, "box": [443, 20, -36, 447, 25, -32]},
@@ -88,7 +88,7 @@ export default {
       "index": 4,
       "name": "Hopscotch Hill",
       "difficulty": 1.3,
-      "par": 55,
+      "par": 85,
       "start": {"pos": [584, 20, -6], "yaw": 180, "box": [582, 20, -8, 586, 24, -4]},
       "checkpoints": [
         {"pos": [611, 22, -27], "yaw": -90, "box": [609, 22, -29, 613, 27, -25]},
@@ -106,7 +106,7 @@ export default {
       "index": 5,
       "name": "Clover Crossing",
       "difficulty": 1.4,
-      "par": 60,
+      "par": 90,
       "start": {"pos": [740, 24, -7], "yaw": -90, "box": [738, 24, -9, 742, 28, -5]},
       "checkpoints": [
         {"pos": [781, 26, 0], "yaw": 0, "box": [779, 26, -2, 783, 31, 2]},
@@ -125,7 +125,7 @@ export default {
       "index": 6,
       "name": "Picnic Panic",
       "difficulty": 1.5,
-      "par": 60,
+      "par": 90,
       "start": {"pos": [896, 20, -6], "yaw": 0, "box": [894, 20, -8, 898, 24, -4]},
       "checkpoints": [
         {"pos": [940, 22, -5], "yaw": -90, "box": [938, 22, -7, 942, 27, -3]},
@@ -143,7 +143,7 @@ export default {
       "index": 7,
       "name": "Ladybug Leap",
       "difficulty": 1.6,
-      "par": 75,
+      "par": 115,
       "start": {"pos": [1052, 22, 0], "yaw": 180, "box": [1050, 22, -2, 1054, 26, 2]},
       "checkpoints": [
         {"pos": [1069, 26, -19], "yaw": 0, "box": [1067, 26, -21, 1071, 31, -17]},
@@ -163,7 +163,7 @@ export default {
       "index": 8,
       "name": "Windmill Walk",
       "difficulty": 1.7,
-      "par": 80,
+      "par": 115,
       "start": {"pos": [1208, 24, 6], "yaw": -90, "box": [1206, 24, 4, 1210, 28, 8]},
       "checkpoints": [
         {"pos": [1224, 24, 27], "yaw": -90, "box": [1222, 24, 25, 1226, 29, 29]},
@@ -183,7 +183,7 @@ export default {
       "index": 9,
       "name": "Honeybee Hop",
       "difficulty": 1.8,
-      "par": 70,
+      "par": 100,
       "start": {"pos": [1364, 20, -7], "yaw": -90, "box": [1362, 20, -9, 1366, 24, -5]},
       "checkpoints": [
         {"pos": [1389, 20, -31], "yaw": 0, "box": [1387, 20, -33, 1391, 25, -29]},
@@ -202,7 +202,7 @@ export default {
       "index": 10,
       "name": "Rainbow Ridge",
       "difficulty": 1.9,
-      "par": 75,
+      "par": 115,
       "start": {"pos": [1520, 20, 4], "yaw": -90, "box": [1518, 20, 2, 1522, 24, 6]},
       "checkpoints": [
         {"pos": [1573, 20, -7], "yaw": 180, "box": [1571, 20, -9, 1575, 25, -5]},

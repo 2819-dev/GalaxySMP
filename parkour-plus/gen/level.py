@@ -36,7 +36,7 @@ def public_difficulty(world, index):
 
 
 def compute_par(surfaces, heat):
-    """Seconds. About 0.6 x the time a relaxed player needs, so a good player can beat it."""
+    """Seconds. Generous: about 0.9 x the time a relaxed player needs (a careful first run can still beat it, a rushed one easily)."""
     dist = jumps = climb = 0.0
     for a, b in zip(surfaces, surfaces[1:]):
         ca, cb = rules.centre(a.rect), rules.centre(b.rect)
@@ -47,7 +47,7 @@ def compute_par(surfaces, heat):
             climb += b.top - a.top
     speed = 2.6 - 0.13 * (heat - 1)
     relaxed = dist / speed + 0.3 * jumps + climb / 2.0
-    return max(20, int(round(0.6 * relaxed / 5.0)) * 5)
+    return max(30, int(round(0.9 * relaxed / 5.0)) * 5)
 
 
 class Level:
