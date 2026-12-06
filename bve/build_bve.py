@@ -42,6 +42,7 @@ def textures():
     t.update(item_textures())
     t.update(mob_textures())
     t.update(more_mobs())
+    t.update(villagers_and_animals())
     t.update(armor_textures())
     # colour maps: bright minty grass and leaves, one gradient each
     for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
@@ -618,6 +619,33 @@ def more_mobs():
     im = canvas(); out = Image.new("RGBA", (64, 32), (0, 0, 0, 0)); paint_box(out, 0, 0, 8, 8, 8, (150, 240, 190)); a = out.getchannel("A").point(lambda v: 170 if v else 0); out.putalpha(a)
     im.alpha_composite(out); paint_box(im, 0, 16, 6, 6, 6, (96, 206, 150)); ImageDraw.Draw(im).rectangle([6, 23, 7, 24], fill=(50, 90, 80, 255)); ImageDraw.Draw(im).rectangle([10, 23, 11, 24], fill=(50, 90, 80, 255))
     t[E + "slime/slime.png"] = png(im)
+    return t
+
+def villagers_and_animals():
+    t = {}; E = "textures/entity/"
+    def canvas(w=64, h=32): return Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    # villager (64x64): peachy skin, big soft nose, robe colour by job
+    jobs = {"villager": ((196, 170, 140), None), "farmer": ((255, 226, 130), (130, 200, 120)), "librarian": ((250, 246, 255), (190, 170, 230)),
+            "priest": ((200, 160, 240), (255, 244, 200)), "smith": ((120, 128, 160), (70, 76, 104)), "butcher": ((255, 255, 255), (255, 150, 150)),
+            "cleric": ((200, 160, 240), (255, 244, 200)), "nitwit": ((150, 220, 160), (110, 190, 130)), "fletcher": ((200, 230, 170), (150, 190, 120)),
+            "cartographer": ((190, 215, 250), (140, 170, 230)), "armorer": ((170, 176, 196), (110, 116, 140)), "fisherman": ((150, 210, 240), (110, 170, 210)),
+            "shepherd": ((240, 220, 200), (200, 180, 160)), "toolsmith": ((176, 184, 200), (120, 128, 150)), "weaponsmith": ((160, 164, 184), (100, 104, 128)),
+            "mason": ((220, 196, 160), (180, 156, 120)), "leatherworker": ((230, 170, 130), (180, 120, 90))}
+    for job, (robe, trim) in jobs.items():
+        im = canvas(64, 64); skin = (255, 214, 190)
+        paint_box(im, 0, 0, 8, 10, 8, skin); paint_box(im, 24, 0, 2, 4, 2, lighten(skin, -14)); paint_box(im, 16, 20, 8, 12, 6, robe)
+        paint_box(im, 44, 22, 4, 8, 4, robe); paint_box(im, 0, 22, 4, 12, 4, lighten(robe, -14)); paint_box(im, 0, 38, 8, 20, 6, lighten(robe, -4))
+        d = ImageDraw.Draw(im); d.rectangle([9, 14, 10, 15], fill=(110, 190, 140, 255)); d.rectangle([13, 14, 14, 15], fill=(110, 190, 140, 255))
+        d.line([(9, 13), (14, 13)], fill=(150, 110, 100, 255))
+        if trim: d.line([(24, 21), (24, 31)], fill=trim + (255,)); d.line([(16, 26), (35, 26)], fill=trim + (255,))
+        for path in (f"villager/{job}.png", f"villager2/{job}.png"): t[E + path] = png(im)
+    # wolf: silvery cream; tame wolves get a soft peach tint, angry ones rosy eyes
+    for name, base, eye in (("wolf", (240, 240, 250), (60, 60, 90)), ("wolf_tame", (250, 236, 230), (60, 60, 90)), ("wolf_angry", (250, 220, 224), (230, 80, 100))):
+        im = canvas(); 
+        paint_box(im, 0, 0, 6, 6, 4, base); paint_box(im, 16, 14, 2, 2, 1, lighten(base, -12)); paint_box(im, 0, 10, 3, 3, 4, lighten(base, -6)); paint_box(im, 18, 14, 6, 9, 6, base)
+        paint_box(im, 21, 0, 8, 6, 7, lighten(base, 6)); paint_box(im, 0, 18, 2, 8, 2, lighten(base, -10)); paint_box(im, 9, 18, 2, 8, 2, base)
+        d = ImageDraw.Draw(im); d.rectangle([5, 6, 6, 7], fill=eye + (255,)); d.rectangle([9, 6, 10, 7], fill=eye + (255,)); d.rectangle([5, 10, 5, 10], fill=(70, 60, 90, 255))
+        t[E + f"wolf/{name}.png"] = png(im)
     return t
 
 def armor_textures():
