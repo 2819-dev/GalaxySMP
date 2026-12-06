@@ -720,6 +720,127 @@ n = len(plugin.server.lines)
 life.show_moods(time.time())
 ok(len(plugin.server.lines) == n, "a pet in the middle of a game is left alone")
 
+# ---------- knowing its place (2.108) ----------
+# the owner's layout: the penguins' icy side on the left, water in the middle, the blubs' grove on the right
+def layout():
+    pets, life, plugin, dim, owner = make()
+    dim.fill(-5, 63, -5, 60, 63, 30, "minecraft:stone")
+    dim.fill(2, 63, 2, 8, 63, 8, "minecraft:water"); dim.fill(0, 63, 0, 1, 63, 9, "minecraft:ice"); dim.fill(-1, 64, 2, 1, 64, 4, "minecraft:snow")
+    Actor("minecraft:cod", dim, 4.5, 63.5, 4.5)
+    dim.fill(13, 63, 0, 19, 63, 10, "minecraft:water")                              # the water in the middle
+    dim.fill(21, 63, 0, 32, 63, 10, "minecraft:moss_block")                         # the grove: moss, trunks and leaves
+    for tx in (24, 27, 30):
+        for tz in (2, 5, 8):
+            dim.fill(tx - 1, 66, tz - 1, tx + 1, 68, tz + 1, "minecraft:oak_leaves")
+            dim.fill(tx, 64, tz, tx, 67, tz, "minecraft:oak_log")
+    return pets, life, plugin, dim, owner
+
+def lives(pets, life, dim, kind, name, x, home_x):
+    a = pet(pets, dim, kind, name, float(home_x), 5.0)
+    pid = pets.named("1")[0]["id"] if name == "Pebble" else next(p["id"] for p in pets.named("1") if p["name"] == name)
+    life.set_home(pid, "Overworld", home_x, 64, 5, manual=True)
+    e = watch(life)[name]
+    life.look(e, time.time())                                                        # it looks around where it lives
+    a.location = Loc(dim, float(x), 64.0, 5.0)
+    return a, pid, e
+
+# a penguin that wandered into the blubs' grove notices, and walks back to its own side
+pets, life, plugin, dim, owner = layout()
+peng, pid, e = lives(pets, life, dim, PENGUIN, "Pebble", 28, 5)
+ok(len(e.places) >= 1 and e.place >= L.COZY_AT, f"at home on the icy side a penguin remembers it as its kind of place ({e.place})")
+life.look(e, time.time())
+ok(e.lost and e.place < L.MISPLACED_AT, f"in the blubs' grove the place is clearly not a penguin's (it suits it {e.place}, a blub much better)")
+e.next_play = 0
+ok(life.consider(e, time.time()), "it decides to walk back")
+plugin.server.run_all()
+ok(peng.location.x < 14, f"...and ends up on its own side (x = {peng.location.x:.1f})")
+ok(owner.said("went back to its icy shore"), "...and says where it went back to")
+ok(not owner.said("isn't very comfortable"), "(and does not just complain)")
+e.next_play = 0
+peng.location = Loc(dim, 28.0, 64.0, 5.0)
+life.look(e, time.time())
+scripts = []
+real_start = life.start
+life.start = lambda ee, script: (scripts.append(script.__name__), real_start(ee, script))[1]
+life.consider(e, time.time())
+plugin.server.run_all()
+ok("back_to_habitat" not in scripts, f"it does not go back and forth: a short rest before it walks back again ({scripts})")
+
+# a blub on the ice does the same, towards the grove
+pets, life, plugin, dim, owner = layout()
+blub, pid, e = lives(pets, life, dim, BLUB, "Bubbles", 6, 27)
+life.look(e, time.time())
+ok(e.lost and e.place < L.MISPLACED_AT, f"a blub on the icy side is in the wrong sort of place ({e.place})")
+e.next_play = 0
+ok(life.consider(e, time.time()), "a blub in the penguins' pond area starts back")
+plugin.server.run_all()
+ok(blub.location.x > 17, f"...to the grove (x = {blub.location.x:.1f})")
+ok(owner.said("went back to its glowing grove"), "...and says so")
+
+# downstairs, just trees: fine for a blub, wrong for a penguin
+pets, life, plugin, dim, owner = layout()
+blub, pid, e = lives(pets, life, dim, BLUB, "Bubbles", 27, 27)
+life.look(e, time.time())
+ok(not e.lost and e.place >= L.COZY_AT, f"a blub in a grove of trees is where it belongs ({e.place})")
+e.next_play = 0
+ok(not life.consider(e, time.time()) or not blub.moves, "...and it stays")
+
+# a pet that follows its owner is not sent anywhere, but the old advice is still given
+pets, life, plugin, dim, owner = layout()
+peng, pid, e = lives(pets, life, dim, PENGUIN, "Pebble", 31, 5)
+life.set_stays(pid, False)
+life.look(e, time.time())
+e.next_play = 0
+life.consider(e, time.time())
+plugin.server.run_all()
+ok(peng.location.x >= 27, "a pet that follows its owner stays with its owner (it is not pulled back)")
+ok(owner.said("isn't very comfortable here"), "...and the owner still hears the advice")
+
+# it has nowhere to go back to: it just says so
+pets, life, plugin, dim, owner = layout()
+peng = pet(pets, dim, PENGUIN, "Pebble", 28.0, 5.0)
+pid = pets.named("1")[0]["id"]
+e = watch(life)["Pebble"]
+life.look(e, time.time())
+ok(not life.has_a_place(e) and e.lost, "(control) a brand new pet in the grove knows no place yet")
+ok(owner.said("isn't very comfortable here"), "with no home and no cozy spot to go to, the pet only complains")
+
+# it does not set out for trees in the wrong sort of place
+pets, life, plugin, dim, owner = layout()
+peng, pid, e = lives(pets, life, dim, PENGUIN, "Pebble", 5, 5)
+only = lambda life, name: setattr(life, "far_toys", (lambda orig: lambda e, now: {k: v for k, v in orig(e, now).items() if k == name})(life.far_toys))
+only(life, "trees"); life.toys = lambda e: {}
+ok("trees" in L.PetLife.far_toys(life, e, time.time()), "(control) the penguin does see the trees across its room")
+e.next_play = 0
+with force("trees"): started = life.consider(e, time.time())
+ok(not started and not peng.moves, "a penguin does not walk across to the blubs' trees")
+# ...but a blub does
+pets, life, plugin, dim, owner = layout()
+blub, pid, e = lives(pets, life, dim, BLUB, "Bubbles", 12, 12)
+only(life, "trees"); life.toys = lambda e: {}
+e.next_play, e.greet_due = 0, False
+with force("trees"): started = life.consider(e, time.time())
+plugin.server.run_all()
+ok(started and blub.location.x > 20, f"a blub walks to the trees (x = {blub.location.x:.1f})")
+# ...and the penguin still goes for the water on its own side
+pets, life, plugin, dim, owner = layout()
+peng, pid, e = lives(pets, life, dim, PENGUIN, "Pebble", 10, 10)
+only(life, "water"); life.toys = lambda e: {}
+e.next_play = 0
+with force("water"): started = life.consider(e, time.time())
+plugin.server.run_all()
+ok(started, "a penguin still plays in the water")
+
+# it remembers only a few places, and a bare floor is not 'the wrong place'
+pets, life, plugin, dim, owner = layout()
+peng, pid, e = lives(pets, life, dim, PENGUIN, "Pebble", 5, 5)
+for i in range(12):
+    life.know_place(e, "Overworld", Loc(dim, 3.0 + i * 9, 64.0, 5.0), time.time(), 80, False)
+ok(len(e.places) <= L.COZY_KEEP, f"a pet remembers at most {L.COZY_KEEP} places ({len(e.places)})")
+peng.location = Loc(dim, 40.0, 64.0, 25.0)                                          # a bare floor far from anything
+life.look(e, time.time())
+ok(not e.lost, f"a bare stretch of floor is bare, not 'somebody else's place' ({e.place})")
+
 # ---------- the pacing from Pets.tick never raises ----------
 pets, life, plugin, dim, owner = make()
 pet(pets, dim, BLUB, "Bubbles", 5.0, 5.0)

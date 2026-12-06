@@ -1,25 +1,19 @@
-# Splits the GalaxySMP wordmark into 6 font glyphs (U+F800 to U+F805) so the logo can be
+# Splits the GalaxySMP wordmark into 6 font glyphs (U+F800 to U+E305) so the logo can be
 # shown inside Minecraft menus (the Help menu's Server Information page).
-# The plugin shows exactly 6 glyphs, so the logo is scaled to fit inside 6 cells (192 pixels wide, 31 high).
-# Usage: python3 draw_logo.py [src/textures/ui/galaxysmp_logo.png] [src/font/glyph_F8.png]
-#        (run draw_wordmark.py first: that is the picture this one copies)
-import os, sys
+# Usage: python3 draw_logo.py ../public/img/wordmark.png src/font/glyph_F8.png
+import sys
 from PIL import Image
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-CELL = 32          # 512x512 sheet = 16x16 cells of 32 pixels (sharper than 16)
-CELLS = 6          # the plugin (helpmenu.py) prints U+F800 .. U+F805
-src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "src", "textures", "ui", "galaxysmp_logo.png")
-out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "src", "font", "glyph_F8.png")
+CELL = 32  # 512x512 sheet = 16x16 cells of 32 pixels (sharper than 16)
+src, out = sys.argv[1], sys.argv[2]
 logo = Image.open(src).convert("RGBA")
-logo = logo.crop(logo.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox())
+logo = logo.crop(logo.getbbox())
 w, h = logo.size
-width = CELL * CELLS - 2                                   # leave a pixel of air on each side
-height = min(CELL - 1, round(width * h / w))               # same shape as the big logo
-logo = logo.resize((width, height), Image.BOX)             # the big logo is made of equal blocks, so BOX keeps the edges crisp
-alpha = logo.getchannel("A").point(lambda a: 255 if a > 100 else 0)   # no half-see-through pixels
-logo.putalpha(alpha)
+logo = logo.resize((round(w * CELL / h), CELL), Image.NEAREST)
+cells = -(-logo.size[0] // CELL)
 sheet = Image.new("RGBA", (CELL * 16, CELL * 16))
-sheet.paste(logo, (1, 1))
+for i in range(cells):
+    part = logo.crop((i * CELL, 0, (i + 1) * CELL, CELL))
+    sheet.paste(part, (i * CELL, 0))
 sheet.save(out)
-print(f"logo: {CELLS} glyphs, U+F800 to U+{0xF800 + CELLS - 1:X}, picture {logo.size[0]}x{logo.size[1]}")
+print(f"logo: {cells} glyphs, U+F800 to U+{0xF800 + cells - 1:X}")

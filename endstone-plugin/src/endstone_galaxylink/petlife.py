@@ -21,6 +21,11 @@
   few minutes away. The Play button in /pet (or /pet play <name>) makes a pet trot over, spin, hop and show off a trick, which fills its
   Fun meter. A happy pet now shows it: hearts now and then when it is overjoyed, little sparkles when it is happy.
 
+- Knowing its place (2.108): a pet knows which kind of place suits it (its habitat). It remembers the spots where it felt really
+  at home, and a pet that lives at home and wanders into a place that is wrong for its kind (a penguin in the blubs' grove, a blub on
+  the ice) notices within seconds and walks back to its own part of the room instead of just complaining. It also does not set out for
+  toys (trees, water, ice, snow, fish) in a place that is wrong for it. Friends do not count: a place is judged by what it is made of.
+
 Everything here runs from Pets.tick (every few ticks) and is paced by the clock, so it costs very little: only tamed pets
 that are close to a player are looked at, and a play session is a short script that moves the pet in small steps.
 """
@@ -76,6 +81,19 @@ AUTO_HOME_AT = 50       # a spot this comfortable becomes a pet's home if it has
 SETTLE_MIN = 40         # comfort needed to get used to a place
 AWAY_LOSS = 0.15        # settled points lost per minute away from home
 NEW_PLACE_AFTER = 600.0 # seconds comfortable somewhere else before a self-picked home moves there
+
+MISPLACED_AT = 25       # a place (friends left out) that suits a kind less than this can be the wrong part of the room for it
+COZY_AT = 45            # ...and this much means "this is my kind of place": it remembers the spot
+COZY_KEEP = 6           # how many such spots a pet remembers
+COZY_MERGE = 7          # spots this close are one place
+COZY_FOR = 3600.0       # seconds a remembered spot is trusted (it is checked again before the pet walks back to it)
+BACK_EVERY = 90.0       # a pet walks back to its own place at most this often
+BACK_WITHIN = 80        # ...from at most this far away
+LOST_FRESH = 45.0       # it only walks back if its last look found it in the wrong place this recently
+RELOOK_LOST = 8.0       # a pet in the wrong place looks around again this soon
+WRONG_GAP = 15          # a place is the WRONG sort for a pet when it suits it less than MISPLACED_AT and another kind this much better
+SUIT_CACHE = 150.0      # seconds a judgement of a place is remembered
+SUIT_CELL = 4           # ...for every 4 x 4 blocks
 
 FISH = {"minecraft:cod", "minecraft:salmon", "minecraft:tropical_fish", "minecraft:pufferfish"}
 HOSTILE = {"minecraft:zombie", "minecraft:skeleton", "minecraft:creeper", "minecraft:spider", "minecraft:cave_spider",
@@ -147,6 +165,10 @@ class Entry:
         self.far = None         # (time, dimension name, what the last far look found)
         self.homing_at = 0.0    # when it last walked back home
         self.bad = {}           # far spots it found no way to: (toy, area) -> when to try again
+        self.places = []        # spots where it felt at home: (dimension name, x, y, z, comfort, time), newest last (kept by PetLife.cozy_places)
+        self.place = None       # how well the place it stood in at its last look suits its kind (0-100, friends left out)
+        self.lost = 0.0         # when a look last found it in the wrong part of the room (0: it is where it belongs)
+        self.back_at = 0.0      # when it last walked back to its own place
         self.rows, self.tip = [], ""   # what the last look found around it
         self.looked = 0.0
         self.next_look = time.time() + random.uniform(2, 8)
@@ -186,6 +208,8 @@ class PetLife:
         self.hostile = {}       # dimension name -> [(x, y, z)]
         self.fun = {}           # fun key -> Fun points
         self.dirty = set()
+        self.cozy_places = {}   # fun key -> the spots a pet remembers as its kind of place
+        self.suit_cache = {}    # (dimension, kind, cell) -> (time, suits)
         self.famdata = {}       # pet key -> {"settled", "comfort", "home": (dim, x, y, z, set by the owner) or None, "tier"}
         self.dirty_fam = set()
         self.glanced = 0.0
@@ -378,7 +402,7 @@ class PetLife:
         if due:
             self.look(min(due, key=lambda x: x.next_look), now)
 
-    def survey(self, dim, l, kind, skip=None):
+    def survey(self, dim, l, kind, skip=None, remember=True):
         """How well the spot at l suits this kind of pet: (comfort 0-100, rows, tip). skip is a pet that is not its own friend."""
         counts = H.sense(lambda x, y, z: self.block(dim, x, y, z), l.x, l.y, l.z)
         fish = 0
@@ -394,7 +418,11 @@ class PetLife:
             except Exception:
                 continue
         hostile = any(math.hypot(x - l.x, z - l.z) < 12 and abs(y - l.y) < 6 for x, y, z in self.hostile.get(dim.name, []))
-        self.seen = (counts, fish, friends)       # what was around, for /pet settle to read right after
+        if remember:
+            self.seen = (counts, fish, friends)   # what was around, for /pet settle to read right after
+        self.last_place = H.score(kind, counts, fish, 0, False)[0]     # what the place itself is worth to this kind
+        rival = max((H.score(k, counts, fish, 0, False)[0] for k in H.HABITATS if k != kind), default=0)
+        self.last_wrong = self.last_place < MISPLACED_AT and rival - self.last_place >= WRONG_GAP   # clearly another kind's place
         return H.score(kind, counts, fish, friends, hostile)
 
     def look(self, e, now):
@@ -408,15 +436,93 @@ class PetLife:
             e.next_look = now + 6                    # a pet at the edge of the loaded land does not look at what isn't there
             return
         comfort, e.rows, e.tip = self.survey(dim, l, e.kind, skip=e)
+        e.place = self.last_place
+        self.know_place(e, dim.name, l, now, self.last_place, self.last_wrong)
         home = e.fam["home"] if e.fam else None
         if home and home[0] == dim.name and math.hypot(l.x - home[1], l.z - home[3]) > 4 and self.at_home(e, l) \
                 and self.loaded_around(dim, home[1], home[3], RADIUS_LOOK):
             # standing at the far end of its room does not make the room any worse: what its home offers counts too
             there = types.SimpleNamespace(x=home[1], y=home[2], z=home[3])
-            c2, rows2, tip2 = self.survey(dim, there, e.kind, skip=e)
+            c2, rows2, tip2 = self.survey(dim, there, e.kind, skip=e, remember=False)
             if c2 > comfort:
                 comfort, e.rows, e.tip = c2, rows2, tip2
         self.settle(e, comfort, dt, l, dim.name, now)
+
+    # ---------- knowing its place (2.108) ----------
+    def know_place(self, e, dim_name, l, now, place, wrong):
+        """A look at where the pet stands: remember it when it is this kind's sort of place, and note when it is clearly another kind's."""
+        if place >= COZY_AT:
+            e.lost = 0.0
+            keep = [p for p in e.places if not (p[0] == dim_name and math.hypot(p[1] - l.x, p[3] - l.z) <= COZY_MERGE) and now - p[5] < COZY_FOR]
+            keep.append((dim_name, l.x, l.y, l.z, place, now))
+            e.places[:] = keep[-COZY_KEEP:]
+        elif wrong:
+            e.lost = now
+            e.next_look = now + RELOOK_LOST             # keep an eye on where it is
+            e.next_play = min(e.next_play, now + 2.0)   # and decide soon whether to walk back
+        else:
+            e.lost = 0.0
+
+    def suits(self, e, spot, now):
+        """False when the place around spot is clearly another kind's (a penguin and the blubs' grove): not worth going to. Judged for
+        every 4 x 4 blocks and remembered for a while."""
+        dim = e.actor.dimension
+        x, y, z = spot[0], spot[1], spot[2]
+        key = (dim.name, e.kind, int(x // SUIT_CELL), int(y // 3), int(z // SUIT_CELL))
+        hit = self.suit_cache.get(key)
+        if hit and now - hit[0] < SUIT_CACHE:
+            return hit[1]
+        if not self.loaded_around(dim, x, z, RADIUS_LOOK):
+            return True                                 # it cannot be told from here: do not hold the pet back
+        self.survey(dim, types.SimpleNamespace(x=x, y=y, z=z), e.kind, skip=e, remember=False)
+        good = not self.last_wrong
+        if len(self.suit_cache) > 600:
+            self.suit_cache.clear()
+        self.suit_cache[key] = (now, good)
+        return good
+
+    def has_a_place(self, e):
+        """True when the pet knows somewhere that suits it to walk back to."""
+        return bool(e.places) or bool(e.fam and e.fam["home"])
+
+    def way_back(self, e, now):
+        """(x, y, z) of the nearest place that suits this pet and that it knows (one it felt at home in, or its home), or None."""
+        a = e.actor
+        l = a.location
+        dim_name = a.dimension.name
+        cands = [(math.hypot(p[1] - l.x, p[3] - l.z), (p[1], p[2], p[3]), p) for p in e.places
+                 if p[0] == dim_name and abs(p[2] - l.y) <= 14 and now - p[5] < COZY_FOR]
+        home = e.fam["home"] if e.fam else None
+        if home and home[0] == dim_name and abs(home[2] - l.y) <= 14:
+            cands.append((math.hypot(home[1] - l.x, home[3] - l.z), (home[1], home[2], home[3]), None))
+        for d, spot, place in sorted(cands, key=lambda c: c[0]):
+            if d < 6 or d > BACK_WITHIN:
+                continue
+            if self.suits(e, spot, now):
+                return spot
+            if place is not None and place in e.places:
+                e.places.remove(place)                   # that spot is not what it was any more
+        return None
+
+    def back_to_habitat(self, e, spot):
+        """The pet is in the wrong part of its room: it walks back to a place that suits it (and goes there if the way is shut)."""
+        e.back_at = time.time()
+        got = yield from self.walk(e, lambda: spot, 3.0)
+        if e.valid():
+            a = e.actor
+            l = a.location
+            if not got and math.hypot(l.x - spot[0], l.z - spot[2]) > 6 and self.loaded_around(a.dimension, spot[0], spot[2], 3):
+                try:
+                    a.teleport(self.loc(a.dimension, spot[0], spot[1], spot[2]))
+                    e.last = (spot[0], spot[2], time.time())
+                    got = True
+                except Exception:
+                    pass
+            if got:
+                e.lost = 0.0
+                hab = (H.habitat_of(e.kind) or {}).get("name", "own place").lower()
+                self.say(e, "backhab", f"§b{self.name(e)} §7was somewhere that isn't right for it and went back to its {hab}.", every=300)
+        self.finish(e, "home", False)
 
     def settle(self, e, comfort, dt, l, dim_name, now):
         """Getting used to a place: grows near home in a comfortable spot, fades slowly away from it."""
@@ -459,7 +565,7 @@ class PetLife:
                     except Exception:
                         pass
         fam["tier"] = new
-        if comfort < 35 and e.tip:
+        if comfort < 35 and e.tip and not (e.lost and self.stays_home(fam) and self.has_a_place(e)):
             self.say(e, "habitat", f"§e{self.name(e)} §7isn't very comfortable here. {e.tip}", every=1800)
         self.dirty_fam.add(e.fun_key)
 
@@ -547,6 +653,7 @@ class PetLife:
                         if e is None:
                             e = self.roster[a.id] = Entry(a, kind, self.pets.pid_of(a), xuid)
                             e.fam = self.fam_of(e.fun_key)
+                            e.places = self.cozy_places.setdefault(e.fun_key, [])
                         e.actor = a
                         e.stay_tag = STAY_TAG in tags
                         seen.add(a.id)
@@ -885,6 +992,11 @@ class PetLife:
         if lives_here and self.drifted(e, l, a.dimension.name):
             self.start(e, self.go_home(e))
             return True
+        if lives_here and e.lost and now - e.lost <= LOST_FRESH and now - e.back_at >= BACK_EVERY:
+            spot = self.way_back(e, now)                 # it knows it is in the wrong sort of place: back to where it belongs
+            if spot:
+                self.start(e, self.back_to_habitat(e, spot))
+                return True
         if due and lives_here and now - self.greeted.get(e.fun_key, 0.0) >= GREET_COOLDOWN and self.owner_spot(e) is not None:
             self.greeted[e.fun_key] = now
             self.start(e, self.greet(e))
@@ -904,6 +1016,11 @@ class PetLife:
                 key = (pick, int(g[0] // 10), int(g[2] // 10))
                 if now < e.bad.get(key, 0.0):
                     continue                  # it found no way there a little while ago: not worth another search
+                if not self.suits(e, g, now):
+                    if len(e.bad) > 40:
+                        e.bad.clear()
+                    e.bad[key] = now + 240.0
+                    continue                  # that is the wrong sort of place for it: it stays where it belongs
                 if not self.can_reach(a.dimension, l, g, 1.8):
                     if len(e.bad) > 40:
                         e.bad.clear()
