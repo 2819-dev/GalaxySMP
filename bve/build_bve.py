@@ -35,16 +35,7 @@ def rounded(size, r, fill, outline=None, scale=8, width=1):
 
 def textures():
     t = {}
-    B = "textures/blocks/"
-    t[B + "dirt.png"] = png(tex((196, 150, 108)))
-    t[B + "stone.png"] = png(tex((200, 206, 218), 8))
-    t[B + "cobblestone.png"] = png(tex((184, 192, 206), 14))
-    t[B + "sand.png"] = png(tex((250, 232, 180), 6))
-    t[B + "planks_oak.png"] = png(tex((236, 200, 140), 6))
-    t[B + "log_oak.png"] = png(tex((190, 146, 98), 8))
-    t[B + "log_oak_top.png"] = png(tex((236, 200, 140), 6))
-    t[B + "leaves_oak.png"] = png(tex((255, 255, 255), 14))      # tinted by the foliage colour map
-    t[B + "grass_top.png"] = png(tex((255, 255, 255), 10))       # tinted by the grass colour map
+    t.update(block_textures())
     # colour maps: bright minty grass and leaves, one gradient each
     for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
         im = Image.new("RGBA", (256, 256))
@@ -100,6 +91,122 @@ def ui_textures():
         t.update(nine(base + "locked", 32, 11, (174, 174, 178, 255)))
     # inventory slot: a soft rounded cell
     t.update(nine("item_cell", 20, 5, (255, 255, 255, 120), (255, 255, 255, 190)))
+    return t
+
+# ---- core blocks: soft pastel palette, gentle noise, rounded details (all drawn here) ----
+def lighten(c, k): return tuple(max(0, min(255, int(v + k))) for v in c)
+
+def pebbles(base, spots, light, n, seed, size=16, rmin=1.5, rmax=3):
+    """base colour + soft rounded blobs"""
+    r = random.Random(seed)
+    big = Image.new("RGBA", (size * 8, size * 8), base + (255,))
+    d = ImageDraw.Draw(big)
+    for _ in range(n):
+        x, y, rad = r.uniform(0, size), r.uniform(0, size), r.uniform(rmin, rmax)
+        col = r.choice(spots) if r.random() > .4 else light
+        for dx in (-size, 0, size):                # wrap so the tile is seamless
+            for dy in (-size, 0, size):
+                d.ellipse([(x + dx - rad) * 8, (y + dy - rad) * 8, (x + dx + rad) * 8, (y + dy + rad) * 8], fill=col + (255,))
+    return big.resize((size, size), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.35))
+
+def planks(base, seed):
+    im = tex(base, 4)
+    d = ImageDraw.Draw(im)
+    for y in (3, 7, 11, 15): d.line([(0, y), (15, y)], fill=lighten(base, -22) + (255,))
+    for y, x in ((0, 5), (4, 11), (8, 3), (12, 9)): d.point((x, y + 1), fill=lighten(base, -22) + (255,))
+    return im.filter(ImageFilter.GaussianBlur(0.3))
+
+def log_side(base):
+    im = tex(base, 4); d = ImageDraw.Draw(im)
+    for x in (2, 6, 10, 13): d.line([(x, 0), (x, 15)], fill=lighten(base, -26) + (255,))
+    for x in (4, 8, 12): d.line([(x, 0), (x, 15)], fill=lighten(base, 12) + (255,))
+    return im.filter(ImageFilter.GaussianBlur(0.4))
+
+def log_top(base, ring):
+    im = Image.new("RGBA", (16, 16), base + (255,)); d = ImageDraw.Draw(im)
+    for r in (7, 4, 1): d.ellipse([7.5 - r, 7.5 - r, 7.5 + r, 7.5 + r], outline=ring + (255,))
+    return im.filter(ImageFilter.GaussianBlur(0.4))
+
+def ore(stone, fleck, seed):
+    im = pebbles(stone, [lighten(stone, -10)], lighten(stone, 6), 8, 3, rmin=1, rmax=2)
+    r = random.Random(seed); d = ImageDraw.Draw(im)
+    for _ in range(5):
+        x, y = r.randint(2, 13), r.randint(2, 13)
+        d.ellipse([x - 1.3, y - 1.3, x + 1.3, y + 1.3], fill=fleck + (255,))
+        d.point((x - 1, y - 1), fill=lighten(fleck, 60) + (255,))
+    return im.filter(ImageFilter.GaussianBlur(0.25))
+
+def bricks(base, mortar):
+    im = Image.new("RGBA", (16, 16), mortar + (255,)); d = ImageDraw.Draw(im)
+    for row, y in enumerate((0, 4, 8, 12)):
+        off = 0 if row % 2 == 0 else 4
+        for x in range(-8 + off, 16, 8):
+            d.rounded_rectangle([x + 1, y + 1, x + 6, y + 3], 1, fill=lighten(base, random.Random(x * 7 + y).randint(-8, 8)) + (255,))
+    return im
+
+def glass():
+    im = Image.new("RGBA", (16, 16), (210, 240, 255, 50)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, 15, 15], 2, outline=(255, 255, 255, 235), width=1)
+    d.line([(3, 4), (6, 2)], fill=(255, 255, 255, 230)); d.line([(3, 7), (9, 2)], fill=(255, 255, 255, 150))
+    return im
+
+def block(base, jitter=5, seed=0): return tex(base, jitter)
+
+def block_textures():
+    B = "textures/blocks/"; t = {}
+    def add(name, im): t[B + name + ".png"] = png(im)
+    dirt = (200, 156, 116); stone = (203, 209, 222); sandc = (252, 236, 186)
+    add("dirt", pebbles(dirt, [(186, 140, 100), (214, 172, 132)], (220, 180, 140), 14, 1))
+    add("coarse_dirt", pebbles((188, 148, 112), [(170, 130, 98)], (208, 170, 134), 18, 2))
+    add("stone", pebbles(stone, [(190, 197, 212)], (216, 222, 234), 16, 3))
+    add("cobblestone", pebbles((186, 194, 208), [(170, 178, 194), (200, 208, 222)], (206, 214, 228), 12, 4, rmin=2.2, rmax=3.4))
+    add("stone_andesite", pebbles((196, 198, 206), [(180, 184, 194)], (212, 214, 222), 14, 5))
+    add("stone_diorite", pebbles((236, 236, 242), [(214, 216, 226)], (248, 248, 252), 14, 6))
+    add("stone_granite", pebbles((226, 170, 156), [(206, 148, 136)], (240, 190, 176), 14, 7))
+    add("sand", pebbles(sandc, [(240, 220, 166)], (255, 246, 208), 14, 8, rmin=.8, rmax=1.6))
+    add("gravel", pebbles((196, 192, 200), [(174, 170, 182), (214, 210, 218)], (226, 222, 230), 18, 9, rmin=1.4, rmax=2.4))
+    add("clay", pebbles((190, 206, 226), [(178, 196, 218)], (204, 218, 236), 8, 10))
+    add("snow", block((250, 253, 255), 2))
+    add("ice", block((190, 232, 255), 5))
+    add("bedrock", pebbles((120, 124, 140), [(100, 104, 120), (140, 144, 160)], (150, 154, 170), 18, 11))
+    add("obsidian", pebbles((86, 70, 120), [(70, 56, 104), (110, 92, 150)], (126, 108, 168), 12, 12))
+    add("netherrack", pebbles((232, 128, 140), [(212, 108, 124), (248, 150, 160)], (250, 164, 172), 16, 13))
+    add("glass", glass())
+    # woods
+    woods = {"oak": (238, 202, 142), "spruce": (186, 150, 112), "birch": (246, 232, 190), "jungle": (226, 170, 122),
+             "acacia": (244, 168, 120), "big_oak": (176, 130, 100)}
+    for name, c in woods.items():
+        add(f"planks_{name}", planks(c, 1))
+        add(f"log_{name}", log_side(lighten(c, -28)))
+        add(f"log_{name}_top", log_top(c, lighten(c, -34)))
+    add("log_birch", log_side((236, 232, 220)))
+    for name in ("oak", "spruce", "birch", "jungle", "acacia", "big_oak"):
+        add(f"leaves_{name}", pebbles((255, 255, 255), [(236, 244, 236)], (255, 255, 255), 14, 20 + len(name), rmin=1.4, rmax=2.6))
+    # grass: top is tinted by the colour map, the side is dirt with a soft mint cap
+    add("grass_top", pebbles((255, 255, 255), [(240, 250, 240)], (255, 255, 255), 10, 30))
+    side = pebbles(dirt, [(186, 140, 100)], (220, 180, 140), 12, 31)
+    cap = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(cap)
+    d.rectangle([0, 0, 15, 3], fill=(150, 232, 128, 255))
+    for x in range(0, 16, 3): d.ellipse([x - 1, 2, x + 2, 5], fill=(150, 232, 128, 255))
+    side.alpha_composite(cap); add("grass_side", side); add("grass_side_carried", side)
+    add("water_still", water_frames())
+    # ores
+    for name, (c, base) in {"coal": ((70, 74, 96), stone), "iron": ((238, 190, 160), stone), "gold": ((255, 214, 80), stone),
+                            "diamond": ((90, 230, 240), stone), "emerald": ((80, 220, 130), stone), "lapis": ((70, 120, 240), stone),
+                            "redstone": ((255, 90, 100), stone), "copper": ((244, 150, 100), stone)}.items():
+        add(f"{name}_ore", ore(base, c, len(name)))
+    # mineral blocks, crafted blocks
+    for name, c in {"coal_block": (74, 78, 100), "iron_block": (240, 244, 250), "gold_block": (255, 224, 110), "diamond_block": (120, 236, 244),
+                    "emerald_block": (110, 226, 150), "lapis_block": (96, 140, 244), "redstone_block": (255, 110, 118)}.items():
+        add(name, pebbles(c, [lighten(c, -14)], lighten(c, 28), 8, len(name), rmin=1, rmax=2))
+    add("brick", bricks((240, 150, 140), (250, 236, 230)))
+    add("stonebrick", bricks((206, 212, 226), (230, 234, 242)))
+    add("sandstone_top", pebbles((250, 232, 180), [(240, 218, 162)], (255, 244, 204), 8, 40))
+    add("sandstone_normal", pebbles((250, 232, 180), [(240, 218, 162)], (255, 244, 204), 8, 41))
+    add("sandstone_bottom", pebbles((246, 226, 170), [(236, 212, 154)], (252, 240, 196), 8, 42))
+    add("bookshelf", planks((238, 202, 142), 2))
+    add("hardened_clay", block((240, 190, 160), 3))
+    add("wool_colored_white", pebbles((252, 252, 255), [(238, 240, 248)], (255, 255, 255), 14, 50, rmin=.8, rmax=1.6))
     return t
 
 # ---- water, sun, moon, clouds ----
