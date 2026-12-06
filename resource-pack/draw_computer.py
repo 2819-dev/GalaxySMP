@@ -1,13 +1,13 @@
 """Draws the Minigame Computer (galaxysmp:computer): its 64 x 64 block texture and its model (geometry.galaxysmp_computer).
 
 A shop till built like a modern all-in-one desktop computer, in a plain soft-blue aluminium finish:
-  * a thin black bezel, a wide plain chin and a very thin slab body that is flat on the back (no logo anywhere),
+  * a thin black bezel, a wide plain chin and a very thin slab body that is flat on the back (no brand marks anywhere),
   * a slim aluminium stand: a flat foot and a neck that leans like a tilted strut (stepped cubes, no rotation),
   * a small keyboard and a mouse on the desk in front,
   * a thin flat customer panel on a short arm on the back of the slab.  It faces the players (+z) and shows two flat
     buttons: gold "Join" and green "Watch".
 The big screen is a dark-mode desktop: a soft colour-wave wallpaper, a thin translucent menu bar, a small window
-and a floating dock with four flat game tiles.  Nothing here is space themed.
+and a floating dock with four flat game tiles.  Just an ordinary computer.
 
 The decorative Computer (draw_desktop.py) reuses the building blocks in this file (layout, cubes, metal, keyboard,
 wallpaper, dock) with its own silver finish, a light-mode screen and NO customer panel.
@@ -17,9 +17,9 @@ The model front is -z (the screen faces -z); the game rotates the block.
 
 Usage: python3 draw_computer.py [texture.png]        (also rewrites src/models/blocks/galaxysmp_computer.geo.json)
 """
+import colorsys
 import math
 import os
-import random
 import sys
 
 from pixelkit import Canvas, bone, cube_faces, hx, mix, write_geo
@@ -30,12 +30,12 @@ MODEL = os.path.join(HERE, "src", "models", "blocks", "galaxysmp_computer.geo.js
 TEXTURE = os.path.join(HERE, "src", "textures", "blocks", "galaxysmp_computer.png")
 CLEAR = (0, 0, 0, 0)
 
-# ---------------------------------------------------------------- finishes (plain aluminium; no cyan / violet / pink)
+# ---------------------------------------------------------------- finishes (plain, ordinary aluminium)
 # alu = [highlight, base, shade, deep]
 FINISHES = {
-    "silver": dict(alu=[hx("#f5f6f8"), hx("#dcdfe4"), hx("#b6bbc5"), hx("#8a909c")], chin=(hx("#f1f2f5"), hx("#c8ccd4")),
+    "silver": dict(alu=[hx("#fafbfc"), hx("#e3e6eb"), hx("#bcc1ca"), hx("#8e94a0")], chin=(hx("#f1f2f5"), hx("#c8ccd4")),
                    bezel=hx("#0b0c10"), key_base=hx("#c3c8d1"), key=hx("#fbfbfc"), mouse=hx("#f1f2f5"), rubber=hx("#2b2e34"), led=hx("#e9f7ff")),
-    "blue": dict(alu=[hx("#d8e6f6"), hx("#a3c1e6"), hx("#7d9fcf"), hx("#5a7aa6")], chin=(hx("#d4e3f6"), hx("#a0bee4")),
+    "blue": dict(alu=[hx("#d3e3f8"), hx("#9dbde9"), hx("#7799cf"), hx("#557aa8")], chin=(hx("#d0e1f8"), hx("#9abbe6")),
                  bezel=hx("#0c0e13"), key_base=hx("#8fb0da"), key=hx("#f7fafd"), mouse=hx("#dbe8f7"), rubber=hx("#262b34"), led=hx("#f2fbff")),
 }
 
@@ -46,12 +46,12 @@ def layout(customer):
     Sizes are in texels = 2 x block units."""
     cv = Canvas(64, 64)
     r = {}
-    order = [("front", 30, 22), ("back", 30, 22), ("alu_l", 20, 12), ("alu_d", 20, 12), ("foot_top", 18, 12),
+    order = [("front", 30, 22), ("back", 30, 22), ("alu_l", 20, 12), ("alu_d", 20, 12), ("foot_top", 16, 10),
              ("r_top", 28, 2), ("r_bot", 28, 2), ("p_top", 30, 1), ("p_bot", 30, 1),
              ("r_e", 2, 20), ("r_w", 2, 20), ("p_e", 1, 20), ("p_w", 1, 20),
-             ("kb_top", 16, 5), ("kb_base", 16, 5), ("rubber", 16, 10), ("mouse_top", 3, 5)]
+             ("kb_top", 16, 5), ("kb_base", 16, 5), ("rubber", 22, 12), ("mouse_top", 3, 5)]
     if customer:
-        order.append(("customer", 20, 12))
+        order.append(("customer", 22, 12))
     for name, w, h in order:
         r[name] = cv.alloc(w, h, name)
     return cv, r
@@ -80,9 +80,12 @@ def cubes(r, customer):
         dx = 3 * i
         stand.append(cube_faces([-2, 4 - i, z], [4, 1, 1], F(crop(al, 8, 2, dx, 0), crop(ad, 8, 2, dx, 0), crop(ad, 2, 2, dx, 0), crop(al, 2, 2, dx, 0),
                                                               crop(al, 8, 2, dx, 0), crop(ad, 8, 2, dx, 0))))
-    stand.append(cube_faces([-4.5, 0.5, -3.5], [9, 0.5, 6], F(crop(al, 18, 1), crop(ad, 18, 1), crop(ad, 12, 1), crop(al, 12, 1), r["foot_top"], crop(ad, 18, 12))))
+    ft = r["foot_top"]                                                   # the foot is three pieces so its corners are rounded
+    stand.append(cube_faces([-4, 0.5, -2.5], [8, 0.5, 4], F(crop(al, 16, 1), crop(ad, 16, 1), crop(ad, 8, 1), crop(al, 8, 1), crop(ft, 16, 8, 0, 1), crop(ad, 16, 8))))
+    stand.append(cube_faces([-3.5, 0.5, -3], [7, 0.5, 0.5], F(crop(al, 14, 1), crop(ad, 14, 1), crop(ad, 1, 1), crop(al, 1, 1), crop(ft, 14, 1, 1, 9), crop(ad, 14, 1))))
+    stand.append(cube_faces([-3.5, 0.5, 1.5], [7, 0.5, 0.5], F(crop(al, 14, 1), crop(ad, 14, 1), crop(ad, 1, 1), crop(al, 1, 1), crop(ft, 14, 1, 1, 0), crop(ad, 14, 1))))
     rb = r["rubber"]
-    stand.append(cube_faces([-4, 0, -3], [8, 0.5, 5], F(crop(rb, 16, 1), crop(rb, 16, 1), crop(rb, 10, 1), crop(rb, 10, 1), crop(rb, 16, 10), crop(rb, 16, 10))))
+    stand.append(cube_faces([-3.5, 0, -2.5], [7, 0.5, 4], F(crop(rb, 14, 1), crop(rb, 14, 1), crop(rb, 8, 1), crop(rb, 8, 1), crop(rb, 14, 8), crop(rb, 14, 8))))
     kb, kt = r["kb_base"], r["kb_top"]
     desk = [
         cube_faces([-4, 0, -6.5], [8, 0.5, 2.5], F(crop(kb, 16, 1), crop(kb, 16, 1), crop(kb, 5, 1), crop(kb, 5, 1), kt, crop(kb, 16, 5))),
@@ -93,7 +96,7 @@ def cubes(r, customer):
         cs = r["customer"]
         out["customer"] = [
             cube_faces([-1, 9.5, -0.5], [2, 2, 1.5], F(crop(ad, 4, 4), crop(ad, 4, 4), crop(ad, 3, 4), crop(ad, 3, 4), crop(ad, 4, 3), crop(ad, 4, 3))),
-            cube_faces([-5, 7.5, 1], [10, 6, 0.5], F(crop(ad, 20, 12), cs, crop(cs, 1, 12), crop(cs, 1, 12), crop(cs, 20, 1), crop(cs, 20, 1))),
+            cube_faces([-5.5, 7.5, 1], [11, 6, 0.5], F(crop(rb, 22, 12), cs, crop(cs, 1, 12), crop(cs, 1, 12), crop(cs, 22, 1), crop(cs, 22, 1))),
         ]
     return out
 
@@ -111,19 +114,19 @@ def paint_metal(r, fin):
     alu = fin["alu"]
     al = r["alu_l"]; brushed(al, alu, "alu_l", tone=1); al.hline(0, 0, 19, alu[0]); al.vline(0, 0, 11, alu[0])
     ad = r["alu_d"]; brushed(ad, alu, "alu_d", tone=2); ad.hline(0, 0, 19, alu[1])
-    # the foot: soft aluminium, lighter at the front, a thin darker line at the back, a faint shadow where the neck stands
+    # the foot (16 x 10; the picture top is the back): soft aluminium, lighter at the front, a darker rim at the back, a faint shadow around the neck
     t = r["foot_top"]
     brushed(t, alu, "foot", tone=1)
-    vgrad(t, [(0, alu[2]), (0.3, alu[1]), (1, alu[0])])                  # the picture top is the back of the foot
-    for y in range(0, 12, 3):
-        t.hline(y, 0, 17, mix(t.get(0, y), alu[2], 0.25))
-    t.hline(0, 0, 17, alu[2]); t.hline(11, 0, 17, alu[0]); t.vline(0, 0, 11, alu[0]); t.vline(17, 0, 11, alu[2])
-    for x in range(5, 13):
-        t.tint(x, 2, alu[3], 0.20); t.tint(x, 5, alu[3], 0.22)
+    vgrad(t, [(0, alu[2]), (0.35, alu[1]), (1, alu[0])])
+    t.hline(0, 0, 15, alu[2]); t.hline(9, 0, 15, alu[0]); t.vline(0, 0, 9, alu[0]); t.vline(15, 0, 9, alu[2])
+    for x in range(3, 13):
+        t.tint(x, 1, alu[3], 0.22); t.tint(x, 4, alu[3], 0.20)
+    for y in (2, 3):
+        t.tint(3, y, alu[3], 0.2); t.tint(12, y, alu[3], 0.2)
     # the edges of the slab: bright front panel rim, slightly darker back body
     for name, a, b in (("p_e", alu[1], alu[0]), ("p_w", alu[2], alu[1])):
         reg = r[name]; reg.fill(a); reg.vline(0, 0, 19, b)
-    r["p_top"].fill(alu[0]); r["p_bot"].fill(alu[3])
+    r["p_top"].fill(alu[1]); r["p_bot"].fill(alu[3])
     for name, a, b in (("r_e", alu[1], alu[0]), ("r_w", alu[2], alu[1])):
         reg = r[name]; reg.fill(a); reg.vline(0, 0, 19, b); reg.vline(1, 0, 19, a)
     r["r_top"].fill(alu[1]); r["r_top"].hline(0, 0, 27, alu[0]); r["r_top"].hline(1, 0, 27, alu[2])
@@ -149,10 +152,11 @@ def paint_keyboard(r, fin):
         k.px(x, 4, key)
     k.hline(1, 0, 15, mix(base, (0, 0, 0), 0.06)); k.hline(3, 0, 15, mix(base, (0, 0, 0), 0.06))
     k.vline(0, 0, 4, mix(base, (255, 255, 255), 0.35)); k.vline(15, 0, 4, mix(base, (0, 0, 0), 0.12))
-    m = r["mouse_top"]
-    m.fill(fin["mouse"]); m.vline(1, 2, 4, mix(fin["mouse"], (0, 0, 0), 0.2)); m.vline(0, 0, 4, mix(fin["mouse"], (255, 255, 255), 0.5))
-    m.vline(2, 0, 4, mix(fin["mouse"], (0, 0, 0), 0.14)); m.px(0, 0, CLEAR); m.px(2, 0, CLEAR); m.px(0, 4, CLEAR); m.px(2, 4, CLEAR)
-    m.px(0, 0, mix(base, (255, 255, 255), 0.2)); m.px(2, 0, mix(base, (255, 255, 255), 0.2)); m.px(0, 4, base); m.px(2, 4, base)
+    m, mc = r["mouse_top"], fin["mouse"]
+    m.fill(mc)
+    m.vline(0, 0, 4, mix(mc, (255, 255, 255), 0.5)); m.vline(1, 2, 4, mix(mc, (0, 0, 0), 0.2)); m.vline(2, 0, 4, mix(mc, (0, 0, 0), 0.14))
+    for x, y in ((0, 0), (2, 0), (0, 4), (2, 4)):                         # softly rounded corners
+        m.px(x, y, mix(base, mc, 0.5))
 
 
 # ---------------------------------------------------------------- front and back of the slab
@@ -168,7 +172,7 @@ def paint_front(f, fin, screen):
     for i in range(4):
         f.tint(15 - i, 1 + i, hx("#ffffff"), 0.06)
     f.px(14, 0, mix(fin["bezel"], (255, 255, 255), 0.16)); f.px(15, 0, mix(fin["bezel"], (255, 255, 255), 0.09))     # the little camera
-    # the chin: bright edge, then a soft gradient down to a darker lower edge (no logo)
+    # the chin: bright edge, then a soft gradient down to a darker lower edge (plain, nothing printed on it)
     top, bottom = fin["chin"]
     for i in range(4):
         f.hline(18 + i, 0, 29, mix(top, bottom, i / 3))
@@ -183,7 +187,7 @@ def paint_back(b, fin):
     Plain brushed aluminium with a few tiny ports in the lower left corner (seen from behind)."""
     alu = fin["alu"]
     brushed(b, alu, "back", tone=1)
-    vgrad(b, [(0, alu[0]), (0.5, alu[1]), (1, alu[2])])
+    vgrad(b, [(0, alu[0]), (0.55, alu[1]), (1, mix(alu[1], alu[2], 0.55))])
     for y in (3, 8, 13, 17):
         b.hline(y, 1, 28, mix(b.get(1, y), alu[0], 0.3))
     b.hline(1, 1, 28, alu[0]); b.vline(1, 1, 20, alu[0]); b.hline(20, 1, 28, alu[3]); b.vline(28, 1, 20, alu[3])
@@ -198,6 +202,15 @@ def paint_back(b, fin):
 
 
 # ---------------------------------------------------------------- screen pieces shared by both computers
+def _stay_blue_or_green(c):
+    """Where the blue and the green ribbons blend the result can turn cyan; nudge such a colour to the nearer side (a bluer blue or a greener green)."""
+    hh, ss, vv = colorsys.rgb_to_hsv(c[0] / 255, c[1] / 255, c[2] / 255)
+    if 0.465 < hh < 0.535 and ss > 0.25:
+        hh = 0.46 if hh < 0.5 else 0.54
+        return tuple(int(round(v * 255)) for v in colorsys.hsv_to_rgb(hh, ss, vv)) + (255,)
+    return c
+
+
 def wallpaper(reg, x0, y0, w, h, bg, ribbons):
     """A soft abstract colour-wave wallpaper: a diagonal gradient and a few smooth silky ribbons painted back to front.
     bg = [(t, colour)...] (t runs from the top left to the bottom right).
@@ -218,7 +231,7 @@ def wallpaper(reg, x0, y0, w, h, bg, ribbons):
                     continue
                 a = min(1.0, (1 - abs(d)) * 2.4)
                 col = lerp_stops(rb["cols"], (d + 1) / 2)
-                reg.px(x0 + x, y0 + y, mix(reg.get(x0 + x, y0 + y), col, a))
+                reg.px(x0 + x, y0 + y, _stay_blue_or_green(mix(reg.get(x0 + x, y0 + y), col, a)))
 
 
 def _stops(cols):
@@ -226,7 +239,7 @@ def _stops(cols):
 
 
 def wave_scene(reg, x0, y0, w, h, dark):
-    """The wallpaper both computers use: soft blue, teal and orange ribbons sweeping up to the right.
+    """The wallpaper both computers use: soft blue, teal and orange ribbons flowing down to the right.
     Light mode is airy (pale sky, silky blues); dark mode is the same picture in deep navy tones."""
     if dark:
         bg = _stops([(0, "#0e1a2f"), (0.6, "#14233c"), (1, "#1f2233")])
@@ -241,24 +254,16 @@ def wave_scene(reg, x0, y0, w, h, dark):
         teal = _stops([(0, "#b4ecd0"), (0.45, "#46c49a"), (1, "#238a68")])
         org = _stops([(0, "#ffe0b2"), (0.45, "#f79c50"), (1, "#e0722e")])
     wallpaper(reg, x0, y0, w, h, bg, [
-        dict(y=9, slope=-0.25, amp=2.5, wl=26, ph=0.2, th=5.5, tw=0.2, cols=blue_l),
-        dict(y=12, slope=-0.30, amp=2.2, wl=21, ph=1.0, th=3.2, tw=0.3, cols=blue),
-        dict(y=6.5, slope=-0.20, amp=2.0, wl=24, ph=2.4, th=1.6, tw=0.3, cols=teal),
-        dict(y=15.5, slope=-0.35, amp=1.8, wl=19, ph=3.5, th=2.4, tw=0.3, cols=org)])
-
-
-def rounded(reg, x, y, w, h, col, under=None):
-    """A flat rounded rectangle: the four corner pixels are half blended into whatever is underneath."""
-    reg.rect(x, y, x + w - 1, y + h - 1, col)
-    if w >= 3 and h >= 3:
-        for cx, cy in ((x, y), (x + w - 1, y), (x, y + h - 1), (x + w - 1, y + h - 1)):
-            reg.px(cx, cy, mix(under if under else reg.get(cx, cy), col, 0.45))
+        dict(y=-1, slope=0.30, amp=1.5, wl=18, ph=0.2, th=2.5, tw=0.3, cols=blue_l),
+        dict(y=4, slope=0.30, amp=2.0, wl=24, ph=0.5, th=3.5, tw=0.3, cols=blue),
+        dict(y=8, slope=0.28, amp=2.4, wl=20, ph=1.6, th=2.8, tw=0.3, cols=teal),
+        dict(y=12.5, slope=0.24, amp=2.0, wl=22, ph=2.8, th=3.0, tw=0.3, cols=org)])
 
 
 def menu_bar(reg, x0, y0, w, dark):
     """The thin translucent bar at the top of the screen (one row) with menu names on the left and three status marks on the right."""
     for x in range(x0, x0 + w):
-        reg.tint(x, y0, hx("#05070b") if dark else hx("#ffffff"), 0.55 if dark else 0.55)
+        reg.tint(x, y0, hx("#05070b") if dark else hx("#ffffff"), 0.55)
     ink = hx("#e9edf5") if dark else hx("#2c3442")
     dim = hx("#9aa4b8") if dark else hx("#5a6474")
     reg.hline(y0, x0 + 2, x0 + 3, ink)                                    # the bold app name
@@ -299,8 +304,8 @@ def dock(reg, cx, y, tiles, gap, pad, dark):
         for xx in range(x0, x0 + w):
             if (xx in (x0, x0 + w - 1)) and (yy in (y, y + h - 1)):      # the pill's corners stay clear
                 continue
-            reg.tint(xx, yy, hx("#0a0d13") if dark else hx("#ffffff"), 0.55 if dark else 0.55)
-    reg.hline(y, x0 + 1, x0 + w - 2, mix(reg.get(x0 + 1, y), hx("#ffffff"), 0.30 if dark else 0.55))
+            reg.tint(xx, yy, hx("#0a0d13") if dark else hx("#ffffff"), 0.92 if dark else 0.90)
+    reg.hline(y, x0 + 1, x0 + w - 2, mix(reg.get(x0 + 1, y), hx("#ffffff"), 0.16 if dark else 0.0))
     tx = x0 + pad
     for c in tiles:
         c = hx(c) if isinstance(c, str) else c
@@ -310,7 +315,7 @@ def dock(reg, cx, y, tiles, gap, pad, dark):
         reg.hline(y + 1, tx, tx + 2, mix(c, (255, 255, 255), 0.25))
         reg.hline(y + 3, tx, tx + 2, mix(c, (0, 0, 0), 0.14))
         for (ex, ey), u in zip(corners, under):
-            reg.px(ex, ey, mix(u, c, 0.40))
+            reg.px(ex, ey, mix(u, c, 0.72))
         tx += 3 + gap
 
 
@@ -337,19 +342,18 @@ def dark_screen(reg, x0, y0, w, h):
 
 
 def customer_panel(c):
-    """The customer panel (20 x 12): a graphite rim, a clean dark face and two flat rounded buttons: gold Join and green Watch."""
+    """The customer panel (22 x 12): a graphite rim, a clean dark face and two flat rounded buttons: gold Join and green Watch."""
     c.fill(hx("#14161c"))
-    c.hline(0, 0, 19, hx("#3a404e")); c.vline(0, 0, 11, hx("#2a2f3b"))
-    vgrad(c, [(0, hx("#1f2430")), (1, hx("#12151c"))], 1, 1, 18, 10)
-    c.hline(2, 7, 12, hx("#697187"))                                      # a short title line
-    for (x, base, hi, lo, ink) in ((2, "#f0b429", "#ffd96b", "#c98a14", "#6b4a07"), (11, "#38c172", "#7ae3a6", "#1f8a50", "#0b4a29")):
+    c.hline(0, 0, 21, hx("#3a404e")); c.vline(0, 0, 11, hx("#2a2f3b"))
+    vgrad(c, [(0, hx("#1f2430")), (1, hx("#12151c"))], 1, 1, 20, 10)
+    c.hline(2, 8, 13, hx("#697187"))                                      # a short title line
+    for x, base, hi, lo, label in ((2, "#f0b429", "#ffd96b", "#c98a14", (2, 5)), (12, "#38c172", "#7ae3a6", "#1f8a50", (1, 6))):
         b, h_, l_ = hx(base), hx(hi), hx(lo)
-        c.rect(x, 4, x + 6, 8, b)
-        c.hline(4, x, x + 6, h_); c.hline(8, x, x + 6, l_)
-        for cx, cy in ((x, 4), (x + 6, 4), (x, 8), (x + 6, 8)):
+        c.rect(x, 4, x + 7, 8, b)
+        c.hline(4, x, x + 7, h_); c.hline(8, x, x + 7, l_)
+        for cx, cy in ((x, 4), (x + 7, 4), (x, 8), (x + 7, 8)):          # round the corners
             c.px(cx, cy, mix(hx("#171a22"), b, 0.4))
-        c.hline(6, x + 2, x + 4, hx(ink))                                  # a label mark (no readable text needed)
-    c.px(9, 10, hx("#2a303d")); c.px(10, 10, hx("#2a303d"))
+        c.hline(6, x + label[0], x + label[1], hx("#fffdf2"))             # a white label bar: a short word (Join) and a longer one (Watch)
 
 
 # ---------------------------------------------------------------- the texture

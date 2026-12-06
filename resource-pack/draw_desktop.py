@@ -2,12 +2,12 @@
 and the 32 x 32 Store icon.
 
 A plain, modern all-in-one desktop computer in clean silver aluminium (the Minigame Computer, draw_computer.py, is the same shape in soft blue):
-  * a thin black bezel, a wide plain chin and a very thin slab body that is flat on the back (no logo anywhere),
+  * a thin black bezel, a wide plain chin and a very thin slab body that is flat on the back (no brand marks anywhere),
   * a slim aluminium stand: a flat foot and a neck that leans like a tilted strut (stepped cubes, no rotation),
   * a small keyboard and a mouse on the desk in front,
   * a clean flat back with a couple of tiny ports.  There is NO customer screen.
 The screen is a light-mode desktop: a soft colour-wave wallpaper, a thin translucent menu bar, a small window and a floating dock of flat app tiles.
-Nothing here is space themed.
+Just an ordinary computer.
 
 Everything uses the building blocks of draw_computer.py (same grid: two texels per block unit, so no pixel is stretched).
 The model front is -z (the screen faces -z); the game rotates the block.
@@ -18,7 +18,7 @@ import os
 import sys
 
 from pixelkit import Canvas, hx, mix
-from draw_computer import (FINISHES, CLEAR, dock, layout, menu_bar, paint_back, paint_front, paint_keyboard, paint_metal,
+from draw_computer import (FINISHES, dock, layout, menu_bar, paint_back, paint_front, paint_keyboard, paint_metal,
                            wave_scene, window, write_model)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,8 +81,8 @@ def shop_icon(path=ICON):
     # the foot and its dark rubber pad, the edge of the keyboard in front of it and the mouse beside it
     f.hline(27, 7, 24, alu[0]); f.hline(28, 7, 24, alu[2])
     f.hline(28, 8, 23, mix(alu[2], alu[3], 0.5))
-    f.hline(29, 8, 23, fin["key_base"]); f.hline(29, 8, 23, mix(fin["key_base"], (255, 255, 255), 0.35))
-    for x in range(10, 23, 2):
+    f.hline(29, 8, 23, alu[2])
+    for x in range(9, 23, 2):
         f.px(x, 29, fin["key"])
     f.hline(29, 25, 26, fin["mouse"]); f.px(26, 29, mix(fin["mouse"], (0, 0, 0), 0.2))
     f.hline(30, 8, 23, (10, 13, 36, 90)); f.hline(30, 25, 26, (10, 13, 36, 60)); f.hline(31, 11, 20, (10, 13, 36, 40))

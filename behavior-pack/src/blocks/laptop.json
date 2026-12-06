@@ -80,6 +80,30 @@
               90,
               0
             ]
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              -5,
+              0,
+              -7
+            ],
+            "size": [
+              10,
+              10,
+              14
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              -5,
+              0,
+              -7
+            ],
+            "size": [
+              10,
+              10,
+              14
+            ]
           }
         }
       },
@@ -103,6 +127,30 @@
               0,
               -90,
               0
+            ]
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              -5,
+              0,
+              -7
+            ],
+            "size": [
+              10,
+              10,
+              14
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              -5,
+              0,
+              -7
+            ],
+            "size": [
+              10,
+              10,
+              14
             ]
           }
         }
