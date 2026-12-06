@@ -545,8 +545,8 @@ export default {
     if (url.hostname.startsWith("cube.") && !url.pathname.startsWith("/api/")) {
       return Response.redirect(`https://galaxymc.us/cube${url.search}`, 302);
     }
-    // bvs.galaxymc.us (Brighter Visuals Experience) opens its join request on the main site
-    if (url.hostname.startsWith("bvs.") && !url.pathname.startsWith("/api/")) {
+    // bve.galaxymc.us (Brighter Visuals Experience) opens its join request on the main site
+    if (url.hostname.startsWith("bve.") && !url.pathname.startsWith("/api/")) {
       return Response.redirect(`https://galaxymc.us/join?server=bve${url.searchParams.get("r") ? `&r=${encodeURIComponent(url.searchParams.get("r"))}` : ""}#join-request`, 302);
     }
     // Player Shops and Trades moved into #Marketplace in Community: old links (and the in-game text) still work

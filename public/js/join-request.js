@@ -4,7 +4,7 @@ import { toast, inviteRef } from "/js/site.js";
 import { h, field } from "/js/dialog.js";
 import { renderThread, composer } from "/js/jr-chat.js";
 
-// bvs.galaxymc.us sends people to /join?server=bve: the same request chat, for Brighter Visuals Experience.
+// bve.galaxymc.us sends people to /join?server=bve: the same request chat, for Brighter Visuals Experience.
 const bve = new URLSearchParams(location.search).get("server") === "bve";
 const SERVER = bve ? "bve" : "main";
 const NAME = bve ? "Brighter Visuals" : "GalaxySMP";

@@ -37,8 +37,8 @@ function welcomeMember(p) {
 
 function welcomeVisitor(p) {
   p.runCommand("gamemode adventure @s");
-  p.onScreenDisplay.setTitle("§bWelcome to Brighter Visuals", { subtitle: "Get whitelisted at §fbvs.galaxymc.us", fadeInDuration: 10, stayDuration: 120, fadeOutDuration: 20 });
-  p.sendMessage("§bWelcome, Visitor! §rTo play, apply at §fbvs.galaxymc.us§r. Once you're approved, the door will open for you.");
+  p.onScreenDisplay.setTitle("§bWelcome to Brighter Visuals", { subtitle: "Get whitelisted at §fbve.galaxymc.us", fadeInDuration: 10, stayDuration: 120, fadeOutDuration: 20 });
+  p.sendMessage("§bWelcome, Visitor! §rTo play, apply at §fbve.galaxymc.us§r. Once you're approved, the door will open for you.");
 }
 
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {

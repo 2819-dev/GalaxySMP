@@ -16,7 +16,7 @@ Nothing in the add-on has been run in Minecraft yet. Work top to bottom and note
 
 ## 2. Visitor (use a second account or remove your tag)
 - [ ] `/tag @s remove bve_member` and `/tag @s remove bve_welcomed`, then leave and rejoin.
-- [ ] On join: title "Welcome to Brighter Visuals", subtitle with bvs.galaxymc.us, and the chat welcome message.
+- [ ] On join: title "Welcome to Brighter Visuals", subtitle with bve.galaxymc.us, and the chat welcome message.
 - [ ] You are in adventure mode (can't break blocks). Walk into the gate: you can't pass.
 - [ ] You have no Help item.
 
@@ -54,8 +54,8 @@ Nothing in the add-on has been run in Minecraft yet. Work top to bottom and note
 - [ ] Repeat sections 2 to 4 on the Realm. Scripts don't need beta APIs, so nothing should be switched on.
 - [ ] Remember: approving someone in the add-on does not invite them to the Realm. Invite them separately.
 
-## 8. Website (after deploy and bvs.galaxymc.us points at the Worker)
-- [ ] Open `bvs.galaxymc.us`: it lands on `/join?server=bve` showing only the Brighter Visuals request panel.
+## 8. Website (after deploy and bve.galaxymc.us points at the Worker)
+- [ ] Open `bve.galaxymc.us`: it lands on `/join?server=bve` showing only the Brighter Visuals request panel.
 - [ ] Send a request with a test gamertag. A private chat opens, and the link has `server=bve`.
 - [ ] Control Panel > Join requests: the request shows a "BVE" badge. Reply in chat: the person sees it within about 8 seconds.
 - [ ] Approve: it says to run `/tag <gamertag> add bve_member`, does NOT try the Minecraft server's allowlist, and the person sees the approval message.
