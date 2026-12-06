@@ -22,7 +22,7 @@ playtests on a phone. Say so honestly in every report.
 - Behavior pack with the **stable** Script API only: `@minecraft/server` and `@minecraft/server-ui` (same stable version style as
   `endstone-partner/addon`, which uses `@minecraft/server` "2.0.0", min engine [1,21,100]; read `endstone-partner/addon/build_addon.py`
   and `src/main.js` first). **No Beta APIs, no experiments**: a Realm must be able to run it.
-  (Found by checking the real typings: `@minecraft/server` 2.0.0 has NO `player.isOp()` and no `playerPermissionLevel`; 2.1.0 is the first with `playerPermissionLevel`. So the add-on asks for 2.1.0, and also accepts `--admin` names and `/scriptevent pp:admin`.)
+  (Found by checking the real typings: `@minecraft/server` 2.0.0 has NO `player.isOp()` and no `playerPermissionLevel`; 2.1.0 is the first with `playerPermissionLevel`. The add-on asks for 2.0.0 (the version that runs on the most game versions: a game too old for the asked version runs NO scripts at all, and that looks exactly like "nothing happens"), and finds admins with `--admin` names, `/scriptevent pp:admin`, and `playerPermissionLevel` when the game has it. The BP manifest has only a `script` module, like Microsoft's samples. Owner test builds use `--versioned` (name, ids and file names carry the version, so a world can never keep an old copy).)
 - No plugin, no commands needed for players, and **do not rely on cheats being on**. Admin things (ops only) go through an in-game menu item.
   Use `player.isOp()` for "the owner/admins".
 - No custom blocks. The map is built from vanilla blocks. Hotbar items are vanilla items with custom names/lore, locked to their slot

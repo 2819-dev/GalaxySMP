@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Builds the Parkour Plus add-on: dist/ParkourPlus.mcaddon (a file to import into the world).
 
-    python3 parkour-plus/build_addon.py [--out dir] [--version 1.0.0]
+    python3 parkour-plus/build_addon.py [--out dir] [--version 1.0.0] [--versioned]
+
+--versioned is for the owner's test builds: every version gets its own name ("Parkour Plus v1.0.4"), its own ids and its own file
+and folder names, so a world, the pack list and the downloads never mix two versions up. (A world keeps what it saved per pack, so a new
+version starts empty: use it while testing, and build the final release without it so the ids stay the same.)
 
 What is inside the .mcaddon (built the same way as the partner add-on in endstone-partner/addon):
   ParkourPlus_RP   the Parkour Plus logo in the top-right corner (a little lower on phones and tablets) and the
@@ -141,10 +145,18 @@ def build(a):
     out.mkdir(parents=True, exist_ok=True)
 
     # the logo pack (a resource pack): the partner's own builder, for "Parkour Plus"
+    tag = "v" + a.version
+    base = f"{BASE}_{tag}" if a.versioned else BASE                 # the file and folder names
+    key = f"{KEY}-{a.version}" if a.versioned else KEY              # the ids
+    bp_name = f"{NAME} {tag}" if a.versioned else NAME
+    rp_name = f"{NAME} Logo {tag}" if a.versioned else f"{NAME} Logo"
     rp, size, trimmed = logo_pack.pack_files(NAME, str(logo), version, a.height, not a.smooth, a.phone_down)
     manifest = json.loads(rp["manifest.json"])
-    manifest["header"]["name"] = f"{NAME} Logo"
-    manifest["header"]["description"] = f"The {NAME} logo in the corner of the screen and the look of its leaderboards"
+    manifest["header"]["name"] = rp_name
+    manifest["header"]["description"] = f"The {NAME} logo in the corner of the screen and the look of its leaderboards" + (f" (build {tag})" if a.versioned else "")
+    if a.versioned:
+        manifest["header"]["uuid"] = partner.uid(key, "rp")
+        manifest["modules"][0]["uuid"] = partner.uid(key, "rp/data")
     rp["manifest.json"] = json.dumps(manifest, indent=2).encode()
     rp.update(folder_files(HERE / "pack" / "rp"))
     icon = Path(a.pack_icon) if a.pack_icon else assets / "pack_icon.png"
@@ -160,15 +172,14 @@ def build(a):
     bp["manifest.json"] = json.dumps({
         "format_version": 2,
         "header": {
-            "name": NAME,
-            "description": "Parkour Plus: levels, timer, ranks, rewards and leaderboards (stable scripting, no experiments)",
-            "uuid": partner.uid(KEY, "bp"),
+            "name": bp_name,
+            "description": "Parkour Plus: levels, timer, ranks, rewards and leaderboards (stable scripting, no experiments)" + (f" (build {tag})" if a.versioned else ""),
+            "uuid": partner.uid(key, "bp"),
             "version": version,
             "min_engine_version": partner.MIN_ENGINE,
         },
         "modules": [
-            {"type": "data", "uuid": partner.uid(KEY, "bp/data"), "version": version},
-            {"type": "script", "language": "javascript", "uuid": partner.uid(KEY, "bp/script"), "entry": "scripts/main.js", "version": version},
+            {"type": "script", "language": "javascript", "uuid": partner.uid(key, "bp/script"), "entry": "scripts/main.js", "version": version},
         ],
         "dependencies": [
             {"module_name": SCRIPT_MODULE, "version": a.stable_version},
@@ -177,16 +188,32 @@ def build(a):
         ],
     }, indent=2).encode()
 
-    addon = out / f"{BASE}.mcaddon"
-    partner.write_zip(addon, {**partner.zip_folder(rp, f"{BASE}_RP"), **partner.zip_folder(bp, f"{BASE}_BP")})
+    addon = out / f"{base}.mcaddon"
+    partner.write_zip(addon, {**partner.zip_folder(rp, f"{base}_RP"), **partner.zip_folder(bp, f"{base}_BP")})
 
     # pictures of where the logo sits (a drawing, not a screenshot)
-    logo_pack.mockup(trimmed, size[1], out / f"{BASE}_logo_desktop.png", NAME)
-    logo_pack.mockup_touch(trimmed, size[1], a.phone_down, out / f"{BASE}_logo_phone.png", NAME)
+    logo_pack.mockup(trimmed, size[1], out / f"{base}_logo_desktop.png", NAME)
+    logo_pack.mockup_touch(trimmed, size[1], a.phone_down, out / f"{base}_logo_phone.png", NAME)
     readme = HERE / "README.txt"
     if readme.is_file():
-        shutil.copyfile(readme, out / f"{BASE}_README.txt")
+        (out / f"{base}_README.txt").write_text(readme_text(readme.read_text(), a.version, a.versioned))
     return addon, size
+
+
+def readme_text(text, version, versioned):
+    """The owner guide for this build: the version number filled in, and (test builds) the versioned pack and file names."""
+    text = text.replace("{{VERSION}}", version)
+    if versioned:
+        tag = f"v{version}"
+        text = text.replace("ParkourPlus.mcaddon", f"{BASE}_{tag}.mcaddon")
+        text = text.replace("Parkour Plus Logo", f"Parkour Plus Logo {tag}")
+        text = text.replace("Tap Parkour Plus and tap Activate", f"Tap Parkour Plus {tag} and tap Activate")
+        text = text.replace("  Parkour Plus        the game itself", f"  Parkour Plus {tag}  the game itself")
+        text = text.replace("Tap Parkour Plus, then Deactivate", f"Tap Parkour Plus {tag}, then Deactivate")
+        text = (f"TEST BUILD {tag}\n"
+                f"Every part of this build has {tag} in its name. If a pack in your list does not say {tag},\n"
+                f"it is an old copy: do not activate it. Best: make a NEW world for each test build.\n\n") + text
+    return text
 
 
 def main():
@@ -200,9 +227,11 @@ def main():
     ap.add_argument("--height", type=int, default=10, help="logo height in UI units")
     ap.add_argument("--smooth", action="store_true", help="smooth the logo when scaling (the default keeps hard pixel edges)")
     ap.add_argument("--phone-down", type=int, default=24, help="UI units down from the top on touch screens (under the hunger bar)")
+    ap.add_argument("--versioned", action="store_true",
+                    help="test build: the version is in the pack names, the ids and the file names, so two versions can never be mixed up")
     ap.add_argument("--admin", action="append", default=[], metavar="GAMERTAG",
                     help="a gamertag that always gets the Admin Menu, even if the game does not call it an operator (repeat for more)")
-    ap.add_argument("--stable-version", default="2.1.0", help="the @minecraft/server version asked for. 2.1.0 is the first with player.playerPermissionLevel (2.0.0 cannot tell who an operator is)")
+    ap.add_argument("--stable-version", default="2.0.0", help="the @minecraft/server version asked for. 2.0.0 runs on the most game versions (a game too old for the asked version runs NO scripts at all). 2.1.0 adds player.playerPermissionLevel, but the add-on does not need it: admins come from --admin names and /scriptevent pp:admin")
     ap.add_argument("--ui-version", default="2.0.0", help="the @minecraft/server-ui version asked for")
     a = ap.parse_args()
     if not re.fullmatch(r"\d+\.\d+\.\d+", a.version):

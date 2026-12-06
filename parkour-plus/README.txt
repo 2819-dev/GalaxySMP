@@ -206,8 +206,10 @@ NOT checked:
 IF SOMETHING GOES WRONG
 -----------------------
 How do I know the world runs the newest Parkour Plus?
-  When you join, a small grey line says "Parkour Plus 1.0.3 is running."
-  (the number is the version). No line, or an older number, means the world
+  When you join, a small grey line says "Parkour Plus {{VERSION}} is running."
+  (the number is the version, and it is also in the pack name when the file
+  name has a version in it, like ParkourPlus_v{{VERSION}}.mcaddon). No line, or an
+  older number, means the world
   still uses an old copy of the pack. A world keeps the copy it was given.
   Fix: open the world's settings, Add-Ons. Under Behavior Packs tap
   Parkour Plus, then Deactivate. Do the same under Resource Packs

@@ -57,20 +57,20 @@ test("behavior pack manifest: stable scripting only, same engine version as the 
   assert.match(partnerBuild, /MIN_ENGINE = \[1, 21, 100\]/, "the partner add-on still asks for 1.21.100");
   assert.deepEqual(bp.header.min_engine_version, [1, 21, 100]);
   assert.deepEqual(bp.header.version, [1, 0, 0]);
-  assert.deepEqual(bp.modules.map((m) => m.type), ["data", "script"]);
-  const script = bp.modules[1];
+  assert.deepEqual(bp.modules.map((m) => m.type), ["script"], "only a script module, like Microsoft's own samples");
+  const script = bp.modules[0];
   assert.equal(script.language, "javascript");
   assert.equal(script.entry, "scripts/main.js");
   assert.ok(existsSync(join(ex, "ParkourPlus_BP", script.entry)));
   const deps = Object.fromEntries(bp.dependencies.filter((d) => d.module_name).map((d) => [d.module_name, d.version]));
-  assert.deepEqual(deps, { "@minecraft/server": "2.1.0", "@minecraft/server-ui": "2.0.0" });
+  assert.deepEqual(deps, { "@minecraft/server": "2.0.0", "@minecraft/server-ui": "2.0.0" });
   assert.ok(!/beta/i.test(JSON.stringify(bp)), "no beta anywhere");
   const packDep = bp.dependencies.find((d) => d.uuid);
   assert.equal(packDep.uuid, rp.header.uuid);
   assert.deepEqual(packDep.version, rp.header.version);
   assert.equal(rp.modules[0].type, "resources");
   const ids = [bp.header.uuid, ...bp.modules.map((m) => m.uuid), rp.header.uuid, rp.modules[0].uuid];
-  assert.ok(ids.every((u) => uuidRe.test(u)) && new Set(ids).size === 5, "five different, well-formed ids");
+  assert.ok(ids.every((u) => uuidRe.test(u)) && new Set(ids).size === 4, "four different, well-formed ids");
   assert.match(rp.header.name, /Parkour Plus/);
   assert.doesNotMatch(JSON.stringify(rp) + JSON.stringify(bp), /GalaxySMP/, "the packs do not carry GalaxySMP's name");
 });
@@ -196,6 +196,49 @@ test("the packed scripts run: join, hub, items and menus work with the packed ma
   assert.equal(p.gameMode, "Adventure");
   __mock.world.afterEvents.itemUse.fire({ source: p, itemStack: p.held(0) });
   await new Promise((r) => setImmediate(r));
+});
+
+test("--versioned: the version is in the pack names, the ids and the file names, and two versions never share an id", () => {
+  const a = build(["--version", "1.0.4", "--versioned", "--admin", "SomeOne"], { out: join(work, "ver-a") });
+  const b = build(["--version", "1.0.5", "--versioned", "--admin", "SomeOne"], { out: join(work, "ver-b") });
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(b.status, 0, b.stderr);
+  const files = (d) => readdirSync(join(work, d)).sort();
+  assert.deepEqual(files("ver-a"), [
+    "ParkourPlus_v1.0.4.mcaddon",
+    "ParkourPlus_v1.0.4_README.txt",
+    "ParkourPlus_v1.0.4_logo_desktop.png",
+    "ParkourPlus_v1.0.4_logo_phone.png",
+  ]);
+  const read = (d, tag) => {
+    const to = join(work, d + "-x");
+    extract(join(work, d, `ParkourPlus_${tag}.mcaddon`), to);
+    const bp = JSON.parse(readFileSync(join(to, `ParkourPlus_${tag}_BP/manifest.json`), "utf8"));
+    const rp = JSON.parse(readFileSync(join(to, `ParkourPlus_${tag}_RP/manifest.json`), "utf8"));
+    return { bp, rp, to };
+  };
+  const one = read("ver-a", "v1.0.4");
+  const two = read("ver-b", "v1.0.5");
+  assert.equal(one.bp.header.name, "Parkour Plus v1.0.4");
+  assert.equal(one.rp.header.name, "Parkour Plus Logo v1.0.4");
+  assert.equal(two.bp.header.name, "Parkour Plus v1.0.5");
+  const idsOf = (x) => [x.bp.header.uuid, ...x.bp.modules.map((m) => m.uuid), x.rp.header.uuid, ...x.rp.modules.map((m) => m.uuid)];
+  const both = [...idsOf(one), ...idsOf(two)];
+  assert.equal(new Set(both).size, both.length, "no id is shared between two versions");
+  assert.equal(one.bp.dependencies.find((d) => d.uuid).uuid, one.rp.header.uuid, "the BP still points at its own RP");
+  // the scripts say which version they are, and the admin name is baked in
+  const cfg = readFileSync(join(one.to, "ParkourPlus_v1.0.4_BP/scripts/config.js"), "utf8");
+  assert.match(cfg, /version: "1\.0\.4"/);
+  assert.match(cfg, /admins: \["SomeOne"\]/);
+  const guide = readFileSync(join(work, "ver-a", "ParkourPlus_v1.0.4_README.txt"), "utf8");
+  assert.match(guide, /^TEST BUILD v1\.0\.4/);
+  assert.match(guide, /ParkourPlus_v1\.0\.4\.mcaddon/);
+  assert.match(guide, /Tap Parkour Plus Logo v1\.0\.4 and tap Activate/);
+  assert.match(guide, /Tap Parkour Plus v1\.0\.4 and tap Activate/);
+  assert.match(guide, /"Parkour Plus 1\.0\.4 is running\."/);
+  assert.doesNotMatch(guide, /\{\{VERSION\}\}/);
+  // the normal (not versioned) build keeps its stable names and ids
+  assert.equal(JSON.parse(readFileSync(join(ex, "ParkourPlus_BP/manifest.json"), "utf8")).header.name, "Parkour Plus");
 });
 
 test("cleanup", () => {
