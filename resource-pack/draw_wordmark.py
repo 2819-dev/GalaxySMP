@@ -60,7 +60,7 @@ for y in range(H):
         base = brand(u)
         if FACE[y, x]:
             vy = min(1.0, max(0.0, (y - top_of_face) / (bottom_of_face - top_of_face)))
-            c = lerp(lerp(base, WHITE, 0.30 * (1 - vy)), NAVY_2, 0.22 * vy)       # lighter at the top, a little deeper at the bottom
+            c = lerp(lerp(base, WHITE, 0.12 * (1 - vy)), NAVY_2, 0.16 * vy)       # lighter at the top, a little deeper at the bottom
             up, left, down, right = (face_run[k][y, x] for k in ("up", "left", "down", "right"))
             edge = min(up, left)
             if edge <= 2 and not (min(down, right) <= 1):                         # the rim light on the top-left edge

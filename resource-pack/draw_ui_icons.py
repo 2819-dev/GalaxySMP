@@ -108,6 +108,6 @@ if __name__ == "__main__":
         code = 0x52 + i
         r, c = code >> 4, code & 15
         sheet.paste(Image.new("RGBA", (16, 16)), (c * 16, r * 16))
-        sheet.paste(ic, (c * 16, r * 16), ic)
+        sheet.paste(glyph_ready(ic), (c * 16, r * 16))
     sheet.save(sys.argv[1])
     print("sidebar icons: U+F752 to U+%X" % (0xF752 + len(ICONS) - 1))

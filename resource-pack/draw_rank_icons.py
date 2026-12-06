@@ -1255,12 +1255,12 @@ def add_to_sheet(sheet_path):
         im = outline(fn())
         x, y = (i % 16) * 16, (1 + i // 16) * 16
         sheet.paste(blank, (x, y))
-        sheet.paste(im, (x, y), im)
+        sheet.paste(glyph_ready(im), (x, y))
     for j, (name, fn) in enumerate(MOD_ICONS):   # staff icons: U+F760 onward
         im = outline(fn())
         x, y = (j % 16) * 16, (6 + j // 16) * 16
         sheet.paste(blank, (x, y))
-        sheet.paste(im, (x, y), im)
+        sheet.paste(glyph_ready(im), (x, y))
     sheet.save(sheet_path)
     print("added rank icons to", sheet_path)
 

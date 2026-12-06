@@ -53,7 +53,7 @@ if __name__ == "__main__":
     for i, c in enumerate(cells):
         col = 7 + i
         sheet.paste(Image.new("RGBA", (16, 16)), (col * 16, 0))
-        sheet.paste(c, (col * 16, 0), c)
+        sheet.paste(glyph_ready(c), (col * 16, 0))
     sheet.save(sys.argv[1])
     if len(sys.argv) > 2:
         prev = Image.new("RGBA", (16 * 9, 16), rgba(NAVY_1))

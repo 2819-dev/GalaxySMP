@@ -145,6 +145,14 @@ def shade_flat(im, hi=0.42, lo=0.34, tint=(30, 12, 90)):
     return out
 
 
+def glyph_ready(im, cut=100):
+    """A copy for the font sheets: every pixel is either solid or empty (the old sheets had no half-see-through pixels, and the
+    game measures a glyph by its non-empty columns, so no faint glow may stick out). Pixels weaker than `cut` vanish."""
+    out = im.copy()
+    out.putalpha(im.getchannel("A").point(lambda a: 255 if a >= cut else 0))
+    return out
+
+
 def sparkle(im, x, y, c=WHITE):
     """A tiny 4-point twinkle (plus sign) centred at x, y; the arms are half strength."""
     im.putpixel((x, y), rgba(c))

@@ -106,6 +106,6 @@ if __name__ == "__main__":
         glyphs = Image.open(sys.argv[2]).convert("RGBA")
         for i, im in enumerate(ICONS.values()):
             glyphs.paste(Image.new("RGBA", (16, 16)), (i * 16, 0))
-            glyphs.paste(im, (i * 16, 0), im)
+            glyphs.paste(glyph_ready(im), (i * 16, 0))
         glyphs.save(sys.argv[2])
         print("put the voice icons in", sys.argv[2], "(U+F700 to U+F706)")

@@ -1008,6 +1008,17 @@ Find it at galaxymc.us/partner.`,
 - **New headings:** bold page and section headings, pixel-style card titles, and a floating menu bar at the top of every page. All other text keeps its familiar look.
 - **Easy on phones:** the new look fits phone screens, and animations stay still if your device asks for reduced motion.`,
   },
+  {
+    id: "2026-12-06-in-game-redesign",
+    title: "A new look in game: menus, icons, blocks and pets",
+    body: `The in-game art has been redrawn to match the website's new look. It keeps the GalaxySMP space theme and colours, with new shapes, shading and detail.
+- **Menus:** buttons, panels, cards and dialogs have crisp bevelled pixel edges, and the menu backgrounds have new stars and nebula clouds. The GalaxySMP logo and the pack icon were redrawn too.
+- **Icons:** all rank badges, staff icons, voice chat icons, the sidebar and ping icons, the Play screen pictures and the holiday pictures have a new hand-drawn look. The Border Axe, Portal Axe and Menu item were redrawn as well.
+- **Blocks:** the Minigame Computer, the Computer and the Laptop have new space-themed screens.
+- **Pets and snacks:** penguins, dumplings and blubs have new faces, scarves and details, and the potato chip bags and the dumpling treat were redrawn.
+- **Website:** the rank, voice and Play pictures on the site were updated to match.
+- **Needs the add-on:** this uses **blocks pack 1.0.38** and **icons pack 1.35.0** (both in the new GalaxySMP.mcaddon). Players will download the updated packs the next time they join. Pets look slightly larger than before; their collision boxes did not change.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
