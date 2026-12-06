@@ -47,7 +47,8 @@ Nothing in the add-on has been run in Minecraft yet. Work top to bottom and note
 - [ ] Crafting table, furnace (lit and unlit), doors, trapdoors, torch, ladder, TNT, glowstone look new.
 - [ ] Flowers, tall grass, wheat growing stages, farmland, cactus, pumpkin and melon look new.
 - [ ] Note any block that still looks vanilla, and any that looks broken (missing, black/purple, stretched).
-- [ ] Mixed look is expected for: chests, beds, mobs, items, tools, food, lava, fire.
+- [ ] Spawn a creeper, zombie, skeleton, pig and chicken (`/summon creeper`, etc.) and put on a full set of armour: faces, bodies and limbs line up, nothing looks scrambled or stretched.
+- [ ] Mixed look is expected for: chests, beds, other mobs, lava, fire.
 
 ## 7. Realm (only after the world test passes)
 - [ ] Upload the world to a Realm. Check that both packs are attached and applied (Realm settings > Resource packs / Behavior packs).

@@ -40,6 +40,8 @@ def textures():
     t.update(more_blocks())
     t.update(plant_textures())
     t.update(item_textures())
+    t.update(mob_textures())
+    t.update(armor_textures())
     # colour maps: bright minty grass and leaves, one gradient each
     for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
         im = Image.new("RGBA", (256, 256))
@@ -524,6 +526,81 @@ def item_textures():
         add({"bow": "bow_standby", "redstone": "redstone_dust", "ender_pearl": "ender_pearl"}.get(k, k), simple(k))
     add("bucket_empty", simple("bucket")); add("melon", food_round((140, 226, 130), (150, 226, 130)), "melon_slice")
     add("wheat_seeds", simple("wheat"))
+    return t
+
+# ---- mobs and worn armour: painted onto the game's box layout (each body part is a box unfolded like a cross) ----
+def faces(u, v, w, h, d):
+    """the six faces of a box with its unfolded corner at (u, v): name -> (x, y, width, height)"""
+    return {"top": (u + d, v, w, d), "bottom": (u + d + w, v, w, d), "right": (u, v + d, d, h), "front": (u + d, v + d, w, h),
+            "left": (u + d + w, v + d, d, h), "back": (u + d + w + d, v + d, w, h)}
+
+def paint_box(im, u, v, w, h, d, base, shade=18, edge=None):
+    """soft pastel faces: lighter on top, darker underneath, a gentle bevel at the edges"""
+    px = im.load()
+    for name, (x, y, fw, fh) in faces(u, v, w, h, d).items():
+        k = {"top": shade, "bottom": -shade, "front": 4, "back": -4, "left": -8, "right": 6}[name]
+        for i in range(fw):
+            for j in range(fh):
+                if x + i >= im.width or y + j >= im.height: continue
+                c = lighten(base, k)
+                if edge and (i in (0, fw - 1) or j in (0, fh - 1)): c = edge
+                px[x + i, y + j] = c + (255,)
+
+def spots(im, box, col, n, seed):
+    r = random.Random(seed); d = ImageDraw.Draw(im); x0, y0, x1, y1 = box
+    for _ in range(n): d.point((r.randint(x0, x1 - 1), r.randint(y0, y1 - 1)), fill=col + (255,))
+
+def eyes(im, x, y, col=(40, 48, 80), gap=4):
+    d = ImageDraw.Draw(im); d.rectangle([x, y, x + 1, y + 1], fill=col + (255,)); d.rectangle([x + gap, y, x + gap + 1, y + 1], fill=col + (255,))
+
+def mob_textures():
+    t = {}; E = "textures/entity/"
+    # creeper: minty green with a soft sad face
+    im = Image.new("RGBA", (64, 32), (0, 0, 0, 0)); g = (150, 226, 140)
+    paint_box(im, 0, 0, 8, 8, 8, g); paint_box(im, 16, 16, 8, 12, 4, lighten(g, -6)); paint_box(im, 0, 16, 4, 6, 4, lighten(g, -12))
+    spots(im, (8, 8, 16, 16), lighten(g, -24), 10, 1); eyes(im, 9, 10, (40, 70, 60)); ImageDraw.Draw(im).rectangle([11, 13, 12, 15], fill=(40, 70, 60, 255))
+    t[E + "creeper/creeper.png"] = png(im)
+    # zombie: soft teal skin, lavender clothes (64x64 layout)
+    im = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); skin, shirt, pants = (150, 214, 190), (150, 170, 245), (130, 140, 210)
+    paint_box(im, 0, 0, 8, 8, 8, skin); paint_box(im, 16, 16, 8, 12, 4, shirt); paint_box(im, 40, 16, 4, 12, 4, skin); paint_box(im, 32, 48, 4, 12, 4, skin)
+    paint_box(im, 0, 16, 4, 12, 4, pants); paint_box(im, 16, 48, 4, 12, 4, pants)
+    eyes(im, 9, 12, (60, 90, 120)); ImageDraw.Draw(im).line([(10, 14), (13, 14)], fill=(110, 150, 150, 255))
+    t[E + "zombie/zombie.png"] = png(im)
+    # skeleton: warm ivory
+    im = Image.new("RGBA", (64, 32), (0, 0, 0, 0)); bone = (250, 244, 232)
+    paint_box(im, 0, 0, 8, 8, 8, bone); paint_box(im, 16, 16, 8, 12, 4, lighten(bone, -8)); paint_box(im, 40, 16, 2, 12, 2, bone); paint_box(im, 0, 16, 2, 12, 2, bone)
+    eyes(im, 9, 12, (90, 96, 120)); ImageDraw.Draw(im).line([(10, 14), (13, 14)], fill=(170, 164, 152, 255))
+    for y in (19, 22, 25): ImageDraw.Draw(im).line([(21, y), (26, y)], fill=(200, 194, 180, 255))
+    t[E + "skeleton/skeleton.png"] = png(im)
+    # pig: bubblegum pink
+    im = Image.new("RGBA", (64, 32), (0, 0, 0, 0)); pink = (255, 190, 205)
+    paint_box(im, 0, 0, 8, 8, 8, pink); paint_box(im, 16, 16, 4, 3, 1, (255, 150, 170)); paint_box(im, 28, 8, 10, 16, 8, lighten(pink, -4)); paint_box(im, 0, 16, 4, 6, 4, lighten(pink, -10))
+    eyes(im, 9, 11, (60, 40, 70)); ImageDraw.Draw(im).rectangle([17, 20, 17, 20], fill=(200, 100, 130, 255)); ImageDraw.Draw(im).rectangle([19, 20, 19, 20], fill=(200, 100, 130, 255))
+    t[E + "pig/pig.png"] = png(im)
+    # chicken: fluffy white
+    im = Image.new("RGBA", (32, 32), (0, 0, 0, 0)); w = (255, 255, 255)
+    paint_box(im, 0, 0, 4, 6, 3, w); paint_box(im, 14, 0, 4, 2, 2, (255, 200, 110)); paint_box(im, 14, 4, 2, 2, 2, (255, 130, 140)); paint_box(im, 0, 9, 6, 8, 6, lighten(w, -4))
+    paint_box(im, 26, 0, 3, 5, 3, (255, 200, 110)); paint_box(im, 24, 13, 1, 4, 6, lighten(w, -8))
+    eyes(im, 3, 4, (50, 50, 90), 2)
+    t[E + "chicken.png"] = png(im)
+    return t
+
+def armor_textures():
+    """worn armour, two layers per material: _1 = helmet, chestplate, arms, boots; _2 = leggings and belt"""
+    t = {}; M = "textures/models/armor/"
+    for name, c in {"iron": METAL["iron"], "gold": METAL["golden"], "diamond": METAL["diamond"], "chainmail": (210, 216, 230), "netherite": METAL["netherite"], "leather": (214, 150, 110)}.items():
+        e, hi = dk(c), lighten(c, 18)
+        for layer in (1, 2):
+            im = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+            if layer == 1:
+                paint_box(im, 0, 0, 8, 8, 8, c, edge=e); paint_box(im, 16, 16, 8, 12, 4, c, edge=e); paint_box(im, 40, 16, 4, 12, 4, c, edge=e)
+                paint_box(im, 0, 16, 4, 12, 4, lighten(c, -8), edge=e)
+                d = ImageDraw.Draw(im); d.rectangle([10, 13, 13, 15], fill=(0, 0, 0, 0))                  # the face opening on the helmet
+                d.line([(20, 20), (20, 27)], fill=hi + (255,)); d.line([(0, 26), (15, 26)], fill=dk(c) + (255,))   # chest ridge, boot soles
+            else:
+                paint_box(im, 16, 16, 8, 12, 4, lighten(c, -6), edge=e); paint_box(im, 0, 16, 4, 12, 4, c, edge=e)
+                d = ImageDraw.Draw(im); d.line([(20, 17), (27, 17)], fill=hi + (255,)); d.line([(16, 19), (31, 19)], fill=e + (255,))   # belt
+            t[f"{M}{name}_{layer}.png"] = png(im)
     return t
 
 # ---- water, sun, moon, clouds ----
