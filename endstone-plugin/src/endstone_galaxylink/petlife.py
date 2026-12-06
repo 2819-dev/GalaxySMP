@@ -17,6 +17,10 @@
   ice, snow, trees and fish, walks around whatever is in the way, and walks back if it drifts away. /pet stay and /pet follow
   (or the button on its page) change it; /pet <name> (bring) makes it follow you until you send it home.
 
+- Hello, play and moods (2.107): a pet that lives at home runs over to say hello (and hops for joy) when its owner comes back after a
+  few minutes away. The Play button in /pet (or /pet play <name>) makes a pet trot over, spin, hop and show off a trick, which fills its
+  Fun meter. A happy pet now shows it: hearts now and then when it is overjoyed, little sparkles when it is happy.
+
 Everything here runs from Pets.tick (every few ticks) and is paced by the clock, so it costs very little: only tamed pets
 that are close to a player are looked at, and a play session is a short script that moves the pet in small steps.
 """
@@ -54,6 +58,13 @@ OK_TAG = "gsmp_pa"
 PILE_TAG = "gsmp_pile"  # blub piles are left alone
 YOUNG_TAG = "gsmp_young"  # this pet stays little forever
 STAY_TAG = "gsmp_stay"  # this pet lives at its home: the add-on no longer makes it follow its owner
+GREET_R = 16            # the owner this close to a pet that lives at home counts as being with it
+GREET_MIN = 6           # ...but an owner already standing right next to it needs no run over
+GREET_AFTER = 240.0     # seconds the owner has to have been away before the pet runs over to say hello
+GREET_COOLDOWN = 420.0  # ...and a pet says hello at most this often
+TRICK_R = 24            # a pet this close to the player can be played with
+TRICK_COOLDOWN = 60.0   # seconds of rest between two tricks
+MOOD_EVERY = (25.0, 55.0)  # seconds between a happy pet's hearts or sparkles
 FUN_START = 55.0
 FUN_LOSS = 1.2          # Fun points lost per minute of being looked after with nothing to do
 MOODS = [(80, "Overjoyed", "§d"), (55, "Happy", "§a"), (30, "Okay", "§e"), (10, "Bored", "§6"), (0, "Lonely", "§c")]
@@ -80,7 +91,8 @@ LIKES = {
     DUMPLING: {"water": 0, "ice": 1, "fish": 0, "trees": 2, "friend": 4},
     BLUB: {"water": 0, "ice": 1, "fish": 0, "trees": 3, "friend": 4},
 }
-GAIN = {"water": 8, "ice": 9, "snow": 6, "fish": 12, "trees": 6, "friend": 10}
+GAIN = {"water": 8, "ice": 9, "snow": 6, "fish": 12, "trees": 6, "friend": 10, "owner": 10, "trick": 16}
+FLOURISH = {PENGUIN: "minecraft:snowball_poof_particle", DUMPLING: "minecraft:villager_happy", BLUB: "minecraft:heart_particle"}
 DANGEROUS = ("lava", "fire", "cactus", "magma", "campfire", "berry_bush", "wither_rose", "powder_snow", "sculk_sensor", "bed")
 PLANTS = ("grass", "fern", "flower", "tulip", "dandelion", "poppy", "orchid", "allium", "bluet", "cornflower", "sapling",
           "mushroom", "vine", "carpet", "torch", "button", "lever", "wheat", "carrots", "potatoes", "beetroot", "snow_layer")
@@ -149,6 +161,10 @@ class Entry:
         self.busy = False
         self.busy_until = 0.0
         self.next_play = time.time() + random.uniform(3, 8)
+        self.owner_near = 0.0   # when the owner was last close to it (0: not since it was last looked at)
+        self.greet_due = False  # the owner just came back: it runs over to say hello
+        self.trick_at = 0.0     # when it may do its next trick
+        self.next_mood = time.time() + random.uniform(10, 30)
         self.aged = time.time()
         self.said = {}
 
@@ -173,6 +189,8 @@ class PetLife:
         self.famdata = {}       # pet key -> {"settled", "comfort", "home": (dim, x, y, z, set by the owner) or None, "tier"}
         self.dirty_fam = set()
         self.glanced = 0.0
+        self.greeted = {}       # fun key -> when it last said hello
+        self.moods_at = 0.0
         self.every = ROSTER_EVERY   # stretched when looking through the world's mobs takes long
         self.refreshed = self.watched = self.decided = 0.0
         self.flushed = time.time()
@@ -464,7 +482,7 @@ class PetLife:
             self.decided = now
             tried = 0
             for e in sorted(self.roster.values(), key=lambda x: x.next_play):
-                if e.busy or now < e.next_play:
+                if e.busy or (now < e.next_play and not e.greet_due):
                     continue
                 tried += 1
                 try:
@@ -475,6 +493,12 @@ class PetLife:
                     self.plugin.logger.warning(f"Pet play failed: {ex}")
                 if tried >= 3:
                     break
+        if now - self.moods_at >= 5.0:
+            self.moods_at = now
+            try:
+                self.show_moods(now)
+            except Exception as ex:
+                self.plugin.logger.warning(f"Pet moods failed: {ex}")
         if now - self.glanced >= 1.0:
             self.glanced = now
             try:
@@ -496,6 +520,7 @@ class PetLife:
             self.roster.clear()
             return
         carried = set(getattr(self.pets, "on_shoulder", {}).values())
+        by_xuid = {str(p.xuid): p for p in players}
         seen, fish, hostile = set(), {}, {}
         for dim in server.level.dimensions:
             here = [p.location for p in players if p.dimension.name == dim.name]
@@ -530,6 +555,7 @@ class PetLife:
                         if dt > 0:
                             self.add_fun(e, -FUN_LOSS * dt / 60.0 * self.loss_factor(e))
                         self.apply_mode(e, now)
+                        self.meet(e, by_xuid.get(str(xuid)), dim.name, l, now)
                     elif kind in FISH:
                         fl = a.location          # read now, while this object is fresh; it is not kept
                         fish.setdefault(dim.name, []).append((a.id, fl.x, fl.y, fl.z))
@@ -847,6 +873,7 @@ class PetLife:
         a = e.actor
         l = a.location
         e.next_play = now + random.uniform(*PLAY_EVERY) * self.pace(e)
+        due, e.greet_due = e.greet_due, False
         if e.speed > 2.5 or (not bool(getattr(a, "is_on_ground", True)) and not self.in_water(a)):
             e.next_play = now + 4         # busy walking, swimming or jumping: ask again soon
             return False
@@ -857,6 +884,10 @@ class PetLife:
         lives_here = self.stays_home(e.fam)
         if lives_here and self.drifted(e, l, a.dimension.name):
             self.start(e, self.go_home(e))
+            return True
+        if due and lives_here and now - self.greeted.get(e.fun_key, 0.0) >= GREET_COOLDOWN and self.owner_spot(e) is not None:
+            self.greeted[e.fun_key] = now
+            self.start(e, self.greet(e))
             return True
         toys = self.toys(e)
         near = set(toys)
@@ -883,6 +914,115 @@ class PetLife:
             self.start(e, play(e, target))
             return True
         return False
+
+    # ---------- hello, tricks and moods (2.107) ----------
+    def meet(self, e, owner, dim_name, l, now):
+        """Notices the owner coming back to a pet that lives at home after a few minutes away: it will run over to say hello."""
+        try:
+            ol = owner.location
+            dist = math.hypot(ol.x - l.x, ol.z - l.z)
+            near = owner.dimension.name == dim_name and dist <= GREET_R and abs(ol.y - l.y) <= 10
+        except Exception:
+            near, dist = False, 0.0
+        if not near:
+            e.greet_due = False
+            return
+        if (dist >= GREET_MIN and now - e.owner_near >= GREET_AFTER and now - self.greeted.get(e.fun_key, 0.0) >= GREET_COOLDOWN
+                and self.stays_home(e.fam) and not self.in_spawn(dim_name, l.x, l.z)):
+            e.greet_due = True
+        e.owner_near = now
+
+    def owner_player(self, e):
+        for p in self.plugin.server.online_players:
+            if str(p.xuid) == str(e.xuid):
+                return p
+        return None
+
+    def owner_spot(self, e):
+        """(x, y, z) where the owner stands now, or None when they are gone or in another dimension."""
+        try:
+            p = self.owner_player(e)
+            if p is None or not e.valid() or p.dimension.name != e.actor.dimension.name:
+                return None
+            l = p.location
+            return (l.x, l.y, l.z)
+        except Exception:
+            return None
+
+    def greet(self, e):
+        """The owner is back: run over, hop for joy and show some hearts."""
+        got = yield from self.walk(e, lambda: self.owner_spot(e), 2.4, steps=70)
+        if got and e.valid():
+            for _ in range(2):
+                if not e.valid():
+                    return
+                self.hop(e, 4)
+                self.at(e.actor, "particle minecraft:heart_particle {x} {y} {z}", dy=1.0)
+                yield 6
+            self.say(e, "greet", f"§b{self.name(e)} §7ran over to say hello!", every=60)
+        self.finish(e, "owner", got)
+
+    def play_with(self, player, pid):
+        """The owner plays with a pet (the Play button in /pet, /pet play <name>): it trots over and does a trick.
+        Returns (what happened, seconds): "ok", "far", "busy", "sitting", "spawn" or "rest"."""
+        e = next((x for x in self.roster.values() if x.pid == pid and x.valid()), None)
+        if e is None:
+            return "far", 0
+        now = time.time()
+        try:
+            a, pl = e.actor, player.location
+            l = a.location
+            if a.dimension.name != player.dimension.name or math.hypot(pl.x - l.x, pl.z - l.z) > TRICK_R or abs(pl.y - l.y) > 12:
+                return "far", 0
+            if self.in_spawn(a.dimension.name, l.x, l.z):
+                return "spawn", 0
+        except Exception:
+            return "far", 0
+        if e.busy:
+            return "busy", 0
+        if now < e.trick_at:
+            return "rest", int(e.trick_at - now) + 1
+        if not self.awake(e.actor):
+            return "sitting", 0
+        e.trick_at = now + TRICK_COOLDOWN
+        e.next_play = max(e.next_play, now + 10)
+        self.start(e, self.trick(e))
+        return "ok", 0
+
+    def trick(self, e):
+        """Trot over to the owner, spin all the way round, hop and show off."""
+        got = yield from self.walk(e, lambda: self.owner_spot(e), 2.2, steps=70)
+        if got and e.valid():
+            a = e.actor
+            flourish = FLOURISH.get(e.kind, "minecraft:villager_happy")
+            for i in range(8):
+                if not e.valid():
+                    return
+                l = a.location
+                try:
+                    a.teleport(self.loc(a.dimension, l.x, l.y, l.z, i * 45.0 - 180.0))
+                except Exception:
+                    break
+                if i % 3 == 0:
+                    self.at(a, f"particle {flourish} " + "{x} {y} {z}", dy=0.7)
+                yield 2
+            self.hop(e, 6)
+            yield 5
+            self.at(a, "particle minecraft:heart_particle {x} {y} {z}", dy=1.0)
+            self.say(e, "trick", f"§b{self.name(e)} §7did a trick for you!", every=5)
+        self.finish(e, "trick", got)
+
+    def show_moods(self, now):
+        """A pet that is doing well shows it: hearts when it is overjoyed, little sparkles when it is happy."""
+        for e in list(self.roster.values()):
+            if e.busy or now < e.next_mood or not e.valid():
+                continue
+            e.next_mood = now + random.uniform(*MOOD_EVERY)
+            fun = self.fun_of(e.fun_key)
+            if fun >= 80:
+                self.at(e.actor, "particle minecraft:heart_particle {x} {y} {z}", dy=1.0)
+            elif fun >= 55 and random.random() < 0.5:
+                self.at(e.actor, "particle minecraft:villager_happy {x} {y} {z}", dy=0.8)
 
     def drifted(self, e, l, dim_name):
         """True when a pet that lives at its home has wandered too far from it (and should walk back)."""

@@ -987,7 +987,16 @@ Find it at galaxymc.us/partner.`,
     body: `A modern laptop is now available as a decoration.
 - **What it looks like:** a thin silver laptop with a galaxy desktop on its screen, a backlit keyboard with a trackpad, and a glowing planet on the lid. It faces you when you place it, so it sits nicely on desks and in offices, bedrooms and shops.
 - **Where to get it:** buy it in **/shop** under **Decoration**, or craft it: a glass pane on top, redstone in the middle with an iron ingot on each side, and a full row of iron ingots underneath.
-- **Needs the add-on:** this uses **blocks pack 1.0.37** and **icons pack 1.34.0** (both in the new GalaxySMP.mcaddon) together with **GalaxyLink 2.106.0**. Players will download the updated pack the next time they join.`,
+- **Needs the add-on:** this uses **blocks pack 1.0.37** and **icons pack 1.34.0** (both in the new GalaxySMP.mcaddon) together with **GalaxyLink 2.107.0**. Players will download the updated pack the next time they join.`,
+  },
+  {
+    id: "2026-12-06-pets-hello-play",
+    title: "Pets: hello, tricks and happy faces",
+    body: `Pets have more to do, and you can see how they feel.
+- **A warm welcome:** a pet that lives at its home runs over, hops for joy and shows hearts when you come back after a few minutes away.
+- **Play with your pet:** the new **Play** button on a pet's page in **/pet** (or **/pet play Bubbles**) makes it trot over, spin around, hop and show off a trick. It fills its Fun meter, and it needs a short rest before the next trick.
+- **Moods you can see:** an overjoyed pet shows hearts now and then, and a happy pet sparkles.
+- **Plugin update:** this ships in **GalaxyLink 2.107.0**. Replace the plugin file on the server and restart once to use it. No new add-on is needed for this part.`,
   },
 ];
 

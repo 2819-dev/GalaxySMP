@@ -251,6 +251,11 @@ class Pets:
             if not chosen:
                 return player.send_message(f"§7Type §f/pet {word.lower()} <name>§7 (or §f/pet {word.lower()} all§7). §8(or tap a pet in /pet)")
             return self.set_stay(player, chosen, word.lower() == "stay")
+        if word.lower() in ("play", "trick") and not named_exactly:
+            chosen = self.pick(pets, rest) if rest.strip() else (pets if len(pets) == 1 else [])
+            if len(chosen) != 1:
+                return player.send_message("§7Type §f/pet play <name>§7 with one pet's name. §8(or tap a pet in /pet)")
+            return self.play_with(player, chosen[0])
         if word.lower() in ("home", "sethome") and not named_exactly:
             chosen = self.pick(pets, rest) if rest.strip() else (pets if len(pets) == 1 else [])
             if len(chosen) != 1:
@@ -330,6 +335,7 @@ class Pets:
             lines += ["", f"§e{TIP}"]
         form = ActionForm(title=f"§l{pet['name']}", content="\n".join(lines))
         form.add_button(f"§lBring {pet['name']} to me", icon=KIND_ICON.get(pet["kind"]), on_click=lambda p: self.bring(p, [pet]))
+        form.add_button(f"§lPlay with {pet['name']}§r\n§8It does a trick and has fun", icon="textures/items/snowball", on_click=lambda p: self.play_with(p, pet))
         form.add_button("§lSet its home here§r\n§8Where I'm standing now", icon="textures/blocks/planks_oak", on_click=lambda p: self.set_home_here(p, pet))
         if home:
             if self.life.stays_home(self.life.fam_of(pid)):
@@ -470,6 +476,19 @@ class Pets:
                 player.send_message(f"§8{name} isn't close right now. Bring it with /pet {name} and it will settle in.")
         player.send_message("§8Pets with a home you chose stay there when you walk away. §8/pet follow <name> lets one follow you again.")
         self.life.flush()
+
+    def play_with(self, player, pet):
+        """/pet play <name> and the Play button on a pet's page: the pet trots over, does a trick and has fun."""
+        code, secs = self.life.play_with(player, pet["id"])
+        name = pet["name"]
+        player.send_message({
+            "ok": f"§a{name} §7trots over to play!",
+            "far": f"§e{name} §7is too far away to play. §8Bring it to you first with /pet {name}.",
+            "busy": f"§e{name} §7is busy right now. Try again in a moment.",
+            "sitting": f"§e{name} §7is sitting. Let it up first, then play.",
+            "spawn": f"§e{name} §7can't play inside spawn.",
+            "rest": f"§7{name} needs a short rest: try again in {secs} s.",
+        }.get(code, f"§e{name} §7can't play right now."))
 
     def set_stay(self, player, chosen, stay):
         """/pet stay and /pet follow (and the button on a pet's page): a pet that lives at its home stays there when you walk away

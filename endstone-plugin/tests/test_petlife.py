@@ -594,6 +594,132 @@ for name in ("penguin", "dumpling", "blub"):
 manifest = json.load(open(os.path.join(bp, "manifest.json")))
 ok(manifest["header"]["version"] >= [1, 0, 36] and manifest["header"]["version"] == manifest["modules"][0]["version"], "the behavior pack is at least 1.0.36 (the plugin's log message names it)")
 
+# ---------- hello, tricks and moods (2.107) ----------
+def near_owner(a, o, reach=3.0):
+    return math_hyp(a.location.x - o.location.x, a.location.z - o.location.z) <= reach
+
+# a pet that lives at home runs over when the owner comes back
+pets, life, plugin, dim, owner = make()
+peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 5.0)
+pid = pets.named("1")[0]["id"]
+life.set_home(pid, "Overworld", 5, 64, 5, manual=True)
+owner.location = Loc(dim, 18.0, 64.0, 5.0)
+e = watch(life)["Pebble"]
+ok(e.greet_due, "the owner comes back to a pet that lives at home: it is going to say hello")
+fun0 = life.fun_of(e.fun_key)
+ok(life.consider(e, time.time()), "...and it starts at once, not after the next rest")
+plugin.server.run_all()
+ok(near_owner(peng, owner, 3.0), "it runs all the way over to its owner")
+ok(owner.said("Pebble ran over to say hello") and plugin.server.said("heart_particle"), "the owner is told and hearts show")
+ok(life.fun_of(e.fun_key) > fun0 + 8, "saying hello is fun")
+t0 = time.time()
+for k in range(1, 8):
+    life.refresh(t0 + k * 100.0)              # the owner stays for ten minutes, looked at every hundred seconds
+    ok(not e.greet_due, "it does not run over again while the owner stays") if k in (1, 7) else None
+e.owner_near = time.time() - 300.0                         # the owner was away for five minutes
+life.greeted[e.fun_key] = time.time() - 100.0
+life.refresh(time.time())
+ok(not e.greet_due, "a pet that said hello a moment ago waits (the cooldown)")
+life.greeted[e.fun_key] = time.time() - 500.0
+e.owner_near = time.time() - 300.0
+peng.location = Loc(dim, 5.0, 64.0, 5.0)                    # back at home, the owner is still across the room
+life.refresh(time.time())
+ok(e.greet_due, "after a real absence it says hello again")
+
+pets, life, plugin, dim, owner = make()
+peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 5.0)
+pid = pets.named("1")[0]["id"]
+life.set_home(pid, "Overworld", 5, 64, 5, manual=True)
+e = watch(life)["Pebble"]
+ok(not e.greet_due, "an owner already standing next to the pet needs no run over")
+
+# a pet that follows its owner has nothing to greet, and the owner far away is no reason to run
+pets, life, plugin, dim, owner = make()
+peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 5.0)
+owner.location = Loc(dim, 18.0, 64.0, 5.0)
+e = watch(life)["Pebble"]
+ok(not e.greet_due, "a pet that follows its owner does not make a fuss about it")
+pid = pets.named("1")[0]["id"]
+life.set_home(pid, "Overworld", 5, 64, 5, manual=True)
+owner.location = Loc(dim, 40.0, 64.0, 5.0)
+e = watch(life)["Pebble"]
+ok(not e.greet_due, "an owner that is far away does not call it over")
+
+# play with a pet
+pets, life, plugin, dim, owner = make()
+peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 5.0)
+pid = pets.named("1")[0]["id"]
+owner.location = Loc(dim, 14.0, 64.0, 5.0)
+e = watch(life)["Pebble"]
+fun0 = life.fun_of(e.fun_key)
+ok(life.play_with(owner, pid) == ("ok", 0), "play with a pet: it says yes")
+plugin.server.run_all()
+ok(near_owner(peng, owner, 2.8), "it trots over to its owner")
+spins = {round(m.yaw) for m in [peng.location] if hasattr(m, "yaw")}
+ok(len(peng.moves) >= 8, "and spins on the spot")
+ok(plugin.server.said("snowball_poof_particle") and plugin.server.said("heart_particle"), "penguins show off with snow and hearts")
+ok(life.fun_of(e.fun_key) >= fun0 + 12, "the trick fills the Fun meter")
+ok(owner.said("Pebble did a trick for you"), "the owner is told")
+code, secs = life.play_with(owner, pid)
+ok(code == "rest" and 0 < secs <= int(L.TRICK_COOLDOWN) + 1, "it needs a short rest before the next trick")
+e.trick_at = 0.0
+e.busy = True
+ok(life.play_with(owner, pid)[0] == "busy", "a busy pet is left alone")
+e.busy = False
+peng.sitting = True
+ok(life.play_with(owner, pid)[0] == "sitting", "a sitting pet has to be let up first")
+peng.sitting = False
+owner.location = Loc(dim, 38.0, 64.0, 5.0)
+ok(life.play_with(owner, pid)[0] == "far", "a pet that is too far away is not asked")
+ok(life.play_with(owner, "no-such-pet")[0] == "far", "a pet that is not around is too far too")
+
+# the command and the button
+pets, life, plugin, dim, owner = make()
+peng = pet(pets, dim, PENGUIN, "Pebble", 5.0, 5.0)
+owner.location = Loc(dim, 12.0, 64.0, 5.0)
+watch(life)
+pets.command(owner, ["play", "Pebble"])
+ok(owner.said("Pebble trots over to play"), "/pet play Pebble starts the trick")
+plugin.server.run_all()
+owner.sent.clear()
+pets.command(owner, ["play"])
+ok(owner.said("Pebble needs a short rest"), "/pet play with one pet needs no name")
+dump = pet(pets, dim, DUMPLING, "Momo", 7.0, 5.0)
+owner.sent.clear()
+pets.command(owner, ["play"])
+ok(owner.said("/pet play <name>"), "with two pets /pet play asks which one")
+pid = pets.named("1")[0]["id"]
+pets.page(owner, pid)
+ok(any("Play with" in plain(b[0]) for b in owner.forms[-1].buttons), "a pet's page has a Play button")
+
+# moods you can see
+pets, life, plugin, dim, owner = make()
+bub = pet(pets, dim, BLUB, "Bubbles", 5.0, 5.0)
+e = watch(life)["Bubbles"]
+life.fun["Bubbles" and e.fun_key] = 90.0
+e.next_mood = 0.0
+n = len(plugin.server.lines)
+life.show_moods(time.time())
+ok(any("heart_particle" in l for l in plugin.server.lines[n:]) and e.next_mood > time.time() + 20, "an overjoyed pet shows hearts, then waits a while")
+life.fun[e.fun_key] = 60.0
+e.next_mood = 0.0
+n = len(plugin.server.lines)
+old = L.random.random
+L.random.random = lambda: 0.1
+life.show_moods(time.time())
+L.random.random = old
+ok(any("villager_happy" in l for l in plugin.server.lines[n:]), "a happy pet sparkles")
+life.fun[e.fun_key] = 20.0
+e.next_mood = 0.0
+n = len(plugin.server.lines)
+life.show_moods(time.time())
+ok(not any("particle" in l for l in plugin.server.lines[n:]), "a bored pet shows nothing")
+e.busy, e.next_mood = True, 0.0
+life.fun[e.fun_key] = 95.0
+n = len(plugin.server.lines)
+life.show_moods(time.time())
+ok(len(plugin.server.lines) == n, "a pet in the middle of a game is left alone")
+
 # ---------- the pacing from Pets.tick never raises ----------
 pets, life, plugin, dim, owner = make()
 pet(pets, dim, BLUB, "Bubbles", 5.0, 5.0)
