@@ -16,3 +16,4 @@ endstone-partner/kits/
 endstone-partner/logo-pack/dist/
 endstone-partner/**/__pycache__/
 endstone-partner/**/*.egg-info/
+bve/dist/
