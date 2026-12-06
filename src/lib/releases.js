@@ -998,6 +998,16 @@ Find it at galaxymc.us/partner.`,
 - **Moods you can see:** an overjoyed pet shows hearts now and then, and a happy pet sparkles.
 - **Plugin update:** this ships in **GalaxyLink 2.107.0**. Replace the plugin file on the server and restart once to use it. No new add-on is needed for this part.`,
   },
+  {
+    id: "2026-12-06-pixel-cosmos",
+    title: "A brand new look for the website",
+    body: `Every page of the website has been redrawn with a new pixel-art look. It is the same GalaxySMP space theme and colours, with new shapes, type and artwork.
+- **A pixel sky:** the background is now a hand-drawn nebula with twinkling pixel stars, in both Dark and Light mode.
+- **New home page art:** a pixel planet with its ring, and floating diamond, amethyst, emerald and gold blocks.
+- **Chunky buttons and cards:** buttons press down when you click them, and cards have crisp pixel outlines with a hard shadow.
+- **New lettering:** bold headings, pixel-style numbers and labels, and a floating menu bar at the top of every page.
+- **Easy on phones:** the new look fits phone screens, and animations stay still if your device asks for reduced motion.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
