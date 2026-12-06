@@ -15,6 +15,22 @@ rnd = random.Random(7)
 def png(img):
     b = BytesIO(); img.save(b, "PNG"); return b.getvalue()
 
+def emboss(im, k=14):
+    """crisp pixel-art lighting: a pixel lighter than its upper-left neighbour gets a highlight, darker gets a shadow"""
+    src = im.convert("RGBA"); out = src.copy(); a, o = src.load(), out.load(); W, H = src.size
+    lum = lambda c: c[0] * .3 + c[1] * .59 + c[2] * .11
+    for y in range(H):
+        for x in range(W):
+            c = a[x, y]
+            if c[3] < 128: continue
+            n = a[(x - 1) % W, (y - 1) % H]
+            if n[3] < 128: continue
+            d = lum(c) - lum(n)
+            if abs(d) > 6:
+                f = k if d > 0 else -k
+                o[x, y] = tuple(max(0, min(255, v + f)) for v in c[:3]) + (c[3],)
+    return out
+
 def tex(base, jitter=10, size=16, pattern=None):
     im = Image.new("RGBA", (size, size), base + (255,))
     px = im.load()
@@ -24,7 +40,7 @@ def tex(base, jitter=10, size=16, pattern=None):
             c = tuple(max(0, min(255, v + j)) for v in base)
             px[x, y] = c + (255,)
     if pattern: pattern(ImageDraw.Draw(im), size)
-    return im.filter(ImageFilter.GaussianBlur(0.4))
+    return emboss(im)
 
 def rounded(size, r, fill, outline=None, scale=8, width=1):
     w, h = size
@@ -46,8 +62,15 @@ def textures():
     t.update(extra_creatures())
     t.update(rest_of_mobs())
     t.update(armor_textures())
+    # richer colour: boost saturation and contrast on every drawn texture except those the game tints itself
+    from PIL import ImageEnhance
+    skip = ("grass_top", "leaves_", "tallgrass", "fern", "double_plant", "vine", "water_", "colormap", "environment", "/ui/", "bve_help")
+    for k in list(t):
+        if not k.endswith(".png") or any(x in k for x in skip) or not (k.startswith("textures/blocks/") or k.startswith("textures/items/") or k.startswith("textures/entity/") or k.startswith("textures/models/")): continue
+        im = Image.open(BytesIO(t[k])).convert("RGBA"); a = im.getchannel("A"); rgb = ImageEnhance.Contrast(ImageEnhance.Color(im.convert("RGB")).enhance(1.65 if k.startswith(("textures/entity/", "textures/models/")) else 1.35)).enhance(1.12)
+        rgb.putalpha(a); t[k] = png(rgb)
     # colour maps: bright minty grass and leaves, one gradient each
-    for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
+    for name, a, b in (("grass", (150, 224, 64), (96, 200, 84)), ("foliage", (116, 208, 60), (64, 184, 84))):
         im = Image.new("RGBA", (256, 256))
         d = ImageDraw.Draw(im)
         for y in range(256):
@@ -117,25 +140,25 @@ def pebbles(base, spots, light, n, seed, size=16, rmin=1.5, rmax=3):
         for dx in (-size, 0, size):                # wrap so the tile is seamless
             for dy in (-size, 0, size):
                 d.ellipse([(x + dx - rad) * 8, (y + dy - rad) * 8, (x + dx + rad) * 8, (y + dy + rad) * 8], fill=col + (255,))
-    return big.resize((size, size), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.35))
+    return emboss(big.resize((size, size), Image.NEAREST))
 
 def planks(base, seed):
     im = tex(base, 4)
     d = ImageDraw.Draw(im)
     for y in (3, 7, 11, 15): d.line([(0, y), (15, y)], fill=lighten(base, -22) + (255,))
     for y, x in ((0, 5), (4, 11), (8, 3), (12, 9)): d.point((x, y + 1), fill=lighten(base, -22) + (255,))
-    return im.filter(ImageFilter.GaussianBlur(0.3))
+    return emboss(im, 10)
 
 def log_side(base):
     im = tex(base, 4); d = ImageDraw.Draw(im)
     for x in (2, 6, 10, 13): d.line([(x, 0), (x, 15)], fill=lighten(base, -26) + (255,))
     for x in (4, 8, 12): d.line([(x, 0), (x, 15)], fill=lighten(base, 12) + (255,))
-    return im.filter(ImageFilter.GaussianBlur(0.4))
+    return emboss(im, 10)
 
 def log_top(base, ring):
     im = Image.new("RGBA", (16, 16), base + (255,)); d = ImageDraw.Draw(im)
     for r in (7, 4, 1): d.ellipse([7.5 - r, 7.5 - r, 7.5 + r, 7.5 + r], outline=ring + (255,))
-    return im.filter(ImageFilter.GaussianBlur(0.4))
+    return im
 
 def ore(stone, fleck, seed):
     im = pebbles(stone, [lighten(stone, -10)], lighten(stone, 6), 8, 3, rmin=1, rmax=2)
@@ -144,7 +167,7 @@ def ore(stone, fleck, seed):
         x, y = r.randint(2, 13), r.randint(2, 13)
         d.ellipse([x - 1.3, y - 1.3, x + 1.3, y + 1.3], fill=fleck + (255,))
         d.point((x - 1, y - 1), fill=lighten(fleck, 60) + (255,))
-    return im.filter(ImageFilter.GaussianBlur(0.25))
+    return emboss(im, 8)
 
 def bricks(base, mortar):
     im = Image.new("RGBA", (16, 16), mortar + (255,)); d = ImageDraw.Draw(im)
@@ -376,8 +399,8 @@ def flow_frames(n=32, size=32):
         for y in range(size):
             for x in range(size):
                 v = (math.sin(2 * math.pi * x / size * 2 + 0.6 * math.sin(2 * math.pi * y / size)) + math.sin(2 * math.pi * y / size * 2 - ph) + math.sin(2 * math.pi * (x / size + y / size) - ph)) / 3
-                k = .5 + .5 * v; g = int(206 + 49 * k)
-                px[x, f * size + y] = (g - 10, g, 255, 196 + int(44 * k))
+                k = round((.5 + .5 * v) * 3) / 3; g = int(150 + 105 * k)
+                px[x, f * size + y] = (g - 20, g, 255, 205 + int(40 * k))
     return strip
 
 def plant_textures():
@@ -435,7 +458,8 @@ class Pen:
         self.d.ellipse([v * K for v in box], fill=col + (255,), outline=(edge + (255,)) if edge else None, width=K if edge else 0)
     def rr(self, box, r, col, edge=None):
         self.d.rounded_rectangle([v * K for v in box], r * K, fill=col + (255,), outline=(edge + (255,)) if edge else None, width=K if edge else 0)
-    def done(self): return self.im.resize((16, 16), Image.LANCZOS)
+    def done(self):
+        im = self.im.resize((16, 16), Image.LANCZOS); im.putalpha(im.getchannel("A").point(lambda v: 255 if v > 110 else 0)); return im
 
 METAL = {"wooden": (238, 202, 142), "stone": (206, 212, 226), "iron": (240, 244, 250), "golden": (255, 224, 110),
          "diamond": (120, 236, 244), "netherite": (126, 112, 160)}
@@ -548,7 +572,8 @@ def paint_box(im, u, v, w, h, d, base, shade=18, edge=None):
                 if x + i >= im.width or y + j >= im.height: continue
                 c = lighten(base, k)
                 if edge and (i in (0, fw - 1) or j in (0, fh - 1)): c = edge
-                px[x + i, y + j] = c + (255,)
+                g = ((x + i) * 7 + (y + j) * 13 + (x + i) * (y + j)) % 11 - 5
+                px[x + i, y + j] = lighten(c, g) + (255,)
 
 def spots(im, box, col, n, seed):
     r = random.Random(seed); d = ImageDraw.Draw(im); x0, y0, x1, y1 = box
@@ -658,8 +683,8 @@ def lava_frames(n=32, size=16):
         for y in range(size):
             for x in range(size):
                 v = (math.sin(2 * math.pi * x / size * 2 + ph) + math.sin(2 * math.pi * y / size * 2 - ph) + math.sin(2 * math.pi * (x + y) / size + ph)) / 3
-                k = .5 + .5 * v
-                px[x, f * size + y] = (255, int(120 + 100 * k), int(70 + 50 * k), 255)
+                k = round((.5 + .5 * v) * 3) / 3
+                px[x, f * size + y] = (255, int(70 + 150 * k), int(20 + 60 * k), 255)
     return strip
 
 def fire_frames(n=32, size=16, seed=0):
@@ -806,9 +831,9 @@ def water_frames(n=32, size=16):
         for y in range(size):
             for x in range(size):
                 v = (math.sin(2 * math.pi * x / size * 2 + ph) + math.sin(2 * math.pi * y / size + ph * 2) + math.sin(2 * math.pi * (x + y) / size + ph)) / 3
-                k = 0.5 + 0.5 * v
-                g = int(214 + 41 * k)
-                px[x, f * size + y] = (g - 8, g, 255, 200 + int(40 * k))
+                k = round((0.5 + 0.5 * v) * 3) / 3
+                g = int(150 + 105 * k)
+                px[x, f * size + y] = (g - 20, g, 255, 205 + int(40 * k))
     return strip
 
 def sun_img(size=32):
@@ -817,11 +842,10 @@ def sun_img(size=32):
     for y in range(big):
         for x in range(big):
             d = math.hypot(x - c, y - c) / c
-            if d < 0.55: px[x, y] = (255, 250, 220, 255)
-            elif d < 1.0:
-                a = (1 - (d - 0.55) / 0.45) ** 2
-                px[x, y] = (255, 214, 120, int(200 * a))
-    return im.resize((size, size), Image.LANCZOS)
+            if d < 0.55: px[x, y] = (255, 244, 170, 255)
+            elif d < 0.72: px[x, y] = (255, 214, 70, 255)
+            elif d < 1.0 and (int(math.atan2(y - c, x - c) / (math.pi / 8)) % 2 == 0): px[x, y] = (255, 190, 50, 255)
+    return im.resize((size, size), Image.NEAREST)
 
 def moon_sheet():
     sheet = Image.new("RGBA", (128, 64), (0, 0, 0, 0))
@@ -836,14 +860,14 @@ def moon_sheet():
                 xt = math.cos(a) * math.sqrt(max(0, 1 - ny * ny))
                 side = 1 if k >= 5 else -1                     # waxing: lit on the right; waning: on the left
                 lit = (side * nx >= -xt) if k not in (0, 4) else (k == 0)
-                px[x, y] = (255, 252, 238, 255) if lit else (150, 170, 205, 70)
-        sheet.alpha_composite(im.resize((32, 32), Image.LANCZOS), ((k % 4) * 32, (k // 4) * 32))
+                px[x, y] = ((255, 252, 230, 255) if (nx * 7 + ny * 3) % 1.7 > .3 else (236, 232, 206, 255)) if lit else (110, 130, 180, 90)
+        sheet.alpha_composite(im.resize((32, 32), Image.NEAREST), ((k % 4) * 32, (k // 4) * 32))
     return sheet
 
 def clouds_img(size=256):
     n = tile_noise(size, 14, 11)
     out = Image.new("RGBA", (size, size))
-    out.putdata([(255, 255, 255, 0 if v < 135 else min(235, 90 + (v - 135) * 3)) for v in n.getdata()])
+    out.putdata([(255, 255, 255, 0) if v < 135 else ((255, 255, 255, 255) if v < 185 else (232, 240, 255, 255)) for v in n.getdata()])
     return out
 
 def sky_textures():
@@ -873,8 +897,8 @@ def build(out, ver):
     rp["textures/item_texture.json"] = json.dumps({"resource_pack_name": "bve", "texture_name": "atlas.items",
         "texture_data": {"bve_help": {"textures": "textures/items/bve_help"}}}).encode()
     rp["biomes_client.json"] = json.dumps({"biomes": {"default": {
-        "water_surface_color": "#5CCBFF", "water_fog_color": "#9BE3FF", "water_surface_transparency": 0.7,
-        "sky_color": "#8FD3FF"}}}, indent=2).encode()
+        "water_surface_color": "#2E9BFF", "water_fog_color": "#4FB0FF", "water_surface_transparency": 0.7,
+        "sky_color": "#6EC0FF"}}}, indent=2).encode()
     bp = {"manifest.json": json.dumps({"format_version": 2,
         "header": {"name": "Brighter Visuals Experience", "description": "Spawn box, whitelist door, starter chest and Help item", "uuid": uid("bp"), "version": ver, "min_engine_version": [1, 21, 100]},
         "modules": [{"type": "script", "language": "javascript", "uuid": uid("bp/m"), "entry": "scripts/main.js", "version": ver}],

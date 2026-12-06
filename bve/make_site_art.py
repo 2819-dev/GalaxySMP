@@ -22,8 +22,8 @@ def hero(w=1600, h=900):
     cl = Image.new("RGBA", (w, h), (0, 0, 0, 0)); cd = ImageDraw.Draw(cl)
     for cx, cy, sc in ((220, 150, 1.0), (640, 90, .7), (900, 230, 1.2), (1380, 200, .9), (1500, 80, .6)):
         for dx, dy, r in ((-70, 10, 55), (-20, -14, 70), (50, 0, 62), (100, 18, 44)):
-            cd.ellipse([cx + (dx - r) * sc, cy + (dy - r * .6) * sc, cx + (dx + r) * sc, cy + (dy + r * .6) * sc], fill=(255, 255, 255, 235))
-    img.alpha_composite(cl.filter(ImageFilter.GaussianBlur(5)))
+            cd.rounded_rectangle([cx + (dx - r) * sc, cy + (dy - r * .5) * sc, cx + (dx + r) * sc, cy + (dy + r * .5) * sc], 8, fill=(255, 255, 255, 245))
+    img.alpha_composite(cl)
     # soft rolling hills made of the pack's own grass and dirt
     g, dirt = tint(tex("textures/blocks/grass_top.png"), (150, 235, 120)), tex("textures/blocks/dirt.png")
     cell = 64
@@ -32,14 +32,22 @@ def hero(w=1600, h=900):
         top = prof[min(w - 1, cx + cell // 2)] // cell * cell
         for cy in range(top, h, cell):
             img.alpha_composite((g if cy == top else dirt).resize((cell, cell), Image.NEAREST), (cx, cy))
-    img = img.filter(ImageFilter.GaussianBlur(0.6))
     # rounded trees
     leaf, log = tint(tex("textures/blocks/leaves_oak.png"), (130, 225, 130)), tex("textures/blocks/log_oak.png")
     for tx in (90, 330, 1250, 1480):
         base = prof[tx] // cell * cell
         for i in range(2): img.alpha_composite(log.resize((cell, cell), Image.NEAREST), (tx, base - cell * (i + 1)))
         for dx, dy in ((-1, -3), (0, -3), (1, -3), (-1, -4), (0, -4), (1, -4), (0, -5)): img.alpha_composite(leaf.resize((cell, cell), Image.NEAREST), (tx + dx * cell, base + dy * cell))
-    img.convert("RGB").save(OUT / "hero.jpg", quality=88)
+    # a stream through the hills and a few flowers, from the pack's own water and plant textures
+    wtr = tex("textures/blocks/water_still.png").crop((0, 0, 16, 16)); wb = Image.new("RGBA", (16, 16), (46, 155, 255, 255)); wb.alpha_composite(wtr); wb = wb.resize((cell, cell), Image.NEAREST)
+    for cx in range(700, 940, cell):
+        top = prof[min(w - 1, cx + cell // 2)] // cell * cell
+        img.alpha_composite(wb, (cx, top))
+    for fx, name in ((470, "flower_rose"), (560, "flower_dandelion"), (1130, "flower_allium"), (1200, "flower_oxeye_daisy"), (40, "flower_cornflower")):
+        base = prof[min(w - 1, fx + 32)] // cell * cell
+        img.alpha_composite(tex(f"textures/blocks/{name}.png").resize((cell, cell), Image.NEAREST), (fx, base - cell))
+    img.convert("RGB").save(OUT / "hero.jpg", quality=90)
+    img.convert("RGB").resize((1200, 675), Image.LANCZOS).save(OUT / "og.jpg", quality=86)
 
 def strip(names, path, cols, cell=96, pad=14, rounded=True, bg=(255, 255, 255, 0), tinted=()):
     rows = (len(names) + cols - 1) // cols

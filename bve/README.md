@@ -14,3 +14,6 @@ Visuals so far: bright dirt/stone/sand/wood, minty grass and leaf colour maps, b
 
 ## Website
 `public/bve.html` (+ `css/bve.css`, `js/bve.js`, `img/bve/`) is the home page of bve.galaxymc.us; the Worker serves it for `bve.` hosts at `/`. Its form uses the same `/api/join-requests` as the main site with `server: "bve"`. Redraw the pictures with `python3 bve/make_site_art.py` after changing textures.
+
+## Look (v2)
+Textures were redone to be crisper and more vibrant, not soft: no blur, pixel-art lighting (highlight/shadow on edges), saturated colour pass (`textures()` in build_bve.py), vivid grass/foliage/water/sky colours, stepped pixel water and lava, blocky clouds, pixel sun and moon. The website uses a professional navy/blue layout (`public/bve.html`, `css/bve.css`).
