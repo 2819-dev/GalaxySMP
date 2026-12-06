@@ -13,6 +13,10 @@ import { voiceStub } from "./voice.js";
 import config from "../../public/config.js";
 
 const MAX_MSG = 500;
+// "main" = GalaxySMP (approving adds the gamertag to the allowlist). "bve" = Brighter Visuals Experience, a world/Realm
+// add-on: nothing to add from here, the owner approves in game with /tag <gamertag> add bve_member.
+const SERVERS = { main: "GalaxySMP", bve: "Brighter Visuals Experience" };
+const serverOf = (v) => (v === "bve" ? "bve" : "main");
 
 function token() {
   const b = new Uint8Array(24);
@@ -63,20 +67,21 @@ export async function createJoinRequest(request, env) {
   const gamertag = cleanGamertag(body.gamertag);
   if (!gamertag) throw new HttpError(400, "Enter your Xbox gamertag exactly as it shows in Minecraft (letters, numbers and spaces).");
   const sql = getDb(env);
-  const text = await cleanText(sql, body.message || `Hi! I'd like to join. My gamertag is ${gamertag}.`);
+  const server = serverOf(body.server);
+  const text = await cleanText(sql, body.message || `Hi! I'd like to join ${SERVERS[server]}. My gamertag is ${gamertag}.`);
   const ip = await sha(`${clientIp(request)}:${env.PLUGIN_SECRET || ""}`);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM join_requests WHERE ip_hash = ${ip} AND created_at > now() - interval '1 day'`;
   if (n >= 3) throw new HttpError(429, "You've sent a few requests today. Please wait for an answer to the one you sent.");
-  const [open] = await sql`SELECT id FROM join_requests WHERE lower(gamertag) = lower(${gamertag}) AND status = 'open'`;
+  const [open] = await sql`SELECT id FROM join_requests WHERE lower(gamertag) = lower(${gamertag}) AND status = 'open' AND server = ${server}`;
   if (open) throw new HttpError(409, "There's already a request for this gamertag. Open it from the browser or link you used.");
   const t = token();
   // invited with someone's invite link: remember who, so the owner sees it (they still have to be approved)
   const { inviterFor } = await import("./referrals.js");
   const inviter = body.ref ? await inviterFor(sql, String(body.ref)).catch(() => null) : null;
-  const [r] = await sql`INSERT INTO join_requests (token, gamertag, ip_hash, owner_unread, invited_by) VALUES (${t}, ${gamertag}, ${ip}, 1, ${inviter}) RETURNING id`;
+  const [r] = await sql`INSERT INTO join_requests (token, gamertag, ip_hash, owner_unread, invited_by, server) VALUES (${t}, ${gamertag}, ${ip}, 1, ${inviter}, ${server}) RETURNING id`;
   await sql`INSERT INTO join_request_messages (request_id, from_owner, body) VALUES (${r.id}, false, ${text})`;
   const [inv] = inviter ? await sql`SELECT username FROM users WHERE id = ${inviter}` : [];
-  await tellOwner(env, sql, `Join request: ${gamertag}${inv ? ` (invited by ${inv.username})` : ""}`, text);
+  await tellOwner(env, sql, `${server === "bve" ? "BVE join request" : "Join request"}: ${gamertag}${inv ? ` (invited by ${inv.username})` : ""}`, text);
   return json({ ok: true, token: t });
 }
 
@@ -88,7 +93,7 @@ export async function getJoinRequest(request, env, ctx, url, params) {
   if (r.req_unread) await sql`UPDATE join_requests SET req_unread = 0 WHERE id = ${r.id}`;
   return json({
     ok: true,
-    request: { gamertag: r.gamertag, status: r.status, createdAt: r.created_at, decidedAt: r.decided_at },
+    request: { gamertag: r.gamertag, server: r.server || "main", status: r.status, createdAt: r.created_at, decidedAt: r.decided_at },
     messages: await messagesOf(sql, r.id),
   });
 }
@@ -121,7 +126,7 @@ export async function listJoinRequests(request, env, ctx, url) {
   const status = ["open", "approved", "declined"].includes(url.searchParams.get("status")) ? url.searchParams.get("status") : "open";
   const sql = getDb(env);
   const rows = await sql`
-    SELECT r.id, r.gamertag, r.status, r.owner_unread, r.created_at, r.last_at, r.decided_at,
+    SELECT r.id, r.gamertag, r.server, r.status, r.owner_unread, r.created_at, r.last_at, r.decided_at,
            (SELECT body FROM join_request_messages m WHERE m.request_id = r.id ORDER BY m.id DESC LIMIT 1) AS last_body,
            EXISTS (SELECT 1 FROM players p WHERE lower(p.gamertag) = lower(r.gamertag)) AS played_before,
            (SELECT username FROM users WHERE id = r.invited_by) AS invited_by_name
@@ -131,7 +136,7 @@ export async function listJoinRequests(request, env, ctx, url) {
                                              count(*) FILTER (WHERE status = 'open' OR owner_unread > 0)::int AS attention FROM join_requests`;
   return json({
     ok: true, open: n, attention,
-    requests: rows.map((r) => ({ id: Number(r.id), gamertag: r.gamertag, status: r.status, unread: r.owner_unread, createdAt: r.created_at,
+    requests: rows.map((r) => ({ id: Number(r.id), gamertag: r.gamertag, server: r.server || "main", status: r.status, unread: r.owner_unread, createdAt: r.created_at,
       lastAt: r.last_at, decidedAt: r.decided_at, last: r.last_body, playedBefore: r.played_before, invitedBy: r.invited_by_name || null })),
   });
 }
@@ -140,10 +145,10 @@ export async function listJoinRequests(request, env, ctx, url) {
 export async function getJoinRequestOwner(request, env, ctx, url, params) {
   await requireOwner(request, env);
   const sql = getDb(env);
-  const [r] = await sql`UPDATE join_requests SET owner_unread = 0 WHERE id = ${Number(params.id) || 0} RETURNING id, gamertag, status, created_at, decided_at, invited_by`;
+  const [r] = await sql`UPDATE join_requests SET owner_unread = 0 WHERE id = ${Number(params.id) || 0} RETURNING id, gamertag, server, status, created_at, decided_at, invited_by`;
   if (!r) throw new HttpError(404, "That request no longer exists.");
   const [inv] = r.invited_by ? await sql`SELECT username FROM users WHERE id = ${r.invited_by}` : [];
-  return json({ ok: true, request: { id: Number(r.id), gamertag: r.gamertag, status: r.status, createdAt: r.created_at, decidedAt: r.decided_at, invitedBy: inv?.username || null }, messages: await messagesOf(sql, r.id) });
+  return json({ ok: true, request: { id: Number(r.id), gamertag: r.gamertag, server: r.server || "main", status: r.status, createdAt: r.created_at, decidedAt: r.decided_at, invitedBy: inv?.username || null }, messages: await messagesOf(sql, r.id) });
 }
 
 // POST /api/panel/join-requests/:id/messages { body }
@@ -165,10 +170,11 @@ export async function decideJoinRequest(request, env, ctx, url, params) {
   const status = ["approved", "declined"].includes(b.status) ? b.status : null;
   if (!status) throw new HttpError(400, "Approve or decline the request.");
   const sql = getDb(env);
-  const [r] = await sql`SELECT id, gamertag, status FROM join_requests WHERE id = ${Number(params.id) || 0}`;
+  const [r] = await sql`SELECT id, gamertag, server, status FROM join_requests WHERE id = ${Number(params.id) || 0}`;
   if (!r) throw new HttpError(404, "That request no longer exists.");
   if (r.status === status) throw new HttpError(409, `This request is already ${status}.`);
-  if (status === "approved") {
+  const bve = r.server === "bve";
+  if (status === "approved" && !bve) {
     // Add them to the server's allowlist (the plugin runs "allowlist add" on the server).
     const answer = await voiceStub(env).fetch("https://voice/internal/ask", {
       method: "POST", body: JSON.stringify({ type: "allowlist", action: "add", name: r.gamertag, by: user.username }),
@@ -177,12 +183,14 @@ export async function decideJoinRequest(request, env, ctx, url, params) {
   }
   const address = `${config.bedrockAddress}${config.bedrockPort && Number(config.bedrockPort) !== 19132 ? ` (port ${config.bedrockPort})` : ""}`;
   const note = String(b.message || "").replace(/\r/g, "").trim().slice(0, 1000)
-    || (status === "approved" ? `You're in! Open Minecraft, go to Servers > Add Server and enter ${address}. See you there!`
+    || (status === "approved" && bve ? "You're approved for Brighter Visuals Experience! Join the world and the door will open for you."
+      : status === "approved" ? `You're in! Open Minecraft, go to Servers > Add Server and enter ${address}. See you there!`
       : "Sorry, we can't add you right now.");
   await sql.transaction([
     sql`UPDATE join_requests SET status = ${status}, decided_at = now(), last_at = now(), req_unread = req_unread + 1 WHERE id = ${r.id}`,
     sql`INSERT INTO join_request_messages (request_id, from_owner, body) VALUES (${r.id}, true, ${note})`,
     sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, ${`join_request.${status}`}, ${JSON.stringify({ gamertag: r.gamertag })}::jsonb)`,
   ]);
-  return json({ ok: true, message: status === "approved" ? `${r.gamertag} was added to the server.` : "Request declined." });
+  return json({ ok: true, message: status === "approved" && bve ? `${r.gamertag} is approved. In the BVE world run: /tag ${r.gamertag} add bve_member`
+      : status === "approved" ? `${r.gamertag} was added to the server.` : "Request declined." });
 }

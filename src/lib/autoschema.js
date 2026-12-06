@@ -446,6 +446,10 @@ export const PENDING = [
      ON CONFLICT (slug) DO NOTHING`,
     "INSERT INTO schema_migrations (version) VALUES ('0099_server_stuff_channel') ON CONFLICT DO NOTHING",
   ]],
+  ["0101_join_request_server", [
+    "ALTER TABLE join_requests ADD COLUMN IF NOT EXISTS server text NOT NULL DEFAULT 'main'",
+    "INSERT INTO schema_migrations (version) VALUES ('0101_join_request_server') ON CONFLICT DO NOTHING",
+  ]],
   ["0100_raids_dungeons", [
     "ALTER TABLE events DROP CONSTRAINT IF EXISTS events_kind_check",
     "ALTER TABLE events ADD CONSTRAINT events_kind_check CHECK (kind IN ('event', 'bedwars', 'build', 'party', 'update', 'raid'))",

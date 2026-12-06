@@ -1019,6 +1019,11 @@ Find it at galaxymc.us/partner.`,
 - **Website:** the rank, voice and Play pictures on the site were updated to match.
 - **Needs the add-on:** this uses **blocks pack 1.0.38** and **icons pack 1.35.0** (both in the new GalaxySMP.mcaddon). Players will download the updated packs the next time they join. Pets look slightly larger than before; their collision boxes did not change.`,
   },
+  {
+    id: "2026-12-06-bve-join-requests",
+    title: "Brighter Visuals Experience: join requests",
+    body: `**Brighter Visuals Experience**, a new GalaxySMP network server, now takes join requests at **bvs.galaxymc.us**. Enter your gamertag, chat with the team right on the page, and get approved. No account needed.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

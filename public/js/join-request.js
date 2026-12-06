@@ -4,9 +4,18 @@ import { toast, inviteRef } from "/js/site.js";
 import { h, field } from "/js/dialog.js";
 import { renderThread, composer } from "/js/jr-chat.js";
 
-const KEY = "gx_join_request";
-const box = document.getElementById("jr-box");
-const intro = document.getElementById("jr-intro");
+// bvs.galaxymc.us sends people to /join?server=bve: the same request chat, for Brighter Visuals Experience.
+const bve = new URLSearchParams(location.search).get("server") === "bve";
+const SERVER = bve ? "bve" : "main";
+const NAME = bve ? "Brighter Visuals" : "GalaxySMP";
+const KEY = bve ? "gx_join_request_bve" : "gx_join_request";
+const box = document.getElementById(bve ? "bve-box" : "jr-box");
+const intro = document.getElementById(bve ? "bve-intro" : "jr-intro");
+if (bve) {
+  document.title = "Join Brighter Visuals Experience · GalaxySMP";
+  document.getElementById("bve-request").hidden = false;
+  for (const el of document.querySelectorAll("#main .page-head, #main-join, #main .section, [data-hosting]")) if (!el.closest("#bve-request")) el.style.display = "none";
+}
 const STATUS = { open: ["Waiting for an answer", "planned"], approved: ["You're in!", "done"], declined: ["Closed", "declined"] };
 
 const store = {
@@ -23,7 +32,7 @@ async function api(path, body) {
 
 function showForm() {
   const tag = h("input", { class: "input", id: "jr-gamertag", maxlength: 16, autocomplete: "nickname", placeholder: "e.g. Steve1234" });
-  const msg = h("textarea", { class: "input", id: "jr-message", rows: 3, maxlength: 500, placeholder: "Introduce yourself and tell us how you found GalaxySMP (optional)." });
+  const msg = h("textarea", { class: "input", id: "jr-message", rows: 3, maxlength: 500, placeholder: `Introduce yourself and tell us how you found ${NAME} (optional).` });
   const send = h("button", { class: "btn btn-primary", type: "submit", text: "Send request" });
   const form = h("form", { class: "form", style: "max-width:520px" },
     field("Your Xbox gamertag", tag, "Exactly as it shows in Minecraft, including spaces."),
@@ -32,9 +41,9 @@ function showForm() {
     e.preventDefault();
     send.disabled = true;
     try {
-      const d = await api("/api/join-requests", { gamertag: tag.value, message: msg.value.trim() || undefined, ref: inviteRef() || undefined });
+      const d = await api("/api/join-requests", { gamertag: tag.value, message: msg.value.trim() || undefined, ref: inviteRef() || undefined, server: SERVER });
       store.set(d.token);
-      history.replaceState(null, "", `/join?r=${d.token}#join-request`);
+      history.replaceState(null, "", `/join?${bve ? "server=bve&" : ""}r=${d.token}#join-request`);
       openChat(d.token);
     } catch (err) { toast(err.message); } finally { send.disabled = false; }
   });
@@ -47,11 +56,11 @@ async function openChat(token) {
   intro.hidden = true;
   const log = h("div", { class: "dm-log jr-log", "aria-live": "polite" });
   const head = h("div", { class: "jr-head" });
-  const link = `${location.origin}/join?r=${token}`;
+  const link = `${location.origin}/join?${bve ? "server=bve&" : ""}r=${token}`;
   const save = h("p", { class: "text-3 small", style: "margin:10px 0 0" }, "Save this private link to come back from another device: ",
     h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(link); toast("Link copied."); } catch { prompt("Your private link:", link); } } }));
   let data = null;
-  const form = composer(async (text) => { await api(`/api/join-requests/${token}/messages`, { body: text }); await load(); }, "Message GalaxySMP");
+  const form = composer(async (text) => { await api(`/api/join-requests/${token}/messages`, { body: text }); await load(); }, `Message ${NAME}`);
   box.replaceChildren(head, h("div", { class: "jr-chat" }, log, form), save);
 
   async function load() {
@@ -62,7 +71,7 @@ async function openChat(token) {
     const [label, cls] = STATUS[data.request.status];
     head.replaceChildren(h("b", { text: data.request.gamertag }), h("span", { class: `sg-status ${cls}`, text: label }));
     form.hidden = data.request.status === "declined";
-    renderThread(log, data.messages, false, { otherName: "GalaxySMP" });
+    renderThread(log, data.messages, false, { otherName: NAME });
   }
   await load();
   clearInterval(timer);
@@ -73,8 +82,9 @@ async function openChat(token) {
 const fromLink = new URLSearchParams(location.search).get("r");
 if (fromLink) store.set(fromLink);
 const saved = fromLink || store.get();
+if (fromLink && !bve) { /* a saved BVE link opened without ?server=bve still works: the chat is found by its token */ }
 if (saved) openChat(saved);
-else document.getElementById("jr-start")?.addEventListener("click", showForm);
+else document.getElementById(bve ? "bve-start" : "jr-start")?.addEventListener("click", showForm);
 
 // Came with a friend's invite link: say who invited them. Everyone still asks to join and waits for the owner.
 (async () => {
