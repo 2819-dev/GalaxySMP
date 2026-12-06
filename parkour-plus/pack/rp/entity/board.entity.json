@@ -1,0 +1,12 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "parkourplus:board",
+      "materials": { "default": "entity_alphatest" },
+      "textures": { "default": "textures/entity/parkourplus_board" },
+      "geometry": { "default": "geometry.parkourplus_empty" },
+      "render_controllers": [ "controller.render.default" ]
+    }
+  }
+}
