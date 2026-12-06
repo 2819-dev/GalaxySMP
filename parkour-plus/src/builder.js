@@ -177,22 +177,32 @@ function overworld() {
 }
 
 function removeTickingArea() {
+  safe(() => overworld().runCommand(`tickingarea remove ${CONFIG.build.tickingAreaNear}`));
   safe(() => overworld().runCommand(`tickingarea remove ${CONFIG.build.tickingArea}`));
 }
 
-function addTickingArea(area) {
-  removeTickingArea(); // one left over from an earlier build
-  const [x1, y1, z1, x2, y2, z2] = area;
-  const coords = `${x1} ${y1} ${z1} ${x2} ${y2} ${z2} ${CONFIG.build.tickingArea}`;
+// Asks the game to keep a box of the world loaded. Returns { ok, note }: the note says what happened (it ends up in the
+// error text if the area never loads, so that a failure explains itself).
+function addTicking(box, name) {
+  const [x1, y1, z1, x2, y2, z2] = box;
+  const coords = `${x1} ${y1} ${z1} ${x2} ${y2} ${z2} ${name}`;
+  const notes = [];
   for (const command of [`tickingarea add ${coords} true`, `tickingarea add ${coords}`]) {
     try {
       const result = overworld().runCommand(command);
-      if (result && result.successCount > 0) return true;
+      if (result && result.successCount > 0) return { ok: true, note: "added" };
+      notes.push(`not accepted (count ${result ? result.successCount : "none"})`);
     } catch (e) {
+      notes.push(describeError(e).slice(0, 80));
       debugLog(`tickingarea: ${describeError(e)}`);
     }
   }
-  return false;
+  return { ok: false, note: notes.join(" / ") };
+}
+
+function addTickingArea(area) {
+  safe(() => overworld().runCommand(`tickingarea remove ${CONFIG.build.tickingArea}`)); // one left over from an earlier build
+  return addTicking(area, CONFIG.build.tickingArea);
 }
 
 // ---------- the job ----------
@@ -254,7 +264,7 @@ function advance(j) {
       const task = s.tasks[s.next];
       const outcome = place(j, s, task);
       if (outcome === "unloaded") {
-        onUnloaded(j, s, now);
+        onUnloaded(j, s, now, task);
         break;
       }
       if (outcome === "ok") {
@@ -277,7 +287,9 @@ function advance(j) {
 function beginStep(j, s, now) {
   s.tasks = planTasks(j, s.step);
   const area = offsetBox(s.step.area, j.anchor);
-  s.ticking = addTickingArea(area);
+  const t = addTickingArea(area);
+  s.ticking = t.ok;
+  s.tickNote = t.note;
   s.readyAt = s.ticking ? now + CONFIG.build.loadWaitTicks : 0;
   s.centre = boxCentre(area);
 }
@@ -292,25 +304,38 @@ function place(j, s, task) {
     fillBox(overworld(), task.box, task.perm);
     return "ok";
   } catch (e) {
-    if (isUnloadedError(e)) return "unloaded";
+    if (isUnloadedError(e)) {
+      s.lastError = describeError(e).slice(0, 120);
+      return "unloaded";
+    }
     const text = `${s.label}: ${describeError(e)}`;
     if (!j.failures.includes(text)) j.failures.push(text);
     return "error";
   }
 }
 
-// The area is not loaded yet: try again soon, move the admin there, and give up after a while.
-function onUnloaded(j, s, now) {
+// A piece is not loaded yet: try again soon, and make it load. The game only keeps the chunks near the player (and in
+// ticking areas) loaded, and an area is over 100 blocks wide, so the admin is moved right next to THIS piece (a piece is
+// at most 32 blocks wide) and a small ticking area is asked for around it. Gives up on the rest of the step after a while.
+function onUnloaded(j, s, now, task) {
   if (s.firstUnloaded === null) s.firstUnloaded = now;
   if (now - s.firstUnloaded > CONFIG.build.giveUpTicks) {
-    j.failures.push(`${s.label}: that area would not load, so ${s.tasks.length - s.next} part(s) were not placed. Walk there and build it again.`);
+    const why = `${s.lastError || "no error text"}; keep-loaded command: ${s.tickNote || "not used"}`;
+    j.failures.push(`${s.label}: that area would not load (${why}), so ${s.tasks.length - s.next} part(s) were not placed. Walk there and build it again.`);
     s.next = s.tasks.length;
     return;
   }
   s.retryAt = now + CONFIG.build.retryEveryTicks;
-  const spot = { x: s.centre.x, y: Math.max(CONFIG.build.minY + 2, Math.min(CONFIG.build.maxY - 2, Math.floor(s.centre.y))), z: s.centre.z };
+  const c = boxCentre(task ? task.box : s.step.area);
+  const spot = { x: c.x, y: Math.max(CONFIG.build.minY + 2, Math.min(CONFIG.build.maxY - 2, Math.floor(c.y))), z: c.z };
   j.hold = spot;
   safe(() => j.admin.teleport(spot, { dimension: overworld() }));
+  if (task && s.nearKey !== task.box.join(",")) {
+    s.nearKey = task.box.join(",");
+    safe(() => overworld().runCommand(`tickingarea remove ${CONFIG.build.tickingAreaNear}`));
+    const near = addTicking(task.box, CONFIG.build.tickingAreaNear);
+    if (!near.ok && !s.tickNote) s.tickNote = near.note;
+  }
 }
 
 // While the ground is being cleared the admin must not fall into the void: put them back if they drop far.
@@ -339,7 +364,7 @@ function finish(j) {
   job = null;
   markAllDirty();
   safe(() => j.admin.removeEffect("slow_falling"));
-  if (j.hadHub && j.failures.length === 0) safe(() => j.admin.teleport(standPos(j.anchor, hub.spawn.pos), { dimension: overworld() }));
+  if (j.hadHub && !j.failures.some((f) => HUB_RE.test(f))) safe(() => j.admin.teleport(standPos(j.anchor, hub.spawn.pos), { dimension: overworld() }));
 
   const ok = j.failures.length === 0;
   const lines = [ok ? `§a§lBuild done: §f${j.what}` : `§c§lBuild finished, but some things were not placed: §f${j.what}`];

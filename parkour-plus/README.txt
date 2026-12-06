@@ -212,6 +212,13 @@ NOT checked:
 
 IF SOMETHING GOES WRONG
 -----------------------
+The build says "that area would not load"
+  The game could not load that far part of the world in time.
+  Stay in the game with the screen on (a phone that sleeps pauses the
+  world). Then use Build or rebuild one level for the parts it lists.
+  The message names the part and also the game's own answer. Send me that
+  text if it happens again.
+
 How do I know the world runs the newest Parkour Plus?
   When you join, a small grey line says "Parkour Plus {{VERSION}} is running."
   (the number is the version, and it is also in the pack name when the file

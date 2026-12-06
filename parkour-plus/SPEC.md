@@ -124,3 +124,13 @@ with a clear message; it must report "done" or exactly what it could not place.
 - `fitAnchorY` (builder.js) fits the WHOLE map: if the lowest part would be under the world, the position is raised until the lowest
   part is where the player stands (flat world: -60 becomes -34); if the top would be over the world, it is lowered. "Set map position
   here" does it and says so; "Build ..." also fixes an older saved position first.
+
+## Loading far areas (found by the owner: "that area would not load, so 394 parts were not placed")
+- The game keeps only the chunks near the player (about 3-4 chunks) and in ticking areas loaded. A level area is ~120 x 130 blocks
+  and the old builder stood at the middle of the step and started at its far corner, so the first fill never found a loaded chunk
+  (and the ticking area did not help in the owner's world). The tests now model "only chunks near the player load".
+- On an unloaded fill the builder moves the admin right next to THAT piece (pieces are at most 32768 blocks) and asks for a small
+  ticking area (`pp_near`) around it; the big per-step one (`pp_build`) is still tried. Give-up time is 2 minutes per stuck piece.
+- A give-up message says the game's own error text and what the keep-loaded command answered, so a failure explains itself.
+- After a build that includes the hub, the admin is taken to the hub unless the hub itself failed.
+

@@ -251,7 +251,9 @@ test("an area that is not loaded yet: it waits, moves the admin there, and build
   assert.ok(env.builder.isBuilding());
   const move = admin.teleports[teleportsBefore];
   assert.ok(move, "the admin was moved");
-  assert.deepEqual([move.loc.x, move.loc.z], [100.5, 200.5], "to the middle of the hub area");
+  const hubArea = env.builder.selectSteps({ kind: "hub" })[0].area;
+  assert.ok(move.loc.x >= ANCHOR.x + hubArea[0] && move.loc.x <= ANCHOR.x + hubArea[3] + 1, "to the piece of the hub area it is waiting for");
+  assert.ok(move.loc.z >= ANCHOR.z + hubArea[2] && move.loc.z <= ANCHOR.z + hubArea[5] + 1);
   assert.match(plain(admin.actionBars.at(-1)), /waiting for the area to load/);
   env.dim.loaded = () => true; // the chunks arrive
   for (let i = 0; i < 200 && env.builder.isBuilding(); i++) env.tick(2);
@@ -275,6 +277,45 @@ test("an area that never loads is given up after a minute and listed, the rest s
   assert.match(text, /some things were not placed/);
   assert.match(text, /Hub: that area would not load/);
   assert.match(text, /2\/4 parts|4\/4 parts/);
+});
+
+test("the real map: a wide area that only loads near the player is built, because the admin follows the pieces", async () => {
+  const env = await boot({ data: "real" });
+  const admin = env.join("Boss", { op: true });
+  // what the owner's world did: the "keep loaded" command had no effect and only chunks near the player existed (about 3 chunks)
+  env.dim.commandResult = (c) => (c.startsWith("tickingarea") ? { successCount: 0 } : { successCount: 1 });
+  env.dim.loaded = (x, z) => Math.abs(x - admin.location.x) <= 48 && Math.abs(z - admin.location.z) <= 48;
+  admin.location = { x: ANCHOR.x, y: ANCHOR.y, z: ANCHOR.z };
+  const steps = [...env.builder.selectSteps({ kind: "hub" }), ...env.builder.selectSteps({ kind: "level", levelId: 1 }), ...env.builder.selectSteps({ kind: "level", levelId: 10 })];
+  const { summary } = runBuild(env, admin, steps, "hub and two far levels", 40000);
+  assert.ok(summary.ok, JSON.stringify(summary.failures));
+  assert.equal(summary.failures.length, 0);
+  assert.ok(admin.teleports.length > 6, "the admin was moved along with the pieces");
+  assert.deepEqual(admin.teleports.at(-1).loc, env.util.standPos(ANCHOR, env.levels.hub.spawn.pos), "and ends on the hub");
+});
+
+test("when an area really never loads, the message says what the game answered and what the keep-loaded command did", async () => {
+  const env = await boot();
+  const admin = env.join("Boss", { op: true });
+  env.dim.commandResult = (c) => {
+    if (c.startsWith("tickingarea add")) throw new Error("Too many ticking areas");
+    return { successCount: 1 };
+  };
+  env.dim.loaded = () => false;
+  const { summary } = runBuild(env, admin, env.builder.selectSteps({ kind: "hub" }), "hub", 20000);
+  assert.equal(summary.ok, false);
+  assert.match(summary.failures[0], /Hub: that area would not load \(.*unloaded chunk.*; keep-loaded command: .*Too many ticking areas/);
+  assert.equal(admin.teleports.at(-1).loc.y > -64, true);
+});
+
+test("the admin goes back to the hub after a build even when a far level failed", async () => {
+  const env = await boot();
+  const admin = env.join("Boss", { op: true });
+  env.dim.loaded = (x) => x <= 141; // the hub loads, the levels further out never do
+  const { summary } = runBuild(env, admin, all(env), "the whole map", 30000);
+  assert.equal(summary.ok, false);
+  assert.ok(summary.failures.length > 0 && summary.failures.every((f) => !/^Hub/.test(f)), summary.failures.join(" | "));
+  assert.deepEqual(admin.teleports.at(-1).loc, { x: 100.5, y: 51, z: 200.5 });
 });
 
 test("a fill that says 'not loaded' in the middle of a step is retried later, without placing anything twice by mistake", async () => {

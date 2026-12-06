@@ -116,8 +116,9 @@ export const CONFIG = {
     runEvery: 2,
     loadWaitTicks: 100, // after adding a ticking area, wait this long for the chunks
     retryEveryTicks: 20, // an unloaded area is tried again this often
-    giveUpTicks: 1200, // ...for this long (60 seconds), then the parts are listed as not placed
+    giveUpTicks: 2400, // ...for this long (2 minutes), then the parts are listed as not placed
     tickingArea: "pp_build",
+    tickingAreaNear: "pp_near", // a small one around the piece that is being waited for
     minY: -64,
     maxY: 319,
   },
