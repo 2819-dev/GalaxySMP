@@ -2,6 +2,9 @@
 // (Colour codes: §a green, §b aqua, §e yellow, §f white, §7 grey, §c red, §l bold, §r reset.)
 
 export const CONFIG = {
+  // The add-on version. The builder writes the real number here; players see it when they join, so you can tell which copy a world is running.
+  version: "dev",
+
   // Turn on to get extra lines in the content log while testing.
   debug: false,
 

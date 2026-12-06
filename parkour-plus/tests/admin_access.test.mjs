@@ -83,3 +83,26 @@ test("the admin things still check admin rights every time (a remembered admin w
   assert.equal(env.ui.shown.length, 0, "a guest cannot open the Admin Menu");
   assert.match(plain(ann.lastMessage), /Only operators/);
 });
+
+test("/scriptevent pp:admin always answers, and says what went wrong when the book cannot be placed", async () => {
+  const env = await boot();
+  const boss = env.join("Boss", { op: true, noLevel: true });
+  const real = boss.inventory.container.setItem;
+  boss.inventory.container.setItem = (slot, item) => {
+    if (slot === 7) throw new Error("that slot is locked");
+    return real(slot, item);
+  };
+  env.mc.runScriptEvent(boss, "pp:admin");
+  const said = plain(boss.allText);
+  assert.match(said, /the command arrived/, "it says the command arrived");
+  assert.match(said, /could not be placed/);
+  assert.match(said, /that slot is locked/, "and why");
+  assert.ok(!hasBook(boss));
+});
+
+test("on joining, the add-on says it is running and which version (so you can tell if the world runs an old copy)", async () => {
+  const env = await boot();
+  const p = env.join("Ann");
+  assert.match(plain(p.allText), /Parkour Plus dev is running\./);
+  assert.ok(p.allText.indexOf("is running") < p.allText.indexOf("Welcome to Parkour Plus"), "before the welcome");
+});

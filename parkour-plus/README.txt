@@ -205,6 +205,15 @@ NOT checked:
 
 IF SOMETHING GOES WRONG
 -----------------------
+How do I know the world runs the newest Parkour Plus?
+  When you join, a small grey line says "Parkour Plus 1.0.3 is running."
+  (the number is the version). No line, or an older number, means the world
+  still uses an old copy of the pack. A world keeps the copy it was given.
+  Fix: open the world's settings, Add-Ons. Under Behavior Packs tap
+  Parkour Plus, then Deactivate. Do the same under Resource Packs
+  (Parkour Plus Logo). Then activate them again from the list: pick the
+  newest version. Or make a new world, which is the surest way.
+
 The Admin Menu item is not in my hotbar
   Type /scriptevent pp:admin in chat. That adds it.
   If the game says it does not know the command, the Parkour Plus pack

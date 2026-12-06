@@ -65,7 +65,7 @@ def check_inputs(assets, data, logo_override, partner):
     return logo
 
 
-def script_files(data_dir, admins=()):
+def script_files(data_dir, admins=(), version="dev"):
     """{path inside the pack: bytes} for every script and the two map files. Names in admins always get the Admin Menu."""
     files = {}
     src = HERE / "src"
@@ -78,6 +78,10 @@ def script_files(data_dir, admins=()):
             text = text.replace('"../data/', '"./data/')
         elif '../data/' in text:
             fail(f"src/{path.name} imports the map data directly. Only src/data.js may do that.")
+        if path.name == "config.js":
+            if text.count('  version: "dev",') != 1:
+                fail("src/config.js should have exactly one line '  version: \"dev\",' so the version can be written into it.")
+            text = text.replace('  version: "dev",', "  version: " + json.dumps(version) + ",")
         if path.name == "config.js" and admins:
             if text.count("  admins: [],") != 1:
                 fail("src/config.js should have exactly one line '  admins: [],' so names can be added to it.")
@@ -148,7 +152,7 @@ def build(a):
     rp["pack_icon.png"] = pack_icon
 
     # the game scripts (a behavior pack)
-    files = script_files(a.data, clean_admins(a.admin))
+    files = script_files(a.data, clean_admins(a.admin), a.version)
     check_imports(files)
     bp = dict(files)
     bp.update(folder_files(HERE / "pack" / "bp"))

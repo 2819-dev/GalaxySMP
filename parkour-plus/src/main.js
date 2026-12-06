@@ -3,7 +3,7 @@
 import { world, system, GameMode } from "./mc.js";
 import { CONFIG } from "./config.js";
 import { getPlayerData, forgetPlayer, resetPlayerData, takeReset } from "./state.js";
-import { giveHotbar, actionForItem } from "./items.js";
+import { giveHotbar, actionForItem, hasAdminBook } from "./items.js";
 import { refreshNameTag } from "./ranks.js";
 import { tickRuns, guardHub, getRun, dropRun, teleportToHub, leaveToHub, restartLevel, toLastCheckpoint } from "./runs.js";
 import { openLevelMenu } from "./menus.js";
@@ -50,6 +50,7 @@ function onSpawn(event) {
         dropRun(player.id);
         if (takeReset(player.name)) resetPlayerData(player);
         getPlayerData(player);
+        safe(() => player.sendMessage(`§8Parkour Plus ${CONFIG.version} is running.`));
         prepare(player, { adventure: true });
         if (teleportToHub(player)) safe(() => player.sendMessage(CONFIG.welcome.join("\n")));
         else say(player, isAdmin(player) ? "§eThe map is not built yet. Use the Admin Menu book in your hotbar." : "§eThe map is not built yet. Please wait for an operator to set it up.");
@@ -76,9 +77,20 @@ function onScriptEvent(event) {
     giveHotbar(player); // takes the book away again, unless the game itself says they are an operator
     return say(player, "§eParkour Plus: you are not remembered as an admin any more.");
   }
-  safe(() => player.setDynamicProperty(ADMIN_PROP, true));
-  giveHotbar(player);
-  say(player, "§aParkour Plus: you are an admin. §fThe §cAdmin Menu§f book is in the 8th slot of your hotbar.");
+  say(player, `§7Parkour Plus ${CONFIG.version}: the command arrived.`);
+  let problems = [];
+  try {
+    player.setDynamicProperty(ADMIN_PROP, true);
+  } catch (e) {
+    problems.push(`could not remember you (${describeError(e)})`);
+  }
+  problems = problems.concat(giveHotbar(player));
+  if (hasAdminBook(player)) {
+    say(player, "§aYou are an admin. §fThe §cAdmin Menu§f book is in the 8th slot of your hotbar.");
+  } else {
+    say(player, "§cThe Admin Menu book could not be placed in your hotbar.");
+  }
+  for (const p of problems.slice(0, 4)) say(player, `§c- ${p}`);
 }
 
 function onLeave(event) {
