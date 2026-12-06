@@ -71,7 +71,8 @@ def shop_icon(path):
     for i in range(5):                                                   # the chin
         full.hline(19 + i, 3, 28, mix(SILVER[0], SILVER[2], i / 5 * 0.7))
     full.hline(23, 2, 29, SILVER[3])
-    planet(full, 15.5, 21, 1.4, [hx("#bff6ff"), hx("#55eeff"), hx("#6f6bff"), hx("#3b3fa0")], ring=(3.2, 0.8, -12, hx("#ffffff")))
+    full.sprite(12, 20, [".bbbb..", "rcccbbr", "..bbb.."], {"b": hx("#6f6bff"), "c": hx("#55eeff"), "r": hx("#ffffff")})      # the planet logo on the chin
+    full.px(13, 20, hx("#bff6ff"))
     full.px(25, 21, hx("#55ff9a"))
     full.rect(13, 24, 18, 26, SILVER[2]); full.hline(24, 13, 18, SILVER[1])                              # the stand
     full.rect(8, 27, 23, 28, SILVER[1]); full.hline(27, 8, 23, SILVER[0]); full.hline(28, 8, 23, SILVER[3])  # the foot

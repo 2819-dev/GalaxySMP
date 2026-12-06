@@ -1,4 +1,4 @@
-"""Tiny pixel-art helpers shared by the GalaxySMP art scripts (draw_pets.py, draw_blocks.py, draw_items.py).
+"""Tiny pixel-art helpers shared by the GalaxySMP art scripts (draw_pets.py, draw_pet_items.py, draw_computer.py, draw_desktop.py, draw_laptop.py; see blockart.py for the screens).
 
 Nothing here touches the game: it only paints PNGs and writes Bedrock geometry JSON.
 

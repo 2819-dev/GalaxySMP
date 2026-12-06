@@ -4,6 +4,7 @@
 #   python3 make_mobs.py        (run from resource-pack/; writes into src/ and ../behavior-pack/src/)
 # NOTE: the three pet entity files in behavior-pack/src/entities (penguin, dumpling, blub) have been edited by hand since
 # (stay_young / grow_now, and stay_home / follow_me with the galaxysmp:tame_home group). Running this again would overwrite those.
+# It would also overwrite the redesigned pet art (textures and models of penguin, dumpling, blub): that is drawn by draw_pets.py now.
 import json, math, os, random
 from PIL import Image, ImageDraw
 

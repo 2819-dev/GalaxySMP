@@ -85,7 +85,7 @@ def tile(icon, top, bottom, seed):
                 else:
                     px[x, y] = mix(px[x, y], WHITE, hi) if lit else mix(px[x, y], NAVY_0, lo)
     for x, y in ((0, 0), (1, 0), (0, 1), (63, 0), (62, 0), (63, 1), (0, 63), (1, 63), (0, 62), (63, 63), (62, 63), (63, 62)):
-        px[x, y] = (0, 0, 0, 0)
+        px[x, y] = rgba(NAVY_0)
     for x, y in ((2, 1), (1, 2), (61, 1), (62, 2), (1, 61), (2, 62), (62, 61), (61, 62)):
         px[x, y] = rgba(NAVY_0)
     return im

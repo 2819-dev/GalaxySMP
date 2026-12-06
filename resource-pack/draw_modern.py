@@ -13,7 +13,29 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "src", "textures", "ui")
 
 
+# The buttons were always slightly see-through (the menu wallpaper shows faintly through them); keep that. The
+# outer outline stays solid so the edge is crisp, everything inside gets the old strength of each button.
+GLASS = {"gsmp_button": 215, "gsmp_button_hover": 235, "gsmp_button_pressed": 240, "gsmp_button_on": 240,
+         "gsmp_button_primary": 245, "gsmp_button_primary_hover": 250, "gsmp_button_primary_pressed": 250,
+         "gsmp_button_green": 245, "gsmp_button_green_hover": 245, "gsmp_button_green_pressed": 245,
+         "gsmp_button_exit": 220, "gsmp_button_exit_hover": 235}
+
+
+def glassy(im, a):
+    px, out = im.load(), im.copy()
+    po = out.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            edge = any(not (0 <= x + dx < im.width and 0 <= y + dy < im.height) or px[x + dx, y + dy][3] == 0
+                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            if px[x, y][3] and not edge:
+                po[x, y] = px[x, y][:3] + (a,)
+    return out
+
+
 def save(name, im, nine):
+    if name in GLASS:
+        im = glassy(im, GLASS[name])
     im.save(os.path.join(OUT, name + ".png"))
     json.dump({"nineslice_size": nine, "base_size": list(im.size)}, open(os.path.join(OUT, name + ".json"), "w"))
 
