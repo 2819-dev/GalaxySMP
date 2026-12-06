@@ -32,6 +32,7 @@ PID_TAG = "gsmp_pid_"   # + a short id, so the same pet keeps its entry in My Pe
 CALL_COOLDOWN = 8.0     # seconds between /pet calls for one player
 SETTLE_R = 40           # /pet settle: pets this close to you learn the spot
 SCAN_EVERY = 30.0       # seconds between looks at where every tamed pet is
+WATCH_R = 32            # a pet that vanished with a player this close (so its land is loaded) is gone: it left the pet list
 FETCH_AREAS = 4         # most spots loaded at once to find far-away pets
 FETCH_TRIES = (30, 70)  # ticks after loading a spot when we look for the pets (about 1.5 s, then 3.5 s)
 AREA = "gx_pet_"        # temporary ticking areas used to reach pets in unloaded land
@@ -71,6 +72,8 @@ class Pets:
         self.scanned = 0.0
         self.cleaned = False
         self.db.execute("CREATE TABLE IF NOT EXISTS pet_book (pet_id TEXT PRIMARY KEY, xuid TEXT, kind TEXT, name TEXT, tamed REAL)")
+        # pets that died or were removed by their owner: they never come back into the list (and a removed pet found alive is removed from the world)
+        self.db.execute("CREATE TABLE IF NOT EXISTS pet_gone (pet_id TEXT PRIMARY KEY, at REAL)")
         have = {r[1] for r in self.db.execute("PRAGMA table_info(pet_book)").fetchall()}
         for col, kind in (("dim", "TEXT"), ("x", "REAL"), ("y", "REAL"), ("z", "REAL"), ("seen", "REAL"),   # where it was last seen
                           ("fun", "REAL"), ("young", "INTEGER"),                                        # its Fun meter, and "little forever"
@@ -80,6 +83,10 @@ class Pets:
             if col not in have:
                 self.db.execute(f"ALTER TABLE pet_book ADD COLUMN {col} {kind}")
         self.db.commit()
+        self.gone = {r[0] for r in self.db.execute("SELECT pet_id FROM pet_gone").fetchall()}
+        self.aid_pid = {}           # actor id -> pet id, so a pet that dies can be found even when its tags can't be read any more
+        self.seen = {}              # pet id -> [dimension, x, z, owner xuid, scans missed]: pets seen alive since the server started
+        self.unsynced = set()       # owners whose pet list the website has not heard about yet (the voice link was down)
         self.pending_pid = {}       # actor id -> pet id whose tag is about to be written (see pet_id)
         self.life = PetLife(self)   # play, ledges, falls and the Fun meter
 
@@ -90,6 +97,7 @@ class Pets:
         try:
             for t in actor.scoreboard_tags:
                 if str(t).startswith(PID_TAG):
+                    self.aid_pid[actor.id] = str(t)[len(PID_TAG):]
                     return str(t)[len(PID_TAG):]
             aid, dim_name = actor.id, actor.dimension.name
             if aid in self.pending_pid:          # asked again before the tag was written: the same id
@@ -113,7 +121,7 @@ class Pets:
     def remember(self, actor, xuid, what, name=None):
         """A pet was tamed, born or named: keep it in the owner's pet list."""
         pid = self.pet_id(actor)
-        if not pid or not xuid:
+        if not pid or not xuid or pid in self.gone:
             return
         kind = str(what).lower()
         row = self.db.execute("SELECT name, tamed FROM pet_book WHERE pet_id = ?", (pid,)).fetchone()
@@ -125,37 +133,92 @@ class Pets:
         self.sync(xuid)
 
     def on_death(self, actor):
-        """A remembered pet died: it leaves its owner's pet list (in game and on the website)."""
+        """A remembered pet died: it leaves its owner's pet list for good (in game and on the website), and the owner is told."""
+        try:
+            aid = actor.id
+        except Exception:
+            aid = None
+        pid = None
         try:
             pid = next((str(t)[len(PID_TAG):] for t in actor.scoreboard_tags if str(t).startswith(PID_TAG)), None)
         except Exception:
-            return
+            pass
+        if not pid and aid is not None:
+            pid = self.aid_pid.get(aid)          # its tags could not be read: go by the id we saw it with
         if not pid:
             return
-        row = self.db.execute("SELECT xuid FROM pet_book WHERE pet_id = ?", (pid,)).fetchone()
-        if not row:
-            return
+        row = self.drop(pid)
+        if row:
+            self.tell(row[0], f"§c{row[1] or 'Your pet'} §7died and has left your pet list.")
+
+    def drop(self, pid, tombstone=True):
+        """Takes a pet out of its owner's pet list for good: its row, its feelings, its place on the website. With tombstone it can
+        never be added again (a pet that died or was removed). Returns (owner xuid, name, kind), or None when it was not in the list."""
+        row = self.db.execute("SELECT xuid, name, kind FROM pet_book WHERE pet_id = ?", (pid,)).fetchone()
+        if tombstone:
+            self.gone.add(pid)
+            self.db.execute("INSERT OR IGNORE INTO pet_gone (pet_id, at) VALUES (?, ?)", (pid, time.time()))
         self.db.execute("DELETE FROM pet_book WHERE pet_id = ?", (pid,))
         self.db.commit()
-        self.sync(row[0])
+        self.seen.pop(pid, None)
+        for aid in [a for a, q in self.aid_pid.items() if q == pid]:
+            self.aid_pid.pop(aid, None)
+            for uid, shoulder in list(self.on_shoulder.items()):
+                if shoulder == aid:
+                    self.on_shoulder.pop(uid, None)
+        try:
+            self.life.forget(pid)
+        except Exception:
+            pass
+        if row:
+            self.sync(row[0])
+        return row
+
+    def tell(self, xuid, text):
+        try:
+            for p in list(self.plugin.server.online_players):
+                if str(getattr(p, "xuid", "")) == str(xuid):
+                    p.send_message(text)
+        except Exception:
+            pass
+
+    def remove_later(self, aid, dim_name):
+        """Takes a pet out of the world a moment from now (on a fresh look at it: an actor isn't changed in the middle of an event)."""
+        def go():
+            a = find_actor(self.plugin, aid, dim_name)
+            if a is not None:
+                try:
+                    a.remove()
+                except Exception:
+                    pass
+        self.plugin.server.scheduler.run_task(self.plugin, go, delay=1)
 
     def of(self, xuid):
         rows = self.db.execute("SELECT pet_id, kind, name, tamed FROM pet_book WHERE xuid = ? ORDER BY tamed", (str(xuid),)).fetchall()
         return [{"id": r[0], "kind": r[1], "name": r[2] or "", "tamed": r[3]} for r in rows]
 
     def sync(self, xuid):
+        """Tells the website this owner's pet list. When the link to the website is down it is told again a little later."""
         voice = getattr(self.plugin, "_voice", None)
+        sent = False
         try:
             if voice is not None and getattr(voice, "ws", None):
                 voice.send_json({"type": "pets", "xuid": str(xuid), "pets": self.of(xuid)[:60]})
+                sent = True
         except Exception:
             pass
+        if sent:
+            self.unsynced.discard(str(xuid))
+        else:
+            self.unsynced.add(str(xuid))
 
     # ---------- where each pet was last seen ----------
     def note(self, actor, pid=None):
         """Remember where a pet is right now, so /pet can still find it after the area unloads."""
         try:
             pid = pid or self.pet_id(actor)
+            if pid:
+                self.aid_pid[actor.id] = pid
             l = actor.location
             self.db.execute("UPDATE pet_book SET dim = ?, x = ?, y = ?, z = ?, seen = ? WHERE pet_id = ?",
                             (actor.dimension.name, float(l.x), float(l.y), float(l.z), time.time(), pid))
@@ -174,23 +237,37 @@ class Pets:
         return None
 
     def scan(self, only=None):
-        """A look at every loaded tamed pet: keeps its last-seen spot (and a name given with a name tag) up to date."""
+        """A look at every loaded tamed pet: keeps its last-seen spot (and a name given with a name tag) up to date. A pet its owner
+        removed is taken out of the world when it is found, and a pet that vanished in plain sight leaves the pet list."""
         changed = False
+        everywhere = only is None       # a look at the whole world (not just one owner's pets) can tell which pets are gone
+        alive_now = {}
         for dim in self.plugin.server.level.dimensions:
             try:
                 actors = dim.actors
             except Exception:
+                everywhere = False
                 continue
             for a in actors:
                 try:
                     kind = type_of(a)
                     if kind not in OWNABLE:
                         continue
+                    pid = self.pid_of(a)
+                    if pid and pid in self.gone:
+                        if getattr(a, "is_valid", True) and not getattr(a, "is_dead", False):
+                            self.remove_later(a.id, dim.name)       # a pet its owner removed (or that died) turned up: gone for good
+                        continue
+                    if not getattr(a, "is_valid", True) or getattr(a, "is_dead", False):
+                        continue                                    # dying right now: its death takes it out of the list
                     xuid, _ = owner_of(a)
                     if not xuid or (only and xuid != only):
                         continue
+                    if pid:
+                        self.aid_pid[a.id] = pid
+                        l0 = a.location
+                        alive_now[pid] = [dim.name, float(l0.x), float(l0.z), str(xuid), 0]
                     tag = clean_name(getattr(a, "name_tag", "") or "")
-                    pid = self.pid_of(a)
                     if not pid:
                         if not tag:
                             continue            # an unnamed pet from before: not in the pet list
@@ -213,9 +290,37 @@ class Pets:
                                         (dim.name, float(l.x), float(l.y), float(l.z), time.time(), pid))
                         changed = True
                 except Exception:
+                    everywhere = False          # a pet could not be looked at: do not judge which ones are missing this time
                     continue
         if changed:
             self.db.commit()
+        if everywhere:
+            self.check_gone(alive_now)
+
+    def check_gone(self, alive_now):
+        """A pet seen alive earlier that is missing twice in a row while a player stands near where it was (so the land is loaded)
+        has died without the game telling us: it leaves the pet list. (If it turns up again it is simply added back.)"""
+        players = []
+        for p in list(self.plugin.server.online_players):
+            try:
+                players.append((p.dimension.name, float(p.location.x), float(p.location.z)))
+            except Exception:
+                continue
+        for pid, entry in alive_now.items():
+            self.seen[pid] = entry
+        for pid in list(self.seen):
+            if pid in alive_now:
+                continue
+            dim_name, x, z, xuid, missed = self.seen[pid]
+            if not any(d == dim_name and abs(px - x) <= WATCH_R and abs(pz - z) <= WATCH_R for d, px, pz in players):
+                self.seen[pid][4] = 0           # nobody was there to see: its land may just be unloaded
+                continue
+            self.seen[pid][4] = missed + 1
+            if missed + 1 < 2:
+                continue
+            row = self.drop(pid, tombstone=False)
+            if row:
+                self.tell(row[0], f"§c{row[1] or 'Your pet'} §7is gone and has left your pet list.")
 
     # ---------- /pet: bring your named pets to you ----------
     def named(self, xuid):
@@ -357,8 +462,34 @@ class Pets:
             form.add_button(f"§lLet {pet['name']} grow up§r\n§8Back to normal growing", icon="textures/items/apple", on_click=lambda p: self.set_young(p, pet, False))
         else:
             form.add_button(f"§lKeep {pet['name']} little forever§r\n§8Stays a baby, never grows up", icon="textures/items/cake", on_click=lambda p: self.set_young(p, pet, True))
+        form.add_button(f"§l§cRemove {pet['name']}§r\n§8Gone for good, can't be undone", icon="textures/ui/cancel", on_click=lambda p: self.remove_confirm(p, pet))
         form.add_button("§lBack", on_click=lambda p: self.command(p, []))
         player.send_form(form)
+
+    def remove_confirm(self, player, pet):
+        """Asks before a pet is removed: it is taken out of the world and the pet list for good."""
+        from endstone.form import ActionForm
+        name = pet["name"]
+        form = ActionForm(title=f"§l§cRemove {name}?",
+                          content=f"§f{name} §7will be taken out of the world and leave your pet list.\n\n§cThis can't be undone. {name} never comes back.")
+        form.add_button(f"§lNo, keep {name}", on_click=lambda p: self.page(p, pet["id"]))
+        form.add_button(f"§l§cYes, remove {name}", icon="textures/ui/cancel", on_click=lambda p: self.remove_pet(p, pet["id"]))
+        player.send_form(form)
+
+    def remove_pet(self, player, pid):
+        """The owner removes a pet: it is taken out of the list for good, and out of the world (right away when it is loaded,
+        otherwise as soon as its land loads: a removed pet is never seen again)."""
+        pet = next((x for x in self.named(player.xuid) if x["id"] == pid), None)
+        if pet is None:
+            return player.send_message("§cThat pet isn't in your list any more.")
+        actor = self.locate({pid}, player.xuid).get(pid)
+        aid, dim_name = (actor.id, actor.dimension.name) if actor is not None else (None, None)
+        self.drop(pid)
+        if aid is not None:
+            self.remove_later(aid, dim_name)
+            player.send_message(f"§c{pet['name']} §7is gone for good and has left your pet list.")
+        else:
+            player.send_message(f"§c{pet['name']} §7has left your pet list. §8It was far away: it disappears from the world as soon as that land loads.")
 
     def habitat_page(self, player, pid, here=False):
         """What a pet likes, and how its surroundings (or the spot you stand on) measure up."""
@@ -617,7 +748,7 @@ class Pets:
                 continue
             for a in actors:
                 try:
-                    if type_of(a) not in OWNABLE or not getattr(a, "is_valid", True):
+                    if type_of(a) not in OWNABLE or not getattr(a, "is_valid", True) or getattr(a, "is_dead", False):
                         continue
                     pid = self.pid_of(a)
                     if pid in pids and owner_of(a)[0] == str(xuid):
@@ -952,6 +1083,8 @@ class Pets:
         if now - self.scanned >= SCAN_EVERY:
             self.scanned = now
             self.scan()
+            for xuid in list(self.unsynced):        # the website missed a change to someone's pet list: tell it again
+                self.sync(xuid)
         if now < self.no_dumplings_until:   # none anywhere last time: look again in a couple of seconds
             return
         server = self.plugin.server

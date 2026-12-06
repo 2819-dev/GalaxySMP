@@ -1026,7 +1026,7 @@ Find it at galaxymc.us/partner.`,
 - **They know their own side:** a penguin that lives at home knows its icy shore with water, ice and fish. If it wanders into a blubs' grove, or a blub ends up on the ice, it notices within seconds and walks back to its own part of the room.
 - **No more pointless trips:** pets no longer set out for trees, water or snow in a place that belongs to another kind of pet.
 - **Fewer complaints:** a pet that can walk back no longer says it isn't comfortable. It only gives its building advice when it has nowhere better to go. Pets that follow their owner are never pulled away from them.
-- **Plugin update:** this ships in **GalaxyLink 2.110.0**. Replace the plugin file on the server and restart once to use it.`,
+- **Plugin update:** this ships in **GalaxyLink 2.111.0**. Replace the plugin file on the server and restart once to use it.`,
   },
   {
     id: "2026-12-06-modern-decor-blocks",
@@ -1037,7 +1037,7 @@ Find it at galaxymc.us/partner.`,
 - **Tablet:** a slim tablet standing on a desk.
 - **Smart Speaker:** a fabric speaker with a soft light ring.
 - **Where to get them:** open /shop and choose Decoration, or craft them at a crafting table. They face you when you place them.
-- **Needs the add-on:** this uses **blocks pack 1.0.44** and **icons pack 1.41.0** (both in the new GalaxySMP.mcaddon), and **GalaxyLink 2.110.0** adds them to the shop. Existing shops get the four blocks added once, and your own prices are kept.`,
+- **Needs the add-on:** this uses **blocks pack 1.0.44** and **icons pack 1.41.0** (both in the new GalaxySMP.mcaddon), and **GalaxyLink 2.111.0** adds them to the shop. Existing shops get the four blocks added once, and your own prices are kept.`,
   },
   {
     id: "2026-12-06-bunnies",
@@ -1047,7 +1047,7 @@ Find it at galaxymc.us/partner.`,
 - **How to get one:** hand a wild Bunny a carrot or a golden carrot. Wild Bunnies live on mossy, grassy ground. A carrot is never used up on someone else's Bunny.
 - **Their favourite place:** a "Clover burrow" with plenty of grass or moss, flowers (dandelions most of all), a veggie patch or hay bales, a cozy nook with a roof or hedge over it, a Bunny friend and room to hop. They don't like lots of water, lava, fire or cactus, and a wolf or fox close by scares them. Open /pet and pick a Bunny to see how it feels and what to add.
 - **Moss counts as grass:** moss blocks and moss carpet count as grass for pets. They stay green in every biome, so they work well in the Dappled Forest.
-- **Needs the add-on:** this uses **blocks pack 1.0.44** and **icons pack 1.41.0** (both in the new GalaxySMP.mcaddon) and **GalaxyLink 2.110.0**. Replace the plugin file on the server and restart once to use it.`,
+- **Needs the add-on:** this uses **blocks pack 1.0.44** and **icons pack 1.41.0** (both in the new GalaxySMP.mcaddon) and **GalaxyLink 2.111.0**. Replace the plugin file on the server and restart once to use it.`,
   },
   {
     id: "2026-12-06-partner-network-list",
@@ -1055,6 +1055,16 @@ Find it at galaxymc.us/partner.`,
     body: `The Partner page can now list the servers on our network, each with its name and a short description.
 - **How it works:** the owner switches a Network Server on from the Control Panel (Join requests, Partners) and writes its description.
 - **Private by default:** a server stays hidden until it is switched on, and only its name and description are shown.`,
+  },
+  {
+    id: "2026-12-06-remove-pets",
+    title: "Remove a pet, and pets that die leave My Pets for good",
+    body: `Looking after your pet list is easier now.
+- **Remove button:** open /pet, pick a pet and tap **Remove**. After you confirm, the pet is taken out of the world and your pet list for good, and it never comes back. A pet that is far away disappears as soon as that land loads.
+- **When a pet dies:** it leaves My Pets straight away, in game and on your website profile, and you get a short message. It can't reappear later.
+- **If a pet goes missing:** a pet that vanishes while you are standing next to its spot is taken off the list too.
+- **Website list:** if the website could not be reached when your list changed, it is told again a little later.
+- **Needs:** **GalaxyLink 2.111.0**. Replace the plugin file on the server and restart once.`,
   },
 ];
 

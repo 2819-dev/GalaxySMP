@@ -280,6 +280,13 @@ class PetLife:
         self.dirty.clear()
         self.dirty_fam.clear()
 
+    def forget(self, pid):
+        """A pet that died or was removed: nothing about it is kept (its feelings, its home, its favourite spots)."""
+        for d in (self.fun, self.famdata, self.cozy_places, self.greeted):
+            d.pop(pid, None)
+        self.dirty.discard(pid)
+        self.dirty_fam.discard(pid)
+
     # ---------- habitat: comfort, home and getting used to a place ----------
     def fam_of(self, key):
         f = self.famdata.get(key)
