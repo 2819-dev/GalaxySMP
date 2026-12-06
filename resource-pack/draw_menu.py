@@ -1,115 +1,111 @@
-# Draws the galaxy-themed pause menu textures (buttons, panels, divider) into src/textures/ui/.
-# Buttons are 9-slice: the border stays sharp at any size (see the .json next to each png).
-# Usage: python3 draw_menu.py src/textures/ui
-import json, os, random, sys
-from PIL import Image, ImageDraw
+# The soft "space" layers of the menus ("Voxel Nebula" style, see pixel_kit.py). The buttons and panels themselves are
+# drawn by draw_modern.py; this script draws the decorations that sit on top of or behind them:
+#   gsmp_stars.png     a tiling starfield (twinkles in cyan / violet / pink), over the menu card
+#   gsmp_nebula.png    a soft cosmic cloud, stretched smoothly over the menu card
+#   gsmp_divider.png   the glowing line under the logo, with a small gem in the middle
+#   gsmp_sparkles.png  white twinkles that tile and fall on the holiday screens (the game tints them)
+#   gsmp_fade.png      the dark edge shade round the title screen
+# Usage: python3 draw_menu.py [src/textures/ui]
+import os, random, sys
+import numpy as np
+from PIL import Image
+from pixel_kit import *
 
-OUT = sys.argv[1]
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "src", "textures", "ui")
 os.makedirs(OUT, exist_ok=True)
 
 
-def lerp(a, b, t):
-    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(len(a)))
-
-
-def gradient(w, h, top, bottom):
-    im = Image.new("RGBA", (w, h))
-    d = ImageDraw.Draw(im)
-    for y in range(h):
-        d.line((0, y, w, y), fill=lerp(top, bottom, y / max(1, h - 1)))
-    return im
-
-
-def stars(im, n, seed, colors=((255, 255, 255, 255), (190, 220, 255, 255), (255, 230, 255, 200)), margin=2):
-    r = random.Random(seed)
-    px = im.load()
+def twinkle(im, x, y, arm, core, side, wrap=None):
+    """A 4-point star: a bright core pixel with arms of `arm` pixels that fade out; `side` is the arm colour."""
     w, h = im.size
-    for _ in range(n):
-        x, y = r.randint(margin, w - 1 - margin), r.randint(margin, h - 1 - margin)
-        px[x, y] = r.choice(colors)
+    def px(a, b, c):
+        a, b = (a % w, b % h) if wrap else (a, b)
+        if 0 <= a < w and 0 <= b < h and im.getpixel((a, b))[3] < c[3]:
+            im.putpixel((a, b), c)
+    px(x, y, core)
+    for k in range(1, arm + 1):
+        fade = round(side[3] * (1 - (k - 1) / arm))
+        for dx, dy in ((k, 0), (-k, 0), (0, k), (0, -k)):
+            px(x + dx, y + dy, side[:3] + (fade,))
 
 
-def button(name, top, bottom, border, glow, seed):
-    """32x16 button: dark glassy space fill, glowing rim, a few stars. 9-slice border 4px."""
-    w, h = 32, 16
-    im = gradient(w, h, top, bottom)  # no stars here: the middle stretches, stars would smear
-    d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, w - 1, h - 1), outline=(6, 6, 18, 255))      # dark outer edge
-    d.rectangle((1, 1, w - 2, h - 2), outline=border)                 # glowing rim
-    d.line((2, 2, w - 3, 2), fill=glow)                               # shine along the top
-    d.line((2, h - 3, w - 3, h - 3), fill=lerp(bottom, (0, 0, 0, 255), 0.4))  # shade at the bottom
-    im.save(os.path.join(OUT, f"{name}.png"))
-    json.dump({"nineslice_size": 4, "base_size": [w, h]}, open(os.path.join(OUT, f"{name}.json"), "w"))
-
-
-# normal / hover / pressed, purple-blue like the logo, with a cyan rim
-button("gsmp_button", (44, 26, 104, 255), (18, 30, 86, 255), (61, 170, 244, 255), (120, 200, 255, 255), 1)
-button("gsmp_button_hover", (70, 40, 150, 255), (30, 60, 150, 255), (111, 230, 255, 255), (190, 240, 255, 255), 2)
-button("gsmp_button_pressed", (24, 16, 64, 255), (12, 20, 60, 255), (33, 73, 221, 255), (61, 120, 230, 255), 3)
-# toggle "on" (a panel is open)
-button("gsmp_button_on", (60, 30, 130, 255), (30, 50, 140, 255), (255, 210, 90, 255), (255, 235, 160, 255), 4)
-# leave button: red-pink nebula
-button("gsmp_button_exit", (110, 24, 70, 255), (60, 14, 60, 255), (255, 90, 140, 255), (255, 170, 200, 255), 5)
-button("gsmp_button_exit_hover", (150, 36, 96, 255), (90, 20, 84, 255), (255, 150, 190, 255), (255, 210, 230, 255), 6)
-
-# Menu card: deep space with a nebula glow and stars, glowing border. 9-slice border 6px.
-W, H = 96, 128
-card = gradient(W, H, (26, 14, 62, 242), (8, 18, 52, 242))  # purple to blue; stars are a separate tiled layer
-d = ImageDraw.Draw(card)
-d.rectangle((0, 0, W - 1, H - 1), outline=(6, 6, 18, 255))
-d.rectangle((1, 1, W - 2, H - 2), outline=(61, 170, 244, 255))
-d.rectangle((2, 2, W - 3, H - 3), outline=(70, 60, 160, 160))
-card.save(os.path.join(OUT, "gsmp_panel.png"))
-json.dump({"nineslice_size": 6, "base_size": [W, H]}, open(os.path.join(OUT, "gsmp_panel.json"), "w"))
-
-# Small info box (help / goodbye): darker, gold-ish rim. 9-slice border 4px.
-box = gradient(48, 32, (14, 10, 36, 240), (8, 12, 32, 240))
-d = ImageDraw.Draw(box)
-d.rectangle((0, 0, 47, 31), outline=(6, 6, 18, 255))
-d.rectangle((1, 1, 46, 30), outline=(150, 110, 255, 255))
-box.save(os.path.join(OUT, "gsmp_box.png"))
-json.dump({"nineslice_size": 4, "base_size": [48, 32]}, open(os.path.join(OUT, "gsmp_box.json"), "w"))
-
-# Starfield: repeats (tiles) across the card without stretching. Transparent between stars.
+# ---------------------------------------------------------------- starfield (64 x 64, tiles)
 sky = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
 r = random.Random(11)
-spx = sky.load()
-for _ in range(26):
-    x, y = r.randrange(64), r.randrange(64)
-    spx[x, y] = r.choice(((255, 255, 255, 230), (180, 215, 255, 200), (230, 190, 255, 170), (255, 255, 255, 120)))
-for x, y in ((12, 20), (44, 50)):  # two brighter twinkles
-    for dx, dy, a in ((0, 0, 255), (1, 0, 110), (-1, 0, 110), (0, 1, 110), (0, -1, 110)):
-        spx[(x + dx) % 64, (y + dy) % 64] = (220, 235, 255, a)
+dots = ((255, 255, 255), (190, 224, 255), (210, 190, 255), (255, 190, 236), (140, 240, 255))
+for _ in range(30):                                   # small dots
+    sky.putpixel((r.randrange(64), r.randrange(64)), r.choice(dots) + (r.choice((110, 150, 190, 230)),))
+for x, y, side in ((12, 20, CYAN), (46, 12, VIOLET), (30, 46, PINK), (56, 52, CYAN)):     # twinkles
+    twinkle(sky, x, y, 2, (255, 255, 255, 255), side + (170,), wrap=True)
+twinkle(sky, 22, 34, 3, (255, 255, 255, 255), CYAN + (190,), wrap=True)                  # one big star
 sky.save(os.path.join(OUT, "gsmp_stars.png"))
 
-# Soft nebula glow: one smooth blob, stretched over the card (smooth, so stretching is fine).
-neb = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-npx = neb.load()
-for y in range(64):
-    for x in range(64):
-        a = max(0.0, 1 - (((x - 20) / 30) ** 2 + ((y - 22) / 26) ** 2)) * 60
-        b = max(0.0, 1 - (((x - 46) / 26) ** 2 + ((y - 48) / 22) ** 2)) * 55
-        if a + b > 0:
-            c = lerp((140, 70, 230), (50, 140, 240), b / (a + b))
-            npx[x, y] = c + (int(min(255, a + b)),)
-neb.save(os.path.join(OUT, "gsmp_nebula.png"))
 
-# Divider under the logo: a glowing line that fades out at both ends.
+# ---------------------------------------------------------------- nebula (64 x 64, smooth)
+def noise(seed, size=64, cells=(4, 8, 16), weights=(0.55, 0.3, 0.15)):
+    """Soft fractal noise 0..1: random grids at a few sizes, smoothly blended."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros((size, size))
+    for n, wgt in zip(cells, weights):
+        g = rng.random((n + 1, n + 1))
+        layer = np.array(Image.fromarray((g * 255).astype(np.uint8)).resize((size, size), Image.BICUBIC)) / 255.0
+        out += layer * wgt
+    return out
+
+
+ys, xs = np.mgrid[0:64, 0:64] / 63.0
+cloud_a, cloud_b = noise(5), noise(9)
+violet_blob = np.clip(1 - (((xs - 0.28) / 0.5) ** 2 + ((ys - 0.3) / 0.45) ** 2), 0, 1)
+cyan_blob = np.clip(1 - (((xs - 0.74) / 0.42) ** 2 + ((ys - 0.72) / 0.4) ** 2), 0, 1)
+pink_blob = np.clip(1 - (((xs - 0.6) / 0.22) ** 2 + ((ys - 0.38) / 0.18) ** 2), 0, 1)
+neb = np.zeros((64, 64, 4))
+weights = {"violet": violet_blob * (0.55 + cloud_a), "cyan": cyan_blob * (0.55 + cloud_b), "pink": pink_blob * cloud_a * 0.9}
+total = sum(weights.values()) + 1e-6
+for name, col in (("violet", VIOLET), ("cyan", SKY), ("pink", PINK)):
+    for c in range(3):
+        neb[..., c] += weights[name] / total * col[c]
+edge = np.clip(np.minimum.reduce([xs, ys, 1 - xs, 1 - ys]) / 0.16, 0, 1)     # fade to nothing at the border so the stretched cloud has no hard edge
+neb[..., 3] = np.clip(total * 52, 0, 78) * edge * edge * (3 - 2 * edge)
+Image.fromarray(neb.astype(np.uint8), "RGBA").save(os.path.join(OUT, "gsmp_nebula.png"))
+
+# ---------------------------------------------------------------- divider (128 x 3)
 div = Image.new("RGBA", (128, 3), (0, 0, 0, 0))
-px = div.load()
 for x in range(128):
-    a = 1 - abs(x - 63.5) / 64
-    c = lerp((150, 80, 255), (79, 235, 253), x / 127)
-    px[x, 1] = c + (int(255 * a),)
-    px[x, 0] = c + (int(90 * a),)
-    px[x, 2] = c + (int(90 * a),)
+    a = max(0.0, 1 - abs(x - 63.5) / 64) ** 0.8
+    c = brand(x / 127)
+    div.putpixel((x, 1), c + (round(255 * a),))
+    for y in (0, 2):
+        div.putpixel((x, y), c + (round(80 * a),))
+for x in range(60, 68):                                    # a small gem in the middle
+    k = abs(x - 63.5)
+    div.putpixel((x, 1), (255, 255, 255, 255) if k < 1.6 else PINK + (255,) if k < 3 else lerp(brand(x / 127), WHITE, 0.5) + (255,))
+for x in range(62, 66):
+    div.putpixel((x, 0), PINK + (210,)); div.putpixel((x, 2), PINK + (210,))
 div.save(os.path.join(OUT, "gsmp_divider.png"))
 
-# Preview sheet (not packed)
-prev = Image.new("RGBA", (360, 260), (30, 30, 34, 255))
-for i, n in enumerate(["gsmp_button", "gsmp_button_hover", "gsmp_button_pressed", "gsmp_button_on", "gsmp_button_exit", "gsmp_button_exit_hover"]):
-    b = Image.open(os.path.join(OUT, n + ".png")).resize((128, 64), Image.NEAREST)
-    prev.paste(b, (8 + (i % 2) * 140, 8 + (i // 2) * 72), b)
-p = card.resize((72, 96), Image.NEAREST); prev.paste(p, (285, 8), p)
-prev.save(os.path.join(OUT, "_menu_preview.png"))
-print("drew menu textures")
+# ---------------------------------------------------------------- sparkles (256 x 256, tiles; white so the game can tint it)
+sp = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+r = random.Random(23)
+for _ in range(40):                                        # round soft dots
+    x, y, big = r.randrange(256), r.randrange(256), r.random() < 0.4
+    a = r.choice((150, 200, 255))
+    for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)) if not big else ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1)):
+        sp.putpixel(((x + dx) % 256, (y + dy) % 256), (255, 255, 255, a))
+for _ in range(16):                                        # 4-point twinkles
+    twinkle(sp, r.randrange(256), r.randrange(256), r.choice((2, 3, 4)), (255, 255, 255, 255), (255, 255, 255, 190), wrap=True)
+sp.save(os.path.join(OUT, "gsmp_sparkles.png"))
+
+# ---------------------------------------------------------------- title-screen edge shade (64 x 64, smooth, stretched)
+ys, xs = np.mgrid[0:64, 0:64]
+dx = np.abs(xs - 31.5) / 32
+dy = (ys - 22) / 42
+below = np.clip(dy, 0, None)
+above = np.clip(22 - ys, 0, None) / 22
+alpha = np.clip(16 * dx ** 2 + 49 * dx ** 4 + 64 * below + 121 * below ** 2 + 40 * above ** 2 - 3 * dx ** 2 * below, 0, 200)
+fade = np.zeros((64, 64, 4), dtype=np.uint8)
+for c in range(3):                                         # navy in the middle, a little deep violet towards the edges
+    fade[..., c] = np.round(NAVY_0[c] + ((18, 10, 60)[c] - NAVY_0[c]) * (alpha / 200) * 0.7)
+fade[..., 3] = np.round(alpha)
+Image.fromarray(fade, "RGBA").save(os.path.join(OUT, "gsmp_fade.png"))
+print("drew menu decorations")

@@ -65,24 +65,27 @@ def star():
     return im
 
 
+SHIELD_HALF = [
+    "........",
+    ".wwwwwww",
+    ".hLLLLLL",
+    ".hLLLLLL",
+    ".hLLLLLL",
+    ".hLLLLLL",
+    ".hLLLLLL",
+    ".hLLLLLL",
+    ".hLLLLLL",
+    "..hLLLLL",
+    "...hLLLL",
+    "....hLLL",
+    ".....hLM",
+    "......hs",
+    ".......d"]
+
+
 def shield():
     # the Moderator shield: gold rim, blue field (lighter on the left), a gold star in the middle
-    im = grid(sym([
-        "........",
-        ".wwwwwww",
-        ".hLLLLLL",
-        ".hLLLLLL",
-        ".hLLLLLL",
-        ".hLLLLLL",
-        ".hLLLLLL",
-        ".hLLLLLL",
-        ".hLLLLLL",
-        "..hLLLLL",
-        "...hLLLL",
-        "....hLLL",
-        ".....hLM",
-        "......hs",
-        ".......d"]), pal("gold", "blue"))
+    im = grid(sym(SHIELD_HALF), pal("gold", "blue"))
     g = RAMPS["gold"]
     for (x, y, c) in ((7, 4, g[0]), (8, 4, g[1]), (7, 5, g[0]), (8, 5, g[2]), (5, 6, g[1]), (6, 6, g[0]), (7, 6, g[0]), (8, 6, g[1]), (9, 6, g[2]), (10, 6, g[2]),
                       (6, 7, g[1]), (7, 7, g[1]), (8, 7, g[2]), (9, 7, g[3]), (6, 8, g[1]), (9, 8, g[3]), (5, 9, g[2]), (10, 9, g[3])):
@@ -522,6 +525,11 @@ def eye():
     for x, y in ((7, 7), (8, 7), (7, 8), (8, 8)):
         put(im, x, y, NAVY_0)
     put(im, 6, 5, WHITE); put(im, 7, 5, RAMPS["cyan"][0]); put(im, 6, 6, RAMPS["cyan"][1])
+    edge = [(x, y) for y in range(16) for x in range(16)
+            if im.getpixel((x, y))[3] and any(not (0 <= x + dx < 16 and 0 <= y + dy < 16) or im.getpixel((x + dx, y + dy))[3] == 0
+                                              for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+    for x, y in edge:                                                        # the lids: a darker violet line round the white
+        put(im, x, y, RAMPS["violet"][3] if y < 8 else RAMPS["violet"][4])
     return im
 
 
@@ -550,8 +558,8 @@ def moneybag():
     rect(im, 5, 2, 10, 3, w[1]); rect(im, 5, 2, 5, 3, w[0]); rect(im, 10, 2, 10, 3, w[3]); put(im, 7, 3, w[2]); put(im, 8, 3, w[2])
     g = RAMPS["gold"]
     rect(im, 5, 6, 10, 6, g[2]); rect(im, 5, 6, 6, 6, g[1]); put(im, 10, 6, g[3])
-    for x, y in ((8, 8), (9, 8), (7, 9), (8, 10), (9, 11), (7, 12), (8, 12)):
-        put(im, x, y, RAMPS["green"][1] if x < 9 else RAMPS["green"][2])
+    for x, y in ((7, 8), (8, 8), (9, 8), (7, 9), (7, 10), (8, 10), (9, 10), (9, 11), (7, 12), (8, 12), (9, 12)):   # an S
+        put(im, x, y, RAMPS["green"][1] if y < 11 else RAMPS["green"][2])
     put(im, 8, 7, RAMPS["green"][2]); put(im, 8, 13, RAMPS["green"][2])
     return im
 
@@ -665,7 +673,7 @@ def magnet():
     # a red horseshoe magnet with steel tips
     body = silhouette(lambda d: (d.pieslice((2, 1, 14, 13), 180, 360, fill=255), d.rectangle((2, 7, 5, 11), fill=255), d.rectangle((10, 7, 13, 11), fill=255),
                                  d.pieslice((5, 4, 11, 10), 180, 360, fill=0), d.rectangle((6, 7, 9, 11), fill=0)))
-    im = cel(body, "red", 0.5)
+    im = cel(body, "red", 0.2)
     tips = silhouette(lambda d: (d.rectangle((2, 12, 5, 14), fill=255), d.rectangle((10, 12, 13, 14), fill=255)))
     im.alpha_composite(cel(tips, "steel", 0.5))
     put(im, 5, 3, WHITE); put(im, 4, 4, RAMPS["red"][0])
@@ -794,7 +802,7 @@ def cactus():
 
 def cloud():
     # a fluffy white cloud with a lilac underside
-    sil = silhouette(lambda d: (d.ellipse((1, 7, 8, 13), fill=255), d.ellipse((4, 3, 12, 11), fill=255), d.ellipse((8, 6, 14, 13), fill=255), d.rectangle((4, 9, 12, 13), fill=255)))
+    sil = silhouette(lambda d: (d.ellipse((1, 7, 6, 12), fill=255), d.ellipse((4, 1, 11, 9), fill=255), d.ellipse((9, 5, 15, 12), fill=255), d.rectangle((3, 8, 12, 12), fill=255)))
     return cel(sil, "bone", 0.35)
 
 
@@ -802,7 +810,7 @@ def rainbow():
     # a rainbow arch between two little clouds
     import math
     im = new()
-    bands = (("red", 7.6), ("orange", 6.6), ("gold", 5.6), ("green", 4.6), ("blue", 3.6))
+    bands = (("red", 7.9), ("orange", 6.8), ("gold", 5.7), ("green", 4.6), ("blue", 3.5))
     for y in range(13):
         for x in range(16):
             d = math.hypot(x + 0.5 - 8, y + 0.5 - 13.2)
@@ -810,7 +818,7 @@ def rainbow():
                 if outer - 1.0 <= d < outer:
                     R = RAMPS[name if name != "gold" else "gold"]
                     top = (y == 0) or math.hypot(x + 0.5 - 8, y - 0.5 - 13.2) >= outer
-                    put(im, x, y, R[0] if top else R[1])
+                    put(im, x, y, R[1] if top else R[2])
                     break
     for x, y, r in ((3.2, 12.4, 2.4), (12.8, 12.4, 2.4)):
         sphere(im, x, y, r, "bone")
@@ -877,9 +885,7 @@ def redstone():
     im = cel(mound, "red", 0.4)
     for x, y in ((6, 10), (9, 9), (11, 12), (4, 12), (8, 12), (7, 11)):
         put(im, x, y, RAMPS["red"][0])
-    for x, y in ((3, 4), (12, 3), (8, 2), (13, 6), (2, 7), (5, 6)):
-        put(im, x, y, RAMPS["red"][1] if (x + y) % 2 else RAMPS["pink"][1])
-    sparkle(im, 10, 5, WHITE)
+    put(im, 8, 7, RAMPS["pink"][0]); put(im, 9, 7, WHITE); put(im, 5, 8, RAMPS["pink"][1]); put(im, 11, 9, RAMPS["pink"][0])
     return im
 
 
@@ -913,10 +919,10 @@ def emerald():
         "..whhhhh",
         ".whlllll",
         ".hlwwwww",
-        ".hlwllll",
-        ".hlwllmm",
-        ".hlwllmm",
-        ".hlwllmm",
+        ".hlwhhhh",
+        ".hlwhhhh",
+        ".hlwhhhh",
+        ".hlwhhhh",
         ".hlmmmmm",
         "..hmmmmm",
         "...hssss"]), pal("green"))
@@ -1022,6 +1028,206 @@ def wingeddiamond():
         ".......D"], shift={**SHIFT, "c": "C", "C": "D"}), P)
 
 
+# ---------- staff icons (U+F760 onward) ----------
+def banhammer():
+    # a mallet tipped over, steel head with a red ban stripe
+    im = new()
+    w = RAMPS["wood"]
+    line(im, 9, 8, 3, 14, w[2], 2); line(im, 10, 8, 4, 14, w[3])
+    head = silhouette(lambda d: d.polygon([(5, 3), (9, 0), (15, 6), (12, 9)], fill=255))
+    im.alpha_composite(cel(head, "steel", 0.4))
+    band = silhouette(lambda d: d.polygon([(8, 2), (10, 1), (14, 5), (12, 7)], fill=255))
+    im.alpha_composite(cel(band, "red", 0.5))
+    put(im, 2, 14, RAMPS["gold"][2]); put(im, 3, 14, RAMPS["gold"][3]); put(im, 2, 13, RAMPS["gold"][1])
+    return im
+
+
+def gavel():
+    # a judge's wooden gavel with gold bands, resting on its sound block
+    im = new()
+    w = RAMPS["wood"]
+    rect(im, 1, 13, 9, 14, w[2]); rect(im, 1, 13, 9, 13, w[1]); rect(im, 1, 14, 9, 14, w[3])
+    line(im, 9, 6, 4, 11, w[1], 2); line(im, 10, 6, 5, 11, w[3])
+    head = silhouette(lambda d: d.polygon([(5, 3), (8, 0), (14, 6), (11, 9)], fill=255))
+    im.alpha_composite(cel(head, "wood", 0.5))
+    for poly in ([(6, 4), (9, 1), (10, 2), (7, 5)], [(10, 8), (13, 5), (14, 6), (11, 9)]):
+        band = silhouette(lambda d, p=poly: d.polygon(p, fill=255))
+        im.alpha_composite(cel(band, "gold", 0.5))
+    return im
+
+
+def helmet():
+    # a knight's helmet: steel dome, dark visor slit and a red plume
+    P = {**tones("steel"), **tones("red", "HLMSD"), "k": NAVY_1}
+    return grid(sym([
+        "........",
+        ".......H",
+        "......HL",
+        "......HM",
+        "....wwhh",
+        "...whhll",
+        "..whllll",
+        "..hllllm",
+        "..hkkkkk",
+        "..hllllm",
+        "..hllkmm",
+        "..hlmkmm",
+        "..hmmmms",
+        "...hssss"]), P)
+
+
+def badge():
+    # a sheriff's badge: gold star with ball tips and a blue gem in the middle
+    im = new()
+    import math
+    pts = []
+    for i in range(10):
+        r = 7.0 if i % 2 == 0 else 3.6
+        a = math.radians(-90 + i * 36)
+        pts.append((8 + math.cos(a) * r, 8.4 + math.sin(a) * r))
+    st = silhouette(lambda d: d.polygon(pts, fill=255))
+    im = cel(st, "gold", 0.5)
+    for i in range(5):
+        a = math.radians(-90 + i * 72)
+        sphere(im, 8 + math.cos(a) * 6.3, 8.4 + math.sin(a) * 6.3, 1.5, "gold")
+    sphere(im, 8, 8.4, 2.4, "blue")
+    return im
+
+
+def siren():
+    # a police light: red dome with a shine, steel base and flashing sparks on both sides
+    im = new()
+    dome = silhouette(lambda d: (d.ellipse((4, 3, 12, 14), fill=255), d.rectangle((4, 9, 12, 11), fill=255)))
+    im.alpha_composite(cel(dome, "red", 0.45))
+    base = silhouette(lambda d: d.rectangle((3, 11, 13, 13), fill=255))
+    im.alpha_composite(cel(base, "steel", 0.5))
+    put(im, 6, 5, WHITE); put(im, 6, 6, RAMPS["red"][0]); put(im, 7, 4, RAMPS["red"][0])
+    for x, y, c in ((1, 5, RAMPS["red"][1]), (2, 7, RAMPS["red"][1]), (1, 9, RAMPS["red"][2]), (14, 5, RAMPS["cyan"][1]), (13, 7, RAMPS["cyan"][1]), (14, 9, RAMPS["cyan"][2])):
+        put(im, x, y, c)
+    return im
+
+
+def handcuffs():
+    # two steel cuffs joined by a short chain
+    im = new()
+    import math
+    R = RAMPS["steel"]
+    for cx in (4.2, 11.8):
+        for y in range(16):
+            for x in range(16):
+                dx, dy = x + 0.5 - cx, y + 0.5 - 8.8
+                d = math.hypot(dx, dy)
+                if 1.7 <= d <= 3.9:
+                    k = dx + dy
+                    put(im, x, y, R[0] if k < -2.2 else R[1] if k < -0.4 else R[2] if k < 1.6 else R[3])
+    for x, y, c in ((8, 8, R[1]), (7, 9, R[2]), (9, 9, R[2]), (7, 8, R[0]), (8, 9, R[3])):
+        put(im, x, y, c)
+    rect(im, 3, 3, 5, 4, R[3]); put(im, 3, 3, R[1]); rect(im, 10, 3, 12, 4, R[3]); put(im, 10, 3, R[1])
+    return im
+
+
+def ban():
+    # a red "no" sign
+    import math
+    im = new()
+    R = RAMPS["red"]
+    for y in range(16):
+        for x in range(16):
+            dx, dy = x + 0.5 - 8, y + 0.5 - 8
+            d = math.hypot(dx, dy)
+            if 5.0 <= d <= 7.4:
+                k = dx + dy
+                put(im, x, y, R[0] if k < -5 else R[1] if k < -1 else R[2] if k < 4 else R[3])
+            elif d < 5.0 and abs(dx - dy) <= 1.05:
+                put(im, x, y, R[1] if dx + dy < 0 else R[2] if dx + dy < 2.5 else R[3])
+            elif d < 5.0:
+                put(im, x, y, RAMPS["bone"][0] if dx + dy < 1 else RAMPS["bone"][1])
+    return im
+
+
+def scales():
+    # golden scales of justice: post, beam, chains and two pans
+    im = new()
+    g = RAMPS["gold"]
+    rect(im, 7, 2, 8, 12, g[2]); rect(im, 7, 2, 7, 12, g[1]); rect(im, 8, 2, 8, 12, g[3])
+    sphere(im, 8, 1.6, 1.4, "gold")
+    rect(im, 2, 3, 13, 3, g[1]); rect(im, 2, 4, 13, 4, g[3]); put(im, 2, 3, g[0])
+    for (ox, sgn) in ((2, 1), (13, -1)):
+        line(im, ox, 5, ox - 2 * sgn, 9, g[2]); line(im, ox, 5, ox + 2 * sgn, 9, g[2])
+    for x0 in (0, 10):
+        rect(im, x0, 10, x0 + 4, 10, g[1]); rect(im, x0 + 1, 11, x0 + 3, 11, g[3]); put(im, x0, 10, g[0])
+    rect(im, 4, 12, 11, 12, g[2]); rect(im, 5, 13, 10, 13, g[3]); rect(im, 4, 12, 4, 12, g[1])
+    return im
+
+
+def lock():
+    # a golden padlock with a steel shackle and a keyhole
+    P = {**tones("gold"), **tones("steel", "HLMSD"), "k": NAVY_1}
+    return grid(sym([
+        "........",
+        "....HHHH",
+        "...HHLLL",
+        "...HL...",
+        "...HL...",
+        "...HL...",
+        "..wwwwww",
+        "..hllllm",
+        "..hlllkk",
+        "..hllkkk",
+        "..hlllkk",
+        "..hllllm",
+        "..hmmmms",
+        "..hsssss",
+        "...ddddd"]), P)
+
+
+def wrench():
+    # a steel spanner: open jaw top-right, long handle
+    im = new()
+    sil = silhouette(lambda d: (d.line((3, 13, 10, 6), fill=255, width=4), d.ellipse((8, 1, 14, 7), fill=255), d.polygon([(11, 1), (15, 1), (15, 5), (13, 4)], fill=0),
+                                d.ellipse((1, 11, 5, 15), fill=255)))
+    im = cel(sil, "steel", 0.5)
+    put(im, 3, 13, (0, 0, 0, 0)); put(im, 2, 13, (0, 0, 0, 0)) if False else None
+    put(im, 9, 3, WHITE); put(im, 5, 11, RAMPS["steel"][0])
+    return im
+
+
+def headset():
+    # a gaming headset: steel band, blue ear cups with soft pads and a microphone with a red tip
+    im = new()
+    band = silhouette(lambda d: d.arc((2, 1, 14, 13), 182, 358, fill=255, width=2))
+    im.alpha_composite(cel(band, "steel", 0.5))
+    for x0 in (1, 11):
+        cup = silhouette(lambda d, x=x0: d.rectangle((x, 6, x + 3, 12), fill=255))
+        im.alpha_composite(cel(cup, "blue", 0.5))
+        rect(im, x0 + (3 if x0 == 1 else 0), 7, x0 + (3 if x0 == 1 else 0), 11, RAMPS["bone"][2])
+    line(im, 3, 12, 6, 14, RAMPS["steel"][2]); line(im, 6, 14, 8, 14, RAMPS["steel"][2]); put(im, 9, 14, RAMPS["red"][1]); put(im, 8, 14, RAMPS["red"][2])
+    return im
+
+
+def megaphone():
+    # a red megaphone with a white mouthpiece, shouting golden sound waves
+    im = new()
+    cone = silhouette(lambda d: d.polygon([(5, 6), (11, 2), (11, 12), (5, 9)], fill=255))
+    im.alpha_composite(cel(cone, "red", 0.5))
+    mp = silhouette(lambda d: d.rectangle((2, 6, 5, 9), fill=255))
+    im.alpha_composite(cel(mp, "bone", 0.5))
+    hd = silhouette(lambda d: d.rectangle((6, 10, 8, 14), fill=255))
+    im.alpha_composite(cel(hd, "coal", 0.5))
+    g = RAMPS["gold"]
+    for x, y, c in ((13, 5, g[1]), (14, 7, g[1]), (14, 8, g[2]), (13, 10, g[2]), (13, 7, g[0]), (12, 7, g[0])):
+        put(im, x, y, c)
+    return im
+
+
+def verified():
+    # a green shield with a white check mark
+    im = grid(sym(SHIELD_HALF), pal("bone", "green"))
+    for x, y in ((5, 7), (6, 8), (7, 9), (8, 8), (9, 7), (10, 6), (11, 5), (5, 6), (6, 7), (7, 8), (8, 7), (9, 6), (10, 5), (11, 4)):
+        put(im, x, y, WHITE)
+    return im
+
+
 ICONS = [("crown", crown), ("star", star), ("shield", shield), ("sword", sword), ("gem", gem), ("heart", heart),
          ("hammer", hammer), ("flame", flame), ("bolt", bolt), ("rocket", rocket), ("planet", planet), ("leaf", leaf),
          ("pickaxe", pickaxe), ("axe", axe), ("bow", bow), ("potion", potion), ("book", book), ("key", key),
@@ -1036,7 +1242,28 @@ ICONS = [("crown", crown), ("star", star), ("shield", shield), ("sword", sword),
          ("redstone", redstone), ("diamond", diamond), ("emerald", emerald), ("netherite", netherite),
          ("goldingot", goldingot), ("ironingot", ironingot), ("amethyst", amethyst), ("lapis", lapis),
          ("shootingstar", shootingstar), ("wingeddiamond", wingeddiamond)]
-MOD_ICONS = []
+MOD_ICONS = [("banhammer", banhammer), ("gavel", gavel), ("helmet", helmet), ("badge", badge), ("siren", siren), ("handcuffs", handcuffs),
+             ("ban", ban), ("scales", scales), ("lock", lock), ("wrench", wrench), ("headset", headset), ("megaphone", megaphone),
+             ("verified", verified)]
+
+
+def add_to_sheet(sheet_path):
+    """Rank icons start at row 1 of glyph_F7.png: U+F710 (crown), U+F711 (star) ... U+F751 (wingeddiamond), then the staff icons from U+F760."""
+    sheet = Image.open(sheet_path).convert("RGBA")
+    blank = Image.new("RGBA", (16, 16))
+    for i, (name, fn) in enumerate(ICONS):
+        im = outline(fn())
+        x, y = (i % 16) * 16, (1 + i // 16) * 16
+        sheet.paste(blank, (x, y))
+        sheet.paste(im, (x, y), im)
+    for j, (name, fn) in enumerate(MOD_ICONS):   # staff icons: U+F760 onward
+        im = outline(fn())
+        x, y = (j % 16) * 16, (6 + j // 16) * 16
+        sheet.paste(blank, (x, y))
+        sheet.paste(im, (x, y), im)
+    sheet.save(sheet_path)
+    print("added rank icons to", sheet_path)
+
 
 if __name__ == "__main__":
     OUT = sys.argv[1]
@@ -1048,3 +1275,11 @@ if __name__ == "__main__":
         big = im.resize((64, 64), Image.NEAREST); prev.paste(big, (i * 72 + 4, 4), big)
     prev.save(os.path.join(OUT, "_rank_preview.png"))
     print("drew", [n for n, _ in ALL])
+    if len(sys.argv) > 2:
+        add_to_sheet(sys.argv[2])
+    if len(sys.argv) > 3:   # LIGHT_DIR [names...]: icons for white web pages (the outline is a darker shade of the colour, not navy)
+        names = set(sys.argv[4:]) or {n for n, _ in ALL}
+        for name, fn in ALL:
+            if name in names:
+                outline(fn(), soft=True).save(os.path.join(sys.argv[3], f"rank_{name}.png"))
+        print("light icons:", sorted(names))
