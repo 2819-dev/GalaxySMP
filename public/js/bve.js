@@ -1,4 +1,5 @@
 // bve.galaxymc.us: the join request form and chat. Self-contained (talks to the same /api/join-requests as galaxymc.us/join).
+window.addEventListener("error", (e) => { const b = document.getElementById("box"); if (b && !b.children.length) b.textContent = "Something broke on this page: " + e.message; });
 const KEY = "gx_join_request_bve";
 const box = document.getElementById("box");
 const STATUS = { open: ["Waiting for an answer", ""], approved: ["You're in!", "done"], declined: ["Closed", "no"] };
@@ -9,9 +10,14 @@ const store = {
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === "text") n.textContent = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v); } n.append(...kids.filter((x) => x != null)); return n; };
 
 async function api(path, body) {
-  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  let res;
+  try {
+    res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  } catch (e) {
+    throw Object.assign(new Error("Couldn't reach the server. Check your connection and try again."), { status: 0 });
+  }
   const d = await res.json().catch(() => ({}));
-  if (!res.ok || !d.ok) throw Object.assign(new Error(d.error || "Something went wrong. Please try again."), { status: res.status });
+  if (!res.ok || !d.ok) throw Object.assign(new Error(d.error || `Something went wrong (error ${res.status}). Please try again.`), { status: res.status });
   return d;
 }
 
@@ -24,11 +30,12 @@ function showForm() {
     el("div", {}, el("label", { for: "gt", text: "Xbox gamertag" }), tag, el("small", { text: "Exactly as it shows in Minecraft, including spaces." })),
     el("div", {}, el("label", { for: "msg", text: "Message" }), msg), err, send);
   form.addEventListener("submit", async (e) => {
-    e.preventDefault(); err.textContent = ""; send.disabled = true;
+    e.preventDefault(); err.textContent = ""; send.disabled = true; send.textContent = "Sending…";
+    if (!tag.value.trim()) { err.textContent = "Enter your gamertag first."; send.disabled = false; send.textContent = "Send request"; return; }
     try {
       const d = await api("/api/join-requests", { gamertag: tag.value, message: msg.value.trim() || undefined, server: "bve" });
       store.set(d.token); history.replaceState(null, "", `/?r=${d.token}#join`); openChat(d.token);
-    } catch (x) { err.textContent = x.message; } finally { send.disabled = false; }
+    } catch (x) { err.textContent = x.message; } finally { send.disabled = false; send.textContent = "Send request"; }
   });
   box.replaceChildren(form);
 }
