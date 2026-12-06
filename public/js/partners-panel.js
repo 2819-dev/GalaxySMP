@@ -61,12 +61,24 @@ export function setupPartners({ loaders, toast, setBadge }) {
       return h("div", { class: "panel", style: "margin-bottom:10px" },
         h("div", { class: "cx-row", style: "justify-content:space-between;flex-wrap:wrap;gap:8px" },
           h("div", {}, h("b", { text: s.name }), " ", h("span", { class: `sg-status ${state[1]}`, text: state[0] }),
-            h("div", { class: "text-3 small", text: s.lastSeen ? `Seen ${when(s.lastSeen)} · ${s.players} online · plugin ${s.version || "?"} · token ends ${s.hint}` : `Not connected yet · token ends ${s.hint}` })),
+            h("div", { class: "text-3 small", text: s.lastSeen ? `Seen ${when(s.lastSeen)} · ${s.players} online · plugin ${s.version || "?"} · token ends ${s.hint}` : `Not connected yet · token ends ${s.hint}` }),
+            h("div", { class: "text-3 small", text: s.description ? `On the /partner page: ${s.listed ? "shown" : "hidden"} · "${s.description}"` : "Not described yet, so it isn't on the /partner page." })),
           h("div", { class: "cx-row", style: "gap:6px;flex-wrap:wrap" },
+            h("button", { class: "btn btn-secondary btn-sm", type: "button", text: "Description", onclick: () => describe(s) }),
+            h("button", { class: "btn btn-secondary btn-sm", type: "button", text: s.listed ? "Shown on the site: on" : "Shown on the site: off", onclick: () => update(s, { listed: !s.listed }) }),
             h("button", { class: "btn btn-secondary btn-sm", type: "button", text: s.opsEnabled ? "Admins are operators: on" : "Admins are operators: off", onclick: () => update(s, { opsEnabled: !s.opsEnabled }) }),
             h("button", { class: "btn btn-secondary btn-sm", type: "button", text: s.active ? "Pause" : "Resume", onclick: () => update(s, { active: !s.active }) }),
             h("button", { class: "btn btn-secondary btn-sm", type: "button", text: "Reset token", onclick: () => reset(s) }))));
     }));
+  }
+  function describe(s) {
+    const text = h("textarea", { class: "input", rows: 3, maxlength: 200, placeholder: "One or two short sentences about the server" });
+    text.value = s.description || "";
+    openDialog({
+      title: `${s.name}: description`,
+      body: h("div", { class: "form" }, field("Shown on the /partner page (max 200 letters)", text), h("p", { class: "text-3 small", style: "margin:0" }, "It only appears once \"Shown on the site\" is on. Only the name and this description are public.")),
+      actions: [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: async () => { await postJson(`/api/panel/partner-servers/${s.id}`, { description: text.value }); await loadServers(); } }],
+    });
   }
   async function update(s, body) {
     try { await postJson(`/api/panel/partner-servers/${s.id}`, body); toast("Saved."); await loadServers(); } catch (e) { toast(e.message); }

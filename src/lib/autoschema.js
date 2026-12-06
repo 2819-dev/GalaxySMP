@@ -467,6 +467,11 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS dungeon_run_players_xuid_idx ON dungeon_run_players (xuid)",
     "INSERT INTO schema_migrations (version) VALUES ('0100_raids_dungeons') ON CONFLICT DO NOTHING",
   ]],
+  ["0101_network_listing", [
+    "ALTER TABLE partner_servers ADD COLUMN IF NOT EXISTS description text",
+    "ALTER TABLE partner_servers ADD COLUMN IF NOT EXISTS listed boolean NOT NULL DEFAULT false",
+    "INSERT INTO schema_migrations (version) VALUES ('0101_network_listing') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

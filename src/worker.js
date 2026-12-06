@@ -132,6 +132,7 @@ const routes = [
   ["POST", "/api/trades/:id/:action", trades.tradeAction],
   ["GET", "/api/shops", (req, env) => shops.listShops(req, env)],
   ["POST", "/api/join-requests", (req, env) => joinreq.createJoinRequest(req, env)],
+  ["GET", "/api/network-servers", (req, env) => partners.publicServers(req, env)],
   ["POST", "/api/partner-requests", (req, env) => partners.createRequest(req, env)],
   ["POST", "/api/partner-requests/summary", (req, env) => partners.summary(req, env)],
   ["GET", "/api/partner-requests/:token", partners.getRequest],

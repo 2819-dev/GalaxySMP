@@ -178,3 +178,14 @@ const fromLink = new URLSearchParams(location.search).get("r");
 if (fromLink && TOKEN_RE.test(fromLink)) openChat(fromLink);
 else if (store.all().length) showList();
 else showForm();
+
+// the servers on the network (name and a short description), only when there are any
+(async () => {
+  try {
+    const res = await fetch("/api/network-servers");
+    const d = await res.json();
+    if (!d.ok || !d.servers.length) return;
+    document.getElementById("on-network-list").replaceChildren(...d.servers.map((s) => h("article", { class: "panel" }, h("h3", { style: "margin:0 0 6px", text: s.name }), h("p", { class: "text-2", style: "margin:0", text: s.description }))));
+    document.getElementById("on-network").hidden = false;
+  } catch { /* the list is optional */ }
+})();

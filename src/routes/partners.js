@@ -212,7 +212,7 @@ export async function decide(request, env, ctx, url, params) {
 // ---------- network servers (the owner) ----------
 const serverOut = (s) => ({
   id: Number(s.id), name: s.name, requestId: s.request_id ? Number(s.request_id) : null, active: s.active, opsEnabled: s.ops_enabled,
-  hint: s.token_hint, createdAt: s.created_at, lastSeen: s.last_seen_at, players: s.players_online, version: s.plugin_version || null,
+  description: s.description || "", listed: Boolean(s.listed), hint: s.token_hint, createdAt: s.created_at, lastSeen: s.last_seen_at, players: s.players_online, version: s.plugin_version || null,
   online: Boolean(s.last_seen_at) && Date.now() - new Date(s.last_seen_at).getTime() < ONLINE_SECONDS * 1000,
 });
 const setupFile = (tok) => JSON.stringify({ token: tok, website: config.website || "https://galaxymc.us" }, null, 2) + "\n";
@@ -255,17 +255,26 @@ export async function resetServer(request, env, ctx, url, params) {
   return json({ ok: true, server: serverOut(s), token: tok, setup: setupFile(tok) });
 }
 
-// POST /api/panel/partner-servers/:id { active, opsEnabled }
+// POST /api/panel/partner-servers/:id { active, opsEnabled, description, listed }
 export async function updateServer(request, env, ctx, url, params) {
   const user = await requireOwner(request, env);
   const b = await readJson(request);
   const sql = getDb(env);
+  const description = typeof b.description === "string" ? clip(b.description, 200) : null;
   const [s] = await sql`UPDATE partner_servers SET active = coalesce(${typeof b.active === "boolean" ? b.active : null}, active),
-                               ops_enabled = coalesce(${typeof b.opsEnabled === "boolean" ? b.opsEnabled : null}, ops_enabled)
+                               ops_enabled = coalesce(${typeof b.opsEnabled === "boolean" ? b.opsEnabled : null}, ops_enabled),
+                               description = coalesce(${description}, description),
+                               listed = coalesce(${typeof b.listed === "boolean" ? b.listed : null}, listed)
                          WHERE id = ${Number(params.id) || 0} RETURNING *`;
   if (!s) throw new HttpError(404, "That server no longer exists.");
-  await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, 'partner_server.update', ${JSON.stringify({ name: s.name, active: s.active, opsEnabled: s.ops_enabled })}::jsonb)`;
+  await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, 'partner_server.update', ${JSON.stringify({ name: s.name, active: s.active, opsEnabled: s.ops_enabled, listed: s.listed })}::jsonb)`;
   return json({ ok: true, server: serverOut(s) });
+}
+
+// GET /api/network-servers (public): the servers shown on the /partner page, name and a short description only
+export async function publicServers(request, env) {
+  const rows = await getDb(env)`SELECT name, description FROM partner_servers WHERE active AND listed AND coalesce(description, '') <> '' ORDER BY id`;
+  return json({ ok: true, servers: rows.map((r) => ({ name: r.name, description: r.description })) }, 200, { "Cache-Control": "public, max-age=60" });
 }
 
 // ---------- the partner plugin (token, not a login) ----------
