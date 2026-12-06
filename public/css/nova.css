@@ -538,3 +538,24 @@ html[data-theme="light"] .channel[aria-current="true"] .hash { color: #bfeaff; }
 @media (prefers-reduced-motion: reduce) {
   body::after, html::before, .orb, .cube, .float-chip, .eyebrow::before, .stats-strip > div::after, .status-hero .dot { animation: none !important; }
 }
+
+/* ---------- Flat buttons: no drop shadows or dark edges on buttons, chips and tabs ---------- */
+.btn, .btn:hover, .btn:active, .btn-primary, .btn-primary:hover, .btn-primary:active, .btn-secondary, .btn-secondary:hover, .btn-secondary:active,
+.btn-danger, .btn-ghost, html[data-skin] .btn-primary, html[data-skin] .btn-primary:hover,
+html[data-theme="light"] .btn-primary, html[data-theme="light"] .btn-secondary, html[data-theme="light"] .hero-stage .btn-secondary,
+.nav-links a[aria-current="page"], .drawer-links a[aria-current="page"], .tab[aria-selected="true"], html[data-theme="light"] .tab[aria-selected="true"],
+.channel[aria-current="true"], .eyebrow, .hero-stage .status-line, .float-chip, .float-chip .gi, .ip-chip, .badge, .world .ico, .world:nth-child(n) .ico, .feature .ico {
+  box-shadow: none; text-shadow: none;
+}
+.btn { border-color: transparent; transition: transform .12s ease, filter .15s, background-color .15s, border-color .15s; }
+.btn-primary { border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+.btn-primary:hover { filter: brightness(1.12); transform: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+.btn-secondary, html[data-theme="light"] .btn-secondary, html[data-theme="light"] .hero-stage .btn-secondary { border-color: var(--nv-line); }
+.btn-secondary:hover { filter: brightness(1.15); transform: none; border-color: var(--nv-line-hi); }
+html[data-theme="light"] .btn-secondary:hover { border-color: var(--nv-line-hi); }
+.btn-danger { border-color: rgba(240, 86, 111, .5); }
+.btn:active, .btn-primary:active, .btn-secondary:active { transform: translateY(1px); filter: brightness(.95); }
+html[data-theme="light"] .btn { border-color: transparent; }
+html[data-theme="light"] .btn-secondary, html[data-theme="light"] .btn-secondary:hover { border-color: var(--nv-line); }
+html[data-theme="light"] .btn-secondary:hover { border-color: var(--nv-line-hi); }
+html[data-theme="light"] .btn-danger { border-color: rgba(214, 54, 85, .5); }
