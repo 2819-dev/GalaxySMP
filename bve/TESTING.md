@@ -47,7 +47,7 @@ Nothing in the add-on has been run in Minecraft yet. Work top to bottom and note
 - [ ] Crafting table, furnace (lit and unlit), doors, trapdoors, torch, ladder, TNT, glowstone look new.
 - [ ] Flowers, tall grass, wheat growing stages, farmland, cactus, pumpkin and melon look new.
 - [ ] Note any block that still looks vanilla, and any that looks broken (missing, black/purple, stretched).
-- [ ] Spawn a creeper, zombie, skeleton, pig and chicken (`/summon creeper`, etc.) and put on a full set of armour: faces, bodies and limbs line up, nothing looks scrambled or stretched.
+- [ ] Spawn a creeper, zombie, skeleton, pig and chicken (`/summon creeper`, etc.), plus a cow, sheep (shear it too), spider, enderman and slime and put on a full set of armour: faces, bodies and limbs line up, nothing looks scrambled or stretched.
 - [ ] Mixed look is expected for: chests, beds, other mobs, lava, fire.
 
 ## 7. Realm (only after the world test passes)

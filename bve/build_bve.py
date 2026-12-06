@@ -41,6 +41,7 @@ def textures():
     t.update(plant_textures())
     t.update(item_textures())
     t.update(mob_textures())
+    t.update(more_mobs())
     t.update(armor_textures())
     # colour maps: bright minty grass and leaves, one gradient each
     for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
@@ -548,7 +549,9 @@ def paint_box(im, u, v, w, h, d, base, shade=18, edge=None):
 
 def spots(im, box, col, n, seed):
     r = random.Random(seed); d = ImageDraw.Draw(im); x0, y0, x1, y1 = box
-    for _ in range(n): d.point((r.randint(x0, x1 - 1), r.randint(y0, y1 - 1)), fill=col + (255,))
+    for _ in range(n):
+        x, y = r.randint(x0, x1 - 1), r.randint(y0, y1 - 1)
+        if im.getpixel((x, y))[3]: d.point((x, y), fill=col + (255,))   # only on painted faces
 
 def eyes(im, x, y, col=(40, 48, 80), gap=4):
     d = ImageDraw.Draw(im); d.rectangle([x, y, x + 1, y + 1], fill=col + (255,)); d.rectangle([x + gap, y, x + gap + 1, y + 1], fill=col + (255,))
@@ -583,6 +586,38 @@ def mob_textures():
     paint_box(im, 26, 0, 3, 5, 3, (255, 200, 110)); paint_box(im, 24, 13, 1, 4, 6, lighten(w, -8))
     eyes(im, 3, 4, (50, 50, 90), 2)
     t[E + "chicken.png"] = png(im)
+    return t
+
+def more_mobs():
+    t = {}; E = "textures/entity/"
+    def canvas(w=64, h=32): return Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    # cow: cream with soft lilac patches
+    im = canvas(); cream, patch = (255, 244, 230), (190, 170, 230)
+    paint_box(im, 0, 0, 8, 8, 6, cream); paint_box(im, 22, 0, 1, 3, 1, (255, 255, 255)); paint_box(im, 18, 4, 12, 18, 10, cream); paint_box(im, 0, 16, 4, 12, 4, lighten(cream, -8))
+    for box, n in (((18, 14, 46, 32), 40), ((6, 6, 14, 14), 4)): spots(im, box, patch, n, 5)
+    ImageDraw.Draw(im).rectangle([7, 12, 10, 13], fill=(255, 200, 190, 255)); eyes(im, 7, 8, (60, 50, 80), 4)
+    t[E + "cow/cow.png"] = png(im)
+    # sheep: face + body, then a fluffy fur layer
+    im = canvas(); face = (255, 224, 214)
+    paint_box(im, 0, 0, 6, 6, 8, face); paint_box(im, 28, 8, 8, 16, 6, face); paint_box(im, 0, 16, 4, 12, 4, face)
+    eyes(im, 8, 10, (60, 50, 80), 3); t[E + "sheep/sheep.png"] = png(im)
+    fur = canvas(); wool = (255, 255, 255)
+    paint_box(fur, 0, 0, 6, 6, 6, wool); paint_box(fur, 28, 8, 8, 16, 6, wool); paint_box(fur, 0, 16, 6, 6, 6, lighten(wool, -6))
+    spots(fur, (28, 8, 64, 30), (236, 240, 250), 70, 6)
+    t[E + "sheep/sheep_fur.png"] = png(fur); t[E + "sheep.png"] = png(im)
+    # spider: dusky plum with big glowing-pink eyes
+    im = canvas(); sp = (170, 150, 210)
+    paint_box(im, 32, 4, 8, 8, 8, sp); paint_box(im, 0, 0, 6, 6, 6, lighten(sp, -10)); paint_box(im, 0, 12, 10, 8, 12, lighten(sp, -6)); paint_box(im, 18, 0, 16, 2, 2, lighten(sp, -16))
+    d = ImageDraw.Draw(im); [d.rectangle([x, 14, x + 1, 15], fill=(255, 130, 190, 255)) for x in (42, 45, 48, 51)][:0]; d.rectangle([43, 14, 44, 15], fill=(255, 130, 190, 255)); d.rectangle([48, 14, 49, 15], fill=(255, 130, 190, 255))
+    t[E + "spider/spider.png"] = png(im)
+    # enderman: deep dusk blue-violet, long and elegant
+    im = canvas(); en = (92, 86, 150)
+    paint_box(im, 0, 0, 8, 8, 8, en); paint_box(im, 32, 16, 8, 12, 4, lighten(en, -6)); paint_box(im, 56, 0, 2, 30, 2, lighten(en, -12))
+    t[E + "enderman/enderman.png"] = png(im)
+    # slime: translucent mint jelly with a darker core
+    im = canvas(); out = Image.new("RGBA", (64, 32), (0, 0, 0, 0)); paint_box(out, 0, 0, 8, 8, 8, (150, 240, 190)); a = out.getchannel("A").point(lambda v: 170 if v else 0); out.putalpha(a)
+    im.alpha_composite(out); paint_box(im, 0, 16, 6, 6, 6, (96, 206, 150)); ImageDraw.Draw(im).rectangle([6, 23, 7, 24], fill=(50, 90, 80, 255)); ImageDraw.Draw(im).rectangle([10, 23, 11, 24], fill=(50, 90, 80, 255))
+    t[E + "slime/slime.png"] = png(im)
     return t
 
 def armor_textures():
