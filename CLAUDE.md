@@ -4,6 +4,8 @@
   (new `id`, professional title and body). The website posts it to #Updates once, by itself.
 - Small database changes can go in `src/lib/autoschema.js` (they run automatically, must be safe to run twice).
   Also keep a copy in `migrations/`.
+- The plugin wheel can only be built in the cloud session titled "Build GalaxyLink" (it holds PLUGIN_SECRET). Never create a new
+  session for each deploy: send that one session a message (`send_message`) to build the latest `main`, and only create it again if it is gone.
 - Never use the word "Webshop" on the site; it's the "Store".
 - Join/leave lines in #Chat are messages with `kind = 'presence'` and no `user_id`. Anything that counts, searches or notifies about
   messages must leave them out (unread counts, search, "while you were away" and Wrapped already do).

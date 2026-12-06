@@ -2,7 +2,7 @@
 
 A plain, modern thin-and-light notebook, open on the desk:
   * a silver aluminium body with a slim base (a darker bottom plate under a thin deck), thin black bezel, a tiny camera dot,
-  * the screen shows a soft colour-wave wallpaper, a thin translucent menu bar, a small clock widget and a small floating dock of five flat app tiles,
+  * the screen shows a soft colour-wave wallpaper, a thin translucent menu bar, a small round clock and a small floating dock of five flat app tiles,
   * the keyboard deck has speaker grilles, a keyboard with a function row and a space bar, and a big trackpad; two USB-C ports on one side,
   * the lid back is plain, clean aluminium with no marks of any kind.
 It is just a normal, modern laptop.
@@ -148,7 +148,7 @@ def tile(reg, x, y, col):
 
 
 def home_screen(reg, x0, y0, w=26, h=16):
-    """The desktop: wave wallpaper, a thin translucent menu bar, a small clock widget and a floating dock of five flat tiles."""
+    """The desktop: wave wallpaper, a thin translucent menu bar, a small round clock and a floating dock of five flat tiles."""
     x1, y1 = x0 + w - 1, y0 + h - 1
     wave_wallpaper(reg, x0, y0, w, h)
     # the menu bar: one dark, see-through row; a bold title and three menus on the left, status marks and a battery on the right
@@ -159,13 +159,16 @@ def home_screen(reg, x0, y0, w=26, h=16):
         reg.hline(y0, x0 + a, x0 + b, hx("#aab9d0"))
     reg.px(x1 - 7, y0, hx("#dfe8f4")); reg.px(x1 - 5, y0, hx("#dfe8f4"))
     reg.hline(y0, x1 - 3, x1 - 1, hx("#ffffff"))
-    # the clock widget: dark frosted glass with white digits and a light rim on the top and left
-    wx, wy = x0 + 10, y0 + 2
-    for yy in range(wy, wy + 7):
-        for xx in range(wx, wx + 15):
-            reg.tint(xx, yy, hx("#03070d"), 0.58)
-    reg.hline(wy, wx, wx + 14, mix(reg.get(wx, wy), hx("#ffffff"), 0.4)); reg.vline(wx, wy + 1, wy + 6, mix(reg.get(wx, wy + 1), hx("#ffffff"), 0.25))
-    text(reg, wx + 1, wy + 1, "8:15", hx("#ffffff"))
+    # the clock widget: a small round clock in dark frosted glass (5 x 5), top right, with its hands at three o'clock
+    wx, wy = x1 - 6, y0 + 2
+    for yy in range(5):
+        for xx in range(5):
+            if xx in (0, 4) and yy in (0, 4):
+                continue                                                      # round the corners
+            reg.tint(wx + xx, wy + yy, hx("#03070d"), 0.62)
+    for hx_, hy_ in ((2, 1), (2, 2), (3, 2)):                                 # the hands: the long one up, the short one to the right (three o'clock)
+        reg.px(wx + hx_, wy + hy_, hx("#ffffff"))
+    reg.tint(wx + 2, wy, hx("#ffffff"), 0.7)                                  # the tip of the long hand fades into the rim
     # the dock: a frosted white bar floating a little above the bottom edge, with five flat tiles
     dx0, dx1, dy0, dy1 = x0 + 2, x0 + 22, y1 - 5, y1 - 1
     for yy in range(dy0, dy1 + 1):
