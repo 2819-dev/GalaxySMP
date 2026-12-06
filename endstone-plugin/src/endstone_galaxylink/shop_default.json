@@ -683,6 +683,34 @@
      "buy": 900,
      "sell": null,
      "icon": "textures/ui/gsmp_laptop_icon"
+    },
+    {
+     "id": "galaxysmp:tv",
+     "name": "TV",
+     "buy": 1200,
+     "sell": null,
+     "icon": "textures/ui/gsmp_tv_icon"
+    },
+    {
+     "id": "galaxysmp:console",
+     "name": "Game Console",
+     "buy": 1000,
+     "sell": null,
+     "icon": "textures/ui/gsmp_console_icon"
+    },
+    {
+     "id": "galaxysmp:tablet",
+     "name": "Tablet",
+     "buy": 700,
+     "sell": null,
+     "icon": "textures/ui/gsmp_tablet_icon"
+    },
+    {
+     "id": "galaxysmp:speaker",
+     "name": "Smart Speaker",
+     "buy": 600,
+     "sell": null,
+     "icon": "textures/ui/gsmp_speaker_icon"
     }
    ]
   }

@@ -1017,7 +1017,7 @@ Find it at galaxymc.us/partner.`,
 - **Blocks:** the Minigame Computer, the Computer and the Laptop have new space-themed screens.
 - **Pets and snacks:** dumplings and blubs have new faces and details, and the potato chip bags and the dumpling treat were redrawn. Penguins keep their classic look.
 - **Website:** the rank, voice and Play pictures on the site were updated to match.
-- **Needs the add-on:** this uses **blocks pack 1.0.39** and **icons pack 1.36.0** (both in the new GalaxySMP.mcaddon). Players will download the updated packs the next time they join.`,
+- **Needs the add-on:** this uses **blocks pack 1.0.40** and **icons pack 1.37.0** (both in the new GalaxySMP.mcaddon). Players will download the updated packs the next time they join.`,
   },
   {
     id: "2026-12-06-pets-know-their-place",
@@ -1026,7 +1026,18 @@ Find it at galaxymc.us/partner.`,
 - **They know their own side:** a penguin that lives at home knows its icy shore with water, ice and fish. If it wanders into a blubs' grove, or a blub ends up on the ice, it notices within seconds and walks back to its own part of the room.
 - **No more pointless trips:** pets no longer set out for trees, water or snow in a place that belongs to another kind of pet.
 - **Fewer complaints:** a pet that can walk back no longer says it isn't comfortable. It only gives its building advice when it has nowhere better to go. Pets that follow their owner are never pulled away from them.
-- **Plugin update:** this ships in **GalaxyLink 2.108.0**. Replace the plugin file on the server and restart once to use it.`,
+- **Plugin update:** this ships in **GalaxyLink 2.109.0**. Replace the plugin file on the server and restart once to use it.`,
+  },
+  {
+    id: "2026-12-06-modern-decor-blocks",
+    title: "New decoration blocks: TV, Game Console, Tablet and Smart Speaker",
+    body: `Four new everyday gadgets are available for your builds. They look like the real thing, with clean modern designs.
+- **TV:** a flat-screen TV on a stand.
+- **Game Console:** a sleek console with a glowing power light.
+- **Tablet:** a slim tablet standing on a desk.
+- **Smart Speaker:** a fabric speaker with a soft light ring.
+- **Where to get them:** open /shop and choose Decoration, or craft them at a crafting table. They face you when you place them.
+- **Needs the add-on:** this uses **blocks pack 1.0.40** and **icons pack 1.37.0** (both in the new GalaxySMP.mcaddon), and **GalaxyLink 2.109.0** adds them to the shop. Existing shops get the four blocks added once, and your own prices are kept.`,
   },
 ];
 

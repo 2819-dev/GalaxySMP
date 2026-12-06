@@ -32,24 +32,36 @@ def add_new_items(shop):
 
 
 LAPTOP = "galaxysmp:laptop"
+MODERN_BLOCKS = ["galaxysmp:tv", "galaxysmp:console", "galaxysmp:tablet", "galaxysmp:speaker"]
+
+
+def add_decor_items(shop, ids):
+    """Adds these decoration items (by id, from the default price list) to the Decoration category of a price list saved before
+    they existed (the category is made again if it is gone). Items already there are left alone. Callers run it once, so an
+    Admin who removes an item later keeps it removed."""
+    cats = shop.setdefault("categories", [])
+    default_decor = next((c for c in default_shop()["categories"] if c.get("id") == "decor"), None)
+    for item_id in ids:
+        if any(it.get("id") == item_id for c in cats for it in c.get("items", [])):
+            continue
+        item = next((dict(it) for it in (default_decor or {}).get("items", []) if it.get("id") == item_id), None)
+        if not item:
+            continue
+        decor = next((c for c in cats if c.get("id") == "decor"), None)
+        if decor is None:
+            cats.append({**default_decor, "items": [item]})
+        else:
+            decor.setdefault("items", []).append(item)
+    return shop
 
 
 def add_laptop(shop):
-    """Adds the Laptop to the Decoration category of a price list saved before it existed (the
-    category is made again if it is gone). Runs once, so an Admin who removes it later keeps it removed."""
-    cats = shop.setdefault("categories", [])
-    if any(it.get("id") == LAPTOP for c in cats for it in c.get("items", [])):
-        return shop
-    default_decor = next((c for c in default_shop()["categories"] if c.get("id") == "decor"), None)
-    laptop = next((dict(it) for it in (default_decor or {}).get("items", []) if it.get("id") == LAPTOP), None)
-    if not laptop:
-        return shop
-    decor = next((c for c in cats if c.get("id") == "decor"), None)
-    if decor is None:
-        cats.append({**default_decor, "items": [laptop]})
-    else:
-        decor.setdefault("items", []).append(laptop)
-    return shop
+    return add_decor_items(shop, [LAPTOP])
+
+
+def add_modern_blocks(shop):
+    """The TV, Game Console, Tablet and Smart Speaker (2.108)."""
+    return add_decor_items(shop, MODERN_BLOCKS)
 
 
 class Shop:
@@ -65,6 +77,10 @@ class Shop:
             saved = add_laptop(saved)
             self.eco.set_config("shop", saved)
         self.eco.set_config("shop_added_laptop", True)
+        if saved and not self.eco.get_config("shop_added_modern_blocks"):
+            saved = add_modern_blocks(saved)
+            self.eco.set_config("shop", saved)
+        self.eco.set_config("shop_added_modern_blocks", True)
         self.set_shop(saved or default_shop(), save=False)
 
     # ---------- prices ----------
