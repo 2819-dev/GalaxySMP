@@ -39,6 +39,7 @@ def textures():
     t.update(utility_blocks())
     t.update(more_blocks())
     t.update(plant_textures())
+    t.update(item_textures())
     # colour maps: bright minty grass and leaves, one gradient each
     for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
         im = Image.new("RGBA", (256, 256))
@@ -411,6 +412,118 @@ def plant_textures():
     vine.putalpha(mask); add("vine", vine)
     lily, d = sprite(); d.ellipse([1, 3, 14, 13], fill=(130, 226, 150, 255)); d.polygon([(8, 8), (15, 3), (15, 8)], fill=(0, 0, 0, 0)); add("waterlily", lily)
     t["textures/blocks/water_flow.png"] = png(flow_frames())
+    return t
+
+# ---- items, tools, armour, food (drawn big, then shrunk, so every edge is smooth) ----
+K = 8
+class Pen:
+    def __init__(self): self.im = Image.new("RGBA", (16 * K, 16 * K), (0, 0, 0, 0)); self.d = ImageDraw.Draw(self.im)
+    def _p(self, pts): return [(x * K, y * K) for x, y in pts]
+    def line(self, pts, w, col, edge=None):
+        if edge: self.d.line(self._p(pts), fill=edge + (255,), width=int((w + 1.2) * K), joint="curve"); [self.d.ellipse([x * K - (w + 1.2) * K / 2, y * K - (w + 1.2) * K / 2, x * K + (w + 1.2) * K / 2, y * K + (w + 1.2) * K / 2], fill=edge + (255,)) for x, y in (pts[0], pts[-1])]
+        self.d.line(self._p(pts), fill=col + (255,), width=int(w * K), joint="curve")
+        for x, y in (pts[0], pts[-1]): self.d.ellipse([x * K - w * K / 2, y * K - w * K / 2, x * K + w * K / 2, y * K + w * K / 2], fill=col + (255,))
+    def poly(self, pts, col, edge=None):
+        self.d.polygon(self._p(pts), fill=col + (255,), outline=(edge + (255,)) if edge else None, width=K if edge else 0)
+    def ell(self, box, col, edge=None):
+        self.d.ellipse([v * K for v in box], fill=col + (255,), outline=(edge + (255,)) if edge else None, width=K if edge else 0)
+    def rr(self, box, r, col, edge=None):
+        self.d.rounded_rectangle([v * K for v in box], r * K, fill=col + (255,), outline=(edge + (255,)) if edge else None, width=K if edge else 0)
+    def done(self): return self.im.resize((16, 16), Image.LANCZOS)
+
+METAL = {"wooden": (238, 202, 142), "stone": (206, 212, 226), "iron": (240, 244, 250), "golden": (255, 224, 110),
+         "diamond": (120, 236, 244), "netherite": (126, 112, 160)}
+STICK = (196, 150, 100)
+def dk(c): return lighten(c, -48)
+
+def tool(kind, c):
+    p = Pen(); e = dk(c)
+    p.line([(2.5, 13.5), (9, 7)], 1.6, STICK, dk(STICK))
+    if kind == "sword":
+        p.line([(7.5, 8.5), (13.5, 2.5)], 2.6, c, e); p.line([(5.5, 9), (9, 12.5)], 1.7, lighten(c, -20), e)
+    elif kind == "pickaxe":
+        p.line([(4.5, 6), (6.5, 3.2), (10, 2.4), (13, 4.5), (13.6, 8)], 2.2, c, e)
+    elif kind == "axe":
+        p.poly([(7, 3), (12, 2), (13.5, 6.5), (10, 8.5), (8, 7.5)], c, e)
+    elif kind == "shovel":
+        p.ell([8.5, 1.5, 14, 7], c, e)
+    elif kind == "hoe":
+        p.line([(7, 3.5), (11, 2.5), (13.5, 4.5)], 2.0, c, e)
+    return p.done()
+
+def armor(kind, c):
+    p = Pen(); e = dk(c); hi = lighten(c, 14)
+    if kind == "helmet":
+        p.rr([3, 4, 13, 13], 3.5, c, e); p.d.rectangle([5.5 * K, 9 * K, 10.5 * K, 13.9 * K], fill=(0, 0, 0, 0)); p.line([(5.2, 9), (10.8, 9)], .7, e); p.line([(5.2, 9), (5.2, 13.5)], .7, e); p.line([(10.8, 9), (10.8, 13.5)], .7, e)
+    elif kind == "chestplate":
+        p.rr([2, 2.5, 6, 8], 1.8, c, e); p.rr([10, 2.5, 14, 8], 1.8, c, e); p.rr([3.5, 3.5, 12.5, 14.5], 2.5, c, e); p.line([(8, 5), (8, 14)], .8, hi)
+    elif kind == "leggings":
+        p.rr([3, 2, 13, 6], 1.5, c, e); p.rr([3, 5, 7.3, 14.5], 1.6, c, e); p.rr([8.7, 5, 13, 14.5], 1.6, c, e)
+    elif kind == "boots":
+        p.rr([2.5, 6, 7, 13.5], 1.6, c, e); p.rr([9, 6, 13.5, 13.5], 1.6, c, e); p.rr([1.5, 11, 7.2, 14.5], 1.5, lighten(c, -10), e); p.rr([8.8, 11, 14.5, 14.5], 1.5, lighten(c, -10), e)
+    return p.done()
+
+def ingot(c):
+    p = Pen(); e = dk(c); p.poly([(2.5, 11), (5, 6.5), (13.5, 6.5), (11, 11)], lighten(c, 14), e); p.poly([(2.5, 11), (11, 11), (11, 13), (2.5, 13)], c, e); p.poly([(11, 11), (13.5, 6.5), (13.5, 8.8), (11, 13)], lighten(c, -14), e); return p.done()
+
+def gem(c):
+    p = Pen(); e = dk(c); p.poly([(8, 1.8), (13.5, 6), (8, 14.2), (2.5, 6)], c, e); p.poly([(8, 1.8), (10.5, 6), (8, 14.2), (5.5, 6)], lighten(c, 22)); p.line([(2.8, 6), (13.2, 6)], .7, lighten(c, -20)); return p.done()
+
+def food_round(c, leaf=None, stem=(150, 110, 80)):
+    p = Pen(); e = dk(c); p.ell([2.5, 3.5, 13.5, 14], c, e); p.ell([4.5, 5, 7, 8], lighten(c, 30)); p.line([(8, 4), (8.5, 1.5)], 1, stem)
+    if leaf: p.ell([8.5, 1.5, 12.5, 4], leaf, dk(leaf))
+    return p.done()
+
+def meat(c, bone=True):
+    p = Pen(); e = dk(c)
+    if bone: p.line([(4, 12), (7, 9)], 1.6, (255, 248, 236), (216, 204, 190))
+    p.ell([5, 3, 14, 11.5], c, e); p.ell([7, 4.8, 10, 7], lighten(c, 30)); return p.done()
+
+def simple(kind):
+    p = Pen()
+    if kind == "bread": p.rr([2, 5.5, 14, 12.5], 3.5, (255, 214, 140), (196, 150, 90)); [p.line([(x, 6.8), (x + 1.4, 9.5)], .8, (222, 170, 100)) for x in (5, 8, 11)]
+    elif kind == "stick": p.line([(3, 13), (13, 3)], 1.8, STICK, dk(STICK))
+    elif kind == "coal": p.ell([3, 3.5, 13, 13.5], (96, 104, 130), (62, 68, 92)); p.ell([5, 5.5, 8, 8], (150, 158, 184))
+    elif kind == "redstone": p.ell([3, 7, 13, 13.5], (255, 90, 110), (200, 50, 80)); p.ell([5, 8, 8, 10.5], (255, 170, 180))
+    elif kind == "string": p.line([(3, 13), (6, 8), (10, 10), (13, 3)], .9, (250, 250, 255), (200, 204, 216))
+    elif kind == "feather": p.poly([(3, 13.5), (4, 7), (11, 2), (13.5, 3), (12, 9), (6, 13)], (255, 255, 255), (200, 210, 230)); p.line([(3.5, 13.5), (11, 4)], .7, (200, 210, 230))
+    elif kind == "bone": p.line([(4, 12), (12, 4)], 2.2, (255, 250, 240), (212, 204, 190)); [p.ell([a, b, a + 3, b + 3], (255, 250, 240), (212, 204, 190)) for a, b in ((2, 10.5), (3.5, 12), (10.5, 2), (12, 3.5))]
+    elif kind == "paper": p.rr([3.5, 2.5, 12.5, 13.5], 1, (255, 255, 255), (206, 214, 232)); [p.line([(5.5, y), (10.5, y)], .6, (190, 200, 224)) for y in (5, 7.5, 10)]
+    elif kind == "book": p.rr([3, 2.5, 13, 13.5], 1.5, (120, 160, 255), (70, 100, 200)); p.rr([4.5, 4, 11.5, 12], .8, (255, 252, 240)); 
+    elif kind == "bucket": p.poly([(3.5, 4.5), (12.5, 4.5), (11, 13.5), (5, 13.5)], (236, 240, 248), (150, 158, 178)); p.line([(4.5, 5), (8, 2.5), (11.5, 5)], .8, (150, 158, 178))
+    elif kind == "arrow": p.line([(3, 13), (12, 4)], 1.0, STICK, dk(STICK)); p.poly([(11, 1.8), (14.2, 1.8), (14.2, 5)], (206, 212, 226), (150, 158, 178)); p.poly([(2.5, 11), (2.5, 13.5), (5, 13.5)], (255, 255, 255), (200, 210, 230))
+    elif kind == "bow": p.line([(4, 2.5), (11, 8), (4, 13.5)], 1.6, STICK, dk(STICK)); p.line([(4, 2.5), (4, 13.5)], .5, (250, 250, 255))
+    elif kind == "ender_pearl": p.ell([3, 3, 13, 13], (130, 226, 190), (70, 150, 130)); p.ell([5, 5, 8, 8], (210, 255, 240))
+    elif kind == "snowball": p.ell([3, 3, 13, 13], (255, 255, 255), (190, 214, 240)); p.ell([5, 5, 8, 8], (240, 248, 255))
+    elif kind == "egg": p.ell([4, 2.5, 12, 13.5], (255, 246, 226), (214, 196, 160)); p.ell([6, 4, 8.3, 7], (255, 255, 255))
+    elif kind == "flint": p.poly([(4, 12), (3, 6), (8, 2.5), (13, 6), (11, 12.5)], (150, 156, 176), (96, 102, 128)); p.line([(6, 6), (9, 4.5)], .8, (200, 206, 224))
+    elif kind == "leather": p.rr([3, 3, 13, 13], 2.5, (214, 150, 110), (160, 100, 70)); p.line([(5, 6), (11, 6)], .6, (240, 190, 150))
+    elif kind == "cookie": p.ell([2.5, 2.5, 13.5, 13.5], (236, 186, 120), (176, 126, 76)); [p.ell([a, b, a + 2, b + 2], (110, 76, 60)) for a, b in ((5, 5), (9, 6), (6, 9.5), (10, 10))]
+    elif kind == "wheat": p.line([(8, 14), (8, 3)], .9, (206, 176, 100)); [p.ell([6, y, 10, y + 2.6], (255, 214, 100), (206, 160, 60)) for y in (2, 4.8, 7.6)]
+    return p.done()
+
+def item_textures():
+    I = "textures/items/"; t = {}
+    def add(name, im, *aliases):
+        for n in (name,) + aliases: t[I + n + ".png"] = png(im)
+    for mat, c in METAL.items():
+        tag = {"wooden": "wood", "golden": "gold"}.get(mat, mat)
+        for kind in ("sword", "pickaxe", "axe", "shovel", "hoe"): add(f"{tag}_{kind}", tool(kind, c))
+    armor_mats = {"leather": (214, 150, 110), "chainmail": (210, 216, 230), "iron": METAL["iron"], "gold": METAL["golden"], "diamond": METAL["diamond"], "netherite": METAL["netherite"]}
+    for mat, c in armor_mats.items():
+        for kind in ("helmet", "chestplate", "leggings", "boots"): add(f"{mat}_{kind}", armor(kind, c))
+    for name, c in {"iron_ingot": METAL["iron"], "gold_ingot": METAL["golden"], "copper_ingot": (255, 168, 120), "netherite_ingot": METAL["netherite"]}.items(): add(name, ingot(c))
+    for name, c in {"diamond": METAL["diamond"], "emerald": (110, 232, 150), "quartz": (252, 248, 248), "amethyst_shard": (200, 160, 250)}.items(): add(name, gem(c))
+    add("apple", food_round((255, 120, 130), (150, 226, 130))); add("apple_golden", food_round((255, 220, 100), (150, 226, 130)))
+    add("carrot", meat((255, 170, 90), False)); add("potato", food_round((236, 210, 160))); add("potato_baked", food_round((250, 190, 110)))
+    add("beef_raw", meat((255, 130, 140))); add("beef_cooked", meat((206, 130, 90)), "cooked_beef")
+    add("porkchop_raw", meat((255, 170, 180))); add("porkchop_cooked", meat((226, 160, 110)))
+    add("chicken_raw", meat((255, 200, 190))); add("chicken_cooked", meat((236, 180, 110)))
+    add("fish_cod_raw", meat((190, 210, 240), False)); add("fish_cod_cooked", meat((236, 190, 130), False))
+    for k in ("bread", "stick", "coal", "redstone", "string", "feather", "bone", "paper", "book", "arrow", "bow", "ender_pearl", "snowball", "egg", "flint", "leather", "cookie", "wheat"):
+        add({"bow": "bow_standby", "redstone": "redstone_dust", "ender_pearl": "ender_pearl"}.get(k, k), simple(k))
+    add("bucket_empty", simple("bucket")); add("melon", food_round((140, 226, 130), (150, 226, 130)), "melon_slice")
+    add("wheat_seeds", simple("wheat"))
     return t
 
 # ---- water, sun, moon, clouds ----
