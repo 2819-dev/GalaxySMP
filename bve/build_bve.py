@@ -2,7 +2,7 @@
 """Builds BVE.mcaddon (resource pack + behavior pack) for Brighter Visuals Experience.
     python3 build_bve.py [--out dist] [--version 1 0 0]
 Textures are drawn here (bright, soft, smooth); no vanilla art is copied."""
-import argparse, json, random, uuid, zipfile
+import argparse, json, math, random, uuid, zipfile
 from io import BytesIO
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -45,7 +45,6 @@ def textures():
     t[B + "log_oak_top.png"] = png(tex((236, 200, 140), 6))
     t[B + "leaves_oak.png"] = png(tex((255, 255, 255), 14))      # tinted by the foliage colour map
     t[B + "grass_top.png"] = png(tex((255, 255, 255), 10))       # tinted by the grass colour map
-    t[B + "water_still.png"] = png(tex((255, 255, 255), 6))
     # colour maps: bright minty grass and leaves, one gradient each
     for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
         im = Image.new("RGBA", (256, 256))
@@ -66,6 +65,7 @@ def textures():
         t[f"textures/ui/hotbar_{i}.png"] = png(rounded((20, 22), 6, (255, 255, 255, 150), (255, 255, 255, 220), 4))
     t["textures/ui/selected_hotbar_slot.png"] = png(rounded((24, 24), 8, (88, 190, 255, 70), (10, 132, 255, 255), 4, 2))
     t.update(ui_textures())
+    t.update(sky_textures())
     return t
 
 # ---- Apple-style UI: soft frosted panels and pill buttons, 9-sliced so any size stays round ----
@@ -100,6 +100,79 @@ def ui_textures():
         t.update(nine(base + "locked", 32, 11, (174, 174, 178, 255)))
     # inventory slot: a soft rounded cell
     t.update(nine("item_cell", 20, 5, (255, 255, 255, 120), (255, 255, 255, 190)))
+    return t
+
+# ---- water, sun, moon, clouds ----
+def tile_noise(size, blur, seed):
+    """seamless soft noise (grey 0..255): random dots, tiled 3x3, blurred, centre cropped"""
+    r = random.Random(seed)
+    base = Image.new("L", (size, size))
+    base.putdata([r.randint(0, 255) for _ in range(size * size)])
+    big = Image.new("L", (size * 3, size * 3))
+    for i in range(3):
+        for j in range(3): big.paste(base, (i * size, j * size))
+    big = big.filter(ImageFilter.GaussianBlur(blur))
+    c = big.crop((size, size, size * 2, size * 2))
+    lo, hi = min(c.getdata()), max(c.getdata())
+    return c.point(lambda v: int((v - lo) * 255 / max(1, hi - lo)))
+
+def water_frames(n=32, size=16):
+    """light, glittery water that loops: sine ripples drifting one full wavelength over the frames (tinted by the biome water colour)"""
+    strip = Image.new("RGBA", (size, size * n))
+    px = strip.load()
+    for f in range(n):
+        ph = 2 * math.pi * f / n
+        for y in range(size):
+            for x in range(size):
+                v = (math.sin(2 * math.pi * x / size * 2 + ph) + math.sin(2 * math.pi * y / size + ph * 2) + math.sin(2 * math.pi * (x + y) / size + ph)) / 3
+                k = 0.5 + 0.5 * v
+                g = int(214 + 41 * k)
+                px[x, f * size + y] = (g - 8, g, 255, 200 + int(40 * k))
+    return strip
+
+def sun_img(size=32):
+    ss = 8; big = size * ss
+    im = Image.new("RGBA", (big, big), (0, 0, 0, 0)); px = im.load(); c = big / 2
+    for y in range(big):
+        for x in range(big):
+            d = math.hypot(x - c, y - c) / c
+            if d < 0.55: px[x, y] = (255, 250, 220, 255)
+            elif d < 1.0:
+                a = (1 - (d - 0.55) / 0.45) ** 2
+                px[x, y] = (255, 214, 120, int(200 * a))
+    return im.resize((size, size), Image.LANCZOS)
+
+def moon_sheet():
+    sheet = Image.new("RGBA", (128, 64), (0, 0, 0, 0))
+    ss = 4; S = 32 * ss
+    for k in range(8):
+        a = k * math.pi / 4
+        im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); px = im.load(); c = S / 2; R = S * 0.38
+        for y in range(S):
+            for x in range(S):
+                nx, ny = (x - c) / R, (y - c) / R
+                if nx * nx + ny * ny > 1: continue
+                xt = math.cos(a) * math.sqrt(max(0, 1 - ny * ny))
+                side = 1 if k >= 5 else -1                     # waxing: lit on the right; waning: on the left
+                lit = (side * nx >= -xt) if k not in (0, 4) else (k == 0)
+                px[x, y] = (255, 252, 238, 255) if lit else (150, 170, 205, 70)
+        sheet.alpha_composite(im.resize((32, 32), Image.LANCZOS), ((k % 4) * 32, (k // 4) * 32))
+    return sheet
+
+def clouds_img(size=256):
+    n = tile_noise(size, 14, 11)
+    out = Image.new("RGBA", (size, size))
+    out.putdata([(255, 255, 255, 0 if v < 135 else min(235, 90 + (v - 135) * 3)) for v in n.getdata()])
+    return out
+
+def sky_textures():
+    t = {"textures/blocks/water_still.png": png(water_frames()),
+         "textures/environment/sun.png": png(sun_img()),
+         "textures/environment/moon_phases.png": png(moon_sheet()),
+         "textures/environment/clouds.png": png(clouds_img()),
+         "textures/flipbook_textures.json": json.dumps([
+             {"flipbook_texture": "textures/blocks/water_still", "atlas_tile": "water_still", "ticks_per_frame": 3,
+              "frames": list(range(32))}]).encode()}
     return t
 
 def build(out, ver):
