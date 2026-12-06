@@ -38,6 +38,7 @@ def textures():
     t.update(block_textures())
     t.update(utility_blocks())
     t.update(more_blocks())
+    t.update(plant_textures())
     # colour maps: bright minty grass and leaves, one gradient each
     for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
         im = Image.new("RGBA", (256, 256))
@@ -326,6 +327,92 @@ def more_blocks():
         add(f"hardened_clay_stained_{name}", pebbles(tc, [lighten(tc, -8)], lighten(tc, 8), 6, len(name) + 130))
     return t
 
+# ---- plants, crops, farmland and flowing water ----
+def sprite(): 
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); return im, ImageDraw.Draw(im)
+
+def blades(color, heights, xs, width=2):
+    im, d = sprite()
+    for x, h in zip(xs, heights):
+        d.rounded_rectangle([x, 15 - h, x + width - 1, 15], 1, fill=color + (255,))
+        d.point((x, 15 - h), fill=lighten(color, 40) + (255,))
+    return im
+
+def flower(petal, center=(255, 236, 130), stem=(110, 210, 120), kind="round"):
+    im, d = sprite()
+    d.rounded_rectangle([7, 7, 8, 15], 1, fill=stem + (255,))
+    d.ellipse([10, 11, 13, 13], fill=stem + (255,)); d.ellipse([2, 10, 5, 12], fill=stem + (255,))
+    if kind == "tulip":
+        d.rounded_rectangle([5, 2, 10, 8], 3, fill=petal + (255,)); d.polygon([(5, 2), (6, 0), (7, 2)], fill=petal + (255,)); d.polygon([(8, 2), (9, 0), (10, 2)], fill=petal + (255,))
+    elif kind == "bell":
+        d.ellipse([4, 1, 11, 8], fill=petal + (255,)); d.ellipse([6, 3, 9, 6], fill=lighten(petal, 40) + (255,))
+    else:
+        for dx, dy in ((0, -3), (3, 0), (0, 3), (-3, 0), (2, -2), (2, 2), (-2, 2), (-2, -2)):
+            d.ellipse([7.5 + dx - 2, 5 + dy - 2, 7.5 + dx + 2, 5 + dy + 2], fill=petal + (255,))
+        d.ellipse([5.5, 3, 9.5, 7], fill=center + (255,))
+    return im
+
+def crop(stage, stages, leaf, ripe, rows=3):
+    im, d = sprite(); k = (stage + 1) / stages
+    for x in (2, 7, 12):
+        h = int(3 + 11 * k)
+        d.rounded_rectangle([x, 15 - h, x + 1, 15], 1, fill=(lighten(leaf, 0) if k < 1 else ripe) + (255,))
+        if k > .3: d.ellipse([x - 2, 15 - h + 2, x + 3, 15 - h + 5], fill=leaf + (255,))
+        if k >= 1: d.ellipse([x - 1, 15 - h - 1, x + 2, 15 - h + 3], fill=ripe + (255,))
+    return im
+
+def flow_frames(n=32, size=32):
+    """flowing water: soft light streaks moving down the tile, seamless in both directions"""
+    strip = Image.new("RGBA", (size, size * n)); px = strip.load()
+    for f in range(n):
+        ph = 2 * math.pi * f / n
+        for y in range(size):
+            for x in range(size):
+                v = (math.sin(2 * math.pi * x / size * 2 + 0.6 * math.sin(2 * math.pi * y / size)) + math.sin(2 * math.pi * y / size * 2 - ph) + math.sin(2 * math.pi * (x / size + y / size) - ph)) / 3
+                k = .5 + .5 * v; g = int(206 + 49 * k)
+                px[x, f * size + y] = (g - 10, g, 255, 196 + int(44 * k))
+    return strip
+
+def plant_textures():
+    B = "textures/blocks/"; t = {}
+    def add(name, im, *aliases):
+        for n in (name,) + aliases: t[B + n + ".png"] = png(im)
+    white = (235, 250, 235)                     # grass and ferns are tinted by the grass colour map
+    add("tallgrass", blades(white, (6, 10, 8, 12, 7), (1, 4, 7, 10, 13)))
+    add("fern", blades((226, 246, 226), (9, 12, 10, 13, 8), (1, 4, 7, 10, 13)))
+    add("double_plant_grass_bottom", blades(white, (14, 16, 15, 16, 13), (1, 4, 7, 10, 13)), "double_plant_fern_bottom")
+    add("double_plant_grass_top", blades(white, (8, 10, 9, 11, 7), (1, 4, 7, 10, 13)), "double_plant_fern_top")
+    add("deadbush", blades((206, 170, 130), (7, 10, 8), (3, 7, 11)))
+    add("reeds", blades((150, 226, 140), (16, 16, 16), (3, 7, 11)))
+    for name, args in {"dandelion": ((255, 226, 90), (255, 190, 60)), "rose": ((255, 110, 130), (255, 170, 180)), "allium": ((210, 150, 255), (240, 200, 255)),
+                       "blue_orchid": ((110, 200, 255), (200, 236, 255)), "oxeye_daisy": ((255, 255, 255), (255, 214, 90)),
+                       "cornflower": ((130, 150, 255), (200, 210, 255)), "houstonia": ((235, 240, 255), (255, 232, 130))}.items():
+        add(f"flower_{name}", flower(args[0], args[1]))
+    add("flower_tulip_red", flower((255, 110, 120), kind="tulip")); add("flower_tulip_orange", flower((255, 170, 100), kind="tulip"))
+    add("flower_tulip_white", flower((255, 255, 255), kind="tulip")); add("flower_tulip_pink", flower((255, 170, 210), kind="tulip"))
+    add("flower_lily_of_the_valley", flower((255, 255, 255), kind="bell"))
+    for name, c in {"oak": (140, 226, 130), "spruce": (110, 206, 150), "birch": (170, 236, 130), "jungle": (120, 230, 120), "acacia": (160, 226, 120), "roofed_oak": (110, 210, 120)}.items():
+        im, d = sprite(); d.rounded_rectangle([7, 8, 8, 15], 1, fill=(190, 146, 98, 255))
+        for dx, dy in ((0, 0), (-3, 2), (3, 2), (0, -3)): d.ellipse([7.5 + dx - 3, 5 + dy - 3, 7.5 + dx + 3, 5 + dy + 3], fill=c + (255,))
+        add(f"sapling_{name}", im)
+    for i in range(8): add(f"wheat_stage_{i}", crop(i, 8, (140, 226, 130), (250, 214, 100)))
+    for kind, ripe in (("carrots", (255, 170, 90)), ("potatoes", (240, 214, 160)), ("beetroots", (230, 100, 140))):
+        for i in range(4 if kind != "beetroots" else 4): add(f"{kind}_stage_{i}", crop(i, 4, (140, 226, 130), ripe))
+    # blocks
+    add("farmland_dry", pebbles((200, 150, 110), [(186, 136, 98)], (216, 170, 130), 10, 150)); add("farmland_wet", pebbles((160, 110, 84), [(144, 98, 74)], (180, 130, 100), 10, 151))
+    add("cactus_side", pebbles((130, 226, 150), [(110, 206, 134)], (170, 240, 184), 8, 152)); add("cactus_top", pebbles((140, 232, 160), [(120, 214, 142)], (180, 244, 194), 6, 153)); add("cactus_bottom", pebbles((130, 226, 150), [(110, 206, 134)], (170, 240, 184), 6, 154))
+    add("pumpkin_side", pebbles((255, 186, 100), [(244, 168, 84)], (255, 208, 140), 8, 155)); add("pumpkin_top", pebbles((255, 196, 112), [(244, 176, 92)], (255, 216, 150), 8, 156))
+    add("melon_side", pebbles((170, 236, 130), [(140, 220, 110)], (200, 246, 160), 8, 157)); add("melon_top", pebbles((180, 240, 140), [(150, 224, 120)], (206, 248, 170), 8, 158))
+    add("hay_block_side", pebbles((255, 224, 120), [(244, 204, 96)], (255, 240, 160), 10, 159)); add("hay_block_top", pebbles((255, 224, 120), [(244, 204, 96)], (255, 240, 160), 10, 160))
+    add("mushroom_red", flower((255, 120, 130), (255, 255, 255), (255, 240, 230), "bell")); add("mushroom_brown", flower((206, 160, 120), (230, 200, 160), (255, 240, 230), "bell"))
+    vine = pebbles((255, 255, 255), [(236, 248, 236)], (255, 255, 255), 10, 161)
+    mask = Image.new("L", (16, 16), 0); md = ImageDraw.Draw(mask)
+    for x in (1, 5, 9, 13): md.rounded_rectangle([x, 0, x + 1, 15], 1, fill=255)
+    vine.putalpha(mask); add("vine", vine)
+    lily, d = sprite(); d.ellipse([1, 3, 14, 13], fill=(130, 226, 150, 255)); d.polygon([(8, 8), (15, 3), (15, 8)], fill=(0, 0, 0, 0)); add("waterlily", lily)
+    t["textures/blocks/water_flow.png"] = png(flow_frames())
+    return t
+
 # ---- water, sun, moon, clouds ----
 def tile_noise(size, blur, seed):
     """seamless soft noise (grey 0..255): random dots, tiled 3x3, blurred, centre cropped"""
@@ -396,6 +483,8 @@ def sky_textures():
          "textures/environment/clouds.png": png(clouds_img()),
          "textures/flipbook_textures.json": json.dumps([
              {"flipbook_texture": "textures/blocks/water_still", "atlas_tile": "water_still", "ticks_per_frame": 3,
+              "frames": list(range(32))},
+             {"flipbook_texture": "textures/blocks/water_flow", "atlas_tile": "water_flow", "ticks_per_frame": 2,
               "frames": list(range(32))}]).encode()}
     return t
 
