@@ -44,6 +44,7 @@ def textures():
     t.update(more_mobs())
     t.update(villagers_and_animals())
     t.update(extra_creatures())
+    t.update(rest_of_mobs())
     t.update(armor_textures())
     # colour maps: bright minty grass and leaves, one gradient each
     for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
@@ -714,6 +715,54 @@ def extra_creatures():
     # lava and fire
     t["textures/blocks/lava_still.png"] = png(lava_frames()); t["textures/blocks/lava_flow.png"] = png(lava_frames(32, 32))
     t["textures/blocks/fire_0.png"] = png(fire_frames(seed=0)); t["textures/blocks/fire_1.png"] = png(fire_frames(seed=2))
+    return t
+
+def rest_of_mobs():
+    t = {}; E = "textures/entity/"
+    def canvas(w=64, h=32): return Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    def put(path, im, *more):
+        for pp in (path,) + more: t[E + pp] = png(im)
+    # donkey and mule (horse layout)
+    for name, c in (("donkey", (190, 196, 214)), ("mule", (206, 170, 150))):
+        im = canvas(64, 64); mane = lighten(c, -28)
+        paint_box(im, 0, 13, 6, 5, 7, c); paint_box(im, 0, 25, 4, 5, 5, lighten(c, -8)); paint_box(im, 19, 16, 2, 7, 1, c); paint_box(im, 0, 35, 4, 12, 7, c)
+        paint_box(im, 58, 0, 2, 16, 4, mane); paint_box(im, 0, 32, 10, 10, 22, c); paint_box(im, 42, 36, 4, 14, 4, mane); paint_box(im, 48, 21, 4, 11, 4, lighten(c, -10))
+        put(f"horse2/{name}.png", im, f"horse/{name}.png")
+    # rabbits
+    for name, c in {"brown": (214, 170, 130), "white": (255, 255, 255), "black": (110, 114, 140), "gold": (250, 214, 140), "salt": (230, 224, 220), "white_splotched": (255, 250, 246)}.items():
+        im = canvas(); dk_ = lighten(c, -16)
+        paint_box(im, 0, 0, 6, 5, 10, c); paint_box(im, 32, 0, 5, 4, 5, c); paint_box(im, 52, 0, 2, 5, 1, c); paint_box(im, 58, 0, 2, 5, 1, c); paint_box(im, 52, 6, 2, 2, 1, (255, 255, 255))
+        paint_box(im, 30, 15, 2, 4, 2, dk_); paint_box(im, 16, 15, 2, 4, 2, dk_); paint_box(im, 8, 15, 2, 7, 2, dk_); paint_box(im, 0, 15, 2, 7, 2, dk_); paint_box(im, 26, 24, 2, 1, 2, dk_); paint_box(im, 8, 24, 2, 1, 2, dk_)
+        d = ImageDraw.Draw(im); d.point((38, 6), fill=(60, 50, 80, 255)); d.point((41, 6), fill=(60, 50, 80, 255)); d.point((39, 9), fill=(255, 150, 170, 255))
+        if name == "white_splotched": spots(im, (0, 0, 20, 16), (140, 130, 150), 30, 13)
+        put(f"rabbit/{name}.png", im)
+    # foxes (48x32 layout)
+    for name, c, belly in (("fox", (255, 190, 130), (255, 250, 240)), ("snow_fox", (250, 252, 255), (240, 246, 255))):
+        im = canvas(48, 32)
+        paint_box(im, 1, 5, 8, 6, 6, c); paint_box(im, 8, 1, 2, 1, 1, dk(c)); paint_box(im, 15, 1, 2, 1, 1, dk(c)); paint_box(im, 6, 18, 4, 2, 3, (70, 60, 80))
+        paint_box(im, 24, 15, 6, 11, 6, c); paint_box(im, 13, 24, 2, 6, 2, dk(c)); paint_box(im, 30, 0, 4, 9, 5, belly)
+        d = ImageDraw.Draw(im); d.point((9, 12), fill=(60, 50, 80, 255)); d.point((13, 12), fill=(60, 50, 80, 255))
+        put(f"fox/{name}.png", im)
+    # squid
+    im = canvas(); sq = (150, 190, 250)
+    paint_box(im, 0, 0, 12, 16, 12, sq); paint_box(im, 48, 0, 2, 18, 2, lighten(sq, -14)); eyes(im, 14, 20, (50, 60, 110), 5); put("squid/squid.png", im, "squid.png")
+    # bat
+    im = canvas(64, 64); b = (170, 150, 210)
+    paint_box(im, 0, 0, 6, 6, 6, b); paint_box(im, 24, 0, 3, 4, 1, lighten(b, 8)); paint_box(im, 0, 16, 6, 12, 6, lighten(b, -6)); paint_box(im, 42, 0, 6, 12, 1, lighten(b, -12)); paint_box(im, 24, 16, 8, 12, 1, lighten(b, -18))
+    ImageDraw.Draw(im).rectangle([7, 8, 8, 9], fill=(255, 130, 190, 255)); put("bat.png", im, "bat/bat.png")
+    # snow golem
+    im = canvas(64, 64)
+    paint_box(im, 0, 0, 8, 8, 8, (255, 255, 255)); paint_box(im, 0, 16, 10, 10, 10, (250, 252, 255)); paint_box(im, 0, 36, 12, 12, 12, (245, 249, 255)); paint_box(im, 32, 0, 12, 2, 2, (206, 160, 120))
+    d = ImageDraw.Draw(im); d.rectangle([9, 10, 10, 11], fill=(60, 60, 100, 255)); d.rectangle([13, 10, 14, 11], fill=(60, 60, 100, 255))
+    put("snow_golem.png", im, "snowman.png")
+    # blaze
+    im = canvas(); bl = (255, 214, 120)
+    paint_box(im, 0, 0, 8, 8, 8, bl); paint_box(im, 0, 16, 2, 8, 2, (255, 236, 160)); eyes(im, 9, 12, (200, 90, 60)); put("blaze.png", im)
+    # skeleton cousins
+    for name, c in (("wither_skeleton", (110, 116, 150)), ("stray", (200, 232, 250))):
+        im = canvas()
+        paint_box(im, 0, 0, 8, 8, 8, c); paint_box(im, 16, 16, 8, 12, 4, lighten(c, -8)); paint_box(im, 40, 16, 2, 12, 2, c); paint_box(im, 0, 16, 2, 12, 2, c); eyes(im, 9, 12, (50, 56, 90))
+        put(f"skeleton/{name}.png", im)
     return t
 
 def armor_textures():
