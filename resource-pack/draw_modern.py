@@ -1,71 +1,16 @@
-# The modern GalaxySMP menu style (2.88): dark navy glass with soft rounded corners, a thin light edge, and the
-# GalaxySMP cyan -> blue -> purple gradient for hover, selected tabs and the main button.
-# Writes the shared button / card / panel / tile textures into src/textures/ui/ (all nine-sliced, see each .json).
-# These replace the older chunky pixel-art versions from draw_menu.py / draw_title.py, so run this one last.
+# The GalaxySMP menu look ("Voxel Nebula"): chunky bevelled space-glass. Every box has a dark navy outline, a bright
+# top-left rim, a darker bottom-right shade and (on the big panels) a little gem in each corner. Hover and selected
+# states light up with the brand gradient (cyan -> blue -> violet).
+# Writes the shared button / card / panel / tile / dialog textures into src/textures/ui/ (all nine-sliced: the
+# corners and edges stay sharp, only the middle stretches, so the geometry of each .json is unchanged).
+# This is the one place that draws them (draw_menu.py and draw_title.py no longer touch these files).
 # Usage: python3 draw_modern.py [src/textures/ui]
 import json, os, sys
 from PIL import Image
+from pixel_kit import *
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "src", "textures", "ui")
-
-CYAN, BLUE, PURPLE = (56, 214, 255), (70, 120, 255), (156, 92, 255)
-
-
-def lerp(a, b, t):
-    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(len(a)))
-
-
-def brand(t):
-    """The GalaxySMP gradient at 0..1 (cyan -> blue -> purple)."""
-    return lerp(CYAN, BLUE, t * 2) if t < 0.5 else lerp(BLUE, PURPLE, (t - 0.5) * 2)
-
-
-def coverage(x, y, w, h, r):
-    """How much of pixel (x, y) is inside a w x h rounded rectangle with corner radius r (0..1, 4x4 samples)."""
-    if r <= 0:
-        return 1.0
-    hit = 0
-    for sy in range(4):
-        for sx in range(4):
-            px, py = x + (sx + 0.5) / 4, y + (sy + 0.5) / 4
-            cx = min(max(px, r), w - r)
-            cy = min(max(py, r), h - r)
-            hit += (px - cx) ** 2 + (py - cy) ** 2 <= r * r
-    return hit / 16
-
-
-def rounded(w, h, r, fill, edge=None, top=None, bottom=None, edge_fn=None, fill_fn=None):
-    """A rounded rectangle: fill (or fill_fn(x, y) -> rgba), a 1px edge (or edge_fn(x, y) -> rgba),
-    a highlight line under the top edge and a shade line above the bottom edge."""
-    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    px = im.load()
-    for y in range(h):
-        for x in range(w):
-            c = coverage(x, y, w, h, r)
-            if c <= 0:
-                continue
-            inner = coverage(x, y, w, h, r) if (1 <= x < w - 1 and 1 <= y < h - 1) else 0
-            # an edge pixel: inside, but its neighbour toward the outside isn't fully inside
-            on_edge = x == 0 or y == 0 or x == w - 1 or y == h - 1 or min(
-                coverage(x - 1, y, w, h, r), coverage(x + 1, y, w, h, r), coverage(x, y - 1, w, h, r), coverage(x, y + 1, w, h, r)) < 1
-            col = fill_fn(x, y) if fill_fn else fill
-            if top and y == 1 and not on_edge:
-                col = blend(col, top)
-            if bottom and y == h - 2 and not on_edge:
-                col = blend(col, bottom)
-            if on_edge and (edge or edge_fn):
-                e = edge_fn(x, y) if edge_fn else edge
-                col = blend(col, e)
-            px[x, y] = col[:3] + (round(col[3] * c),)
-    return im
-
-
-def blend(base, over):
-    """over (rgba) on top of base (rgba)."""
-    a = over[3] / 255
-    rgb = tuple(round(base[i] * (1 - a) + over[i] * a) for i in range(3))
-    return rgb + (max(base[3], over[3]),)
 
 
 def save(name, im, nine):
@@ -73,74 +18,146 @@ def save(name, im, nine):
     json.dump({"nineslice_size": nine, "base_size": list(im.size)}, open(os.path.join(OUT, name + ".json"), "w"))
 
 
-GLASS = (14, 18, 42, 215)
-EDGE = (150, 175, 255, 70)
-HI = (255, 255, 255, 26)
-LOW = (0, 0, 0, 40)
+def solid(c, a=255):
+    """A ring that is one colour on every side."""
+    c = rgba(c, a)
+    return (c, c, c)
 
-# ---- buttons (32 x 16, corner radius 3) ----
+
+def vfade(top, bottom, h, a=255):
+    """Fill colour that goes from `top` to `bottom` down the box."""
+    return lambda x, y: rgba(lerp(top, bottom, y / max(1, h - 1)), a)
+
+
+OUTLINE = solid(NAVY_0)
+
+# ------------------------------------------------------------------ buttons (32 x 16, border 4, corner cut 4)
 W, H = 32, 16
-across = lambda x, y: brand(x / (W - 1)) + (235,)
-save("gsmp_button", rounded(W, H, 3, GLASS, EDGE, HI, LOW), 4)
-save("gsmp_button_hover", rounded(W, H, 3, (30, 44, 104, 235), edge_fn=across, top=(255, 255, 255, 40), bottom=LOW), 4)
-save("gsmp_button_pressed", rounded(W, H, 3, (9, 11, 30, 240), (70, 120, 255, 190), None, None), 4)
-save("gsmp_button_on", rounded(W, H, 3, None, (200, 225, 255, 150), (255, 255, 255, 50), LOW,
-                               fill_fn=lambda x, y: lerp(brand(x / (W - 1)), (20, 24, 60), 0.45) + (240,)), 4)
-save("gsmp_button_exit", rounded(W, H, 3, (60, 16, 28, 220), (255, 110, 130, 90), HI, LOW), 4)
-save("gsmp_button_exit_hover", rounded(W, H, 3, (120, 28, 48, 235), (255, 140, 160, 220), (255, 255, 255, 40), LOW), 4)
 
-# the main button (Play, Continue...): the GalaxySMP gradient
-save("gsmp_button_primary", rounded(W, H, 3, None, (210, 235, 255, 120), (255, 255, 255, 70), (0, 0, 0, 50),
-                                    fill_fn=lambda x, y: lerp(brand(x / (W - 1)), (10, 14, 40), 0.25 + y * 0.012) + (245,)), 4)
-save("gsmp_button_primary_hover", rounded(W, H, 3, None, (255, 255, 255, 220), (255, 255, 255, 90), (0, 0, 0, 40),
-                                          fill_fn=lambda x, y: lerp(brand(x / (W - 1)), (255, 255, 255), 0.08) + (250,)), 4)
-save("gsmp_button_primary_pressed", rounded(W, H, 3, None, (120, 160, 255, 200), None, None,
-                                            fill_fn=lambda x, y: lerp(brand(x / (W - 1)), (6, 8, 24), 0.45) + (250,)), 4)
 
-# the green "go" button (Join, Teleport...)
-G1, G2 = (40, 200, 120), (24, 160, 110)
-green = lambda k: (lambda x, y: lerp(lerp(G1, G2, x / (W - 1)), (6, 30, 20) if k < 0 else (255, 255, 255), abs(k)) + (245,))
-save("gsmp_button_green", rounded(W, H, 3, None, (160, 255, 200, 110), (255, 255, 255, 60), (0, 0, 0, 50), fill_fn=green(0.0)), 4)
-save("gsmp_button_green_hover", rounded(W, H, 3, None, (220, 255, 235, 220), (255, 255, 255, 80), (0, 0, 0, 40), fill_fn=green(0.12)), 4)
-save("gsmp_button_green_pressed", rounded(W, H, 3, None, (100, 220, 160, 200), None, None, fill_fn=green(-0.35)), 4)
+def button(rings, fill, studs=None):
+    return bevel_box(W, H, 4, rings, fill, studs)
 
-# ---- cards (24 x 24, radius 5) and the big panel (96 x 128, radius 6) ----
-save("gsmp_card", rounded(24, 24, 5, (12, 16, 38, 205), (150, 175, 255, 55), HI, None), 6)
-save("gsmp_card_hover", rounded(24, 24, 5, (26, 38, 90, 225), edge_fn=lambda x, y: brand(x / 23) + (230,), top=(255, 255, 255, 36)), 6)
-save("gsmp_card_pressed", rounded(24, 24, 5, (8, 10, 28, 235), (70, 120, 255, 190)), 6)
-save("gsmp_panel", rounded(96, 128, 6, None, (150, 175, 255, 60), HI, None,
-                           fill_fn=lambda x, y: lerp((14, 18, 44), (9, 11, 28), y / 127) + (228,)), 6)
 
-# ---- plain pop-up forms: the window and the darker content area inside it ----
-save("gsmp_dialog", rounded(32, 32, 6, None, (150, 175, 255, 80), (255, 255, 255, 30), None,
-                            fill_fn=lambda x, y: lerp((20, 26, 62), (12, 15, 38), y / 31) + (242,)), 7)
-save("gsmp_dialog_fill", rounded(16, 16, 3, (6, 8, 22, 150), (255, 255, 255, 16)), 4)
+across = lambda x, y: brand(x / (W - 1))                       # the gradient left to right
 
-# ---- live info tiles on the Main Menu (24 x 24, radius 4) ----
-save("gsmp_tile", rounded(24, 24, 4, (10, 14, 34, 210), (150, 175, 255, 50), HI, None), 5)
-save("gsmp_tile_hover", rounded(24, 24, 4, (26, 38, 90, 220), edge_fn=lambda x, y: brand(x / 23) + (230,), top=(255, 255, 255, 36)), 5)
-save("gsmp_tile_pressed", rounded(24, 24, 4, (8, 10, 28, 235), (70, 120, 255, 190)), 5)
+# glass button: dark violet-navy block, blue-lilac rim on top/left, deep shade on bottom/right
+tinted = lambda top, bottom, k: (lambda x, y: rgba(lerp(lerp(top, bottom, y / (H - 1)), across(x, y), k)))   # k = how much brand colour
+save("gsmp_button", button([OUTLINE, ((92, 116, 222, 255), (50, 64, 150, 255), (28, 22, 96, 255)),
+                            ((44, 58, 138, 255), (28, 38, 100, 255), (36, 24, 104, 255))],
+                           tinted((26, 34, 92), (14, 18, 54), 0.1)), 4)
+# hover: the rim lights up in the brand gradient
+glow = lambda k: (lambda x, y: rgba(lerp(across(x, y), WHITE, k)))
+save("gsmp_button_hover", button([solid(NAVY_0), (glow(0.62), glow(0.2), lambda x, y: rgba(lerp(across(x, y), NAVY_1, 0.55))),
+                                  (lambda x, y: rgba(lerp(across(x, y), NAVY_2, 0.4)), lambda x, y: rgba(lerp(across(x, y), NAVY_2, 0.62)),
+                                   lambda x, y: rgba(lerp(across(x, y), NAVY_1, 0.75)))],
+                                 vfade((40, 58, 146), (26, 36, 100), H)), 4)
+# pressed: the block is pushed in (light and shade swap), darker, with a blue rim
+save("gsmp_button_pressed", button([solid(NAVY_0), ((10, 12, 40, 255), (30, 52, 150, 255), (86, 128, 255, 255)),
+                                    ((8, 10, 34, 255), (14, 20, 64, 255), (36, 56, 150, 255))],
+                                   vfade((8, 10, 32), (12, 16, 46), H)), 4)
+# selected (a tab or toggle that is on): the gradient fills the whole block, with a white rim
+tint = lambda k: (lambda x, y: rgba(lerp(lerp(across(x, y), NAVY_1, 0.38), WHITE, k) if k >= 0 else lerp(lerp(across(x, y), NAVY_1, 0.38), NAVY_0, -k)))
+save("gsmp_button_on", button([solid(NAVY_0), (lambda x, y: rgba(lerp(across(x, y), WHITE, 0.8)), tint(0.35), tint(-0.45)),
+                               (tint(0.22), tint(0.08), tint(-0.3))],
+                              lambda x, y: rgba(lerp(across(x, y), NAVY_1, 0.38 + 0.22 * y / (H - 1)))), 4)
 
-# the action bar and item-name pill above the hotbar (Minecraft's "hud_tip_text_background"): a rounded navy pill
-save("hud_tip_text_background", rounded(16, 12, 3, (8, 10, 30, 255), (130, 160, 255, 150), (255, 255, 255, 30), None), 4)
+# red "leave" button: ruby block with a pink rim
+RUBY = RAMPS["red"]
+save("gsmp_button_exit", button([OUTLINE, (rgba(lerp(PINK, RUBY[0], .2)), rgba(lerp(RUBY[2], PINK, .15)), rgba(RUBY[3])),
+                                 (rgba(RUBY[2]), rgba(RUBY[3]), rgba(RUBY[4]))],
+                                vfade((120, 28, 62), (74, 16, 48), H)), 4)
+save("gsmp_button_exit_hover", button([OUTLINE, (rgba(WHITE), rgba(PINK), rgba(RUBY[2])),
+                                       (rgba(RUBY[1]), rgba(RUBY[2]), rgba(RUBY[3]))],
+                                      vfade((196, 52, 100), (136, 30, 78), H)), 4)
 
-# a soft dark shade behind the menu (left to right) and along the bottom, so text reads well on any wallpaper
+# the main button (Play, Continue...): the GalaxySMP gradient, lit from the top-left
+def primary(light, vshade, rimk):
+    body = lambda x, y: rgba(lerp(lerp(across(x, y), NAVY_1, vshade * y / (H - 1)), WHITE, light))
+    return button([OUTLINE,
+                   (lambda x, y: rgba(lerp(across(x, y), WHITE, rimk)), lambda x, y: rgba(lerp(across(x, y), WHITE, rimk * 0.35)),
+                    lambda x, y: rgba(lerp(across(x, y), NAVY_1, 0.55))),
+                   (lambda x, y: rgba(lerp(across(x, y), WHITE, rimk * 0.4)), body,
+                    lambda x, y: rgba(lerp(across(x, y), NAVY_1, 0.35)))], body)
+
+
+save("gsmp_button_primary", primary(0.0, 0.45, 0.8), 4)
+save("gsmp_button_primary_hover", primary(0.2, 0.3, 1.0), 4)
+pp = bevel_box(W, H, 4, [OUTLINE, ((14, 20, 60, 255), lambda x, y: rgba(lerp(across(x, y), NAVY_1, 0.55)), lambda x, y: rgba(lerp(across(x, y), WHITE, 0.45))),
+                         ((10, 14, 44, 255), lambda x, y: rgba(lerp(across(x, y), NAVY_0, 0.55)), lambda x, y: rgba(lerp(across(x, y), NAVY_1, 0.3)))],
+               lambda x, y: rgba(lerp(across(x, y), NAVY_0, 0.55)))
+save("gsmp_button_primary_pressed", pp, 4)
+
+# the green "go" button (Join, Teleport...): emerald block with a mint rim
+G = RAMPS["green"]
+gfill = lambda k: (lambda x, y: rgba(lerp(lerp(G[2], G[3], (x / (W - 1)) * 0.8 + y / (H - 1) * 0.25), (255, 255, 255) if k > 0 else NAVY_0, abs(k))))
+save("gsmp_button_green", button([OUTLINE, (rgba(G[0]), rgba(G[1]), rgba(G[3])), (rgba(G[1]), gfill(0), rgba(G[3]))], gfill(0)), 4)
+save("gsmp_button_green_hover", button([OUTLINE, (rgba(WHITE), rgba(G[0]), rgba(G[2])), (rgba(G[0]), gfill(0.14), rgba(G[2]))], gfill(0.14)), 4)
+save("gsmp_button_green_pressed", button([OUTLINE, (rgba(G[4]), rgba(G[3]), rgba(G[1])), (rgba(G[4]), gfill(-0.4), rgba(G[2]))], gfill(-0.4)), 4)
+
+# ------------------------------------------------------------------ cards (24 x 24, border 6) and the big panel (96 x 128, border 6)
+def card_like(w, h, r, nine, top, bot, a, edge_light, edge_mid, edge_shade, inner, rim=None, studs=None):
+    rings = [rim or OUTLINE, (edge_light, edge_mid, edge_shade), inner]
+    return bevel_box(w, h, r, rings, vfade(top, bot, h, a), studs)
+
+
+# list cards (server list rows etc.)
+save("gsmp_card", card_like(24, 24, 4, 6, (16, 22, 58), (10, 14, 40), 214, (72, 92, 190, 255), (40, 52, 128, 255), (18, 24, 70, 255),
+                            ((30, 40, 100, 255), (20, 28, 78, 255), (12, 16, 50, 255))), 6)
+hov_edge = lambda k: (lambda x, y: rgba(lerp(brand(x / 23), WHITE, k)))
+save("gsmp_card_hover", card_like(24, 24, 4, 6, (34, 50, 124), (22, 32, 90), 230, hov_edge(0.65), hov_edge(0.15),
+                                  lambda x, y: rgba(lerp(brand(x / 23), NAVY_1, 0.6)),
+                                  ((60, 90, 200, 255), (40, 58, 140, 255), (22, 32, 90, 255)), rim=solid(NAVY_0)), 6)
+save("gsmp_card_pressed", card_like(24, 24, 4, 6, (8, 10, 30), (10, 14, 40), 240, (10, 12, 40, 255), (40, 70, 190, 255), (86, 128, 255, 255),
+                                    ((6, 8, 26, 255), (12, 16, 50, 255), (30, 48, 130, 255))), 6)
+# the big menu panel: outline, bevel, a dark gap, a thin brand-gradient line, and a gem in every corner
+accent = lambda k: (lambda x, y: rgba(lerp(brand(x / 95), NAVY_1, k), 150))
+save("gsmp_panel", bevel_box(96, 128, 5, [OUTLINE, ((84, 106, 214, 255), (44, 56, 138, 255), (18, 24, 70, 255)),
+                                          ((20, 26, 76, 255), (14, 18, 54, 255), (8, 10, 34, 255)), (accent(0.1), accent(0.35), accent(0.55))],
+                             vfade((18, 24, 62), (8, 11, 32), 128, 232), studs=(2, lambda x, y: rgba(lerp(brand(x / 95), WHITE, 0.55)), lambda x, y: rgba(brand(x / 95)))), 6)
+
+# ------------------------------------------------------------------ plain pop-up forms
+# the window (border 7) and the darker content area inside it (border 4)
+save("gsmp_dialog", card_like(32, 32, 5, 7, (24, 32, 80), (12, 16, 42), 244, (100, 122, 230, 255), (52, 66, 156, 255), (20, 26, 78, 255),
+                              ((40, 54, 128, 255), (26, 36, 94, 255), (14, 18, 56, 255)), studs=(3, lambda x, y: rgba(lerp(brand(x / 31), WHITE, 0.55)), lambda x, y: rgba(brand(x / 31)))), 7)
+save("gsmp_dialog_fill", bevel_box(16, 16, 3, [((4, 6, 26, 90), (4, 6, 26, 90), (80, 100, 220, 70))], lambda x, y: (4, 6, 26, 150)), 4)
+
+# ------------------------------------------------------------------ live info tiles on the Main Menu (24 x 24, border 5)
+save("gsmp_tile", card_like(24, 24, 4, 5, (14, 20, 52), (9, 13, 38), 214, (72, 92, 190, 255), (40, 52, 128, 255), (18, 24, 70, 255),
+                            ((28, 38, 96, 255), (18, 26, 74, 255), (12, 16, 50, 255))), 5)
+save("gsmp_tile_hover", card_like(24, 24, 4, 5, (34, 50, 124), (22, 32, 90), 230, hov_edge(0.65), hov_edge(0.15),
+                                  lambda x, y: rgba(lerp(brand(x / 23), NAVY_1, 0.6)),
+                                  ((60, 90, 200, 255), (40, 58, 140, 255), (22, 32, 90, 255)), rim=solid(NAVY_0)), 5)
+save("gsmp_tile_pressed", card_like(24, 24, 4, 5, (8, 10, 30), (10, 14, 40), 240, (10, 12, 40, 255), (40, 70, 190, 255), (86, 128, 255, 255),
+                                    ((6, 8, 26, 255), (12, 16, 50, 255), (30, 48, 130, 255))), 5)
+
+# the small info box (help / goodbye): violet rim (border 4)
+save("gsmp_box", bevel_box(48, 32, 4, [OUTLINE, ((190, 160, 255, 255), (130, 90, 235, 255), (70, 44, 160, 255)),
+                                       ((70, 50, 150, 255), (44, 32, 110, 255), (24, 18, 70, 255))],
+                           vfade((18, 14, 48), (10, 12, 36), 32, 244)), 4)
+
+# the action bar and item-name pill above the hotbar (Minecraft's "hud_tip_text_background")
+save("hud_tip_text_background", bevel_box(16, 12, 3, [OUTLINE, ((110, 140, 255, 255), (64, 88, 200, 255), (30, 40, 110, 255))],
+                                          vfade((16, 22, 60), (8, 12, 36), 12, 255)), 4)
+
+# ------------------------------------------------------------------ soft shades and lines (smooth on purpose: they stretch)
+# a dark shade behind the menu (left to right) and along the bottom, so text reads well on any wallpaper
 sh = Image.new("RGBA", (64, 4), (0, 0, 0, 0))
 for x in range(64):
     t = x / 63
     for y in range(4):
-        sh.putpixel((x, y), (4, 6, 20, round(150 * (1 - t) ** 1.6)))
+        sh.putpixel((x, y), (4, 6, 26, round(150 * (1 - t) ** 1.6)))
 sh.save(os.path.join(OUT, "gsmp_shade_left.png"))
 sb = Image.new("RGBA", (4, 32), (0, 0, 0, 0))
 for y in range(32):
     for x in range(4):
-        sb.putpixel((x, y), (4, 6, 20, round(170 * (y / 31) ** 1.8)))
+        sb.putpixel((x, y), (4, 6, 26, round(170 * (y / 31) ** 1.8)))
 sb.save(os.path.join(OUT, "gsmp_shade_bottom.png"))
 
-# the accent line under the splash text and a small glowing dot (live, online)
+# the accent line under the splash text: the brand gradient that fades in and out at both ends
 ln = Image.new("RGBA", (64, 1), (0, 0, 0, 0))
 for x in range(64):
     t = x / 63
     ln.putpixel((x, 0), brand(t) + (round(255 * min(1, 4 * t, 4 * (1 - t))),))
 ln.save(os.path.join(OUT, "gsmp_accent_line.png"))
-print("modern menu textures written")
+print("menu textures written")
