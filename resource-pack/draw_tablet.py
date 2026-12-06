@@ -153,7 +153,7 @@ def home_screen(reg, x0, y0, w=26, h=21):
         for xx in range(x0 + 4, x0 + 22):
             reg.tint(xx, yy, hx("#ffffff"), 0.55)
     reg.hline(y0 + 15, x0 + 4, x0 + 21, hx("#ffffff"))
-    for i, c in enumerate(("#3ec9b5", "#f6f6f6", "#ff8a65", "#4a90e2")):
+    for i, c in enumerate(("#7bc67e", "#f6f6f6", "#ff8a65", "#4a90e2")):
         reg.rect(x0 + 5 + i * 4, y0 + 16, x0 + 7 + i * 4, y0 + 17, hx(c)); reg.hline(y0 + 16, x0 + 5 + i * 4, x0 + 7 + i * 4, mix(hx(c), (255, 255, 255), 0.35))
     # page dots
     for i, a in enumerate((0.95, 0.5, 0.5)):

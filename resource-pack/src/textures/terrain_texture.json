@@ -16,6 +16,12 @@
     },
     "galaxysmp_console": {
       "textures": "textures/blocks/galaxysmp_console"
+    },
+    "galaxysmp_tablet": {
+      "textures": "textures/blocks/galaxysmp_tablet"
+    },
+    "galaxysmp_speaker": {
+      "textures": "textures/blocks/galaxysmp_speaker"
     }
   }
 }

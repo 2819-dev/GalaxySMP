@@ -16,3 +16,5 @@ item.galaxysmp:portal_axe=Portal Axe
 item.galaxysmp:border_axe=Border Axe
 tile.galaxysmp:tv.name=TV
 tile.galaxysmp:console.name=Game Console
+tile.galaxysmp:tablet.name=Tablet
+tile.galaxysmp:speaker.name=Smart Speaker

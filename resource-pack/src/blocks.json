@@ -14,5 +14,11 @@
   },
   "galaxysmp:console": {
     "sound": "metal"
+  },
+  "galaxysmp:tablet": {
+    "sound": "metal"
+  },
+  "galaxysmp:speaker": {
+    "sound": "metal"
   }
 }

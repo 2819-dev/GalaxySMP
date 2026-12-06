@@ -29,9 +29,9 @@ ICON = os.path.join(HERE, "src", "textures", "ui", "gsmp_speaker_icon.png")
 # (half width in x, half depth in z) of the overlapping boxes that make the rounded shape, and the same for the smaller top plate
 SHAPE9 = [(4.5, 1.5), (4, 2.5), (2.5, 4), (1.5, 4.5)]
 SHAPE7 = [(3.5, 1.5), (2.5, 2.5), (1.5, 3.5)]
-FOOT_Y, BODY_Y, RING_Y, CAP_Y, TOP_Y = (0, 0.5), (0.5, 9.5), (9.5, 10.5), (10.5, 11.0), 11.0
+FOOT_Y, BODY_Y, RING_Y, CAP_Y, TOP_Y = (0, 0.5), (0.5, 9.0), (9.0, 10.5), (10.5, 11.0), 11.0
 
-FABRIC = [hx("#7d838e"), hx("#5c616b"), hx("#454a53"), hx("#33363e")]      # hi, base, shade, deep  (charcoal grey)
+FABRIC = [hx("#737984"), hx("#545963"), hx("#3e424a"), hx("#2c2f36")]      # hi, base, shade, deep  (charcoal grey)
 CAP = [hx("#ffffff"), hx("#eceef1"), hx("#c8ccd3"), hx("#9ca2ac")]         # a matte white plate
 RUBBER = [hx("#33363e"), hx("#22252c"), hx("#17191e"), hx("#0e0f12")]
 BUTTON, BUTTON_DIM = hx("#5a606b"), hx("#8d939e")
@@ -46,9 +46,9 @@ def inside(shape, x, z):
 
 
 def ring_colour(front, row=0):
-    """front: -1 (the back) .. 1 (the front).  Quantised to five tones so it stays pixel art; the top row of the ring is a little brighter."""
+    """front: -1 (the back) .. 1 (the front).  Quantised to five tones so it stays pixel art; row 0 is the top row of the ring, which is the brightest."""
     c = RING_STOPS[max(0, min(4, int(round((front + 1) / 2 * 4))))]
-    return mix(c, (255, 255, 255), 0.30 if row == 0 else 0.0)
+    return mix(c, (255, 255, 255), (0.45, 0.15, 0.0)[min(row, 2)])
 
 
 def lighting(nx, nz):
@@ -82,11 +82,11 @@ def layout():
     cv = Canvas(64, 64)
     r = {"hid": cv.region(62, 62, 2, 2, "hid")}
     for side in ("north", "east", "south", "west"):
-        r["body_" + side] = cv.alloc(18, 18, "body_" + side)
+        r["body_" + side] = cv.alloc(18, 17, "body_" + side)
     r["ring_top"] = cv.alloc(18, 18, "ring_top")
     r["cap_top"] = cv.alloc(14, 14, "cap_top")
     for side in ("north", "east", "south", "west"):
-        r["ring_" + side] = cv.alloc(18, 2, "ring_" + side)
+        r["ring_" + side] = cv.alloc(18, 3, "ring_" + side)
     for side in ("north", "east", "south", "west"):
         r["cap_" + side] = cv.alloc(14, 1, "cap_" + side)
         r["foot_" + side] = cv.alloc(14, 1, "foot_" + side)
@@ -124,24 +124,24 @@ def write_model():
 # ---------------------------------------------------------------- painting
 def paint_sides(r):
     for side in ("north", "east", "south", "west"):
-        # the fabric: 18 x 18 texels (9 x 9 units), a fine mesh with a darker hole in every other row and column
+        # the fabric: 18 x 17 texels (9 x 8.5 units), a fine mesh with a darker hole in every other row and column
         b = r["body_" + side]
         for i in range(18):
             nx, nz = side_normal(side, along(side, i, 4.5), 4.5)
             tone = lighting(nx, nz)
             front = -nz
-            for j in range(18):
+            for j in range(17):
                 c = mesh(tone, i, j)
                 if j < 3:                                                 # the faint glow under the light ring
                     c = mix(c, ring_colour(front, 1), (0.30, 0.15, 0.07)[j])
-                if j == 17:
+                if j == 16:
                     c = mix(c, FABRIC[3], 0.4)
                 b.px(i, j, c)
-        # the light ring: two rows, brighter at the front and on the top row
+        # the light ring: three rows, brighter at the front and on the top row
         g = r["ring_" + side]
         for i in range(18):
             front = -side_normal(side, along(side, i, 4.5), 4.5)[1]
-            for j in range(2):
+            for j in range(3):
                 g.px(i, j, ring_colour(front, j))
         # the top plate's edge and the rubber foot (one row each)
         for name, ramp, H in (("cap_", CAP, 3.5), ("foot_", RUBBER, 3.5)):
@@ -173,12 +173,8 @@ def paint_tops(r):
             x, z = 3.5 - (i + 0.5) / 2, 3.5 - (j + 0.5) / 2
             if not inside(SHAPE7, x, z):
                 continue
-            col = CAP[1]
-            if not inside(SHAPE7, x + 0.5, z) or not inside(SHAPE7, x, z - 0.5):      # the outside is to the left or the front: lit edge
-                col = CAP[0]
-            elif not inside(SHAPE7, x - 0.5, z) or not inside(SHAPE7, x, z + 0.5):    # the outside is to the right or the back: shaded edge
-                col = CAP[2]
-            c.px(i, j, col)
+            lit_edge = not inside(SHAPE7, x + 0.5, z) or not inside(SHAPE7, x, z - 0.5)    # the outside is to the left or the front
+            c.px(i, j, CAP[0] if lit_edge else CAP[1])
     for dx, dy in ((1, 1), (11, 1)):                                                      # the volume buttons (tiny dots)
         c.rect(dx + 1, 6, dx + 2, 7, BUTTON_DIM)
     c.sprite(5, 5, [".BB.", "BWWB", "BWWB", ".BB."], {"B": BUTTON, "W": CAP[0]})              # the action button: a little ring
@@ -238,13 +234,13 @@ def shop_icon(path=ICON):
             d = yc - edge_top
             if d < 0:
                 continue
-            if d < 2.2:                                 # the glowing ring around the side
-                f.px(x, y, ring_colour(q, 0 if d < 1.1 else 1))
+            if d < 2.6:                                 # the glowing ring around the side
+                f.px(x, y, ring_colour(q, 0 if d < 0.9 else 1 if d < 1.8 else 2))
                 continue
             tone = lighting(k, -q)
             c = mesh(tone, x, y)
-            if d < 5.2:
-                c = mix(c, ring_colour(q, 1), (0.30, 0.15, 0.07)[int((d - 2.2) // 1.0)])
+            if d < 5.6:
+                c = mix(c, ring_colour(q, 1), (0.30, 0.15, 0.07)[int((d - 2.6) // 1.0)])
             if yc > edge_bot - 1.7:                     # the rubber foot
                 c = RUBBER[1] if tone < 3 else RUBBER[2]
             f.px(x, y, c)
