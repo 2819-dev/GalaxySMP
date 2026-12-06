@@ -3,7 +3,8 @@
 // The owner can turn this off in Control Panel > Server control. Preview any holiday with ?holiday=chanukah&night=5.
 
 const GOLD = `<defs>
-  <linearGradient id="hg-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8e3a3"/><stop offset=".5" stop-color="#e0b65a"/><stop offset="1" stop-color="#b8862f"/></linearGradient>
+  <linearGradient id="hg-gold" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="48" y2="40"><stop offset="0" stop-color="#f8e3a3"/><stop offset=".5" stop-color="#e0b65a"/><stop offset="1" stop-color="#b8862f"/></linearGradient>
+  <linearGradient id="hg-golds" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="120" y2="96"><stop offset="0" stop-color="#fbeab0"/><stop offset=".5" stop-color="#e3b95d"/><stop offset="1" stop-color="#b8862f"/></linearGradient>
   <radialGradient id="hg-flame" cx=".5" cy=".7" r=".6"><stop offset="0" stop-color="#fff6d6"/><stop offset=".55" stop-color="#ffc24a"/><stop offset="1" stop-color="#f08a24"/></radialGradient>
   <radialGradient id="hg-glow"><stop offset="0" stop-color="#ffd36a" stop-opacity=".62"/><stop offset=".5" stop-color="#ffb347" stop-opacity=".18"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
   <linearGradient id="hg-wax" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8fa9e6"/><stop offset=".42" stop-color="#f6f9ff"/><stop offset="1" stop-color="#86a0de"/></linearGradient>
@@ -52,7 +53,7 @@ function bigMenorah(night) {
   });
   candles += '<rect x="58.1" y="26" width="3.8" height="14.4" rx="1" fill="url(#hg-wax)" stroke="none"/><path d="M60 26v-1.6" stroke="#6a5a3a" stroke-width="1" fill="none"/>';
   flames += bigFlame(60, 25.4, 1.12, "0.35");
-  return svg(`<g stroke-width="2.7">${arms}${cups}</g>${knobs}${candles}${flames}`, "0 2 120 94").replace("<svg ", '<svg class="hx-chanukiah" ');
+  return svg(`<g stroke-width="2.7">${arms}${cups}</g>${knobs}${candles}${flames}`, "0 2 120 94").replace(/hg-gold\)/g, "hg-golds)").replace("<svg ", '<svg class="hx-chanukiah" ');
 }
 
 const ART = {
@@ -139,7 +140,7 @@ export function todaysHoliday(now = new Date()) {
 }
 
 let uid = 0;  // every copy gets its own gradient ids, so a hidden copy never blanks a visible one
-const own = (markup) => { const n = ++uid; return markup.replace(/hg-(gold|flame|glow|wax)/g, `hg-$1-${n}`); };
+const own = (markup) => { const n = ++uid; return markup.replace(/hg-(golds|gold|flame|glow|wax)/g, `hg-$1-${n}`); };
 export function emblemSvg(id, night) { return own(ART[id]?.(night) || ""); }
 
 let done = false;
@@ -147,9 +148,9 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 // Home page, Chanukah: a big lit chanukiah in front of the planet, with a warm glow, floating stars and dreidels, and rising sparks.
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 21.4 18.6H2.6zM12 21.8 2.6 5.4h18.8z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>';
-const DREIDEL = '<svg viewBox="0 0 40 58" aria-hidden="true"><rect x="18" y="2" width="4" height="12" rx="2" fill="#e9bf63"/><rect x="6" y="13" width="28" height="4" rx="2" fill="#e9bf63"/>'
-  + '<path d="M6 17h28v20L20 56 6 37z" fill="#2f62d9"/><path d="M20 17h14v20L20 56z" fill="#1d44a8"/>'
-  + '<path d="M20 20.6 25 29.4H15zM20 36 15 27.2h10z" fill="none" stroke="#f6dc9a" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+const DREIDEL = '<svg viewBox="0 0 40 58" aria-hidden="true"><rect x="18.4" y="1.5" width="3.2" height="11" rx="1.6" fill="#e9bf63"/><rect x="9" y="11.5" width="22" height="4.5" rx="2" fill="#f2cf7a"/>'
+  + '<path d="M9 16h22v21L20 53 9 37z" fill="#2f62d9"/><path d="M20 16h11v21L20 53z" fill="#1d44a8"/><path d="M9 16h4v21l7 16L9 37z" fill="#4a80f0" opacity=".55"/>'
+  + '<path d="M20 20.4 25.6 30H14.4zM20 34.4 14.4 24.8h11.2z" fill="none" stroke="#f6dc9a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="20" cy="53.4" r="1.8" fill="#e9bf63"/></svg>';
 function chanukahHero(night) {
   const wrap = document.querySelector(".orb-wrap");
   const stage = document.querySelector(".hero-stage");
