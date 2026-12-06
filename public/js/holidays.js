@@ -5,6 +5,8 @@
 const GOLD = `<defs>
   <linearGradient id="hg-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8e3a3"/><stop offset=".5" stop-color="#e0b65a"/><stop offset="1" stop-color="#b8862f"/></linearGradient>
   <radialGradient id="hg-flame" cx=".5" cy=".7" r=".6"><stop offset="0" stop-color="#fff6d6"/><stop offset=".55" stop-color="#ffc24a"/><stop offset="1" stop-color="#f08a24"/></radialGradient>
+  <radialGradient id="hg-glow"><stop offset="0" stop-color="#ffd36a" stop-opacity=".62"/><stop offset=".5" stop-color="#ffb347" stop-opacity=".18"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+  <linearGradient id="hg-wax" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8fa9e6"/><stop offset=".42" stop-color="#f6f9ff"/><stop offset="1" stop-color="#86a0de"/></linearGradient>
 </defs>`;
 const svg = (body, vb = "0 0 48 40") => `<svg viewBox="${vb}" fill="none" stroke="url(#hg-gold)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GOLD}${body}</svg>`;
 const flame = (x, y, s = 1) => `<path class="hg-flame" d="M${x} ${y - 5.2 * s}c${1.9 * s} ${2.3 * s} ${2.3 * s} ${4 * s} 0 ${5.2 * s}c${-2.3 * s} ${-1.2 * s} ${-1.9 * s} ${-2.9 * s} 0 ${-5.2 * s}z" fill="url(#hg-flame)" stroke="none"/>`;
@@ -21,6 +23,36 @@ function menorah(night) {
     if (lit) out += flame(x, 14, 0.85);
   });
   return svg(out);
+}
+
+// A large chanukiah for the home page and the greeting band: a stepped foot, nested arms, a raised shamash and blue-white candles.
+// Only tonight's candles are placed (the first one on the right), the newest is lit first, and the flames light up one after another.
+function bigFlame(x, y, s, d) {
+  const top = y - 11 * s, mid = y - 5.5 * s, base = y - 0.8 * s;
+  return `<g class="hx-fl" style="--d:${d}s"><circle cx="${x}" cy="${mid}" r="${12 * s}" fill="url(#hg-glow)" stroke="none"/>
+    <path d="M${x} ${top}C${x + 2 * s} ${y - 7.6 * s} ${x + 5 * s} ${y - 4.6 * s} ${x + 4.2 * s} ${y - 2.2 * s}C${x + 3.6 * s} ${base} ${x + 1.4 * s} ${base} ${x} ${base}C${x - 1.4 * s} ${base} ${x - 3.6 * s} ${base} ${x - 4.2 * s} ${y - 2.2 * s}C${x - 5 * s} ${y - 4.6 * s} ${x - 2 * s} ${y - 7.6 * s} ${x} ${top}z" fill="url(#hg-flame)" stroke="none"/>
+    <path d="M${x} ${y - 7.2 * s}C${x + 1.2 * s} ${y - 5.6 * s} ${x + 2.2 * s} ${y - 3.8 * s} ${x + 1.6 * s} ${y - 2.4 * s}C${x + 1.2 * s} ${y - 1.4 * s} ${x - 1.2 * s} ${y - 1.4 * s} ${x - 1.6 * s} ${y - 2.4 * s}C${x - 2.2 * s} ${y - 3.8 * s} ${x - 1.2 * s} ${y - 5.6 * s} ${x} ${y - 7.2 * s}z" fill="#fffdf0" stroke="none"/></g>`;
+}
+function bigMenorah(night) {
+  const xs = [12, 24, 36, 48, 72, 84, 96, 108];   // candle spots, left to right
+  const joins = [60, 66, 72, 78];                  // where each pair of arms leaves the stem (inner pair highest)
+  let arms = '<path d="M42 91h36"/><path d="M49 91c0-5 4.4-7.6 11-7.6s11 2.6 11 7.6"/><path d="M60 84V40.5"/>';
+  [48, 36, 24, 12].forEach((x, k) => {
+    const y = joins[k];
+    arms += `<path d="M60 ${y}H${x + 8}Q${x} ${y} ${x} ${y - 8}V50.5"/><path d="M60 ${y}H${112 - x}Q${120 - x} ${y} ${120 - x} ${y - 8}V50.5"/>`;
+  });
+  const knobs = [...joins, 40.5].map((y) => `<circle cx="60" cy="${y}" r="2.9" fill="url(#hg-gold)" stroke="none"/>`).join("");
+  let cups = '<path d="M55 40.5h10"/>', candles = "", flames = "";
+  xs.forEach((x, i) => {
+    cups += `<path d="M${x - 4.6} 50.5h9.2"/>`;
+    if (i < 8 - night) return;
+    const j = i - (8 - night);
+    candles += `<rect x="${x - 1.9}" y="36" width="3.8" height="14.4" rx="1" fill="url(#hg-wax)" stroke="none"/><path d="M${x} 36v-1.6" stroke="#6a5a3a" stroke-width="1" fill="none"/>`;
+    flames += bigFlame(x, 35.4, 0.95, (1.1 + j * 0.38).toFixed(2));
+  });
+  candles += '<rect x="58.1" y="26" width="3.8" height="14.4" rx="1" fill="url(#hg-wax)" stroke="none"/><path d="M60 26v-1.6" stroke="#6a5a3a" stroke-width="1" fill="none"/>';
+  flames += bigFlame(60, 25.4, 1.12, "0.35");
+  return svg(`<g stroke-width="2.7">${arms}${cups}</g>${knobs}${candles}${flames}`, "0 2 120 94").replace("<svg ", '<svg class="hx-chanukiah" ');
 }
 
 const ART = {
@@ -58,7 +90,7 @@ const ART = {
 const HOLIDAYS = {
   rosh: { name: "Rosh Hashanah", greet: "Shanah Tovah", he: "שנה טובה ומתוקה", text: "Wishing everyone on GalaxySMP a sweet and happy new year." },
   sukkot: { name: "Sukkot", greet: "Chag Sukkot Sameach", he: "חג סוכות שמח", text: "Wishing everyone a joyful Sukkot." },
-  chanukah: { name: "Chanukah", greet: "Happy Chanukah", he: "חנוכה שמח", text: (n) => `Tonight we light the ${ordinal(n)} candle. Wishing everyone a bright Festival of Lights.` },
+  chanukah: { name: "Chanukah", greet: "Happy Chanukah", he: "חנוכה שמח", text: (n) => NIGHTS[n - 1] || `Tonight we light the ${ordinal(n)} candle.` },
   tubishvat: { name: "Tu BiShvat", greet: "Happy Tu BiShvat", he: "ט״ו בשבט שמח", text: "Happy new year to the trees. A great day to plant something in your build." },
   purim: { name: "Purim", greet: "Purim Sameach", he: "פורים שמח", text: "Wishing everyone a fun and happy Purim." },
   pesach: { name: "Pesach", greet: "Chag Pesach Sameach", he: "חג כשר ושמח", text: "Wishing everyone a happy and kosher Pesach." },
@@ -66,6 +98,16 @@ const HOLIDAYS = {
   shavuot: { name: "Shavuot", greet: "Chag Shavuot Sameach", he: "חג שבועות שמח", text: "Wishing everyone a happy Shavuot." },
 };
 
+const NIGHTS = [
+  "Tonight we light the first candle, and the shamash that lights the rest. Happy Chanukah, everyone!",
+  "Two candles tonight. A little brighter every evening.",
+  "Three candles are glowing. Wishing everyone a bright Festival of Lights.",
+  "Four candles tonight, and we're halfway there. Chag Urim Sameach!",
+  "Five candles shining. Keep spreading the light.",
+  "Six candles lit. Almost at the grand finale!",
+  "Seven candles tonight. One more night to go.",
+  "All eight candles are lit! Wishing everyone a warm, joyful end to Chanukah.",
+];
 const ordinal = (n) => ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"][n] || `${n}th`;
 
 const fmt = (() => { try { return new Intl.DateTimeFormat("en-u-ca-hebrew", { day: "numeric", month: "long" }); } catch { return null; } })();
@@ -97,10 +139,41 @@ export function todaysHoliday(now = new Date()) {
 }
 
 let uid = 0;  // every copy gets its own gradient ids, so a hidden copy never blanks a visible one
-export function emblemSvg(id, night) { const n = ++uid; return (ART[id]?.(night) || "").replace(/hg-(gold|flame)/g, `hg-$1-${n}`); }
+const own = (markup) => { const n = ++uid; return markup.replace(/hg-(gold|flame|glow|wax)/g, `hg-$1-${n}`); };
+export function emblemSvg(id, night) { return own(ART[id]?.(night) || ""); }
 
 let done = false;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+// Home page, Chanukah: a big lit chanukiah in front of the planet, with a warm glow, floating stars and dreidels, and rising sparks.
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 21.4 18.6H2.6zM12 21.8 2.6 5.4h18.8z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>';
+const DREIDEL = '<svg viewBox="0 0 40 58" aria-hidden="true"><rect x="18" y="2" width="4" height="12" rx="2" fill="#e9bf63"/><rect x="6" y="13" width="28" height="4" rx="2" fill="#e9bf63"/>'
+  + '<path d="M6 17h28v20L20 56 6 37z" fill="#2f62d9"/><path d="M20 17h14v20L20 56z" fill="#1d44a8"/>'
+  + '<path d="M20 20.6 25 29.4H15zM20 36 15 27.2h10z" fill="none" stroke="#f6dc9a" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+function chanukahHero(night) {
+  const wrap = document.querySelector(".orb-wrap");
+  const stage = document.querySelector(".hero-stage");
+  if (!wrap || wrap.querySelector(".hx-menorah")) return;
+  const art = el("span", "hx-menorah");
+  art.innerHTML = own(bigMenorah(night));
+  wrap.append(el("span", "hx-halo"), art);
+  [["star", "6%", "14%", "30px"], ["star", "86%", "8%", "22px"], ["dreidel", "90%", "58%", "46px"], ["star", "4%", "70%", "20px"], ["dreidel", "12%", "82%", "40px"]].forEach(([kind, x, y, size], i) => {
+    const d = el("span", `hx-deco hx-${kind}`);
+    d.style.cssText = `--x:${x};--y:${y};--s:${size};--i:${i}`;
+    d.innerHTML = kind === "star" ? STAR : DREIDEL;
+    wrap.append(d);
+  });
+  if (stage && !stage.querySelector(".hx-sparks")) {
+    const sparks = el("div", "hx-sparks");
+    sparks.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 16; i++) {
+      const k = el("i");
+      k.style.cssText = `--x:${(i * 37 + 11) % 100}%;--d:${((i * 1.3) % 9).toFixed(1)}s;--t:${9 + (i % 5) * 2}s;--z:${2 + (i % 3)}px`;
+      sparks.append(k);
+    }
+    stage.append(sparks);
+  }
+}
 
 export function decorate() {
   if (done) return;
@@ -120,6 +193,7 @@ export function decorate() {
     if (chanukah) e.append(el("i", "he-night", String(t.night)));
     brand.append(e);
   }
+  if (chanukah) chanukahHero(t.night);
   // the festive band at the top of the home page
   const hero = document.querySelector(".hero-stage, .hero-wordmark");
   let dismissed = false;
@@ -131,7 +205,7 @@ export function decorate() {
   band.setAttribute("aria-label", label);
   const inner = el("div", "hb-inner");
   const art = el("span", "hb-art");
-  art.innerHTML = emblemSvg(t.id, t.night);
+  art.innerHTML = chanukah ? own(bigMenorah(t.night)) : emblemSvg(t.id, t.night);
   for (let i = 0; i < 5; i++) art.append(el("i", "hb-spark"));
   const words = el("div", "hb-words");
   const top = el("div", "hb-top");

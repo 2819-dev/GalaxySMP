@@ -973,6 +973,14 @@ Find it at galaxymc.us/partner.`,
 - **A fairer habitat score:** a pet at the far end of its room is judged by the room it lives in, not by the spot it happens to stand on.
 - **Needs the add-on:** this uses **behavior pack 1.0.36** (in the new GalaxySMP.mcaddon) together with **GalaxyLink 2.105.0**.`,
   },
+  {
+    id: "2026-12-06-chanukah-redesign",
+    title: "A brighter Chanukah on the website",
+    body: `The Chanukah look has been redesigned.
+ - **A real chanukiah:** a large, hand-drawn chanukiah with blue-white candles. Only tonight's candles are placed, the newest is lit first, and the flames light up one after another.
+ - **A new greeting banner:** deep blue with gold, with a new line for each of the eight nights and the night counter lit up.
+ - **A festive home page:** the chanukiah glows in front of the planet, with floating stars of David and dreidels and a gentle golden sparkle. Everything is switched off for visitors who prefer reduced motion, and it works in dark and light mode and on phones.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
