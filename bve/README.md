@@ -10,4 +10,4 @@ Approve a player (after you accept their application): `/tag <gamertag> add bve_
 - The emerald block in the starter room sends members to the world at `CFG.exit` (scripts/config.js).
 - Coordinates must match between `scripts/config.js` and `functions/bve/setup.mcfunction`.
 
-Visuals so far: bright dirt/stone/sand/wood, minty grass and leaf colour maps, bright sky and water colours, rounded hotbar. More blocks, water/sun/clouds and the rounded UI come next. Not tested in-game yet.
+Visuals so far: bright dirt/stone/sand/wood, minty grass and leaf colour maps, bright sky and water colours, rounded hotbar. UI: Apple-style frosted panels (forms, dialogs, pause background), Apple-blue pill buttons with hover/pressed/locked states, rounded inventory cells and hotbar, all 9-sliced so they stay round at any size. They replace the game's own texture names (`dialog_background_opaque`, `button_borderless_light*`, `item_cell`, `hotbar_*`), so a name the game doesn't use is simply ignored. More blocks, water/sun/clouds come next. Not tested in-game yet: check button text colour (white is assumed) on a phone and PC.

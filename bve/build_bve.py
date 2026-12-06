@@ -26,11 +26,11 @@ def tex(base, jitter=10, size=16, pattern=None):
     if pattern: pattern(ImageDraw.Draw(im), size)
     return im.filter(ImageFilter.GaussianBlur(0.4))
 
-def rounded(size, r, fill, outline=None, scale=8):
+def rounded(size, r, fill, outline=None, scale=8, width=1):
     w, h = size
     big = Image.new("RGBA", (w * scale, h * scale), (0, 0, 0, 0))
     d = ImageDraw.Draw(big)
-    d.rounded_rectangle([0, 0, w * scale - 1, h * scale - 1], r * scale, fill=fill, outline=outline, width=scale if outline else 0)
+    d.rounded_rectangle([0, 0, w * scale - 1, h * scale - 1], r * scale, fill=fill, outline=outline, width=scale * width if outline else 0)
     return big.resize((w, h), Image.LANCZOS)
 
 def textures():
@@ -64,7 +64,42 @@ def textures():
     # rounded hotbar: 9 slots and the highlight
     for i in range(9):
         t[f"textures/ui/hotbar_{i}.png"] = png(rounded((20, 22), 6, (255, 255, 255, 150), (255, 255, 255, 220), 4))
-    t["textures/ui/selected_hotbar_slot.png"] = png(rounded((24, 24), 8, (255, 255, 255, 0), (88, 190, 255, 255), 4))
+    t["textures/ui/selected_hotbar_slot.png"] = png(rounded((24, 24), 8, (88, 190, 255, 70), (10, 132, 255, 255), 4, 2))
+    t.update(ui_textures())
+    return t
+
+# ---- Apple-style UI: soft frosted panels and pill buttons, 9-sliced so any size stays round ----
+BLUE, BLUE_HOVER, BLUE_PRESSED = (10, 132, 255, 255), (64, 156, 255, 255), (0, 98, 214, 255)
+PANEL = (248, 248, 252, 245)
+
+def nine(name, size, radius, fill, outline=None):
+    """a rounded 9-slice texture + its .json (the corner size is the radius plus a little)"""
+    corner = radius + 2
+    return {f"textures/ui/{name}.png": png(rounded((size, size), radius, fill, outline, 8)),
+            f"textures/ui/{name}.json": json.dumps({"nine_slice_size": corner, "base_size": [size, size]}).encode()}
+
+def shadowed(size, radius, fill, outline):
+    """a soft drop shadow under a panel (drawn into the texture's lower edge)"""
+    big = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    sh = rounded((size - 4, size - 4), radius, (0, 0, 0, 60)).filter(ImageFilter.GaussianBlur(1.2))
+    big.alpha_composite(sh, (2, 3))
+    big.alpha_composite(rounded((size - 4, size - 6), radius, fill, outline), (2, 1))
+    return big
+
+def ui_textures():
+    t = {}
+    # panels: forms, dialogs and the pause menu background
+    for name in ("dialog_background_opaque", "dialog_background_opaque_black_no_border", "pocket_screen_background"):
+        t.update(nine(name, 32, 10, PANEL, (214, 216, 224, 255)))
+    t.update(nine("dialog_background_hollow_1", 32, 10, (255, 255, 255, 40), (255, 255, 255, 160)))
+    # buttons (Apple blue, lighter on hover, deeper when pressed)
+    for base in ("button_borderless_light", "button_borderless_dark"):
+        t.update(nine(base, 32, 11, BLUE))
+        t.update(nine(base + "hover", 32, 11, BLUE_HOVER))
+        t.update(nine(base + "pressed", 32, 11, BLUE_PRESSED))
+        t.update(nine(base + "locked", 32, 11, (174, 174, 178, 255)))
+    # inventory slot: a soft rounded cell
+    t.update(nine("item_cell", 20, 5, (255, 255, 255, 120), (255, 255, 255, 190)))
     return t
 
 def build(out, ver):
