@@ -55,6 +55,8 @@ The map is built where you tell it to be.
    Nothing should be near you. The map is big.
 2. Find the Admin Menu item in your hotbar. It is the enchanted book,
    8th slot from the left. Only operators have it.
+   Not there? Type this in chat:   /scriptevent pp:admin
+   (It needs cheats on. It adds the book and remembers you.)
 3. Use the item. Tap Set map position here.
 4. The game says: Map position saved.
 
@@ -177,7 +179,10 @@ ADMIN MENU (operators only)
 
 If the menu says Only operators can use the Admin Menu,
 you are not an operator. Turn on cheats, or set yourself to Operator on a Realm.
-If that still does not work, tell me your gamertag. I can put it on a list.
+If that still does not work, type /scriptevent pp:admin in chat.
+It adds the Admin Menu book and remembers you. To undo it, type
+/scriptevent pp:admin off
+If even that does not work, tell me your gamertag. I can put it on a list.
 
 
 WHAT IS CHECKED, AND WHAT IS NOT
@@ -201,8 +206,10 @@ NOT checked:
 IF SOMETHING GOES WRONG
 -----------------------
 The Admin Menu item is not in my hotbar
-  You are not an operator, or the Parkour Plus pack is not active.
-  Check Add-Ons in the world settings. Both packs must say Active.
+  Type /scriptevent pp:admin in chat. That adds it.
+  If the game says it does not know the command, the Parkour Plus pack
+  is not active, or cheats are off. Check Add-Ons in the world settings.
+  Both packs must say Active.
 
 Nothing happens when I use the compass
   Close the menu and try again. If you were in another menu, the game

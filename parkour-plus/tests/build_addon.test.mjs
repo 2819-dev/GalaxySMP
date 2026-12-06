@@ -63,7 +63,7 @@ test("behavior pack manifest: stable scripting only, same engine version as the 
   assert.equal(script.entry, "scripts/main.js");
   assert.ok(existsSync(join(ex, "ParkourPlus_BP", script.entry)));
   const deps = Object.fromEntries(bp.dependencies.filter((d) => d.module_name).map((d) => [d.module_name, d.version]));
-  assert.deepEqual(deps, { "@minecraft/server": "2.0.0", "@minecraft/server-ui": "2.0.0" });
+  assert.deepEqual(deps, { "@minecraft/server": "2.1.0", "@minecraft/server-ui": "2.0.0" });
   assert.ok(!/beta/i.test(JSON.stringify(bp)), "no beta anywhere");
   const packDep = bp.dependencies.find((d) => d.uuid);
   assert.equal(packDep.uuid, rp.header.uuid);

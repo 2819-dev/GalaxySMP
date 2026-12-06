@@ -175,12 +175,15 @@ class MockDimension {
   }
 }
 
+export const PlayerPermissionLevel = { Visitor: 0, Member: 1, Operator: 2, Custom: 3 };
+
 // ---------- players ----------
 let nextId = 1;
 
 export class MockPlayer {
-  constructor(name, { op = false, pos = { x: 0, y: 64, z: 0 } } = {}) {
+  constructor(name, { op = false, pos = { x: 0, y: 64, z: 0 }, noLevel = false } = {}) {
     this.name = name;
+    this.noLevel = noLevel;
     this.id = `player-${nextId++}-${name}`;
     this.typeId = "minecraft:player";
     this.op = op;
@@ -224,8 +227,10 @@ export class MockPlayer {
   set location(v) {
     this._loc = { ...v };
   }
-  isOp() {
-    return this.op;
+  // The real game (module 2.1.0+) says "Operator" here. Module 2.0.0 has neither this nor isOp(): noLevel mimics that.
+  get playerPermissionLevel() {
+    if (this.noLevel) return undefined;
+    return this.op ? PlayerPermissionLevel.Operator : PlayerPermissionLevel.Member;
   }
   getComponent(id) {
     return id === "minecraft:inventory" ? this.inventory : undefined;
@@ -299,6 +304,7 @@ export const world = {
 propertyBag(world);
 
 export const system = {
+  afterEvents: { scriptEventReceive: new Signal() },
   currentTick: 0,
   timers: [],
   nextTimer: 1,
@@ -344,6 +350,7 @@ export const __mock = {
     world.afterEvents.playerLeave = new Signal();
     world.afterEvents.itemUse = new Signal();
     world.afterEvents.playerInteractWithBlock = new Signal();
+    system.afterEvents.scriptEventReceive = new Signal();
     world.players = [];
     world.messages = [];
     world.defaultSpawn = null;
@@ -356,6 +363,12 @@ export const __mock = {
   },
   get overworld() {
     return __mock.dims.overworld;
+  },
+  // A player types "/scriptevent <id> <message>". The real game only lets people who may use commands (operators) do that.
+  runScriptEvent(player, id, message = "") {
+    if (!player.op) return false;
+    system.afterEvents.scriptEventReceive.fire({ id, message, sourceType: "Entity", sourceEntity: player });
+    return true;
   },
   addPlayer(name, options) {
     const p = new MockPlayer(name, options);

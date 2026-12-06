@@ -10,7 +10,7 @@ import { openLevelMenu } from "./menus.js";
 import { openRewardsMenu, tickTrails } from "./rewards.js";
 import { openAdminMenu } from "./admin.js";
 import { tickBoards, markAllDirty } from "./boards.js";
-import { safe, say, isAdmin, debugLog, describeError } from "./util.js";
+import { safe, say, isAdmin, debugLog, describeError, ADMIN_PROP } from "./util.js";
 
 const SPAWN_DELAY_TICKS = 5; // the player is fully in the world a moment after the join event
 
@@ -62,6 +62,25 @@ function onSpawn(event) {
   }, SPAWN_DELAY_TICKS);
 }
 
+// ---------- "/scriptevent pp:admin": makes the add-on look for you ----------
+// Only people who may use commands can run /scriptevent (the game refuses it for everyone else), so whoever runs it is allowed
+// to be an admin. "/scriptevent pp:admin" adds the Admin Menu book to your hotbar and remembers you; "/scriptevent pp:admin off" undoes it.
+
+function onScriptEvent(event) {
+  if (event.id !== "pp:admin") return;
+  const player = event.sourceEntity;
+  if (!player || player.typeId !== "minecraft:player") return; // a command block or a function: no one to give the book to
+  const wantsOff = String(event.message || "").trim().toLowerCase() === "off";
+  if (wantsOff) {
+    safe(() => player.setDynamicProperty(ADMIN_PROP, undefined));
+    giveHotbar(player); // takes the book away again, unless the game itself says they are an operator
+    return say(player, "§eParkour Plus: you are not remembered as an admin any more.");
+  }
+  safe(() => player.setDynamicProperty(ADMIN_PROP, true));
+  giveHotbar(player);
+  say(player, "§aParkour Plus: you are an admin. §fThe §cAdmin Menu§f book is in the 8th slot of your hotbar.");
+}
+
 function onLeave(event) {
   dropRun(event.playerId);
   forgetPlayer(event.playerId);
@@ -108,6 +127,9 @@ function init() {
 }
 
 world.afterEvents.playerSpawn.subscribe(onSpawn);
+if (system.afterEvents && system.afterEvents.scriptEventReceive) {
+  system.afterEvents.scriptEventReceive.subscribe((event) => safe(() => onScriptEvent(event)));
+}
 world.afterEvents.playerLeave.subscribe(onLeave);
 world.afterEvents.itemUse.subscribe((event) => safe(() => handleItem(event.source, event.itemStack)));
 if (world.afterEvents.playerInteractWithBlock) {

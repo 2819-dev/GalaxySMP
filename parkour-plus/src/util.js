@@ -1,5 +1,6 @@
 // Small helpers: time text, boxes, positions, safe calls. Nothing in here talks to the game except say/isAdmin/sound.
 import { CONFIG } from "./config.js";
+import { PlayerPermissionLevel } from "./mc.js";
 
 export const TICK_MS = 50;
 
@@ -110,13 +111,27 @@ export function title(player, main, sub = "", stay = 40) {
   safe(() => player.onScreenDisplay.setTitle(main, { subtitle: sub, fadeInDuration: 4, stayDuration: stay, fadeOutDuration: 10 }));
 }
 
-// Operators (and anyone named in CONFIG.admins).
+// The dynamic property on a player that "/scriptevent pp:admin" sets (see main.js).
+export const ADMIN_PROP = "pp_admin_granted";
+
+// Who counts as an admin. Four ways, because the game's own answer depends on the scripting version the add-on asks for:
+//  1. the game says the player is an Operator (playerPermissionLevel: scripting module 2.1.0 and newer),
+//  2. the old isOp() (module 1.x; module 2.0.0 has neither of these two),
+//  3. the name is in CONFIG.admins (built into the add-on with --admin),
+//  4. an operator typed /scriptevent pp:admin (only people who may use commands can; the game refuses it for everyone else).
 export function isAdmin(player) {
   try {
-    if (player.isOp()) return true;
+    const level = player.playerPermissionLevel;
+    if (PlayerPermissionLevel && level !== undefined && level === PlayerPermissionLevel.Operator) return true;
   } catch (e) {
     debugLog(describeError(e));
   }
+  try {
+    if (typeof player.isOp === "function" && player.isOp()) return true;
+  } catch (e) {
+    debugLog(describeError(e));
+  }
+  if (safe(() => player.getDynamicProperty(ADMIN_PROP) === true, false)) return true;
   const name = safe(() => String(player.name).toLowerCase(), "");
   return CONFIG.admins.some((n) => String(n).toLowerCase() === name);
 }

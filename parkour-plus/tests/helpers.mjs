@@ -29,8 +29,8 @@ export async function boot({ data = "fixtures", anchor = ANCHOR } = {}) {
   env.tick = (n = 1) => __mock.system.advance(n);
   env.flush = flush;
   // a player joins: the join event, then a moment for the delayed set-up
-  env.join = (name, { op = false, pos, initial = true } = {}) => {
-    const player = __mock.addPlayer(name, { op, pos });
+  env.join = (name, { op = false, pos, initial = true, noLevel = false } = {}) => {
+    const player = __mock.addPlayer(name, { op, pos, noLevel });
     __mock.world.afterEvents.playerSpawn.fire({ player, initialSpawn: initial });
     env.tick(env.CONFIG.checkEvery * 4);
     return player;

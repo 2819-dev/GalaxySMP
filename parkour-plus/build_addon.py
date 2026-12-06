@@ -198,7 +198,7 @@ def main():
     ap.add_argument("--phone-down", type=int, default=24, help="UI units down from the top on touch screens (under the hunger bar)")
     ap.add_argument("--admin", action="append", default=[], metavar="GAMERTAG",
                     help="a gamertag that always gets the Admin Menu, even if the game does not call it an operator (repeat for more)")
-    ap.add_argument("--stable-version", default="2.0.0", help="the @minecraft/server version asked for (newer minor versions satisfy it)")
+    ap.add_argument("--stable-version", default="2.1.0", help="the @minecraft/server version asked for. 2.1.0 is the first with player.playerPermissionLevel (2.0.0 cannot tell who an operator is)")
     ap.add_argument("--ui-version", default="2.0.0", help="the @minecraft/server-ui version asked for")
     a = ap.parse_args()
     if not re.fullmatch(r"\d+\.\d+\.\d+", a.version):

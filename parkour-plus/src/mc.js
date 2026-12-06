@@ -10,6 +10,7 @@ export const ItemLockMode = server.ItemLockMode;
 export const BlockPermutation = server.BlockPermutation;
 export const BlockVolume = server.BlockVolume; // may be missing in some versions: builder.js has a fallback
 export const GameMode = server.GameMode;
+export const PlayerPermissionLevel = server.PlayerPermissionLevel; // module 2.1.0 and newer (2.0.0 has neither this nor isOp)
 
 export const ActionFormData = serverUi.ActionFormData;
 export const ModalFormData = serverUi.ModalFormData;
