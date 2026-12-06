@@ -6,7 +6,6 @@ or by any JSON-aware tool (strip the `export default` and the final `;`).
 import json
 
 from . import palettes as pal
-from .canvas import state_key
 
 MAX_BOX_BLOCKS = 32768
 AREA_MARGIN = 2
@@ -94,8 +93,7 @@ class BuildTable:
 def step_for(table, label, area, ops):
     boxes = []
     for (b, skey, x1, y1, z1, x2, y2, z2, role) in bottom_up(ops):
-        if b == "minecraft:air":
-            continue
+        # air boxes are kept (they carve out earlier boxes); the generator does not use any today
         pi, si = table.block(b), table.state(skey)
         for piece in split_box((x1, y1, z1, x2, y2, z2)):
             boxes.append([pi, si] + list(piece))

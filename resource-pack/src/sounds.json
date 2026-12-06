@@ -23,6 +23,18 @@
      "hurt": "mob.slime.small",
      "death": "mob.slime.small"
     }
+   },
+   "galaxysmp:bunny": {
+    "volume": 0.7,
+    "pitch": [
+     0.95,
+     1.15
+    ],
+    "events": {
+     "ambient": "mob.rabbit.idle",
+     "hurt": "mob.rabbit.hurt",
+     "death": "mob.rabbit.death"
+    }
    }
   }
  }

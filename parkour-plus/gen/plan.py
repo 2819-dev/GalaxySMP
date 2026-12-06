@@ -329,7 +329,7 @@ class Planner:
         W["climb"] = 0.0 if h < 1.3 else 1.5
         W["zigzag"] = 0.0 if h < 1.6 else min(3.0, 0.6 + 0.35 * (h - 1.6))
         W["ladder"] = 0.0 if h < 2.0 else (1.3 if w != 9 else 0.8)
-        W["ice"] = 0.0 if h < 3.2 else (3.0 if w == 4 else (1.0 if w == 10 else 0.5))
+        W["ice"] = 0.0 if h < 4.0 else (3.0 if w == 4 else (1.0 if w == 10 else 0.5))
         W["trap"] = 0.0 if h < 5.0 else (1.4 if w >= 5 else 0.0)
         W["chain"] = 0.0 if h < 3.5 else min(5.0, 0.6 + 0.65 * (h - 3.5))
         W["long"] = 0.0 if w < 8 else 1.2

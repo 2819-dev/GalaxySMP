@@ -26,6 +26,10 @@
   the ice) notices within seconds and walks back to its own part of the room instead of just complaining. It also does not set out for
   toys (trees, water, ice, snow, fish) in a place that is wrong for it. Friends do not count: a place is judged by what it is made of.
 
+- Bunnies: a bunny enjoys short grass, flowers (it trots to a patch of them, dandelions are its favourite) and a friend, and shows a
+  little shower of petals when it hops for joy. It keeps out of the water, and a wolf or a fox close by counts like a monster for
+  it (it will not play, and the place is worse for it): that is the only kind with something besides monsters that scares it.
+
 Everything here runs from Pets.tick (every few ticks) and is paced by the clock, so it costs very little: only tamed pets
 that are close to a player are looked at, and a play session is a short script that moves the pet in small steps.
 """
@@ -34,7 +38,7 @@ import random
 import time
 import types
 
-from endstone_galaxylink.penguins import OWNABLE, PENGUIN, DUMPLING, BLUB, EDGE, owner_of, type_of
+from endstone_galaxylink.penguins import OWNABLE, PENGUIN, DUMPLING, BLUB, BUNNY, EDGE, owner_of, type_of
 from endstone_galaxylink.floating import dim_cmd
 from endstone_galaxylink import habitat as H
 from endstone_galaxylink.safety import find_actor
@@ -54,7 +58,7 @@ PATH_NODES = 600        # the most cells a search for a way around a wall looks 
 FRIEND_R = 9            # another pet this close is worth playing with
 LOOK = 1.1              # blocks ahead a walking pet looks for a drop (more when it runs)
 DANGER = 8              # a drop of this many blocks is too high to jump
-SAFE_FALL = 5.5         # a fall this long gets cushioned (dumplings and blubs never take fall damage)
+SAFE_FALL = 5.5         # a fall this long gets cushioned (dumplings, blubs and bunnies never take fall damage)
 STEP = 0.4              # blocks per step while playing
 STEP_DELAY = 2          # ticks between steps
 FX_TAG = "gsmp_fx"      # a pet carries this for an instant so a command can find exactly it
@@ -74,6 +78,7 @@ FUN_START = 55.0
 FUN_LOSS = 1.2          # Fun points lost per minute of being looked after with nothing to do
 MOODS = [(80, "Overjoyed", "§d"), (55, "Happy", "§a"), (30, "Okay", "§e"), (10, "Bored", "§6"), (0, "Lonely", "§c")]
 TIP = "Pets love water, ice, trees, fish and friends nearby. Give them a little room to play in."
+TIPS = {BUNNY: "Bunnies love short grass, flowers, a veggie patch and a friend nearby. Give them a little room to hop in."}   # kinds that want something else
 HOME_R = 24             # a pet this close to its home is "at home"
 LOOK_EVERY = 20.0       # seconds between a pet's looks at its surroundings
 RADIUS_LOOK = H.RADIUS + 1   # blocks around a pet that must be loaded before it looks around
@@ -103,14 +108,21 @@ HOSTILE = {"minecraft:zombie", "minecraft:skeleton", "minecraft:creeper", "minec
            "minecraft:zombie_villager", "minecraft:piglin_brute", "minecraft:hoglin", "minecraft:zoglin", "minecraft:warden",
            "minecraft:silverfish", "minecraft:endermite", "minecraft:guardian", "minecraft:elder_guardian",
            "minecraft:shulker", "minecraft:vex", "minecraft:breeze", "minecraft:bogged"}
-# what each kind enjoys, as weights (0 = not at all). Dumplings and Blubs keep out of water.
+# what each kind enjoys, as weights (0 = not at all). Dumplings, Blubs and Bunnies keep out of water.
 LIKES = {
     PENGUIN: {"water": 3, "ice": 3, "snow": 2, "fish": 4, "trees": 1, "friend": 2},
     DUMPLING: {"water": 0, "ice": 1, "fish": 0, "trees": 2, "friend": 4},
     BLUB: {"water": 0, "ice": 1, "fish": 0, "trees": 3, "friend": 4},
+    BUNNY: {"water": 0, "ice": 0, "fish": 0, "trees": 0, "grass": 2, "flowers": 3, "friend": 4},
 }
-GAIN = {"water": 8, "ice": 9, "snow": 6, "fish": 12, "trees": 6, "friend": 10, "owner": 10, "trick": 16}
-FLOURISH = {PENGUIN: "minecraft:snowball_poof_particle", DUMPLING: "minecraft:villager_happy", BLUB: "minecraft:heart_particle"}
+GAIN = {"water": 8, "ice": 9, "snow": 6, "fish": 12, "trees": 6, "friend": 10, "owner": 10, "trick": 16, "grass": 5, "flowers": 7}
+FLOURISH = {PENGUIN: "minecraft:snowball_poof_particle", DUMPLING: "minecraft:villager_happy", BLUB: "minecraft:heart_particle",
+            BUNNY: "minecraft:cherry_leaves_particle"}
+HOP_SOUND = {BUNNY: "mob.rabbit.hop"}     # the sound of a happy hop with a friend (everyone else: a squishy boing)
+GRASS_FLOOR = ("grass_block", "podzol", "moss_block")                 # a bunny nibbles on top of these...
+GRASS_PLANT = ("short_grass", "tall_grass", "grass", "moss_carpet")   # ...or right where these grow
+# what scares a kind besides monsters, found from the habitats (a bunny: a wolf or a fox)
+SCARY = {mob for hab in H.HABITATS.values() for mob in hab.get("scared_by", ())}
 DANGEROUS = ("lava", "fire", "cactus", "magma", "campfire", "berry_bush", "wither_rose", "powder_snow", "sculk_sensor", "bed")
 PLANTS = ("grass", "fern", "flower", "tulip", "dandelion", "poppy", "orchid", "allium", "bluet", "cornflower", "sapling",
           "mushroom", "vine", "carpet", "torch", "button", "lever", "wheat", "carrots", "potatoes", "beetroot", "snow_layer")
@@ -143,6 +155,11 @@ def is_ice(name):
 def is_tree(name):
     t = bare(name)
     return t.endswith(("_log", "_leaves", "_wood", "_stem")) or t in ("log", "log2", "leaves", "leaves2")
+
+
+def is_flower(name):
+    t = bare(name)
+    return not is_tree(t) and "pot" not in t and any(f in t for f in H.FLOWERS)
 
 
 def mood_of(fun):
@@ -206,6 +223,7 @@ class PetLife:
         self.roster = {}        # actor id -> Entry
         self.fish = {}          # dimension name -> [(fish id, x, y, z)] as seen at the last look (never the fish object: it can be gone by now)
         self.hostile = {}       # dimension name -> [(x, y, z)]
+        self.scary = {}         # dimension name -> [(x, y, z, mob type)] of the wolves and foxes that scare a bunny
         self.fun = {}           # fun key -> Fun points
         self.dirty = set()
         self.cozy_places = {}   # fun key -> the spots a pet remembers as its kind of place
@@ -402,6 +420,15 @@ class PetLife:
         if due:
             self.look(min(due, key=lambda x: x.next_look), now)
 
+    def threatened(self, kind, dim_name, l):
+        """True when something that frightens this kind is close: a monster (every kind), or what its habitat is scared of
+        (a wolf or a fox for a bunny, and only for a bunny)."""
+        if any(math.hypot(x - l.x, z - l.z) < 12 and abs(y - l.y) < 6 for x, y, z in self.hostile.get(dim_name, [])):
+            return True
+        scared = (H.habitat_of(kind) or {}).get("scared_by")
+        return bool(scared) and any(mob in scared and math.hypot(x - l.x, z - l.z) < 12 and abs(y - l.y) < 6
+                                    for x, y, z, mob in self.scary.get(dim_name, []))
+
     def survey(self, dim, l, kind, skip=None, remember=True):
         """How well the spot at l suits this kind of pet: (comfort 0-100, rows, tip). skip is a pet that is not its own friend."""
         counts = H.sense(lambda x, y, z: self.block(dim, x, y, z), l.x, l.y, l.z)
@@ -417,7 +444,7 @@ class PetLife:
                     friends += 1
             except Exception:
                 continue
-        hostile = any(math.hypot(x - l.x, z - l.z) < 12 and abs(y - l.y) < 6 for x, y, z in self.hostile.get(dim.name, []))
+        hostile = self.threatened(kind, dim.name, l)
         if remember:
             self.seen = (counts, fish, friends)   # what was around, for /pet settle to read right after
         self.last_place = H.score(kind, counts, fish, 0, False)[0]     # what the place itself is worth to this kind
@@ -627,7 +654,7 @@ class PetLife:
             return
         carried = set(getattr(self.pets, "on_shoulder", {}).values())
         by_xuid = {str(p.xuid): p for p in players}
-        seen, fish, hostile = set(), {}, {}
+        seen, fish, hostile, scary = set(), {}, {}, {}
         for dim in server.level.dimensions:
             here = [p.location for p in players if p.dimension.name == dim.name]
             if not here:
@@ -669,11 +696,14 @@ class PetLife:
                     elif kind in HOSTILE:
                         l = a.location
                         hostile.setdefault(dim.name, []).append((l.x, l.y, l.z))
+                    elif kind in SCARY:
+                        l = a.location
+                        scary.setdefault(dim.name, []).append((l.x, l.y, l.z, kind))
                 except Exception:
                     continue
         for key in [k for k in self.roster if k not in seen]:
             self.roster.pop(key).gone = True       # no script keeps using a pet that left the list
-        self.fish, self.hostile = fish, hostile
+        self.fish, self.hostile, self.scary = fish, hostile, scary
         took = time.perf_counter() - started
         self.every = ROSTER_EVERY if took < 0.015 else min(10.0, ROSTER_EVERY + took * 100)   # a crowded world is looked through less often
 
@@ -883,7 +913,7 @@ class PetLife:
 
     def scan(self, dim, bx, by, bz, radius, step, levels, want):
         """Spots around (bx, by, bz) with something to play on: {water, ice, snow, trees, trunks: [(x, y, z)]} (only the wanted kinds)."""
-        found = {"water": [], "ice": [], "snow": [], "trees": [], "trunks": []}
+        found = {"water": [], "ice": [], "snow": [], "trees": [], "trunks": [], "flowers": [], "grass": []}
         for dx in range(-radius, radius + 1, step):
             for dz in range(-radius, radius + 1, step):
                 for dy in levels:
@@ -897,6 +927,12 @@ class PetLife:
                     elif is_tree(t) and "trees" in want:
                         trunk = bare(t).endswith(("_log", "_wood", "_stem")) or bare(t) in ("log", "log2")
                         found["trunks" if trunk else "trees"].append((bx + dx + 0.5, by + dy, bz + dz + 0.5))
+                    elif "flowers" in want and is_flower(t):
+                        found["flowers"].append((bx + dx + 0.5, by + dy, bz + dz + 0.5))
+                    elif "grass" in want and bare(t) in GRASS_FLOOR:
+                        found["grass"].append((bx + dx + 0.5, by + dy + 1, bz + dz + 0.5))      # on top of it
+                    elif "grass" in want and bare(t) in GRASS_PLANT:
+                        found["grass"].append((bx + dx + 0.5, by + dy, bz + dz + 0.5))
         return found
 
     @staticmethod
@@ -912,6 +948,10 @@ class PetLife:
             out["snow"] = pick(found["snow"])
         if len(found["trees"]) + len(found["trunks"]) >= 2:
             out["trees"] = pick(found["trunks"] or found["trees"])      # a trunk to run to, or else the leaves
+        if found["flowers"]:
+            out["flowers"] = pick(found["flowers"])
+        if len(found["grass"]) >= 3:
+            out["grass"] = pick(found["grass"])
         return out
 
     def toys(self, e):
@@ -924,7 +964,7 @@ class PetLife:
         if not self.loaded_around(dim, l.x, l.z, SENSE_R + 1):
             return out
         bx, by, bz = int(math.floor(l.x)), int(math.floor(l.y)), int(math.floor(l.z))
-        want = [k for k in ("water", "ice", "snow", "trees") if likes.get(k)]
+        want = [k for k in ("water", "ice", "snow", "trees", "flowers", "grass") if likes.get(k)]
         if want:
             out.update(self.pick_spots(self.scan(dim, bx, by, bz, SENSE_R, 2, (-1, 0, 1, 3, 5), want), l))
         if likes.get("fish"):
@@ -956,7 +996,7 @@ class PetLife:
             cx, cy, cz = home[1], home[2], home[3]         # the room is looked at from its heart
         else:
             cx, cy, cz = l.x, l.y, l.z
-        want = [k for k in ("water", "ice", "snow", "trees") if likes.get(k)]
+        want = [k for k in ("water", "ice", "snow", "trees", "flowers", "grass") if likes.get(k)]
         if want and (e.far is None or e.far[1] != dim.name or now - e.far[0] >= FAR_EVERY):
             found = None
             if self.loaded_around(dim, cx, cz, FAR_R + 1):
@@ -984,7 +1024,7 @@ class PetLife:
         if e.speed > 2.5 or (not bool(getattr(a, "is_on_ground", True)) and not self.in_water(a)):
             e.next_play = now + 4         # busy walking, swimming or jumping: ask again soon
             return False
-        if any(math.hypot(x - l.x, z - l.z) < 12 and abs(y - l.y) < 6 for x, y, z in self.hostile.get(a.dimension.name, [])):
+        if self.threatened(e.kind, a.dimension.name, l):
             return False
         if self.in_spawn(a.dimension.name, l.x, l.z) or not self.awake(a):
             return False
@@ -1027,7 +1067,7 @@ class PetLife:
                     e.bad[key] = now + 180.0
                     continue                  # something is in the way: try something else
             play = {"water": self.play_water, "ice": self.play_ice, "snow": self.play_snow, "fish": self.play_fish,
-                    "friend": self.play_friend, "trees": self.play_trees}[pick]
+                    "friend": self.play_friend, "trees": self.play_trees, "flowers": self.play_flowers, "grass": self.play_grass}[pick]
             self.start(e, play(e, target))
             return True
         return False
@@ -1411,7 +1451,7 @@ class PetLife:
                 if other.valid():
                     self.hop(other)
                 self.at(e.actor, "particle minecraft:villager_happy {x} {y} {z}", dy=0.8)
-                self.at(e.actor, "playsound mob.slime.jump @a[x={x},y={y},z={z},r=16] {x} {y} {z} 0.5 1.4", dy=0.3)
+                self.at(e.actor, "playsound " + HOP_SOUND.get(e.kind, "mob.slime.jump") + " @a[x={x},y={y},z={z},r=16] {x} {y} {z} 0.5 1.4", dy=0.3)
                 yield 9
             if other.valid():
                 self.add_fun(other, GAIN["friend"])
@@ -1439,3 +1479,28 @@ class PetLife:
                 self.at(e.actor, "particle minecraft:villager_happy {x} {y} {z}", dy=0.7)
                 yield 9
         self.finish(e, "trees", got)
+
+    def play_flowers(self, e, spot):
+        """A bunny trots to a flower, hops around it and sniffs it (a little shower of petals)."""
+        got = yield from self.walk(e, lambda: spot, 1.2)
+        if got:
+            flourish = FLOURISH.get(e.kind, "minecraft:villager_happy")
+            for _ in range(2):
+                if not e.valid():
+                    return
+                self.hop(e, 4)
+                self.at(e.actor, f"particle {flourish} " + "{x} {y} {z}", dy=0.6)
+                yield 8
+        self.finish(e, "flowers", got)
+
+    def play_grass(self, e, spot):
+        """A bunny nibbles on a patch of short grass: a couple of little hops."""
+        got = yield from self.walk(e, lambda: spot, 1.5)
+        if got:
+            for _ in range(2):
+                if not e.valid():
+                    return
+                self.hop(e, 3)
+                self.at(e.actor, "particle minecraft:villager_happy {x} {y} {z}", dy=0.5)
+                yield 8
+        self.finish(e, "grass", got)

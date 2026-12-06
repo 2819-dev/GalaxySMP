@@ -23,9 +23,12 @@ PETS = {PENGUIN, "minecraft:wolf", "minecraft:cat", "minecraft:parrot", "minecra
         "minecraft:llama", "minecraft:trader_llama", "minecraft:camel", "minecraft:skeleton_horse", "minecraft:ocelot", "minecraft:fox"}
 DUMPLING = "galaxysmp:dumpling"
 BLUB = "galaxysmp:blub"
+BUNNY = "galaxysmp:bunny"
+CARROTS = ("minecraft:carrot", "minecraft:golden_carrot")
 # pets that only their owner can use: mob -> (what it's called, the food that tames it)
-OWNABLE = {PENGUIN: ("Penguin", FISH), DUMPLING: ("Dumpling", ("galaxysmp:dumpling_treat",)), BLUB: ("Blub", ("minecraft:glow_berries",))}
-PETS |= {DUMPLING, BLUB}
+OWNABLE = {PENGUIN: ("Penguin", FISH), DUMPLING: ("Dumpling", ("galaxysmp:dumpling_treat",)), BLUB: ("Blub", ("minecraft:glow_berries",)),
+           BUNNY: ("Bunny", CARROTS)}
+PETS |= {DUMPLING, BLUB, BUNNY}
 EDGE = 2   # blocks: a pet this close to spawn's edge (or inside) is moved back out
 
 # flavor -> (power name, color, seconds, perks, description)

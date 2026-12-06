@@ -1,8 +1,9 @@
 """Pet names, babies, Blub shoulder rides and Dumpling bounces.
 
-- Taming a Penguin, Dumpling or Blub asks "What would you like to name your Dumpling?" (no anvil or name tag needed).
+- Taming a Penguin, Dumpling, Blub or Bunny asks "What would you like to name your Dumpling?" (no anvil or name tag needed).
+  A Bunny is tamed with a carrot (or a golden carrot).
 - Two tamed pets of the same kind make a baby (feed them their food). The baby belongs to the same owner, who is
-  asked to name it. Babies grow up in 20 minutes; baby Dumplings mix their parents' colors (done by the add-on).
+  asked to name it. Babies grow up in 20 minutes; baby Dumplings and Bunnies mix their parents' colors (done by the add-on).
 - Crouch + tap your own Blub: it hops onto your shoulder (tap again to put it down).
 - Jump on a Dumpling: boing! It bounces you up high, with no fall damage when you land.
 - /pet is the pet manager: every pet with its mood and how settled in it is. /pet <name> brings one, /pet all brings them
@@ -17,9 +18,9 @@ import re
 import time
 import uuid
 
-from endstone_galaxylink.penguins import OWNABLE, OWNER_TAG, NAME_TAG, EDGE, PENGUIN, DUMPLING, BLUB, owner_of, type_of
+from endstone_galaxylink.penguins import OWNABLE, OWNER_TAG, NAME_TAG, EDGE, PENGUIN, DUMPLING, BLUB, BUNNY, owner_of, type_of
 from endstone_galaxylink.floating import dim_cmd
-from endstone_galaxylink.petlife import PetLife, YOUNG_TAG, TIP
+from endstone_galaxylink.petlife import PetLife, YOUNG_TAG, TIP, TIPS
 from endstone_galaxylink import habitat as H
 from endstone_galaxylink.safety import alive, find_actor
 
@@ -34,8 +35,9 @@ SCAN_EVERY = 30.0       # seconds between looks at where every tamed pet is
 FETCH_AREAS = 4         # most spots loaded at once to find far-away pets
 FETCH_TRIES = (30, 70)  # ticks after loading a spot when we look for the pets (about 1.5 s, then 3.5 s)
 AREA = "gx_pet_"        # temporary ticking areas used to reach pets in unloaded land
-KIND_TYPE = {"penguin": PENGUIN, "dumpling": DUMPLING, "blub": BLUB}
-KIND_ICON = {"penguin": "textures/items/feather", "dumpling": "textures/items/galaxysmp_dumpling_treat", "blub": "textures/items/amethyst_shard"}
+KIND_TYPE = {"penguin": PENGUIN, "dumpling": DUMPLING, "blub": BLUB, "bunny": BUNNY}
+KIND_ICON = {"penguin": "textures/items/feather", "dumpling": "textures/items/galaxysmp_dumpling_treat", "blub": "textures/items/amethyst_shard",
+             "bunny": "textures/items/carrot"}
 
 
 def clean_name(text):
@@ -43,6 +45,12 @@ def clean_name(text):
     text = re.sub(r"§.", "", str(text or ""))
     text = re.sub(r"[^\w '\-!.?&]", "", text, flags=re.UNICODE)
     return re.sub(r"\s+", " ", text).strip()[:NAME_MAX]
+
+
+def plural(what):
+    """'Dumpling' -> 'dumplings', 'Bunny' -> 'bunnies'."""
+    what = what.lower()
+    return what[:-1] + "ies" if what.endswith("y") else what + "s"
 
 
 def quote(name):
@@ -234,7 +242,7 @@ class Pets:
             text = ""
         pets = self.named(player.xuid)
         if not pets:
-            return player.send_message("§eYou don't have a named pet yet. §7Tame a Penguin, Dumpling or Blub and give it a name, then §f/pet§7 brings it to you.")
+            return player.send_message("§eYou don't have a named pet yet. §7Tame a Penguin, Dumpling, Blub or Bunny and give it a name, then §f/pet§7 brings it to you.")
         if not text:
             return self.menu(player, pets)
         if text.lower() in ("list", "ls"):
@@ -332,7 +340,7 @@ class Pets:
         if st["tip"]:
             lines += ["", f"§e{st['tip']}"]
         elif st["mood"] in ("Bored", "Lonely"):
-            lines += ["", f"§e{TIP}"]
+            lines += ["", f"§e{TIPS.get(KIND_TYPE.get(pet['kind']), TIP)}"]
         form = ActionForm(title=f"§l{pet['name']}", content="\n".join(lines))
         form.add_button(f"§lBring {pet['name']} to me", icon=KIND_ICON.get(pet["kind"]), on_click=lambda p: self.bring(p, [pet]))
         form.add_button(f"§lPlay with {pet['name']}§r\n§8It does a trick and has fun", icon="textures/items/snowball", on_click=lambda p: self.play_with(p, pet))
@@ -364,7 +372,11 @@ class Pets:
             return self.page(player, pid)
         st = self.life.status(pid)
         likes = ", ".join(H.LABELS[k].lower() for k in sorted(hab["wants"], key=lambda k: -hab["wants"][k][0]))
-        lines = [f"§f{hab['name']}", f"§7{pet['name']} likes: {likes}, and room to roam.", ""]
+        lines = [f"§f{hab['name']}", f"§7{pet['name']} likes: {likes}, and room to roam."]
+        dislikes = [H.DISLIKES[k][0] for k in hab.get("dislikes", {}) if k in H.DISLIKES]
+        if dislikes:
+            lines.append(f"§7It doesn't like: {', '.join(dislikes)}.")
+        lines.append("")
         if here:
             try:
                 comfort, rows, tip = self.life.survey(player.dimension, player.location, kind)
@@ -454,7 +466,7 @@ class Pets:
             if comfort is not None:
                 self.life.recognise(pet["id"], comfort)
             name = pet["name"]
-            what = H.words(H.noticed(*getattr(self.life, "seen", ({}, 0, 0)))) if comfort is not None else ""
+            what = H.words(H.noticed(*getattr(self.life, "seen", ({}, 0, 0)), kind=kind)) if comfort is not None else ""
             if comfort is None:
                 player.send_message(f"§a{name}'s home is here. §7It will get used to it the more time it spends here.")
                 continue
@@ -817,7 +829,7 @@ class Pets:
 
     @staticmethod
     def example(what):
-        return {"Dumpling": "Bao", "Blub": "Bubbles", "Penguin": "Pebble"}.get(what, "Buddy")
+        return {"Dumpling": "Bao", "Blub": "Bubbles", "Penguin": "Pebble", "Bunny": "Clover"}.get(what, "Buddy")
 
     def set_name(self, player, actor, what, raw, baby=False):
         name = clean_name(raw)
@@ -881,7 +893,7 @@ class Pets:
                         owner = next((p for p in self.plugin.server.online_players if str(p.xuid) == xuid), None)
                         if owner is not None:
                             what = OWNABLE[kind][0]
-                            owner.send_message(f"§dYour {what.lower()}s had a baby!")
+                            owner.send_message(f"§dYour {plural(what)} had a baby!")
                             self.ask_name(owner, baby, what, baby=True)
                         break
             except Exception:

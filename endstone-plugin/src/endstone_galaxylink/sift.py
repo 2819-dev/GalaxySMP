@@ -8,7 +8,7 @@ slowly, pausing whenever the server is busy or memory is high, and checking each
 Until it's finished it carries on by itself only while the server is quiet (at most 1 player on, running smoothly,
 up for 10 minutes), and pauses the moment more players join. If the server ever stops twice in the middle of a
 piece, it stops building by itself (staff: /sift build). Staff can also run /sift build at any time.
-Wild Dumplings and Blubs are spawned by the plugin near players in the Sift.
+Wild Dumplings and Blubs are spawned by the plugin near players in the Sift, and a few Bunnies in its mossy meadows.
 
 Get there: the "The Sift" card on the Main Menu, a Sift portal (Portal Axe), or /sift (staff).
 """
@@ -44,8 +44,10 @@ UNDER = "minecraft:red_terracotta"
 LEAF = 'minecraft:cherry_leaves["persistent_bit"=true]'
 PALE_LEAF = 'minecraft:pale_oak_leaves["persistent_bit"=true]'
 
-# only Dumplings and Blubs live in the Sift
-PASSIVE = {"ground": ["galaxysmp:dumpling", "galaxysmp:dumpling", "galaxysmp:blub", "galaxysmp:blub", "galaxysmp:blub"]}
+# only Dumplings, Blubs and Bunnies live in the Sift (a Bunny has a small weight and only turns up on the mossy meadow ground)
+BUNNY = "galaxysmp:bunny"
+MEADOW = "minecraft:moss_block"
+PASSIVE = {"ground": ["galaxysmp:dumpling", "galaxysmp:dumpling", "galaxysmp:blub", "galaxysmp:blub", "galaxysmp:blub", BUNNY]}
 PASSIVE_CAP = 10
 
 
@@ -644,7 +646,7 @@ class Sift:
         for p in here:
             l = p.location
             near = [a for a in sift_mobs if (a.location.x - l.x) ** 2 + (a.location.z - l.z) ** 2 < 48 * 48]
-            passive = [a for a in near if str(a.type) in ("galaxysmp:dumpling", "galaxysmp:blub")]
+            passive = [a for a in near if str(a.type) in ("galaxysmp:dumpling", "galaxysmp:blub", BUNNY)]
             if len(passive) < PASSIVE_CAP:
                 self.spawn_near(l, PASSIVE)
             if night:
@@ -674,10 +676,12 @@ class Sift:
             c = column(dx, dz)
             if c is None or edge(dx, dz) > 0.85:
                 continue
-            top, cl, _ = c
+            top, cl, surf = c
             if cl > 2:
                 continue
             mob = random.choice(table["ground"])
+            if mob == BUNNY and surf != MEADOW:
+                continue                  # a bunny lives in the meadows: try another spot (or another animal)
             y = top + 1
             self.cmd(f"summon {mob} {CX + dx + 0.5} {y} {CZ + dz + 0.5}")
             return True

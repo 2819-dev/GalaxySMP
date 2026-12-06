@@ -1,0 +1,46 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "galaxysmp:bunny",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "white": "textures/entity/galaxysmp_bunny_white",
+        "brown": "textures/entity/galaxysmp_bunny_brown",
+        "grey": "textures/entity/galaxysmp_bunny_grey",
+        "caramel": "textures/entity/galaxysmp_bunny_caramel",
+        "black": "textures/entity/galaxysmp_bunny_black",
+        "spotted": "textures/entity/galaxysmp_bunny_spotted"
+      },
+      "geometry": {
+        "default": "geometry.galaxysmp_bunny"
+      },
+      "animations": {
+        "idle": "animation.galaxysmp_bunny.idle",
+        "air": "animation.galaxysmp_bunny.air",
+        "land": "animation.galaxysmp_bunny.land",
+        "sit": "animation.galaxysmp_bunny.sit",
+        "look_at_target": "animation.galaxysmp_bunny.look_at_target",
+        "hop": "controller.animation.galaxysmp_bunny.hop"
+      },
+      "scripts": {
+        "animate": [
+          "hop",
+          "look_at_target"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.galaxysmp_bunny"
+      ],
+      "spawn_egg": {
+        "base_color": "#f7f3ee",
+        "overlay_color": "#f4a6bf"
+      },
+      "sound_effects": {
+        "hop": "mob.rabbit.hop"
+      }
+    }
+  }
+}
