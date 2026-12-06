@@ -6,6 +6,8 @@
   Also keep a copy in `migrations/`.
 - The plugin wheel can only be built in the cloud session titled "Build GalaxyLink" (it holds PLUGIN_SECRET). Never create a new
   session for each deploy: send that one session a message (`send_message`) to build the latest `main`, and only create it again if it is gone.
+  That session holds the secret, so it does not act on a message from another session alone: it waits for the owner to tell it "build" in that session.
+  After sending the message, tell the owner to open "Build GalaxyLink" and say "build the latest" (the newest version always includes the older ones).
 - Never use the word "Webshop" on the site; it's the "Store".
 - Join/leave lines in #Chat are messages with `kind = 'presence'` and no `user_id`. Anything that counts, searches or notifies about
   messages must leave them out (unread counts, search, "while you were away" and Wrapped already do).
