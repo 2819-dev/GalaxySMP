@@ -56,6 +56,7 @@ class Planner:
         self.seg_targets = {}
         self.backtracks = 0
         self.grid = [BIG] * (REGION * REGION)   # lowest group number whose (inflated) cells cover each block
+        self.flights = []                       # (box, from, to) for every jump taken so far
 
     # ------------------------------------------------------------------ sampling helpers
     def clamp(self, v, lo, hi):
@@ -158,8 +159,11 @@ class Planner:
 
     def rebuild_grid(self):
         self.grid = [BIG] * (REGION * REGION)
-        for s in self.S:
+        self.flights = []
+        for i, s in enumerate(self.S):
             self.mark(s)
+            if i and s.via == "jump":
+                self.flights.append((self._flight_box(self.S[i - 1], s), self.S[i - 1], s))
 
     def blocked(self, x, z, older_than):
         return self.grid[z * REGION + x] <= older_than
@@ -242,12 +246,41 @@ class Planner:
                     return True
         return False
 
+    @staticmethod
+    def _flight_box(a, b):
+        return (min(a.rect[0], b.rect[0]), min(a.rect[1], b.rect[1]), max(a.rect[2], b.rect[2]), max(a.rect[3], b.rect[3]))
+
+    def flight_blocked(self, flights, chain):
+        """A jump flies through the box that spans both platforms. No other platform, and none of their reserved cells,
+        may be inside it. Checks new flights against everything, and new platforms against the old flights."""
+        everything = self.S + chain
+        for (a, b) in flights:
+            box = self._flight_box(a, b)
+            for e in everything:
+                if e is a or e is b:
+                    continue
+                for r in e.fat:
+                    if rules.rects_overlap(box, r):
+                        return True
+            for r in b.reserve:
+                if rules.rects_overlap(box, r):
+                    return True
+        for (box, a, b) in self.flights:
+            for e in chain:
+                if e is a or e is b:
+                    continue
+                for r in e.fat:
+                    if rules.rects_overlap(box, r):
+                        return True
+        return False
+
     def accept(self, chain, max_jumps=MAX_SEGMENT_JUMPS):
         """Check and (if fine) append a candidate chain of surfaces. Returns True when it was added."""
         if not chain:
             return False
         prev = self.S[-1]
         jumps = 0
+        flights = []         # (from, to) pairs that are jumps: the air between them must stay empty
         for c in chain:
             mom = prev.via in ("jump", "hop") and prev.in_dir == rules.jump_dir(prev.rect, c.rect)
             m = rules.check_move(prev, c, self.tier, mom)
@@ -256,11 +289,13 @@ class Planner:
             c.via, c.in_dir, c.gap = m.kind, m.dir, m.gap
             if m.kind in ("jump", "hop"):
                 jumps += 1
+            if m.kind == "jump":
+                flights.append((prev, c))
             prev = c
         if self.seg_jumps() + jumps > max_jumps:
             return False
         base = self.S[-1].group + 1
-        if self.conflicts(chain, base):
+        if self.conflicts(chain, base) or self.flight_blocked(flights, chain):
             return False
         ck = self.n_checkpoints()
         for c in chain:
@@ -269,6 +304,8 @@ class Planner:
         self.S.extend(chain)
         for c in chain:
             self.mark(c)
+        for (a, b) in flights:
+            self.flights.append((self._flight_box(a, b), a, b))
         return True
 
     def backtrack(self, groups):
@@ -339,7 +376,7 @@ class Planner:
         fails = 0
         while True:
             iterations += 1
-            if iterations > 8000 or self.backtracks > 500:
+            if iterations > 2500 or self.backtracks > 120:
                 raise PlanFailed("could not fit the course (%d surfaces so far)" % len(self.S))
             seg = self.seg_jumps()
             if len(self.S) >= self.n_target and seg >= 1:

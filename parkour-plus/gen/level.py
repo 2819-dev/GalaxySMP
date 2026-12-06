@@ -71,13 +71,13 @@ class Level:
         return S[0], [s for s in S if s.kind == "checkpoint"], next(s for s in S if s.kind == "finish")
 
     def yaw_after(self, i):
+        """Which way to face at surface i: toward the next surface (or up the ladder)."""
         S = self.surfaces
         if i + 1 < len(S):
             nxt = S[i + 1]
-            d = nxt.ladder["wall"] if nxt.via == "ladder" else None
-            if d:
-                c = nxt.ladder["cell"]
-                return yaw_for((d[0] - c[0], d[1] - c[1]))
+            if nxt.via == "ladder":
+                c, w = nxt.ladder["cell"], nxt.ladder["wall"]
+                return yaw_for((w[0] - c[0], w[1] - c[1]))
             return yaw_for(rules.jump_dir(S[i].rect, nxt.rect))
         return yaw_for(S[i].out_dir)
 
