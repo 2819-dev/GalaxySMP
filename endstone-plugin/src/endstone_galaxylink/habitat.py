@@ -42,7 +42,7 @@ STEP = 2                 # look at every second block
 LEVELS = [(75, "Perfect", "§d"), (55, "Cozy", "§a"), (35, "Okay", "§e"), (15, "Bare", "§6"), (0, "Rough", "§c")]
 TIERS = [(80, "Totally settled", "§d"), (50, "At home", "§a"), (20, "Settling in", "§e"), (0, "New here", "§7")]
 OPEN = ("air", "cave_air", "void_air", "water", "flowing_water")
-SOFT = ("short_grass", "tall_grass", "grass", "fern", "large_fern", "snow_layer", "torch", "deadbush", "sapling")
+SOFT = ("short_grass", "tall_grass", "grass", "fern", "large_fern", "snow_layer", "torch", "deadbush", "sapling", "moss_carpet")
 HAZARDS = ("lava", "fire", "cactus", "magma", "campfire", "berry_bush", "wither_rose")
 FLOWERS = ("flower", "dandelion", "poppy", "tulip", "orchid", "allium", "bluet", "cornflower", "lily_of_the_valley",
            "sunflower", "lilac", "rose_bush", "peony", "torchflower", "pink_petals", "azalea")

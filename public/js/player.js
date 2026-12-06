@@ -325,8 +325,8 @@ async function load() {
   box.replaceChildren(...[hero, showcase].filter(Boolean), h("div", { class: "pp-cols" }, h("div", { class: "pp-col" }, about, streakBox, stats, bedwars, pvp, pve, charts), h("div", { class: "pp-col" }, wishlist, achievements, petsBox, collection, screens)));
 }
 
-// The Dumplings, Blubs and Penguins they've tamed in game (named in the popup when they tame them)
-const PET_LOOK = { dumpling: ["🥟", "Dumpling"], blub: ["🫧", "Blub"], penguin: ["🐧", "Penguin"] };
+// The Dumplings, Blubs, Bunnies and Penguins they've tamed in game (named in the popup when they tame them)
+const PET_LOOK = { dumpling: ["🥟", "Dumpling"], blub: ["🫧", "Blub"], bunny: ["🐰", "Bunny"], penguin: ["🐧", "Penguin"] };
 async function loadPets(name, box, isMe) {
   let d;
   try { d = await (await fetch(`/api/players/${encodeURIComponent(name)}/pets`)).json(); } catch { d = null; }
@@ -339,7 +339,7 @@ async function loadPets(name, box, isMe) {
   });
   box.replaceChildren(h("h2", { class: "pp-h2", text: `My Pets${d.pets.length ? ` (${d.pets.length})` : ""}` }),
     d.pets.length ? h("div", { class: "pp-pets" }, ...cards)
-      : h("p", { class: "text-3 small", style: "margin:0", text: "No pets yet. Tame a Dumpling or Blub in the Sift, or a Penguin, and give it a name." }));
+      : h("p", { class: "text-3 small", style: "margin:0", text: "No pets yet. Tame a Dumpling, Blub or Bunny in the Sift, or a Penguin, and give it a name." }));
 }
 
 // Every kind of item they've had in their inventory, out of all the items in the game

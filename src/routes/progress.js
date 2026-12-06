@@ -467,8 +467,8 @@ export async function playerCollection(request, env, ctx, url, params) {
     missing: ((got) => ITEMS.filter((i) => !got.has(i.id)).map((i) => i.name))(new Set(have.map((r) => r.item_id))) });
 }
 
-// ---------- My Pets (Dumplings, Blubs and Penguins tamed in game) ----------
-const PET_KINDS = ["dumpling", "blub", "penguin"];
+// ---------- My Pets (Dumplings, Blubs, Bunnies and Penguins tamed in game) ----------
+const PET_KINDS = ["dumpling", "blub", "bunny", "penguin"];
 export async function petsFromGame(env, msg) {
   const xuid = String(msg.xuid || "");
   if (!/^\d{1,20}$/.test(xuid)) return;

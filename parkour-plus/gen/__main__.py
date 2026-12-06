@@ -2,20 +2,21 @@
 
   --worlds 1        only World 1 (the default). Others: "1-10", "1,3", "2-4".
   --dry-run         generate and validate everything asked for, write nothing, print the sizes.
-  --preview [DIR]   also write PNG previews (default folder: the session scratch folder).
+  --preview [DIR]   also write PNG previews (default folder: <temp>/parkour-plus-previews).
   --out DIR         where the two .js files go (default: parkour-plus/data).
 Worlds that are not built are still listed in levels.js with `levels: []` ("Coming soon" in the menu).
 """
 import argparse
 import os
 import sys
+import tempfile
 import time
 
 from . import export, hub as hubmod, level as levelmod, preview, validate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_OUT = os.path.join(os.path.dirname(HERE), "data")
-DEFAULT_PREVIEW = "/tmp/claude-0/s/373453741712/scratchpad/parkour"
+DEFAULT_PREVIEW = os.path.join(tempfile.gettempdir(), "parkour-plus-previews")
 
 
 def parse_worlds(text):

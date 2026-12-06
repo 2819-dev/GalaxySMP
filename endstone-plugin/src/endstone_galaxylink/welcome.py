@@ -1339,7 +1339,7 @@ class Welcome:
             mine = []
         lines += ["", f"§l§fMy Pets§r §7({len(mine)})"] + ([f"§b• §f{p['name'] or 'Unnamed'} §7({p['kind'].title()})" for p in mine[:8]]
                                                          + ([f"§7and {len(mine) - 8} more"] if len(mine) > 8 else [])
-                                                         or ["§7No pets yet. Tame a Dumpling or Blub in the Sift, or a Penguin."])
+                                                         or ["§7No pets yet. Tame a Dumpling, Blub or Bunny in the Sift, or a Penguin."])
         if mine:
             lines.append("§7Type §f/pet§7 to bring a pet to you, set its home or see how settled in it is.")
         lines.append("")
