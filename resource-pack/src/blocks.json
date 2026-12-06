@@ -8,5 +8,11 @@
   },
   "galaxysmp:laptop": {
     "sound": "metal"
+  },
+  "galaxysmp:tv": {
+    "sound": "metal"
+  },
+  "galaxysmp:console": {
+    "sound": "metal"
   }
 }

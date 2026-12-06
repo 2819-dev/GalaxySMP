@@ -10,6 +10,12 @@
     },
     "galaxysmp_laptop": {
       "textures": "textures/blocks/galaxysmp_laptop"
+    },
+    "galaxysmp_tv": {
+      "textures": "textures/blocks/galaxysmp_tv"
+    },
+    "galaxysmp_console": {
+      "textures": "textures/blocks/galaxysmp_console"
     }
   }
 }

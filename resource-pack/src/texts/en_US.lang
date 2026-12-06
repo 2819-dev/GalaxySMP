@@ -14,3 +14,5 @@ entity.galaxysmp:portal_screen.name=Portal
 item.galaxysmp:dumpling_treat=Dumpling Treat
 item.galaxysmp:portal_axe=Portal Axe
 item.galaxysmp:border_axe=Border Axe
+tile.galaxysmp:tv.name=TV
+tile.galaxysmp:console.name=Game Console

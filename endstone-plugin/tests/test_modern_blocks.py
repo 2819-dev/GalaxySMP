@@ -76,6 +76,9 @@ for key, name in NAMES.items():
     box = comp["minecraft:selection_box"]
     ok(box == comp["minecraft:collision_box"] and -8 <= box["origin"][0] and box["origin"][0] + box["size"][0] <= 8
        and -8 <= box["origin"][2] and box["origin"][2] + box["size"][2] <= 8 and box["size"][1] <= 16, f"{name}: the click box matches the collision box and fits the block")
+    sides = [pm["components"].get("minecraft:collision_box") for pm in block["permutations"] if "'west'" in pm["condition"] or "'east'" in pm["condition"]]
+    ok(len(sides) == 2 and all(b and abs(b["size"][0] - box["size"][2]) < 1e-6 and abs(b["size"][2] - box["size"][0]) < 1e-6 and -8 <= b["origin"][0] and b["origin"][0] + b["size"][0] <= 8 and -8 <= b["origin"][2] and b["origin"][2] + b["size"][2] <= 8 for b in sides),
+       f"{name}: facing east or west, the click box turns with the model")
     ok(comp["minecraft:display_name"] == name, f"{name}: its name is {name}")
     ok(f"tile.{ident}.name={name}" in lang, f"{name}: the name is in the language file")
     ok(blocks_rp[ident]["sound"] == "metal", f"{name}: it sounds like metal")
