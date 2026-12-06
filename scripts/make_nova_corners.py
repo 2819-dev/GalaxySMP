@@ -1,7 +1,8 @@
 # Squares off the old rounded corners for the "Pixel Cosmos" look (public/css/nova.css).
 # Reads the top-level rules of style.css and cosmic.css, and for every rule that sets a big border-radius
 # writes the same selector with a small one, into the block between the "corners" markers of nova.css.
-# Round things (50%) and rules inside @media / @keyframes are left alone.
+# Buttons and button-like things (pills, tabs, chips, filters, badges, round things at 50%) keep their original rounded
+# shape on purpose: the owner likes the pixel look but not square buttons. Rules in @media / @keyframes are left alone.
 # Usage: python3 scripts/make_nova_corners.py
 import os
 import re
@@ -29,6 +30,9 @@ def top_level_rules(css):
     return rules
 
 
+BUTTONY = re.compile(r"btn|button|chip|pill|tab|filter|toggle|send|badge|tag|(^|[ .-])(opt|cat|play|buy|go|like|count|status|state|role|dot)\\b|-(opt|cat|play|buy|go|like|count|status|state|role|dot)\\b|arrow|swatch|-sw\\b|bar\\b|progress|flame|handle|knob|thumb")
+
+
 def square(value):
     def one(m):
         v = float(m.group(1))
@@ -43,6 +47,10 @@ for name in ("style.css", "cosmic.css"):
         m = re.search(r"(?<![\w-])border-radius:\s*([^;}]+)", body)
         if not m or "%" in m.group(1) or "var(" in m.group(1) or "inherit" in m.group(1):
             continue
+        if BUTTONY.search(head):
+            continue
+        if any(float(v) >= 90 for v in re.findall(r"(\d+(?:\.\d+)?)px", m.group(1))):
+            continue                       # pills stay pills
         new = square(m.group(1).strip())
         if new == m.group(1).strip():
             continue
