@@ -278,7 +278,8 @@ ok([i["item"] for i in g["galaxysmp:tame"]["minecraft:healable"]["items"]] == CA
 ok(json.dumps(g).count("dumpling") == 0 and json.dumps(comp).count("dumpling") == 0, "nothing in it still says dumpling")
 fams = [x["minecraft:type_family"]["family"] for x in (g["galaxysmp:wild"], g["galaxysmp:tame"], g["galaxysmp:tame_home"], comp)]
 ok(all("bunny" in f and "galaxysmp_pet" in f for f in fams) and "galaxysmp_tamed" in fams[1] and "galaxysmp_tamed" in fams[2], "its families say bunny")
-ok(comp["minecraft:collision_box"] == {"width": 0.45, "height": 0.5}, "a small collision box: 0.45 wide, 0.5 high")
+ok(comp["minecraft:collision_box"] == {"width": 0.81666666, "height": 1.0} and g["galaxysmp:adult"]["minecraft:scale"]["value"] == 0.6
+   and abs(0.81666666 * 0.6 - 0.49) < 0.001, "the same size as Minecraft's own rabbit: 0.49 wide, 0.6 high after the 0.6 scale")
 ok(comp["minecraft:movement"]["value"] > dump["components"]["minecraft:movement"]["value"], "it is quicker than a dumpling")
 power = comp["minecraft:jump.static"]["jump_power"]
 def hop_height(v):
@@ -292,7 +293,20 @@ ok("can_path_over_water" not in comp["minecraft:navigation.walk"] and comp["mine
 ok(comp["minecraft:health"]["max"] < dump["components"]["minecraft:health"]["max"] and comp["minecraft:damage_sensor"] == dump["components"]["minecraft:damage_sensor"],
    "less health than a dumpling, and still no fall damage")
 ok(comp["minecraft:behavior.panic"]["speed_multiplier"] >= dump["components"]["minecraft:behavior.panic"]["speed_multiplier"], "it bolts when it is hurt")
-ok(g["galaxysmp:baby"]["minecraft:scale"]["value"] == 0.55 and g["galaxysmp:baby_forever"]["minecraft:is_baby"] == {}, "baby and little-forever work like the dumpling's")
+ok(g["galaxysmp:baby"]["minecraft:scale"]["value"] == 0.4 and g["galaxysmp:baby_forever"]["minecraft:scale"]["value"] == 0.4
+   and g["galaxysmp:baby_forever"]["minecraft:is_baby"] == {}, "baby and little-forever work like the dumpling's, at the size of a baby rabbit")
+
+# the bunny looks like Minecraft's own rabbit: it points at the game's rabbit model, coats and animations, and carries no art of its own
+rp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "resource-pack", "src")
+client = json.load(open(os.path.join(rp, "entity", "bunny.entity.json")))["minecraft:client_entity"]["description"]
+ok(client["identifier"] == "galaxysmp:bunny" and client["materials"]["default"] == "rabbit", "the client file is the bunny and uses the rabbit material")
+ok(client["geometry"] == {"default": "geometry.rabbit.v2", "baby": "geometry.rabbit.baby"}, "it uses the game's own rabbit model (adult and baby)")
+ok(all(t.startswith("textures/entity/rabbit/rabbit_") for t in client["textures"].values()) and len(client["textures"]) == 14,
+   "its coats are the game's own rabbit textures (7 adult, 7 baby), none of ours")
+ok(client["render_controllers"] == ["controller.render.rabbit.v2"] and client["animation_controllers"] == [{"general": "controller.animation.rabbit.general.v2"}]
+   and client["scripts"]["scale"] == "query.is_baby ? (1 / 0.4) : (1 / 0.6)", "it moves and is drawn the way the game's rabbit is")
+mine = [os.path.join(d, f) for d, _, fs in os.walk(rp) for f in fs if "bunny" in f.lower() and f != "bunny.entity.json"]
+ok(not mine, f"no art of our own is left for the bunny ({mine})")
 
 # =====================================================================================================================
 # 3. What the bunny likes around it

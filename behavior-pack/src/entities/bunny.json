@@ -169,7 +169,7 @@
    "galaxysmp:baby": {
     "minecraft:is_baby": {},
     "minecraft:scale": {
-     "value": 0.55
+     "value": 0.4
     },
     "minecraft:ageable": {
      "duration": 1200,
@@ -185,11 +185,19 @@
     "minecraft:behavior.follow_parent": {
      "priority": 6,
      "speed_multiplier": 1.1
+    },
+    "minecraft:collision_box": {
+     "width": 0.6,
+     "height": 1.0
     }
    },
    "galaxysmp:adult": {
     "minecraft:scale": {
-     "value": 1.0
+     "value": 0.6
+    },
+    "minecraft:collision_box": {
+     "width": 0.81666666,
+     "height": 1.0
     }
    },
    "galaxysmp:v0": {
@@ -225,11 +233,15 @@
    "galaxysmp:baby_forever": {
     "minecraft:is_baby": {},
     "minecraft:scale": {
-     "value": 0.55
+     "value": 0.4
     },
     "minecraft:behavior.follow_parent": {
      "priority": 6,
      "speed_multiplier": 1.1
+    },
+    "minecraft:collision_box": {
+     "width": 0.6,
+     "height": 1.0
     }
    }
   },
@@ -266,8 +278,8 @@
     "value": 0
    },
    "minecraft:collision_box": {
-    "width": 0.45,
-    "height": 0.5
+    "width": 0.81666666,
+    "height": 1.0
    },
    "minecraft:health": {
     "value": 8,
