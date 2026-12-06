@@ -36,6 +36,7 @@ def rounded(size, r, fill, outline=None, scale=8, width=1):
 def textures():
     t = {}
     t.update(block_textures())
+    t.update(utility_blocks())
     # colour maps: bright minty grass and leaves, one gradient each
     for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
         im = Image.new("RGBA", (256, 256))
@@ -207,6 +208,70 @@ def block_textures():
     add("bookshelf", planks((238, 202, 142), 2))
     add("hardened_clay", block((240, 190, 160), 3))
     add("wool_colored_white", pebbles((252, 252, 255), [(238, 240, 248)], (255, 255, 255), 14, 50, rmin=.8, rmax=1.6))
+    return t
+
+# ---- crafting and utility blocks ----
+def rr(im, box, r, fill, outline=None):
+    ImageDraw.Draw(im).rounded_rectangle(box, r, fill=fill + (255,) if len(fill) == 3 else fill, outline=(outline + (255,)) if outline else None)
+    return im
+
+def furnace_front(on, base=(206, 212, 226), dark=(96, 104, 130)):
+    im = pebbles(base, [lighten(base, -10)], lighten(base, 8), 8, 60)
+    rr(im, [3, 8, 12, 14], 2, dark)
+    if on:
+        rr(im, [4, 10, 11, 14], 2, (255, 168, 64)); rr(im, [6, 11, 9, 14], 1, (255, 232, 120))
+    rr(im, [4, 2, 11, 5], 1, lighten(base, -22))
+    return im
+
+def utility_blocks():
+    B = "textures/blocks/"; t = {}
+    def add(name, im): t[B + name + ".png"] = png(im)
+    wood = (238, 202, 142); stone = (206, 212, 226)
+    # crafting table
+    top = planks(wood, 1); rr(top, [2, 2, 13, 13], 2, lighten(wood, 14), lighten(wood, -40))
+    d = ImageDraw.Draw(top)
+    for v in (5, 9): d.line([(v, 3), (v, 12)], fill=lighten(wood, -40) + (255,)); d.line([(3, v), (12, v)], fill=lighten(wood, -40) + (255,))
+    add("crafting_table_top", top)
+    side = planks(wood, 1); rr(side, [1, 1, 14, 14], 3, lighten(wood, 6), lighten(wood, -36))
+    d = ImageDraw.Draw(side); d.rounded_rectangle([4, 4, 8, 6], 1, fill=(150, 160, 190, 255)); d.line([(10, 4), (10, 11)], fill=(170, 120, 90, 255), width=2)
+    add("crafting_table_side", side); add("crafting_table_front", side)
+    # furnace family
+    for fam, base, accent in (("furnace", stone, (96, 104, 130)), ("blast_furnace", (176, 184, 204), (70, 78, 104)), ("smoker", (232, 214, 190), (120, 90, 80))):
+        add(f"{fam}_front_off", furnace_front(False, base, accent)); add(f"{fam}_front_on", furnace_front(True, base, accent))
+        add(f"{fam}_side", pebbles(base, [lighten(base, -10)], lighten(base, 8), 8, 61))
+        add(f"{fam}_top", pebbles(lighten(base, -6), [lighten(base, -16)], lighten(base, 10), 8, 62))
+    add("smoker_bottom", pebbles((232, 214, 190), [(214, 196, 172)], (244, 228, 206), 8, 63))
+    # doors (upper + lower), trapdoors
+    for name, c, edge in (("wood", wood, lighten(wood, -44)), ("iron", (236, 240, 248), (150, 158, 178))):
+        up = Image.new("RGBA", (16, 16), c + (255,)); lo = Image.new("RGBA", (16, 16), c + (255,))
+        rr(up, [0, 0, 15, 15], 3, c, edge); rr(lo, [0, 0, 15, 15], 3, c, edge)
+        rr(up, [3, 3, 12, 12], 2, lighten(c, 14), edge); rr(lo, [3, 3, 12, 12], 2, lighten(c, 14), edge)
+        ImageDraw.Draw(lo).ellipse([11, 6, 13, 8], fill=(255, 214, 90, 255))
+        add(f"door_{name}_upper", up); add(f"door_{name}_lower", lo)
+    tr = planks(wood, 2); ImageDraw.Draw(tr).rounded_rectangle([0, 0, 15, 15], 3, outline=lighten(wood, -44) + (255,)); add("trapdoor", tr)
+    it = Image.new("RGBA", (16, 16), (236, 240, 248, 255)); rr(it, [0, 0, 15, 15], 3, (236, 240, 248), (150, 158, 178)); add("iron_trapdoor", it)
+    # ladder (transparent), torch (transparent, glowing)
+    lad = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(lad)
+    for x in (2, 12): d.rounded_rectangle([x, 0, x + 1, 15], 1, fill=lighten(wood, -30) + (255,))
+    for y in (2, 6, 10, 14): d.rounded_rectangle([2, y, 13, y + 1], 1, fill=lighten(wood, -10) + (255,))
+    add("ladder", lad)
+    tor = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(tor)
+    d.rounded_rectangle([7, 7, 8, 15], 1, fill=lighten(wood, -30) + (255,))
+    d.ellipse([5, 2, 10, 8], fill=(255, 190, 70, 255)); d.ellipse([6, 3, 9, 6], fill=(255, 244, 170, 255))
+    add("torch_on", tor)
+    # tnt, glowstone, sea lantern, jukebox, note block, enchanting table, barrel
+    tnt = Image.new("RGBA", (16, 16), (255, 126, 126, 255)); rr(tnt, [0, 5, 15, 10], 1, (255, 248, 244))
+    rr(tnt, [2, 6, 13, 9], 1, (255, 248, 244)); ImageDraw.Draw(tnt).line([(4, 7), (11, 7)], fill=(210, 70, 80, 255)); add("tnt_side", tnt)
+    add("tnt_top", pebbles((255, 140, 140), [(240, 110, 120)], (255, 170, 170), 6, 64)); add("tnt_bottom", pebbles((255, 140, 140), [(240, 110, 120)], (255, 170, 170), 6, 64))
+    add("glowstone", pebbles((255, 224, 130), [(255, 206, 96)], (255, 246, 190), 14, 65))
+    add("sea_lantern", pebbles((218, 248, 244), [(190, 236, 236)], (255, 255, 255), 10, 66))
+    add("jukebox_side", planks((176, 130, 100), 3)); add("jukebox_top", rr(planks((176, 130, 100), 3), [4, 4, 11, 11], 4, (70, 60, 90)))
+    add("noteblock", rr(planks((190, 146, 110), 4), [3, 3, 12, 12], 4, (230, 200, 160), (110, 80, 60)))
+    et = pebbles((120, 90, 160), [(104, 76, 146)], (150, 120, 190), 8, 67); rr(et, [3, 3, 12, 12], 3, (200, 80, 110)); add("enchanting_table_top", et)
+    es = pebbles((120, 90, 160), [(104, 76, 146)], (150, 120, 190), 8, 68); rr(es, [0, 0, 15, 4], 2, (200, 80, 110)); add("enchanting_table_side", es)
+    add("enchanting_table_bottom", pebbles((120, 90, 160), [(104, 76, 146)], (150, 120, 190), 8, 69))
+    add("barrel_side", log_side((200, 156, 112))); add("barrel_bottom", planks((200, 156, 112), 5))
+    bt = planks((200, 156, 112), 5); rr(bt, [2, 2, 13, 13], 4, (120, 86, 64)); add("barrel_top", bt); add("barrel_top_open", bt)
     return t
 
 # ---- water, sun, moon, clouds ----
