@@ -1005,7 +1005,7 @@ Find it at galaxymc.us/partner.`,
 - **A pixel sky:** the background is now a hand-drawn nebula with twinkling pixel stars, in both Dark and Light mode.
 - **New home page art:** a pixel planet with its ring, and floating diamond, amethyst, emerald and gold blocks.
 - **Chunky buttons and cards:** buttons press down when you click them, and cards have crisp pixel outlines with a hard shadow.
-- **New lettering:** bold headings, pixel-style numbers and labels, and a floating menu bar at the top of every page.
+- **New headings:** bold page and section headings, pixel-style card titles, and a floating menu bar at the top of every page. All other text keeps its familiar look.
 - **Easy on phones:** the new look fits phone screens, and animations stay still if your device asks for reduced motion.`,
   },
 ];
