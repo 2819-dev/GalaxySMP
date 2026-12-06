@@ -43,6 +43,7 @@ def textures():
     t.update(mob_textures())
     t.update(more_mobs())
     t.update(villagers_and_animals())
+    t.update(extra_creatures())
     t.update(armor_textures())
     # colour maps: bright minty grass and leaves, one gradient each
     for name, a, b in (("grass", (150, 235, 120), (110, 215, 150)), ("foliage", (120, 225, 130), (90, 205, 160))):
@@ -648,6 +649,73 @@ def villagers_and_animals():
         t[E + f"wolf/{name}.png"] = png(im)
     return t
 
+def lava_frames(n=32, size=16):
+    """warm coral lava that loops: slow glowing blobs drifting, opaque"""
+    strip = Image.new("RGBA", (size, size * n)); px = strip.load()
+    for f in range(n):
+        ph = 2 * math.pi * f / n
+        for y in range(size):
+            for x in range(size):
+                v = (math.sin(2 * math.pi * x / size * 2 + ph) + math.sin(2 * math.pi * y / size * 2 - ph) + math.sin(2 * math.pi * (x + y) / size + ph)) / 3
+                k = .5 + .5 * v
+                px[x, f * size + y] = (255, int(120 + 100 * k), int(70 + 50 * k), 255)
+    return strip
+
+def fire_frames(n=32, size=16, seed=0):
+    strip = Image.new("RGBA", (size, size * n)); px = strip.load()
+    for f in range(n):
+        ph = 2 * math.pi * f / n
+        for x in range(size):
+            h = 9 + 5 * math.sin(2 * math.pi * x / size * 2 + ph + seed) + 2 * math.sin(2 * math.pi * x / size * 5 - 2 * ph)
+            for y in range(size):
+                up = size - 1 - y
+                if up <= h:
+                    k = up / max(h, 1)
+                    col = (255, int(236 - 100 * k), int(150 - 90 * k), 255 if k < .85 else int(255 * (1 - (k - .85) / .15)))
+                    px[x, f * size + y] = col
+    return strip
+
+def extra_creatures():
+    t = {}; E = "textures/entity/"
+    def canvas(w=64, h=32): return Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    # cats: eleven soft coats (Java-style layout)
+    coats = {"tabby": (236, 190, 140), "black": (96, 100, 124), "all_black": (80, 84, 108), "red": (255, 176, 120), "siamese": (250, 236, 220), "british": (190, 200, 220),
+             "calico": (255, 240, 226), "persian": (255, 248, 236), "ragdoll": (240, 236, 250), "white": (255, 255, 255), "jellie": (200, 200, 214)}
+    for name, c in coats.items():
+        im = canvas(); dark = lighten(c, -30)
+        paint_box(im, 0, 0, 5, 4, 5, c); paint_box(im, 0, 24, 3, 2, 2, (255, 190, 200)); paint_box(im, 0, 10, 1, 1, 2, c); paint_box(im, 6, 10, 1, 1, 2, c)
+        paint_box(im, 20, 0, 4, 16, 6, c); paint_box(im, 0, 15, 1, 8, 1, dark); paint_box(im, 4, 15, 1, 8, 1, dark); paint_box(im, 8, 13, 2, 6, 2, c); paint_box(im, 40, 0, 2, 10, 2, c)
+        d = ImageDraw.Draw(im); d.point((6, 6), fill=(90, 190, 140, 255)); d.point((9, 6), fill=(90, 190, 140, 255))
+        if name in ("tabby", "calico", "jellie"): spots(im, (20, 6, 40, 22), dark, 18, 7)
+        t[E + f"cat/{name}.png"] = png(im)
+    # horses (64x64, Java layout): soft coats with a pale mane
+    horses = {"white": (252, 252, 255), "creamy": (255, 236, 200), "chestnut": (236, 160, 120), "brown": (206, 150, 110), "black": (110, 114, 140), "gray": (200, 206, 220), "darkbrown": (170, 120, 96)}
+    for name, c in horses.items():
+        im = canvas(64, 64); mane = lighten(c, -30) if name != "white" else (226, 230, 244)
+        paint_box(im, 0, 13, 6, 5, 7, c); paint_box(im, 0, 25, 4, 5, 5, lighten(c, -8)); paint_box(im, 19, 16, 2, 3, 1, c); paint_box(im, 0, 35, 4, 12, 7, c); paint_box(im, 58, 0, 2, 16, 4, mane)
+        paint_box(im, 0, 32, 10, 10, 22, c); paint_box(im, 42, 36, 4, 14, 4, mane); paint_box(im, 48, 21, 4, 11, 4, lighten(c, -10)); paint_box(im, 48, 21, 4, 11, 4, lighten(c, -10))
+        d = ImageDraw.Draw(im); d.point((9, 16), fill=(60, 50, 80, 255)); d.point((13, 16), fill=(60, 50, 80, 255))
+        t[E + f"horse2/horse_{name}.png"] = png(im); t[E + f"horse/horse_{name}.png"] = png(im)
+    # mooshroom: strawberry red or caramel brown with cream spots (cow layout)
+    for name, c in (("mooshroom", (255, 150, 160)), ("brown_mooshroom", (214, 166, 130))):
+        im = canvas(); paint_box(im, 0, 0, 8, 8, 6, c); paint_box(im, 22, 0, 1, 3, 1, (255, 255, 255)); paint_box(im, 18, 4, 12, 18, 10, c); paint_box(im, 0, 16, 4, 12, 4, lighten(c, -8))
+        spots(im, (18, 4, 64, 32), (255, 250, 240), 60, 9); eyes(im, 7, 8, (60, 50, 80), 4); t[E + f"cow/{name}.png"] = png(im)
+    # iron golem (128x128)
+    im = canvas(128, 128); st = (214, 224, 240)
+    paint_box(im, 0, 0, 8, 10, 8, st); paint_box(im, 24, 0, 2, 4, 2, lighten(st, -16)); paint_box(im, 0, 40, 18, 12, 11, st); paint_box(im, 60, 21, 4, 30, 6, lighten(st, -8)); paint_box(im, 37, 0, 6, 16, 5, lighten(st, -14))
+    ImageDraw.Draw(im).rectangle([9, 12, 10, 13], fill=(230, 90, 100, 255)); ImageDraw.Draw(im).rectangle([14, 12, 15, 13], fill=(230, 90, 100, 255))
+    spots(im, (0, 40, 60, 80), (150, 220, 160), 50, 11)
+    t[E + "iron_golem/iron_golem.png"] = png(im)
+    # husk and drowned (zombie layout)
+    for name, skin, cloth in (("husk", (240, 214, 160), (222, 196, 150)), ("drowned", (150, 226, 226), (110, 190, 220))):
+        im = canvas(64, 64); paint_box(im, 0, 0, 8, 8, 8, skin); paint_box(im, 16, 16, 8, 12, 4, cloth); paint_box(im, 40, 16, 4, 12, 4, skin); paint_box(im, 32, 48, 4, 12, 4, skin)
+        paint_box(im, 0, 16, 4, 12, 4, lighten(cloth, -12)); paint_box(im, 16, 48, 4, 12, 4, lighten(cloth, -12)); eyes(im, 9, 12, (70, 90, 110))
+        t[E + f"zombie/{name}.png"] = png(im)
+    # lava and fire
+    t["textures/blocks/lava_still.png"] = png(lava_frames()); t["textures/blocks/lava_flow.png"] = png(lava_frames(32, 32))
+    t["textures/blocks/fire_0.png"] = png(fire_frames(seed=0)); t["textures/blocks/fire_1.png"] = png(fire_frames(seed=2))
+    return t
+
 def armor_textures():
     """worn armour, two layers per material: _1 = helmet, chestplate, arms, boots; _2 = leggings and belt"""
     t = {}; M = "textures/models/armor/"
@@ -737,6 +805,10 @@ def sky_textures():
          "textures/flipbook_textures.json": json.dumps([
              {"flipbook_texture": "textures/blocks/water_still", "atlas_tile": "water_still", "ticks_per_frame": 3,
               "frames": list(range(32))},
+             {"flipbook_texture": "textures/blocks/lava_still", "atlas_tile": "lava_still", "ticks_per_frame": 6, "frames": list(range(32))},
+             {"flipbook_texture": "textures/blocks/lava_flow", "atlas_tile": "lava_flow", "ticks_per_frame": 4, "frames": list(range(32))},
+             {"flipbook_texture": "textures/blocks/fire_0", "atlas_tile": "fire_0", "ticks_per_frame": 2, "frames": list(range(32))},
+             {"flipbook_texture": "textures/blocks/fire_1", "atlas_tile": "fire_1", "ticks_per_frame": 2, "frames": list(range(32))},
              {"flipbook_texture": "textures/blocks/water_flow", "atlas_tile": "water_flow", "ticks_per_frame": 2,
               "frames": list(range(32))}]).encode()}
     return t
