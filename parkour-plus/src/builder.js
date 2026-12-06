@@ -40,6 +40,40 @@ export function selectSteps(sel) {
   return [];
 }
 
+// ---------- how tall the map is, and fitting it into the world ----------
+
+// The lowest and highest height of the WHOLE map, relative to the map position (all parts, not only the ones being built).
+export function mapHeightRange() {
+  let low = Infinity;
+  let high = -Infinity;
+  const see = (a, b) => {
+    if (Number.isFinite(a) && Number.isFinite(b)) {
+      low = Math.min(low, a, b);
+      high = Math.max(high, a, b);
+    }
+  };
+  for (const step of BUILD.steps || []) {
+    if (Array.isArray(step.area) && step.area.length === 6) see(step.area[1], step.area[4]);
+    for (const b of step.boxes || []) if (Array.isArray(b) && b.length === 8) see(b[3], b[6]);
+  }
+  return low === Infinity ? { low: 0, high: 0 } : { low, high };
+}
+
+// The height the map position should have so that the whole map fits between the world's bottom and top.
+// A flat world has its ground near height -60 and the hub reaches 26 blocks below the map position, so standing on the
+// ground would put the hub under the bottom of the world. Then the map is raised until its lowest part is where the
+// player stands (so it sits on the ground instead of in it). Returns null only if the map is taller than the world.
+export function fitAnchorY(y) {
+  const { minY, maxY } = CONFIG.build;
+  const { low, high } = mapHeightRange();
+  if (high - low > maxY - minY) return null;
+  let fitted = y;
+  if (fitted + low < minY) fitted = y - low;      // lowest part of the map = where the player stands
+  if (fitted + low < minY) fitted = minY - low;   // (a player cannot stand below the world, but be safe)
+  if (fitted + high > maxY) fitted = maxY - high;
+  return fitted;
+}
+
 // ---------- checking the plan before anything is changed ----------
 
 // A list of problems in plain words; empty when the plan is fine.
@@ -55,7 +89,7 @@ export function checkPlan(steps, anchor) {
       problems.push(`${step.label}: the area is missing or broken`);
       continue;
     }
-    if (!yOk(area[1], area[4])) problems.push(`${step.label}: it would be built between height ${anchor.y + area[1]} and ${anchor.y + area[4]}, but the world only goes from ${minY} to ${maxY}. Move the map position.`);
+    if (!yOk(area[1], area[4])) problems.push(`${step.label}: it would be built between height ${anchor.y + area[1]} and ${anchor.y + area[4]}, but the world only goes from ${minY} to ${maxY}. Tap \"Set map position here\" again: it raises the map by itself so it fits.`);
     for (const b of step.boxes || []) {
       if (!Array.isArray(b) || b.length !== 8 || !b.every(Number.isFinite)) {
         problems.push(`${step.label}: a block box is broken`);

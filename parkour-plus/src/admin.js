@@ -3,7 +3,7 @@ import { world, ActionFormData, ModalFormData } from "./mc.js";
 import { getAnchor, setAnchor, getFlags, resetPlayerData, removeFromBoards, queueReset } from "./state.js";
 import { worlds, allLevels, hub } from "./levels.js";
 import { showForm, confirm } from "./forms.js";
-import { selectSteps, startBuild, isBuilding } from "./builder.js";
+import { selectSteps, startBuild, isBuilding, fitAnchorY } from "./builder.js";
 import { rebuildAll, markAllDirty } from "./boards.js";
 import { refreshNameTag } from "./ranks.js";
 import { giveHotbar } from "./items.js";
@@ -45,11 +45,34 @@ async function setPosition(player) {
   if (safe(() => player.dimension.id, "minecraft:overworld").replace("minecraft:", "") !== "overworld") return say(player, "§cThe map goes in the Overworld. Go there first.");
   if (getAnchor() && !(await confirm(player, "§l§cMove the map position?", "The blocks that are already built do not move. After changing it, build the map again.", "Yes, use this spot"))) return;
   const at = player.location;
-  if (!setAnchor(at)) return say(player, "§cCould not save the position.");
+  const y = fitAnchorY(Math.floor(at.y));
+  if (y === null) return say(player, "§cThe map is taller than this world, so it cannot be built here.");
+  if (!setAnchor({ x: at.x, y, z: at.z })) return say(player, "§cCould not save the position.");
   const a = getAnchor();
   safe(() => world.setDefaultSpawnLocation(standPos(a, hub.spawn.pos)));
   markAllDirty();
   say(player, `§aMap position saved: §f${a.x} ${a.y} ${a.z}§a. Next: tap "Build the whole map".`);
+  if (y !== Math.floor(at.y)) say(player, `§7The map reaches far below its position, so it was raised from height ${Math.floor(at.y)} to ${y} to fit the world. It will stand on the ground you are on.`);
+}
+
+// A map position saved earlier may be too low or too high for the whole map (an older version did not check). Fix it before building.
+function fitSavedPosition(player) {
+  const a = getAnchor();
+  if (!a) return true;
+  const y = fitAnchorY(a.y);
+  if (y === null) {
+    say(player, "§cThe map is taller than this world, so it cannot be built here.");
+    return false;
+  }
+  if (y === a.y) return true;
+  if (!setAnchor({ x: a.x, y, z: a.z })) {
+    say(player, "§cCould not save the position.");
+    return false;
+  }
+  safe(() => world.setDefaultSpawnLocation(standPos(getAnchor(), hub.spawn.pos)));
+  markAllDirty();
+  say(player, `§7The map would not fit the world at height ${a.y}, so the map position was raised to ${y}. Parts built before at the old height stay where they are: build the whole map again.`);
+  return true;
 }
 
 function showPosition(player) {
@@ -70,6 +93,7 @@ async function buildAsk(player, selector, what) {
   const ok = await confirm(player, "§l§cBuild " + what + "?", `Everything inside ${steps.length === 1 ? "the area" : "the " + steps.length + " areas"} is cleared and built again. It is safe to repeat. Stay near the map while it works.`, "Yes, build");
   if (!ok) return;
   if (!isAdmin(player)) return say(player, NOT_ALLOWED);
+  if (!fitSavedPosition(player)) return;
   const result = startBuild(player, steps, what, () => {
     const boards = rebuildAll();
     if (boards.total) say(player, `§7Leaderboards: ${boards.done} placed${boards.pending ? `, ${boards.pending} will appear when somebody walks near them` : ""}.`);

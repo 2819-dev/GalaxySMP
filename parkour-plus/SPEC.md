@@ -116,3 +116,11 @@ with a clear message; it must report "done" or exactly what it could not place.
 - The generator proves every jump is possible with conservative physics (see `gen/rules`), every level has a start, checkpoints about every
   6 to 10 jumps, a finish, a killY under everything, and no overlapping blocks that block a jump.
 - Easy World 1 is genuinely easy (nobody should fail a World 1 level more than once or twice).
+
+## Map height (found by the owner on a flat world)
+- The map position is the hub floor level. The hub is a floating island (cone underneath, 23 blocks down; the build area reaches 26
+  down) and the highest level reaches 48 up. A Classic Flat world has its ground at -60 and its bottom at -64, so standing on the
+  ground put the hub 22 blocks under the world and the build refused ("it would be built between height -86 and 15").
+- `fitAnchorY` (builder.js) fits the WHOLE map: if the lowest part would be under the world, the position is raised until the lowest
+  part is where the player stands (flat world: -60 becomes -34); if the top would be over the world, it is lowered. "Set map position
+  here" does it and says so; "Build ..." also fixes an older saved position first.

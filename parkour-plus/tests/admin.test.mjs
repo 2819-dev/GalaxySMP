@@ -132,14 +132,52 @@ test("building without a map position only explains", async () => {
   assert.match(plain(op.lastMessage), /map position is not set/);
 });
 
-test("a build that would not fit in the world says why and builds nothing", async () => {
+test("a saved map position that is too high is lowered so the map fits, and the build goes on", async () => {
   const env = await boot();
+  const { high } = env.builder.mapHeightRange();
   env.state.setAnchor({ x: 0, y: 310, z: 0 });
   const op = env.join("Boss", { op: true });
   env.ui.answer({ pick: "Build the whole map" }, { pick: "Yes, build" });
   await env.admin.openAdminMenu(op);
-  assert.equal(env.dim.fills.length, 0);
-  assert.match(plain(op.allText), /world only goes from -64 to 319/);
+  assert.equal(env.state.getAnchor().y, 319 - high, "the top of the map is at the top of the world");
+  assert.equal(env.builder.isBuilding(), true);
+  assert.match(plain(op.allText), /would not fit the world at height 310/);
+});
+
+test("flat world (the real map): standing on the ground at -60 puts the map on the ground, not under the world", async () => {
+  const env = await boot({ data: "real", anchor: null });
+  const { low, high } = env.builder.mapHeightRange();
+  assert.deepEqual({ low, high }, { low: -26, high: 48 }, "the real map reaches 26 below and 48 above its position");
+  const op = env.join("Boss", { op: true });
+  op.location = { x: 5, y: -60, z: 5 }; // a Classic Flat world: feet at -60, the world's bottom is -64
+  env.ui.answer({ pick: "Set map position" });
+  await env.admin.openAdminMenu(op);
+  assert.equal(env.state.getAnchor().y, -34, "the lowest part of the map (the hub's underside) is at the ground");
+  assert.match(plain(op.allText), /was raised from height -60 to -34/);
+  env.ui.answer({ pick: "Build the whole map" }, { pick: "Yes, build" });
+  await env.admin.openAdminMenu(op);
+  assert.equal(env.builder.isBuilding(), true, "the build starts: nothing sticks out of the world");
+  assert.doesNotMatch(plain(op.allText), /world only goes/);
+});
+
+test("the old failing case: a saved position of -60 is raised when building, and the build starts", async () => {
+  const env = await boot({ data: "real", anchor: { x: 0, y: -60, z: 0 } });
+  const op = env.join("Boss", { op: true });
+  env.ui.answer({ pick: "Build the whole map" }, { pick: "Yes, build" });
+  await env.admin.openAdminMenu(op);
+  assert.equal(env.state.getAnchor().y, -34);
+  assert.equal(env.builder.isBuilding(), true);
+  assert.deepEqual(env.builder.checkPlan(env.builder.selectSteps({ kind: "all" }), env.state.getAnchor()), []);
+});
+
+test("a position that already fits is kept exactly as it is", async () => {
+  const env = await boot({ anchor: null });
+  const op = env.join("Boss", { op: true });
+  op.location = { x: 1, y: 70, z: 1 };
+  env.ui.answer({ pick: "Set map position" });
+  await env.admin.openAdminMenu(op);
+  assert.equal(env.state.getAnchor().y, 70);
+  assert.doesNotMatch(plain(op.allText), /raised/);
 });
 
 test("Go to the hub", async () => {

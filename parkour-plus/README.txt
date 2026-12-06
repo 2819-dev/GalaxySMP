@@ -63,6 +63,13 @@ The map is built where you tell it to be.
 The spot you stand on becomes the map's 0,0,0.
 The hub (the lobby) is built around it.
 
+On a flat world the whole map floats in the sky above the ground.
+The hub is a floating island that hangs 23 blocks down underneath,
+and the world's floor is only a few blocks below the flat ground.
+So the game raises the map position by itself until the island fits.
+It tells you: "it was raised from height -60 to -34". That is normal.
+You do not need to climb or build anything first.
+
 If you set it again later, the game asks you to confirm.
 Blocks that are already built do not move. Build the map again after.
 
