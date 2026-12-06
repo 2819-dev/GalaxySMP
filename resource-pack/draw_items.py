@@ -13,17 +13,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "src", "textures")
 
 
-AXE_HEAD = [                      # the axe head, drawn without its outline: h rim light, l light, m base, s shade, g gem
-    "........hhhh....",
-    ".......hhllll...",
-    "......hhllmmmm..",
-    "......hllmmmmms.",
-    "......hlmmmmmmss",
-    ".....hhlmmmmmmss",
-    ".....hllmmmmmss.",
-    ".....hlmgmmsss..",
-    "......hmmmss....",
-    ".......ss.......",
+AXE_HEAD = [                      # the axe head, drawn without its outline: h rim light, l light, m base, s shade, g gem, e sharp edge
+    "......hhhh......",
+    "......lllllmm...",
+    "......hllmmmmm..",
+    "......llmmmmmmme",
+    "......llmgmmmmse",
+    "......llmmmmmsse",
+    "......llmmmmsse.",
+    ".......hmmmss...",
+    ".......dmss.....",
 ]
 
 
@@ -32,16 +31,15 @@ def axe(head, gem):
     `head` and `gem` are ramp names from pixel_kit.RAMPS."""
     im = new()
     wood = RAMPS["wood"]
-    for i in range(6):                                            # the handle: one pixel steps, lit on the upper-left
+    for i in range(7):                                            # the handle: one pixel steps, lit on the upper-left
         put(im, 2 + i, 13 - i, wood[1] if i % 2 else wood[2])
-        put(im, 3 + i, 13 - i, wood[3])                           # a darker underside so the handle has some body
     put(im, 1, 14, RAMPS[gem][1]); put(im, 2, 14, RAMPS[gem][3]); put(im, 1, 13, RAMPS[gem][0])   # the pommel gem
     palette = {k: v for k, v in zip("hlmsd", RAMPS[head])}
     palette["g"] = RAMPS[gem][1]
+    palette["e"] = RAMPS["steel"][0]                              # the sharp edge shines
     blade = grid(AXE_HEAD, palette)
-    put(blade, 12, 4, RAMPS["steel"][0]); put(blade, 13, 5, RAMPS["steel"][0]); put(blade, 14, 6, RAMPS["steel"][1])   # the sharp edge
     im.alpha_composite(blade)
-    return outline(im, NAVY_0, 0.55)
+    return outline(im, NAVY_0, 0.3)
 
 
 def menu_item():
@@ -51,7 +49,7 @@ def menu_item():
     for y in range(16):                                           # a pink-to-cyan swirl band across the middle
         for x in range(16):
             p = im.getpixel((x, y))
-            if p[3] and abs((x - 8) * 0.6 + (y - 8) * 0.8 - 0.5) < 1.2 and p[0] < 200:
+            if p[3] and abs((x - 8) * 0.6 + (y - 8) * 0.8 - 0.5) < 0.8 and p[0] < 200:
                 put(im, x, y, lerp(p[:3], PINK if x + y > 15 else CYAN, 0.45))
     for d in range(-3, 4):                                        # the star: a plus with a white core
         c = WHITE if abs(d) < 2 else lerp(CYAN, WHITE, 0.4)

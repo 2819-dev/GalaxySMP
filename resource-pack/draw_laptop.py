@@ -39,7 +39,7 @@ def layout():
         "screen": (0, 0, 28, 18), "back": (28, 0, 28, 18), "side_a": (56, 0, 2, 18), "side_b": (58, 0, 2, 18), "hinge": (60, 0, 2, 2),
         "lid_top": (0, 18, 28, 2), "lid_bottom": (28, 18, 28, 2), "deck": (0, 20, 28, 20), "under": (28, 20, 28, 20),
         "lip": (0, 40, 28, 2), "deck_back": (28, 40, 28, 2), "port_a": (0, 42, 20, 2), "port_b": (28, 42, 20, 2),
-        "kb_edge": (0, 44, 4, 2), "badge": (4, 44, 8, 8), "badge_edge": (12, 44, 2, 2),
+        "kb_edge": (0, 44, 4, 2), "badge": (4, 44, 10, 10), "badge_edge": (14, 44, 2, 2),
     }.items():
         r[name] = cv.region(x, y, w, h, name)
     return cv, r
@@ -63,9 +63,9 @@ def cubes(r):
     edge = crop(r["kb_edge"], 4, 1)
     out.append(cube_faces([-6, 1, -1.5], [12, 0.4, 5], {"north": edge, "south": edge, "east": edge, "west": edge,
                                                          "up": crop(r["deck"], 24, 10, 2, 3), "down": edge}))
-    # the glowing planet badge on the back of the lid (2 x 2 units bigger than a logo would need, so it reads from far away)
+    # the glowing planet badge on the back of the lid (5 x 5 units, so it reads from far away)
     rim = crop(r["badge_edge"], 1, 1)
-    out.append(cube_faces([-2, 3.5, 5], [4, 4, 0.25], {"north": rim, "south": r["badge"], "east": rim, "west": rim, "up": rim, "down": rim}))
+    out.append(cube_faces([-2.5, 3, 5], [5, 5, 0.25], {"north": rim, "south": r["badge"], "east": rim, "west": rim, "up": rim, "down": rim}))
     return out
 
 
@@ -84,13 +84,13 @@ def galaxy_wallpaper(reg, x0, y0, w=26, h=16):
     glow(reg, x0 + 2, y1 - 1, 9, hx(CYAN), 0.38, x0, y0, x1, y1)
     stars(reg, 14, "laptop", x0, y0 + 1, x1, y1 - 5)
     # the spiral: two arms around a bright core, squashed so it looks tilted
-    cx, cy = x0 + 18.5, y0 + 7.5
+    cx, cy = x0 + 19.5, y0 + 8
     for y in range(y0 + 1, y1 + 1):
         for x in range(x0, x1 + 1):
             dx, dy = x - cx, (y - cy) * 1.9
             r = math.hypot(dx, dy)
             arm = 0.5 + 0.5 * math.cos(2 * math.atan2(dy, dx) - 2.6 * math.log(r + 1.5))
-            g = math.exp(-r / 6.0) * (0.3 + 0.75 * arm)
+            g = math.exp(-r / 7.0) * (0.3 + 0.75 * arm)
             g = round(g * 5) / 5                                   # five bands, so it stays pixel art
             if g > 0.1:
                 col = (hx("#5b4cd8") if g < 0.35 else hx("#55b8ff") if g < 0.6 else hx("#9af0ff") if g < 0.85 else hx("#ffe6ff"))
@@ -102,14 +102,14 @@ def galaxy_wallpaper(reg, x0, y0, w=26, h=16):
     reg.px(sx, sy, hx("#ffffff"))
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         reg.tint(sx + dx, sy + dy, hx(CYAN), 0.5)
-    # glass clock widget (frosted: it lightens whatever is under it)
+    # glass clock widget (frosted violet glass: it tints whatever is under it, so the white digits stay easy to read)
     wx, wy = x0 + 2, y0 + 3
-    for yy in range(wy, wy + 6):
-        for xx in range(wx, wx + 15):
-            reg.tint(xx, yy, hx("#cfd8ff"), 0.30)
-    reg.hline(wy, wx, wx + 14, hx("#e8ecff")); reg.vline(wx, wy, wy + 5, hx("#dfe4ff"))
-    text(reg, wx + 1, wy + 1, "7:30", hx("#ffffff"))
-    reg.hline(wy + 4, wx + 7, wx + 13, hx("#aab4ec"))
+    for yy in range(wy, wy + 9):
+        for xx in range(wx, wx + 14):
+            reg.tint(xx, yy, hx("#5a4cd8"), 0.55)
+    reg.hline(wy, wx, wx + 13, hx("#b9b2ff")); reg.vline(wx, wy, wy + 8, hx("#9f98f0"))
+    text(reg, wx + 1, wy + 2, "7:30", hx("#ffffff"))
+    reg.hline(wy + 7, wx + 2, wx + 11, hx("#8f86f0"))
     # menu bar
     reg.hline(y0, x0, x1, hx("#05071c"))
     for i, c in enumerate((hx("#ff6f91"), hx("#ffd36b"), hx("#55ff9a"))):
@@ -136,14 +136,23 @@ def paint_lid(r):
     b.hline(0, 0, 27, SILVER[0]); b.vline(0, 0, 17, SILVER[0]); b.hline(17, 0, 27, SILVER[3]); b.vline(27, 0, 17, SILVER[2])
     glow(b, 14, 9, 9, hx(CYAN), 0.28)
     glow(b, 17, 11, 8, hx(VIOLET), 0.22)
-    # the badge: deep-blue glass, a ringed planet and a bright rim
+    # the badge: deep-blue glass, a ringed planet, a few stars and a bright rim (light on the top left, bluer on the bottom right)
     g = r["badge"]
     vgrad(g, [(0, hx("#1b1f6a")), (1, hx("#0b0d33"))])
-    stars(g, 4, "badge", 0, 0, 7, 7)
-    planet(g, 3.5, 3.5, 2.1, [hx("#d4fbff"), hx("#55eeff"), hx("#6f6bff"), hx("#3b3fa0")], ring=(3.6, 0.9, -18, hx("#ffffff")))
-    for i in range(8):
-        for c in ((i, 0), (i, 7), (0, i), (7, i)):
-            g.px(*c, hx("#9fe9ff") if (c[0] + c[1]) < 8 else hx("#5f8fe8"))
+    # an 8 x 8 hand-drawn ringed planet (H highlight, C cyan, B blue, D deep, w ring in front, g ring behind, s star)
+    g.sprite(1, 1, ["......s.",
+                    "..HHCB..",
+                    ".HHCCBBg",
+                    ".HCCCBD.",
+                    ".CCwwwww",
+                    "wwwBBDD.",
+                    "g.BDDD..",
+                    "s......p"],
+             {"H": hx("#d4fbff"), "C": hx("#55eeff"), "B": hx("#6f6bff"), "D": hx("#3b3fa0"), "w": hx("#ffffff"),
+              "g": hx("#8fa2e8"), "s": hx("#ffffff"), "p": hx("#ff7ad9")})
+    for i in range(10):
+        for c in ((i, 0), (i, 9), (0, i), (9, i)):
+            g.px(*c, hx("#9fe9ff") if (c[0] + c[1]) < 10 else hx("#5f8fe8"))
     r["badge_edge"].fill(hx("#9fe9ff"))
     r["kb_edge"].fill(hx("#0b0e24")); r["kb_edge"].hline(0, 0, 3, hx("#2a3050"))
     for name in ("side_a", "side_b"):
