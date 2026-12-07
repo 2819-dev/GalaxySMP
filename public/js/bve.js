@@ -94,3 +94,51 @@ if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: re
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in-view"); io.unobserve(e.target); } }), { threshold: .08 });
   targets.forEach((n) => io.observe(n));
 }
+
+// ===== scroll animation =====
+(() => {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const nav = document.querySelector(".nav"), bar = document.querySelector(".scrollbar i");
+  const layers = [...document.querySelectorAll(".scene [data-speed]")], copy = document.querySelector(".hero-copy"), hero = document.querySelector(".hero");
+  const steps = [...document.querySelectorAll(".steps li")];
+  // split section headings into words that slide up
+  document.querySelectorAll(".block h2").forEach((h) => {
+    const words = h.textContent.trim().split(/\s+/); h.textContent = "";
+    words.forEach((w, i) => { const o = document.createElement("span"); o.className = "word"; o.style.setProperty("--w", i); const n = document.createElement("span"); n.textContent = w; o.append(n); h.append(o, i < words.length - 1 ? " " : ""); });
+  });
+  document.querySelectorAll(".stagger").forEach((g) => [...g.children].forEach((c, i) => c.style.setProperty("--i", i)));
+  const count = (el) => {
+    const target = +el.dataset.count, suf = el.dataset.suffix || "";
+    if (el.dataset.text) { el.textContent = el.dataset.text; return; }
+    if (still) { el.textContent = target + suf; return; }
+    const t0 = performance.now(), dur = 1400;
+    const tick = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(target * e).toLocaleString() + suf; if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  };
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return; e.target.classList.add("in-view");
+      e.target.querySelectorAll("[data-count]").forEach(count); io.unobserve(e.target);
+    }), { threshold: .15 });
+    document.querySelectorAll(".stagger, .block .in, .stats .in").forEach((n) => io.observe(n));
+  } else { document.querySelectorAll(".stagger").forEach((n) => n.classList.add("in-view")); document.querySelectorAll("[data-count]").forEach(count); }
+  // card tilt that follows the pointer
+  if (!still) document.querySelectorAll(".tilt").forEach((c) => {
+    c.addEventListener("pointermove", (e) => { const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; c.style.transform = `perspective(700px) rotateY(${x * 8}deg) rotateX(${-y * 8}deg) translateY(-4px)`; });
+    c.addEventListener("pointerleave", () => { c.style.transform = ""; });
+  });
+  let ticking = false;
+  const frame = () => {
+    ticking = false;
+    const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
+    if (bar) bar.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
+    if (nav) nav.classList.toggle("scrolled", y > 8);
+    if (!still && hero && y < hero.offsetHeight + 100) {
+      layers.forEach((l) => { l.style.transform = `translate3d(0,${y * parseFloat(l.dataset.speed)}px,0)`; });
+      if (copy) { const k = Math.min(1, y / (hero.offsetHeight * .7)); copy.style.transform = `translateY(${y * .25}px)`; copy.style.opacity = String(1 - k); }
+    }
+    steps.forEach((s) => { const r = s.getBoundingClientRect(); s.style.setProperty("--p", Math.max(0, Math.min(1, (innerHeight * .85 - r.top) / (innerHeight * .35)))); });
+  };
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }, { passive: true });
+  addEventListener("resize", frame); frame();
+})();
