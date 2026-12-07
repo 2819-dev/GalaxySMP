@@ -1075,6 +1075,16 @@ Find it at galaxymc.us/partner.`,
 - **Cleaner buttons:** the faint lines along the top and bottom of the blue buttons are gone.
 - **Taller screens:** the sky now fills the whole height of a phone screen, without a hard edge part-way down.`,
   },
+  {
+    id: "2026-12-07-refined-top-bar",
+    title: "A refined top bar",
+    body: `The bar at the top of every page has a tidier, more consistent look.
+- **One shape:** a softly rounded bar with a single thin outline, and the search, notifications, profile and Sign in buttons now share the same size, outline and hover.
+- **Clearer current page:** the page you are on is marked with a quiet highlight instead of a bright block.
+- **Cleaner scrolling:** as you scroll, a soft fade sits behind the bar so text never pokes out around it.
+- **Small phones:** everything now fits inside the bar, including Sign in on the narrowest screens.
+- **Home page:** a hard line of glow that showed under the bar on phones is gone.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

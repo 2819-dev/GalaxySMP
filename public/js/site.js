@@ -229,6 +229,11 @@ function renderHeader() {
       drawer.querySelector("a")?.focus();
     }
   };
+  // Once the page scrolls, a soft fade appears behind the floating bar so text never peeks out around it
+  const bar = document.querySelector(".site-header");
+  const stick = () => bar.classList.toggle("is-stuck", window.scrollY > 4);
+  stick();
+  window.addEventListener("scroll", stick, { passive: true });
   toggle.addEventListener("click", () => setOpen(true));
   drawer.querySelector(".drawer-close").addEventListener("click", () => { setOpen(false); toggle.focus(); });
   backdrop.addEventListener("click", () => setOpen(false));
