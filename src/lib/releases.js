@@ -1066,6 +1066,15 @@ Find it at galaxymc.us/partner.`,
 - **Website list:** if the website could not be reached when your list changed, it is told again a little later.
 - **Needs:** **GalaxyLink 2.111.0**. Replace the plugin file on the server and restart once.`,
   },
+  {
+    id: "2026-12-07-calmer-look",
+    title: "A calmer look for the website",
+    body: `The website keeps its pixel sky, planet and blocks, with a quieter finish.
+- **Nothing blinks:** the stars and the little status dots stay still, and the floating planet, blocks and labels on the home page now drift smoothly.
+- **Lighter outlines:** cards, chips and inputs use thin outlines and soft shadows instead of heavy borders and hard offset shadows.
+- **Cleaner buttons:** the faint lines along the top and bottom of the blue buttons are gone.
+- **Taller screens:** the sky now fills the whole height of a phone screen, without a hard edge part-way down.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
