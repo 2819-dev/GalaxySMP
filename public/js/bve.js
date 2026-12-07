@@ -166,7 +166,7 @@ if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: re
     new IntersectionObserver((e) => { vis = e[0].isIntersecting; }).observe(cv);
     const loop = () => { requestAnimationFrame(loop); if (!vis) return; t += .016; g.clearRect(0, 0, W, H);
       ps.forEach((p, i) => { p.y -= p.v; p.x += Math.sin(t + p.sw) * .35; if (p.y < -10) ps[i] = mk(false);
-        const k = p.y / H; g.globalAlpha = p.a * Math.min(1, k * 1.4 + .2); g.fillStyle = k > .5 ? "#ffd9a0" : "#ffb070"; g.shadowColor = "#ff9a50"; g.shadowBlur = 8; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); });
+        const k = p.y / H; g.globalAlpha = p.a * Math.min(1, k * 1.4 + .2); g.fillStyle = k > .5 ? "#ffd9a0" : "#ffb070"; g.shadowColor = "#ff9a50"; g.shadowBlur = 8; const q = Math.max(2, Math.round(p.r * 2) * 1); g.fillRect(Math.round(p.x / 2) * 2, Math.round(p.y / 2) * 2, q, q); });
       g.globalAlpha = 1; };
     loop();
   }

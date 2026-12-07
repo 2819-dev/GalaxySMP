@@ -186,3 +186,50 @@ main, .foot { position:relative; z-index:2; }
 .magnetic { will-change:transform; }
 @media (max-width:860px) { .cube-wrap { --sz:160px; right:50%; margin-right:-80px; top:auto; bottom:6%; margin-top:0; opacity:.55; } .cube .f { } .statement .stick { align-items:center; text-align:center; } .statement .lead { margin:0 auto; } }
 @media (prefers-reduced-motion:reduce) { .hero h1 .ch { opacity:1; transform:none; animation:none; } .embers { display:none; } }
+
+/* ===== Minecraft look (own pixel art, no game files) ===== */
+@font-face { font-family:"Jersey 15"; src:url(/fonts/jersey-15.woff2) format("woff2"); font-display:swap; }
+.mc { --px:"Jersey 15",system-ui,sans-serif; --stone:url(/img/bve/tiles/stone.png); --dirt:url(/img/bve/tiles/dirt.png); }
+.mc h1,.mc h2,.mc h3,.mc .eyebrow,.mc .btn,.mc .nav a,.mc .chips li,.mc summary,.mc .stats b,.mc dt,.mc .tag,.mc .brand { font-family:var(--px); letter-spacing:.02em; }
+.mc h2 { font-size:clamp(42px,6vw,72px); font-weight:400; text-shadow:4px 4px 0 #2b2b2b; } .mc h3 { font-size:28px; font-weight:400; }
+.mc .eyebrow { font-size:20px; letter-spacing:.12em; } .mc .nav a:not(.btn) { font-size:21px; }
+.mc { image-rendering:pixelated; }
+.mc *, .mc *::before, .mc *::after { border-radius:0 !important; }
+.mc body, body.mc { background:linear-gradient(rgba(6,11,24,.9),rgba(6,11,24,.9)),var(--stone); background-size:auto,96px 96px; }
+.mc img, .mc .card, .mc .f { image-rendering:pixelated; }
+/* buttons: stone slab with bevel, green for the main action */
+.mc .btn { background:#7d7d7d; color:#fff; border:2px solid #000; box-shadow:inset -4px -4px 0 #4f4f4f, inset 4px 4px 0 #b9b9b9; text-shadow:2px 2px 0 #3a3a3a; font-size:24px; font-weight:400; padding:8px 22px; line-height:1.15; }
+.mc .btn.sm { font-size:21px; padding:4px 16px; } .mc .btn.lg { font-size:28px; padding:12px 30px; }
+.mc .btn:hover { background:#6f80d0; box-shadow:inset -4px -4px 0 #44509a, inset 4px 4px 0 #a8b6f5; }
+.mc .btn:not(.ghost):not(.ghost-light) { background:#5c9e3a; box-shadow:inset -4px -4px 0 #2f6a1c, inset 4px 4px 0 #92d36b; }
+.mc .btn:not(.ghost):not(.ghost-light):hover { background:#6cb846; box-shadow:inset -4px -4px 0 #3b7f25, inset 4px 4px 0 #b3ec8c; }
+.mc .btn.ghost, .mc .btn.ghost-light { background:#7d7d7d; color:#fff; }
+/* panels: dark stone with bevelled edge */
+.mc .card,.mc .ticks li,.mc .panel,.mc .note,.mc .stats { background:linear-gradient(rgba(10,14,26,.78),rgba(10,14,26,.78)),var(--stone); background-size:auto,64px 64px; border:2px solid #000 !important; box-shadow:inset 3px 3px 0 rgba(255,255,255,.18), inset -3px -3px 0 rgba(0,0,0,.45) !important; -webkit-backdrop-filter:none; backdrop-filter:none; }
+.mc .cards .card:hover { box-shadow:inset 3px 3px 0 rgba(255,255,255,.3), inset -3px -3px 0 rgba(0,0,0,.45), 0 0 0 3px #6cb846 !important; }
+.mc .stats { border-inline:0 !important; } .mc .stats b { font-size:clamp(46px,6vw,78px); font-weight:400; background:none; color:#ffd84a; -webkit-text-fill-color:#ffd84a; text-shadow:4px 4px 0 #6a4b00; }
+.mc .block.alt { position:relative; background:linear-gradient(rgba(18,10,6,.82),rgba(18,10,6,.82)),var(--dirt); background-size:auto,96px 96px; border-block:0; padding-top:128px; }
+.mc .block.alt::before { content:""; position:absolute; left:0; right:0; top:0; height:48px; background:url(/img/bve/tiles/grass_side.png) repeat-x; background-size:48px 48px; image-rendering:pixelated; }
+.mc .block.alt::after { content:""; position:absolute; left:0; right:0; bottom:0; height:6px; background:#000; opacity:.5; }
+.mc input,.mc textarea { background:#000; border:2px solid #a0a0a0; color:#fff; font-size:16px; } .mc input:focus,.mc textarea:focus { border-color:#fff; outline:0; box-shadow:none; }
+.mc .ticks li::before { border-radius:0 !important; background:#5c9e3a; width:20px; height:20px; box-shadow:inset -3px -3px 0 #2f6a1c, inset 3px 3px 0 #92d36b; background-image:none; } .mc .ticks li { padding-left:56px; }
+.mc details { border:2px solid #000 !important; background:rgba(10,14,26,.7); margin-bottom:10px; padding:4px 16px; box-shadow:inset 3px 3px 0 rgba(255,255,255,.14); } .mc summary { font-size:24px; }
+.mc .steps li { border-top:4px solid #000; background:none; } .mc .steps li::before { height:4px; top:-4px; background:#5c9e3a; }
+.mc .nav { background:rgba(10,12,20,.92); border-bottom:3px solid #000; } .mc .scrollbar { height:6px; background:#000; } .mc .scrollbar i { background:#5c9e3a; box-shadow:inset 0 -2px 0 #2f6a1c; }
+.mc .chips li { background:rgba(0,0,0,.45); border:2px solid #000; font-size:19px; padding:4px 12px; -webkit-backdrop-filter:none; backdrop-filter:none; }
+.mc .hero h1 { font-size:clamp(54px,9vw,128px); font-weight:400; line-height:.95; letter-spacing:.01em; }
+.mc .hero h1 .ch { background:none; -webkit-background-clip:initial; background-clip:initial; color:#fff; filter:none; text-shadow:5px 5px 0 #3b3b3b; }
+.mc .hero .sub { font-size:clamp(18px,1.7vw,22px); text-shadow:2px 2px 0 rgba(0,0,0,.5); }
+.mc .statement .big { font-weight:400; text-shadow:6px 6px 0 #2b2b2b; letter-spacing:0; } .mc .statement .big span + span { background:none; color:#ffd84a; -webkit-text-fill-color:#ffd84a; text-shadow:6px 6px 0 #6a4b00; }
+/* pixel sun, stepped hills and blocky clouds */
+.mc .sun { width:150px; height:150px; aspect-ratio:auto; background:#fff6c8; border-radius:0; box-shadow:0 0 0 18px rgba(255,236,170,.55),0 0 0 40px rgba(255,200,120,.28),0 0 0 72px rgba(255,170,100,.14); left:64%; bottom:28%; }
+.mc .ridge path { fill:currentColor; } .mc .r1 { color:#5c5384; } .mc .r2 { color:#34325c; } .mc .r3 { color:#14162a; }
+.pxc { position:absolute; width:36px; height:36px; background:rgba(255,255,255,.9); box-shadow:36px 0 #fff,72px 0 #fff,108px 0 rgba(255,255,255,.9),36px -36px #fff,72px -36px rgba(255,255,255,.9),0 36px rgba(220,230,250,.8),36px 36px rgba(220,230,250,.8),72px 36px rgba(220,230,250,.8); opacity:.85; animation:pxdrift 80s linear infinite; }
+.pxc:nth-of-type(2) { animation-duration:110s; animation-delay:-40s; transform:scale(.7); } .pxc:nth-of-type(3) { animation-duration:140s; animation-delay:-90s; transform:scale(.5); }
+@keyframes pxdrift { from { margin-left:-20vw; } to { margin-left:110vw; } }
+/* the 3D block uses pixel tiles */
+.mc .cube .f { border:0; box-shadow:none; background-size:100% 100%; image-rendering:pixelated; }
+.mc .cube .top { background:url(/img/bve/tiles/grass_top.png); background-size:100% 100%; } .mc .cube .bottom { background:url(/img/bve/tiles/dirt.png); background-size:100% 100%; }
+.mc .cube .front,.mc .cube .right,.mc .cube .left,.mc .cube .back { background:url(/img/bve/tiles/grass_side.png); background-size:100% 100%; }
+.mc .embers { image-rendering:pixelated; } .mc .logo-hero,.mc .logo-nav { image-rendering:auto; }
+.mc .foot { border-top:6px solid #000; background:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.8)),var(--dirt); background-size:auto,96px 96px; }
