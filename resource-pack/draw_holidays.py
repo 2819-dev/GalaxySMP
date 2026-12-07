@@ -77,29 +77,50 @@ def finish(im, name, glow_at, color):
 
 
 # ---------------------------------------------------------------- chanukah: a menorah, `lit` candles burning
+# A classic chanukiah: a footed stem, four curved arms on each side (nested like bowls, the inner pair leaving the stem
+# highest), nine candle cups side by side with the helper (shamash) in the middle on its own higher cup.
 def menorah(lit):
     im = canvas()
-    for r in (4, 8, 12, 16):                             # the arms: nested curves that end under the candles (4 pixels apart)
-        for y in range(22, 36):
-            for x in range(24 - r - 2, 24 + r + 2):
-                e = math.hypot((x + 0.5 - 24) / r, (y + 0.5 - 22) / (0.78 * r))
-                if abs(e - 1) * r * 0.78 < 0.8:
-                    left = x + 0.5 < 24
-                    put(im, x, y, GOLD[1] if left and y < 24 + r * 0.45 else GOLD[2] if left else GOLD[3])
-    rect(im, 22, 22, 25, 35, GOLD[2]); rect(im, 22, 22, 22, 35, GOLD[1]); rect(im, 25, 22, 25, 35, GOLD[3])   # the stem
-    for y in (26, 30):
-        rect(im, 21, y, 26, y + 1, GOLD[2]); rect(im, 21, y, 26, y, GOLD[0])                                      # two knobs on the stem
-    rect(im, 15, 36, 32, 37, GOLD[2]); rect(im, 15, 36, 32, 36, GOLD[1]); rect(im, 17, 38, 30, 38, GOLD[4])    # the foot
+    CUP_Y, SH_Y = 21, 16                                   # top row of the candle cups (the helper's cup is higher)
+    xs = [3 + 5 * i for i in range(9)]                      # left pixel of each 2-pixel candle (the middle one is the helper)
+    joins = [25, 28, 31, 34]                                # where the arms leave the stem (inner pair first)
+    stem_top, stem_bot = SH_Y + 3, 34
+    # the arms: a quarter of an ellipse from the stem up to the cup, on both sides
+    for k in range(4):
+        y_join = joins[k]
+        d = 5 * (k + 1)                                    # distance from the middle to this pair of cups
+        ry = y_join - (CUP_Y + 2)
+        for step in range(0, 181):
+            t = math.radians(step / 2)                      # 0 = at the stem, 90 = under the cup
+            for sign in (-1, 1):
+                x = 24 + sign * d * math.sin(t)
+                y = CUP_Y + 2 + ry * math.cos(t)
+                px = int(math.floor(x if sign > 0 else x)) if sign > 0 else int(math.floor(x))
+                py = int(round(y))
+                top = t > math.radians(55)
+                c = (GOLD[1] if top else GOLD[2]) if sign < 0 else (GOLD[2] if top else GOLD[3])
+                put(im, px, py, c)
+    # the stem (2 pixels wide, lit on the left) and a knob where each pair of arms leaves it
+    rect(im, 23, stem_top, 24, stem_bot, GOLD[2]); rect(im, 23, stem_top, 23, stem_bot, GOLD[1]); rect(im, 24, stem_top, 24, stem_bot, GOLD[3])
+    for y in joins:
+        rect(im, 22, y - 1, 25, y, GOLD[2]); rect(im, 22, y - 1, 25, y - 1, GOLD[0]); rect(im, 25, y - 1, 25, y, GOLD[3])
+    # the foot
+    for i, (x0, x1) in enumerate([(21, 26), (19, 28), (16, 31)]):
+        y = stem_bot + 1 + i
+        rect(im, x0, y, x1, y, GOLD[2]); put(im, x0, y, GOLD[1]); rect(im, x1 - 1, y, x1, y, GOLD[3])
+    rect(im, 16, stem_bot + 3, 31, stem_bot + 3, GOLD[4]); rect(im, 17, stem_bot + 3, 22, stem_bot + 3, GOLD[3])
     # night n lights the helper (middle) and the n candles starting from the right
     order = [8, 7, 6, 5, 3, 2, 1, 0]
     burning = {4} | set(order[:lit])
     for i in range(9):
-        x = 7 + 4 * i                                    # candle is 2 pixels wide: x and x + 1
-        top = 12 if i == 4 else 16                                                                                    # top of the candle
-        rect(im, x - 1, 22, x + 2, 22, GOLD[2]); put(im, x - 1, 22, GOLD[1]); rect(im, x, 21, x + 1, 21, GOLD[3])   # the little cup
+        x = xs[i]
+        cup = SH_Y if i == 4 else CUP_Y
+        top = cup - 8                                       # top of the candle (8 pixels tall)
+        rect(im, x - 1, cup, x + 2, cup, GOLD[1]); rect(im, x, cup + 1, x + 1, cup + 1, GOLD[2]); put(im, x + 1, cup + 1, GOLD[3])
+        put(im, x - 1, cup, GOLD[0])
         on = i in burning
         c = RAMPS["cyan"] if on else [lerp(v, NAVY_2, 0.5) for v in RAMPS["cyan"]]
-        rect(im, x, top, x + 1, 20, c[2]); rect(im, x, top, x, 20, c[1]); rect(im, x + 1, top, x + 1, 20, c[3])
+        rect(im, x, top, x + 1, cup - 1, c[2]); rect(im, x, top, x, cup - 1, c[1]); rect(im, x + 1, top, x + 1, cup - 1, c[3])
         put(im, x, top, c[0] if on else c[1])
         if on:
             flame(im, x, top - 1, 5 if i == 4 else 4, 1)

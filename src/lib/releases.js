@@ -1093,6 +1093,14 @@ Find it at galaxymc.us/partner.`,
 - **All eight candles:** every candle is shown, and the flames show which ones are lit tonight, so the menorah always looks complete.
 - **Small emblem:** the little menorah by the logo is now a real menorah too, instead of a row of bars.`,
   },
+  {
+    id: "2026-12-07-menorah-in-game",
+    title: "A proper menorah on the Play screen",
+    body: `The Chanukah picture on the in-game Play screen no longer looks like a gold bowl. It is now a classic menorah.
+- **Real shape:** curved arms on both sides, a footed stem, candles standing side by side and the helper candle (shamash) raised in the middle.
+- **Every night:** all nine candles are shown, and each night lights one more, starting from the right.
+- **Needs the add-on:** this uses **icons pack 1.42.0** (in the new GalaxySMP.mcaddon). Players without it keep seeing the old picture until they update.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
