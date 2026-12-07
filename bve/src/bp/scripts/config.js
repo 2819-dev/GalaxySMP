@@ -5,7 +5,7 @@ export const CFG = {
   exit: { x: 0, z: 60 },          // where members land in the world
 };
 export const HELP_PAGES = [
-  { title: "About", body: "Brighter Visuals Experience (BVE) is a GalaxySMP network server with a brighter, softer look.\n\nWebsite: bve.galaxymc.us" },
+  { title: "About", body: "Brighter Visuals Experience (BVE) is a GalaxySMP network server with a realistic, beautiful look.\n\nWebsite: bve.galaxymc.us" },
   { title: "Getting whitelisted", body: "Visitors can look around the spawn box. To play, apply at bve.galaxymc.us. A staff member approves you and the door opens." },
   { title: "Rules", body: "Be kind, no griefing, no cheating. Full rules: galaxymc.us/rules" },
   { title: "Tips", body: "Your Help item stays in the last hotbar slot. Tap it any time to read this again." },

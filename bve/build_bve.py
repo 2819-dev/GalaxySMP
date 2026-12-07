@@ -51,8 +51,8 @@ def rounded(size, r, fill, outline=None, scale=8, width=1):
 
 VANILLA = None   # folder holding Mojang's resource_pack/textures (see --vanilla); None = use the pack's own drawn art
 
-def vibrant_vanilla(root, color=1.8, contrast=1.12):
-    """Minecraft's own textures, unchanged in shape and pattern, with richer colour: saturation and contrast raised."""
+def vibrant_vanilla(root, color=1.2, contrast=1.1):
+    """Minecraft's own textures, unchanged in shape and pattern, with natural, slightly enriched colour and depth: realistic, not cartoonish."""
     from PIL import ImageEnhance
     root = Path(root); out = {}
     folders = ["blocks", "items", "entity", "models/armor", "environment", "colormap", "painting", "particle"]
@@ -914,14 +914,14 @@ def build(out, ver):
     t = textures()
     rp = {k: v for k, v in t.items()}
     rp["manifest.json"] = json.dumps({"format_version": 2,
-        "header": {"name": "Brighter Visuals", "description": "A bright, soft look for Brighter Visuals Experience", "uuid": uid("rp"), "version": ver, "min_engine_version": [1, 21, 100]},
+        "header": {"name": "Brighter Visuals", "description": "A realistic, beautiful look for Brighter Visuals Experience", "uuid": uid("rp"), "version": ver, "min_engine_version": [1, 21, 100]},
         "modules": [{"type": "resources", "uuid": uid("rp/m"), "version": ver}]}, indent=2).encode()
     rp["pack_icon.png"] = rp["textures/items/bve_help.png"]
     rp["textures/item_texture.json"] = json.dumps({"resource_pack_name": "bve", "texture_name": "atlas.items",
         "texture_data": {"bve_help": {"textures": "textures/items/bve_help"}}}).encode()
     rp["biomes_client.json"] = json.dumps({"biomes": {"default": {
-        "water_surface_color": "#2E9BFF", "water_fog_color": "#4FB0FF", "water_surface_transparency": 0.7,
-        "sky_color": "#6EC0FF"}}}, indent=2).encode()
+        "water_surface_color": "#3A86DC", "water_fog_color": "#2C66B0", "water_surface_transparency": 0.7,
+        "sky_color": "#7FB2EE"}}}, indent=2).encode()
     bp = {"manifest.json": json.dumps({"format_version": 2,
         "header": {"name": "Brighter Visuals Experience", "description": "Spawn box, whitelist door, starter chest and Help item", "uuid": uid("bp"), "version": ver, "min_engine_version": [1, 21, 100]},
         "modules": [{"type": "script", "language": "javascript", "uuid": uid("bp/m"), "entry": "scripts/main.js", "version": ver}],
