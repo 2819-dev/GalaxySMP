@@ -1092,6 +1092,13 @@ Find it at galaxymc.us/partner.`,
 - **Loading screens stay:** on Jewish holidays, New Year and the first day of each season, a holiday block still appears while pages load.
 - **Control Panel:** the "Holiday decorations" switch is removed, since there is nothing left to turn on or off.`,
   },
+  {
+    id: "2026-12-07-stages-seek-bar",
+    title: "Stages: the listening bar now follows the episode",
+    body: `In Community > Stages, the knob on the player's listening bar now moves along as an episode plays, including podcasts recorded live on a stage.
+- **Drag to jump:** drag the knob (or tap the bar) to skip to any part of the episode, and it keeps moving from there.
+- **Clearer bar:** the part you have already heard is filled in, and the time shows how long the episode is.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

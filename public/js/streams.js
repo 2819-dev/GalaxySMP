@@ -392,6 +392,7 @@ export function renderStreams(root, helpers) {
       showName.textContent = hostName(e);
       audio.src = e.audio;
       drawSpeed();
+      scrubbing = false; bar.value = "0"; drawBar(); drawTime();
       const p = read()[e.id];
       audio.addEventListener("loadedmetadata", () => { if (p && p.t > 5 && (!audio.duration || p.t < audio.duration - 10)) audio.currentTime = p.t; audio.playbackRate = getSpeed(); }, { once: true });
       drawBtn();
@@ -412,18 +413,50 @@ export function renderStreams(root, helpers) {
     back.addEventListener("click", () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
     fwd.addEventListener("click", () => { audio.currentTime = Math.min(audio.duration || 1e9, audio.currentTime + 30); });
     speed.addEventListener("click", () => { setSpeed(SPEEDS[(SPEEDS.indexOf(getSpeed()) + 1) % SPEEDS.length]); drawSpeed(); });
-    bar.addEventListener("input", () => { if (audio.duration) audio.currentTime = (bar.value / 1000) * audio.duration; });
-    close.addEventListener("click", () => { audio.pause(); el.hidden = true; api.current = null; document.querySelectorAll(".is-playing").forEach((x) => x.classList.remove("is-playing")); });
-    audio.addEventListener("play", drawBtn);
-    audio.addEventListener("pause", () => { drawBtn(); save(true); });
-    audio.addEventListener("timeupdate", () => {
-      if (audio.duration) bar.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
-      const c = (api.current?.chapters || []).filter((x) => x.t <= audio.currentTime).pop();
+    // The knob. Podcasts recorded in the browser have no length inside the file (the browser says "endless"), which used to
+    // leave the knob stuck at the start. So use the file's own length when it has one, otherwise the length saved with the episode.
+    const length = () => { const d = audio.duration; if (d && isFinite(d)) return d; const s = Number(api.current?.seconds); return s > 0 ? s : 0; };
+    let scrubbing = false, frame = 0;
+    const drawBar = () => {
+      const d = length(), t = audio.currentTime || 0;
+      if (!scrubbing) bar.value = String(d ? Math.max(0, Math.min(1000, Math.round((t / d) * 1000))) : 0);
+      bar.style.setProperty("--v", String(Number(bar.value) / 1000));
+      bar.setAttribute("aria-valuetext", `${fmtLen(Math.floor(d ? (Number(bar.value) / 1000) * d : t)) || "0:00"}${d ? ` of ${fmtLen(Math.floor(d))}` : ""}`);
+    };
+    const drawTime = () => {
+      const d = length(), c = (api.current?.chapters || []).filter((x) => x.t <= audio.currentTime).pop();
       chap.textContent = c ? c.title : "";
-      time.replaceChildren(`${fmtLen(Math.floor(audio.currentTime)) || "0:00"}${audio.duration && isFinite(audio.duration) ? ` / ${fmtLen(Math.floor(audio.duration))}` : ""}`, c ? h("span", { class: "st-mp-chap", text: ` · ${c.title}` }) : "");
-      save(false);
+      time.replaceChildren(`${fmtLen(Math.floor(audio.currentTime)) || "0:00"}${d ? ` / ${fmtLen(Math.floor(d))}` : ""}`, c ? h("span", { class: "st-mp-chap", text: ` · ${c.title}` }) : "");
+    };
+    // while playing, move the knob every frame (the browser only reports the time a few times a second)
+    const tick = () => { frame = 0; drawBar(); if (!audio.paused && !audio.ended) frame = requestAnimationFrame(tick); };
+    const startTick = () => { if (!frame) frame = requestAnimationFrame(tick); };
+    // a recording with no length of its own and none saved: jump to the end once so the browser works the length out, then come back
+    const findLength = () => {
+      if (audio.duration !== Infinity || Number(api.current?.seconds) > 0) return;
+      const back = audio.currentTime;
+      const done = () => { if (!isFinite(audio.duration)) return; audio.removeEventListener("timeupdate", done); audio.currentTime = back; };
+      audio.addEventListener("timeupdate", done);
+      audio.currentTime = 1e7;
+    };
+    audio.addEventListener("loadedmetadata", () => { setTimeout(findLength, 0); drawBar(); drawTime(); });   // (after the "continue where you stopped" jump has been set)
+    for (const ev of ["durationchange", "seeked", "emptied"]) audio.addEventListener(ev, () => { drawBar(); drawTime(); });
+    bar.addEventListener("input", () => {
+      scrubbing = true;
+      const d = length();
+      if (d) { audio.currentTime = (bar.value / 1000) * d; }
+      drawBar(); drawTime();
     });
-    audio.addEventListener("ended", () => { const p = read(); delete p[api.current?.id]; write(p); drawBtn(); });
+    const endScrub = () => { scrubbing = false; drawBar(); };
+    bar.addEventListener("change", endScrub);
+    bar.addEventListener("pointerup", endScrub);
+    bar.addEventListener("pointercancel", endScrub);
+    bar.addEventListener("blur", endScrub);
+    close.addEventListener("click", () => { audio.pause(); el.hidden = true; api.current = null; document.querySelectorAll(".is-playing").forEach((x) => x.classList.remove("is-playing")); });
+    audio.addEventListener("play", () => { drawBtn(); startTick(); });
+    audio.addEventListener("pause", () => { drawBtn(); drawBar(); save(true); });
+    audio.addEventListener("timeupdate", () => { drawBar(); drawTime(); save(false); });
+    audio.addEventListener("ended", () => { const p = read(); delete p[api.current?.id]; write(p); drawBtn(); drawBar(); });
     function save(now) {
       if (!api.current || (!now && Date.now() - lastSave < 5000)) return;
       lastSave = Date.now();

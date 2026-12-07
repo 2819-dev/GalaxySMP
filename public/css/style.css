@@ -4514,7 +4514,16 @@ html[data-theme="dark"] .sg-status.implemented, :root:not([data-theme="light"]) 
 .st-mp-main { width: 42px; height: 42px; font-size: 15px; background: linear-gradient(135deg, #2fd5ff, #5a7bff 55%, #9b5cff); }
 .st-mp-close { grid-area: close; }
 .st-mp-seek { grid-area: seek; display: flex; gap: 10px; align-items: center; }
-.st-mp-bar { flex: 1; accent-color: #5ab0ff; min-width: 0; }
+.st-mp-bar { flex: 1; min-width: 0; height: 24px; margin: 0; padding: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; touch-action: pan-y; --v: 0; }
+.st-mp-bar:focus { outline: none; }
+.st-mp-bar:focus-visible { outline: 2px solid #5ab0ff; outline-offset: 2px; border-radius: 99px; }
+/* the played part is filled in, and the round knob sits at its end; both follow the song */
+.st-mp-bar::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: linear-gradient(90deg, #2fd5ff, #5a7bff) 0 / calc(8px + (100% - 16px) * var(--v)) 100% no-repeat, rgba(255, 255, 255, .18); }
+.st-mp-bar::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(90, 176, 255, .5), 0 1px 4px rgba(0, 0, 0, .55); }
+.st-mp-bar:active::-webkit-slider-thumb { transform: scale(1.2); }
+.st-mp-bar::-moz-range-track { height: 6px; border: 0; border-radius: 99px; background: rgba(255, 255, 255, .18); }
+.st-mp-bar::-moz-range-progress { height: 6px; border-radius: 99px; background: linear-gradient(90deg, #2fd5ff, #5a7bff); }
+.st-mp-bar::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(90, 176, 255, .5), 0 1px 4px rgba(0, 0, 0, .55); }
 .st-mp-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) {
   .st-show-hero { flex-direction: column; align-items: flex-start; padding: 14px; }
