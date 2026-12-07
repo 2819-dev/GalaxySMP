@@ -139,7 +139,7 @@ def pbr_pass(t):
         h = lum * (a[..., 3] > 8)
         # wrap-around gradients so tiles stay seamless
         dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5; dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5
-        strength = 3.0
+        strength = 4.0
         n = np.stack([-dx * strength, -dy * strength, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
         nm = np.dstack([(n * 0.5 + 0.5) * 255, np.full(h.shape, 255)]).clip(0, 255).astype(np.uint8)
         metal = 255 if any(m in name for m in METAL) else 0
@@ -153,8 +153,14 @@ def pbr_pass(t):
         mer[..., 2] = np.clip(rough + (0.5 - h) * 40, 0, 255).astype(np.uint8); mer[..., 3] = 255
         out[f"textures/blocks/{name}_normal.png"] = png(Image.fromarray(nm, "RGBA"))
         out[f"textures/blocks/{name}_mer.png"] = png(Image.fromarray(mer, "RGBA"))
-        out[f"textures/blocks/{name}.texture_set.json"] = json.dumps({"format_version": "1.16.100", "minecraft:texture_set": {
-            "color": name, "metalness_emissive_roughness": f"{name}_mer", "normal": f"{name}_normal"}}).encode()
+        ts = {"color": name, "metalness_emissive_roughness": f"{name}_mer", "normal": f"{name}_normal"}
+        if not any(x in name for x in ("glass", "ice", "water", "leaves", "portal", "bars", "lantern", "torch")) and a[..., 3].min() > 200:
+            # height map: darker detail sinks, lighter detail rises (smoothed, contrast-stretched) so surfaces get real depth
+            hh = (h - h.min()) / max(h.max() - h.min(), 1e-3); hh = (hh + np.roll(hh, 1, 0) + np.roll(hh, -1, 0) + np.roll(hh, 1, 1) + np.roll(hh, -1, 1)) / 5
+            hh = (hh - hh.min()) / max(hh.max() - hh.min(), 1e-3)
+            out[f"textures/blocks/{name}_heightmap.png"] = png(Image.fromarray(np.dstack([hh * 255] * 3 + [np.full(h.shape, 255)]).astype(np.uint8), "RGBA"))
+            ts["heightmap"] = f"{name}_heightmap"
+        out[f"textures/blocks/{name}.texture_set.json"] = json.dumps({"format_version": "1.16.100", "minecraft:texture_set": ts}).encode()
     return out
 
 def grass_pass():
