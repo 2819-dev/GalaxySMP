@@ -113,7 +113,48 @@ def textures():
             if k.startswith(("textures/blocks/", "textures/items/", "textures/entity/", "textures/models/", "textures/environment/", "textures/colormap/", "textures/flipbook_textures.json")) and not k.startswith(keep):
                 del t[k]
         t.update(vibrant_vanilla(VANILLA))
+        t.update(pbr_pass(t))
     return t
+
+
+def pbr_pass(t):
+    """Realism: for every square block texture, derive a normal map (surface relief from the texture's own light/dark detail) and a
+    metalness/emissive/roughness map, and tie them together with a texture set. Used by Bedrock's PBR renderers (Vibrant Visuals / RTX)."""
+    import numpy as np
+    out = {}
+    METAL = ("iron_block", "gold_block", "copper_block", "netherite_block", "raw_iron_block", "raw_gold_block", "raw_copper_block",
+             "cut_copper", "chiseled_copper", "copper_grate", "iron_bars", "chain", "lantern", "anvil", "cauldron", "hopper", "heavy_core")
+    GLOW = ("lava", "glowstone", "sea_lantern", "shroomlight", "magma", "redstone_lamp_on", "lit_", "froglight", "jack_o_lantern",
+            "torch", "campfire_fire", "fire_", "crying_obsidian", "end_rod", "beacon", "respawn_anchor_top_on", "ochre", "verdant", "pearlescent")
+    SMOOTH = {"glass": 25, "ice": 30, "water": 20, "obsidian": 40, "quartz": 70, "polished": 80, "concrete": 150, "gold_block": 50, "iron_block": 60, "diamond_block": 45, "emerald_block": 50}
+    ROUGH = {"leaves": 235, "grass": 230, "dirt": 240, "sand": 225, "gravel": 235, "wool": 245, "log": 215, "planks": 175, "stone": 190, "ore": 160, "bricks": 185, "snow": 120}
+    for k, v in list(t.items()):
+        if not (k.startswith("textures/blocks/") and k.endswith(".png")): continue
+        name = k[len("textures/blocks/"):-4]
+        if "/" in name or name.endswith(("_normal", "_mer", "_heightmap")): continue
+        im = Image.open(BytesIO(v)).convert("RGBA")
+        if im.width != im.height or im.width < 16: continue
+        a = np.asarray(im).astype(np.float32); lum = (0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]) / 255.0
+        h = lum * (a[..., 3] > 8)
+        # wrap-around gradients so tiles stay seamless
+        dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5; dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5
+        strength = 3.0
+        n = np.stack([-dx * strength, -dy * strength, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
+        nm = np.dstack([(n * 0.5 + 0.5) * 255, np.full(h.shape, 255)]).clip(0, 255).astype(np.uint8)
+        metal = 255 if any(m in name for m in METAL) else 0
+        glow = any(g in name for g in GLOW)
+        rough = 200
+        for key, val in {**ROUGH, **SMOOTH}.items():
+            if key in name: rough = val
+        if metal: rough = min(rough, 70)
+        mer = np.zeros(h.shape + (4,), np.uint8); mer[..., 0] = metal
+        mer[..., 1] = (np.clip(lum * 1.4, 0, 1) * 255).astype(np.uint8) if glow else 0
+        mer[..., 2] = np.clip(rough + (0.5 - h) * 40, 0, 255).astype(np.uint8); mer[..., 3] = 255
+        out[f"textures/blocks/{name}_normal.png"] = png(Image.fromarray(nm, "RGBA"))
+        out[f"textures/blocks/{name}_mer.png"] = png(Image.fromarray(mer, "RGBA"))
+        out[f"textures/blocks/{name}.texture_set.json"] = json.dumps({"format_version": "1.16.100", "minecraft:texture_set": {
+            "color": name, "metalness_emissive_roughness": f"{name}_mer", "normal": f"{name}_normal"}}).encode()
+    return out
 
 # ---- Apple-style UI: soft frosted panels and pill buttons, 9-sliced so any size stays round ----
 BLUE, BLUE_HOVER, BLUE_PRESSED = (10, 132, 255, 255), (64, 156, 255, 255), (0, 98, 214, 255)
@@ -915,7 +956,8 @@ def build(out, ver):
     rp = {k: v for k, v in t.items()}
     rp["manifest.json"] = json.dumps({"format_version": 2,
         "header": {"name": "Brighter Visuals", "description": "A realistic, beautiful look for Brighter Visuals Experience", "uuid": uid("rp"), "version": ver, "min_engine_version": [1, 21, 100]},
-        "modules": [{"type": "resources", "uuid": uid("rp/m"), "version": ver}]}, indent=2).encode()
+        "modules": [{"type": "resources", "uuid": uid("rp/m"), "version": ver}],
+        "capabilities": ["pbr"]}, indent=2).encode()
     rp["pack_icon.png"] = rp["textures/items/bve_help.png"]
     rp["textures/item_texture.json"] = json.dumps({"resource_pack_name": "bve", "texture_name": "atlas.items",
         "texture_data": {"bve_help": {"textures": "textures/items/bve_help"}}}).encode()

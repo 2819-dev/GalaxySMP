@@ -70,3 +70,7 @@ Write down: the step number, device (phone, console, PC), game version, and a sc
 - Water not animated: flipbook entry doesn't match the game's. Send what you see.
 - Gate or pad in the wrong place: change the numbers in `scripts/config.js` and `functions/bve/setup.mcfunction` together.
 - Scripts not running: check Behavior Packs is on, and that the game version is at least 1.21.100.
+
+## Realism (PBR)
+- [ ] On a device that supports Vibrant Visuals, turn it on in Settings > Video. Stone, bricks and logs show visible relief under light; gold and iron blocks look metallic; glowstone and sea lanterns glow.
+- [ ] On a device without Vibrant Visuals the world still looks natural and nothing is missing or pink.
