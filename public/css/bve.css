@@ -20,7 +20,7 @@ img { max-width:100%; height:auto; }
 .btn.ghost { background:#eaf1ff; color:var(--blue); } .btn.ghost:hover { background:#dce8ff; }
 .btn.ghost-light { background:rgba(255,255,255,.14); border-color:rgba(255,255,255,.35); color:#fff; } .btn.ghost-light:hover { background:rgba(255,255,255,.24); }
 
-.hero { position:relative; color:#fff; background:linear-gradient(180deg,rgba(7,22,44,.55) 0%,rgba(7,22,44,.35) 45%,rgba(7,22,44,.78) 100%), #0b1f3a url(/img/bve/hero.jpg) center bottom/cover no-repeat; }
+.hero { position:relative; color:#fff; background:linear-gradient(180deg,#2f8bff 0%,#6cc0ff 55%,#a9e1ff 100%); }
 .hero-in { max-width:1120px; margin:0 auto; padding:120px 24px 56px; min-height:min(86vh,720px); display:flex; flex-direction:column; justify-content:center; }
 .eyebrow { margin:0 0 14px; font-size:13px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:rgba(255,255,255,.85); } .eyebrow.dark { color:var(--blue); }
 .hero h1 { margin:0; font-size:clamp(40px,7vw,76px); line-height:1.04; letter-spacing:-.035em; font-weight:800; max-width:14ch; text-shadow:0 2px 28px rgba(0,0,0,.35); }

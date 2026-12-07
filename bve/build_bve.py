@@ -49,6 +49,23 @@ def rounded(size, r, fill, outline=None, scale=8, width=1):
     d.rounded_rectangle([0, 0, w * scale - 1, h * scale - 1], r * scale, fill=fill, outline=outline, width=scale * width if outline else 0)
     return big.resize((w, h), Image.LANCZOS)
 
+VANILLA = None   # folder holding Mojang's resource_pack/textures (see --vanilla); None = use the pack's own drawn art
+
+def vibrant_vanilla(root, color=1.8, contrast=1.12):
+    """Minecraft's own textures, unchanged in shape and pattern, with richer colour: saturation and contrast raised."""
+    from PIL import ImageEnhance
+    root = Path(root); out = {}
+    folders = ["blocks", "items", "entity", "models/armor", "environment", "colormap", "painting", "particle"]
+    skip = ("destroy_stage", "weather", "end_", "steve", "alex", "persona", "_mers", "_normal", "_heightmap", "_bump")
+    for f in folders:
+        for fp in sorted((root / f).rglob("*.png")):
+            if any(x in fp.name for x in skip): continue
+            im = Image.open(fp).convert("RGBA"); a = im.getchannel("A")
+            c = color + (0.2 if f == "colormap" else 0)
+            rgb = ImageEnhance.Contrast(ImageEnhance.Color(im.convert("RGB")).enhance(c)).enhance(contrast); rgb.putalpha(a)
+            out["textures/" + str(fp.relative_to(root)).replace("\\", "/")] = png(rgb)
+    return out
+
 def textures():
     t = {}
     t.update(block_textures())
@@ -90,6 +107,12 @@ def textures():
     t["textures/ui/selected_hotbar_slot.png"] = png(rounded((24, 24), 8, (88, 190, 255, 70), (10, 132, 255, 255), 4, 2))
     t.update(ui_textures())
     t.update(sky_textures())
+    if VANILLA:
+        keep = ("textures/ui/", "textures/items/bve_help.png", "textures/item_texture.json")
+        for k in list(t):
+            if k.startswith(("textures/blocks/", "textures/items/", "textures/entity/", "textures/models/", "textures/environment/", "textures/colormap/", "textures/flipbook_textures.json")) and not k.startswith(keep):
+                del t[k]
+        t.update(vibrant_vanilla(VANILLA))
     return t
 
 # ---- Apple-style UI: soft frosted panels and pill buttons, 9-sliced so any size stays round ----
@@ -919,5 +942,8 @@ def build(out, ver):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--out", default=str(HERE / "dist"))
-    ap.add_argument("--version", nargs=3, type=int, default=[1, 0, 0]); a = ap.parse_args()
+    ap.add_argument("--version", nargs=3, type=int, default=[1, 0, 0])
+    ap.add_argument("--vanilla", help="path to Mojang's resource_pack/textures (from github.com/Mojang/bedrock-samples): use Minecraft's own art with richer colour instead of the pack's drawn textures")
+    a = ap.parse_args()
+    if a.vanilla: VANILLA = a.vanilla
     build(Path(a.out), a.version)

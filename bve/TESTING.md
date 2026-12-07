@@ -41,8 +41,9 @@ Nothing in the add-on has been run in Minecraft yet. Work top to bottom and note
 - [ ] Check the pause menu, inventory and chat on **phone and PC** if you have both.
 
 ## 6. World look
-- [ ] Grass and leaves are minty green, not vanilla green. Dirt, stone, sand, planks, logs and ores look the new bright style.
-- [ ] Sky is light blue; water is light blue and moves (glittery ripples). Flowing water moves downward.
+The pack is Minecraft's own art with richer colour, so everything should look exactly like normal Minecraft, only more saturated.
+- [ ] Grass and leaves are a stronger green than normal. Dirt, sand, planks, logs and ores are visibly richer in colour, with the same patterns as normal Minecraft.
+- [ ] Sky and water are a more vivid blue; water and lava still animate as normal.
 - [ ] Sun is a soft round glow. Wait for night: moon phases look smooth. Clouds are soft and white.
 - [ ] Crafting table, furnace (lit and unlit), doors, trapdoors, torch, ladder, TNT, glowstone look new.
 - [ ] Flowers, tall grass, wheat growing stages, farmland, cactus, pumpkin and melon look new.
