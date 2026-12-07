@@ -1099,6 +1099,17 @@ Find it at galaxymc.us/partner.`,
 - **Drag to jump:** drag the knob (or tap the bar) to skip to any part of the episode, and it keeps moving from there.
 - **Clearer bar:** the part you have already heard is filled in, and the time shows how long the episode is.`,
   },
+  {
+    id: "2026-12-07-wrapped-rewind",
+    title: "Galaxy Wrapped: now a playable, Minecraft-style rewind",
+    body: `Galaxy Wrapped has been rebuilt as an interactive recap of your year on GalaxySMP.
+- **Minecraft look:** every part of the recap now has its own pixel scene (night sky, hills, caves, the Nether, the End and the ocean), block and item icons, and a hotbar along the bottom that you can use to jump between sections.
+- **Things to play with:** mine a block, open a chest, craft your player type and answer a quick quiz about your own year. Collect the green orbs and finish games to earn XP and level up.
+- **Advancements:** milestones such as hours played or mobs defeated pop up as advancements while you watch.
+- **Sound:** short block-style sound effects join the music. Both follow the existing sound button.
+- **Share card:** the picture you can share now matches the new look and shows your XP level.
+- **Small screens and reduced motion:** slides resize to fit small phones and phones held sideways, and people who prefer less motion get the calm version without floating orbs.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
