@@ -233,3 +233,14 @@ main, .foot { position:relative; z-index:2; }
 .mc .cube .front,.mc .cube .right,.mc .cube .left,.mc .cube .back { background:url(/img/bve/tiles/grass_side.png); background-size:100% 100%; }
 .mc .embers { image-rendering:pixelated; } .mc .logo-hero,.mc .logo-nav { image-rendering:auto; }
 .mc .foot { border-top:6px solid #000; background:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.8)),var(--dirt); background-size:auto,96px 96px; }
+
+/* ===== Apple-style type on the Minecraft look ===== */
+.mc h1,.mc h2,.mc h3,.mc .eyebrow,.mc .btn,.mc .nav a,.mc .chips li,.mc summary,.mc .stats b,.mc dt,.mc .tag,.mc .brand { font-family:"Inter Variable",Inter,-apple-system,"SF Pro Display",system-ui,sans-serif; letter-spacing:-.01em; }
+.mc h2 { font-size:clamp(36px,5vw,60px); font-weight:700; letter-spacing:-.035em; text-shadow:none; } .mc h3 { font-size:20px; font-weight:600; }
+.mc .eyebrow { font-size:13px; font-weight:600; letter-spacing:.14em; } .mc .nav a:not(.btn) { font-size:15px; font-weight:500; }
+.mc .btn { font-size:16px; font-weight:600; text-shadow:0 1px 0 rgba(0,0,0,.35); letter-spacing:-.005em; } .mc .btn.sm { font-size:14px; } .mc .btn.lg { font-size:18px; }
+.mc .chips li { font-size:14px; font-weight:600; } .mc summary { font-size:18px; font-weight:600; } .mc dt { font-weight:500; }
+.mc .stats b { font-size:clamp(40px,5.4vw,68px); font-weight:800; letter-spacing:-.04em; text-shadow:3px 3px 0 #6a4b00; }
+.mc .hero h1 { font-size:clamp(46px,8vw,116px); font-weight:800; line-height:.98; letter-spacing:-.045em; }
+.mc .hero h1 .ch { text-shadow:0 4px 0 rgba(0,0,0,.28), 0 10px 40px rgba(0,0,0,.35); }
+.mc .statement .big { font-weight:800; letter-spacing:-.05em; text-shadow:0 6px 0 rgba(0,0,0,.3); } .mc .statement .big span + span { text-shadow:0 6px 0 rgba(106,75,0,.6); }
