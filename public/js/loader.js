@@ -10,6 +10,14 @@
 // Testing: ?loader plays it every time, ?loader=<name> picks one (e.g. rainbow, chanukah), &loadert=900 freezes at 900 ms.
 (function () {
   "use strict";
+  // "Easy on the eyes" (Account > Looks): "1" = on, "0" = off, nothing saved = follow the device's reduced-motion setting.
+  // Set here, before the page paints, so there is no flash of the busy look (site.js keeps it in sync afterwards).
+  var calm = false;
+  try {
+    var pref = localStorage.getItem("gx_calm");
+    calm = pref === "1" || (pref !== "0" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  } catch (e) { /* storage blocked: follow the device */ }
+  if (calm) document.documentElement.setAttribute("data-calm", "1");
   var params = new URLSearchParams(location.search);
   var force = params.has("loader");
   var fixedT = params.has("loadert") ? Number(params.get("loadert")) : null;
@@ -17,7 +25,7 @@
 
   var seen = false;
   try { seen = sessionStorage.getItem("gsmp-intro") === "1"; sessionStorage.setItem("gsmp-intro", "1"); } catch (e) { /* private mode */ }
-  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var reduce = calm || matchMedia("(prefers-reduced-motion: reduce)").matches;
   var SLOW_MS = 400;          // later pages: only show if loading takes longer than this
   var BASE = 2400;            // the normal animation (ms)
   var RARE = ["diamond", "gold", "emerald", "netherite", "amethyst", "lava", "ice"], SUPER = ["galaxy", "ender"];

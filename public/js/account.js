@@ -1,5 +1,5 @@
 // Account (settings): profile, notifications, subscription, purchases & payments, security, privacy.
-import { toast, iconEl, isInstalled, setSkin, setTheme, themePref } from "/js/site.js";
+import { toast, iconEl, isInstalled, setSkin, setTheme, themePref, calmPref, calmOn, setCalm } from "/js/site.js";
 import { faceSvg } from "/js/face.js";
 import { moneyDollars } from "/js/money.js";
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
@@ -182,8 +182,22 @@ const SECTIONS = {
       return b;
     }));
     drawModes();
+    // Easy on the eyes: the calm version of the site (Auto turns it on when the device asks for less motion)
+    const calmNote = h("p", { class: "text-3 small", style: "margin:0", "aria-live": "polite" });
+    const calm = h("div", { class: "fr-tabs ap-modes", role: "radiogroup", "aria-label": "Easy on the eyes" });
+    const drawCalm = () => {
+      const now = calmPref();
+      calm.replaceChildren(...[["auto", "Auto", "contrast"], ["1", "On", "moon"], ["0", "Off", "sun"]].map(([k, label, ic]) => {
+        const b = h("button", { class: "fr-tab", type: "button", role: "radio", "aria-checked": String(now === k), "aria-selected": String(now === k) }, iconEl(ic), label);
+        b.addEventListener("click", () => { setCalm(k); drawCalm(); toast(calmOn() ? "Easy on the eyes is on." : "Easy on the eyes is off."); });
+        return b;
+      }));
+      calmNote.textContent = calmOn() ? "Easy on the eyes is on right now." : "Easy on the eyes is off right now.";
+    };
+    drawCalm();
     return [
       card("Light or dark", "Auto follows your device's setting. Saved on this device.", modes),
+      card("Easy on the eyes", "A calmer site: nothing moves or flashes, the starry sky is dimmer, glows are gone and bright colors and text are softer. Auto turns it on if your device is set to reduce motion. Saved on this device.", calm, calmNote),
       card("Website theme", "Changes the colors of galaxymc.us for you, on every device you sign in on. Works with light and dark mode.",
         h("div", { class: "lk-row" }, opt("theme", null, "Galaxy", swatch(null), "Default"), ...d.themes.map((t) => opt("theme", t.id, t.name, swatch(t.colors), t.animated ? "Animated" : null)), ...lockedOf("theme"))),
       card("Profile title", "Shows under your name on your profile and profile card.",

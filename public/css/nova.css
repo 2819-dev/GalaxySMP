@@ -577,3 +577,25 @@ html[data-theme="light"] .btn-secondary, html[data-theme="light"] .btn-secondary
 html[data-theme="light"] .btn-secondary:hover { background: #eef2ff; border-color: var(--nv-line-hi); }
 html[data-theme="light"] .hero-stage .btn-secondary, html[data-theme="light"] .hero-stage .btn-secondary:hover { color: #eaf0ff; background: #131b55; border-color: #2b3a8a; box-shadow: none; }
 html[data-theme="light"] .btn-danger { border-color: rgba(214, 54, 85, .5); }
+
+/* ---------- Easy on the eyes (Account > Looks): html[data-calm] ----------
+   Nothing moves (every animation jumps straight to its finished state, changes fade gently instead of sliding or growing),
+   the sky is quieter, glows and text shadows are gone, and bright accents and text are a little gentler.
+   It is on when chosen, or by default when the device asks for less motion (see loader.js / site.js). */
+html[data-calm] *, html[data-calm] *::before, html[data-calm] *::after {
+  animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-property: color, background-color, border-color, opacity, box-shadow, outline-color !important;
+  transition-duration: .25s !important; transition-delay: 0s !important; transition-timing-function: ease !important;
+  scroll-behavior: auto !important;
+  text-shadow: none !important;
+}
+html[data-calm] :is(.orb, .cube, .float-chip) { animation: none !important; }
+html[data-calm] :is(.grad-text, .hero-stage h1, .hero-stage h1 .grad-text) { filter: none !important; }
+html[data-calm] body::before { opacity: .55; }
+html[data-calm] body::after { opacity: .3; }
+html[data-calm]::before { opacity: .25; }
+html[data-calm]:not([data-theme="light"]) {
+  --text: #dde1f3; --text-2: #aab1d2; --text-3: #8d94b8;
+  --glow-cyan: #7bd5e4; --glow-pink: #e0a2d1; --glow-violet: #a08fe0; --accent-text: #8fcdea;
+}
+html[data-calm]:not([data-theme="light"]) .hero-stage { --text: #dde1f3; --text-2: #aab1d2; --text-3: #8d94b8; }

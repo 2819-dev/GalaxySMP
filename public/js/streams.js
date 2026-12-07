@@ -1272,7 +1272,7 @@ class Player {
       onclick: () => { try { this.ws.send(JSON.stringify({ type: "react", emoji: e })); } catch { /* ignore */ } } })));
   }
   floatReaction(emoji) {
-    if (this.floatEl.childElementCount > 30) return;
+    if (this.floatEl.childElementCount > 30 || document.documentElement.dataset.calm === "1") return;   // (calm mode: nothing floats up)
     const el = h("span", { class: "st-float", text: emoji, style: `left:${10 + Math.random() * 80}%;animation-duration:${2.2 + Math.random() * 1.2}s` });
     el.addEventListener("animationend", () => el.remove());
     this.floatEl.append(el);

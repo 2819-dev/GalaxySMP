@@ -1,6 +1,6 @@
 // Home page: fade-in-on-scroll for sections. (The stars are part of the sky picture and stay still: nothing twinkles.)
 // Everything here is decoration: the page works the same without it (and with reduced motion on).
-const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.calm === "1";
 
 // ---------- Fade in on scroll ----------
 (function reveal() {

@@ -26,7 +26,7 @@ const short = (v) => {
   return v.toLocaleString();
 };
 // Numbers count up once when they are first shown (not with reduced motion).
-const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.calm === "1";
 function show(el, text) {
   const m = /^([\d,]*\.?\d+)([KMBT]?)$/.exec(text);
   if (!el || reduceMotion || !m) { if (el) el.textContent = text; return; }

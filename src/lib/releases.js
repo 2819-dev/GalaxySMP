@@ -1110,6 +1110,14 @@ Find it at galaxymc.us/partner.`,
 - **Share card:** the picture you can share now matches the new look and shows your XP level.
 - **Small screens and reduced motion:** slides resize to fit small phones and phones held sideways, and people who prefer less motion get the calm version without floating orbs.`,
   },
+  {
+    id: "2026-12-07-easy-on-the-eyes",
+    title: "New accessibility setting: Easy on the eyes",
+    body: `Account > Appearance has a new setting, **Easy on the eyes**, for anyone who finds the site tiring to look at.
+- **Calmer pages:** nothing moves or flashes, the starry sky is dimmer, glows and text shadows are removed, and bright accent colors and white text are a little softer.
+- **Everywhere:** it also applies to the loading screen, Galaxy Wrapped, chat effects and floating reactions in Stages.
+- **Your choice:** choose On or Off, or leave it on Auto to follow your device's "reduce motion" setting. It is saved on the device you use.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
