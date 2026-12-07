@@ -24,7 +24,7 @@ async function setKey(sql, key, value, by) {
 }
 
 export async function loadServerControl(sql) {
-  const [maintenance, restart, kit, lockdown, holidays] = await Promise.all([getKey(sql, "maintenance"), getKey(sql, "restart_plan"), getKey(sql, "welcome_kit"), getKey(sql, "lockdown"), getKey(sql, "holiday_decor")]);
+  const [maintenance, restart, kit, lockdown] = await Promise.all([getKey(sql, "maintenance"), getKey(sql, "restart_plan"), getKey(sql, "welcome_kit"), getKey(sql, "lockdown")]);
   // a plan whose time has passed is dropped at once: the plugin gets the plan again whenever it connects, and a server that just
   // restarted must not find the same plan "due" and stop a second time
   const r = restart && restart.at && restart.at * 1000 > Date.now() ? restart : null;
@@ -33,7 +33,6 @@ export async function loadServerControl(sql) {
     restart: r,
     kit: kit || DEFAULT_KIT,
     lockdown: { on: Boolean(lockdown?.on), title: lockdown?.title || "", message: lockdown?.message || "", since: lockdown?.since || null, launchAt: lockdown?.launchAt || null },
-    holidays: { on: holidays?.on !== false },  // Jewish holiday decorations by the logo and on the home page (on unless turned off)
   };
 }
 
@@ -53,7 +52,6 @@ export async function siteNotice(request, env) {
     ok: true,
     maintenance: s.maintenance.on ? { message: s.maintenance.message } : null,
     restart: soon ? { at: new Date(soon.at * 1000).toISOString(), reason: soon.reason || "" } : null,
-    holidays: s.holidays.on,
   }, 200, { "Cache-Control": "public, max-age=20" });
 }
 
@@ -114,9 +112,6 @@ export async function saveServerControl(request, env) {
     }
     (await import("../lib/lockdown.js")).forgetLockdown();
     message = on ? "The website is locked and the server is closed to players. Only you can use the site." : "The website is open again and players can join the server.";
-  } else if (b.action === "holidays") {
-    await setKey(sql, "holiday_decor", { on: Boolean(b.on) }, user.username);
-    message = b.on ? "Holiday decorations are on." : "Holiday decorations are off.";
   } else if (b.action === "restart") {
     const at = Math.floor(new Date(b.at).getTime() / 1000);
     if (!Number.isFinite(at)) throw new HttpError(400, "Pick a date and time.");
