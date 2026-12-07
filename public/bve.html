@@ -10,7 +10,8 @@
   <meta property="og:description" content="A Minecraft Bedrock world that looks like Minecraft, with richer colour and a rounded interface.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary">
-  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%270%27 y1=%270%27 x2=%271%27 y2=%271%27%3E%3Cstop offset=%270%27 stop-color=%27%2334c3ff%27/%3E%3Cstop offset=%271%27 stop-color=%27%230a6cff%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27url(%23g)%27/%3E%3Cpath d=%27M16 6l8 4.5v9L16 24l-8-4.5v-9z%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+  <link rel="canonical" href="https://bve.galaxymc.us/">
   <link rel="stylesheet" href="/css/bve.css">
   <script type="module" src="/js/bve.js"></script>
 </head>
@@ -21,31 +22,35 @@
       <a class="brand" href="/" aria-label="Brighter Visuals Experience"><span class="mark" aria-hidden="true"></span><span>Brighter Visuals</span></a>
       <nav aria-label="Primary">
         <a href="#experience">Experience</a>
+        <a href="#kit">Starter kit</a>
         <a href="#join-steps">How to join</a>
         <a href="#faq">FAQ</a>
       </nav>
-      <a class="btn sm" href="#join">Request access</a>
+      <a class="btn sm nav-cta" href="#join">Request access</a>
+      <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><span></span><span></span></button>
+    </div>
+    <div class="drawer" id="drawer" hidden>
+      <a href="#experience">Experience</a><a href="#kit">Your starter kit</a><a href="#join-steps">How to join</a><a href="#faq">FAQ</a><a class="btn" href="#join">Request access</a>
     </div>
   </header>
 
   <main id="main">
     <section class="hero">
+      <div class="clouds" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="hero-in">
-        <p class="eyebrow">A GalaxySMP network server</p>
-        <h1>Minecraft, with the<br>colour turned up.</h1>
-        <p class="sub">A whitelisted Bedrock world that looks exactly like Minecraft, only more vibrant, with a refined, rounded interface.</p>
-        <div class="cta"><a class="btn lg" href="#join">Request access</a><a class="btn lg ghost-light" href="#experience">See what's new</a></div>
-        <dl class="facts">
-          <div><dt>Bedrock</dt><dd>phone, console, PC</dd></div>
-          <div><dt>Vibrant</dt><dd>richer colour everywhere</dd></div>
-          <div><dt>Rounded</dt><dd>refined interface</dd></div>
-          <div><dt>Whitelisted</dt><dd>reviewed by hand</dd></div>
-        </dl>
+        <div class="hero-copy">
+          <p class="eyebrow">A GalaxySMP network server</p>
+          <h1>Minecraft, with the colour turned up.</h1>
+          <p class="sub">A whitelisted Bedrock world that looks exactly like Minecraft, only more vibrant, with a refined, rounded interface.</p>
+          <div class="cta"><a class="btn lg" href="#join">Request access</a><a class="btn lg ghost-light" href="#experience">Learn more</a></div>
+          <ul class="chips"><li>Bedrock Edition</li><li>Phone, console and PC</li><li>Whitelist reviewed by hand</li></ul>
+        </div>
+        <div class="hero-art"><img src="/img/bve/hero.svg" alt="A floating island with grass, a pond and a tree" width="640" height="560"></div>
       </div>
     </section>
 
     <section class="block" id="experience">
-      <div class="in">
+      <div class="in reveal">
         <p class="eyebrow dark">The experience</p>
         <h2>Familiar, only brighter.</h2>
         <p class="lead">Nothing is moved or reinvented. Every block, item and creature is the Minecraft you know, with the colour turned up, and the menus are cleaner.</p>
@@ -69,7 +74,32 @@
       </div>
     </section>
 
-    <section class="block alt" id="join-steps">
+    <section class="block alt" id="kit">
+      <div class="in">
+        <p class="eyebrow dark">When you're in</p>
+        <h2>Your starter kit.</h2>
+        <p class="lead">Approved members walk through the welcome door and find everything needed to start.</p>
+        <div class="kit">
+          <ul class="ticks">
+            <li><b>Iron tools and armour</b><span>A full set to get going.</span></li>
+            <li><b>Food and torches</b><span>32 cooked beef and 32 torches.</span></li>
+            <li><b>The Help item</b><span>A "?" in your last hotbar slot, with the rules and tips, any time you need them.</span></li>
+            <li><b>A clear start</b><span>Step onto the exit pad and you're in the world.</span></li>
+          </ul>
+          <aside class="note">
+            <h3>Good to know</h3>
+            <dl>
+              <dt>Edition</dt><dd>Minecraft Bedrock</dd>
+              <dt>Access</dt><dd>Whitelisted, approved by hand</dd>
+              <dt>Visitors</dt><dd>Can look around, can't build</dd>
+              <dt>Cost</dt><dd>Free</dd>
+            </dl>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="join-steps">
       <div class="in">
         <p class="eyebrow dark">How to join</p>
         <h2>From visitor to member.</h2>
@@ -81,7 +111,7 @@
       </div>
     </section>
 
-    <section class="block" id="join">
+    <section class="block alt" id="join">
       <div class="in narrow">
         <p class="eyebrow dark">Request access</p>
         <h2>Join the whitelist.</h2>
@@ -91,7 +121,7 @@
       </div>
     </section>
 
-    <section class="block alt" id="faq">
+    <section class="block" id="faq">
       <div class="in narrow">
         <p class="eyebrow dark">FAQ</p>
         <h2>Questions.</h2>

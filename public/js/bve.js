@@ -2,7 +2,8 @@
 window.addEventListener("error", (e) => { const b = document.getElementById("box"); if (b && !b.children.length) b.textContent = "Something broke on this page: " + e.message; });
 const KEY = "gx_join_request_bve";
 const box = document.getElementById("box");
-const STATUS = { open: ["Waiting for an answer", ""], approved: ["You're in!", "done"], declined: ["Closed", "no"] };
+const STATUS = { open: ["Waiting for an answer", ""], approved: ["You're approved!", "done"], declined: ["Closed", "no"] };
+const STEPS = { open: ["on", "on", ""], approved: ["ok", "ok", "ok"], declined: ["on", "no", ""] };
 const store = {
   get() { try { return localStorage.getItem(KEY); } catch { return null; } },
   set(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch { /* private mode */ } },
@@ -44,13 +45,14 @@ let timer = null;
 async function openChat(token) {
   const log = el("div", { class: "log", "aria-live": "polite" });
   const head = el("div", { class: "chat-head" });
+  const prog = el("ol", { class: "progress", "aria-label": "Request progress" }, el("li", { text: "Sent" }), el("li", { text: "Under review" }), el("li", { text: "Approved" }));
   const input = el("input", { maxlength: "500", placeholder: "Message the team", "aria-label": "Message the team" });
   const err = el("div", { class: "err", role: "alert" });
   const form = el("form", { class: "send" }, input, el("button", { class: "btn", type: "submit", text: "Send" }));
   const link = `${location.origin}/?r=${token}#join`;
   const save = el("p", { class: "hint", style: "margin:14px 0 0" }, "Save your private link to come back from another device: ",
     el("a", { href: link, text: "your link" }), " ", el("button", { class: "btn ghost sm", type: "button", text: "Copy", onclick: async () => { try { await navigator.clipboard.writeText(link); err.textContent = "Link copied."; } catch { prompt("Your private link:", link); } } }));
-  box.replaceChildren(el("div", { class: "chat" }, head, log, form, err, save));
+  box.replaceChildren(el("div", { class: "chat" }, head, prog, log, form, err, save));
   let data = null;
   form.addEventListener("submit", async (e) => {
     e.preventDefault(); const text = input.value.trim(); if (!text) return; err.textContent = "";
@@ -63,6 +65,7 @@ async function openChat(token) {
     }
     const [label, cls] = STATUS[data.request.status] || STATUS.open;
     head.replaceChildren(el("b", { text: data.request.gamertag }), el("span", { class: `tag ${cls}`, text: label }));
+    const st = STEPS[data.request.status] || STEPS.open; [...prog.children].forEach((li, i) => { li.className = st[i]; if (i === 1 && data.request.status === "declined") li.textContent = "Closed"; });
     form.hidden = data.request.status === "declined";
     log.replaceChildren(...data.messages.map((m) => el("div", { class: `msg${m.fromOwner ? "" : " me"}`, text: m.body })));
     log.scrollTop = log.scrollHeight;
@@ -76,3 +79,18 @@ const fromLink = new URLSearchParams(location.search).get("r");
 if (fromLink) store.set(fromLink);
 const saved = fromLink || store.get();
 if (saved) openChat(saved); else showForm();
+
+// mobile menu
+const menu = document.querySelector(".menu"), drawer = document.getElementById("drawer");
+if (menu && drawer) {
+  menu.addEventListener("click", () => { const open = menu.getAttribute("aria-expanded") !== "true"; menu.setAttribute("aria-expanded", String(open)); drawer.hidden = !open; });
+  drawer.addEventListener("click", (e) => { if (e.target.closest("a")) { menu.setAttribute("aria-expanded", "false"); drawer.hidden = true; } });
+}
+// gentle reveal on scroll (skipped for reduced motion or no IntersectionObserver)
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const targets = document.querySelectorAll(".block .in");
+  document.documentElement.classList.add("reveal-ready");
+  targets.forEach((n) => n.classList.add("reveal"));
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in-view"); io.unobserve(e.target); } }), { threshold: .08 });
+  targets.forEach((n) => io.observe(n));
+}
