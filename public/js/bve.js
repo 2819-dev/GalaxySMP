@@ -165,8 +165,8 @@ if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: re
     size(); addEventListener("resize", size); let t = 0, vis = true;
     new IntersectionObserver((e) => { vis = e[0].isIntersecting; }).observe(cv);
     const loop = () => { requestAnimationFrame(loop); if (!vis) return; t += .016; g.clearRect(0, 0, W, H);
-      ps.forEach((p, i) => { p.y -= p.v; p.x += Math.sin(t + p.sw) * .35; if (p.y < -10) ps[i] = mk(false);
-        const k = p.y / H; g.globalAlpha = p.a * Math.min(1, k * 1.4 + .2); g.fillStyle = k > .5 ? "#f6ffc0" : "#c8ff7a"; g.shadowColor = "#e8ff90"; g.shadowBlur = 8; const q = Math.max(2, Math.round(p.r * 2) * 1); g.fillRect(Math.round(p.x / 2) * 2, Math.round(p.y / 2) * 2, q, q); });
+      ps.forEach((p, i) => { p.y += p.v * 1.4; p.x += Math.sin(t + p.sw) * .8; if (p.y > H + 10) { ps[i] = mk(false); ps[i].y = -10; }
+        const k = p.y / H; g.globalAlpha = Math.min(.95, p.a + .3); g.fillStyle = ["#e68e30", "#df6827", "#f1c04a", "#c8402a"][p.sw | 0 % 4 ? (p.sw | 0) % 4 : 0]; g.shadowColor = "#ffd890"; g.shadowBlur = 6; const q = Math.max(4, Math.round(p.r * 4)); g.fillRect(Math.round(p.x / 2) * 2, Math.round(p.y / 2) * 2, q, q); });
       g.globalAlpha = 1; };
     loop();
   }

@@ -267,3 +267,18 @@ main, .foot { position:relative; z-index:2; }
 .mc .logo-hero { filter:drop-shadow(0 6px 22px rgba(0,30,15,.7)); }
 @media (prefers-reduced-motion:reduce) { .rays i,.mist,.dapple { animation:none; } }
 .t4 { opacity:.8; filter:blur(2px); } .t3 { height:70%; } .t2 { height:74%; } .t1 { height:70%; }
+
+/* ===== real Dappled Forest: poplar canopy in orange, red and yellow; orange-brown grass; leaf litter ===== */
+.mc .hero { background:linear-gradient(180deg,#ffe6b0 0%,#f2b062 26%,#c9692a 58%,#4a2008 100%); }
+.scene .sky { background:radial-gradient(70% 55% at 62% 0%,rgba(255,244,200,.95),rgba(255,214,140,.4) 42%,transparent 72%); }
+.mc .sun { background:#fff3c8; box-shadow:0 0 0 30px rgba(255,236,170,.5),0 0 0 80px rgba(255,210,130,.25),0 0 200px 120px rgba(255,200,110,.55); }
+.rays i { background:linear-gradient(180deg,rgba(255,236,170,.6),rgba(255,214,140,.14) 60%,transparent); }
+.tree .tr { fill:#d9c9ad; } .tree .l1 { fill:#e68e30; } .tree .l2 { fill:#df6827; } .tree .l3 { fill:#c8402a; } .tree .l4 { fill:#f1c04a; } .tree .sp { fill:#2f5a3a; }
+.t1 { filter:blur(3px) saturate(.8) brightness(1.15); opacity:.72; } .t2 { filter:blur(1px); } .t3 { filter:brightness(.62) saturate(1.1); } .t3 .tr { fill:#7a6650; } .t3 .sp { fill:#1d3a26; }
+.t4 { color:#8c3a04; filter:blur(2px); opacity:.85; }
+.mist { background:linear-gradient(180deg,transparent,rgba(255,226,170,.38),transparent); }
+.dapple { background-image:radial-gradient(circle at 20% 30%,rgba(255,236,160,.95) 0 5%,transparent 6%),radial-gradient(circle at 70% 60%,rgba(255,226,150,.9) 0 7%,transparent 8%),radial-gradient(circle at 45% 80%,rgba(255,236,160,.8) 0 4%,transparent 5%),radial-gradient(circle at 88% 25%,rgba(255,226,150,.9) 0 6%,transparent 7%); }
+.floor { height:16%; background:linear-gradient(180deg,rgba(223,104,39,0),#df6827 35%,#7a3510 100%); }
+.litter { left:0; right:0; bottom:0; height:16%; image-rendering:pixelated; background-image:linear-gradient(90deg,#e68e30 0 100%),linear-gradient(90deg,#c8402a 0 100%),linear-gradient(90deg,#f1c04a 0 100%),linear-gradient(90deg,#8c3a04 0 100%); background-size:16px 8px,16px 8px,16px 8px,16px 8px; background-repeat:no-repeat; background-position:30px 20%,140px 55%,260px 35%,90px 80%; background-image:none; }
+.litter::before { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 53px,#e68e30 53px 69px,transparent 69px 131px,#c8402a 131px 147px,transparent 147px 211px,#f1c04a 211px 227px,transparent 227px 283px), repeating-linear-gradient(0deg,transparent 0 17px,rgba(0,0,0,0) 17px 18px); -webkit-mask:repeating-linear-gradient(0deg,#000 0 8px,transparent 8px 24px); mask:repeating-linear-gradient(0deg,#000 0 8px,transparent 8px 24px); opacity:.85; }
+.mc .hero-in::before { content:""; position:absolute; inset:0 35% 0 -20%; z-index:-1; pointer-events:none; background:radial-gradient(ellipse at 30% 55%,rgba(60,20,4,.55),transparent 70%); }
