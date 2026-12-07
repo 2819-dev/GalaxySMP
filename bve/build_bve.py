@@ -114,6 +114,7 @@ def textures():
                 del t[k]
         t.update(vibrant_vanilla(VANILLA))
         t.update(pbr_pass(t))
+        t.update(grass_pass())
     return t
 
 
@@ -155,6 +156,33 @@ def pbr_pass(t):
         out[f"textures/blocks/{name}.texture_set.json"] = json.dumps({"format_version": "1.16.100", "minecraft:texture_set": {
             "color": name, "metalness_emissive_roughness": f"{name}_mer", "normal": f"{name}_normal"}}).encode()
     return out
+
+def grass_pass():
+    """Grass top as dense, vivid blades: thin slanted spikes, bright tips, dark roots (grey, so the biome colour tints it), with a strong
+    normal map and a height map so Vibrant Visuals / RTX shows the blades standing up. Block geometry itself cannot be changed by a pack."""
+    import numpy as np
+    rnd = random.Random(7); N = 16
+    hgt = np.zeros((N, N)); lum = np.full((N, N), 120.0)
+    for _ in range(95):
+        x, y = rnd.randrange(N), rnd.randrange(N); ln = rnd.randint(3, 6); lean = rnd.choice((-1, 0, 0, 1))
+        for i in range(ln):
+            xx, yy = (x + (lean * i) // 3) % N, (y - i) % N; f = i / (ln - 1)
+            if hgt[yy, xx] <= f + 0.05:
+                hgt[yy, xx] = f + 0.05; lum[yy, xx] = 78 + 160 * f ** 0.8 + rnd.randint(-6, 6)
+    for y in range(N):
+        for x in range(N):
+            if hgt[y, x] == 0: lum[y, x] = 60 + rnd.randint(0, 18)   # shadowed gaps between blades
+    col = np.dstack([lum] * 3).clip(0, 255).astype(np.uint8)
+    dx = (np.roll(hgt, -1, 1) - np.roll(hgt, 1, 1)) * 0.5; dy = (np.roll(hgt, -1, 0) - np.roll(hgt, 1, 0)) * 0.5
+    n = np.stack([-dx * 5, -dy * 5, np.ones_like(hgt)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    nm = np.dstack([(n * 0.5 + 0.5) * 255, np.full((N, N), 255)]).clip(0, 255).astype(np.uint8)
+    mer = np.zeros((N, N, 4), np.uint8); mer[..., 2] = (215 - hgt * 40).astype(np.uint8); mer[..., 3] = 255
+    hm = np.dstack([hgt * 255] * 3 + [np.full((N, N), 255)]).clip(0, 255).astype(np.uint8)
+    rgba = lambda a: Image.fromarray(np.dstack([a, np.full((N, N), 255, np.uint8)]) if a.shape[-1] == 3 else a, "RGBA")
+    return {"textures/blocks/grass_top.png": png(rgba(col)), "textures/blocks/grass_top_normal.png": png(rgba(nm)),
+            "textures/blocks/grass_top_mer.png": png(rgba(mer)), "textures/blocks/grass_top_heightmap.png": png(rgba(hm)),
+            "textures/blocks/grass_top.texture_set.json": json.dumps({"format_version": "1.16.100", "minecraft:texture_set": {
+                "color": "grass_top", "metalness_emissive_roughness": "grass_top_mer", "normal": "grass_top_normal", "heightmap": "grass_top_heightmap"}}).encode()}
 
 # ---- Apple-style UI: soft frosted panels and pill buttons, 9-sliced so any size stays round ----
 BLUE, BLUE_HOVER, BLUE_PRESSED = (10, 132, 255, 255), (64, 156, 255, 255), (0, 98, 214, 255)
