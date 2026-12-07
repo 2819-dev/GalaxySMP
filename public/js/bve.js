@@ -127,6 +127,8 @@ if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: re
     c.addEventListener("pointermove", (e) => { const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; c.style.transform = `perspective(700px) rotateY(${x * 8}deg) rotateX(${-y * 8}deg) translateY(-4px)`; });
     c.addEventListener("pointerleave", () => { c.style.transform = ""; });
   });
+  const spot = document.querySelector(".spot");
+  if (spot && !still && matchMedia("(pointer:fine)").matches) addEventListener("pointermove", (e) => { spot.style.opacity = 1; spot.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`; }, { passive: true });
   let ticking = false;
   const frame = () => {
     ticking = false;
@@ -137,6 +139,8 @@ if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: re
       layers.forEach((l) => { l.style.transform = `translate3d(0,${y * parseFloat(l.dataset.speed)}px,0)`; });
       if (copy) { const k = Math.min(1, y / (hero.offsetHeight * .7)); copy.style.transform = `translateY(${y * .25}px)`; copy.style.opacity = String(1 - k); }
     }
+    const st = document.getElementById("statement");
+    if (st && !still) { const r = st.getBoundingClientRect(), k = Math.max(0, Math.min(1, -r.top / (r.height - innerHeight) + .15)), e = Math.sin(Math.min(1, k * 1.6) * Math.PI / 2); st.style.setProperty("--s", (.78 + .3 * e).toFixed(3)); st.style.setProperty("--o", (.15 + .85 * e).toFixed(3)); }
     steps.forEach((s) => { const r = s.getBoundingClientRect(); s.style.setProperty("--p", Math.max(0, Math.min(1, (innerHeight * .85 - r.top) / (innerHeight * .35)))); });
   };
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }, { passive: true });
