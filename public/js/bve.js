@@ -146,3 +146,37 @@ if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: re
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }, { passive: true });
   addEventListener("resize", frame); frame();
 })();
+
+// ===== round 2 =====
+(() => {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // headline: letter by letter
+  const h1 = document.querySelector(".hero h1");
+  if (h1) { const txt = h1.textContent; h1.setAttribute("aria-label", txt); h1.textContent = ""; let c = 0;
+    txt.split(" ").forEach((w, wi, a) => { const wd = document.createElement("span"); wd.style.cssText = "display:inline-block;white-space:nowrap"; wd.setAttribute("aria-hidden", "true");
+      [...w].forEach((ch) => { const s = document.createElement("span"); s.className = "ch"; s.style.setProperty("--c", c++); s.textContent = ch; wd.append(s); });
+      h1.append(wd); if (wi < a.length - 1) { const sp = document.createElement("span"); sp.className = "sp"; sp.textContent = " "; h1.append(sp); c++; } }); }
+  // embers drifting up in the hero
+  const cv = document.querySelector(".embers");
+  if (cv && !still) {
+    const g = cv.getContext("2d"); let W, H, ps = [];
+    const size = () => { W = cv.width = cv.offsetWidth; H = cv.height = cv.offsetHeight; ps = Array.from({ length: Math.round(W / 22) }, () => mk(true)); };
+    const mk = (any) => ({ x: Math.random() * W, y: any ? Math.random() * H : H + 10, r: .6 + Math.random() * 1.8, v: .15 + Math.random() * .6, sw: Math.random() * 6, a: .25 + Math.random() * .6 });
+    size(); addEventListener("resize", size); let t = 0, vis = true;
+    new IntersectionObserver((e) => { vis = e[0].isIntersecting; }).observe(cv);
+    const loop = () => { requestAnimationFrame(loop); if (!vis) return; t += .016; g.clearRect(0, 0, W, H);
+      ps.forEach((p, i) => { p.y -= p.v; p.x += Math.sin(t + p.sw) * .35; if (p.y < -10) ps[i] = mk(false);
+        const k = p.y / H; g.globalAlpha = p.a * Math.min(1, k * 1.4 + .2); g.fillStyle = k > .5 ? "#ffd9a0" : "#ffb070"; g.shadowColor = "#ff9a50"; g.shadowBlur = 8; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); });
+      g.globalAlpha = 1; };
+    loop();
+  }
+  // magnetic buttons
+  if (!still && matchMedia("(pointer:fine)").matches) document.querySelectorAll(".btn").forEach((b) => {
+    b.classList.add("magnetic");
+    b.addEventListener("pointermove", (e) => { const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .22}px,${(e.clientY - r.top - r.height / 2) * .35 - 2}px)`; });
+    b.addEventListener("pointerleave", () => { b.style.transform = ""; });
+  });
+  // the block turns as you scroll
+  const st = document.getElementById("statement");
+  if (st && !still) { const f = () => { const r = st.getBoundingClientRect(), k = (-r.top) / Math.max(1, r.height - innerHeight); st.style.setProperty("--rot", (k * 300).toFixed(1)); requestAnimationFrame(f); }; f(); }
+})();
