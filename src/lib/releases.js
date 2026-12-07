@@ -1085,6 +1085,14 @@ Find it at galaxymc.us/partner.`,
 - **Small phones:** everything now fits inside the bar, including Sign in on the narrowest screens.
 - **Home page:** a hard line of glow that showed under the bar on phones is gone.`,
   },
+  {
+    id: "2026-12-07-classic-menorah",
+    title: "A classic Chanukah menorah",
+    body: `The Chanukah menorah on the home page, in the greeting band and next to the logo has been redrawn to look like a traditional chanukiah.
+- **Proper shape:** smoothly curved arms, four on each side, eight candle holders in a level row and the shamash raised in the middle, standing on a footed base.
+- **All eight candles:** every candle is shown, and the flames show which ones are lit tonight, so the menorah always looks complete.
+- **Small emblem:** the little menorah by the logo is now a real menorah too, instead of a row of bars.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

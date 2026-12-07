@@ -12,48 +12,42 @@ const GOLD = `<defs>
 const svg = (body, vb = "0 0 48 40") => `<svg viewBox="${vb}" fill="none" stroke="url(#hg-gold)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GOLD}${body}</svg>`;
 const flame = (x, y, s = 1) => `<path class="hg-flame" d="M${x} ${y - 5.2 * s}c${1.9 * s} ${2.3 * s} ${2.3 * s} ${4 * s} 0 ${5.2 * s}c${-2.3 * s} ${-1.2 * s} ${-1.9 * s} ${-2.9 * s} 0 ${-5.2 * s}z" fill="url(#hg-flame)" stroke="none"/>`;
 
-// A modern chanukiah: eight candles in a row and the shamash raised in the middle. Candles are added from the
-// right each night; `night` of them are lit (plus the shamash).
-function menorah(night) {
-  const xs = [5, 10, 15, 20, 28, 33, 38, 43];
-  let out = '<path d="M4 25h40"/><path d="M24 25v9M17 36h14"/><path d="M24 25V17"/>';
-  out += `<rect x="22.6" y="9.5" width="2.8" height="7.5" rx=".7" fill="url(#hg-gold)" stroke="none"/>${flame(24, 8.2, 1.05)}`;
-  xs.forEach((x, i) => {
-    const lit = i >= 8 - night;
-    out += `<path d="M${x} 25v-2.2"/><rect x="${x - 1.15}" y="15.3" width="2.3" height="7" rx=".6" fill="url(#hg-gold)" stroke="none" opacity="${lit ? 1 : 0.55}"/>`;
-    if (lit) out += flame(x, 14, 0.85);
-  });
-  return svg(out);
-}
-
-// A large chanukiah for the home page and the greeting band: a stepped foot, nested arms, a raised shamash and blue-white candles.
-// Only tonight's candles are placed (the first one on the right), the newest is lit first, and the flames light up one after another.
-function bigFlame(x, y, s, d) {
+// A classic chanukiah (hanukkiah), used large on the home page and the greeting band and small next to the logo:
+// a footed stem, four smoothly curved arms on each side, eight candle cups level with each other and the shamash
+// raised in the middle. All eight candles are shown; only tonight's candles are lit (the newest, on the left of the lit
+// group, first), and the big one's flames light up one after another.
+function bigFlame(x, y, s, d, glow = true) {
   const top = y - 11 * s, mid = y - 5.5 * s, base = y - 0.8 * s;
-  return `<g class="hx-fl" style="--d:${d}s"><circle cx="${x}" cy="${mid}" r="${12 * s}" fill="url(#hg-glow)" stroke="none"/>
+  return `<g class="hx-fl" style="--d:${d}s">${glow ? `<circle cx="${x}" cy="${mid}" r="${12 * s}" fill="url(#hg-glow)" stroke="none"/>` : ""}
     <path d="M${x} ${top}C${x + 2 * s} ${y - 7.6 * s} ${x + 5 * s} ${y - 4.6 * s} ${x + 4.2 * s} ${y - 2.2 * s}C${x + 3.6 * s} ${base} ${x + 1.4 * s} ${base} ${x} ${base}C${x - 1.4 * s} ${base} ${x - 3.6 * s} ${base} ${x - 4.2 * s} ${y - 2.2 * s}C${x - 5 * s} ${y - 4.6 * s} ${x - 2 * s} ${y - 7.6 * s} ${x} ${top}z" fill="url(#hg-flame)" stroke="none"/>
     <path d="M${x} ${y - 7.2 * s}C${x + 1.2 * s} ${y - 5.6 * s} ${x + 2.2 * s} ${y - 3.8 * s} ${x + 1.6 * s} ${y - 2.4 * s}C${x + 1.2 * s} ${y - 1.4 * s} ${x - 1.2 * s} ${y - 1.4 * s} ${x - 1.6 * s} ${y - 2.4 * s}C${x - 2.2 * s} ${y - 3.8 * s} ${x - 1.2 * s} ${y - 5.6 * s} ${x} ${y - 7.2 * s}z" fill="#fffdf0" stroke="none"/></g>`;
 }
-function bigMenorah(night) {
-  const xs = [12, 24, 36, 48, 72, 84, 96, 108];   // candle spots, left to right
-  const joins = [60, 66, 72, 78];                  // where each pair of arms leaves the stem (inner pair highest)
-  let arms = '<path d="M42 91h36"/><path d="M49 91c0-5 4.4-7.6 11-7.6s11 2.6 11 7.6"/><path d="M60 84V40.5"/>';
-  [48, 36, 24, 12].forEach((x, k) => {
-    const y = joins[k];
-    arms += `<path d="M60 ${y}H${x + 8}Q${x} ${y} ${x} ${y - 8}V50.5"/><path d="M60 ${y}H${112 - x}Q${120 - x} ${y} ${120 - x} ${y - 8}V50.5"/>`;
+function bigMenorah(night, small = false) {
+  const xs = [12, 24, 36, 48, 72, 84, 96, 108];   // the eight candle spots, left to right
+  const joins = [62, 67.5, 73, 78.5];              // where each pair of arms leaves the stem (the inner pair highest)
+  const cupY = 50, cupBase = cupY + 3.4, shY = 40; // all eight cups are level; the shamash sits higher
+  const cup = (x, y) => `<path d="M${x - 5.2} ${y - 0.4}h10.4l-1.9 3.8h-6.6z" fill="url(#hg-gold)" stroke="none"/>`;
+  let arms = "";
+  [12, 24, 36, 48].forEach((d, k) => {            // each arm is a smooth quarter-ellipse from the stem up to its cup
+    const y = joins[k], ry = y - cupBase;
+    arms += `<path d="M60 ${y}A${d} ${ry} 0 0 0 ${60 + d} ${cupBase}"/><path d="M60 ${y}A${d} ${ry} 0 0 1 ${60 - d} ${cupBase}"/>`;
   });
-  const knobs = [...joins, 40.5].map((y) => `<circle cx="60" cy="${y}" r="2.9" fill="url(#hg-gold)" stroke="none"/>`).join("");
-  let cups = '<path d="M55 40.5h10"/>', candles = "", flames = "";
+  const stem = `<path d="M60 ${shY + 3.4}V84" stroke-width="3.2"/>`;
+  const foot = '<path d="M57.4 78C57.4 86 52 88.4 44 90Q41.4 90.6 41.4 92.4H78.6Q78.6 90.6 76 90C68 88.4 62.6 86 62.6 78z" fill="url(#hg-gold)" stroke="none"/>';
+  const knobs = joins.map((y) => `<circle cx="60" cy="${y}" r="2.3" fill="url(#hg-gold)" stroke="none"/>`).join("");
+  let cups = cup(60, shY), candles = "", flames = "";
+  const cw = small ? 5.4 : 3.8, ch = 14.4;
+  const wick = (x, y) => (small ? "" : `<path d="M${x} ${y}v-1.6" stroke="#6a5a3a" stroke-width="1" fill="none"/>`);
   xs.forEach((x, i) => {
-    cups += `<path d="M${x - 4.6} 50.5h9.2"/>`;
-    if (i < 8 - night) return;
-    const j = i - (8 - night);
-    candles += `<rect x="${x - 1.9}" y="36" width="3.8" height="14.4" rx="1" fill="url(#hg-wax)" stroke="none"/><path d="M${x} 36v-1.6" stroke="#6a5a3a" stroke-width="1" fill="none"/>`;
-    flames += bigFlame(x, 35.4, 0.95, (1.1 + j * 0.38).toFixed(2));
+    cups += cup(x, cupY);
+    const lit = i >= 8 - night;
+    candles += `<rect x="${x - cw / 2}" y="${cupY - ch}" width="${cw}" height="${ch + 0.4}" rx="1" fill="url(#hg-wax)" stroke="none" />${wick(x, cupY - ch)}`;
+    if (lit) flames += bigFlame(x, cupY - ch - 0.6, small ? 0.8 : 0.95, (1.1 + (i - (8 - night)) * 0.38).toFixed(2), !small);
   });
-  candles += '<rect x="58.1" y="26" width="3.8" height="14.4" rx="1" fill="url(#hg-wax)" stroke="none"/><path d="M60 26v-1.6" stroke="#6a5a3a" stroke-width="1" fill="none"/>';
-  flames += bigFlame(60, 25.4, 1.12, "0.35");
-  return svg(`<g stroke-width="2.7">${arms}${cups}</g>${knobs}${candles}${flames}`, "0 2 120 94").replace(/hg-gold\)/g, "hg-golds)").replace("<svg ", '<svg class="hx-chanukiah" ');
+  candles += `<rect x="${60 - cw / 2}" y="${shY - ch}" width="${cw}" height="${ch + 0.4}" rx="1" fill="url(#hg-wax)" stroke="none"/>${wick(60, shY - ch)}`;
+  flames += bigFlame(60, shY - ch - 0.6, small ? 0.9 : 1.12, "0.35", !small);
+  const body = `<g stroke-width="${small ? 4.6 : 2.7}">${arms}${stem}</g>${foot}${cups}${knobs}${candles}${flames}`;
+  return svg(body, small ? "4 8 112 88" : "0 2 120 94").replace(/hg-gold\)/g, "hg-golds)").replace("<svg ", '<svg class="hx-chanukiah" ');
 }
 
 const ART = {
@@ -66,7 +60,7 @@ const ART = {
     <path d="M29 27c-3-1-4.7-3.4-5.3-6.2M29 27c3-1 4.7-3.4 5.3-6.2" opacity=".75"/>
     <path d="M10.5 28.5c0-4.2 3.7-7.3 8-7.3 3.6 0 6 2.4 6 5.6 0 4.4-4 7.7-8.4 7.7-3.4 0-5.6-2.5-5.6-6z"/><path d="M24.2 24.4l1.8-1.6"/>`),
   // eight candles and the shamash
-  chanukah: (night) => menorah(night),
+  chanukah: (night) => bigMenorah(night, true),
   // an almond tree in blossom
   tubishvat: () => svg(`<path d="M24 37V22M24 28l-5-4.5M24 25.5l4.5-4"/>
     <path d="M14.5 21.5a6 6 0 0 1 2.2-11.4 7.6 7.6 0 0 1 14.6 0 6 6 0 0 1 2.2 11.4c-2.3 1.4-5.2 1.6-7.7.6-1.1.5-2.4.5-3.6 0-2.5 1-5.4.8-7.7-.6z"/>
