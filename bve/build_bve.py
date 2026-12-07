@@ -992,7 +992,7 @@ def build(out, ver):
         "header": {"name": "Brighter Visuals", "description": "A realistic, beautiful look for Brighter Visuals Experience", "uuid": uid("rp"), "version": ver, "min_engine_version": [1, 21, 100]},
         "modules": [{"type": "resources", "uuid": uid("rp/m"), "version": ver}],
         "capabilities": ["pbr"]}, indent=2).encode()
-    rp["pack_icon.png"] = rp["textures/items/bve_help.png"]
+    rp["pack_icon.png"] = (HERE / "pack_icon.png").read_bytes()
     rp["textures/item_texture.json"] = json.dumps({"resource_pack_name": "bve", "texture_name": "atlas.items",
         "texture_data": {"bve_help": {"textures": "textures/items/bve_help"}}}).encode()
     rp["biomes_client.json"] = json.dumps({"biomes": {"default": {

@@ -137,3 +137,5 @@ details p { margin:12px 0 0; color:var(--muted); }
 .reveal-ready .reveal { transition-duration:.9s; }
 @media (max-width:720px) { .stats .in { grid-template-columns:1fr 1fr; } .sun { left:35%; } }
 @media (prefers-reduced-motion:reduce) { .hero .eyebrow,.hero h1,.hero .sub,.hero .cta,.hero .chips,.stagger > *,.word > span { opacity:1 !important; transform:none !important; animation:none !important; transition:none !important; } .stars,.cue span { animation:none; } }
+
+.logo-nav { height:36px; width:auto; display:block; } .logo-hero { width:min(520px,86%); height:auto; display:block; margin:0 0 22px; filter:drop-shadow(0 6px 22px rgba(0,0,0,.45)); opacity:0; animation:rise .9s cubic-bezier(.2,.7,.2,1) forwards; }
