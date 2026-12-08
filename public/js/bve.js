@@ -191,14 +191,14 @@ if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: re
   const load = (i) => { const im = new Image(); im.decoding = "async"; im.onload = () => { if (i === 0 || i === Math.round(want)) draw(Math.round(want)); }; im.src = `/img/bve/walk/${String(i).padStart(2, "0")}.jpg`; frames[i] = im; };
   const order = [0, 47, 24, 12, 36, 6, 18, 30, 42]; for (let i = 0; i < N; i++) if (!order.includes(i)) order.push(i);
   order.forEach(load);
-  if (still) { frames[N - 1].onload = () => g.drawImage(frames[N - 1], 0, 0, cv.width, cv.height); caps.forEach((c) => c.classList.add("on")); return; }
+  if (still) { frames[43].onload = () => g.drawImage(frames[43], 0, 0, cv.width, cv.height); caps.forEach((c) => c.classList.add("on")); return; }
   let tx = 0, ty = 0, px = 0, py = 0;
   addEventListener("pointermove", (e) => { tx = (e.clientX / innerWidth - .5) * -16; ty = (e.clientY / innerHeight - .5) * -10; }, { passive: true });
   const tick = () => {
     requestAnimationFrame(tick);
     const r = sec.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
     const p = Math.max(0, Math.min(1, -r.top / (r.height - innerHeight)));
-    cur += (p - cur) * .12; want = cur * (N - 1); draw(Math.round(want));
+    cur += (p - cur) * .12; want = cur * 43; draw(Math.round(want));
     px += (tx - px) * .06; py += (ty - py) * .06; cv.style.transform = `translate3d(${px}px,${py}px,0) scale(${1 + cur * .04})`;
     caps.forEach((c) => c.classList.toggle("on", p >= +c.dataset.at && p < +c.dataset.to));
     dots.forEach((d, i) => d.classList.toggle("on", p >= +caps[i].dataset.at && p < +caps[i].dataset.to));
