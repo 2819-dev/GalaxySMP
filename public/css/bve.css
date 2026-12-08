@@ -291,3 +291,18 @@ main, .foot { position:relative; z-index:2; }
 .mc .hero-in::before { display:none; }
 .rays i { background:linear-gradient(180deg,rgba(255,236,170,.4),rgba(255,214,140,.08) 60%,transparent); }
 @media (prefers-reduced-motion:reduce) { .scene .photo { animation:none; } }
+
+/* ===== the walk: scroll moves you through the forest to the door ===== */
+.journey { position:relative; height:620vh; background:#1a0c04; }
+.jstick { position:sticky; top:0; height:100vh; overflow:hidden; }
+.jcanvas { position:absolute; inset:-2%; width:104%; height:104%; object-fit:cover; will-change:transform; }
+.jvig { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 55%,transparent 45%,rgba(20,8,2,.65) 100%),linear-gradient(90deg,rgba(30,10,2,.6),transparent 55%); }
+.jcaps { position:absolute; inset:0; display:flex; align-items:center; max-width:1120px; margin:0 auto; padding:0 24px; pointer-events:none; }
+.cap { position:absolute; max-width:30em; opacity:0; transform:translateY(24px); transition:opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1); } .cap.on { opacity:1; transform:none; } .cap.cta.on { pointer-events:auto; }
+.cap .eyebrow { color:#ffd890; } .cap h2 { margin:6px 0 12px; color:#fff; font-size:clamp(40px,6.4vw,86px); line-height:1; letter-spacing:-.04em; font-weight:800; text-shadow:0 4px 30px rgba(20,6,0,.7); }
+.cap p:not(.eyebrow) { font-size:clamp(17px,1.7vw,22px); color:#fbeedd; text-shadow:0 2px 14px rgba(20,6,0,.8); margin:0 0 22px; max-width:28em; }
+.jdots { position:absolute; right:24px; top:50%; display:flex; flex-direction:column; gap:12px; transform:translateY(-50%); } .jdots i { width:10px; height:10px; background:rgba(255,255,255,.3); border:2px solid #000; transition:background .3s, transform .3s; } .jdots i.on { background:#6cb846; transform:scale(1.3); }
+.jhint { position:absolute; left:50%; bottom:22px; margin:0; transform:translateX(-50%); color:#fff; font-size:14px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; text-shadow:0 2px 10px rgba(0,0,0,.7); animation:hint 2s ease-in-out infinite; } @keyframes hint { 50% { transform:translate(-50%,6px); } }
+.jstill { width:100%; display:block; }
+@media (max-width:720px) { .journey { height:520vh; } .jdots { display:none; } .jcaps { align-items:flex-end; padding-bottom:12vh; } }
+@media (prefers-reduced-motion:reduce) { .journey { height:auto; } .jstick { position:static; height:auto; padding:80px 0; } .jcanvas { position:static; width:100%; height:auto; } .jcaps { position:static; flex-direction:column; align-items:flex-start; padding-top:30px; } .cap { position:static; opacity:1; transform:none; margin-bottom:28px; } .jhint,.jdots { display:none; } }
