@@ -1142,6 +1142,11 @@ Find it at galaxymc.us/partner.`,
 - **Everywhere:** main buttons, secondary buttons, selected tabs and filters, in dark and light mode.
 - **Clean:** no shiny strips or lines, just a soft gradient. Season themes tint the gradient with their own colour.`,
   },
+  {
+    id: "2026-12-10-gradient-background",
+    title: "A gradient background",
+    body: `The site background is now a smooth gradient: deep blue into indigo and violet, with soft glows. Light mode has a matching soft blue-to-lavender gradient.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
