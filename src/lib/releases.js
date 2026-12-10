@@ -1135,6 +1135,13 @@ Find it at galaxymc.us/partner.`,
 - **The hero:** the big GalaxySMP logo, "A Minecraft community for Bedrock players." and the Server details card with the address, port and edition.
 - **The sky:** the original night-blue background, with its soft blue and violet glows.`,
   },
+  {
+    id: "2026-12-10-gradient-buttons",
+    title: "Gradient buttons",
+    body: `Buttons across the site now have smooth blue-to-violet gradients.
+- **Everywhere:** main buttons, secondary buttons, selected tabs and filters, in dark and light mode.
+- **Clean:** no shiny strips or lines, just a soft gradient. Season themes tint the gradient with their own colour.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

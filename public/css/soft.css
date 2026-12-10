@@ -633,3 +633,42 @@ html[data-theme="light"] .hero h1 .grad-text { background-image: linear-gradient
   .hero .server-row .k { width: auto; min-width: 44px; }
   .hero .server-row .v { font-size: .86rem; min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* =====================================================================
+   Gradient buttons. Smooth blue-to-violet fills: no gloss, no inner lines, no hard shadows.
+   Primary is the brightest; secondary, ghost and danger use softer versions of the same idea.
+   Season themes recolour the gradient from their own accent.
+   ===================================================================== */
+:root { --btn-grad: linear-gradient(135deg, #3f86f2 0%, #5a6ef0 52%, #8a63ea 100%); --btn-grad-hover: linear-gradient(135deg, #4d93f7 0%, #6a7ff5 52%, #9a73f0 100%); --btn-grad-press: linear-gradient(135deg, #3470d6 0%, #4d5ed0 52%, #7653cc 100%); }
+html[data-skin] { --btn-grad: linear-gradient(135deg, var(--accent-hover) 0%, var(--accent) 55%, var(--accent-press) 100%); --btn-grad-hover: linear-gradient(135deg, var(--accent-hover), var(--accent-hover)); --btn-grad-press: linear-gradient(135deg, var(--accent-press), var(--accent-press)); }
+
+.btn-primary, .btn-primary:link, .btn-primary:visited,
+html[data-skin] .btn-primary, html[data-theme="light"] .btn-primary { background: var(--btn-grad) !important; border-color: transparent; color: #fff; box-shadow: 0 6px 16px -8px rgba(80, 100, 230, .7); }
+.btn-primary:hover, html[data-skin] .btn-primary:hover, html[data-theme="light"] .btn-primary:hover { background: var(--btn-grad-hover) !important; border-color: transparent; box-shadow: 0 8px 20px -8px rgba(90, 110, 240, .8); }
+.btn-primary:active, html[data-skin] .btn-primary:active, html[data-theme="light"] .btn-primary:active { background: var(--btn-grad-press) !important; box-shadow: none; }
+
+.btn-secondary, .btn-secondary:link, .btn-secondary:visited,
+html[data-theme="light"] .btn-secondary { background: linear-gradient(135deg, rgba(79, 125, 235, .26) 0%, rgba(138, 96, 232, .20) 100%), #1f2445 !important; border-color: rgba(140, 160, 240, .38); color: var(--text); }
+.btn-secondary:hover, html[data-theme="light"] .btn-secondary:hover { background: linear-gradient(135deg, rgba(90, 138, 245, .38) 0%, rgba(150, 108, 240, .30) 100%), #232950 !important; border-color: rgba(160, 178, 250, .55); color: #fff; }
+.btn-secondary:active { background: linear-gradient(135deg, rgba(70, 112, 215, .3), rgba(120, 84, 205, .24)), #1b2040 !important; }
+
+.btn-ghost, .btn-ghost:link, .btn-ghost:visited { background: linear-gradient(135deg, rgba(79, 125, 235, .12), rgba(138, 96, 232, .09)); }
+.btn-ghost:hover { background: linear-gradient(135deg, rgba(90, 138, 245, .24), rgba(150, 108, 240, .18)); color: #fff; }
+
+.btn-danger, .btn-danger:link, .btn-danger:visited { background: linear-gradient(135deg, rgba(232, 106, 128, .20), rgba(214, 90, 150, .14)); border-color: rgba(232, 106, 128, .5); }
+.btn-danger:hover { background: linear-gradient(135deg, #d9506b 0%, #c2457f 100%); border-color: transparent; color: #fff; }
+
+/* Selected tabs and filters use the same gradient as primary buttons */
+.tab[aria-selected="true"], :is(.lb-subtabs, .staff-tabs) button[aria-selected="true"], .fr-tab[aria-selected="true"], .fr-tab[aria-checked="true"], .mk-seg button[aria-selected="true"],
+.ap-cartbtn.has, html[data-theme="light"] .tab[aria-selected="true"],
+html[data-theme="light"] :is(.lb-subtabs, .staff-tabs) button[aria-selected="true"], html[data-theme="light"] .fr-tab[aria-selected="true"], html[data-theme="light"] .fr-tab[aria-checked="true"], html[data-theme="light"] .mk-seg button[aria-selected="true"] {
+  background: var(--btn-grad) !important; color: #fff; border-color: transparent; box-shadow: none;
+}
+
+/* Light mode: secondary and ghost get light versions */
+html[data-theme="light"] .btn-secondary, html[data-theme="light"] .btn-secondary:link, html[data-theme="light"] .btn-secondary:visited { background: linear-gradient(135deg, #eef3ff 0%, #f1ecff 100%) !important; border-color: #c9d4f4; color: #1c2340; }
+html[data-theme="light"] .btn-secondary:hover { background: linear-gradient(135deg, #e2ebff 0%, #e7defd 100%) !important; border-color: #aebcf0; color: #141a38; }
+html[data-theme="light"] .btn-ghost { background: linear-gradient(135deg, rgba(79, 125, 235, .08), rgba(138, 96, 232, .06)); }
+html[data-theme="light"] .btn-ghost:hover { background: linear-gradient(135deg, rgba(79, 125, 235, .16), rgba(138, 96, 232, .12)); color: #141a38; }
+html[data-theme="light"] .btn-danger { background: linear-gradient(135deg, rgba(192, 51, 79, .10), rgba(190, 60, 120, .08)); }
+html[data-theme="light"] .hero-stage .btn-secondary { background: linear-gradient(135deg, rgba(79, 125, 235, .26), rgba(138, 96, 232, .20)), #1f2445 !important; border-color: rgba(140, 160, 240, .38); color: #e1e5f4; }
