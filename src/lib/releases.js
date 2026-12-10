@@ -1017,7 +1017,7 @@ Find it at galaxymc.us/partner.`,
 - **Blocks:** the Minigame Computer and the Computer are now sleek all-in-one desktop computers, and the Laptop is slimmer. All three have clean, modern screens.
 - **Pets and snacks:** dumplings and blubs have new faces and details, and the potato chip bags and the dumpling treat were redrawn. Penguins keep their classic look.
 - **Website:** the rank, voice and Play pictures on the site were updated to match.
-- **Needs the add-on:** this uses **blocks pack 1.0.44** and **icons pack 1.41.0** (both in the new GalaxySMP.mcaddon). Players will download the updated packs the next time they join.`,
+- **Needs the add-on:** this uses **blocks pack 1.0.45** and **icons pack 1.42.0** (both in the new GalaxySMP.mcaddon). Players will download the updated packs the next time they join.`,
   },
   {
     id: "2026-12-06-pets-know-their-place",
@@ -1037,7 +1037,7 @@ Find it at galaxymc.us/partner.`,
 - **Tablet:** a slim tablet standing on a desk.
 - **Smart Speaker:** a fabric speaker with a soft light ring.
 - **Where to get them:** open /shop and choose Decoration, or craft them at a crafting table. They face you when you place them.
-- **Needs the add-on:** this uses **blocks pack 1.0.44** and **icons pack 1.41.0** (both in the new GalaxySMP.mcaddon), and **GalaxyLink 2.111.0** adds them to the shop. Existing shops get the four blocks added once, and your own prices are kept.`,
+- **Needs the add-on:** this uses **blocks pack 1.0.45** and **icons pack 1.42.0** (both in the new GalaxySMP.mcaddon), and **GalaxyLink 2.111.0** adds them to the shop. Existing shops get the four blocks added once, and your own prices are kept.`,
   },
   {
     id: "2026-12-06-bunnies",
@@ -1047,7 +1047,7 @@ Find it at galaxymc.us/partner.`,
 - **How to get one:** hand a wild Bunny a carrot or a golden carrot. Wild Bunnies live on mossy, grassy ground. A carrot is never used up on someone else's Bunny.
 - **Their favourite place:** a "Clover burrow" with plenty of grass or moss, flowers (dandelions most of all), a veggie patch or hay bales, a cozy nook with a roof or hedge over it, a Bunny friend and room to hop. They don't like lots of water, lava, fire or cactus, and a wolf or fox close by scares them. Open /pet and pick a Bunny to see how it feels and what to add.
 - **Moss counts as grass:** moss blocks and moss carpet count as grass for pets. They stay green in every biome, so they work well in the Dappled Forest.
-- **Needs the add-on:** this uses **blocks pack 1.0.44** and **icons pack 1.41.0** (both in the new GalaxySMP.mcaddon) and **GalaxyLink 2.111.0**. Replace the plugin file on the server and restart once to use it.`,
+- **Needs the add-on:** this uses **blocks pack 1.0.45** and **icons pack 1.42.0** (both in the new GalaxySMP.mcaddon) and **GalaxyLink 2.111.0**. Replace the plugin file on the server and restart once to use it.`,
   },
   {
     id: "2026-12-06-partner-network-list",
