@@ -1111,12 +1111,13 @@ Find it at galaxymc.us/partner.`,
 - **Small screens and reduced motion:** slides resize to fit small phones and phones held sideways, and people who prefer less motion get the calm version without floating orbs.`,
   },
   {
-    id: "2026-12-07-easy-on-the-eyes",
-    title: "New accessibility setting: Easy on the eyes",
-    body: `Account > Appearance has a new setting, **Easy on the eyes**, for anyone who finds the site tiring to look at.
-- **Calmer pages:** nothing moves or flashes, the starry sky is dimmer, glows and text shadows are removed, and bright accent colors and white text are a little softer.
-- **Everywhere:** it also applies to the loading screen, Galaxy Wrapped, chat effects and floating reactions in Stages.
-- **Your choice:** choose On or Off, or leave it on Auto to follow your device's "reduce motion" setting. It is saved on the device you use.`,
+    id: "2026-12-10-soft-cosmos-redesign",
+    title: "A fresh, easier-on-the-eyes look for the whole site",
+    body: `The website has a new design that is calmer and more modern, in dark and light mode.
+- **Quieter background:** the pixel night sky is still there, but dimmer and fading toward the bottom so text is comfortable to read. Chat has a calm, solid backdrop.
+- **Softer colors and type:** a gentler midnight blue, softer white text, lighter headlines and rounder corners.
+- **Fixed buttons:** the shiny gradient buttons are now clean, solid buttons with clear hover, pressed and keyboard-focus states. Selected tabs and filters use the same blue.
+- **Everywhere:** it covers the home page, store, rules, leaderboards, status, account, community chat and the rest, and it works with Season Pass website themes.`,
   },
 ];
 

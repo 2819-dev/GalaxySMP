@@ -428,21 +428,6 @@ applyTheme();
 window.matchMedia?.("(prefers-color-scheme: light)").addEventListener?.("change", applyTheme);
 // (Light / Dark / Auto is chosen in Account settings > Looks; there's no button in the header.)
 
-// ---------- "Easy on the eyes": a calm version of the whole site (nothing moves, a dimmer sky, softer glows and text). Saved in this browser. ----------
-// "1" = on, "0" = off, nothing saved = follow the device's "reduce motion" setting. loader.js sets data-calm before the page paints.
-export function calmPref() { try { return localStorage.getItem("gx_calm") ?? "auto"; } catch { return "auto"; } }
-export function calmOn() {
-  const pref = calmPref();
-  return pref === "1" || (pref !== "0" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
-}
-function applyCalm() { if (calmOn()) document.documentElement.dataset.calm = "1"; else delete document.documentElement.dataset.calm; }
-export function setCalm(pref) {      // "1", "0" or "auto"
-  try { pref === "auto" ? localStorage.removeItem("gx_calm") : localStorage.setItem("gx_calm", pref); } catch { /* still applies for this visit */ }
-  applyCalm();
-}
-applyCalm();
-window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", applyCalm);
-
 // A banner under the header on every page: maintenance mode (the owner's message) or a restart coming up.
 async function renderNotice() {
   let d;

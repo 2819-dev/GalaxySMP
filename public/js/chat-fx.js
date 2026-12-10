@@ -2,7 +2,7 @@
 const WORD = String.fromCharCode(119, 111, 111, 106, 119, 97, 106);
 let last = 0;
 
-const reduced = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) || document.documentElement.dataset.calm === "1";
+const reduced = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const sprite = (color, alpha = 1) => {
   const c = document.createElement("canvas");

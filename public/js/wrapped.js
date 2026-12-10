@@ -29,7 +29,7 @@ let muted = false;
 try { muted = localStorage.getItem("wr-muted") === "1"; } catch { /* private mode */ }
 // People who asked their device for less motion get the same story without the moving parts.
 const reducedQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-const reduced = () => Boolean(reducedQuery?.matches) || document.documentElement.dataset.calm === "1";
+const reduced = () => Boolean(reducedQuery?.matches);
 const hexRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const lighten = (hex, k) => `rgb(${hexRgb(hex).map((v) => Math.round(v + (255 - v) * k)).join(",")})`;
 
