@@ -1149,11 +1149,11 @@ Find it at galaxymc.us/partner.`,
   },
   {
     id: "2026-12-10-discord-style",
-    title: "A cleaner, Discord-style look",
-    body: `The site now has a clean, familiar look in dark and light mode.
-- **Flat and calm:** soft grey surfaces and one blue-purple accent, with no gradients or glows.
-- **Simple buttons:** solid, rounded buttons.
-- **Community chat:** the chat uses the same grey layout for the channel list, messages and member list.
+    title: "A clean, colourful look inspired by Discord",
+    body: `The site now has a cleaner layout and simpler type, inspired by Discord, with plenty of colour.
+- **Colourful:** a blue-to-violet gradient background and gradient buttons, in dark and light mode.
+- **Clean:** simple headings, rounded buttons and a tidy top bar.
+- **Community chat:** the channel list, messages and member list follow Discord's layout, in deep indigo.
 - **Season themes** keep their own accent colour.`,
   },
 ];

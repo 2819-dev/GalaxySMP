@@ -690,116 +690,41 @@ html[data-theme="light"] body::before {
     linear-gradient(165deg, #e8f1ff 0%, #eeeafe 52%, #f4eafc 100%) !important;
 }
 
+
 /* =====================================================================
-   Discord-style: flat, calm dark-grey surfaces, one blurple accent, simple rounded buttons, clean type.
-   No gradients, no stars, no glows. (Loads last, so it wins over the looks above.)
+   Discord-like, but colourful: Discord's clean layout, type and rounded buttons,
+   on the blue-violet gradient (not grey). Buttons keep their gradient.
    ===================================================================== */
 :root {
-  --bg: #313338; --bg-raised: #2b2d31; --surface: #2b2d31; --surface-2: #35373c; --surface-3: #404249;
-  --border: #3f4147; --border-strong: #4e5058;
-  --text: #dbdee1; --text-2: #b5bac1; --text-3: #949ba4;
-  --accent: #5865f2; --accent-hover: #4752c4; --accent-press: #3c45a5; --accent-tint: rgba(88, 101, 242, .18); --accent-text: #a5b1ff;
-  --ok: #23a559; --bad: #f23f43; --warn: #f0b232;
-  --glow-cyan: #7f8cff; --glow-blue: #7f8cff; --glow-deep: #5865f2; --glow-violet: #949cf7; --glow-pink: #c4a7ff;
-  --grad-galaxy: linear-gradient(0deg, #a5b1ff, #a5b1ff); --grad-cta: linear-gradient(0deg, #5865f2, #5865f2);
-  --glass: #2b2d31; --glass-border: #3f4147;
-  --soft-field: #1e1f22; --nv-line: #3f4147; --nv-card: #2b2d31; --nv-lift: none;
-  --bar-line: #3f4147; --bar-fill: rgba(255, 255, 255, .04); --bar-fill-hi: rgba(255, 255, 255, .09);
-  --radius: 8px; --radius-lg: 12px;
   --headline: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif; --display: var(--headline);
-  --btn-grad: #5865f2; --btn-grad-hover: #4752c4; --btn-grad-press: #3c45a5;
+  --radius: 8px; --radius-lg: 12px;
+  --accent: #5b6cff; --accent-hover: #4a5aee; --accent-press: #3d4cd0; --accent-text: #aab6ff;
 }
-html[data-skin] { --btn-grad: var(--accent); --btn-grad-hover: var(--accent-hover); --btn-grad-press: var(--accent-press); }
-
-/* Background: one flat colour */
-body { background: #313338; }
-body::before { background: #313338 !important; }
-html::before, html:not([data-theme="light"]) body::after { display: none !important; }
-.hero-stage::before, .hero::before { display: none; }
-
-/* Type */
 h1, h2, h3, .world h3, .feature h3, .page-head h1 { font-family: var(--headline); letter-spacing: -.01em; }
-h1, h2 { font-weight: 700; }
-.grad-text, .hero h1 .grad-text { background: none !important; -webkit-text-fill-color: #a5b1ff; color: #a5b1ff; }
-.eyebrow { background: rgba(88, 101, 242, .18); border-color: transparent; color: #c2c9ff; }
-
-/* Surfaces: flat, no gradients, no shadows */
-.feature, .world, .stats-strip > *, .goal-card, .online-card, .trust-grid > *, .server-card, .panel, .plan-card, .report-card, .leaderboard {
-  background: #2b2d31; background-image: none; border-color: #3f4147; box-shadow: none;
-}
-.hero .server-card { box-shadow: none; }
-.voice-band, .cta-band { background: #2b2d31; background-image: none; border-color: #3f4147; box-shadow: none; }
-.site-header .container { background: #1e1f22; border-color: #2b2d31; box-shadow: none; }
-.site-header::before { background: transparent; }
-.site-footer, footer.site-footer { background: #2b2d31; border-top-color: #232428; }
-.hero-wordmark { filter: none; }
-
-/* Buttons: Discord-style, flat and rounded */
-.btn { border-radius: 8px; height: 40px; padding: 0 20px; font-weight: 600; }
+.btn { border-radius: 8px; height: 40px; padding: 0 20px; }
 .btn-lg { height: 48px; padding: 0 26px; }
 .btn-sm { height: 32px; padding: 0 14px; border-radius: 6px; }
-.btn-primary, .btn-primary:link, .btn-primary:visited { background: #5865f2 !important; box-shadow: none; }
-.btn-primary:hover { background: #4752c4 !important; box-shadow: none; }
-.btn-primary:active { background: #3c45a5 !important; }
-html[data-skin] .btn-primary { background: var(--accent) !important; }
-html[data-skin] .btn-primary:hover { background: var(--accent-hover) !important; }
-.btn-secondary, .btn-secondary:link, .btn-secondary:visited { background: #4e5058 !important; border-color: transparent; color: #fff; }
-.btn-secondary:hover { background: #6d6f78 !important; border-color: transparent; color: #fff; }
-.btn-secondary:active { background: #5a5c65 !important; }
-.btn-ghost, .btn-ghost:link, .btn-ghost:visited { background: transparent; }
-.btn-ghost:hover { background: rgba(255, 255, 255, .08); color: #fff; }
-.btn-danger, .btn-danger:link, .btn-danger:visited { background: transparent; border-color: #da373c; color: #f5a1a3; }
-.btn-danger:hover { background: #da373c; border-color: #da373c; color: #fff; }
-.tab[aria-selected="true"], :is(.lb-subtabs, .staff-tabs) button[aria-selected="true"], .fr-tab[aria-selected="true"], .fr-tab[aria-checked="true"], .mk-seg button[aria-selected="true"], .ap-cartbtn.has {
-  background: #404249 !important; color: #fff; }
-.site-header .nav-links a[aria-current="page"] { background: #404249; box-shadow: none; color: #fff; }
+.hero-wordmark { filter: drop-shadow(0 0 22px rgba(79, 235, 253, .28)); }
 
-/* ---------- Light (Discord light) ---------- */
-html[data-theme="light"] {
-  --bg: #ffffff; --bg-raised: #f2f3f5; --surface: #f2f3f5; --surface-2: #e9eaed; --surface-3: #e0e1e5;
-  --border: #e1e2e6; --border-strong: #c9cbd1;
-  --text: #313338; --text-2: #4e5058; --text-3: #5c5f66;
-  --soft-field: #e3e5e8; --nv-line: #e1e2e6; --nv-card: #f2f3f5; --glass: #f2f3f5; --glass-border: #e1e2e6; --bar-line: #e1e2e6;
-  --bar-fill: rgba(0, 0, 0, .04); --bar-fill-hi: rgba(0, 0, 0, .08);
-  --grad-galaxy: linear-gradient(0deg, #4752c4, #4752c4);
-}
-html[data-theme="light"]:not([data-skin]) { --accent: #5865f2; --accent-hover: #4752c4; --accent-press: #3c45a5; --accent-text: #4752c4; --accent-tint: rgba(88, 101, 242, .12); }
-html[data-theme="light"] body, html[data-theme="light"] body::before { background: #ffffff !important; }
-html[data-theme="light"] .grad-text, html[data-theme="light"] .hero h1 .grad-text { -webkit-text-fill-color: #4752c4; color: #4752c4; }
-html[data-theme="light"] .eyebrow { background: #e8eafd; color: #3c45a5; border-color: transparent; }
-html[data-theme="light"] :is(.feature, .world, .stats-strip > *, .goal-card, .online-card, .trust-grid > *, .server-card, .voice-band, .cta-band, .panel, .plan-card, .report-card, .leaderboard) {
-  background: #f2f3f5; background-image: none; border-color: #e1e2e6; box-shadow: none; }
-html[data-theme="light"] .site-header .container { background: #f2f3f5; border-color: #e1e2e6; }
-html[data-theme="light"] .site-footer { background: #f2f3f5; border-top-color: #e1e2e6; }
-html[data-theme="light"] .btn-primary { background: #5865f2 !important; }
-html[data-theme="light"] .btn-primary:hover { background: #4752c4 !important; }
-html[data-theme="light"] .btn-secondary, html[data-theme="light"] .btn-secondary:link, html[data-theme="light"] .btn-secondary:visited { background: #e3e5e8 !important; color: #313338; border-color: transparent; }
-html[data-theme="light"] .btn-secondary:hover { background: #d4d7dc !important; color: #313338; }
-html[data-theme="light"] .btn-ghost:hover { background: rgba(0, 0, 0, .06); color: #313338; }
-html[data-theme="light"] .btn-danger { background: transparent; color: #c0262c; border-color: #da373c; }
-html[data-theme="light"] .btn-danger:hover { background: #da373c; color: #fff; }
-html[data-theme="light"] .tab[aria-selected="true"], html[data-theme="light"] :is(.lb-subtabs, .staff-tabs) button[aria-selected="true"], html[data-theme="light"] .fr-tab[aria-selected="true"], html[data-theme="light"] .fr-tab[aria-checked="true"], html[data-theme="light"] .mk-seg button[aria-selected="true"] { background: #d4d7dc !important; color: #060607; }
-html[data-theme="light"] .site-header .nav-links a[aria-current="page"] { background: #d4d7dc; color: #060607; }
-html[data-theme="light"] .hero-stage .btn-secondary { background: #e3e5e8 !important; color: #313338; border-color: transparent; }
-:is(.feature, .world, .voice-band, .cta-band, .goal-card, .stats-strip > *, .server-card)::before,
-:is(.feature, .world, .voice-band, .cta-band, .goal-card, .stats-strip > *, .server-card)::after { display: none !important; }
-html[data-theme="light"] .grad-text, html[data-theme="light"] .hero h1 .grad-text, html[data-theme="light"] .hero-stage h1 .grad-text { background: none !important; background-image: none !important; }
+/* Header: a clean bar */
+.site-header .container { background: rgba(18, 22, 66, .94); border-color: rgba(120, 135, 235, .28); box-shadow: none; }
+.site-header .nav-links a[aria-current="page"] { background: rgba(120, 140, 245, .22); box-shadow: none; color: #fff; }
 
-/* Community chat: Discord layout colours */
-:root { --chat-glass: #2b2d31; }
-.chat, .chat-main, .chat-body, .messages { background: #313338 !important; background-image: none !important; }
-.chat-side, .chat-members { background: #2b2d31 !important; border-color: #232428; }
-.chat-top, .chat-side-head { background: #313338; border-bottom-color: #232428; box-shadow: 0 1px 0 rgba(0, 0, 0, .2); }
-.chat-side-head { background: #2b2d31; }
-.me-panel { background: #232428 !important; border-top-color: #232428; }
-.channel[aria-current="true"] { background: #404249 !important; box-shadow: none; color: #fff; }
+/* Community chat: Discord's layout in deep indigo */
+.chat, .chat-main, .chat-body, .messages { background: #161b4a !important; background-image: none !important; }
+.chat-side, .chat-members { background: #111541 !important; border-color: #232a6a; }
+.chat-top { background: #161b4a; border-bottom-color: #232a6a; box-shadow: 0 1px 0 rgba(0, 0, 0, .2); }
+.chat-side-head { background: #111541; border-bottom-color: #232a6a; }
+.me-panel { background: #0d1036 !important; border-top-color: #232a6a; }
+.channel[aria-current="true"] { background: rgba(120, 140, 245, .26) !important; box-shadow: none; color: #fff; }
 .channel:hover { background: rgba(255, 255, 255, .06); }
-.composer { background: #383a40; border-color: transparent; }
+.composer { background: #1f2566; border-color: transparent; }
 html[data-theme="light"] :is(.chat, .chat-main, .chat-body, .messages) { background: #ffffff !important; }
-html[data-theme="light"] :is(.chat-side, .chat-members) { background: #f2f3f5 !important; border-color: #e1e2e6; }
-html[data-theme="light"] .chat-top { background: #fff; border-bottom-color: #e1e2e6; box-shadow: none; }
-html[data-theme="light"] .chat-side-head { background: #f2f3f5; border-bottom-color: #e1e2e6; }
-html[data-theme="light"] .me-panel { background: #ebedef !important; border-top-color: #e1e2e6; }
-html[data-theme="light"] .channel[aria-current="true"] { background: #d4d7dc !important; color: #060607; }
-html[data-theme="light"] .channel:hover { background: rgba(0, 0, 0, .05); }
-html[data-theme="light"] .composer { background: #ebedef; }
+html[data-theme="light"] :is(.chat-side, .chat-members) { background: #eef1fc !important; border-color: #dbe0f5; }
+html[data-theme="light"] .chat-top { background: #fff; border-bottom-color: #dbe0f5; box-shadow: none; }
+html[data-theme="light"] .chat-side-head { background: #eef1fc; border-bottom-color: #dbe0f5; }
+html[data-theme="light"] .me-panel { background: #e6eafa !important; border-top-color: #dbe0f5; }
+html[data-theme="light"] .channel[aria-current="true"] { background: #d9dffa !important; color: #141a38; }
+html[data-theme="light"] .composer { background: #e9edfb; }
+html[data-theme="light"] .site-header .container { background: rgba(255, 255, 255, .92); border-color: #dbe0f5; }
+html[data-theme="light"] .site-header .nav-links a[aria-current="page"] { background: #dfe5fb; color: #141a38; }
