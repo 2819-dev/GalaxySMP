@@ -581,3 +581,55 @@ html[data-theme="light"] .eyebrow { background: linear-gradient(90deg, #e8eefe, 
 html[data-theme="light"] .grad-text { background-image: linear-gradient(100deg, #3f6bdb 0%, #6a5fe0 100%); }
 html[data-theme="light"] .hero-stage h1 .grad-text { background-image: linear-gradient(100deg, #86d3e8 0%, #7ea8ee 50%, #a493e8 100%); }
 html[data-theme="light"] .hero-stage { background: linear-gradient(150deg, #232b5a 0%, #1a2048 60%, #1d1a47 100%) !important; }
+
+/* =====================================================================
+   The very first look, for the hero and the sky:
+   - the original night-blue gradient (blue glow top-right, violet glow left, deep blue at the bottom)
+   - the original hero: big pixel wordmark, plain headline with the cyan-to-blue gradient word, Server details card
+   Stars are the original ones, but they stay still (no blinking).
+   ===================================================================== */
+:root { --bg: #0a0c1b; --bg-raised: #10132a; }
+body { background: var(--bg); }
+body::before {
+  background:
+    radial-gradient(1200px 700px at 85% -10%, rgba(61, 170, 244, .16), transparent 60%),
+    radial-gradient(900px 600px at -10% 20%, rgba(138, 92, 255, .14), transparent 60%),
+    radial-gradient(1000px 800px at 50% 110%, rgba(33, 73, 221, .16), transparent 60%),
+    #0a0c1b !important;
+  opacity: 1 !important; image-rendering: auto;
+}
+html:not([data-theme="light"]) body::after {
+  display: block !important; content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; opacity: .5; animation: none;
+  background:
+    radial-gradient(1.4px 1.4px at 22% 34%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 71% 62%, #bfe9ff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 88% 28%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 9% 82%, #d8ccff 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 46% 12%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 58% 88%, #bfe9ff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 34% 56%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 93% 76%, #fff 50%, transparent 51%);
+}
+html[data-theme="light"] body::before {
+  background:
+    radial-gradient(1200px 700px at 85% -10%, rgba(61, 170, 244, .14), transparent 60%),
+    radial-gradient(900px 600px at -10% 20%, rgba(138, 92, 255, .10), transparent 60%),
+    #f4f6fc !important;
+}
+
+/* Hero */
+.hero { padding: 72px 0 40px; position: relative; }
+.hero .hero-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 56px; align-items: center; }
+.hero-wordmark { display: block; width: min(100%, 440px); height: auto; margin: 0 0 26px -4px; filter: drop-shadow(0 0 28px rgba(79, 235, 253, .35)) drop-shadow(0 6px 0 rgba(0, 0, 0, .25)); }
+.hero .status-line { margin-bottom: 18px; background: none; border: 0; padding: 0; box-shadow: none; }
+.hero h1 { font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: clamp(2.2rem, 4.6vw, 3.4rem); line-height: 1.08; letter-spacing: -.02em; font-weight: 800; max-width: 14em; }
+.hero h1 .grad-text { background-image: linear-gradient(90deg, #4FEBFD, #3DAAF4 45%, #2149DD) !important; -webkit-background-clip: text; background-clip: text; }
+.hero .lead { color: var(--text-2); font-size: 1.1rem; max-width: 34em; margin-bottom: 28px; }
+.hero .server-card { box-shadow: 0 20px 60px rgba(33, 73, 221, .25), inset 0 1px 0 rgba(255, 255, 255, .06); }
+@media (max-width: 900px) {
+  .hero { padding: 40px 0 24px; }
+  .hero .hero-grid { grid-template-columns: 1fr; gap: 32px; }
+  .hero-wordmark { display: none; }
+}
+html[data-theme="light"] .hero h1 .grad-text { background-image: linear-gradient(90deg, #2f6fe0, #2149DD) !important; }
+@media (max-width: 600px) {
+  .hero .server-row { gap: 10px; padding-left: 14px; padding-right: 14px; }
+  .hero .server-row .k { width: auto; min-width: 44px; }
+  .hero .server-row .v { font-size: .86rem; min-width: 0; overflow-wrap: anywhere; }
+}

@@ -26,80 +26,63 @@
   <div id="site-header" class="site-header-slot"></div>
 
   <main id="main">
-    <section class="hero hero-stage">
+    <section class="hero">
       <div class="container hero-grid">
-        <div class="hero-copy">
+        <div>
+          <img class="hero-wordmark" src="/img/wordmark.png" alt="GalaxySMP" width="582" height="101">
           <a href="/status" class="status-line" data-status aria-live="polite">
             <span class="dot"></span><span data-status-text>Checking server</span>
           </a>
-          <h1>A whole <span class="grad-text">galaxy</span> of Minecraft, built for Bedrock.</h1>
-          <p class="lead">Survival with jobs, shops and plots, minigames like Skyblock and Bedwars, and proximity voice chat. Online 24/7, actively moderated, family-friendly and free to play.</p>
+          <h1>A Minecraft community for <span class="grad-text">Bedrock players.</span></h1>
+          <p class="lead">Survival with jobs, shops and plots, plus minigames like Skyblock and Bedwars and proximity voice chat. Online 24/7, actively moderated, family-friendly and free to play.</p>
           <div class="hero-actions">
             <a class="btn btn-primary btn-lg" href="/join">How to Join</a>
             <a class="btn btn-secondary btn-lg" href="/community">Community Chat</a>
           </div>
-          <ul class="hero-perks">
-            <li>Free to play</li>
-            <li>Phone, console and Windows</li>
-            <li>Voice chat built in</li>
-          </ul>
         </div>
 
-        <div class="orb-wrap" aria-hidden="true">
-          <div class="orb">
-            <span class="ring ring-back"></span>
-            <div class="planet"></div>
-            <span class="ring ring-front"></span>
+        <aside class="server-card" aria-label="Server details">
+          <div class="server-card-head">
+            <span class="title">Server details</span>
+            <span class="text-3 small">Bedrock Edition</span>
           </div>
-          <span class="cube c1"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          <span class="cube c2"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          <span class="cube c3"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          <span class="cube c4"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          <span class="float-chip f1"><span class="gi" data-icon="mic"></span>Proximity voice</span>
-          <span class="float-chip f2"><span class="gi" data-icon="shield"></span>Actively moderated</span>
-          <span class="float-chip f3"><span class="gi" data-icon="always"></span>Online 24/7</span>
-        </div>
-      </div>
-    </section>
-
-    <div class="launch-wrap">
-      <div class="container">
-        <aside class="server-card launch-bar" aria-label="Server details">
           <div data-hosting="server">
             <div class="server-row">
-              <div class="col"><span class="k">Server address</span><span class="v" data-config="bedrockAddress"></span></div>
+              <span class="k">Address</span>
+              <span class="v" data-config="bedrockAddress"></span>
               <button class="btn btn-secondary btn-sm" type="button" data-copy-config="bedrockAddress">Copy</button>
             </div>
-          </div>
-          <div data-hosting="server">
             <div class="server-row">
-              <div class="col"><span class="k">Port</span><span class="v" data-config="bedrockPort"></span></div>
+              <span class="k">Port</span>
+              <span class="v" data-config="bedrockPort"></span>
               <button class="btn btn-secondary btn-sm" type="button" data-copy-config="bedrockPort">Copy</button>
             </div>
-          </div>
-          <div data-hosting="server">
             <div class="server-row">
-              <div class="col"><span class="k">Edition</span><span class="v plain">Bedrock: phone, tablet, console, Windows</span></div>
+              <span class="k">Edition</span>
+              <span class="v plain">Bedrock (phone, tablet, console, Windows)</span>
             </div>
           </div>
           <div data-hosting="realm" hidden>
             <div class="server-row">
-              <div class="col"><span class="k">Status</span><span class="v plain" data-status-message>Checking…</span></div>
+              <span class="k">Status</span>
+              <span class="v plain" data-status-message>Checking…</span>
             </div>
-          </div>
-          <div data-hosting="realm" hidden>
             <div class="server-row">
-              <div class="col"><span class="k">Hosting</span><span class="v plain">Minecraft Realms · private (invite only)</span></div>
+              <span class="k">Hosting</span>
+              <span class="v plain">Minecraft Realms</span>
             </div>
-          </div>
-          <div data-hosting="realm" hidden>
             <div class="server-row">
-              <div class="col"><span class="k">Coming</span><span class="v plain">Our own Bedrock server</span></div>
+              <span class="k">Access</span>
+              <span class="v plain">Private (invite only)</span>
+            </div>
+            <div class="server-row">
+              <span class="k">Coming</span>
+              <span class="v plain">Our own Bedrock server</span>
             </div>
           </div>
         </aside>
       </div>
-    </div>
+    </section>
 
     <section class="stats-strip-wrap">
       <div class="container">

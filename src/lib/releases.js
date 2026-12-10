@@ -1128,6 +1128,13 @@ Find it at galaxymc.us/partner.`,
 - **A new planet:** the home page planet has more depth, a lit edge and a thin ring.
 - **Light mode:** the same polish, with bright cards and soft colour washes.`,
   },
+  {
+    id: "2026-12-10-original-hero",
+    title: "The original home page hero is back",
+    body: `The top of the home page is back to how it first looked.
+- **The hero:** the big GalaxySMP logo, "A Minecraft community for Bedrock players." and the Server details card with the address, port and edition.
+- **The sky:** the original night-blue background, with its soft blue and violet glows.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
