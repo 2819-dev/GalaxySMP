@@ -512,3 +512,72 @@ html[data-theme="light"] .hero-stage {
   background: linear-gradient(160deg, #1d2348 0%, #181d3d 100%) !important; image-rendering: auto; box-shadow: none;
 }
 html[data-theme="light"] .hero-stage h1 .grad-text { background-image: linear-gradient(100deg, #86d3e8 0%, #7ea8ee 50%, #a493e8 100%); -webkit-background-clip: text; background-clip: text; }
+
+/* =====================================================================
+   Polish: quiet gradients for depth (backgrounds, cards, hero, orb). Buttons stay solid.
+   ===================================================================== */
+
+/* A richer sky: light blue glow top-left, violet glow right, deep indigo at the bottom, all smooth */
+body::before {
+  background:
+    radial-gradient(1100px 700px at 8% -6%, rgba(84, 120, 232, .26), transparent 62%),
+    radial-gradient(900px 640px at 96% 6%, rgba(142, 108, 224, .20), transparent 64%),
+    radial-gradient(1200px 760px at 50% 108%, rgba(70, 82, 190, .24), transparent 62%),
+    linear-gradient(180deg, #171c3a 0%, #141836 55%, #11142d 100%) !important;
+}
+
+/* Cards: a faint top-to-bottom lift and a brighter top edge */
+.feature, .world, .stats-strip > *, .goal-card, .online-card, .trust-grid > *, .server-card {
+  background-image: linear-gradient(180deg, rgba(120, 140, 235, .09) 0%, rgba(120, 140, 235, .02) 100%);
+  box-shadow: inset 0 1px 0 rgba(170, 190, 255, .10), 0 14px 30px -22px rgba(4, 6, 28, .8);
+}
+.feature:hover, .world:hover { border-color: rgba(130, 155, 240, .5); }
+
+/* Big panels: a soft blue-to-violet wash */
+.voice-band, .cta-band {
+  background: linear-gradient(135deg, rgba(76, 112, 226, .22) 0%, rgba(124, 100, 214, .16) 55%, rgba(30, 36, 80, .5) 100%), #181c3b;
+  border-color: rgba(130, 150, 235, .28);
+  box-shadow: inset 0 1px 0 rgba(180, 196, 255, .12), 0 24px 50px -30px rgba(5, 8, 36, .9);
+}
+
+/* Headline accent words and the small eyebrow tags: gentle blue-to-violet */
+.grad-text { background-image: linear-gradient(100deg, #8fd6ee 0%, #84a9f2 48%, #b09cf0 100%); }
+.eyebrow { background: linear-gradient(90deg, rgba(90, 125, 230, .22), rgba(150, 118, 224, .18)); border-color: rgba(140, 160, 240, .3); color: #cfd8fa; }
+
+/* The hero: a framed gradient panel with a soft light behind the planet */
+.hero-stage::before {
+  background:
+    radial-gradient(560px 460px at 76% 46%, rgba(120, 140, 240, .24), transparent 70%),
+    radial-gradient(520px 360px at 8% 20%, rgba(150, 116, 228, .14), transparent 70%);
+}
+
+/* The planet: more depth, a lit edge, a thin soft ring behind and in front */
+.planet {
+  background:
+    radial-gradient(circle at 32% 26%, #d6e0fb 0%, #a4b8ee 22%, #7a90da 48%, #5767bd 74%, #3b4894 100%);
+  box-shadow: 0 40px 90px -26px rgba(100, 120, 230, .6), 0 0 0 1px rgba(200, 214, 255, .10), inset -22px -26px 54px rgba(28, 34, 90, .42), inset 8px 8px 30px rgba(255, 255, 255, .10);
+}
+.orb::after { content: ""; position: absolute; left: -26%; right: -26%; top: 46%; height: 20%; border-radius: 50%; pointer-events: none;
+  border: 1.5px solid rgba(190, 206, 250, .26); border-top-color: rgba(190, 206, 250, .06); transform: rotate(-16deg); }
+
+/* The footer fades in instead of cutting off */
+.site-footer, footer.site-footer { background: linear-gradient(180deg, transparent 0%, rgba(14, 17, 42, .7) 100%); }
+
+/* ---------- Light mode ---------- */
+html[data-theme="light"] body::before {
+  background:
+    radial-gradient(1100px 700px at 8% -6%, rgba(130, 160, 240, .30), transparent 62%),
+    radial-gradient(900px 640px at 96% 6%, rgba(185, 160, 235, .24), transparent 64%),
+    linear-gradient(180deg, #f5f7fd 0%, #eef2fb 100%) !important;
+}
+html[data-theme="light"] .feature, html[data-theme="light"] .world, html[data-theme="light"] .stats-strip > *,
+html[data-theme="light"] .goal-card, html[data-theme="light"] .online-card, html[data-theme="light"] .trust-grid > *, html[data-theme="light"] .server-card {
+  background-image: linear-gradient(180deg, #ffffff 0%, #f6f8fe 100%); box-shadow: 0 1px 0 #fff inset, 0 12px 28px -20px rgba(40, 60, 140, .35);
+}
+html[data-theme="light"] .voice-band, html[data-theme="light"] .cta-band {
+  background: linear-gradient(135deg, #e6edfd 0%, #ece8fb 100%); border-color: #d3dcf5; box-shadow: 0 16px 36px -26px rgba(40, 60, 140, .35);
+}
+html[data-theme="light"] .eyebrow { background: linear-gradient(90deg, #e8eefe, #efe9fc); color: #3552b8; border-color: #d3dcf5; }
+html[data-theme="light"] .grad-text { background-image: linear-gradient(100deg, #3f6bdb 0%, #6a5fe0 100%); }
+html[data-theme="light"] .hero-stage h1 .grad-text { background-image: linear-gradient(100deg, #86d3e8 0%, #7ea8ee 50%, #a493e8 100%); }
+html[data-theme="light"] .hero-stage { background: linear-gradient(150deg, #232b5a 0%, #1a2048 60%, #1d1a47 100%) !important; }
