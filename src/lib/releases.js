@@ -1147,6 +1147,15 @@ Find it at galaxymc.us/partner.`,
     title: "A gradient background",
     body: `The site background is now a smooth gradient: deep blue into indigo and violet, with soft glows. Light mode has a matching soft blue-to-lavender gradient.`,
   },
+  {
+    id: "2026-12-10-discord-style",
+    title: "A cleaner, Discord-style look",
+    body: `The site now has a clean, familiar look in dark and light mode.
+- **Flat and calm:** soft grey surfaces and one blue-purple accent, with no gradients or glows.
+- **Simple buttons:** solid, rounded buttons.
+- **Community chat:** the chat uses the same grey layout for the channel list, messages and member list.
+- **Season themes** keep their own accent colour.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
