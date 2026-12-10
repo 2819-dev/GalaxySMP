@@ -1114,7 +1114,8 @@ Find it at galaxymc.us/partner.`,
     id: "2026-12-10-soft-cosmos-redesign",
     title: "A fresh, easier-on-the-eyes look for the whole site",
     body: `The website has a new design that is calmer and more modern, in dark and light mode.
-- **Quieter background:** the pixel night sky is still there, but dimmer and fading toward the bottom so text is comfortable to read. Chat has a calm, solid backdrop.
+- **Softer background:** the busy pixel night sky is gone. The page now rests on a smooth, gentle blue wash with no stars or dots. Chat has a calm, solid backdrop.
+- **A calmer home page:** the pixel planet and floating blocks were replaced by a soft glowing planet.
 - **Softer colors and type:** a gentler midnight blue, softer white text, lighter headlines and rounder corners.
 - **Fixed buttons:** the shiny gradient buttons are now clean, solid buttons with clear hover, pressed and keyboard-focus states. Selected tabs and filters use the same blue.
 - **Everywhere:** it covers the home page, store, rules, leaderboards, status, account, community chat and the rest, and it works with Season Pass website themes.`,

@@ -458,3 +458,57 @@ html[data-theme="light"] .footer-bottom { border-top-color: var(--border); }
 html[data-theme="light"] .hero-stage { background-color: #151a36; border-color: #2b3260; }
 html[data-theme="light"] .hero-stage .status-line, html[data-theme="light"] .hero-stage .float-chip { background: rgba(24, 28, 56, .92); border-color: #353c68; }
 html[data-theme="light"] .hero-stage .btn-secondary, html[data-theme="light"] .hero-stage .btn-secondary:hover { color: #e1e5f4; background: #1f2445; border-color: #353c68; }
+
+/* =====================================================================
+   Softer still: no pixel sky, no pixel planet, no sharp blocks.
+   A smooth, gentle gradient background; the hero picture is a calm glowing orb.
+   (The logo and the in-game blocks keep their pixel look.)
+   ===================================================================== */
+
+/* The sky: one smooth, quiet wash of colour. No stars, no pixel clouds. */
+html::before, body::after { display: none !important; }
+body::before {
+  background:
+    radial-gradient(900px 620px at 12% -8%, rgba(104, 122, 214, .17), transparent 65%),
+    radial-gradient(760px 560px at 92% 4%, rgba(138, 118, 208, .10), transparent 65%),
+    linear-gradient(180deg, #161a34 0%, #131730 100%) !important;
+  image-rendering: auto; opacity: 1 !important; -webkit-mask-image: none; mask-image: none;
+}
+html[data-skin] body::before { opacity: 1 !important; }
+
+/* The hero: no hard glow edge, just a soft light behind the orb */
+.hero-stage::before {
+  background: radial-gradient(520px 420px at 76% 46%, rgba(110, 135, 225, .14), transparent 72%);
+  opacity: 1;
+}
+.hero-stage h1 { text-shadow: none; }
+.hero-stage h1 .grad-text { filter: none; }
+.hero-perks li::before { clip-path: none; width: 6px; height: 6px; border-radius: 50%; background: var(--glow-blue); box-shadow: none; }
+
+/* The planet: a smooth, softly lit orb with a faint ring */
+.orb { animation-duration: 14s; width: min(70%, 300px); }
+.orb::before { inset: -22%; background: radial-gradient(circle, rgba(112, 136, 226, .20) 0%, rgba(128, 114, 210, .08) 48%, transparent 70%); }
+.planet {
+  background:
+    radial-gradient(circle at 34% 28%, #c3d1f6 0%, #93a9e6 26%, #6d84d0 55%, #4d5db0 80%, #3d4a97 100%);
+  image-rendering: auto; border-radius: 50%; overflow: visible;
+  box-shadow: 0 30px 80px -24px rgba(90, 110, 210, .55), inset -18px -22px 46px rgba(30, 36, 90, .38);
+}
+.planet::before { display: none; }
+.planet::after { display: none; }
+
+/* The floating blocks are gone from the hero; the three little tags stay */
+.cube { display: none !important; }
+.float-chip { background: rgba(28, 33, 66, .9); }
+
+/* ---------- Light mode ---------- */
+html[data-theme="light"] body::before {
+  background:
+    radial-gradient(900px 620px at 12% -8%, rgba(150, 170, 235, .22), transparent 65%),
+    radial-gradient(760px 560px at 92% 4%, rgba(190, 170, 235, .16), transparent 65%),
+    linear-gradient(180deg, #f6f8fd 0%, #f1f4fb 100%) !important;
+}
+html[data-theme="light"] .hero-stage {
+  background: linear-gradient(160deg, #1d2348 0%, #181d3d 100%) !important; image-rendering: auto; box-shadow: none;
+}
+html[data-theme="light"] .hero-stage h1 .grad-text { background-image: linear-gradient(100deg, #86d3e8 0%, #7ea8ee 50%, #a493e8 100%); -webkit-background-clip: text; background-clip: text; }
