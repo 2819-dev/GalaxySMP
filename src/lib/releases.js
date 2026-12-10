@@ -1120,6 +1120,14 @@ Find it at galaxymc.us/partner.`,
 - **Fixed buttons:** the shiny gradient buttons are now clean, solid buttons with clear hover, pressed and keyboard-focus states. Selected tabs and filters use the same blue.
 - **Everywhere:** it covers the home page, store, rules, leaderboards, status, account, community chat and the rest, and it works with Season Pass website themes.`,
   },
+  {
+    id: "2026-12-10-soft-gradients",
+    title: "A richer, more polished look",
+    body: `The calm new design now has more depth, while staying easy on the eyes.
+- **Soft gradients:** a smooth blue-to-violet sky, gently lit cards, and colourful panels for Voice and the Join call-to-action. Buttons stay solid and clean.
+- **A new planet:** the home page planet has more depth, a lit edge and a thin ring.
+- **Light mode:** the same polish, with bright cards and soft colour washes.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
@@ -1416,14 +1424,6 @@ Open the menu any time with **/menu**, with the new **GalaxySMP Menu** compass i
 **Link Account:** not linked yet? The Main Menu shows a QR code. Scan it with your phone, pick a password, and you're done.
 
 Also new: holiday greetings and decorations on the Main Menu, a notice when a server restart is coming, and nightly world backups kept safe in two places.`,
-  },
-  {
-    id: "2026-12-10-soft-gradients",
-    title: "A richer, more polished look",
-    body: `The calm new design now has more depth, while staying easy on the eyes.
-- **Soft gradients:** a smooth blue-to-violet sky, gently lit cards, and colourful panels for Voice and the Join call-to-action. Buttons stay solid and clean.
-- **A new planet:** the home page planet has more depth, a lit edge and a thin ring.
-- **Light mode:** the same polish, with bright cards and soft colour washes.`,
   },
 ];
 
