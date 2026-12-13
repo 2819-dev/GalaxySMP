@@ -43,6 +43,13 @@ if ("serviceWorker" in navigator && location.hostname.startsWith("biz.")) naviga
 
 // ---- start ----
 async function boot() {
+  // Coming back from Galaxy ID: swap the one-time code in the address for this app's own sign-in
+  const back = /^#\/id\/([\w-]{20,100})$/.exec(location.hash);
+  if (back) {
+    history.replaceState(null, "", location.pathname + location.search + "#/discover");
+    try { await postJson("/api/id/exchange", { code: decodeURIComponent(back[1]) }); }
+    catch (e) { signIn(e.message || "Couldn't sign you in. Try again."); return; }
+  }
   let info = null;
   try { info = await getJson("/api/me"); } catch { /* signed out */ }
   if (!info?.user) { signIn(); return; }
@@ -52,27 +59,20 @@ async function boot() {
   route();
 }
 
+async function signOut() {
+  try { await postJson("/api/auth/logout", {}); } catch { /* ignore */ }
+  location.hash = ""; location.reload();
+}
+
 function signIn(msg = "") {
-  const user = h("input", { class: "input", autocomplete: "username", placeholder: "Minecraft username", "aria-label": "Username", autocapitalize: "off" });
-  const pass = h("input", { class: "input", type: "password", autocomplete: "current-password", placeholder: "Password", "aria-label": "Password" });
-  const err = h("p", { class: "form-error", role: "alert", text: msg });
-  const go = async () => {
-    err.textContent = "";
-    try {
-      const r = await postJson("/api/auth/login", { username: user.value, password: pass.value });
-      if (r.twoStep) { err.textContent = "This account uses two-step sign-in. Sign in on galaxymc.us first, then come back here."; return; }
-      location.reload();
-    } catch (e) { err.textContent = e.message || "Couldn't sign in."; }
-  };
-  pass.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
-  app.replaceChildren(h("div", { class: "biz-auth" }, h("form", { class: "biz-auth-card", onsubmit: (e) => { e.preventDefault(); go(); } },
+  const main = /(^|\.)galaxymc\.us$/.test(location.hostname) ? "https://galaxymc.us" : "";
+  app.replaceChildren(h("div", { class: "biz-auth" }, h("div", { class: "biz-auth-card" },
     h("img", { class: "biz-logo", src: "/biz/icon-192.png", alt: "", width: 44, height: 44 }),
     h("h1", { text: "Galaxy Business" }),
-    h("p", { text: "Start a company, trade shares, hire a team and do business with other companies. Sign in with your GalaxySMP account." }),
-    field("Username", user), field("Password", pass), err,
-    h("button", { type: "submit", class: "btn btn-primary", text: "Sign in" }),
-    h("p", { class: "text-3 small" }, "New here? Create your account on ", h("a", { href: "https://galaxymc.us/community", text: "galaxymc.us" }), ". Your Galaxy+ or Galaxy Pro+ plan carries over as BIZ+ or BIZ Pro+."))));
-  user.focus();
+    h("p", { text: "Start a company, trade shares, hire a team and do business with other companies." }),
+    msg ? h("p", { class: "form-error", role: "alert", text: msg }) : null,
+    h("a", { class: "btn btn-primary", href: `${main}/id?to=biz`, text: "Sign in with Galaxy ID" }),
+    h("p", { class: "text-3 small" }, "One sign-in for all of GalaxySMP. No account yet? Create one on ", h("a", { href: "https://galaxymc.us/community", text: "galaxymc.us" }), ". Your Galaxy+ or Galaxy Pro+ plan carries over as BIZ+ or BIZ Pro+."))));
 }
 
 function shell() {
@@ -89,7 +89,8 @@ function shell() {
       installBtn,
       h("div", { class: "biz-plan" }, h("span", { class: `biz-tier ${tierCls}`, text: biz.tierName }), h("b", { text: biz.tier === "pro" ? "You have everything" : "Unlock more with BIZ+ and BIZ Pro+" }),
         h("a", { href: "#/plans", text: biz.tier === "pro" ? "See your perks" : "Compare plans" })),
-      h("div", { class: "biz-user" }, h("div", { class: "biz-avatar", text: initial }), h("div", {}, h("b", { text: biz.name || me.username }), h("small", { text: biz.linked ? "Minecraft linked" : "Link Minecraft to trade" })))),
+      h("div", { class: "biz-user" }, h("div", { class: "biz-avatar", text: initial }), h("div", {}, h("b", { text: biz.name || me.username }), h("small", { text: biz.linked ? "Minecraft linked" : "Link Minecraft to trade" })),
+        h("button", { type: "button", class: "btn btn-secondary", style: "margin-left:auto;padding:6px 10px", text: "Sign out", onclick: signOut }))),
     h("div", { class: "biz-main" },
       h("header", { class: "biz-top" },
         h("img", { class: "biz-logo biz-brand-top", src: "/biz/icon-192.png", alt: "", width: 30, height: 30 }),
@@ -137,7 +138,8 @@ function plans(page) {
       h("ul", {}, ...rows(t).map(([text, on]) => h("li", { class: on ? "" : "off", text }))),
       key !== "free" && biz.tier !== key && biz.tier !== "pro" ? h("a", { class: "btn btn-primary", href: "https://galaxymc.us/store", text: `Get ${via}` }) : null);
   };
-  page.append(h("div", { class: "biz-hint" }, h("span", { text: "Your BIZ plan follows your Galaxy plan. Galaxy+ is BIZ+, and Galaxy Pro+ is BIZ Pro+." })),
+  page.append(h("div", { class: "biz-hint" }, h("span", { text: "Signed in with Galaxy ID as " + (biz.name || me.username) + ". " }), h("button", { type: "button", class: "btn btn-secondary", style: "padding:4px 10px", text: "Sign out", onclick: signOut })),
+    h("div", { class: "biz-hint" }, h("span", { text: "Your BIZ plan follows your Galaxy plan. Galaxy+ is BIZ+, and Galaxy Pro+ is BIZ Pro+." })),
     h("div", { class: "biz-plans" }, card("free", "Everything you need to start.", "BIZ"), card("plus", "More room, branding and lower fees.", "Galaxy+"), card("pro", "The full toolkit, with analytics and featured placement.", "Galaxy Pro+")));
 }
 

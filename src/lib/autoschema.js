@@ -572,6 +572,10 @@ export const PENDING = [
     "CREATE TABLE IF NOT EXISTS company_views (company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, day date NOT NULL DEFAULT current_date, n int NOT NULL DEFAULT 0, PRIMARY KEY (company_id, day))",
     "INSERT INTO schema_migrations (version) VALUES ('0113_biz_profiles') ON CONFLICT DO NOTHING",
   ]],
+  ["0114_galaxy_id", [
+    "CREATE TABLE IF NOT EXISTS id_codes (code_hash text PRIMARY KEY, user_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at timestamptz NOT NULL)",
+    "INSERT INTO schema_migrations (version) VALUES ('0114_galaxy_id') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

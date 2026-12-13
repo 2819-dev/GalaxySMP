@@ -1265,6 +1265,11 @@ Find it at galaxymc.us/partner.`,
     title: "Galaxy Business: a separate app for companies, with BIZ+ and BIZ Pro+",
     body: "Companies now have their own home at biz.galaxymc.us, a separate installable app with a calmer, more professional design. Discover companies, open full business profiles (cover and brand, key numbers, price chart, products, team, reviews, careers and partners), trade shares, run your own businesses and use the business network. Sign in with your normal GalaxySMP account, then add it to your home screen from your browser menu (Share > Add to Home Screen on iPhone). Your Galaxy plan now carries over: Galaxy+ is BIZ+ and Galaxy Pro+ is BIZ Pro+. BIZ+ adds more employees, products, listings and jobs, invoices up to $15,000 with a 0.5% fee, cover colours and a contact line. BIZ Pro+ adds the most room, invoices up to $50,000 with no invoice fee, a custom accent colour, analytics (profile views, trading volume, audience) and featured placement in Discover.",
   },
+  {
+    id: "2026-12-14-galaxy-id",
+    title: "Galaxy Business: sign in with Galaxy ID",
+    body: "The Galaxy Business app (biz.galaxymc.us) no longer asks for your username and password. Tap Sign in with Galaxy ID, confirm your GalaxySMP account on galaxymc.us (including two-step sign-in if you use it), and you are taken straight back. The app only receives a one-time sign-in that lasts two minutes and never sees your password. There is also a Sign out button in the app.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

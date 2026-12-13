@@ -96,6 +96,8 @@ const routes = [
   ["POST", "/api/auth/link/start", (req, env) => linkStart(req, env)],
   ["POST", "/api/auth/link/poll", (req, env) => linkPoll(req, env)],
   ["POST", "/api/auth/login", (req, env) => login(req, env)],
+  ["POST", "/api/id/grant", (req, env) => import("./routes/galaxyid.js").then((m) => m.grant(req, env))],
+  ["POST", "/api/id/exchange", (req, env) => import("./routes/galaxyid.js").then((m) => m.exchange(req, env))],
   ["POST", "/api/auth/login/2fa", (req, env) => import("./routes/twostep.js").then((m) => m.finishLogin(req, env))],
   ["GET", "/api/account/2fa", (req, env) => import("./routes/twostep.js").then((m) => m.status(req, env))],
   ["POST", "/api/account/2fa", (req, env) => import("./routes/twostep.js").then((m) => m.action(req, env))],
