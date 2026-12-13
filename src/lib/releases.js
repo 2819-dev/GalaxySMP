@@ -1190,6 +1190,11 @@ Find it at galaxymc.us/partner.`,
     title: "Light mode is now Light Aurora",
     body: "Light mode has moved from pink to a light version of Aurora: soft mint, sky and lavender backgrounds with white cards, teal accents and the same teal-to-violet gradient buttons as dark mode. The closed-site page, Community, Account and the staff area follow along.",
   },
+  {
+    id: "2026-12-13-polish-pass",
+    title: "Polish pass: readability and phone layout",
+    body: "A full tidy-up across the site. Text is easier to read in light mode (crate key names, Coming soon tags and the Cube label), header buttons are bigger on small phones, and the footer lines up neatly on phones. In Community on phones, Direct Messages and Friends no longer show the channel list faintly behind them, and the Send button always shows its arrow.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

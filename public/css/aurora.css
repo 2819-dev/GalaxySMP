@@ -121,7 +121,7 @@ input:focus, textarea:focus, select:focus, .input:focus { border-color: var(--ac
 html[data-theme="light"] {
   --bg: #eefaf7; --bg-raised: #f6fdfb; --surface: #ffffff; --surface-2: #e4f6f2; --surface-3: #d3eee8;
   --border: #c4e5de; --border-strong: #a6d3cb;
-  --text: #14303a; --text-2: #3a5a62; --text-3: #567880;
+  --text: #14303a; --text-2: #3a5a62; --text-3: #4a6b73;
   --ok: #1d9d6a; --bad: #d12f63; --warn: #b9780c;
   --glow-cyan: #62c8e8; --glow-blue: #7c9cf2; --glow-deep: #7a5cf0; --glow-violet: #b783f0; --glow-pink: #f06ab0;
   --grad-galaxy: linear-gradient(100deg, #0b8f7b 0%, #3a7fe0 50%, #7a5fe0 100%);
