@@ -27,6 +27,7 @@ export function homePage(page, { me, biz, toast }) {
   const stops = [];
   // image-first strips from the marketplace modules; a missing one simply doesn't show
   mountInto(strips, "Popular in the showcase", "showcase", "showcaseStrip", ctx, { wide: true, hideIfEmpty: true });
+  mountInto(strips, "Trending skills", "trust", "mountTrendingSkills", ctx, { hideIfEmpty: true });
   mountInto(strips, "Work that needs you", "gigs", "mountGigWidget", ctx, { wide: true, hideIfEmpty: true });
   const add = async (...a) => { const s = await mountInto(grid, ...a); if (s) stops.push(s); };
   // all sections load side by side; a missing or failing one just doesn't show
