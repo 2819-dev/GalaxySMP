@@ -104,7 +104,7 @@ function shell() {
   const installBtn = h("button", { type: "button", class: "biz-menu-item biz-install", text: "Install app", onclick: install, hidden: standalone() || !(deferredInstall || isIos()) });
   const menu = h("div", { class: "biz-menu", id: "biz-menu", hidden: true },
     h("div", { class: "biz-menu-head" }, h("b", { text: biz.name || me.username }), h("span", { class: `biz-tier ${tierCls}`, text: biz.tierName })),
-    ...[["businesses", "My companies"], ["portfolio", "My portfolio"], ["talent/me", "My talent profile"], ["projects/my", "My work and projects"], ["purchases", "My purchases"], ["inbox", "Notifications"], ["plans", "Plans"], ["more", "Settings and more"]].map(([k, l]) => h("a", { class: "biz-menu-item", href: `#/${k}`, text: l })),
+    ...[["businesses", "My companies"], ["portfolio", "My portfolio"], ["talent/me", "My talent profile"], ["projects/my", "My work and projects"], ["shop", "Shop"], ["purchases", "My purchases"], ["inbox", "Notifications"], ["plans", "Plans"], ["more", "Settings and more"]].map(([k, l]) => h("a", { class: "biz-menu-item", href: `#/${k}`, text: l })),
     installBtn,
     h("button", { type: "button", class: "biz-menu-item", id: "biz-hap", text: delight.haptics ? "Haptics: on" : "Haptics: off", onclick: (e) => { delight.haptics = !delight.haptics; e.target.textContent = delight.haptics ? "Haptics: on" : "Haptics: off"; } }),
     h("button", { type: "button", class: "biz-menu-item", text: delight.sounds ? "Sounds: on" : "Sounds: off", onclick: (e) => { delight.sounds = !delight.sounds; e.target.textContent = delight.sounds ? "Sounds: on" : "Sounds: off"; } }),

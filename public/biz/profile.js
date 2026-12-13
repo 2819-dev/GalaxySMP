@@ -57,6 +57,11 @@ export function profilePage(page, { id, toast, biz }) {
       root.append(box);
       import("/biz/invest.js").then((m) => m.mountInvestorPanel(box.lastChild, { company: d.company, toast })).catch(() => box.remove());
     }
+    if (d.company.status === "active" && !root.querySelector(".bp-store")) {
+      const sbox = h("section", { class: "bp-card bp-store" }, h("h2", { text: "Store" }), h("div", {}));
+      root.append(sbox);
+      import("/biz/commerce.js").then(async (m) => { const el = sbox.lastChild; await m.mountStorefront(el, { company: { id }, toast }); if (!el.children.length) sbox.remove(); }).catch(() => sbox.remove());
+    }
     if (!rep) return;
     try {
       const m = await import("/biz/rep.js");

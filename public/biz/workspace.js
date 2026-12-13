@@ -9,6 +9,7 @@ const TABS = [
   ["money", "Money", "money"],
   ["team", "Team", "team"],
   ["tools", "Tools", "tools"],
+  ["store", "Store", "commerce"],
   ["rep", "Reputation", "rep"],
   ["insights", "Insights", "insights"],
   ["invest", "Investors", "invest"],
@@ -53,7 +54,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
     else if (tab === "settings") settings(body, ctx);
     else {
       const [, , mod] = TABS.find(([k]) => k === tab);
-      const fn = { money: "mountMoney", team: "mountTeam", rep: "mountReputation", insights: "mountCompanyInsights", invest: "mountInvest", tools: "mountTools" }[tab];
+      const fn = { money: "mountMoney", team: "mountTeam", rep: "mountReputation", insights: "mountCompanyInsights", invest: "mountInvest", tools: "mountTools", store: "mountCommerceAdmin" }[tab];
       loadCss(mod);
       safeMount(body, mod, fn, ctx).then((stop) => { cleanup = stop; });
     }
