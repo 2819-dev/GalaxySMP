@@ -51,6 +51,7 @@ import * as livemap from "./routes/map.js";
 import * as emoji from "./routes/emoji.js";
 import * as trades from "./routes/trades.js";
 import * as shops from "./routes/shops.js";
+import * as stocks from "./routes/stocks.js";
 import * as joinreq from "./routes/joinrequests.js";
 import * as partners from "./routes/partners.js";
 import * as serverctl from "./routes/servercontrol.js";
@@ -131,6 +132,9 @@ const routes = [
   ["POST", "/api/trades", (req, env) => trades.createTrade(req, env)],
   ["POST", "/api/trades/:id/:action", trades.tradeAction],
   ["GET", "/api/shops", (req, env) => shops.listShops(req, env)],
+  ["GET", "/api/stocks", (req, env) => stocks.listStocks(req, env)],
+  ["POST", "/api/stocks", (req, env) => stocks.foundCompany(req, env)],
+  ["GET", "/api/stocks/:id", stocks.stockDetail],
   ["POST", "/api/join-requests", (req, env) => joinreq.createJoinRequest(req, env)],
   ["GET", "/api/network-servers", (req, env) => partners.publicServers(req, env)],
   ["POST", "/api/partner-requests", (req, env) => partners.createRequest(req, env)],
@@ -188,6 +192,10 @@ const routes = [
   ["POST", "/api/panel/join-requests/:id/messages", joinreq.ownerJoinMessage],
   ["POST", "/api/panel/join-requests/:id/decide", joinreq.decideJoinRequest],
   ["POST", "/api/shops/:id/buy", shops.buyFromShop],
+  ["POST", "/api/stocks/:id/buy", stocks.buyShares],
+  ["POST", "/api/stocks/:id/sell", stocks.sellShares],
+  ["POST", "/api/stocks/:id/dividend", stocks.payDividend],
+  ["POST", "/api/stocks/:id/delist", stocks.delistCompany],
   ["GET", "/api/emoji/:name", emoji.emojiImage],
   ["POST", "/api/panel/emoji", (req, env) => emoji.addEmoji(req, env)],
   ["POST", "/api/panel/emoji/:name/delete", emoji.deleteEmoji],

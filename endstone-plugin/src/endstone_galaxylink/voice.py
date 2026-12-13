@@ -340,6 +340,8 @@ class VoiceLink:
             self._on_main(lambda: self.plugin.rewards.from_website(msg))
         elif msg.get("type") == "eco":
             self._on_main(lambda: self.plugin.economy.from_website(msg))
+        elif msg.get("type") == "stock":  # Stock market on the website: take money for shares (answers ok/no)
+            self._on_main(lambda: self.plugin.economy.stock_from_website(msg))
         elif msg.get("type") == "announce":
             self._on_main(lambda: self.plugin.announcements.announce(str(msg.get("text") or "")[:300], by=str(msg.get("by") or "staff")))
         elif msg.get("type") == "stream_live":  # someone this player follows went live on the website (#Streams)

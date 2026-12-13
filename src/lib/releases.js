@@ -1195,6 +1195,11 @@ Find it at galaxymc.us/partner.`,
     title: "Polish pass: readability and phone layout",
     body: "A full tidy-up across the site. Text is easier to read in light mode (crate key names, Coming soon tags and the Cube label), header buttons are bigger on small phones, and the footer lines up neatly on phones. In Community on phones, Direct Messages and Friends no longer show the channel list faintly behind them, and the Send button always shows its arrow.",
   },
+  {
+    id: "2026-12-13-stock-market",
+    title: "New: the Stock Market",
+    body: "The Marketplace has a new Stocks tab. Start your own company or shop with some starting money, or buy shares in other players' businesses and watch the price move as people trade. Every company has 1,000 shares, prices rise when people buy and fall when they sell, and each trade has a small 2% fee. Founders can pay dividends to their shareholders. You can earn money or lose it, so only invest what you can afford to lose. Buying and starting a company needs the game server online.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

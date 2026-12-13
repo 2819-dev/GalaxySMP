@@ -187,6 +187,29 @@ class Economy:
             target.send_message(f"§7Your balance is now §e{self.balance_text(target)}§7 (changed by staff on the website).")
         self.plugin.logger.info(f"Website ({msg.get('by', 'staff')}) {action} money for {name}: {money.exact(cents)}")
 
+    def stock_from_website(self, msg):
+        """Stock market (Marketplace > Stocks): the website asks us to take money for shares or a new company.
+        We check the balance here (this server is the only place balances live) and answer yes or no.
+        Payouts go the other way through the normal rewards queue."""
+        ok, text = False, "Something went wrong. Nothing was taken."
+        try:
+            xuid = str(msg.get("xuid") or "")
+            cents = int(msg.get("cents") or 0)
+            if msg.get("op") != "debit" or not xuid.isdigit() or cents < 1 or cents > money.MAX_CENTS:
+                text = "That payment isn't valid. Nothing was taken."
+            elif not self.take(xuid, cents):
+                text = f"You don't have enough money. You have {money.exact(self.get(xuid))}."
+            else:
+                ok, text = True, "Paid."
+                target = next((p for p in self.plugin.server.online_players if str(p.xuid) == xuid), None)
+                if target:
+                    target.send_message(f"§7Stock market: §c-{money.exact(cents)}§7 ({str(msg.get('note') or '')[:60]}). Balance: §e{self.balance_text(target)}")
+        except Exception as e:
+            self.plugin.logger.warning(f"Stock market payment failed: {e}")
+        voice = getattr(self.plugin, "_voice", None)
+        if voice:
+            voice.send_json({"type": "answer", "req": msg.get("req"), "ok": ok, "message": text})
+
     # ---------- commands ----------
     def find_player(self, sender, name):
         name = str(name or "").strip().strip('"').strip()
