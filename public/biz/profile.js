@@ -52,6 +52,11 @@ export function profilePage(page, { id, toast, biz }) {
   }
   // trust, verified, theme and the pinned announcement come from the reputation module (the page works without it)
   async function decorate() {
+    if (d.company.status === "active" && !root.querySelector(".bp-investor")) {
+      const box = h("section", { class: "bp-card bp-investor" }, h("h2", { text: "For investors" }), h("div", {}));
+      root.append(box);
+      import("/biz/invest.js").then((m) => m.mountInvestorPanel(box.lastChild, { company: d.company, toast })).catch(() => box.remove());
+    }
     if (!rep) return;
     try {
       const m = await import("/biz/rep.js");

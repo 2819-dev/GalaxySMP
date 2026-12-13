@@ -141,7 +141,7 @@ function route() {
   if (r === "more") { morePage(page, { ...ctx, isStaff: Boolean(me.owner || (me.perms || []).includes("manage_economy") || (me.perms || []).includes("admin_panel")), signOut, install, canInstall: () => !standalone() && Boolean(deferredInstall || isIos()) }); return; }
   if (r === "portfolio") {
     const top = h("div", { class: "biz-grid" }); page.append(top);
-    import("/biz/kit.js").then(({ mountInto }) => mountInto(top, "Portfolio insights", "insights", "mountPortfolioInsights", ctx, { wide: true, hideIfEmpty: true }));
+    import("/biz/kit.js").then(({ mountInto }) => mountInto(top, "Portfolio insights", "insights", "mountPortfolioInsights", ctx, { wide: true, hideIfEmpty: true }).then(() => mountInto(top, "Dividends I received", "invest", "mountMyDividends", ctx, { wide: true, hideIfEmpty: true })));
     const host = h("div", {}); page.append(host);
     stop = mountStocks(host, { ...opts, tab: "portfolio" });
     return;

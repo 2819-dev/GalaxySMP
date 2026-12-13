@@ -1,7 +1,7 @@
 // Stocks tab inside the Marketplace: browse companies and shops, buy and sell shares, start your own.
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
-import { quoteBuy, quoteSell, FOUNDER_SHARES, TOTAL_SHARES, INDUSTRIES, filingFee } from "/js/stock-math.js";
+import { quoteBuyAt, quoteSellAt, FOUNDER_SHARES, TOTAL_SHARES, INDUSTRIES, filingFee } from "/js/stock-math.js";
 import { manageDialog } from "/js/company-manage.js";
 import { mountB2B } from "/js/company-b2b.js";
 
@@ -256,12 +256,12 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
         return;
       }
       if (side === "buy") {
-        const q = quoteBuy(c.reserve, c.pool, k());
+        const q = quoteBuyAt(c.reserve, c.pool, k(), c.scale || 1);
         if (!q) { preview.textContent = `You can buy up to ${c.maxBuy} shares at a time.`; preview.classList.add("bad"); return; }
         preview.replaceChildren("You pay ", h("b", { text: moneyExact(q.total) }), ` (${moneyExact(q.fee)} fee). The price moves to ${px(q.price)}.`);
       } else {
         if (c.mine && d.founderLocked) { preview.textContent = "As the founder you can't sell for the first 3 days."; preview.classList.add("bad"); return; }
-        const q = quoteSell(c.reserve, c.pool, k());
+        const q = quoteSellAt(c.reserve, c.pool, k(), c.scale || 1);
         if (k() > sellCap) { preview.textContent = c.mine ? `You must keep 30% of your company. You can sell up to ${sellCap}.` : `You own ${owned} ${owned === 1 ? "share" : "shares"}.`; preview.classList.add("bad"); return; }
         preview.replaceChildren("You get ", h("b", { text: moneyExact(q.net) }), ` (${moneyExact(q.fee)} fee). The price moves to ${px(q.price)}.`);
       }
@@ -335,12 +335,12 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
             const r = await postJson(`/api/stocks/${id}/order`, { type, shares: n, price: Math.round(Number(target.value) * 100) });
             toast(r.message || "Order placed.");
           } else if (side === "buy") {
-            const q = quoteBuy(c.reserve, c.pool, n);
+            const q = quoteBuyAt(c.reserve, c.pool, n, c.scale || 1);
             if (!q) throw new Error(`You can buy up to ${c.maxBuy} shares at a time.`);
             const r = await postJson(`/api/stocks/${id}/buy`, { shares: n, maxTotal: Math.ceil(q.total * 1.02) });
             toast(r.message || "Bought.");
           } else {
-            const q = quoteSell(c.reserve, c.pool, n);
+            const q = quoteSellAt(c.reserve, c.pool, n, c.scale || 1);
             if (n > sellCap || !q) throw new Error("You can't sell that many.");
             const r = await postJson(`/api/stocks/${id}/sell`, { shares: n, minNet: Math.floor(q.net * 0.98) });
             toast(r.message || "Sold.");
