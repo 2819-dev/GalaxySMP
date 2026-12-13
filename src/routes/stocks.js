@@ -130,6 +130,17 @@ export async function listStocks(request, env) {
   const emSet = new Map(emRows.map((x) => [Number(x.company_id), x.title]));
   const invRows = who.xuid ? await sql`SELECT company_id FROM company_invites WHERE xuid = ${who.xuid}` : [];
   const invSet = new Set(invRows.map((x) => Number(x.company_id)));
+  // What needs a Founder's attention: waiting job applications and a payday that is ready
+  const todo = new Map();
+  if (who.xuid) {
+    const ownIds = rows.filter((r) => r.owner_xuid === who.xuid).map((r) => Number(r.id));
+    if (ownIds.length) {
+      const apps = await sql`SELECT company_id, count(*)::int AS n FROM company_applications WHERE company_id = ANY(${ownIds}::bigint[]) AND status = 'pending' GROUP BY company_id`;
+      const pay = await sql`SELECT c.id FROM companies c WHERE c.id = ANY(${ownIds}::bigint[]) AND EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.wage_cents > 0) AND (c.last_payroll_at IS NULL OR c.last_payroll_at < now() - interval '24 hours')`;
+      for (const x of apps) todo.set(Number(x.company_id), { applications: x.n });
+      for (const x of pay) todo.set(Number(x.id), { ...(todo.get(Number(x.id)) || {}), payday: true });
+    }
+  }
   const watch = new Set((await sql`SELECT company_id FROM stock_watch WHERE user_id = ${who.user.id}`).map((w) => Number(w.company_id)));
   let value = 0, cost = 0;
   const companies = rows.map((r) => {
@@ -144,6 +155,7 @@ export async function listStocks(request, env) {
     s.role = s.mine ? "founder" : coSet.has(s.id) && h ? "cofounder" : emSet.has(s.id) ? "employee" : h ? "shareholder" : null;
     s.title = emSet.get(s.id) || null;
     s.invited = invSet.has(s.id);
+    s.todo = todo.get(s.id) || null;
     return s;
   });
   const pub = companies.filter((c) => c.visibility === "public");

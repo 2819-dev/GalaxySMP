@@ -1235,6 +1235,11 @@ Find it at galaxymc.us/partner.`,
     title: "Companies: profiles, products, news and a job board",
     body: "Founders and Co-Founders can now give their company a public profile with an icon, a tagline and where to find it in game, list up to 20 products or services with prices, and post company news. Founders can also post jobs. Players who can see the company can apply, and the Founder can hire or decline from Manage > Jobs; hiring gives the person the job's title and wage. Everything is on the company page and in the Manage dialog. None of this moves money, so it works even when the game server is offline.",
   },
+  {
+    id: "2026-12-14-company-manage-refined",
+    title: "Companies: simpler management",
+    body: "Managing a company is now organised into four tabs. Overview shows your cash, share price, team and payroll at a glance, a To do list (job applications waiting, payday ready, missing profile) and recent activity. Team has your employees, payroll, open jobs and applications together. Storefront holds your profile, products and news. Settings has rename, public or private, industry, invites and closing the company. In My companies, a company that needs you is marked on its Manage button and on the tab.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

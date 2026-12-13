@@ -216,3 +216,8 @@ html[data-theme="light"] .sx-tab[aria-selected="true"] { color: #fff; }
 .sx-formrow2 { grid-template-columns: 70px minmax(0, 1fr); }
 .sx-app { display: grid; gap: 8px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
 .sx-formpair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.sx-headline { display: grid; gap: 2px; }
+.sx-headline b { font-size: 1.15rem; }
+.sx-todo { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
+.sx-todo-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.sx-todo-row .btn { min-height: 38px; }

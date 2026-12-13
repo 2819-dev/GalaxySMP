@@ -58,7 +58,7 @@ export function mountStocks(body, { toast }) {
       card("Profit / loss", `${pf.pnl >= 0 ? "+" : "-"}${money(Math.abs(pf.pnl))}`, `${money(pf.cost)} invested`, tone(pf.pnl)),
       m ? card("Galaxy Market", money(m.cap), `${pct(m.change24)} today`, tone(m.change24)) : null));
     if (data.me && !data.me.linked) parts.push(h("p", { class: "sx-warn", text: "Link your Minecraft account first (Account > Link) to buy, sell or start a company." }));
-    const tabs = [["market", "Market"], ["portfolio", "Portfolio"], ["mine", `My companies${mineCos.length ? ` (${mineCos.length})` : ""}`], ["activity", "Activity"], ["leaders", "Leaders"]];
+    const tabs = [["market", "Market"], ["portfolio", "Portfolio"], ["mine", `My companies${mineCos.length ? ` (${mineCos.length})` : ""}${mineCos.some((c) => c.todo) ? " •" : ""}`], ["activity", "Activity"], ["leaders", "Leaders"]];
     parts.push(h("div", { class: "sx-tabs", role: "tablist" }, ...tabs.map(([k, l]) => h("button", { type: "button", role: "tab", class: "sx-tab", "aria-selected": String(tab === k), text: l, onclick: () => { tab = k; draw(); } }))));
     const view = h("div", { class: "sx-view" });
     parts.push(view);
@@ -121,7 +121,7 @@ export function mountStocks(body, { toast }) {
         h("button", { type: "button", class: "btn btn-primary", text: "Start a company", onclick: foundDialog })),
       mineCos.length ? h("div", { class: "sx-list" }, mineCos.map((c) => h("div", { class: "sx-mine" }, row(c),
         h("div", { class: "sx-mine-actions" },
-          ["founder", "cofounder"].includes(c.role) ? h("button", { type: "button", class: "btn btn-secondary", text: "Manage", onclick: () => manageDialog({ id: c.id, toast, onChange: load }) }) : null,
+          ["founder", "cofounder"].includes(c.role) ? h("button", { type: "button", class: "btn btn-primary", text: c.todo ? `Manage • ${[c.todo.applications ? `${c.todo.applications} new` : "", c.todo.payday ? "payday" : ""].filter(Boolean).join(", ")}` : "Manage", onclick: () => manageDialog({ id: c.id, toast, onChange: load }) }) : null,
           h("button", { type: "button", class: "btn btn-secondary", text: "Community", onclick: () => communityDialog(c, c.id) }))))) 
         : h("p", { class: "sx-empty", text: "You don't run or work at a company yet. Start one, or ask a Founder to hire you." }));
   }

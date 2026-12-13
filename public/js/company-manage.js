@@ -23,25 +23,50 @@ export function manageDialog({ id, toast, onChange }) {
   }
 
   function draw() {
-    const c = v.company;
-    const tabs = [["overview", "Overview"], ["business", "Business"], ["jobs", `Jobs${bz.applications.length ? ` (${bz.applications.length})` : ""}`], ["team", `Team (${v.employees.length})`], ...(c.visibility === "private" ? [["invites", `Invites (${v.invites.length})`]] : []), ["log", "Log"], ...(v.isFounder ? [["danger", "Close company"]] : [])];
+    const apps = bz.applications.length;
+    const tabs = [["overview", apps || ready() ? "Overview •" : "Overview"], ["team", `Team${apps ? ` (${apps} new)` : ` (${v.employees.length})`}`], ["store", "Storefront"], ["settings", "Settings"]];
     if (!tabs.some(([k]) => k === tab)) tab = "overview";
     nav.replaceChildren(...tabs.map(([k, l]) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(tab === k), text: l, onclick: () => { tab = k; draw(); } })));
-    box.replaceChildren(tab === "overview" ? overview() : tab === "business" ? business() : tab === "jobs" ? jobs() : tab === "team" ? team() : tab === "invites" ? invites() : tab === "log" ? log() : danger());
+    box.replaceChildren(tab === "overview" ? dashboard() : tab === "team" ? h("div", { class: "sx-pane" }, team(), jobs()) : tab === "store" ? business() : settings());
+  }
+  const ready = () => v.isFounder && v.payroll.total > 0 && !v.payroll.next;
+
+  // The first page: numbers at a glance, what needs doing, and the latest activity.
+  function dashboard() {
+    const c = v.company, t = v.treasury;
+    const todo = [];
+    if (bz.applications.length) todo.push(["📨", `${bz.applications.length} job ${bz.applications.length === 1 ? "application is" : "applications are"} waiting`, "Review", () => { tab = "team"; draw(); }]);
+    if (ready()) todo.push(["💵", `Payday is ready (${money(v.payroll.total)})`, "Run payroll", () => run("payroll", {})]);
+    if (!bz.profile.tagline && !bz.profile.emoji) todo.push(["✨", "Add an icon and tagline so people can find you", "Set up", () => { tab = "store"; draw(); }]);
+    if (!bz.products.length) todo.push(["🛒", "List what you sell", "Add products", () => { tab = "store"; draw(); }]);
+    if (v.isFounder && !v.employees.length && !bz.jobs.length) todo.push(["🧑‍🤝‍🧑", "Need help? Post a job", "Post a job", () => { tab = "team"; draw(); }]);
+    return h("div", { class: "sx-pane" },
+      h("div", { class: "sx-headline" }, h("b", { text: `${bz.profile.emoji ? `${bz.profile.emoji} ` : ""}${c.name}` }), h("span", { class: "text-3 small", text: bz.profile.tagline || `${c.ticker} · ${industryName(c.industry)}` })),
+      h("div", { class: "mk-facts" }, stat("Company cash", money(t.cash)), stat("Share price", money(t.price)), stat("Employees", `${v.employees.length} of ${v.limits.employees}`), stat("Payroll / payday", money(v.payroll.total)),
+        stat("Visibility", c.visibility === "private" ? "🔒 Private" : "Public"), stat("Open jobs", String(bz.jobs.length))),
+      todo.length ? h("div", { class: "sx-todo" }, h("b", { text: "To do" }), ...todo.map(([i, text, label, fn]) => h("div", { class: "sx-todo-row" }, h("span", { text: `${i} ${text}` }), h("button", { type: "button", class: "btn btn-secondary", text: label, onclick: fn }))))
+        : h("p", { class: "sx-prev", text: "✅ All caught up. Nothing needs your attention." }),
+      h("div", { class: "sx-holders" }, h("b", { text: "Recent activity" }),
+        ...(v.log.length ? v.log.slice(0, 6).map((l) => h("div", {}, h("span", { text: `${l.actor}: ${l.action}${l.detail ? ` · ${l.detail}` : ""}` }), h("span", { class: "text-3 small", text: when(l.at) }))) : [h("p", { class: "sx-empty", text: "Nothing yet." })])));
+  }
+
+  // Everything that changes how the company is set up, in one place.
+  function settings() {
+    return h("div", { class: "sx-pane" },
+      h("b", { text: "Company settings" }), basics(),
+      v.company.visibility === "private" ? h("div", { class: "sx-pane" }, h("b", { text: `Invites (${v.invites.length})` }), invites()) : null,
+      v.isFounder ? danger() : null);
   }
 
   const stat = (l, val) => h("div", {}, h("span", { text: l }), h("b", { text: String(val) }));
   const fee = (cents) => money(cents);
 
-  function overview() {
-    const c = v.company, t = v.treasury;
+  function basics() {
+    const c = v.company;
     const sel = h("select", { class: "input", "aria-label": "Industry", disabled: v.isFounder ? null : "" }, ...INDUSTRIES.map(([k, l]) => h("option", { value: k, text: l })));
     sel.value = c.industry;
     sel.addEventListener("change", () => run("industry", { value: sel.value }));
     return h("div", { class: "sx-pane" },
-      h("div", { class: "mk-facts" }, stat("Company cash", money(t.cash)), stat("Shares for sale", `${t.pool} of ${t.total}`), stat("Filing fees paid", money(c.filingPaid)), stat("Started", new Date(c.createdAt).toLocaleDateString()),
-        stat("Visibility", c.visibility === "private" ? "🔒 Private" : "Public"), stat("Industry", industryName(c.industry))),
-      c.description ? h("p", { class: "sx-desc", text: c.description }) : null,
       v.isFounder ? h("div", { class: "sx-manage-actions" },
         field("Industry", sel),
         h("button", { type: "button", class: "btn btn-secondary", text: `Rename (${fee(v.fees.rename)} fee)`, onclick: rename }),
