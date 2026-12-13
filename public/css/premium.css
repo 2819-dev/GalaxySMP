@@ -177,3 +177,39 @@ html[data-theme="light"] .sx-o-failed { color: #c0344a; }
 .sx-person { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8px 4px; border-bottom: 1px solid var(--border); }
 html[data-theme="light"] .sx-role-cofounder { color: #1f5fb8; background: rgba(47,111,208,.12); border-color: rgba(47,111,208,.4); }
 html[data-theme="light"] .sx-role-founder { color: #fff; background: linear-gradient(120deg, #0b8f7b, #6a4fdc); }
+
+/* ---------- Companies: tabbed layout + management ---------- */
+.sx-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sx-card { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); min-width: 0; }
+.sx-card b { font-size: 1.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-card .sx-sub { font-size: .75rem; }
+.sx-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.sx-tabs::-webkit-scrollbar { display: none; }
+.sx-tab { flex: 1 0 auto; height: 38px; padding: 0 14px; border-radius: 10px; border: 0; background: transparent; color: var(--text-2); font: 600 .86rem var(--font); cursor: pointer; white-space: nowrap; }
+.sx-tab[aria-selected="true"] { background: var(--btn-grad, linear-gradient(120deg,#2fe0b4,#6fd0ff 55%,#a98bff)); color: #04141f; }
+.sx-view { display: grid; gap: 12px; min-width: 0; }
+.sx-toolbar { display: grid; gap: 8px; }
+.sx-search { width: 100%; height: 42px; }
+.sx-toolbar .sx-sort { margin-left: 0; }
+.sx-h { margin: 6px 0 0; font-size: .95rem; }
+.sx-slots { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); }
+.sx-slots > div { display: grid; gap: 2px; min-width: 0; }
+.sx-mine { display: grid; gap: 6px; }
+.sx-mine-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.sx-mine-actions .btn { min-height: 40px; }
+.sx-id .sx-role { justify-self: start; margin-top: 2px; }
+.sx-role-employee { background: rgba(255,200,87,.18); color: #ffc857; border-color: rgba(255,200,87,.5); }
+.sx-manage, .sx-pane { display: grid; gap: 12px; min-width: 0; }
+.sx-subtabs { margin-bottom: 10px; }
+.sx-formrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sx-manage-actions { display: grid; gap: 10px; }
+.sx-payroll { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.sx-dangerzone { padding: 12px; border-radius: 14px; border: 1px solid rgba(255,123,138,.45); }
+.sx-prev.bad { color: #ff7b8a; }
+@media (max-width: 560px) {
+  .sx-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sx-cards .sx-card:last-child { grid-column: 1 / -1; }
+  .sx-formrow { grid-template-columns: 1fr; }
+}
+html[data-theme="light"] .sx-role-employee { color: #8a5a00; background: rgba(214,150,0,.14); border-color: rgba(214,150,0,.45); }
+html[data-theme="light"] .sx-tab[aria-selected="true"] { color: #fff; }

@@ -1,10 +1,11 @@
 // Stocks tab inside the Marketplace: browse companies and shops, buy and sell shares, start your own.
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
-import { quoteBuy, quoteSell, FOUNDER_SHARES, TOTAL_SHARES } from "/js/stock-math.js";
+import { quoteBuy, quoteSell, FOUNDER_SHARES, TOTAL_SHARES, INDUSTRIES, filingFee } from "/js/stock-math.js";
+import { manageDialog } from "/js/company-manage.js";
 
 const NS = "http://www.w3.org/2000/svg";
-const ROLE_NAMES = { founder: "Founder", cofounder: "Co-Founder", shareholder: "Shareholder" };
+const ROLE_NAMES = { founder: "Founder", cofounder: "Co-Founder", employee: "Employee", shareholder: "Shareholder" };
 const pct = (x) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
 const tone = (x) => (x > 0.0005 ? "up" : x < -0.0005 ? "down" : "flat");
 const px = (cents) => (cents >= 100000 ? money(Math.round(cents)) : `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: cents < 100 ? 3 : 2 })}`);
@@ -37,6 +38,9 @@ export function mountStocks(body, { toast }) {
   let data = null;
   let sort = "cap";
   let kind = "all";
+  let tab = "market";
+  let industry = "all";
+  let query = "";
   const root = h("div", { class: "sx" });
   body.append(root);
 
@@ -47,61 +51,102 @@ export function mountStocks(body, { toast }) {
   }
 
   function draw() {
-    const me = data.me, pf = data.portfolio;
+    const pf = data.portfolio, m = data.market, mineCos = data.companies.filter((c) => ["founder", "cofounder", "employee"].includes(c.role));
     const parts = [];
-    parts.push(h("div", { class: "sx-top" },
-      h("div", { class: "sx-pf" },
-        h("div", {}, h("span", { class: "sx-k", text: "Your shares" }), h("b", { text: money(pf.value) })),
-        h("div", {}, h("span", { class: "sx-k", text: "Invested" }), h("b", { text: money(pf.cost) })),
-        h("div", {}, h("span", { class: "sx-k", text: "Profit / loss" }), h("b", { class: `sx-${tone(pf.pnl)}`, text: `${pf.pnl >= 0 ? "+" : "-"}${money(Math.abs(pf.pnl))}` }))),
-      h("button", { type: "button", class: "btn btn-primary sx-new", text: "Start a company", onclick: foundDialog })));
-    const m = data.market;
-    if (m) parts.push(h("div", { class: "sx-index" },
-      h("div", {}, h("span", { class: "sx-k", text: "Galaxy Market" }), h("b", { text: money(m.cap) }), h("span", { class: `sx-chg sx-${tone(m.change24)}`, text: `${pct(m.change24)} today` })),
-      h("div", {}, h("span", { class: "sx-k", text: "Rising / falling" }), h("b", {}, h("span", { class: "sx-up", text: String(m.up) }), " / ", h("span", { class: "sx-down", text: String(m.down) }))),
-      h("div", {}, h("span", { class: "sx-k", text: "Traded today" }), h("b", { text: money(m.volume24) })),
-      h("div", {}, h("span", { class: "sx-k", text: "Companies" }), h("b", { text: String(m.companies) }))));
-    parts.push(h("p", { class: "sx-note", text: "Prices move when people buy and sell. You can make money or lose it, and a 2% fee applies to every trade. Only invest what you can afford to lose." }));
-    if (me && !me.linked) parts.push(h("p", { class: "sx-warn", text: "Link your Minecraft account first (Account > Link) to buy, sell or start a company." }));
+    parts.push(h("div", { class: "sx-cards" },
+      card("Your shares", money(pf.value), `${data.companies.filter((c) => c.held).length} positions`),
+      card("Profit / loss", `${pf.pnl >= 0 ? "+" : "-"}${money(Math.abs(pf.pnl))}`, `${money(pf.cost)} invested`, tone(pf.pnl)),
+      m ? card("Galaxy Market", money(m.cap), `${pct(m.change24)} today`, tone(m.change24)) : null));
+    if (data.me && !data.me.linked) parts.push(h("p", { class: "sx-warn", text: "Link your Minecraft account first (Account > Link) to buy, sell or start a company." }));
+    const tabs = [["market", "Market"], ["portfolio", "Portfolio"], ["mine", `My companies${mineCos.length ? ` (${mineCos.length})` : ""}`], ["activity", "Activity"], ["leaders", "Leaders"]];
+    parts.push(h("div", { class: "sx-tabs", role: "tablist" }, ...tabs.map(([k, l]) => h("button", { type: "button", role: "tab", class: "sx-tab", "aria-selected": String(tab === k), text: l, onclick: () => { tab = k; draw(); } }))));
+    const view = h("div", { class: "sx-view" });
+    parts.push(view);
+    root.replaceChildren(...parts);
+    if (tab === "market") marketView(view);
+    else if (tab === "portfolio") portfolioView(view);
+    else if (tab === "mine") mineView(view, mineCos);
+    else if (tab === "activity") { activityView(view); loadHistory(); }
+    else leadersView(view);
+  }
 
+  const card = (label, value, sub, t) => h("div", { class: "sx-card" }, h("span", { class: "sx-k", text: label }), h("b", { class: t ? `sx-${t}` : "", text: value }), sub ? h("span", { class: `sx-sub ${t ? `sx-${t}` : ""}`, text: sub }) : null);
+
+  function marketView(view) {
+    const m = data.market;
+    const search = h("input", { class: "input sx-search", type: "search", placeholder: "Search companies or tickers", "aria-label": "Search companies", value: query });
+    const ind = h("select", { class: "input sx-sort", "aria-label": "Industry" }, h("option", { value: "all", text: "All industries" }), ...INDUSTRIES.map(([k, l]) => h("option", { value: k, text: l })));
+    ind.value = industry;
+    const srt = h("select", { class: "input sx-sort", "aria-label": "Sort companies" }, ...[["cap", "Biggest"], ["up", "Top gainers"], ["down", "Top losers"], ["vol", "Most traded"], ["new", "Newest"]].map(([k, l]) => h("option", { value: k, text: l })));
+    srt.value = sort;
+    const list = h("div", { class: "sx-list" });
+    const paint = () => {
+      const q = query.trim().toLowerCase();
+      let rows = data.companies.filter((c) => (kind === "all" || c.kind === kind) && (industry === "all" || c.industry === industry) && (!q || c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q) || c.owner.toLowerCase().includes(q)));
+      const by = { cap: (a, b) => b.marketCap - a.marketCap, up: (a, b) => b.change24 - a.change24, down: (a, b) => a.change24 - b.change24, vol: (a, b) => b.volume24 - a.volume24, new: (a, b) => new Date(b.createdAt) - new Date(a.createdAt) };
+      rows = [...rows].sort(by[sort]);
+      list.replaceChildren(...(rows.length ? rows.map(row) : [h("p", { class: "sx-empty", text: data.companies.length ? "Nothing matches. Try another search or filter." : "No companies yet. Be the first to start one." })]));
+    };
+    search.addEventListener("input", () => { query = search.value; paint(); });
+    ind.addEventListener("change", () => { industry = ind.value; paint(); });
+    srt.addEventListener("change", () => { sort = srt.value; paint(); });
+    view.append(
+      m ? h("div", { class: "sx-index" },
+        h("div", {}, h("span", { class: "sx-k", text: "Rising / falling" }), h("b", {}, h("span", { class: "sx-up", text: String(m.up) }), " / ", h("span", { class: "sx-down", text: String(m.down) }))),
+        h("div", {}, h("span", { class: "sx-k", text: "Traded today" }), h("b", { text: money(m.volume24) })),
+        h("div", {}, h("span", { class: "sx-k", text: "Companies" }), h("b", { text: String(m.companies) }))) : null,
+      h("div", { class: "sx-toolbar" }, search, h("div", { class: "sx-filters" },
+        ...[["all", "All"], ["company", "Companies"], ["shop", "Shops"]].map(([k, l]) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(kind === k), text: l, onclick: (e) => { kind = k; e.currentTarget.parentNode.querySelectorAll(".sx-chip").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); paint(); } })), ind, srt)),
+      list,
+      h("p", { class: "sx-note", text: "Prices move when people buy and sell. You can make money or lose it, and a 2% fee applies to every trade. Only invest what you can afford to lose." }));
+    paint();
+  }
+
+  function portfolioView(view) {
+    const held = data.companies.filter((c) => c.held).sort((a, b) => b.held.value - a.held.value);
+    const watch = data.companies.filter((c) => c.watched && !c.held);
+    view.append(
+      h("h3", { class: "sx-h", text: "Your shares" }),
+      held.length ? h("div", { class: "sx-list" }, held.map(row)) : h("p", { class: "sx-empty", text: "You don't own any shares yet. Open the Market tab to find a company." }),
+      h("h3", { class: "sx-h", text: "★ Watchlist" }),
+      watch.length ? h("div", { class: "sx-list" }, watch.map(row)) : h("p", { class: "sx-empty", text: "Open a company and tap Watch to follow its price here." }));
+  }
+
+  function mineView(view, mineCos) {
+    const r = data.rules;
+    view.append(
+      h("div", { class: "sx-slots" },
+        h("div", {}, h("b", { text: r.maxCompanies == null ? "Unlimited company slots" : `${r.companies} of ${r.maxCompanies} company slots used` }),
+          h("span", { class: "text-3 small", text: r.maxCompanies == null ? "You can start as many as you like." : "Galaxy+ gets 3, Galaxy Pro+ gets 5. Extra slots are in the Store." })),
+        h("button", { type: "button", class: "btn btn-primary", text: "Start a company", onclick: foundDialog })),
+      mineCos.length ? h("div", { class: "sx-list" }, mineCos.map((c) => h("div", { class: "sx-mine" }, row(c),
+        h("div", { class: "sx-mine-actions" },
+          ["founder", "cofounder"].includes(c.role) ? h("button", { type: "button", class: "btn btn-secondary", text: "Manage", onclick: () => manageDialog({ id: c.id, toast, onChange: load }) }) : null,
+          h("button", { type: "button", class: "btn btn-secondary", text: "Community", onclick: () => communityDialog(c, c.id) }))))) 
+        : h("p", { class: "sx-empty", text: "You don't run or work at a company yet. Start one, or ask a Founder to hire you." }));
+  }
+
+  function activityView(view) {
     const orders = (data.orders || []).filter((o) => o.status === "pending" || o.status === "working" || (o.status !== "cancelled" && Date.now() - new Date(o.at) < 864e5));
     if (orders.length) {
-      parts.push(h("div", { class: "sx-orders" }, h("b", { text: "Your recent actions" }),
+      view.append(h("div", { class: "sx-orders" }, h("b", { text: "Your recent actions" }),
         ...orders.map((o) => h("div", { class: `sx-order sx-o-${o.status}` },
           h("span", { text: o.status === "pending" || o.status === "working" ? `Waiting: ${o.what}` : `${o.status === "done" ? "Done" : "Didn't go through"}: ${o.what}${o.message ? ` – ${o.message}` : ""}` }),
           o.status === "pending" ? h("button", { type: "button", class: "sx-chip", text: "Cancel", onclick: async () => { try { await postJson(`/api/stocks/orders/${o.id}/cancel`, {}); } catch (e) { toast(e.message); } load(); } }) : null))));
     }
-    const filters = h("div", { class: "sx-filters" },
-      ...[["all", "All"], ["company", "Companies"], ["shop", "Shops"], ["mine", "My shares"], ["watch", "★ Watchlist"], ["history", "History"], ["leaders", "Top investors"]].map(([k, l]) =>
-        h("button", { type: "button", class: "sx-chip", "aria-pressed": String(kind === k), text: l, onclick: () => { kind = k; draw(); } })),
-      (() => {
-        const s = h("select", { class: "input sx-sort", "aria-label": "Sort companies" },
-          ...[["cap", "Biggest"], ["up", "Top gainers"], ["down", "Top losers"], ["vol", "Most traded"], ["new", "Newest"]].map(([k, l]) => h("option", { value: k, text: l })));
-        s.value = sort;
-        s.addEventListener("change", () => { sort = s.value; draw(); });
-        return s;
-      })());
-    parts.push(filters);
+    view.append(historyView());
+  }
 
-    if (kind === "history") { parts.push(historyView()); root.replaceChildren(...parts); loadHistory(); return; }
-    if (kind === "leaders") {
-      parts.push(h("div", { class: "sx-holders sx-leaders" }, h("b", { text: "Top investors (value of their shares now)" }),
-        ...(data.leaders?.length ? data.leaders.map((x, i) => h("div", {}, h("span", { text: `${i + 1}. ${x.name} · ${x.positions} ${x.positions === 1 ? "company" : "companies"}` }), h("span", { text: money(x.value) }))) : [h("p", { class: "sx-empty", text: "Nobody owns shares yet." })])));
-      root.replaceChildren(...parts); return;
-    }
-    let list = data.companies.filter((c) => (kind === "all" ? true : kind === "mine" ? c.held : kind === "watch" ? c.watched : c.kind === kind));
-    const by = { cap: (a, b) => b.marketCap - a.marketCap, up: (a, b) => b.change24 - a.change24, down: (a, b) => a.change24 - b.change24, vol: (a, b) => b.volume24 - a.volume24, new: (a, b) => new Date(b.createdAt) - new Date(a.createdAt) };
-    list = [...list].sort(by[sort]);
-    if (!list.length) parts.push(h("p", { class: "sx-empty", text: kind === "mine" ? "You don't own any shares yet." : kind === "watch" ? "Your watchlist is empty. Open a company and tap Watch." : "No companies yet. Be the first to start one." }));
-    else parts.push(h("div", { class: "sx-list" }, list.map(row)));
-    root.replaceChildren(...parts);
+  function leadersView(view) {
+    view.append(h("div", { class: "sx-holders sx-leaders" }, h("b", { text: "Top investors (value of their shares now)" }),
+      ...(data.leaders?.length ? data.leaders.map((x, i) => h("div", {}, h("span", { text: `${i + 1}. ${x.name} · ${x.positions} ${x.positions === 1 ? "company" : "companies"}` }), h("span", { text: money(x.value) }))) : [h("p", { class: "sx-empty", text: "Nobody owns shares yet." })])));
   }
 
   let history = null;
   async function loadHistory() {
     if (history) return;
     try { history = await getJson("/api/stocks/history"); } catch (e) { toast(e.message); return; }
-    if (kind === "history") draw();
+    if (tab === "activity") draw();
   }
   function historyView() {
     if (!history) return h("p", { class: "sx-empty", text: "Loading…" });
@@ -115,11 +160,14 @@ export function mountStocks(body, { toast }) {
 
   function row(c) {
     const t = tone(c.change24);
+    const ind = (INDUSTRIES.find(([k]) => k === c.industry) || [0, ""])[1];
     return h("button", { type: "button", class: "sx-row", onclick: () => detail(c.id) },
       h("div", { class: "sx-id" },
         h("span", { class: "sx-tick", text: `${c.watched ? "★ " : ""}${c.ticker}` }),
-        h("div", {}, h("b", { class: "sx-name", text: c.name }),
-          h("span", { class: "sx-sub", text: `${c.kind === "shop" ? "Shop" : "Company"} by ${c.owner}${c.held ? ` · ${ROLE_NAMES[c.role] || "Shareholder"}, ${c.held.shares} shares` : ""}` }))),
+        h("div", {}, h("b", { class: "sx-name", text: `${c.visibility === "private" ? "🔒 " : ""}${c.name}` }),
+          h("span", { class: "sx-sub", text: `${c.kind === "shop" ? "Shop" : "Company"}${ind && c.industry !== "other" ? ` · ${ind}` : ""} by ${c.owner}` }),
+          c.role ? h("span", { class: `sx-role sx-role-${c.role}`, text: c.role === "employee" && c.title ? c.title : ROLE_NAMES[c.role] }) : c.invited ? h("span", { class: "sx-role", text: "Invited" }) : null,
+          c.held ? h("span", { class: "sx-sub", text: `${c.held.shares} shares · ${money(c.held.value)}` }) : null)),
       line(c.spark || [c.price], 80, 30, `sx-spark sx-${t}`),
       h("div", { class: "sx-px" }, h("b", { text: px(c.price) }), h("span", { class: `sx-chg sx-${t}`, text: pct(c.change24) })));
   }
@@ -184,17 +232,19 @@ export function mountStocks(body, { toast }) {
     const watchBtn = h("button", { type: "button", class: "btn btn-secondary", "aria-pressed": String(watched), text: watched ? "★ Watching" : "☆ Watch", onclick: async () => {
       try { await postJson(`/api/stocks/${id}/watch`, { on: !watched }); watched = !watched; watchBtn.textContent = watched ? "★ Watching" : "☆ Watch"; watchBtn.setAttribute("aria-pressed", String(watched)); load(); } catch (e) { toast(e.message); }
     } });
-    const isMember = Boolean(d.mine) || c.mine;
+    const isMember = Boolean(d.mine) || c.mine || ["cofounder", "employee"].includes(data.companies.find((x) => x.id === id)?.role);
     const extra = [watchBtn, isMember
       ? h("button", { type: "button", class: "btn btn-secondary", text: "Open community", onclick: () => communityDialog(c, id) })
       : h("p", { class: "sx-prev", style: "margin:0", text: "Own a share to join this company's community." })];
+    const myRole = data.companies.find((x) => x.id === id)?.role;
+    if (["founder", "cofounder"].includes(myRole)) extra.push(h("button", { type: "button", class: "btn btn-primary", text: "Manage company", onclick: () => manageDialog({ id, toast, onChange: load }) }));
     if (c.mine) {
       extra.push(h("button", { type: "button", class: "btn btn-secondary", text: "Pay a dividend", onclick: () => dividendDialog(c, id) }));
     }
     if (data.me?.canStaff) extra.push(h("button", { type: "button", class: "btn btn-secondary sx-danger", text: "Delist (staff)", onclick: () => delist(c) }));
 
     openDialog({
-      title: `${c.name} (${c.ticker})`,
+      title: `${c.visibility === "private" ? "🔒 " : ""}${c.name} (${c.ticker})`,
       body: h("div", { class: "form sx-sheet" },
         h("div", { class: "sx-head" }, h("b", { class: "sx-big", text: px(c.price) }), h("span", { class: `sx-chg sx-${t}`, text: `${pct(c.change24)} today` })),
         chartBox, h("div", { class: "sx-ranges" }, ...rangeBtns),
@@ -245,7 +295,7 @@ export function mountStocks(body, { toast }) {
   async function communityDialog(c, id) {
     let v;
     try { v = await getJson(`/api/stocks/${id}/community`); } catch (e) { toast(e.message); return; }
-    const badge = (role) => h("span", { class: `sx-role sx-role-${role}`, text: ROLE_NAMES[role] });
+    const badge = (role, title) => h("span", { class: `sx-role sx-role-${role}`, text: role === "employee" && title ? title : ROLE_NAMES[role] });
     const feed = h("div", { class: "sx-feed" });
     const people = h("div", { class: "sx-people", hidden: true });
     const ann = h("input", { type: "checkbox", id: "sx-ann" });
@@ -263,7 +313,7 @@ export function mountStocks(body, { toast }) {
         } })));
     function render() {
       feed.replaceChildren(...(v.posts.length ? v.posts.map((p) => h("div", { class: `sx-post${p.announcement ? " sx-ann" : ""}` },
-        h("div", { class: "sx-posthead" }, h("b", { text: p.name }), badge(p.role), p.pinned ? h("span", { class: "text-3 small", text: "📌 pinned" }) : null, h("span", { class: "text-3 small", text: new Date(p.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) })),
+        h("div", { class: "sx-posthead" }, h("b", { text: p.name }), badge(p.role, p.title), p.pinned ? h("span", { class: "text-3 small", text: "📌 pinned" }) : null, h("span", { class: "text-3 small", text: new Date(p.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) })),
         h("p", { text: p.body }),
         (p.mine || v.canModerate) || (v.canModerate && p.announcement) ? h("div", { class: "sx-postact" },
           v.canModerate && p.announcement ? h("button", { type: "button", class: "sx-link", text: p.pinned ? "Unpin" : "Pin", onclick: () => act(`/api/stocks/${id}/posts/${p.id}/pin`, { on: !p.pinned }) }) : null,
@@ -273,8 +323,8 @@ export function mountStocks(body, { toast }) {
       people.replaceChildren(
         v.description ? h("p", { class: "sx-desc", text: v.description }) : null,
         v.isFounder ? h("button", { type: "button", class: "btn btn-secondary", text: "Edit description", onclick: editAbout }) : null,
-        ...v.members.map((m) => h("div", { class: "sx-person" }, h("span", {}, h("b", { text: m.name }), " ", badge(m.role)), h("span", { class: "text-3 small", text: `${m.shares} ${m.shares === 1 ? "share" : "shares"}` }),
-          v.isFounder && m.role !== "founder" ? h("button", { type: "button", class: "sx-chip sx-mini", text: m.role === "cofounder" ? "Remove Co-Founder" : "Make Co-Founder", disabled: m.role !== "cofounder" && cos >= v.maxCofounders ? "" : null,
+        ...v.members.map((m) => h("div", { class: "sx-person" }, h("span", {}, h("b", { text: m.name }), " ", badge(m.role, m.title)), h("span", { class: "text-3 small", text: m.role === "employee" ? "Employee" : `${m.shares} ${m.shares === 1 ? "share" : "shares"}` }),
+          v.isFounder && (m.role === "cofounder" || m.role === "shareholder") ? h("button", { type: "button", class: "sx-chip sx-mini", text: m.role === "cofounder" ? "Remove Co-Founder" : "Make Co-Founder", disabled: m.role !== "cofounder" && cos >= v.maxCofounders ? "" : null,
             onclick: () => act(`/api/stocks/${id}/members`, { name: m.name, role: m.role === "cofounder" ? "shareholder" : "cofounder" }) }) : null)));
     }
     function editAbout() {
@@ -286,7 +336,7 @@ export function mountStocks(body, { toast }) {
     const dlg = openDialog({
       title: `${c.name} community`,
       body: h("div", { class: "form sx-community" }, h("div", { class: "sx-you" }, "You are a ", badge(v.role), ` of ${c.ticker}`), h("div", { class: "sx-filters" }, ...tabs), composer, feed, people,
-        h("p", { class: "text-3 small", style: "margin:0", text: "Only people who own shares can see this board. Be kind: the company's Founder and Co-Founders can remove posts." })),
+        h("p", { class: "text-3 small", style: "margin:0", text: "Only shareholders and employees can see this board. Be kind: the company's Founder and Co-Founders can remove posts." })),
       actions: [{ label: "Close" }],
     });
     const timer = setInterval(() => { if (!dlg.dialog.isConnected) clearInterval(timer); else refresh(); }, 20000);
@@ -332,20 +382,22 @@ export function mountStocks(body, { toast }) {
     const kindSel = h("select", { class: "input" }, h("option", { value: "company", text: "Company" }), h("option", { value: "shop", text: "Shop" }));
     const desc = h("input", { class: "input", maxlength: 200, placeholder: "What do you do? (optional)" });
     const seed = h("input", { class: "input", type: "number", min: r.seedMin / 100, max: r.seedMax / 100, step: 1, value: 1000, inputmode: "numeric" });
+    const indSel = h("select", { class: "input" }, ...INDUSTRIES.map(([k, l]) => h("option", { value: k, text: l })));
+    const visSel = h("select", { class: "input" }, h("option", { value: "public", text: "Public: anyone can find and buy shares" }), h("option", { value: "private", text: "Private: only people you invite" }));
     const info = h("p", { class: "sx-prev" });
     const upd = () => {
       const cents = Math.round(Number(seed.value) * 100) || 0;
-      info.replaceChildren("Your starting money of ", h("b", { text: moneyExact(cents) }), ` goes into the company. You keep ${FOUNDER_SHARES} of ${TOTAL_SHARES} shares and the other ${TOTAL_SHARES - FOUNDER_SHARES} go on sale. Starting price: `, h("b", { text: px(cents / (TOTAL_SHARES - FOUNDER_SHARES)) }), ".");
+      info.replaceChildren("Your starting money of ", h("b", { text: moneyExact(cents) }), " goes into the company. The filing fee is ", h("b", { text: moneyExact(filingFee(cents)) }), " (2%, minimum $50), so you pay ", h("b", { text: moneyExact(cents + filingFee(cents)) }), " in total. The fee isn't part of the company.", h("br"), ` You keep ${FOUNDER_SHARES} of ${TOTAL_SHARES} shares and the other ${TOTAL_SHARES - FOUNDER_SHARES} go on sale. Starting price: `, h("b", { text: px(cents / (TOTAL_SHARES - FOUNDER_SHARES)) }), ".");
     };
     seed.addEventListener("input", upd); upd();
     openDialog({
       title: "Start a company",
       body: h("div", { class: "form" },
-        field("Name", name), field("Ticker (3 to 5 capital letters)", ticker), field("Type", kindSel), field("Description", desc),
+        field("Name", name), field("Ticker (3 to 5 capital letters)", ticker), field("Type", kindSel), field("Industry", indSel), field("Who can see it?", visSel), field("Description", desc),
         field(`Starting money (${money(r.seedMin)} to ${money(r.seedMax)})`, seed), info,
         h("p", { class: "text-3 small", style: "margin:0", text: `You can't sell for ${r.lockDays} days and must always keep 30% of your shares. ${r.maxCompanies == null ? "You have unlimited company slots." : `You're using ${r.companies} of ${r.maxCompanies} company ${r.maxCompanies === 1 ? "slot" : "slots"}.`} If the game server is offline, it starts when the server is back.` })),
       actions: [{ label: "Cancel" }, { label: "Start", kind: "primary", onClick: async () => {
-        const res = await postJson("/api/stocks", { name: name.value.trim(), ticker: ticker.value.trim().toUpperCase(), kind: kindSel.value, description: desc.value.trim(), seed: Math.round(Number(seed.value) * 100) });
+        const res = await postJson("/api/stocks", { name: name.value.trim(), ticker: ticker.value.trim().toUpperCase(), kind: kindSel.value, industry: indSel.value, visibility: visSel.value, description: desc.value.trim(), seed: Math.round(Number(seed.value) * 100) });
         toast(res.message || "Started."); await load();
         if (res.id) detail(res.id);
       } }],

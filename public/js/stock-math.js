@@ -42,3 +42,15 @@ export function quoteSell(reserve, pool, k) {
 
 // Valid ticker: 3 to 5 capital letters.
 export const TICKER_RE = /^[A-Z]{3,5}$/;
+
+// Filing fees (money paid to the "state": it leaves the economy).
+export const FILING_MIN = 5_000;        // $50
+export const FILING_RATE = 0.02;        // 2% of the starting money
+export const FILING_MAX = 200_000;      // $2,000
+export const RENAME_FEE = 50_000;       // $500
+export const VISIBILITY_FEE = 10_000;   // $100 to switch between public and private
+export const filingFee = (seed) => Math.min(FILING_MAX, Math.max(FILING_MIN, Math.round(seed * FILING_RATE)));
+export const INDUSTRIES = [["other", "Other"], ["mining", "Mining"], ["farming", "Farming"], ["building", "Building"], ["retail", "Retail"], ["food", "Food"], ["tech", "Technology"], ["gaming", "Gaming"], ["finance", "Finance"]];
+export const MAX_EMPLOYEES = 10;
+export const MAX_INVITES = 50;
+export const MAX_WAGE = 500_000;        // $5,000 per payday and employee

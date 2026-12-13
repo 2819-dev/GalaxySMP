@@ -1225,6 +1225,11 @@ Find it at galaxymc.us/partner.`,
     title: "The Stock Market has its own channel: #Companies",
     body: "The Stock Market moved out of the Marketplace into its own channel, #Companies, in the Market category. Everything is the same: start a company, trade shares, set limit orders, follow your watchlist and open each company's community. Old links to Marketplace > Stocks open #Companies automatically.",
   },
+  {
+    id: "2026-12-13-company-management",
+    title: "Companies: management, filing fees, private companies and employees",
+    body: "#Companies has a cleaner layout with Market, Portfolio, My companies, Activity and Leaders tabs, plus search and industry filters. Founders and Co-Founders get a Manage dialog: hire employees with a job title and a wage and run payroll once a day, invite people to a private company, rename it, switch it between public and private, change its industry, read the activity log, and close it after the first 3 days (shareholders are paid out). Starting a company now has a filing fee of 2% of the starting money (minimum $50, maximum $2,000), shown before you confirm. Renaming costs $500 and switching public or private costs $100. Private companies are only visible to their shareholders, employees and invited players. Employees can join their company's community. Fees and payroll are paid from your in-game balance, so the game server needs to be online and GalaxyLink 2.112.0 installed.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

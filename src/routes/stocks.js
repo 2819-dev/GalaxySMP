@@ -19,7 +19,7 @@ import { voiceStub } from "./voice.js";
 import { queueReward, sendRewards } from "./rewards.js";
 import {
   TOTAL_SHARES, FOUNDER_SHARES, POOL_START, FOUNDER_MIN_KEEP, FOUNDER_LOCK_DAYS, SEED_MIN, SEED_MAX, MAX_COMPANIES_PER_PLAYER,
-  TICKER_RE, quoteBuy, quoteSell, spot, maxBuy, MAX_PER_TRADE,
+  TICKER_RE, filingFee, INDUSTRIES, quoteBuy, quoteSell, spot, maxBuy, MAX_PER_TRADE,
 } from "../../public/js/stock-math.js";
 
 // How many companies a player can run: the plan (Free 1, Galaxy+ 3, Galaxy Pro+ 5) plus the slots bought in the Store. The owner has no limit.
@@ -96,7 +96,7 @@ function shape(c, extra = {}) {
   return {
     id: Number(c.id), name: c.name, ticker: c.ticker, kind: c.kind, description: c.description, owner: c.owner_name,
     price, change24: base > 0 ? (price - base) / base : 0, marketCap: price * Number(c.shares_total), reserve, pool, total: Number(c.shares_total),
-    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, maxBuy: maxBuy(pool), ...extra,
+    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, maxBuy: maxBuy(pool), visibility: c.visibility || "public", industry: c.industry || "other", ...extra,
   };
 }
 
@@ -109,7 +109,11 @@ export async function listStocks(request, env) {
       (SELECT price_after FROM stock_trades t WHERE t.company_id = c.id AND t.created_at < now() - interval '24 hours' ORDER BY t.id DESC LIMIT 1) AS p24,
       (SELECT price_after FROM stock_trades t WHERE t.company_id = c.id AND t.side = 'found' LIMIT 1) AS p0,
       (SELECT COALESCE(sum(cents), 0) FROM stock_trades t WHERE t.company_id = c.id AND t.side IN ('buy', 'sell') AND t.created_at > now() - interval '24 hours') AS vol24
-      FROM companies c WHERE c.status = 'active' ORDER BY (c.reserve_cents::numeric / c.pool_shares) * c.shares_total DESC LIMIT 200`;
+      FROM companies c WHERE c.status = 'active' AND (c.visibility = 'public' OR (${who.xuid}::text IS NOT NULL AND (c.owner_xuid = ${who.xuid}::text
+        OR EXISTS (SELECT 1 FROM stock_holdings h WHERE h.company_id = c.id AND h.xuid = ${who.xuid}::text AND h.shares > 0)
+        OR EXISTS (SELECT 1 FROM company_invites i WHERE i.company_id = c.id AND i.xuid = ${who.xuid}::text)
+        OR EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.xuid = ${who.xuid}::text))))
+      ORDER BY (c.reserve_cents::numeric / c.pool_shares) * c.shares_total DESC LIMIT 200`;
   const ids = rows.map((r) => Number(r.id));
   const trades = ids.length ? await sql`
     SELECT company_id, price_after FROM stock_trades WHERE company_id = ANY(${ids}::bigint[]) AND created_at > now() - interval '7 days' ORDER BY id LIMIT 6000` : [];
@@ -122,6 +126,10 @@ export async function listStocks(request, env) {
   const mineCount = who.xuid ? (await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active'`)[0].n : 0;
   const coRows = who.xuid ? await sql`SELECT company_id FROM company_members WHERE xuid = ${who.xuid} AND role = 'cofounder'` : [];
   const coSet = new Set(coRows.map((x) => Number(x.company_id)));
+  const emRows = who.xuid ? await sql`SELECT company_id, title FROM company_employees WHERE xuid = ${who.xuid}` : [];
+  const emSet = new Map(emRows.map((x) => [Number(x.company_id), x.title]));
+  const invRows = who.xuid ? await sql`SELECT company_id FROM company_invites WHERE xuid = ${who.xuid}` : [];
+  const invSet = new Set(invRows.map((x) => Number(x.company_id)));
   const watch = new Set((await sql`SELECT company_id FROM stock_watch WHERE user_id = ${who.user.id}`).map((w) => Number(w.company_id)));
   let value = 0, cost = 0;
   const companies = rows.map((r) => {
@@ -133,16 +141,20 @@ export async function listStocks(request, env) {
       value += sellNet; cost += Number(h.cost_cents);
     }
     s.watched = watch.has(s.id);
-    s.role = s.mine ? "founder" : h && coSet.has(s.id) ? "cofounder" : h ? "shareholder" : null;
+    s.role = s.mine ? "founder" : coSet.has(s.id) && h ? "cofounder" : emSet.has(s.id) ? "employee" : h ? "shareholder" : null;
+    s.title = emSet.get(s.id) || null;
+    s.invited = invSet.has(s.id);
     return s;
   });
-  const cap = companies.reduce((a, c) => a + c.marketCap, 0);
-  const capBefore = companies.reduce((a, c) => a + c.marketCap / (1 + c.change24 || 1), 0);
-  const market = { companies: companies.length, cap, change24: capBefore > 0 ? (cap - capBefore) / capBefore : 0, volume24: companies.reduce((a, c) => a + c.volume24, 0),
-    up: companies.filter((c) => c.change24 > 0.0005).length, down: companies.filter((c) => c.change24 < -0.0005).length };
+  const pub = companies.filter((c) => c.visibility === "public");
+  const cap = pub.reduce((a, c) => a + c.marketCap, 0);
+  const capBefore = pub.reduce((a, c) => a + c.marketCap / (1 + c.change24 || 1), 0);
+  const market = { companies: pub.length, cap, change24: capBefore > 0 ? (cap - capBefore) / capBefore : 0, volume24: pub.reduce((a, c) => a + c.volume24, 0),
+    up: pub.filter((c) => c.change24 > 0.0005).length, down: pub.filter((c) => c.change24 < -0.0005).length };
   // top investors: what their shares are worth right now (the pool price, before fees)
-  const price = new Map(companies.map((c) => [c.id, c.price]));
-  const hold = ids.length ? await sql`SELECT xuid, name, company_id, shares FROM stock_holdings WHERE shares > 0 AND company_id = ANY(${ids}::bigint[]) LIMIT 5000` : [];
+  const price = new Map(pub.map((c) => [c.id, c.price]));
+  const pubIds = pub.map((c) => c.id);
+  const hold = pubIds.length ? await sql`SELECT xuid, name, company_id, shares FROM stock_holdings WHERE shares > 0 AND company_id = ANY(${pubIds}::bigint[]) LIMIT 5000` : [];
   const worth = new Map();
   for (const x of hold) { const w = worth.get(x.xuid) || { name: x.name, value: 0, positions: 0 }; w.value += Math.round(Number(x.shares) * (price.get(Number(x.company_id)) || 0)); w.positions += 1; worth.set(x.xuid, w); }
   const leaders = [...worth.values()].sort((a, b) => b.value - a.value).slice(0, 10);
@@ -163,7 +175,7 @@ export async function stockDetail(request, env, ctx, url, params) {
   const who = await me(request, env, sql);
   const id = Number(params.id);
   const [c] = await sql`SELECT c.*, (SELECT COALESCE(sum(cents), 0) FROM stock_trades t WHERE t.company_id = c.id AND t.side IN ('buy', 'sell') AND t.created_at > now() - interval '24 hours') AS vol24 FROM companies c WHERE c.id = ${id}`;
-  if (!c) throw new HttpError(404, "That company doesn't exist.");
+  if (!c || !(await canSee(sql, c, who.xuid))) throw new HttpError(404, "That company doesn't exist.");
   const [chart, holders, recent, mineRow, ath, divs, wrow] = await Promise.all([
     sql`SELECT price_after, created_at FROM stock_trades WHERE company_id = ${id} AND side <> 'dividend' AND created_at > now() - ${RANGES[range]}::interval ORDER BY id DESC LIMIT 1500`,
     sql`SELECT name, xuid, shares FROM stock_holdings WHERE company_id = ${id} AND shares > 0 ORDER BY shares DESC LIMIT 8`,
@@ -203,12 +215,14 @@ export async function foundCompany(request, env) {
   const kind = body.kind === "shop" ? "shop" : "company";
   const description = body.description ? await clean(sql, body.description, 200, "Description") : "";
   await clean(sql, ticker, 5, "Ticker");
-  const p = { name, ticker, kind, description, seed: Math.floor(Number(body.seed)) };
+  const industry = INDUSTRIES.some(([k]) => k === body.industry) ? body.industry : "other";
+  const visibility = body.visibility === "private" ? "private" : "public";
+  const p = { name, ticker, kind, description, seed: Math.floor(Number(body.seed)), industry, visibility };
   try { return json(await runFound(env, sql, who, p)); }
   catch (e) { if (e.offline) return enqueue(sql, who, "found", null, p, `start ${name} (${ticker})`); throw e; }
 }
 
-async function runFound(env, sql, who, { name, ticker, kind, description, seed }) {
+async function runFound(env, sql, who, { name, ticker, kind, description, seed, industry = "other", visibility = "public" }) {
   if (!(seed >= SEED_MIN && seed <= SEED_MAX)) throw new HttpError(400, `Put in between ${dollars(SEED_MIN)} and ${dollars(SEED_MAX)} to start the company.`);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active'`;
   const slots = await companySlots(env, sql, who.user.id, who.xuid);
@@ -216,27 +230,28 @@ async function runFound(env, sql, who, { name, ticker, kind, description, seed }
   const [dupe] = await sql`SELECT 1 AS x FROM companies WHERE ticker = ${ticker} OR lower(name) = lower(${name}) LIMIT 1`;
   if (dupe) throw new HttpError(409, "A company already uses that name or ticker.");
 
-  await debit(env, who.xuid, seed, `Started ${ticker}`);
+  const fee = filingFee(seed);   // the filing fee leaves the economy
+  await debit(env, who.xuid, seed + fee, `Started ${ticker} (incl. ${dollars(fee)} filing fee)`);
   const price = seed / POOL_START;
   let created;
   try {
     created = await sql`
       WITH c AS (
-        INSERT INTO companies (owner_xuid, owner_user_id, owner_name, name, ticker, kind, description, shares_total, pool_shares, reserve_cents)
-        VALUES (${who.xuid}::text, ${who.user.id}::bigint, ${who.name}::text, ${name}::text, ${ticker}::text, ${kind}::text, ${description}::text, ${TOTAL_SHARES}::int, ${POOL_START}::int, ${seed}::bigint)
+        INSERT INTO companies (owner_xuid, owner_user_id, owner_name, name, ticker, kind, description, shares_total, pool_shares, reserve_cents, industry, visibility, filing_cents)
+        VALUES (${who.xuid}::text, ${who.user.id}::bigint, ${who.name}::text, ${name}::text, ${ticker}::text, ${kind}::text, ${description}::text, ${TOTAL_SHARES}::int, ${POOL_START}::int, ${seed}::bigint, ${industry}::text, ${visibility}::text, ${fee}::bigint)
         ON CONFLICT DO NOTHING RETURNING id),
       h AS (INSERT INTO stock_holdings (company_id, xuid, name, shares, cost_cents) SELECT id, ${who.xuid}::text, ${who.name}::text, ${FOUNDER_SHARES}::int, ${seed}::bigint FROM c RETURNING 1),
       t AS (INSERT INTO stock_trades (company_id, xuid, name, side, shares, cents, price_after) SELECT id, ${who.xuid}::text, ${who.name}::text, 'found', ${FOUNDER_SHARES}::int, ${seed}::bigint, ${price}::numeric FROM c RETURNING 1)
       SELECT id FROM c`;
   } catch (e) {
-    await pay(env, sql, who.xuid, who.name, seed, `Stock market: refund for starting ${ticker}`);
+    await pay(env, sql, who.xuid, who.name, seed + fee, `Stock market: refund for starting ${ticker}`);
     throw e;
   }
   if (!created.length) {
-    await pay(env, sql, who.xuid, who.name, seed, `Stock market: refund for starting ${ticker}`);
+    await pay(env, sql, who.xuid, who.name, seed + fee, `Stock market: refund for starting ${ticker}`);
     throw new HttpError(409, "A company already uses that name or ticker. You weren't charged.");
   }
-  return { ok: true, id: Number(created[0].id), message: `${name} (${ticker}) is now listed. You own ${FOUNDER_SHARES} of its ${TOTAL_SHARES} shares.` };
+  return { ok: true, id: Number(created[0].id), message: `${name} (${ticker}) is now ${visibility === "private" ? "registered as a private company" : "listed"}. You own ${FOUNDER_SHARES} of its ${TOTAL_SHARES} shares. Filing fee paid: ${dollars(fee)}.` };
 }
 
 async function loadActive(sql, id) {
@@ -264,6 +279,7 @@ export async function buyShares(request, env, ctx, url, params) {
 async function runBuy(env, sql, who, { id, k, maxTotal }) {
   const body = { maxTotal };
   const c = await loadActive(sql, id);
+  if (!(await canSee(sql, c, who.xuid))) throw new HttpError(403, "This company is private. Ask its Founder for an invite to buy shares.");
   const q = quoteBuy(Number(c.reserve_cents), Number(c.pool_shares), k);
   if (!q) throw new HttpError(400, `You can buy 1 to ${maxBuy(Number(c.pool_shares))} shares at a time.`);
   if (body.maxTotal != null && q.total > Number(body.maxTotal)) throw new HttpError(409, "The price moved. Check the new price and try again.");
@@ -376,14 +392,10 @@ async function runDividend(env, sql, who, { id, per }) {
   return { ok: true, message: `Paid ${dollars(total)} to your shareholders (${dollars(per)} per share).` };
 }
 
-// POST /api/stocks/:id/delist   (staff with "manage the economy"): everyone is paid their share of the pool
-export async function delistCompany(request, env, ctx, url, params) {
-  const sql = getDb(env);
-  const user = await requireUser(request, env);
-  if (!can(user, "manage_economy")) throw new HttpError(403, "Your rank can't manage the economy.");
-  const id = Number(params.id);
-  const c = await loadActive(sql, id);
-  const reason = `Stock market: ${c.ticker} was delisted, your payout`;
+// Closes a company: every shareholder is paid their share of the pool's cash.
+export async function doDelist(env, sql, c, why, actorName) {
+  const id = Number(c.id);
+  const reason = `Stock market: ${c.ticker} ${why}, your payout`;
   const done = await sql`
     WITH cc AS (SELECT id, reserve_cents, pool_shares, shares_total FROM companies WHERE id = ${id} AND status = 'active' FOR UPDATE),
     pays AS (INSERT INTO game_rewards (xuid, name, cents, reason)
@@ -391,11 +403,22 @@ export async function delistCompany(request, env, ctx, url, params) {
                 FROM stock_holdings h JOIN cc ON cc.id = h.company_id WHERE h.shares > 0 AND cc.shares_total > cc.pool_shares RETURNING 1),
     gone AS (DELETE FROM stock_holdings WHERE company_id = ${id} AND EXISTS (SELECT 1 FROM cc) RETURNING 1),
     upd AS (UPDATE companies SET status = 'delisted', reserve_cents = 0, delisted_at = now() WHERE id = ${id} AND id IN (SELECT id FROM cc) RETURNING id),
-    tr AS (INSERT INTO stock_trades (company_id, xuid, name, side, price_after) SELECT id, '', ${user.username}::text, 'delist', 0 FROM upd RETURNING 1)
+    tr AS (INSERT INTO stock_trades (company_id, xuid, name, side, price_after) SELECT id, '', ${actorName}::text, 'delist', 0 FROM upd RETURNING 1)
     SELECT (SELECT count(*) FROM upd)::int AS n, (SELECT count(*) FROM pays)::int AS paid`;
   await sendRewards(env, sql).catch(() => {});
+  return Number(done[0]?.paid || 0);
+}
+
+// POST /api/stocks/:id/delist   (staff with "manage the economy"): everyone is paid their share of the pool
+export async function delistCompany(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const user = await requireUser(request, env);
+  if (!can(user, "manage_economy")) throw new HttpError(403, "Your rank can't manage the economy.");
+  const id = Number(params.id);
+  const c = await loadActive(sql, id);
+  const paid = await doDelist(env, sql, c, "was delisted", user.username);
   await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, 'stock_delist', ${JSON.stringify({ id, ticker: c.ticker })}::jsonb)`;
-  return json({ ok: true, message: `${c.name} was delisted. ${done[0]?.paid || 0} shareholders were paid out of its pool.` });
+  return json({ ok: true, message: `${c.name} was delisted. ${paid} shareholders were paid out of its pool.` });
 }
 
 // POST /api/stocks/orders/:id/cancel
@@ -424,6 +447,7 @@ export async function placeOrder(request, env, ctx, url, params) {
   const target = Math.floor(Number(body.price));
   if (!(target >= 1)) throw new HttpError(400, "Choose a price.");
   const c = await loadActive(sql, id);
+  if (type === "limit_buy" && !(await canSee(sql, c, who.xuid))) throw new HttpError(403, "This company is private. Ask its Founder for an invite to buy shares.");
   const now = spot(Number(c.reserve_cents), Number(c.pool_shares));
   if (type === "limit_buy" && target >= now) throw new HttpError(400, "A limit buy waits for the price to fall to your price, so it has to be lower than the price now. To buy now, use Buy.");
   if (type === "limit_sell" && target <= now) throw new HttpError(400, "A limit sell waits for the price to rise to your price, so it has to be higher than the price now. To sell now, use Sell.");
@@ -510,18 +534,30 @@ const MAX_COFOUNDERS = 3;
 const POST_MAX = 280;
 const KEEP_POSTS = 300;
 
+// Who may see a private company: its founder, shareholders, employees and people the Founder invited.
+async function canSee(sql, c, xuid) {
+  if (c.visibility !== "private") return true;
+  if (!xuid) return false;
+  if (xuid === c.owner_xuid) return true;
+  const [r] = await sql`SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM stock_holdings WHERE company_id = ${Number(c.id)} AND xuid = ${xuid} AND shares > 0)
+                                          OR EXISTS (SELECT 1 FROM company_invites WHERE company_id = ${Number(c.id)} AND xuid = ${xuid})
+                                          OR EXISTS (SELECT 1 FROM company_employees WHERE company_id = ${Number(c.id)} AND xuid = ${xuid})`;
+  return Boolean(r);
+}
+
 async function roleOf(sql, c, xuid) {
   if (!xuid) return null;
   const [h] = await sql`SELECT shares FROM stock_holdings WHERE company_id = ${Number(c.id)} AND xuid = ${xuid} AND shares > 0`;
   if (xuid === c.owner_xuid) return "founder";
-  if (!h) return null;
+  const [e] = await sql`SELECT 1 AS x FROM company_employees WHERE company_id = ${Number(c.id)} AND xuid = ${xuid}`;
+  if (!h) return e ? "employee" : null;
   const [m] = await sql`SELECT 1 AS x FROM company_members WHERE company_id = ${Number(c.id)} AND xuid = ${xuid} AND role = 'cofounder'`;
-  return m ? "cofounder" : "shareholder";
+  return m ? "cofounder" : e ? "employee" : "shareholder";
 }
 async function memberOnly(sql, who, id) {
   const c = await loadActive(sql, id);
   const role = await roleOf(sql, c, who.xuid);
-  if (!role) throw new HttpError(403, "Only people who own shares of this company can use its community. Buy a share to join.");
+  if (!role) throw new HttpError(403, "Only shareholders and employees can use this company's community. Buy a share to join.");
   return { c, role, mod: role === "founder" || role === "cofounder" };
 }
 
@@ -531,19 +567,25 @@ export async function communityView(request, env, ctx, url, params) {
   const who = linked(await me(request, env, sql));
   const id = Number(params.id);
   const { c, role, mod } = await memberOnly(sql, who, id);
-  const [posts, holders, cos] = await Promise.all([
+  const [posts, holders, cos, emps] = await Promise.all([
     sql`SELECT id, xuid, name, body, announcement, pinned, created_at FROM company_posts WHERE company_id = ${id} AND deleted_at IS NULL ORDER BY pinned DESC, id DESC LIMIT 80`,
     sql`SELECT name, xuid, shares FROM stock_holdings WHERE company_id = ${id} AND shares > 0 ORDER BY shares DESC LIMIT 200`,
     sql`SELECT xuid FROM company_members WHERE company_id = ${id} AND role = 'cofounder'`,
+    sql`SELECT xuid, name, title FROM company_employees WHERE company_id = ${id}`,
   ]);
   const co = new Set(cos.map((x) => x.xuid));
-  const roleFor = (x) => (x === c.owner_xuid ? "founder" : co.has(x) ? "cofounder" : "shareholder");
-  const order = { founder: 0, cofounder: 1, shareholder: 2 };
-  const members = holders.map((x) => ({ name: x.name, shares: Number(x.shares), role: roleFor(x.xuid) })).sort((a, b) => order[a.role] - order[b.role] || b.shares - a.shares);
+  const em = new Map(emps.map((x) => [x.xuid, x]));
+  const roleFor = (x) => (x === c.owner_xuid ? "founder" : co.has(x) ? "cofounder" : em.has(x) ? "employee" : "shareholder");
+  const order = { founder: 0, cofounder: 1, employee: 2, shareholder: 3 };
+  const seen = new Set(holders.map((x) => x.xuid));
+  const members = [
+    ...holders.map((x) => ({ name: x.name, shares: Number(x.shares), role: roleFor(x.xuid), title: em.get(x.xuid)?.title || null })),
+    ...emps.filter((x) => !seen.has(x.xuid)).map((x) => ({ name: x.name, shares: 0, role: "employee", title: x.title })),
+  ].sort((a, b) => order[a.role] - order[b.role] || b.shares - a.shares);
   return json({
     ok: true, role, canModerate: mod, isFounder: role === "founder", description: c.description, maxCofounders: MAX_COFOUNDERS,
     members,
-    posts: posts.map((p) => ({ id: Number(p.id), name: p.name, role: roleFor(p.xuid), body: p.body, announcement: p.announcement, pinned: p.pinned, at: p.created_at, mine: p.xuid === who.xuid })),
+    posts: posts.map((p) => ({ id: Number(p.id), name: p.name, role: roleFor(p.xuid), title: em.get(p.xuid)?.title || null, body: p.body, announcement: p.announcement, pinned: p.pinned, at: p.created_at, mine: p.xuid === who.xuid })),
   });
 }
 
@@ -616,3 +658,5 @@ export async function communityAbout(request, env, ctx, url, params) {
   await sql`UPDATE companies SET description = ${text}::text WHERE id = ${id}`;
   return json({ ok: true, message: "Description saved." });
 }
+
+export { me, linked, clean, loadActive, debit, pay, roleOf, canSee, memberOnly, dollars, whole };

@@ -524,6 +524,17 @@ export const PENDING = [
     "INSERT INTO channels (category_id, slug, name, topic, position, min_post_power, kind) SELECT (SELECT id FROM categories WHERE name = 'Market'), 'companies', 'Companies', 'Start a company or shop, buy shares and grow your money.', 1, 100, 'companies' WHERE EXISTS (SELECT 1 FROM categories WHERE name = 'Market') ON CONFLICT (slug) DO NOTHING",
     "INSERT INTO schema_migrations (version) VALUES ('0107_companies_channel') ON CONFLICT DO NOTHING",
   ]],
+  ["0108_company_management", [
+    "ALTER TABLE companies ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'public'",
+    "ALTER TABLE companies ADD COLUMN IF NOT EXISTS industry text NOT NULL DEFAULT 'other'",
+    "ALTER TABLE companies ADD COLUMN IF NOT EXISTS filing_cents bigint NOT NULL DEFAULT 0",
+    "ALTER TABLE companies ADD COLUMN IF NOT EXISTS last_payroll_at timestamptz",
+    "CREATE TABLE IF NOT EXISTS company_invites (company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, invited_by text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (company_id, xuid))",
+    "CREATE TABLE IF NOT EXISTS company_employees (company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, title text NOT NULL DEFAULT 'Employee', wage_cents bigint NOT NULL DEFAULT 0, hired_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (company_id, xuid))",
+    "CREATE TABLE IF NOT EXISTS company_log (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, actor text NOT NULL, action text NOT NULL, detail text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE INDEX IF NOT EXISTS company_log_idx ON company_log (company_id, id DESC)",
+    "INSERT INTO schema_migrations (version) VALUES ('0108_company_management') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

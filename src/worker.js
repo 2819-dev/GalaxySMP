@@ -52,6 +52,7 @@ import * as emoji from "./routes/emoji.js";
 import * as trades from "./routes/trades.js";
 import * as shops from "./routes/shops.js";
 import * as stocks from "./routes/stocks.js";
+import * as companies from "./routes/companies.js";
 import * as joinreq from "./routes/joinrequests.js";
 import * as partners from "./routes/partners.js";
 import * as serverctl from "./routes/servercontrol.js";
@@ -202,6 +203,16 @@ const routes = [
   ["POST", "/api/stocks/:id/posts/:pid/pin", stocks.communityPin],
   ["POST", "/api/stocks/:id/members", stocks.communityRole],
   ["POST", "/api/stocks/:id/about", stocks.communityAbout],
+  ["GET", "/api/stocks/:id/manage", companies.manageView],
+  ["POST", "/api/stocks/:id/invites", companies.inviteAdd],
+  ["POST", "/api/stocks/:id/invites/remove", companies.inviteRemove],
+  ["POST", "/api/stocks/:id/employees", companies.employeeSet],
+  ["POST", "/api/stocks/:id/employees/remove", companies.employeeRemove],
+  ["POST", "/api/stocks/:id/payroll", companies.runPayroll],
+  ["POST", "/api/stocks/:id/rename", companies.renameCompany],
+  ["POST", "/api/stocks/:id/visibility", companies.setVisibility],
+  ["POST", "/api/stocks/:id/industry", companies.setIndustry],
+  ["POST", "/api/stocks/:id/dissolve", companies.dissolve],
   ["POST", "/api/stocks/:id/buy", stocks.buyShares],
   ["POST", "/api/stocks/:id/sell", stocks.sellShares],
   ["POST", "/api/stocks/:id/dividend", stocks.payDividend],
