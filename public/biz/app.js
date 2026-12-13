@@ -37,7 +37,7 @@ const TOP_NAV = ["home", "showcase", "talent", "projects", "discover", "network"
 const PHONE_NAV = ["home", "showcase", "projects", "businesses", "more"];
 const PHONE_LABEL = { businesses: "Mine" };
 // pages that live in their own module: route -> [file, css, export]
-const MODULE_PAGES = { talent: ["talent", "talent", "mountTalent"], projects: ["gigs", "gigs", "mountProjects"], showcase: ["showcase", "showcase", "mountShowcase"], shop: ["commerce", "commerce", "mountStoreFeed"], purchases: ["commerce", "commerce", "mountMyPurchases"] };
+const MODULE_PAGES = { talent: ["talent", "talent", "mountTalent"], projects: ["gigs", "gigs", "mountProjects"], showcase: ["showcase", "showcase", "mountShowcase"], shop: ["commerce", "commerce", "mountStoreFeed"], plans: ["plans", "plans", "mountPlans"], purchases: ["commerce", "commerce", "mountMyPurchases"] };
 const TITLES = { showcase: "Showcase", talent: "Talent", projects: "Projects", shop: "Shop", purchases: "My purchases", home: "Home", discover: "Discover", portfolio: "Portfolio", businesses: "Businesses", network: "Network", more: "More", plans: "Plans", c: "Company", m: "Workspace", inbox: "Notifications", admin: "Staff tools", "market-more": "Activity and rankings" };
 let me = null, biz = null, stop = null, deferredInstall = null;
 
