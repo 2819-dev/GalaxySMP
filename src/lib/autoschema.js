@@ -557,6 +557,10 @@ export const PENDING = [
     "CREATE TABLE IF NOT EXISTS company_reviews (company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, stars int NOT NULL, body text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (company_id, xuid))",
     "INSERT INTO schema_migrations (version) VALUES ('0110_company_b2b') ON CONFLICT DO NOTHING",
   ]],
+  ["0111_channel_business", [
+    "UPDATE channels SET slug = 'business', name = 'Business', topic = 'Start a company or shop, trade shares, hire a team and do business with other companies.' WHERE kind = 'companies' AND NOT EXISTS (SELECT 1 FROM channels WHERE slug = 'business')",
+    "INSERT INTO schema_migrations (version) VALUES ('0111_channel_business') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

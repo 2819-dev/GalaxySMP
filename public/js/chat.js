@@ -457,10 +457,10 @@ function setScreen(screen) {
   renderTabs();
 }
 // Old channel links still work: they open the right tab of #Marketplace.
-const HASH_ALIASES = { stocks: "companies", "auction-house": "marketplace/auction", jobs: "marketplace/jobs", trades: "marketplace/trades", shops: "marketplace/shops" };
+const HASH_ALIASES = { stocks: "business", companies: "business", "auction-house": "marketplace/auction", jobs: "marketplace/jobs", trades: "marketplace/trades", shops: "marketplace/shops" };
 function route(hash) {
   const [slug, ...rest] = String(hash || "").split("/");
-  if (slug === "marketplace" && rest[0] === "stocks") return ["companies"];   // Stocks moved out of the Marketplace into #Companies
+  if (slug === "marketplace" && rest[0] === "stocks") return ["business"];   // Stocks moved out of the Marketplace into #Business
   return (HASH_ALIASES[slug] ? [HASH_ALIASES[slug], ...rest].join("/") : hash).split("/");
 }
 function onPop() {

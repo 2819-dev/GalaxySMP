@@ -1,4 +1,4 @@
-// Company management (the #Companies channel): private companies and invites, employees and payroll, filing fees for
+// Company management (the #Business channel): private companies and invites, employees and payroll, filing fees for
 // renaming and switching between public and private, industries, a management log, and dissolving a company.
 // The Founder runs the money side; Co-Founders can invite people and read the log.
 // Fees and payroll are taken from the Founder's in-game balance through the plugin (the server must be online).

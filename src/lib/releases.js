@@ -1250,6 +1250,11 @@ Find it at galaxymc.us/partner.`,
     title: "Companies: business to business, partnerships and reviews",
     body: "Companies can now do business with each other. The new B2B tab has a business board where public companies post what they offer or need (listings last 30 days), invoices between companies, and partnerships. Invoices are up to $5,000: the other company's Founder pays from their in-game balance and the seller receives the amount minus a 1% fee. Partnership requests must be accepted, and partners are shown on each other's company page. Players can also leave a 1 to 5 star review on any company they can see (one each, editable), and company pages show how many people follow them. Paying an invoice needs the game server online. The bottom bar now has Market, Portfolio, B2B, Mine and More (Activity and Top investors).",
   },
+  {
+    id: "2026-12-14-business-channel",
+    title: "#Companies is now #Business",
+    body: "The #Companies channel has been renamed #Business, since it now covers companies, shops, employees, invoices, partnerships and the business board. Old links to #Companies still open it. Everything inside works the same.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

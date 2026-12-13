@@ -1,4 +1,4 @@
-// Stock market (the #Companies channel in the Market category).
+// Stock market (the #Business channel in the Market category).
 // A player founds a company (or a shop) by putting cash into its pool. The company has 1,000 shares: the founder
 // keeps 600 and the other 400 sit in the pool. Anyone can buy shares from the pool or sell them back, and every
 // trade moves the price along a curve (see public/js/stock-math.js), so prices rise when people buy and fall when they

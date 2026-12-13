@@ -1,4 +1,4 @@
-// The B2B tab in #Companies: a business board, invoices between companies, and partnerships.
+// The B2B tab in #Business: a business board, invoices between companies, and partnerships.
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money } from "/js/money.js";
 import { INDUSTRIES } from "/js/stock-math.js";
