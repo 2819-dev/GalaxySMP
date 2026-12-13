@@ -35,3 +35,47 @@ body.biz .dialog { border-radius: 24px; }
 .biz-card:hover, .biz-co:hover { box-shadow: var(--shadow); }
 .biz-tier.pro { background: linear-gradient(120deg, #e5457a, #f59e0b); color: #fff; }
 .biz-tier.plus { background: var(--accent-tint); color: var(--accent-text); }
+
+/* ---- shell: a top bar with pill links (no sidebar), phone keeps the bottom bar ---- */
+.biz-shell { display: block; }
+.biz-topnav { gap: 14px; padding: calc(10px + env(safe-area-inset-top, 0px)) 28px 10px; background: color-mix(in srgb, var(--bg) 92%, transparent); }
+.biz-topnav .biz-brand { padding: 0; font-size: 1.02rem; color: var(--text); text-decoration: none; flex: none; }
+.biz-topnav .biz-logo { width: 30px; height: 30px; border-radius: 9px; }
+.biz-pills { display: flex; gap: 2px; flex: none; }
+.biz-pill { padding: 8px 14px; border-radius: 999px; color: var(--text-2); font-weight: 700; font-size: .9rem; text-decoration: none; white-space: nowrap; }
+.biz-pill:hover { background: var(--surface-2); color: var(--text); }
+.biz-pill[aria-current="page"] { background: var(--surface-3); color: var(--text); }
+.biz-search { position: relative; flex: 1 1 220px; max-width: 360px; min-width: 120px; margin-left: 6px; }
+.biz-search .biz-ic { position: absolute; left: 12px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
+.biz-search input { width: 100%; height: 40px; padding: 0 14px 0 38px; border-radius: 999px; border: 1px solid transparent; background: var(--surface-2); color: var(--text); font: inherit; font-size: .9rem; }
+.biz-search input:focus { outline: 2px solid var(--accent); background: var(--surface); }
+.biz-topnav .biz-spacer { flex: 1; }
+.biz-cta { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.biz-cta .biz-ic { width: 16px; height: 16px; }
+.biz-title-phone { display: none; }
+.biz-me { position: relative; }
+.biz-avatar-btn { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; }
+.biz-avatar { background: linear-gradient(135deg, #e5457a, #f59e0b); color: #fff; }
+.biz-menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 60; min-width: 230px; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 20px 48px -16px rgba(13, 12, 34, .35); display: grid; gap: 2px; }
+.biz-menu[hidden] { display: none; }
+.biz-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.biz-menu-item { display: block; width: 100%; text-align: left; padding: 9px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: 600 .9rem var(--font); cursor: pointer; text-decoration: none; }
+.biz-menu-item:hover { background: var(--surface-2); }
+.biz-page { max-width: 1240px; padding-top: 26px; }
+.biz-h2 { font-size: 1.25rem; letter-spacing: -.02em; margin: 26px 0 12px; }
+.biz-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.biz-chip { padding: 7px 14px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-weight: 600; font-size: .88rem; text-decoration: none; }
+.biz-chip:hover { background: var(--surface-3); }
+/* shared building blocks the marketplace pages use */
+.biz-hero { border-radius: 28px; padding: clamp(28px, 5vw, 56px); background: linear-gradient(135deg, #ffe9f1, #fff3df 55%, #e9f0ff); color: #0d0c22; margin-bottom: 26px; }
+html[data-theme="dark"] .biz-hero { background: linear-gradient(135deg, #2a1624, #2b2316 55%, #17203a); color: #f4f3fa; }
+.biz-hero h2 { margin: 0 0 8px; font-size: clamp(1.7rem, 4vw, 2.8rem); letter-spacing: -.03em; line-height: 1.08; }
+.biz-hero p { margin: 0 0 18px; max-width: 46ch; color: inherit; opacity: .78; }
+.biz-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px; }
+@media (max-width: 860px) {
+  .biz-pills, .biz-search, .biz-cta span, .biz-brand-name { display: none; }
+  .biz-topnav { padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px; }
+  .biz-title-phone { display: block; font-size: 1.15rem; margin: 0; }
+  .biz-cta { padding: 8px 10px; }
+  .biz-page { padding-top: 16px; }
+}

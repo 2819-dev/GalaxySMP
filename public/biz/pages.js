@@ -15,8 +15,19 @@ function greeting(me, biz) {
 export function homePage(page, { me, biz, toast }) {
   const ctx = { me, biz, toast, reload: () => { location.reload(); } };
   const grid = h("div", { class: "biz-grid" });
-  page.append(greeting(me, biz), grid);
+  const hero = h("div", { class: "biz-hero" },
+    h("h2", { text: `Hire talent, sell your work, grow your company.` }),
+    h("p", { text: `Welcome back, ${biz.name || me.username}. Find a builder for your next project, show off what you made, or open your store.` }),
+    h("div", { class: "biz-actions" },
+      h("a", { class: "btn btn-primary", href: "#/talent", text: "Find talent" }),
+      h("a", { class: "btn btn-secondary", href: "#/projects/new", text: "Post a project" }),
+      h("a", { class: "btn btn-secondary", href: "#/showcase", text: "Browse showcase" })));
+  const strips = h("div", { class: "biz-strips" });
+  page.append(hero, strips, greeting(me, biz), grid);
   const stops = [];
+  // image-first strips from the marketplace modules; a missing one simply doesn't show
+  mountInto(strips, "Popular in the showcase", "showcase", "showcaseStrip", ctx, { wide: true, hideIfEmpty: true });
+  mountInto(strips, "Work that needs you", "gigs", "mountGigWidget", ctx, { wide: true, hideIfEmpty: true });
   const add = async (...a) => { const s = await mountInto(grid, ...a); if (s) stops.push(s); };
   // all sections load side by side; a missing or failing one just doesn't show
   add("Today", "insights", "mountBriefing", ctx, { wide: true });

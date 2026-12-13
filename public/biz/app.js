@@ -11,6 +11,12 @@ import { safeMount, loadCss } from "/biz/kit.js";
 
 const app = document.getElementById("app");
 const ICONS = {
+  showcase: '<rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/>',
+  talent: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  projects: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+  shop: '<path d="M4 7h16l-1.5 12H5.5z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   discover: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   portfolio: '<path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/>',
   network: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-4M8.2 13l7.6 4"/>',
@@ -23,9 +29,14 @@ const ICONS = {
 };
 const svg = (name) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "1.8"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); s.setAttribute("class", "biz-ic"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICONS[name]; return s; };
 
-const NAV = [["home", "Home"], ["discover", "Discover"], ["portfolio", "Portfolio"], ["businesses", "Businesses"], ["network", "Network"], ["more", "More"]];
-const PHONE_NAV = ["home", "discover", "portfolio", "businesses", "more"];
-const TITLES = { home: "Home", discover: "Discover", portfolio: "Portfolio", businesses: "Businesses", network: "Network", more: "More", plans: "Plans", c: "Company", m: "Workspace", inbox: "Notifications", admin: "Staff tools", "market-more": "Activity and rankings" };
+// top bar (desktop): the marketplace first. The phone bottom bar keeps five.
+const NAV = [["home", "Home"], ["showcase", "Showcase"], ["talent", "Talent"], ["projects", "Projects"], ["discover", "Discover"], ["network", "Network"], ["portfolio", "Portfolio"], ["businesses", "My companies"], ["more", "More"]];
+const TOP_NAV = ["home", "showcase", "talent", "projects", "discover", "network"];
+const PHONE_NAV = ["home", "showcase", "projects", "businesses", "more"];
+const PHONE_LABEL = { businesses: "Mine" };
+// pages that live in their own module: route -> [file, css, export]
+const MODULE_PAGES = { talent: ["talent", "talent", "mountTalent"], projects: ["gigs", "gigs", "mountProjects"], showcase: ["showcase", "showcase", "mountShowcase"], shop: ["commerce", "commerce", "mountStoreFeed"], purchases: ["commerce", "commerce", "mountMyPurchases"] };
+const TITLES = { showcase: "Showcase", talent: "Talent", projects: "Projects", shop: "Shop", purchases: "My purchases", home: "Home", discover: "Discover", portfolio: "Portfolio", businesses: "Businesses", network: "Network", more: "More", plans: "Plans", c: "Company", m: "Workspace", inbox: "Notifications", admin: "Staff tools", "market-more": "Activity and rankings" };
 let me = null, biz = null, stop = null, deferredInstall = null;
 
 // ---- theme ----
@@ -85,27 +96,32 @@ function signIn(msg = "") {
 
 function shell() {
   const tierCls = biz.tier === "pro" ? "pro" : biz.tier === "plus" ? "plus" : "";
-  const links = NAV.map(([k, l]) => h("a", { class: "biz-link", href: `#/${k}`, "data-r": k }, svg(k), l));
-  const tabs = NAV.filter(([k]) => PHONE_NAV.includes(k)).map(([k, l]) => h("a", { class: "biz-tab", href: `#/${k}`, "data-r": k }, svg(k), k === "businesses" ? "Mine" : l));
+  const links = NAV.filter(([k]) => TOP_NAV.includes(k)).map(([k, l]) => h("a", { class: "biz-pill", href: `#/${k}`, "data-r": k }, l));
+  const tabs = NAV.filter(([k]) => PHONE_NAV.includes(k)).map(([k, l]) => h("a", { class: "biz-tab", href: `#/${k}`, "data-r": k }, svg(k), PHONE_LABEL[k] || l));
   const initial = (biz.name || me.username || "?").trim().charAt(0).toUpperCase();
-  const installBtn = h("button", { type: "button", class: "btn btn-secondary biz-install", text: "Install app", onclick: install, hidden: standalone() || !(deferredInstall || isIos()) });
+  const installBtn = h("button", { type: "button", class: "biz-menu-item biz-install", text: "Install app", onclick: install, hidden: standalone() || !(deferredInstall || isIos()) });
+  const menu = h("div", { class: "biz-menu", id: "biz-menu", hidden: true },
+    h("div", { class: "biz-menu-head" }, h("b", { text: biz.name || me.username }), h("span", { class: `biz-tier ${tierCls}`, text: biz.tierName })),
+    ...[["businesses", "My companies"], ["portfolio", "My portfolio"], ["talent/me", "My talent profile"], ["projects/my", "My work and projects"], ["purchases", "My purchases"], ["inbox", "Notifications"], ["plans", "Plans"], ["more", "Settings and more"]].map(([k, l]) => h("a", { class: "biz-menu-item", href: `#/${k}`, text: l })),
+    installBtn,
+    h("button", { type: "button", class: "biz-menu-item", text: "Switch light and dark", onclick: () => applyTheme(theme() === "dark" ? "light" : "dark") }),
+    h("button", { type: "button", class: "biz-menu-item", text: "Sign out", onclick: signOut }));
+  const toggle = (e) => { e?.stopPropagation(); menu.hidden = !menu.hidden; };
+  addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
+  addEventListener("hashchange", () => { menu.hidden = true; });
+  const search = h("form", { class: "biz-search", role: "search", onsubmit: (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = `#/search/${encodeURIComponent(q)}`; } },
+    svg("search"), h("input", { name: "q", type: "search", placeholder: "Search companies, talent and projects", "aria-label": "Search", autocomplete: "off", maxlength: 60 }));
   app.replaceChildren(h("div", { class: "biz-shell" },
-    h("aside", { class: "biz-side" },
-      h("div", { class: "biz-brand" }, h("img", { class: "biz-logo", src: "/biz/icon-192.png", alt: "", width: 34, height: 34 }), "Galaxy Business"),
-      h("nav", { class: "biz-nav", "aria-label": "Main" }, ...links, h("a", { class: "biz-link", href: "#/plans", "data-r": "plans" }, svg("plans"), "Plans")),
-      h("div", { class: "biz-spacer" }),
-      installBtn,
-      h("div", { class: "biz-plan" }, h("span", { class: `biz-tier ${tierCls}`, text: biz.tierName }), h("b", { text: biz.tier === "pro" ? "You have everything" : "Unlock more with BIZ+ and BIZ Pro+" }),
-        h("a", { href: "#/plans", text: biz.tier === "pro" ? "See your perks" : "Compare plans" })),
-      h("div", { class: "biz-user" }, h("div", { class: "biz-avatar", text: initial }), h("div", {}, h("b", { text: biz.name || me.username }), h("small", { text: biz.linked ? "Minecraft linked" : "Link Minecraft to trade" })),
-        h("button", { type: "button", class: "btn btn-secondary", style: "margin-left:auto;padding:6px 10px", text: "Sign out", onclick: signOut }))),
+    h("header", { class: "biz-top biz-topnav" },
+      h("a", { class: "biz-brand", href: "#/home" }, h("img", { class: "biz-logo", src: "/biz/icon-192.png", alt: "", width: 30, height: 30 }), h("span", { class: "biz-brand-name", text: "Galaxy Business" })),
+      h("nav", { class: "biz-pills", "aria-label": "Main" }, ...links),
+      search,
+      h("h1", { id: "biz-title", class: "biz-title-phone" }),
+      h("span", { class: "biz-spacer" }),
+      h("a", { class: "btn btn-primary biz-cta", href: "#/projects/new" }, svg("plus"), h("span", { text: "Post a project" })),
+      h("span", { id: "biz-bell-slot", class: "biz-bell-slot" }),
+      h("div", { class: "biz-me" }, h("button", { type: "button", class: "biz-avatar-btn", "aria-label": "Account menu", onclick: toggle }, h("span", { class: "biz-avatar", text: initial })), menu)),
     h("div", { class: "biz-main" },
-      h("header", { class: "biz-top" },
-        h("img", { class: "biz-logo biz-brand-top", src: "/biz/icon-192.png", alt: "", width: 30, height: 30 }),
-        h("h1", { id: "biz-title" }),
-        h("span", { class: `biz-tier ${tierCls}`, text: biz.tierName }),
-        h("span", { id: "biz-bell-slot", class: "biz-bell-slot" }),
-        h("button", { type: "button", class: "biz-icon-btn", "aria-label": "Switch light and dark", onclick: () => applyTheme(theme() === "dark" ? "light" : "dark") }, svg("sun"))),
       h("div", { class: "biz-offline", id: "biz-offline", role: "status", hidden: true, text: "You're offline. You can read what you opened before, but changes are paused until you're back online." }),
       h("main", { class: "biz-page", id: "biz-page" })),
     h("nav", { class: "biz-bottom", "aria-label": "Main" }, ...tabs)));
@@ -116,19 +132,49 @@ function shell() {
   if (!biz.linked) setTimeout(() => toast("Link your Minecraft account on galaxymc.us to trade and run companies."), 600);
 }
 
+// a page that lives in its own module; if the module is missing or fails the page says so calmly
+async function modulePage(page, r, arg, ctx) {
+  const [file, css, fn] = MODULE_PAGES[r];
+  const host = h("div", { class: "biz-modpage" }, h("p", { class: "text-3", text: "Loading…" })); page.append(host);
+  try {
+    loadCss(css);
+    const m = await import(`/biz/${file}.js`);
+    let f = m[fn];
+    if (r === "talent" && arg === "me" && m.mountMyTalent) f = m.mountMyTalent;
+    if (!f) throw new Error("missing");
+    host.replaceChildren();
+    const out = await f(host, { ...ctx, arg: arg || "", go: (hash) => { location.hash = hash; } });
+    stop = typeof out === "function" ? out : null;
+  } catch { host.replaceChildren(h("p", { class: "sx-empty", text: "This page isn't available right now. Try again in a little while." })); }
+}
+
+// search across the app: companies and talent (both optional)
+async function searchPage(page, q, ctx) {
+  page.append(h("h2", { class: "biz-h2", text: `Results for “${q}”` }));
+  const host = h("div", {}); page.append(host);
+  try { const m = await import("/biz/rep.js"); loadCss("rep"); m.mountSearchFilters(host, { ...ctx, query: q, onOpen: (id) => { location.hash = `#/c/${id}`; } }); }
+  catch { host.append(h("p", { class: "sx-empty", text: "Search isn't available right now." })); }
+  const t = h("div", {}); page.append(h("h2", { class: "biz-h2", text: "Talent" }), t);
+  try { const d = await getJson(`/api/biz/talent?q=${encodeURIComponent(q)}`); const list = d.talent || d.items || [];
+    t.append(list.length ? h("div", { class: "biz-chips" }, ...list.slice(0, 12).map((x) => h("a", { class: "biz-chip", href: `#/talent/${x.xuid}`, text: x.name || x.headline || "Member" }))) : h("p", { class: "text-3", text: "No talent found." })); }
+  catch { t.append(h("p", { class: "text-3", text: "No talent found." })); }
+}
+
 // ---- routes ----
 function route() {
   stop?.(); stop = null;
   const [, r = "home", arg, arg2] = (location.hash || "#/home").split("/");
   const page = document.getElementById("biz-page");
   if (!page) return;
-  const active = { c: "discover", m: "businesses", "market-more": "more", inbox: "more", admin: "more", plans: "more" }[r] || r;
+  const active = { talent: "talent", projects: "projects", showcase: "showcase", c: "discover", shop: "more", purchases: "more", search: "discover", m: "businesses", "market-more": "more", inbox: "more", admin: "more", plans: "more" }[r] || r;
   document.querySelectorAll("[data-r]").forEach((a) => a.setAttribute("aria-current", a.dataset.r === active ? "page" : "false"));
   document.getElementById("biz-title").textContent = TITLES[r] || "Home";
   page.replaceChildren();
   scrollTo(0, 0);
   const opts = { toast, bare: true, onOpen: (id) => { location.hash = `#/c/${id}`; } };
   const ctx = { me, biz, toast };
+  if (MODULE_PAGES[r]) { modulePage(page, r, [arg, arg2].filter(Boolean).join("/"), ctx); return; }
+  if (r === "search") { searchPage(page, decodeURIComponent(arg || ""), ctx); return; }
   if (r === "c") { stop = profilePage(page, { id: Number(arg), toast, biz }); return; }
   if (r === "m") { stop = workspacePage(page, { id: Number(arg), tab: arg2 || "overview", toast, biz, me }); return; }
   if (r === "home") { stop = homePage(page, ctx); return; }
