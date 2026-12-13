@@ -1268,7 +1268,7 @@ Find it at galaxymc.us/partner.`,
   {
     id: "2026-12-14-galaxy-id",
     title: "Galaxy Business: sign in with Galaxy ID",
-    body: "The Galaxy Business app (biz.galaxymc.us) no longer asks for your username and password. Tap Sign in with Galaxy ID, confirm your GalaxySMP account on galaxymc.us (including two-step sign-in if you use it), and you are taken straight back. The app only receives a one-time sign-in that lasts two minutes and never sees your password. There is also a Sign out button in the app.",
+    body: "The Galaxy Business app (biz.galaxymc.us) no longer asks for your username and password. If you are already signed in on galaxymc.us, tap Sign in with Galaxy ID and you are in straight away, with nothing to type. If you are not, sign in on galaxymc.us once (two-step sign-in included) and try again. The app only receives a one-time sign-in that lasts two minutes and never sees your password. There is also a Sign out button in the app.",
   },
 ];
 

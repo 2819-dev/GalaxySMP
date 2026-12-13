@@ -72,7 +72,7 @@ function signIn(msg = "") {
     h("p", { text: "Start a company, trade shares, hire a team and do business with other companies." }),
     msg ? h("p", { class: "form-error", role: "alert", text: msg }) : null,
     h("a", { class: "btn btn-primary", href: `${main}/id?to=biz`, text: "Sign in with Galaxy ID" }),
-    h("p", { class: "text-3 small" }, "One sign-in for all of GalaxySMP. No account yet? Create one on ", h("a", { href: "https://galaxymc.us/community", text: "galaxymc.us" }), ". Your Galaxy+ or Galaxy Pro+ plan carries over as BIZ+ or BIZ Pro+."))));
+    h("p", { class: "text-3 small" }, "Already signed in on galaxymc.us? Tap the button and you are in. No account yet? Create one on ", h("a", { href: "https://galaxymc.us/community", text: "galaxymc.us" }), ". Your Galaxy+ or Galaxy Pro+ plan carries over as BIZ+ or BIZ Pro+."))));
 }
 
 function shell() {
