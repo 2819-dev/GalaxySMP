@@ -54,6 +54,7 @@ import * as shops from "./routes/shops.js";
 import * as stocks from "./routes/stocks.js";
 import * as companies from "./routes/companies.js";
 import * as business from "./routes/business.js";
+import * as b2b from "./routes/b2b.js";
 import * as joinreq from "./routes/joinrequests.js";
 import * as partners from "./routes/partners.js";
 import * as serverctl from "./routes/servercontrol.js";
@@ -204,8 +205,18 @@ const routes = [
   ["POST", "/api/stocks/:id/posts/:pid/pin", stocks.communityPin],
   ["POST", "/api/stocks/:id/members", stocks.communityRole],
   ["POST", "/api/stocks/:id/about", stocks.communityAbout],
+  ["GET", "/api/b2b", b2b.b2bView],
+  ["POST", "/api/b2b/listings", b2b.listingAdd],
+  ["POST", "/api/b2b/listings/remove", b2b.listingRemove],
+  ["POST", "/api/b2b/invoices", b2b.invoiceSend],
+  ["POST", "/api/b2b/invoices/pay", b2b.invoicePay],
+  ["POST", "/api/b2b/invoices/decline", b2b.invoiceDecline],
+  ["POST", "/api/b2b/invoices/cancel", b2b.invoiceCancel],
+  ["POST", "/api/b2b/partners", b2b.partnerAsk],
+  ["POST", "/api/b2b/partners/respond", b2b.partnerRespond],
   ["GET", "/api/stocks/:id/manage", companies.manageView],
   ["GET", "/api/stocks/:id/business", business.businessView],
+  ["POST", "/api/stocks/:id/reviews", business.reviewSave],
   ["POST", "/api/stocks/:id/profile", business.saveProfile],
   ["POST", "/api/stocks/:id/products", business.productAdd],
   ["POST", "/api/stocks/:id/products/remove", business.productRemove],

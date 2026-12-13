@@ -30,12 +30,15 @@ export async function businessView(request, env, ctx, url, params) {
   const id = Number(c.id);
   const role = who.xuid ? await roleOf(sql, c, who.xuid) : null;
   const mod = role === "founder" || role === "cofounder";
-  const [products, news, jobs, mine, apps] = await Promise.all([
+  const [products, news, jobs, mine, apps, partners, rev, followers] = await Promise.all([
     sql`SELECT id, name, price_cents, note FROM company_products WHERE company_id = ${id} ORDER BY id`,
     sql`SELECT id, author, body, created_at FROM company_news WHERE company_id = ${id} ORDER BY id DESC LIMIT 10`,
     sql`SELECT id, title, wage_cents, description FROM company_jobs WHERE company_id = ${id} AND open ORDER BY id DESC`,
     who.xuid ? sql`SELECT job_id, status FROM company_applications WHERE company_id = ${id} AND xuid = ${who.xuid}` : [],
     mod ? sql`SELECT a.id, a.job_id, a.name, a.message, a.created_at, j.title FROM company_applications a JOIN company_jobs j ON j.id = a.job_id WHERE a.company_id = ${id} AND a.status = 'pending' ORDER BY a.id` : [],
+    sql`SELECT c.id, c.name, c.ticker, c.emoji FROM company_partners p JOIN companies c ON c.id = CASE WHEN p.from_id = ${id} THEN p.to_id ELSE p.from_id END WHERE p.status = 'active' AND (p.from_id = ${id} OR p.to_id = ${id}) AND c.status = 'active' AND c.visibility = 'public'`,
+    sql`SELECT name, stars, body, created_at, xuid FROM company_reviews WHERE company_id = ${id} ORDER BY created_at DESC LIMIT 20`,
+    sql`SELECT count(*)::int AS n FROM stock_watch WHERE company_id = ${id}`,
   ]);
   const myApp = new Map(mine.map((a) => [Number(a.job_id), a.status]));
   return json({
@@ -47,6 +50,11 @@ export async function businessView(request, env, ctx, url, params) {
     applications: apps.map((a) => ({ id: Number(a.id), jobId: Number(a.job_id), job: a.title, name: a.name, message: a.message, at: a.created_at })),
     limits: { products: MAX_PRODUCTS, jobs: MAX_JOBS, news: MAX_NEWS },
     canApply: Boolean(who.xuid) && !role,
+    partners: partners.map((x) => ({ id: Number(x.id), name: x.name, ticker: x.ticker, emoji: x.emoji || "" })),
+    followers: followers[0].n,
+    rating: { count: rev.length, avg: rev.length ? rev.reduce((a, r) => a + r.stars, 0) / rev.length : 0 },
+    reviews: rev.slice(0, 5).map((r) => ({ name: r.name, stars: r.stars, body: r.body, at: r.created_at, mine: r.xuid === who.xuid })),
+    canReview: Boolean(who.xuid) && !role,
   });
 }
 
@@ -164,4 +172,21 @@ export async function appDecide(request, env, ctx, url, params) {
   await sql`UPDATE company_applications SET status = 'accepted' WHERE id = ${Number(a.id)}`;
   await log(sql, Number(c.id), who.name, "hired", `${a.name}: ${a.title}`);
   return json({ ok: true, message: `${a.name} is now ${a.title}.` });
+}
+
+// POST /api/stocks/:id/reviews { stars, body }   (anyone who can see the company and isn't part of it; one review each, editable)
+export async function reviewSave(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  await rateLimit(env, "POLL_LIMITER", `coreview:${who.user.id}`);
+  const c = await loadActive(sql, Number(params.id));
+  if (!(await canSee(sql, c, who.xuid))) throw new HttpError(404, "That company isn't on the market.");
+  if (await roleOf(sql, c, who.xuid)) throw new HttpError(400, "You can't review a company you're part of.");
+  const body = await readJson(request);
+  const stars = Math.floor(Number(body.stars));
+  if (!(stars >= 1 && stars <= 5)) throw new HttpError(400, "Choose 1 to 5 stars.");
+  const text = await clean(sql, body.body, 140, "Review");
+  await sql`INSERT INTO company_reviews (company_id, xuid, name, stars, body) VALUES (${Number(c.id)}::bigint, ${who.xuid}::text, ${who.name}::text, ${stars}::int, ${text}::text)
+            ON CONFLICT (company_id, xuid) DO UPDATE SET stars = EXCLUDED.stars, body = EXCLUDED.body, created_at = now()`;
+  return json({ ok: true, message: "Thanks for your review." });
 }

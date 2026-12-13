@@ -1,0 +1,9 @@
+-- Business to business: board listings, invoices between companies, partnerships, customer reviews.
+CREATE TABLE IF NOT EXISTS company_listings (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, kind text NOT NULL, title text NOT NULL, body text NOT NULL DEFAULT '', price_cents bigint NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS company_listings_idx ON company_listings (company_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS company_invoices (id bigserial PRIMARY KEY, from_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, to_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, amount_cents bigint NOT NULL, fee_cents bigint NOT NULL DEFAULT 0, note text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'pending', created_by text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now(), settled_at timestamptz);
+CREATE INDEX IF NOT EXISTS company_invoices_from ON company_invoices (from_id, id DESC);
+CREATE INDEX IF NOT EXISTS company_invoices_to ON company_invoices (to_id, id DESC);
+CREATE TABLE IF NOT EXISTS company_partners (id bigserial PRIMARY KEY, from_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, to_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, status text NOT NULL DEFAULT 'pending', created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (from_id, to_id));
+CREATE TABLE IF NOT EXISTS company_reviews (company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, stars int NOT NULL, body text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (company_id, xuid));
+INSERT INTO schema_migrations (version) VALUES ('0110_company_b2b') ON CONFLICT DO NOTHING;

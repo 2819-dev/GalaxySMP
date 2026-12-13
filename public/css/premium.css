@@ -242,3 +242,13 @@ html[data-theme="light"] .sx-tab[aria-selected="true"] { color: #fff; }
 .sx-mine { gap: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-2); overflow: hidden; }
 .sx-mine .sx-row { border: 0; border-radius: 0; background: transparent; }
 .sx-mine-actions { padding: 0 12px 12px; }
+.sx-listing { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); min-width: 0; }
+.sx-listing-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sx-listing-head .sx-price { margin-left: auto; font-weight: 700; }
+.sx-listing-foot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.sx-kind { padding: 2px 8px; border-radius: 999px; font: 700 .68rem var(--font); background: rgba(47,224,180,.16); color: #2fe0b4; }
+.sx-kind-request { background: rgba(169,139,255,.2); color: #b79cff; }
+.sx-status { font-size: .8rem; font-weight: 600; }
+.sx-st-paid { color: #2fe0b4; } .sx-st-pending { color: #ffc857; } .sx-st-declined, .sx-st-cancelled { color: var(--text-3); }
+.sx-link { background: none; border: 0; padding: 0; color: var(--accent, #6fd0ff); font: 600 .85rem var(--font); cursor: pointer; text-align: left; }
+html[data-theme="light"] .sx-kind { color: #0b8f7b; } html[data-theme="light"] .sx-kind-request { color: #6a4fdc; }

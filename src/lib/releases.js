@@ -1245,6 +1245,11 @@ Find it at galaxymc.us/partner.`,
     title: "Companies is now its own app",
     body: "Companies has a new full-screen layout. A top bar has a Back button that returns you to the channel list and a + button to start a company, and a bottom navigation bar switches between Market, Portfolio, Mine, Activity and Leaders. A red dot on Mine means one of your companies needs you. Summary cards show only where they help, and your own companies are grouped into single cards with Manage and Community buttons.",
   },
+  {
+    id: "2026-12-14-company-b2b",
+    title: "Companies: business to business, partnerships and reviews",
+    body: "Companies can now do business with each other. The new B2B tab has a business board where public companies post what they offer or need (listings last 30 days), invoices between companies, and partnerships. Invoices are up to $5,000: the other company's Founder pays from their in-game balance and the seller receives the amount minus a 1% fee. Partnership requests must be accepted, and partners are shown on each other's company page. Players can also leave a 1 to 5 star review on any company they can see (one each, editable), and company pages show how many people follow them. Paying an invoice needs the game server online. The bottom bar now has Market, Portfolio, B2B, Mine and More (Activity and Top investors).",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
