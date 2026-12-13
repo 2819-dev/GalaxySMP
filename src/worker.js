@@ -192,6 +192,7 @@ const routes = [
   ["POST", "/api/panel/join-requests/:id/messages", joinreq.ownerJoinMessage],
   ["POST", "/api/panel/join-requests/:id/decide", joinreq.decideJoinRequest],
   ["POST", "/api/shops/:id/buy", shops.buyFromShop],
+  ["POST", "/api/stocks/orders/:id/cancel", stocks.cancelOrder],
   ["POST", "/api/stocks/:id/buy", stocks.buyShares],
   ["POST", "/api/stocks/:id/sell", stocks.sellShares],
   ["POST", "/api/stocks/:id/dividend", stocks.payDividend],

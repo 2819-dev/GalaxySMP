@@ -40,7 +40,24 @@ async function debit(env, xuid, cents, note) {
   const answer = await voiceStub(env).fetch("https://voice/internal/ask", {
     method: "POST", body: JSON.stringify({ type: "stock", op: "debit", xuid, cents, note }),
   }).then((r) => r.json()).catch(() => ({ ok: false, message: "The server didn't answer. Nothing was taken." }));
-  if (!answer.ok) throw new HttpError(409, answer.message || "The payment didn't go through. Nothing was taken.");
+  if (!answer.ok) {
+    const e = new HttpError(answer.offline ? 503 : 409, answer.message || "The payment didn't go through. Nothing was taken.");
+    e.offline = Boolean(answer.offline);   // the Minecraft server isn't connected: the action can wait in the queue
+    throw e;
+  }
+}
+
+// ---- actions that need the game server wait in a queue while it's offline, and run when it's back ----
+const MAX_PENDING = 5;
+async function enqueue(sql, who, kind, companyId, params, what) {
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM stock_orders WHERE user_id = ${who.user.id} AND status = 'pending'`;
+  if (n >= MAX_PENDING) throw new HttpError(429, `You already have ${MAX_PENDING} actions waiting for the server. Wait for them to finish or cancel one.`);
+  if (kind === "found") {
+    const [dupe] = await sql`SELECT 1 AS x FROM stock_orders WHERE status = 'pending' AND kind = 'found' AND (params->>'ticker' = ${params.ticker} OR lower(params->>'name') = lower(${params.name})) LIMIT 1`;
+    if (dupe) throw new HttpError(409, "Someone is already waiting to start a company with that name or ticker.");
+  }
+  await sql`INSERT INTO stock_orders (user_id, xuid, name, kind, company_id, params, what) VALUES (${who.user.id}::bigint, ${who.xuid}::text, ${who.name}::text, ${kind}::text, ${companyId}::bigint, ${JSON.stringify(params)}::jsonb, ${what}::text)`;
+  return json({ ok: true, queued: true, message: `The game server is offline, so this is waiting: ${what}. It will go through by itself when the server is back (you'll see it under "Waiting for the server"). The money is only taken then.` });
 }
 
 // Gives money back (or pays it out) through the rewards queue.
@@ -88,6 +105,7 @@ export async function listStocks(request, env) {
   for (const t of trades) { const l = lines.get(Number(t.company_id)) || []; l.push(Number(t.price_after)); lines.set(Number(t.company_id), l); }
   const held = who.xuid ? await sql`SELECT company_id, shares, cost_cents FROM stock_holdings WHERE xuid = ${who.xuid} AND shares > 0` : [];
   const mine = new Map(held.map((h) => [Number(h.company_id), h]));
+  const orders = who.user ? await sql`SELECT id, kind, what, status, message, created_at FROM stock_orders WHERE user_id = ${who.user.id} ORDER BY id DESC LIMIT 10`.then((r) => r.map((o) => ({ id: Number(o.id), kind: o.kind, what: o.what, status: o.status, message: o.message, at: o.created_at }))) : [];
   let value = 0, cost = 0;
   const companies = rows.map((r) => {
     const s = shape(r, { spark: downsample([...(lines.get(Number(r.id)) || []), spot(Number(r.reserve_cents), Number(r.pool_shares))], 24), mine: who.xuid === r.owner_xuid });
@@ -102,6 +120,7 @@ export async function listStocks(request, env) {
   return json({
     ok: true, me: { linked: Boolean(who.xuid), name: who.name, balance: who.balance, canStaff: can(who.user, "manage_economy") },
     portfolio: { value, cost, pnl: value - cost, positions: held.length }, companies,
+    orders,
     rules: { total: TOTAL_SHARES, founder: FOUNDER_SHARES, pool: POOL_START, seedMin: SEED_MIN, seedMax: SEED_MAX, founderMinKeep: FOUNDER_MIN_KEEP, lockDays: FOUNDER_LOCK_DAYS, maxPerTrade: MAX_PER_TRADE, maxCompanies: MAX_COMPANIES_PER_PLAYER },
   });
 }
@@ -147,7 +166,12 @@ export async function foundCompany(request, env) {
   const kind = body.kind === "shop" ? "shop" : "company";
   const description = body.description ? await clean(sql, body.description, 200, "Description") : "";
   await clean(sql, ticker, 5, "Ticker");
-  const seed = Math.floor(Number(body.seed));
+  const p = { name, ticker, kind, description, seed: Math.floor(Number(body.seed)) };
+  try { return json(await runFound(env, sql, who, p)); }
+  catch (e) { if (e.offline) return enqueue(sql, who, "found", null, p, `start ${name} (${ticker})`); throw e; }
+}
+
+async function runFound(env, sql, who, { name, ticker, kind, description, seed }) {
   if (!(seed >= SEED_MIN && seed <= SEED_MAX)) throw new HttpError(400, `Put in between ${dollars(SEED_MIN)} and ${dollars(SEED_MAX)} to start the company.`);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active'`;
   if (n >= MAX_COMPANIES_PER_PLAYER) throw new HttpError(400, `You can run up to ${MAX_COMPANIES_PER_PLAYER} companies at a time.`);
@@ -174,7 +198,7 @@ export async function foundCompany(request, env) {
     await pay(env, sql, who.xuid, who.name, seed, `Stock market: refund for starting ${ticker}`);
     throw new HttpError(409, "A company already uses that name or ticker. You weren't charged.");
   }
-  return json({ ok: true, id: Number(created[0].id), message: `${name} (${ticker}) is now listed. You own ${FOUNDER_SHARES} of its ${TOTAL_SHARES} shares.` });
+  return { ok: true, id: Number(created[0].id), message: `${name} (${ticker}) is now listed. You own ${FOUNDER_SHARES} of its ${TOTAL_SHARES} shares.` };
 }
 
 async function loadActive(sql, id) {
@@ -194,6 +218,13 @@ export async function buyShares(request, env, ctx, url, params) {
   const who = linked(await me(request, env, sql));
   await rateLimit(env, "POLL_LIMITER", `stockbuy:${who.user.id}`);
   const id = Number(params.id), body = await readJson(request), k = whole(body.shares);
+  const p = { id, k, maxTotal: body.maxTotal != null ? Number(body.maxTotal) : null };
+  try { return json(await runBuy(env, sql, who, p)); }
+  catch (e) { if (e.offline) { const c = await loadActive(sql, id); return enqueue(sql, who, "buy", id, p, `buy ${k} ${k === 1 ? "share" : "shares"} of ${c.ticker}`); } throw e; }
+}
+
+async function runBuy(env, sql, who, { id, k, maxTotal }) {
+  const body = { maxTotal };
   const c = await loadActive(sql, id);
   const q = quoteBuy(Number(c.reserve_cents), Number(c.pool_shares), k);
   if (!q) throw new HttpError(400, `You can buy 1 to ${maxBuy(Number(c.pool_shares))} shares at a time.`);
@@ -221,7 +252,7 @@ export async function buyShares(request, env, ctx, url, params) {
     throw new HttpError(409, "The price moved while you were buying, so nothing was bought. Your money is on its way back. Try again.");
   }
   await sendRewards(env, sql).catch(() => {});
-  return json({ ok: true, message: `Bought ${k} ${k === 1 ? "share" : "shares"} of ${c.ticker} for ${dollars(q.total)}.`, price: q.price });
+  return { ok: true, message: `Bought ${k} ${k === 1 ? "share" : "shares"} of ${c.ticker} for ${dollars(q.total)}.`, price: q.price };
 }
 
 // POST /api/stocks/:id/sell { shares, minNet }
@@ -266,9 +297,14 @@ export async function payDividend(request, env, ctx, url, params) {
   const who = linked(await me(request, env, sql));
   await rateLimit(env, "POLL_LIMITER", `stockdiv:${who.user.id}`);
   const id = Number(params.id), body = await readJson(request);
+  const p = { id, per: Math.floor(Number(body.perShare)) };
+  try { return json(await runDividend(env, sql, who, p)); }
+  catch (e) { if (e.offline) { const c = await loadActive(sql, id); return enqueue(sql, who, "dividend", id, p, `pay a dividend of ${dollars(p.per)} per share for ${c.ticker}`); } throw e; }
+}
+
+async function runDividend(env, sql, who, { id, per }) {
   const c = await loadActive(sql, id);
   if (c.owner_xuid !== who.xuid) throw new HttpError(403, "Only the founder can pay a dividend.");
-  const per = Math.floor(Number(body.perShare));
   if (!(per >= 1 && per <= 100_000)) throw new HttpError(400, "Choose a dividend of at least 1 cent per share.");
   if (c.last_dividend_at && Date.now() < new Date(c.last_dividend_at).getTime() + 864e5) throw new HttpError(429, "You can pay one dividend a day.");
   const [{ others }] = await sql`SELECT COALESCE(sum(shares), 0)::int AS others FROM stock_holdings WHERE company_id = ${id} AND xuid <> ${who.xuid} AND shares > 0`;
@@ -294,7 +330,7 @@ export async function payDividend(request, env, ctx, url, params) {
     throw new HttpError(429, "You can pay one dividend a day. Your money is on its way back.");
   }
   await sendRewards(env, sql).catch(() => {});
-  return json({ ok: true, message: `Paid ${dollars(total)} to your shareholders (${dollars(per)} per share).` });
+  return { ok: true, message: `Paid ${dollars(total)} to your shareholders (${dollars(per)} per share).` };
 }
 
 // POST /api/stocks/:id/delist   (staff with "manage the economy"): everyone is paid their share of the pool
@@ -317,4 +353,35 @@ export async function delistCompany(request, env, ctx, url, params) {
   await sendRewards(env, sql).catch(() => {});
   await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, 'stock_delist', ${JSON.stringify({ id, ticker: c.ticker })}::jsonb)`;
   return json({ ok: true, message: `${c.name} was delisted. ${done[0]?.paid || 0} shareholders were paid out of its pool.` });
+}
+
+// POST /api/stocks/orders/:id/cancel
+export async function cancelOrder(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const user = await requireUser(request, env);
+  const done = await sql`UPDATE stock_orders SET status = 'cancelled', message = 'You cancelled this.', done_at = now() WHERE id = ${Number(params.id)} AND user_id = ${user.id} AND status = 'pending' RETURNING id`;
+  if (!done.length) throw new HttpError(404, "That action isn't waiting any more.");
+  return json({ ok: true, message: "Cancelled." });
+}
+
+// Runs every 5 minutes: carries out the actions that were waiting for the game server.
+export async function processOrders(env) {
+  const sql = getDb(env);
+  await sql`UPDATE stock_orders SET status = 'cancelled', message = 'It waited too long for the server, so it was cancelled. Nothing was taken.', done_at = now() WHERE status = 'pending' AND created_at < now() - interval '48 hours'`;
+  await sql`UPDATE stock_orders SET status = 'failed', message = 'Something went wrong. Check your balance, and try again.', done_at = now() WHERE status = 'working' AND created_at < now() - interval '15 minutes'`;
+  await sql`DELETE FROM stock_orders WHERE status <> 'pending' AND status <> 'working' AND done_at < now() - interval '7 days'`;
+  const todo = await sql`SELECT id FROM stock_orders WHERE status = 'pending' ORDER BY id LIMIT 30`;
+  for (const { id } of todo) {
+    const [o] = await sql`UPDATE stock_orders SET status = 'working' WHERE id = ${id} AND status = 'pending' RETURNING *`;
+    if (!o) continue;
+    const who = { user: { id: Number(o.user_id) }, xuid: o.xuid, name: o.name };
+    const p = o.params;
+    try {
+      const r = o.kind === "found" ? await runFound(env, sql, who, p) : o.kind === "buy" ? await runBuy(env, sql, who, p) : await runDividend(env, sql, who, p);
+      await sql`UPDATE stock_orders SET status = 'done', message = ${r.message}, done_at = now() WHERE id = ${id}`;
+    } catch (e) {
+      if (e.offline) { await sql`UPDATE stock_orders SET status = 'pending' WHERE id = ${id}`; break; }   // still offline: try again next time
+      await sql`UPDATE stock_orders SET status = 'failed', message = ${bad(e) ? e.message : "Something went wrong. Nothing was lost."}, done_at = now() WHERE id = ${id}`;
+    }
+  }
 }

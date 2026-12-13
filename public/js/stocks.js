@@ -56,6 +56,13 @@ export function mountStocks(body, { toast }) {
     parts.push(h("p", { class: "sx-note", text: "Prices move when people buy and sell. You can make money or lose it, and a 2% fee applies to every trade. Only invest what you can afford to lose." }));
     if (me && !me.linked) parts.push(h("p", { class: "sx-warn", text: "Link your Minecraft account first (Account > Link) to buy, sell or start a company." }));
 
+    const orders = (data.orders || []).filter((o) => o.status === "pending" || o.status === "working" || (o.status !== "cancelled" && Date.now() - new Date(o.at) < 864e5));
+    if (orders.length) {
+      parts.push(h("div", { class: "sx-orders" }, h("b", { text: "Your recent actions" }),
+        ...orders.map((o) => h("div", { class: `sx-order sx-o-${o.status}` },
+          h("span", { text: o.status === "pending" || o.status === "working" ? `Waiting: ${o.what}` : `${o.status === "done" ? "Done" : "Didn't go through"}: ${o.what}${o.message ? ` – ${o.message}` : ""}` }),
+          o.status === "pending" ? h("button", { type: "button", class: "sx-chip", text: "Cancel", onclick: async () => { try { await postJson(`/api/stocks/orders/${o.id}/cancel`, {}); } catch (e) { toast(e.message); } load(); } }) : null))));
+    }
     const filters = h("div", { class: "sx-filters" },
       ...[["all", "All"], ["company", "Companies"], ["shop", "Shops"], ["mine", "My shares"]].map(([k, l]) =>
         h("button", { type: "button", class: "sx-chip", "aria-pressed": String(kind === k), text: l, onclick: () => { kind = k; draw(); } })),
@@ -140,7 +147,7 @@ export function mountStocks(body, { toast }) {
           ...d.holders.map((x) => h("div", {}, h("span", { text: `${x.name}${x.founder ? " (founder)" : ""}` }), h("span", { text: `${(x.pct * 100).toFixed(1)}%` })))) : null,
         d.recent.length ? h("div", { class: "sx-holders" }, h("b", { text: "Recent trades" }),
           ...d.recent.slice(0, 8).map((x) => h("div", {}, h("span", { text: `${x.name} ${x.side === "buy" ? "bought" : x.side === "sell" ? "sold" : x.side === "dividend" ? "got a dividend" : x.side}${x.shares ? ` ${x.shares}` : ""}` }), h("span", { text: money(x.cents) })))) : null,
-        h("p", { class: "text-3 small", style: "margin:0", text: "Buying is paid from your in-game balance and needs the game server online. Selling is paid to your balance even if the server is offline." })),
+        h("p", { class: "text-3 small", style: "margin:0", text: "Buying is paid from your in-game balance. If the game server is offline, your buy waits and goes through when it\u2019s back. Selling is paid to your balance even if the server is offline." })),
       actions: [{ label: "Close" }, {
         label: "Confirm", kind: "primary",
         onClick: async () => {
@@ -209,7 +216,7 @@ export function mountStocks(body, { toast }) {
       body: h("div", { class: "form" },
         field("Name", name), field("Ticker (3 to 5 capital letters)", ticker), field("Type", kindSel), field("Description", desc),
         field(`Starting money (${money(r.seedMin)} to ${money(r.seedMax)})`, seed), info,
-        h("p", { class: "text-3 small", style: "margin:0", text: `You can't sell for ${r.lockDays} days and must always keep 30% of your shares. You can run up to ${r.maxCompanies} companies. Needs the game server online.` })),
+        h("p", { class: "text-3 small", style: "margin:0", text: `You can't sell for ${r.lockDays} days and must always keep 30% of your shares. You can run up to ${r.maxCompanies} companies. If the game server is offline, it starts when the server is back.` })),
       actions: [{ label: "Cancel" }, { label: "Start", kind: "primary", onClick: async () => {
         const res = await postJson("/api/stocks", { name: name.value.trim(), ticker: ticker.value.trim().toUpperCase(), kind: kindSel.value, description: desc.value.trim(), seed: Math.round(Number(seed.value) * 100) });
         toast(res.message || "Started."); await load();

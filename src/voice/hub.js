@@ -291,7 +291,7 @@ export class VoiceHub extends DurableObject {
     if (url.pathname === "/internal/ask") {
       // Ask the server something and wait for its answer (e.g. buy an Auction House item).
       const plugin = this.pluginSocket();
-      if (!plugin) return Response.json({ ok: false, message: "The Minecraft server isn't connected right now." });
+      if (!plugin) return Response.json({ ok: false, offline: true, message: "The Minecraft server isn't connected right now." });
       const body = await request.json();
       const req = crypto.randomUUID();
       this.waiting = this.waiting || new Map();

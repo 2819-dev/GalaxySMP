@@ -144,3 +144,9 @@ html[data-theme="light"] .sx-tick { background: rgba(47,111,208,.12); }
   .sx-pf { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
   .sx-new { width: 100%; }
 }
+
+.sx-orders { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); font-size: .85rem; }
+.sx-order { display: flex; gap: 10px; align-items: center; justify-content: space-between; color: var(--text-2); }
+.sx-order .sx-chip { height: 32px; flex: none; }
+.sx-o-failed { color: #ff7b8a; }
+html[data-theme="light"] .sx-o-failed { color: #c0344a; }

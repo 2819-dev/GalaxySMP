@@ -619,6 +619,7 @@ export async function tick(env) {
   const sql = getDb(env);
   await import("./streams.js").then((m) => m.tick(env)).catch((e) => console.error("streams tick failed", e));
   await import("./sessions.js").then((m) => m.tick(env)).catch((e) => console.error("play sessions tick failed", e));
+  await import("./stocks.js").then((m) => m.processOrders(env)).catch((e) => console.error("stock orders failed", e));
   await import("./giveaways.js").then((m) => m.tick(env)).catch((e) => console.error("giveaways tick failed", e));
   await import("./quiet.js").then((m) => m.tick(env)).catch((e) => console.error("quiet mode tick failed", e));
   // the welcome screen's live info (latest news, next event) stays fresh in game
