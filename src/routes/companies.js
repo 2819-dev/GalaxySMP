@@ -7,6 +7,7 @@ import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { queueReward, sendRewards } from "./rewards.js";
 import { me, linked, clean, loadActive, debit, pay, memberOnly, dollars, doDelist, bizTier } from "./stocks.js";
+import { recordHire, onLeave, onCompanyEnd } from "./bizteam.js";
 import { spot, RENAME_FEE, VISIBILITY_FEE, INDUSTRIES, BIZ_TIERS, MAX_INVITES, MAX_WAGE, FOUNDER_LOCK_DAYS } from "../../public/js/stock-math.js";
 
 async function logCo(sql, id, actor, action, detail = "") {
@@ -41,7 +42,7 @@ export async function manageView(request, env, ctx, url, params) {
                count(*) FILTER (WHERE to_id = ${id} AND status = 'pending')::int AS due,
                count(*) FILTER (WHERE from_id = ${id} AND status = 'pending')::int AS owed
           FROM company_invoices WHERE from_id = ${id} OR to_id = ${id}`,
-    sql`SELECT name, title, wage_cents, hired_at FROM company_employees WHERE company_id = ${id} ORDER BY hired_at`,
+    sql`SELECT name, title, wage_cents, hired_at, job_role FROM company_employees WHERE company_id = ${id} ORDER BY hired_at`,
     sql`SELECT name, created_at FROM company_invites WHERE company_id = ${id} ORDER BY created_at DESC`,
     sql`SELECT actor, action, detail, created_at FROM company_log WHERE company_id = ${id} ORDER BY id DESC LIMIT 40`,
   ]);
@@ -55,7 +56,7 @@ export async function manageView(request, env, ctx, url, params) {
     ledger: { income: Number(ledger.income), spent: Number(ledger.spent), due: ledger.due, owed: ledger.owed },
     fees: { rename: RENAME_FEE, visibility: VISIBILITY_FEE },
     tier: tierKey, limits: { employees: T.employees, invites: MAX_INVITES, wage: MAX_WAGE },
-    employees: employees.map((e) => ({ name: e.name, title: e.title, wage: Number(e.wage_cents), since: e.hired_at })),
+    employees: employees.map((e) => ({ name: e.name, title: e.title, wage: Number(e.wage_cents), since: e.hired_at, jobRole: e.job_role || "" })),
     invites: invites.map((i) => ({ name: i.name, at: i.created_at })),
     log: log.map((l) => ({ actor: l.actor, action: l.action, detail: l.detail, at: l.created_at })),
     payroll: { total: payroll, next: next && next > new Date() ? next.toISOString() : null },
@@ -100,14 +101,16 @@ export async function employeeSet(request, env, ctx, url, params) {
   if (n >= T.employees) throw new HttpError(400, `${T.name} companies can have up to ${T.employees} employees.${T.name === "BIZ Pro+" ? "" : " Galaxy+ and Galaxy Pro+ raise this."}`);
   await sql`INSERT INTO company_employees (company_id, xuid, name, title, wage_cents) VALUES (${Number(c.id)}::bigint, ${p.xuid}::text, ${p.gamertag}::text, ${title}::text, ${wage}::bigint)
             ON CONFLICT (company_id, xuid) DO UPDATE SET title = EXCLUDED.title, wage_cents = EXCLUDED.wage_cents, name = EXCLUDED.name`;
+  await recordHire(sql, { companyId: Number(c.id), xuid: p.xuid, name: p.gamertag, title });   // job history for their profile
   await logCo(sql, Number(c.id), who.name, "employee", `${p.gamertag}: ${title}, ${dollars(wage)} per payday`);
   return json({ ok: true, message: `${p.gamertag} is now ${title}${wage ? `, paid ${dollars(wage)} per payday` : ""}.` });
 }
 export async function employeeRemove(request, env, ctx, url, params) {
   const { sql, who, c } = await leaders(request, env, params, true);
   const body = await readJson(request);
-  const done = await sql`DELETE FROM company_employees WHERE company_id = ${Number(c.id)} AND lower(name) = lower(${String(body.name || "")}) RETURNING name`;
+  const done = await sql`DELETE FROM company_employees WHERE company_id = ${Number(c.id)} AND lower(name) = lower(${String(body.name || "")}) RETURNING name, xuid`;
   if (!done.length) throw new HttpError(404, "That person isn't an employee.");
+  await onLeave(env, sql, c, done[0].xuid, "fired");   // closes their history, clock and schedule; a referral bonus still on hold goes back to you
   await logCo(sql, Number(c.id), who.name, "fired", done[0].name);
   return json({ ok: true, message: `${done[0].name} no longer works here.` });
 }
@@ -183,5 +186,6 @@ export async function dissolve(request, env, ctx, url, params) {
   if (Date.now() < new Date(c.created_at).getTime() + FOUNDER_LOCK_DAYS * 864e5) throw new HttpError(403, `A company can be dissolved after its first ${FOUNDER_LOCK_DAYS} days.`);
   const fresh = await loadActive(sql, Number(c.id));
   const paid = await doDelist(env, sql, fresh, "was dissolved by its Founder", who.name);
+  await onCompanyEnd(env, sql, c, "dissolved").catch((e) => console.error("closing the team failed", e));
   return json({ ok: true, message: `${c.name} was dissolved. ${paid} shareholders were paid their share of its cash.` });
 }

@@ -1,0 +1,74 @@
+/* Galaxy Business: team workspace (people and roles, schedule, pay and reviews, referrals, My jobs). Uses the app's colour tokens. */
+.tm { display: grid; gap: 14px; min-width: 0; }
+.tm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tm-title { margin: 0; font-size: 1.25rem; letter-spacing: -.02em; }
+.tm-sub { margin: 2px 0 0; color: var(--text-3); font-size: .9rem; }
+.tm-body { display: grid; gap: 14px; min-width: 0; }
+.tm-card h2 small, .tm-card > h2 > small { font-weight: 500; color: var(--text-3); font-size: .8rem; }
+.tm-chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font: 600 .74rem var(--font); background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
+.tm-chip.accent { background: var(--accent-tint); color: var(--accent-text); border-color: transparent; }
+.tm-chip.ok { background: rgba(52, 211, 153, .14); color: var(--ok); border-color: transparent; }
+.tm-chip.bad { background: rgba(248, 113, 113, .14); color: var(--bad); border-color: transparent; }
+.tm-empty { margin: 0; padding: 14px 4px; color: var(--text-3); font-size: .92rem; }
+.tm-fine { margin: 0; color: var(--text-3); font-size: .8rem; line-height: 1.5; }
+.tm-note { display: grid; gap: 6px; justify-items: start; padding: 18px; border-radius: 16px; background: var(--surface); border: 1px dashed var(--border-strong); color: var(--text-2); }
+.tm-note.bad { border-style: solid; border-color: rgba(248, 113, 113, .4); }
+.tm-list { display: grid; }
+.tm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; padding: 12px 2px; border-bottom: 1px solid var(--border); min-height: 56px; }
+.tm-row:last-child { border-bottom: 0; }
+.tm-row.col { align-items: flex-start; }
+.tm-who { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 200px; }
+.tm-who > div { min-width: 0; }
+.tm-who b { display: block; overflow-wrap: anywhere; }
+.tm-who small { display: block; color: var(--text-3); font-size: .8rem; overflow-wrap: anywhere; }
+.tm-meta { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: .84rem; }
+.tm-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tm-btns .btn, .tm-row > .btn, .tm-select { min-height: 44px; }
+.tm-select { width: auto; min-width: 170px; flex: none; padding: 0 12px; }
+.tm-card .tm-live { border: 0; padding: 0; background: none; }
+.tm-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--border-strong); flex: none; display: inline-block; }
+.tm-dot.on { background: var(--ok); box-shadow: 0 0 0 4px rgba(52, 211, 153, .18); }
+.tm-live { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.tm-clockbox { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.tm-clockbox > div { flex: 1 1 140px; display: grid; }
+.tm-clockbox small { color: var(--text-3); }
+.tm-clock { min-width: 130px; min-height: 44px; }
+.tm-time { font-variant-numeric: tabular-nums; color: var(--text-2); font-weight: 600; }
+.tm-stars { color: #fbbf24; letter-spacing: 2px; }
+.tm-note-text { margin: 0; color: var(--text-2); font-size: .9rem; line-height: 1.5; flex-basis: 100%; }
+.tm-legends { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.tm-legend { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); align-content: start; }
+.tm-legend p { margin: 0; color: var(--text-2); font-size: .86rem; }
+.tm-legend small { color: var(--text-3); line-height: 1.5; }
+.tm-legend.lock { grid-column: 1 / -1; }
+.tm-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.tm-day { display: grid; gap: 6px; align-content: start; padding: 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); min-height: 110px; }
+.tm-day.today { border-color: var(--accent); }
+.tm-day-h { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.tm-day-h small, .tm-none { color: var(--text-3); font-size: .74rem; }
+.tm-shift { display: grid; gap: 1px; padding: 6px 8px; border-radius: 8px; background: var(--accent-tint); color: var(--accent-text); font-size: .78rem; }
+.tm-shift b { overflow-wrap: anywhere; }
+.tm-shift span { font-variant-numeric: tabular-nums; }
+.tm-shift.off { background: var(--surface-3); color: var(--text-3); }
+.tm-shiftrows { display: grid; gap: 8px; max-height: 50vh; overflow: auto; }
+.tm-shiftrow { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.tm-to { color: var(--text-3); font-size: .8rem; }
+.tm-x { padding-inline: 10px; }
+.tm-stars-pick { display: flex; gap: 4px; }
+.tm-star { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-3); font-size: 1.3rem; cursor: pointer; }
+.tm-star[aria-pressed="true"] { color: #fbbf24; border-color: rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .12); }
+.tm-job { display: grid; gap: 14px; padding-top: 6px; }
+.tm-job + .tm-job { border-top: 1px solid var(--border); padding-top: 20px; }
+.tm-foot { display: flex; justify-content: center; padding: 4px 0 8px; }
+.tm-link-danger { background: none; border: 0; color: var(--bad); font-weight: 600; min-height: 44px; }
+@media (max-width: 860px) {
+  .tm-week { grid-template-columns: minmax(0, 1fr); }
+  .tm-day { min-height: 0; grid-template-columns: 84px minmax(0, 1fr); align-items: start; }
+  .tm-day > .tm-day-h { grid-row: span 6; flex-direction: column; justify-content: flex-start; }
+  .tm-shiftrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tm-shiftrow .tm-to { display: none; }
+  .tm-shiftrow > :first-child { grid-column: 1 / -1; }
+  .tm-select { width: 100%; }
+  .tm-btns { width: 100%; }
+  .tm-btns .btn { flex: 1 1 auto; }
+}

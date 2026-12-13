@@ -200,6 +200,14 @@ async function load() {
       facts)
     : section("About", facts, h("p", { class: "text-3 small", style: "margin:12px 0 0" }, h("a", { href: "/community", text: "Sign in" }), " to see more about this player."));
 
+  // ---- work (public companies only; the server never sends private ones) ----
+  const jobs = p.work && (p.work.current.length || p.work.past.length) ? p.work : null;
+  const work = jobs ? section("Work",
+    ...jobs.current.map((j) => h("p", { style: "margin:0 0 8px" }, "Works at ", h("a", { href: `/biz/#/c/${j.id}`, style: "font-weight:700" }, `${j.emoji ? `${j.emoji} ` : ""}${j.company}`), " as ", h("b", { text: j.title }),
+      h("span", { class: "text-3 small", text: ` · since ${date(j.from)}` }))),
+    jobs.past.length ? h("div", { style: jobs.current.length ? "margin-top:12px" : "" }, h("span", { class: "pp-k", text: "Job history" }),
+      ...jobs.past.map((j) => h("p", { class: "text-3 small", style: "margin:0 0 4px" }, `${j.title} at ${j.emoji ? `${j.emoji} ` : ""}${j.company}`, j.to ? ` · ${date(j.from)} to ${date(j.to)}` : ` · from ${date(j.from)}`))) : null) : null;
+
   // ---- stats ----
   const stats = section("Stats",
     h("div", { class: "pp-stats" },
@@ -322,7 +330,7 @@ async function load() {
       social.isMe ? h("p", { class: "text-3 small", style: "margin:10px 0 0", text: social.wishlistHidden ? "Only you can see your wishlist. Change this in Account settings." : "Everyone signed in can see this. You can hide it in Account settings." }) : null);
   }
 
-  box.replaceChildren(...[hero, showcase].filter(Boolean), h("div", { class: "pp-cols" }, h("div", { class: "pp-col" }, about, streakBox, stats, bedwars, pvp, pve, charts), h("div", { class: "pp-col" }, wishlist, achievements, petsBox, collection, screens)));
+  box.replaceChildren(...[hero, showcase].filter(Boolean), h("div", { class: "pp-cols" }, h("div", { class: "pp-col" }, about, work, streakBox, stats, bedwars, pvp, pve, charts), h("div", { class: "pp-col" }, wishlist, achievements, petsBox, collection, screens)));
 }
 
 // The Dumplings, Blubs, Bunnies and Penguins they've tamed in game (named in the popup when they tame them)

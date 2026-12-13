@@ -1,0 +1,23 @@
+-- Galaxy Business team tools: job roles, shifts and time off, bonuses and reviews, employment history, referral hiring.
+ALTER TABLE company_employees ADD COLUMN IF NOT EXISTS job_role text NOT NULL DEFAULT '';
+ALTER TABLE company_jobs ADD COLUMN IF NOT EXISTS referral_cents bigint NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS company_clock (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, in_at timestamptz NOT NULL DEFAULT now(), out_at timestamptz, auto boolean NOT NULL DEFAULT false);
+CREATE UNIQUE INDEX IF NOT EXISTS company_clock_open ON company_clock (company_id, xuid) WHERE out_at IS NULL;
+CREATE INDEX IF NOT EXISTS company_clock_idx ON company_clock (company_id, in_at DESC);
+CREATE TABLE IF NOT EXISTS company_shifts (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, day smallint NOT NULL, start_min smallint NOT NULL, end_min smallint NOT NULL, UNIQUE (company_id, xuid, day, start_min));
+CREATE TABLE IF NOT EXISTS company_timeoff (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, from_day date NOT NULL, to_day date NOT NULL, note text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'pending', decided_by text, decided_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS company_timeoff_idx ON company_timeoff (company_id, status, from_day);
+CREATE TABLE IF NOT EXISTS company_pay_events (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, kind text NOT NULL, cents bigint NOT NULL DEFAULT 0, from_cents bigint, to_cents bigint, note text NOT NULL DEFAULT '', by_name text NOT NULL DEFAULT '', idem text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'pending', created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS company_pay_events_idx ON company_pay_events (company_id, xuid, id DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS company_pay_events_idem ON company_pay_events (company_id, idem) WHERE idem <> '';
+CREATE TABLE IF NOT EXISTS company_perf_reviews (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, rating smallint NOT NULL, note text NOT NULL DEFAULT '', by_name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS company_perf_reviews_idx ON company_perf_reviews (company_id, xuid, id DESC);
+CREATE TABLE IF NOT EXISTS company_employment_history (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, title text NOT NULL, started_at timestamptz NOT NULL DEFAULT now(), ended_at timestamptz, end_reason text);
+CREATE UNIQUE INDEX IF NOT EXISTS company_employment_open ON company_employment_history (company_id, xuid) WHERE ended_at IS NULL;
+CREATE INDEX IF NOT EXISTS company_employment_player ON company_employment_history (xuid, started_at DESC);
+INSERT INTO company_employment_history (company_id, xuid, name, title, started_at) SELECT e.company_id, e.xuid, e.name, e.title, e.hired_at FROM company_employees e ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS company_referrals (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, job_id bigint NOT NULL, referrer_xuid text NOT NULL, referrer_name text NOT NULL, referee_xuid text NOT NULL, referee_name text NOT NULL, note text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'open', bonus_cents bigint NOT NULL DEFAULT 0, hired_at timestamptz, release_at timestamptz, paid_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
+CREATE UNIQUE INDEX IF NOT EXISTS company_referrals_live ON company_referrals (job_id, referee_xuid) WHERE status IN ('open', 'held');
+CREATE INDEX IF NOT EXISTS company_referrals_company ON company_referrals (company_id, id DESC);
+CREATE INDEX IF NOT EXISTS company_referrals_due ON company_referrals (release_at) WHERE status = 'held';
+INSERT INTO schema_migrations (version) VALUES ('0116_biz_team') ON CONFLICT DO NOTHING;
