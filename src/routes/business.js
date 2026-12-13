@@ -3,10 +3,11 @@
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
-import { me, linked, clean, loadActive, roleOf, canSee, memberOnly, dollars } from "./stocks.js";
-import { MAX_EMPLOYEES, MAX_WAGE } from "../../public/js/stock-math.js";
+import { me, linked, clean, loadActive, roleOf, canSee, memberOnly, dollars, bizTier } from "./stocks.js";
+import { MAX_WAGE, BIZ_TIERS, BIZ_COVERS } from "../../public/js/stock-math.js";
 
-const MAX_PRODUCTS = 20, MAX_JOBS = 5, MAX_NEWS = 30;
+const optional = async (sql, v, max, label) => (String(v || "").trim() ? clean(sql, v, max, label) : "");   // empty is allowed
+const tierFor = async (env, sql, c) => BIZ_TIERS[await bizTier(env, sql, c.owner_xuid)];
 
 async function log(sql, id, actor, action, detail = "") {
   await sql`INSERT INTO company_log (company_id, actor, action, detail) VALUES (${id}::bigint, ${actor}::text, ${action}::text, ${detail}::text)`;
@@ -28,7 +29,9 @@ export async function businessView(request, env, ctx, url, params) {
   const c = await loadActive(sql, Number(params.id));
   if (!(await canSee(sql, c, who.xuid))) throw new HttpError(404, "That company isn't on the market.");
   const id = Number(c.id);
+  const T = await tierFor(env, sql, c);
   const role = who.xuid ? await roleOf(sql, c, who.xuid) : null;
+  if (!role) await sql`INSERT INTO company_views (company_id, day, n) VALUES (${id}::bigint, current_date, 1) ON CONFLICT (company_id, day) DO UPDATE SET n = company_views.n + 1`.catch(() => {});
   const mod = role === "founder" || role === "cofounder";
   const [products, news, jobs, mine, apps, partners, rev, followers, stats] = await Promise.all([
     sql`SELECT id, name, price_cents, note FROM company_products WHERE company_id = ${id} ORDER BY id`,
@@ -60,7 +63,11 @@ export async function businessView(request, env, ctx, url, params) {
     news: news.map((n) => ({ id: Number(n.id), author: n.author, body: n.body, at: n.created_at })),
     jobs: jobs.map((j) => ({ id: Number(j.id), title: j.title, wage: Number(j.wage_cents), description: j.description, applied: myApp.get(Number(j.id)) || null })),
     applications: apps.map((a) => ({ id: Number(a.id), jobId: Number(a.job_id), job: a.title, name: a.name, message: a.message, at: a.created_at })),
-    limits: { products: MAX_PRODUCTS, jobs: MAX_JOBS, news: MAX_NEWS },
+    limits: { products: T.products, jobs: T.jobs, news: T.news },
+    tier: T.name, perks: { brand: T.brand, contact: T.contact, analytics: T.analytics, featured: T.featured },
+    brand: { cover: c.cover || "", accent: c.accent || "", contact: c.contact || "" },
+    team: (await sql`SELECT name, title FROM company_employees WHERE company_id = ${id} ORDER BY hired_at LIMIT 40`).map((e) => ({ name: e.name, title: e.title })),
+    founder: c.owner_name, createdAt: c.created_at, industry: c.industry, kind: c.kind, description: c.description, visibility: c.visibility,
     canApply: Boolean(who.xuid) && !role,
     partners: partners.map((x) => ({ id: Number(x.id), name: x.name, ticker: x.ticker, emoji: x.emoji || "" })),
     followers: followers[0].n,
@@ -76,11 +83,20 @@ export async function saveProfile(request, env, ctx, url, params) {
   const { sql, who, c } = await staff(request, env, params, false);
   await rateLimit(env, "POLL_LIMITER", `coprof:${who.user.id}`);
   const body = await readJson(request);
+  const T = await tierFor(env, sql, c);
   const emoji = [...String(body.emoji || "").trim()].slice(0, 2).join("");
   if (emoji && !/\p{Extended_Pictographic}/u.test(emoji)) throw new HttpError(400, "Pick an emoji for the icon.");
-  const tagline = await clean(sql, body.tagline, 60, "Tagline");
-  const location = await clean(sql, body.location, 60, "Location");
-  await sql`UPDATE companies SET emoji = ${emoji}::text, tagline = ${tagline}::text, location = ${location}::text WHERE id = ${Number(c.id)}`;
+  const tagline = await optional(sql, body.tagline, 60, "Tagline");
+  const location = await optional(sql, body.location, 60, "Location");
+  const cover = String(body.cover || "").trim().toLowerCase();
+  const accent = String(body.accent || "").trim().toLowerCase();
+  const contact = body.contact === undefined ? (c.contact || "") : await optional(sql, body.contact, 60, "Contact");
+  if (cover && !BIZ_COVERS.includes(cover)) throw new HttpError(400, "Pick one of the cover colours.");
+  if (accent && !/^#[0-9a-f]{6}$/.test(accent)) throw new HttpError(400, "An accent colour looks like #3b82f6.");
+  if (cover !== (c.cover || "") && cover && !T.brand) throw new HttpError(403, "Cover colours come with BIZ+ (Galaxy+).");
+  if (accent !== (c.accent || "") && accent && !T.analytics) throw new HttpError(403, "A custom accent colour comes with BIZ Pro+ (Galaxy Pro+).");
+  if (contact !== (c.contact || "") && contact && !T.contact) throw new HttpError(403, "A contact line comes with BIZ+ (Galaxy+).");
+  await sql`UPDATE companies SET emoji = ${emoji}::text, tagline = ${tagline}::text, location = ${location}::text, cover = ${cover}::text, accent = ${accent}::text, contact = ${contact}::text WHERE id = ${Number(c.id)}`;
   await log(sql, Number(c.id), who.name, "profile", tagline);
   return json({ ok: true, message: "Profile saved." });
 }
@@ -92,10 +108,11 @@ export async function productAdd(request, env, ctx, url, params) {
   const body = await readJson(request);
   const name = await clean(sql, body.name, 40, "Name");
   if (name.length < 2) throw new HttpError(400, "Give the product a name.");
-  const note = await clean(sql, body.note, 80, "Note");
+  const note = await optional(sql, body.note, 80, "Note");
   const price = cents(body.price);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_products WHERE company_id = ${Number(c.id)}`;
-  if (n >= MAX_PRODUCTS) throw new HttpError(400, `A company can list up to ${MAX_PRODUCTS} products.`);
+  const T = await tierFor(env, sql, c);
+  if (n >= T.products) throw new HttpError(400, `${T.name} companies can list up to ${T.products} products.`);
   await sql`INSERT INTO company_products (company_id, name, price_cents, note) VALUES (${Number(c.id)}::bigint, ${name}::text, ${price}::bigint, ${note}::text)`;
   return json({ ok: true, message: `${name} added to your product list.` });
 }
@@ -114,7 +131,7 @@ export async function newsAdd(request, env, ctx, url, params) {
   const text = await clean(sql, body.body, 280, "News");
   if (text.length < 3) throw new HttpError(400, "Write a short update.");
   await sql`INSERT INTO company_news (company_id, author, body) VALUES (${Number(c.id)}::bigint, ${who.name}::text, ${text}::text)`;
-  await sql`DELETE FROM company_news WHERE company_id = ${Number(c.id)} AND id < (SELECT id FROM company_news WHERE company_id = ${Number(c.id)} ORDER BY id DESC OFFSET ${MAX_NEWS}::int LIMIT 1)`;
+  await sql`DELETE FROM company_news WHERE company_id = ${Number(c.id)} AND id < (SELECT id FROM company_news WHERE company_id = ${Number(c.id)} ORDER BY id DESC OFFSET ${(await tierFor(env, sql, c)).news}::int LIMIT 1)`;
   return json({ ok: true, message: "News posted." });
 }
 export async function newsRemove(request, env, ctx, url, params) {
@@ -131,10 +148,11 @@ export async function jobAdd(request, env, ctx, url, params) {
   const body = await readJson(request);
   const title = await clean(sql, body.title, 24, "Job title");
   if (title.length < 2) throw new HttpError(400, "Give the job a title.");
-  const description = await clean(sql, body.description, 120, "Description");
+  const description = await optional(sql, body.description, 120, "Description");
   const wage = cents(body.wage);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_jobs WHERE company_id = ${Number(c.id)} AND open`;
-  if (n >= MAX_JOBS) throw new HttpError(400, `You can have ${MAX_JOBS} open jobs at once.`);
+  const T = await tierFor(env, sql, c);
+  if (n >= T.jobs) throw new HttpError(400, `${T.name} companies can have ${T.jobs} open jobs at once.`);
   await sql`INSERT INTO company_jobs (company_id, title, wage_cents, description) VALUES (${Number(c.id)}::bigint, ${title}::text, ${wage}::bigint, ${description}::text)`;
   await log(sql, Number(c.id), who.name, "job posted", title);
   return json({ ok: true, message: `${title} is open for applications.` });
@@ -160,7 +178,7 @@ export async function jobApply(request, env, ctx, url, params) {
   const body = await readJson(request);
   const [job] = await sql`SELECT id, title FROM company_jobs WHERE id = ${Math.floor(Number(body.id) || 0)}::bigint AND company_id = ${Number(c.id)} AND open`;
   if (!job) throw new HttpError(404, "That job isn't open any more.");
-  const message = await clean(sql, body.message, 140, "Message");
+  const message = await optional(sql, body.message, 140, "Message");
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_applications WHERE xuid = ${who.xuid} AND status = 'pending'`;
   if (n >= 10) throw new HttpError(400, "You have 10 applications waiting. Wait for answers first.");
   const r = await sql`INSERT INTO company_applications (job_id, company_id, xuid, name, message) VALUES (${Number(job.id)}::bigint, ${Number(c.id)}::bigint, ${who.xuid}::text, ${who.name}::text, ${message}::text) ON CONFLICT (job_id, xuid) DO NOTHING RETURNING id`;
@@ -179,7 +197,8 @@ export async function appDecide(request, env, ctx, url, params) {
     return json({ ok: true, message: `Declined ${a.name}.` });
   }
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_employees WHERE company_id = ${Number(c.id)} AND xuid <> ${a.xuid}`;
-  if (n >= MAX_EMPLOYEES) throw new HttpError(400, `A company can have up to ${MAX_EMPLOYEES} employees.`);
+  const T = await tierFor(env, sql, c);
+  if (n >= T.employees) throw new HttpError(400, `${T.name} companies can have up to ${T.employees} employees.`);
   await sql`INSERT INTO company_employees (company_id, xuid, name, title, wage_cents) VALUES (${Number(c.id)}::bigint, ${a.xuid}::text, ${a.name}::text, ${a.title}::text, ${Number(a.wage_cents)}::bigint)
             ON CONFLICT (company_id, xuid) DO UPDATE SET title = EXCLUDED.title, wage_cents = EXCLUDED.wage_cents`;
   await sql`UPDATE company_applications SET status = 'accepted' WHERE id = ${Number(a.id)}`;
@@ -198,7 +217,7 @@ export async function reviewSave(request, env, ctx, url, params) {
   const body = await readJson(request);
   const stars = Math.floor(Number(body.stars));
   if (!(stars >= 1 && stars <= 5)) throw new HttpError(400, "Choose 1 to 5 stars.");
-  const text = await clean(sql, body.body, 140, "Review");
+  const text = await optional(sql, body.body, 140, "Review");
   await sql`INSERT INTO company_reviews (company_id, xuid, name, stars, body) VALUES (${Number(c.id)}::bigint, ${who.xuid}::text, ${who.name}::text, ${stars}::int, ${text}::text)
             ON CONFLICT (company_id, xuid) DO UPDATE SET stars = EXCLUDED.stars, body = EXCLUDED.body, created_at = now()`;
   return json({ ok: true, message: "Thanks for your review." });
@@ -213,4 +232,19 @@ export async function reviewReply(request, env, ctx, url, params) {
   const done = await sql`UPDATE company_reviews SET reply = ${text}::text WHERE company_id = ${Number(c.id)} AND lower(name) = lower(${String(body.name || "")}) RETURNING name`;
   if (!done.length) throw new HttpError(404, "That review isn't there any more.");
   return json({ ok: true, message: text ? "Reply posted." : "Reply removed." });
+}
+
+// GET /api/stocks/:id/analytics   (BIZ Pro+ companies: Founder and Co-Founders)
+export async function analytics(request, env, ctx, url, params) {
+  const { sql, c } = await staff(request, env, params, false);
+  const T = await tierFor(env, sql, c);
+  if (!T.analytics) throw new HttpError(403, "Analytics come with BIZ Pro+ (Galaxy Pro+).");
+  const id = Number(c.id);
+  const [views, trades, f] = await Promise.all([
+    sql`SELECT to_char(d, 'YYYY-MM-DD') AS day, COALESCE(v.n, 0)::int AS n FROM generate_series(current_date - 13, current_date, interval '1 day') d LEFT JOIN company_views v ON v.company_id = ${id} AND v.day = d::date ORDER BY d`,
+    sql`SELECT to_char(d, 'YYYY-MM-DD') AS day, COALESCE(sum(t.cents), 0)::bigint AS volume, count(t.id)::int AS n FROM generate_series(current_date - 13, current_date, interval '1 day') d
+          LEFT JOIN stock_trades t ON t.company_id = ${id} AND t.side IN ('buy', 'sell') AND t.created_at::date = d::date GROUP BY d ORDER BY d`,
+    sql`SELECT (SELECT count(*)::int FROM stock_watch WHERE company_id = ${id}) AS followers, (SELECT count(DISTINCT xuid)::int FROM stock_holdings WHERE company_id = ${id} AND shares > 0) AS holders`,
+  ]);
+  return json({ ok: true, views: views.map((x) => ({ day: x.day, n: x.n })), volume: trades.map((x) => ({ day: x.day, cents: Number(x.volume), n: x.n })), followers: f[0].followers, holders: f[0].holders });
 }

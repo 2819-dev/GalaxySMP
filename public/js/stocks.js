@@ -33,17 +33,19 @@ function line(values, w, hgt, cls) {
 }
 
 let stopPrevious = null;
-export function mountStocks(body, { toast }) {
-  if (stopPrevious) { stopPrevious(); stopPrevious = null; }
+// Options for the standalone Business app (biz.galaxymc.us): bare = no top bar or bottom bar (the app has its own), tab = which view to show,
+// onOpen(id) = open a company page instead of the dialog, keep = a hidden helper that only provides .detail(id).
+export function mountStocks(body, { toast, bare = false, tab: startTab = "market", onOpen = null, keep = false }) {
+  if (!keep && stopPrevious) { stopPrevious(); stopPrevious = null; }
   body.querySelectorAll(".sx").forEach((e) => e.remove());   // never two copies, even if the tab is drawn twice
   let data = null;
   let sort = "cap";
   let kind = "all";
-  let tab = "market";
+  let tab = startTab;
   let more = "activity";
   let industry = "all";
   let query = "";
-  const root = h("div", { class: "sx" });
+  const root = h("div", { class: `sx${bare ? " sx-bare" : ""}` });
   body.append(root);
 
   async function load() {
@@ -55,7 +57,7 @@ export function mountStocks(body, { toast }) {
   function draw() {
     const pf = data.portfolio, m = data.market, mineCos = data.companies.filter((c) => ["founder", "cofounder", "employee"].includes(c.role));
     const parts = [];
-    parts.push(h("header", { class: "sx-appbar" },
+    if (!bare) parts.push(h("header", { class: "sx-appbar" },
       h("button", { type: "button", class: "sx-back", "aria-label": "Back to channels", onclick: goBack }, h("span", { "aria-hidden": "true", text: "←" }), " Back"),
       h("h1", { text: ({ market: "Market", portfolio: "Portfolio", b2b: "Business to business", mine: "My companies", more: more === "leaders" ? "Top investors" : more === "rank" ? "Rankings" : "Activity" })[tab] }),
       h("button", { type: "button", class: "sx-plus", "aria-label": "Start a company", onclick: foundDialog, text: "＋" })));
@@ -68,13 +70,14 @@ export function mountStocks(body, { toast }) {
     const alert = mineCos.some((c) => c.todo);
     const view = h("div", { class: "sx-view" });
     parts.push(view);
-    parts.push(h("nav", { class: "sx-nav", "aria-label": "Companies" }, ...tabs.map(([k, ic, l]) => h("button", { type: "button", class: "sx-nav-btn", "aria-current": String(tab === k), onclick: () => { tab = k; draw(); root.closest("#channel-panel")?.scrollTo?.(0, 0); } },
+    if (!bare) parts.push(h("nav", { class: "sx-nav", "aria-label": "Companies" }, ...tabs.map(([k, ic, l]) => h("button", { type: "button", class: "sx-nav-btn", "aria-current": String(tab === k), onclick: () => { tab = k; draw(); root.closest("#channel-panel")?.scrollTo?.(0, 0); } },
       h("span", { class: "sx-nav-ic", "aria-hidden": "true", text: ic }), h("span", { text: l }), k === "mine" && alert ? h("i", { class: "sx-dot", "aria-label": "Needs attention" }) : null))));
     root.replaceChildren(...parts);
+    if (tab === "none") { root.replaceChildren(); return; }
     if (tab === "market") marketView(view);
     else if (tab === "portfolio") portfolioView(view);
     else if (tab === "mine") mineView(view, mineCos);
-    else if (tab === "b2b") mountB2B(view, { toast, openCompany: detail, refresh: load });
+    else if (tab === "b2b") mountB2B(view, { toast, openCompany: open, refresh: load });
     else {
       view.append(h("div", { class: "sx-filters" }, ...[["activity", "Activity"], ["rank", "Rankings"], ["leaders", "Top investors"]].map(([k, l]) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(more === k), text: l, onclick: () => { more = k; draw(); } }))));
       if (more === "activity") { activityView(view); loadHistory(); } else if (more === "rank") rankingsView(view); else leadersView(view);
@@ -101,6 +104,7 @@ export function mountStocks(body, { toast }) {
       let rows = data.companies.filter((c) => (kind === "all" || c.kind === kind) && (industry === "all" || c.industry === industry) && (!q || c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q) || c.owner.toLowerCase().includes(q)));
       const by = { cap: (a, b) => b.marketCap - a.marketCap, up: (a, b) => b.change24 - a.change24, down: (a, b) => a.change24 - b.change24, vol: (a, b) => b.volume24 - a.volume24, new: (a, b) => new Date(b.createdAt) - new Date(a.createdAt) };
       rows = [...rows].sort(by[sort]);
+      if (sort === "cap" && !q) rows = [...rows.filter((c) => c.tier === "pro"), ...rows.filter((c) => c.tier !== "pro")];   // BIZ Pro+ companies are featured first
       list.replaceChildren(...(rows.length ? rows.map(row) : [h("p", { class: "sx-empty", text: data.companies.length ? "Nothing matches. Try another search or filter." : "No companies yet. Be the first to start one." })]));
     };
     search.addEventListener("input", () => { query = search.value; paint(); });
@@ -159,7 +163,7 @@ export function mountStocks(body, { toast }) {
     let r;
     try { r = await getJson("/api/b2b/rankings"); } catch (e) { box.replaceChildren(h("p", { class: "sx-empty", text: e.message })); return; }
     const section = (title, rows, fmt) => h("div", { class: "sx-holders sx-leaders" }, h("b", { text: title }),
-      ...(rows.length ? rows.map((x, i) => h("div", {}, h("button", { type: "button", class: "sx-link", text: `${i + 1}. ${x.emoji ? `${x.emoji} ` : ""}${x.name} (${x.ticker})`, onclick: () => detail(x.id) }), h("span", { text: fmt(x) }))) : [h("p", { class: "sx-empty", text: "Nothing here yet." })]));
+      ...(rows.length ? rows.map((x, i) => h("div", {}, h("button", { type: "button", class: "sx-link", text: `${i + 1}. ${x.emoji ? `${x.emoji} ` : ""}${x.name} (${x.ticker})`, onclick: () => open(x.id) }), h("span", { text: fmt(x) }))) : [h("p", { class: "sx-empty", text: "Nothing here yet." })]));
     box.replaceChildren(
       section("Top sellers (paid invoices, 30 days)", r.sellers, (x) => `${money(x.total)} · ${x.count}`),
       section("Top rated (2+ reviews)", r.rated, (x) => `${"★".repeat(Math.round(x.avg))} ${x.avg.toFixed(1)} · ${x.count}`),
@@ -190,18 +194,20 @@ export function mountStocks(body, { toast }) {
   function row(c) {
     const t = tone(c.change24);
     const ind = (INDUSTRIES.find(([k]) => k === c.industry) || [0, ""])[1];
-    return h("button", { type: "button", class: "sx-row", onclick: () => detail(c.id) },
+    return h("button", { type: "button", class: "sx-row", onclick: () => open(c.id) },
       h("div", { class: "sx-id" },
         h("span", { class: "sx-tick", text: `${c.watched ? "★ " : ""}${c.ticker}` }),
         h("div", {}, h("b", { class: "sx-name", text: `${c.visibility === "private" ? "🔒 " : ""}${c.emoji ? `${c.emoji} ` : ""}${c.name}` }),
           c.tagline ? h("span", { class: "sx-sub", text: c.tagline }) : null,
           h("span", { class: "sx-sub", text: `${c.kind === "shop" ? "Shop" : "Company"}${ind && c.industry !== "other" ? ` · ${ind}` : ""} by ${c.owner}` }),
           c.role ? h("span", { class: `sx-role sx-role-${c.role}`, text: c.role === "employee" && c.title ? c.title : ROLE_NAMES[c.role] }) : c.invited ? h("span", { class: "sx-role", text: "Invited" }) : null,
+          c.tier === "pro" ? h("span", { class: "sx-role sx-role-pro", text: "BIZ Pro+ · Featured" }) : c.tier === "plus" ? h("span", { class: "sx-role sx-role-plus", text: "BIZ+" }) : null,
           c.held ? h("span", { class: "sx-sub", text: `${c.held.shares} shares · ${money(c.held.value)}` }) : null)),
       line(c.spark || [c.price], 80, 30, `sx-spark sx-${t}`),
       h("div", { class: "sx-px" }, h("b", { text: px(c.price) }), h("span", { class: `sx-chg sx-${t}`, text: pct(c.change24) })));
   }
 
+  const open = (id) => (onOpen ? onOpen(id) : detail(id));
   async function detail(id) {
     let d;
     let bz = null;
@@ -490,13 +496,16 @@ export function mountStocks(body, { toast }) {
       actions: [{ label: "Cancel" }, { label: "Start", kind: "primary", onClick: async () => {
         const res = await postJson("/api/stocks", { name: name.value.trim(), ticker: ticker.value.trim().toUpperCase(), kind: kindSel.value, industry: indSel.value, visibility: visSel.value, description: desc.value.trim(), seed: Math.round(Number(seed.value) * 100) });
         toast(res.message || "Started."); await load();
-        if (res.id) detail(res.id);
+        if (res.id) open(res.id);
       } }],
     });
   }
 
-  load();
+  const loaded = load();
   const timer = setInterval(() => { if (document.visibilityState === "visible" && !document.querySelector("dialog[open]")) load(); }, 30000);
-  stopPrevious = () => clearInterval(timer);
-  return stopPrevious;
+  const stop = () => clearInterval(timer);
+  if (!keep) stopPrevious = stop;
+  stop.detail = detail;
+  stop.ready = loaded;
+  return stop;
 }

@@ -6,8 +6,8 @@ import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { queueReward, sendRewards } from "./rewards.js";
-import { me, linked, clean, loadActive, debit, pay, memberOnly, dollars, doDelist } from "./stocks.js";
-import { spot, RENAME_FEE, VISIBILITY_FEE, INDUSTRIES, MAX_EMPLOYEES, MAX_INVITES, MAX_WAGE, FOUNDER_LOCK_DAYS } from "../../public/js/stock-math.js";
+import { me, linked, clean, loadActive, debit, pay, memberOnly, dollars, doDelist, bizTier } from "./stocks.js";
+import { spot, RENAME_FEE, VISIBILITY_FEE, INDUSTRIES, BIZ_TIERS, MAX_INVITES, MAX_WAGE, FOUNDER_LOCK_DAYS } from "../../public/js/stock-math.js";
 
 async function logCo(sql, id, actor, action, detail = "") {
   await sql`INSERT INTO company_log (company_id, actor, action, detail) VALUES (${id}::bigint, ${actor}::text, ${action}::text, ${detail}::text)`;
@@ -34,6 +34,7 @@ async function findPlayer(sql, name) {
 export async function manageView(request, env, ctx, url, params) {
   const { sql, who, c, role } = await leaders(request, env, params, false);
   const id = Number(c.id);
+  const tierKey = await bizTier(env, sql, c.owner_xuid), T = BIZ_TIERS[tierKey];
   const [[ledger], employees, invites, log] = await Promise.all([
     sql`SELECT COALESCE(sum(amount_cents - fee_cents) FILTER (WHERE from_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days'), 0)::bigint AS income,
                COALESCE(sum(amount_cents) FILTER (WHERE to_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days'), 0)::bigint AS spent,
@@ -53,7 +54,7 @@ export async function manageView(request, env, ctx, url, params) {
     treasury: { cash: Number(c.reserve_cents), pool: Number(c.pool_shares), total: Number(c.shares_total), price: spot(Number(c.reserve_cents), Number(c.pool_shares)) },
     ledger: { income: Number(ledger.income), spent: Number(ledger.spent), due: ledger.due, owed: ledger.owed },
     fees: { rename: RENAME_FEE, visibility: VISIBILITY_FEE },
-    limits: { employees: MAX_EMPLOYEES, invites: MAX_INVITES, wage: MAX_WAGE },
+    tier: tierKey, limits: { employees: T.employees, invites: MAX_INVITES, wage: MAX_WAGE },
     employees: employees.map((e) => ({ name: e.name, title: e.title, wage: Number(e.wage_cents), since: e.hired_at })),
     invites: invites.map((i) => ({ name: i.name, at: i.created_at })),
     log: log.map((l) => ({ actor: l.actor, action: l.action, detail: l.detail, at: l.created_at })),
@@ -95,7 +96,8 @@ export async function employeeSet(request, env, ctx, url, params) {
   const wage = Math.floor(Number(body.wage) || 0);
   if (!(wage >= 0 && wage <= MAX_WAGE)) throw new HttpError(400, `A wage is between $0 and ${dollars(MAX_WAGE)} per payday.`);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_employees WHERE company_id = ${Number(c.id)} AND xuid <> ${p.xuid}`;
-  if (n >= MAX_EMPLOYEES) throw new HttpError(400, `A company can have up to ${MAX_EMPLOYEES} employees.`);
+  const T = BIZ_TIERS[await bizTier(env, sql, c.owner_xuid)];
+  if (n >= T.employees) throw new HttpError(400, `${T.name} companies can have up to ${T.employees} employees.${T.name === "BIZ Pro+" ? "" : " Galaxy+ and Galaxy Pro+ raise this."}`);
   await sql`INSERT INTO company_employees (company_id, xuid, name, title, wage_cents) VALUES (${Number(c.id)}::bigint, ${p.xuid}::text, ${p.gamertag}::text, ${title}::text, ${wage}::bigint)
             ON CONFLICT (company_id, xuid) DO UPDATE SET title = EXCLUDED.title, wage_cents = EXCLUDED.wage_cents, name = EXCLUDED.name`;
   await logCo(sql, Number(c.id), who.name, "employee", `${p.gamertag}: ${title}, ${dollars(wage)} per payday`);

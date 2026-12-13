@@ -4,12 +4,12 @@
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
-import { me, linked, clean, loadActive, canSee, debit, pay, dollars } from "./stocks.js";
-import { MAX_WAGE } from "../../public/js/stock-math.js";
+import { me, linked, clean, loadActive, canSee, debit, pay, dollars, bizTier } from "./stocks.js";
+import { BIZ_TIERS } from "../../public/js/stock-math.js";
 
-export const INVOICE_MAX = MAX_WAGE;      // $5,000 per invoice
-export const INVOICE_FEE = 0.01;          // 1% leaves the economy
-const MAX_LISTINGS = 3, MAX_PENDING_INVOICES = 5, MAX_PARTNERS = 10;
+// Invoice limits and the platform fee follow the BIZ plan (BIZ $5,000 / 1%, BIZ+ $15,000 / 0.5%, BIZ Pro+ $50,000 / 0%).
+const MAX_PENDING_INVOICES = 5, MAX_PARTNERS = 10;
+const tierOfCompany = async (env, sql, id) => { const [c] = await sql`SELECT owner_xuid FROM companies WHERE id = ${id}`; return BIZ_TIERS[await bizTier(env, sql, c?.owner_xuid)]; };
 
 async function logCo(sql, id, actor, action, detail = "") {
   await sql`INSERT INTO company_log (company_id, actor, action, detail) VALUES (${id}::bigint, ${actor}::text, ${action}::text, ${detail}::text)`;
@@ -55,10 +55,11 @@ export async function b2bView(request, env) {
                       WHERE (p.from_id = ANY(${ids}::bigint[]) OR p.to_id = ANY(${ids}::bigint[])) ORDER BY p.id DESC LIMIT 60` : [],
   ]);
   const idSet = new Set(ids);
+  const T = BIZ_TIERS[await bizTier(env, sql, who.xuid)];
   return json({
     ok: true,
     companies: mineList,
-    rules: { invoiceMax: INVOICE_MAX, feePct: INVOICE_FEE * 100, listings: MAX_LISTINGS, partners: MAX_PARTNERS },
+    rules: { invoiceMax: T.invoiceMax, feePct: T.invoiceFee * 100, listings: T.listings, partners: MAX_PARTNERS, tier: T.name },
     listings: listings.map((l) => ({ id: Number(l.id), kind: l.kind, title: l.title, body: l.body, price: Number(l.price_cents), at: l.created_at, companyId: Number(l.cid), company: l.name, ticker: l.ticker, emoji: l.emoji || "", industry: l.industry, mine: idSet.has(Number(l.cid)) })),
     inbox: inbox.map((i) => ({ id: Number(i.id), amount: Number(i.amount_cents), note: i.note, status: i.status, at: i.created_at, from: i.from_name, fromTicker: i.from_ticker, toId: Number(i.to_id), to: i.to_name, toTicker: i.to_ticker })),
     sent: sent.map((i) => ({ id: Number(i.id), amount: Number(i.amount_cents), fee: Number(i.fee_cents), note: i.note, status: i.status, at: i.created_at, fromId: Number(i.from_id), from: i.from_name, fromTicker: i.from_ticker, to: i.to_name, toTicker: i.to_ticker })),
@@ -77,11 +78,12 @@ export async function listingAdd(request, env) {
   const kind = body.kind === "request" ? "request" : "offer";
   const title = await clean(sql, body.title, 50, "Title");
   if (title.length < 3) throw new HttpError(400, "Give your listing a title.");
-  const text = await clean(sql, body.body, 200, "Details");
+  const text = String(body.body || "").trim() ? await clean(sql, body.body, 200, "Details") : "";
+  const T = await tierOfCompany(env, sql, co.id);
   const price = Math.round(Number(body.price) || 0);
-  if (!(price >= 0 && price <= INVOICE_MAX)) throw new HttpError(400, `A price is between $0 and ${dollars(INVOICE_MAX)}.`);
+  if (!(price >= 0 && price <= T.invoiceMax)) throw new HttpError(400, `A price is between $0 and ${dollars(T.invoiceMax)}.`);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_listings WHERE company_id = ${co.id} AND created_at > now() - interval '30 days'`;
-  if (n >= MAX_LISTINGS) throw new HttpError(400, `A company can have ${MAX_LISTINGS} listings at a time.`);
+  if (n >= T.listings) throw new HttpError(400, `${T.name} companies can have ${T.listings} listings at a time.`);
   await sql`INSERT INTO company_listings (company_id, kind, title, body, price_cents) VALUES (${co.id}::bigint, ${kind}::text, ${title}::text, ${text}::text, ${price}::bigint)`;
   return json({ ok: true, message: kind === "offer" ? "Offer posted on the business board." : "Request posted on the business board." });
 }
@@ -106,8 +108,9 @@ export async function invoiceSend(request, env) {
   if (Number(to.id) === from.id) throw new HttpError(400, "You can't invoice your own company.");
   if (to.owner_xuid === who.xuid) throw new HttpError(400, "You run both companies. Move your own money yourself.");
   const amount = Math.round(Number(body.amount));
-  if (!(amount >= 100 && amount <= INVOICE_MAX)) throw new HttpError(400, `An invoice is between $1 and ${dollars(INVOICE_MAX)}.`);
-  const note = await clean(sql, body.note, 100, "Note");
+  const T = await tierOfCompany(env, sql, from.id);
+  if (!(amount >= 100 && amount <= T.invoiceMax)) throw new HttpError(400, `An invoice from a ${T.name} company is between $1 and ${dollars(T.invoiceMax)}.`);
+  const note = String(body.note || "").trim() ? await clean(sql, body.note, 100, "Note") : "";
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_invoices WHERE from_id = ${from.id} AND status = 'pending'`;
   if (n >= MAX_PENDING_INVOICES) throw new HttpError(400, `You have ${MAX_PENDING_INVOICES} unpaid invoices out. Wait for them to be paid or cancel one.`);
   await sql`INSERT INTO company_invoices (from_id, to_id, amount_cents, note, created_by) VALUES (${from.id}::bigint, ${Number(to.id)}::bigint, ${amount}::bigint, ${note}::text, ${who.name}::text)`;
@@ -127,7 +130,7 @@ export async function invoicePay(request, env) {
   if (!inv || inv.payer_xuid !== who.xuid) throw new HttpError(404, "That invoice isn't addressed to a company you founded.");
   const claim = await sql`UPDATE company_invoices SET status = 'paying' WHERE id = ${id} AND status = 'pending' RETURNING id`;
   if (!claim.length) throw new HttpError(409, "That invoice was already handled.");
-  const amount = Number(inv.amount_cents), fee = Math.round(amount * INVOICE_FEE);
+  const amount = Number(inv.amount_cents), fee = Math.round(amount * BIZ_TIERS[await bizTier(env, sql, inv.seller_xuid)].invoiceFee);
   try { await debit(env, who.xuid, amount, `Invoice ${inv.seller_ticker} → ${inv.payer_ticker}`); }
   catch (e) { await sql`UPDATE company_invoices SET status = 'pending' WHERE id = ${id}`; throw e; }
   await sql`UPDATE company_invoices SET status = 'paid', fee_cents = ${fee}::bigint, settled_at = now() WHERE id = ${id}`;
@@ -215,4 +218,12 @@ export async function rankings(request, env) {
     rated: rated.map((r) => row(r, { avg: Number(r.avg), count: r.n })),
     followed: followed.map((r) => row(r, { count: r.n })),
     sellers: sellers.map((r) => row(r, { total: Number(r.total), count: r.n })) });
+}
+
+// GET /api/biz/me: who you are in BIZ and what your plan includes
+export async function bizMe(request, env) {
+  const sql = getDb(env);
+  const who = await me(request, env, sql);
+  const tier = await bizTier(env, sql, who.xuid);
+  return json({ ok: true, name: who.name, linked: Boolean(who.xuid), tier, tierName: BIZ_TIERS[tier].name, perks: BIZ_TIERS[tier], tiers: BIZ_TIERS });
 }

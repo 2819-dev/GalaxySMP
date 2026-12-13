@@ -54,3 +54,11 @@ export const INDUSTRIES = [["other", "Other"], ["mining", "Mining"], ["farming",
 export const MAX_EMPLOYEES = 10;
 export const MAX_INVITES = 50;
 export const MAX_WAGE = 500_000;        // $5,000 per payday and employee
+
+// BIZ plans follow the player's Galaxy plan: Free = BIZ, Galaxy+ = BIZ+, Galaxy Pro+ = BIZ Pro+ (the server owner counts as BIZ Pro+).
+export const BIZ_TIERS = {
+  free: { name: "BIZ", employees: 10, products: 20, listings: 3, jobs: 5, invoiceMax: 500_000, invoiceFee: 0.01, news: 30, brand: false, contact: false, analytics: false, featured: false },
+  plus: { name: "BIZ+", employees: 20, products: 50, listings: 6, jobs: 10, invoiceMax: 1_500_000, invoiceFee: 0.005, news: 60, brand: true, contact: true, analytics: false, featured: false },
+  pro:  { name: "BIZ Pro+", employees: 40, products: 100, listings: 12, jobs: 20, invoiceMax: 5_000_000, invoiceFee: 0, news: 120, brand: true, contact: true, analytics: true, featured: true },
+};
+export const BIZ_COVERS = ["slate", "indigo", "emerald", "rose", "amber", "sky", "violet", "graphite"];

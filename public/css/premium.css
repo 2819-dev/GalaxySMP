@@ -256,3 +256,5 @@ html[data-theme="light"] .sx-kind { color: #0b8f7b; } html[data-theme="light"] .
 .sx-badge { padding: 3px 10px; border-radius: 999px; font: 600 .75rem var(--font); background: var(--surface-2); border: 1px solid var(--border); }
 .sx-review { display: flex !important; flex-wrap: wrap; gap: 4px 10px; }
 .sx-reply { flex-basis: 100%; margin: 0; font-size: .82rem; color: var(--text-3); }
+.sx-role-pro { background: linear-gradient(120deg, #7c8cff, #c084fc); color: #fff; border-color: transparent; }
+.sx-role-plus { background: rgba(52, 211, 153, .16); color: #34d399; border-color: transparent; }

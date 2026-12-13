@@ -207,6 +207,7 @@ const routes = [
   ["POST", "/api/stocks/:id/about", stocks.communityAbout],
   ["GET", "/api/b2b", b2b.b2bView],
   ["GET", "/api/b2b/rankings", b2b.rankings],
+  ["GET", "/api/biz/me", b2b.bizMe],
   ["POST", "/api/b2b/listings", b2b.listingAdd],
   ["POST", "/api/b2b/listings/remove", b2b.listingRemove],
   ["POST", "/api/b2b/invoices", b2b.invoiceSend],
@@ -218,6 +219,7 @@ const routes = [
   ["GET", "/api/stocks/:id/manage", companies.manageView],
   ["GET", "/api/stocks/:id/business", business.businessView],
   ["POST", "/api/stocks/:id/reviews", business.reviewSave],
+  ["GET", "/api/stocks/:id/analytics", business.analytics],
   ["POST", "/api/stocks/:id/reviews/reply", business.reviewReply],
   ["POST", "/api/stocks/:id/profile", business.saveProfile],
   ["POST", "/api/stocks/:id/products", business.productAdd],
@@ -601,6 +603,17 @@ export default {
     // cube.galaxymc.us (the address in the Galaxy Cube's manual) opens the Cube page on the main site, where you're signed in
     if (url.hostname.startsWith("cube.") && !url.pathname.startsWith("/api/")) {
       return Response.redirect(`https://galaxymc.us/cube${url.search}`, 302);
+    }
+    // biz.galaxymc.us is the standalone Galaxy Business app (a separate installable app). It is the same site and data, with its own pages from /biz.
+    // The app opens at "/", and any page-like address (a path with no file ending) opens the app. galaxymc.us/biz also opens it.
+    if (!url.pathname.startsWith("/api/") && (url.hostname === "biz.galaxymc.us" || url.pathname === "/biz" || url.pathname === "/biz/")) {
+      let path = "/biz/index.html";
+      if (url.hostname === "biz.galaxymc.us") {
+        if (url.pathname === "/manifest.webmanifest") path = "/biz/manifest.webmanifest";
+        else if (url.pathname === "/sw.js") path = "/biz/sw.js";
+        else if (/\.[a-z0-9]+$/i.test(url.pathname) && url.pathname !== "/") path = url.pathname;
+      }
+      request = new Request(new URL(path + url.search, url), request);
     }
     // Player Shops and Trades moved into #Marketplace in Community: old links (and the in-game text) still work
     if (url.pathname === "/shops" || url.pathname === "/shops.html") return Response.redirect(`${url.origin}/community#marketplace/shops`, 302);

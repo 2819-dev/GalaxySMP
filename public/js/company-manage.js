@@ -121,10 +121,18 @@ export function manageDialog({ id, toast, onChange }) {
     const pp = h("input", { class: "input", type: "number", min: 0, step: 0.01, placeholder: "Price $", inputmode: "decimal", "aria-label": "Price in dollars" });
     const pnote = h("input", { class: "input", maxlength: 80, placeholder: "Note (optional)", "aria-label": "Note" });
     const news = h("textarea", { class: "input", rows: 2, maxlength: 280, placeholder: "Share an update with everyone who can see your company", "aria-label": "News" });
+    const pk = bz.perks || {}, br = bz.brand || {};
+    const cover = h("select", { class: "input", "aria-label": "Cover colour", disabled: pk.brand ? null : "" }, h("option", { value: "", text: "Default cover" }), ...["slate", "indigo", "emerald", "rose", "amber", "sky", "violet", "graphite"].map((k) => h("option", { value: k, text: k.charAt(0).toUpperCase() + k.slice(1) })));
+    cover.value = br.cover || "";
+    const accent = h("input", { class: "input", maxlength: 7, value: br.accent || "", placeholder: "#3b82f6", "aria-label": "Accent colour", disabled: pk.analytics ? null : "" });
+    const contact = h("input", { class: "input", maxlength: 60, value: br.contact || "", placeholder: "Contact line, e.g. Discord: name", "aria-label": "Contact line", disabled: pk.contact ? null : "" });
     return h("div", { class: "sx-pane" },
-      h("b", { text: "Public profile" }),
+      h("b", { text: `Public profile · ${bz.tier || "BIZ"}` }),
       row2(emoji, tag), loc,
-      h("button", { type: "button", class: "btn btn-secondary", text: "Save profile", onclick: () => run("profile", { emoji: emoji.value, tagline: tag.value, location: loc.value }) }),
+      h("b", { text: "Branding" }),
+      field(`Cover colour${pk.brand ? "" : " (BIZ+)"}`, cover), field(`Accent colour${pk.analytics ? "" : " (BIZ Pro+)"}`, accent), field(`Contact line${pk.contact ? "" : " (BIZ+)"}`, contact),
+      pk.brand ? null : h("p", { class: "sx-prev", text: "Galaxy+ unlocks BIZ+ (cover colours, a contact line, more room). Galaxy Pro+ unlocks BIZ Pro+ (accent colour, analytics, featured placement)." }),
+      h("button", { type: "button", class: "btn btn-secondary", text: "Save profile", onclick: () => run("profile", { emoji: emoji.value, tagline: tag.value, location: loc.value, cover: pk.brand ? cover.value : "", accent: pk.analytics ? accent.value : "", contact: pk.contact ? contact.value : (br.contact || "") }) }),
       h("b", { text: `Products and services (${bz.products.length}/${bz.limits.products})` }),
       bz.products.length ? h("div", { class: "sx-holders" }, ...bz.products.map((x) => h("div", { class: "sx-person" }, h("span", {}, h("b", { text: x.name }), x.note ? h("span", { class: "text-3 small", text: ` · ${x.note}` }) : null), h("span", { class: "text-3 small", text: money(x.price) }),
         h("button", { type: "button", class: "sx-chip sx-mini", text: "Remove", onclick: () => run("products/remove", { id: x.id }) })))) : null,

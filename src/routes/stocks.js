@@ -19,7 +19,7 @@ import { voiceStub } from "./voice.js";
 import { queueReward, sendRewards } from "./rewards.js";
 import {
   TOTAL_SHARES, FOUNDER_SHARES, POOL_START, FOUNDER_MIN_KEEP, FOUNDER_LOCK_DAYS, SEED_MIN, SEED_MAX, MAX_COMPANIES_PER_PLAYER,
-  TICKER_RE, filingFee, INDUSTRIES, quoteBuy, quoteSell, spot, maxBuy, MAX_PER_TRADE,
+  TICKER_RE, filingFee, INDUSTRIES, BIZ_TIERS, quoteBuy, quoteSell, spot, maxBuy, MAX_PER_TRADE,
 } from "../../public/js/stock-math.js";
 
 // How many companies a player can run: the plan (Free 1, Galaxy+ 3, Galaxy Pro+ 5) plus the slots bought in the Store. The owner has no limit.
@@ -31,6 +31,15 @@ async function companySlots(env, sql, userId, xuid) {
   const plan = PLAN_COMPANIES[r?.plan] ? r.plan : "free";
   const extra = Number(r?.extra_companies || 0);
   return { limit: PLAN_COMPANIES[plan] + extra, plan, extra };
+}
+
+// The BIZ plan of a player (by their Minecraft id): follows their Galaxy plan. The owner counts as BIZ Pro+.
+async function bizTier(env, sql, xuid) {
+  if (!xuid) return "free";
+  const [r] = await sql`SELECT u.username, u.platform, (SELECT s.plan FROM subscriptions s WHERE s.xuid = p.xuid AND (s.expires_at IS NULL OR s.expires_at > now())) AS plan
+                          FROM players p LEFT JOIN users u ON u.mc_uuid = p.uuid WHERE p.xuid = ${xuid}`;
+  if (r?.username && isOwner(env, r.username, r.platform === "bedrock")) return "pro";
+  return BIZ_TIERS[r?.plan] ? r.plan : "free";
 }
 
 const dollars = (c) => `$${(Number(c) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -96,7 +105,7 @@ function shape(c, extra = {}) {
   return {
     id: Number(c.id), name: c.name, ticker: c.ticker, kind: c.kind, description: c.description, owner: c.owner_name,
     price, change24: base > 0 ? (price - base) / base : 0, marketCap: price * Number(c.shares_total), reserve, pool, total: Number(c.shares_total),
-    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, maxBuy: maxBuy(pool), visibility: c.visibility || "public", industry: c.industry || "other", emoji: c.emoji || "", tagline: c.tagline || "", ...extra,
+    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, maxBuy: maxBuy(pool), visibility: c.visibility || "public", industry: c.industry || "other", emoji: c.emoji || "", tagline: c.tagline || "", cover: c.cover || "", accent: c.accent || "", ...extra,
   };
 }
 
@@ -141,6 +150,9 @@ export async function listStocks(request, env) {
       for (const x of pay) todo.set(Number(x.id), { ...(todo.get(Number(x.id)) || {}), payday: true });
     }
   }
+  const ownerXuids = [...new Set(rows.map((r) => r.owner_xuid))];
+  const tierRows = ownerXuids.length ? await sql`SELECT p.xuid, (SELECT s.plan FROM subscriptions s WHERE s.xuid = p.xuid AND (s.expires_at IS NULL OR s.expires_at > now())) AS plan FROM players p WHERE p.xuid = ANY(${ownerXuids}::text[])` : [];
+  const tierOf = new Map(tierRows.map((t) => [t.xuid, BIZ_TIERS[t.plan] ? t.plan : "free"]));
   const watch = new Set((await sql`SELECT company_id FROM stock_watch WHERE user_id = ${who.user.id}`).map((w) => Number(w.company_id)));
   let value = 0, cost = 0;
   const companies = rows.map((r) => {
@@ -156,6 +168,7 @@ export async function listStocks(request, env) {
     s.title = emSet.get(s.id) || null;
     s.invited = invSet.has(s.id);
     s.todo = todo.get(s.id) || null;
+    s.tier = tierOf.get(r.owner_xuid) || "free";
     return s;
   });
   const pub = companies.filter((c) => c.visibility === "public");
@@ -671,4 +684,4 @@ export async function communityAbout(request, env, ctx, url, params) {
   return json({ ok: true, message: "Description saved." });
 }
 
-export { me, linked, clean, loadActive, debit, pay, roleOf, canSee, memberOnly, dollars, whole };
+export { bizTier, me, linked, clean, loadActive, debit, pay, roleOf, canSee, memberOnly, dollars, whole };
