@@ -165,6 +165,7 @@ export async function syncWebsiteRole(env, sql, xuid) {
   const shown = displayRank(rankOf(u), u.plan, await loadPlanPriority(sql), PLANS);
   await hubBroadcast(env, { type: "member_updated", member: { id: Number(u.id), username: u.username, role: r[0].key, rank: shown }, mutedUntil: u.muted_until });
   if (changed) await voiceEvent(env, { type: "role_changed", userId: Number(u.id) });
+  if (!owner) await hubBroadcast(env, { type: "perms_changed", userId: Number(u.id), perms: u.web_perms || [] });   // staff sockets reconnect with the new permissions
 }
 
 async function audit(sql, actorId, action, details) {
@@ -173,6 +174,7 @@ async function audit(sql, actorId, action, details) {
 
 export async function ranksChanged(env) { return changed(env); }
 async function changed(env) {
+  await hubBroadcast(env, { type: "perms_changed", all: true });
   await voiceEvent(env, { type: "ranks_changed" });
 }
 

@@ -106,6 +106,8 @@ export async function listStocks(request, env) {
   const held = who.xuid ? await sql`SELECT company_id, shares, cost_cents FROM stock_holdings WHERE xuid = ${who.xuid} AND shares > 0` : [];
   const mine = new Map(held.map((h) => [Number(h.company_id), h]));
   const orders = who.user ? await sql`SELECT id, kind, what, status, message, created_at FROM stock_orders WHERE user_id = ${who.user.id} ORDER BY id DESC LIMIT 10`.then((r) => r.map((o) => ({ id: Number(o.id), kind: o.kind, what: o.what, status: o.status, message: o.message, at: o.created_at }))) : [];
+  const coRows = who.xuid ? await sql`SELECT company_id FROM company_members WHERE xuid = ${who.xuid} AND role = 'cofounder'` : [];
+  const coSet = new Set(coRows.map((x) => Number(x.company_id)));
   const watch = new Set((await sql`SELECT company_id FROM stock_watch WHERE user_id = ${who.user.id}`).map((w) => Number(w.company_id)));
   let value = 0, cost = 0;
   const companies = rows.map((r) => {
@@ -117,6 +119,7 @@ export async function listStocks(request, env) {
       value += sellNet; cost += Number(h.cost_cents);
     }
     s.watched = watch.has(s.id);
+    s.role = s.mine ? "founder" : h && coSet.has(s.id) ? "cofounder" : h ? "shareholder" : null;
     return s;
   });
   const cap = companies.reduce((a, c) => a + c.marketCap, 0);
@@ -483,4 +486,118 @@ export async function processOrders(env) {
       await sql`UPDATE stock_orders SET status = 'failed', message = ${bad(e) ? e.message : "Something went wrong. Nothing was lost."}, done_at = now() WHERE id = ${id}`;
     }
   }
+}
+
+// ---------- Company communities (inside the company sheet, never a channel) ----------
+// Roles: Founder (the owner), Co-Founder (up to 3, picked by the Founder from the shareholders), Shareholder (owns 1+ shares).
+// Only the people who own shares can read or write. Founder and Co-Founders post announcements and tidy up the board.
+const MAX_COFOUNDERS = 3;
+const POST_MAX = 280;
+const KEEP_POSTS = 300;
+
+async function roleOf(sql, c, xuid) {
+  if (!xuid) return null;
+  const [h] = await sql`SELECT shares FROM stock_holdings WHERE company_id = ${Number(c.id)} AND xuid = ${xuid} AND shares > 0`;
+  if (xuid === c.owner_xuid) return "founder";
+  if (!h) return null;
+  const [m] = await sql`SELECT 1 AS x FROM company_members WHERE company_id = ${Number(c.id)} AND xuid = ${xuid} AND role = 'cofounder'`;
+  return m ? "cofounder" : "shareholder";
+}
+async function memberOnly(sql, who, id) {
+  const c = await loadActive(sql, id);
+  const role = await roleOf(sql, c, who.xuid);
+  if (!role) throw new HttpError(403, "Only people who own shares of this company can use its community. Buy a share to join.");
+  return { c, role, mod: role === "founder" || role === "cofounder" };
+}
+
+// GET /api/stocks/:id/community
+export async function communityView(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  const id = Number(params.id);
+  const { c, role, mod } = await memberOnly(sql, who, id);
+  const [posts, holders, cos] = await Promise.all([
+    sql`SELECT id, xuid, name, body, announcement, pinned, created_at FROM company_posts WHERE company_id = ${id} AND deleted_at IS NULL ORDER BY pinned DESC, id DESC LIMIT 80`,
+    sql`SELECT name, xuid, shares FROM stock_holdings WHERE company_id = ${id} AND shares > 0 ORDER BY shares DESC LIMIT 200`,
+    sql`SELECT xuid FROM company_members WHERE company_id = ${id} AND role = 'cofounder'`,
+  ]);
+  const co = new Set(cos.map((x) => x.xuid));
+  const roleFor = (x) => (x === c.owner_xuid ? "founder" : co.has(x) ? "cofounder" : "shareholder");
+  const order = { founder: 0, cofounder: 1, shareholder: 2 };
+  const members = holders.map((x) => ({ name: x.name, shares: Number(x.shares), role: roleFor(x.xuid) })).sort((a, b) => order[a.role] - order[b.role] || b.shares - a.shares);
+  return json({
+    ok: true, role, canModerate: mod, isFounder: role === "founder", description: c.description, maxCofounders: MAX_COFOUNDERS,
+    members,
+    posts: posts.map((p) => ({ id: Number(p.id), name: p.name, role: roleFor(p.xuid), body: p.body, announcement: p.announcement, pinned: p.pinned, at: p.created_at, mine: p.xuid === who.xuid })),
+  });
+}
+
+// POST /api/stocks/:id/posts { body, announcement }
+export async function communityPost(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  await rateLimit(env, "POLL_LIMITER", `stockpost:${who.user.id}`);
+  const id = Number(params.id), body = await readJson(request);
+  const { mod } = await memberOnly(sql, who, id);
+  const text = await clean(sql, body.body, POST_MAX, "Message");
+  if (text.length < 1) throw new HttpError(400, "Write something first.");
+  const announcement = Boolean(body.announcement) && mod;
+  if (body.announcement && !mod) throw new HttpError(403, "Only the Founder and Co-Founders can post announcements.");
+  await sql`INSERT INTO company_posts (company_id, xuid, name, body, announcement, pinned) VALUES (${id}::bigint, ${who.xuid}::text, ${who.name}::text, ${text}::text, ${announcement}::boolean, ${announcement}::boolean)`;
+  await sql`DELETE FROM company_posts WHERE company_id = ${id} AND id < (SELECT id FROM company_posts WHERE company_id = ${id} ORDER BY id DESC OFFSET ${KEEP_POSTS}::int LIMIT 1)`;
+  return json({ ok: true });
+}
+
+// POST /api/stocks/:id/posts/:pid/delete  and  /pin { on }
+export async function communityDelete(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  const id = Number(params.id), pid = Number(params.pid);
+  const { mod } = await memberOnly(sql, who, id);
+  const done = await sql`UPDATE company_posts SET deleted_at = now() WHERE id = ${pid} AND company_id = ${id} AND deleted_at IS NULL AND (xuid = ${who.xuid} OR ${mod}::boolean) RETURNING id`;
+  if (!done.length) throw new HttpError(404, "You can't remove that.");
+  return json({ ok: true });
+}
+export async function communityPin(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  const id = Number(params.id), pid = Number(params.pid), body = await readJson(request);
+  const { mod } = await memberOnly(sql, who, id);
+  if (!mod) throw new HttpError(403, "Only the Founder and Co-Founders can pin.");
+  const done = await sql`UPDATE company_posts SET pinned = ${Boolean(body.on)}::boolean WHERE id = ${pid} AND company_id = ${id} AND announcement AND deleted_at IS NULL RETURNING id`;
+  if (!done.length) throw new HttpError(404, "Only announcements can be pinned.");
+  return json({ ok: true });
+}
+
+// POST /api/stocks/:id/members { name, role: "cofounder" | "shareholder" }   (Founder only)
+export async function communityRole(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  await rateLimit(env, "POLL_LIMITER", `stockrole:${who.user.id}`);
+  const id = Number(params.id), body = await readJson(request);
+  const { c, role } = await memberOnly(sql, who, id);
+  if (role !== "founder") throw new HttpError(403, "Only the Founder can choose Co-Founders.");
+  const [t] = await sql`SELECT xuid, name FROM stock_holdings WHERE company_id = ${id} AND lower(name) = lower(${String(body.name || "")}) AND shares > 0`;
+  if (!t) throw new HttpError(404, "That person doesn't own shares of this company.");
+  if (t.xuid === c.owner_xuid) throw new HttpError(400, "You're the Founder already.");
+  if (body.role === "cofounder") {
+    const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_members WHERE company_id = ${id} AND role = 'cofounder'`;
+    if (n >= MAX_COFOUNDERS) throw new HttpError(400, `A company can have up to ${MAX_COFOUNDERS} Co-Founders. Remove one first.`);
+    await sql`INSERT INTO company_members (company_id, xuid, name, role) VALUES (${id}::bigint, ${t.xuid}::text, ${t.name}::text, 'cofounder') ON CONFLICT (company_id, xuid) DO NOTHING`;
+    return json({ ok: true, message: `${t.name} is now a Co-Founder.` });
+  }
+  await sql`DELETE FROM company_members WHERE company_id = ${id} AND xuid = ${t.xuid}`;
+  return json({ ok: true, message: `${t.name} is a Shareholder again.` });
+}
+
+// POST /api/stocks/:id/about { description }   (Founder only)
+export async function communityAbout(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  const id = Number(params.id), body = await readJson(request);
+  const { role } = await memberOnly(sql, who, id);
+  if (role !== "founder") throw new HttpError(403, "Only the Founder can change the description.");
+  const text = body.description ? await clean(sql, body.description, 200, "Description") : "";
+  await sql`UPDATE companies SET description = ${text}::text WHERE id = ${id}`;
+  return json({ ok: true, message: "Description saved." });
 }

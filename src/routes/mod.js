@@ -8,6 +8,7 @@
 // Staff can only act on people with a LOWER role than their own, and the owners listed in
 // OWNER_USERNAMES can never be muted, banned or demoted from the website.
 import { can } from "../lib/perms.js";
+import { LOG_ACTIONS } from "./staffroom.js";
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { requireUser } from "../lib/auth.js";
@@ -78,13 +79,13 @@ export async function createReport(request, env) {
   const [{ recent }] = await sql`
     SELECT count(*)::int AS recent FROM reports WHERE reporter_id = ${user.id} AND created_at > now() - interval '1 hour'`;
   if (recent >= 15) throw new HttpError(429, "You've sent a lot of reports. Please wait a while before sending more.");
-  const msgs = await sql`SELECT user_id FROM messages WHERE id = ${messageId} AND deleted_at IS NULL`;
+  const msgs = await sql`SELECT m.user_id FROM messages m JOIN channels c ON c.id = m.channel_id WHERE m.id = ${messageId} AND m.deleted_at IS NULL AND (NOT c.staff_only OR ${can(user, "staff_chat")}::boolean)`;
   if (!msgs.length) throw new HttpError(404, "That message no longer exists.");
   if (Number(msgs[0].user_id) === Number(user.id)) throw new HttpError(400, "You can't report your own message.");
   await sql`
     INSERT INTO reports (message_id, reporter_id, reason)
     VALUES (${messageId}, ${user.id}, ${details ? `${reason}: ${details}` : reason})
-    ON CONFLICT (message_id, reporter_id) DO UPDATE SET reason = EXCLUDED.reason, status = 'open', created_at = now()`;
+    ON CONFLICT (message_id, reporter_id) DO UPDATE SET reason = EXCLUDED.reason, created_at = now() WHERE reports.status = 'open'`;
   await notifyReports(env, sql);
   return json({ ok: true, message: "Report sent. Thank you for helping keep GalaxySMP safe." });
 }
@@ -441,7 +442,10 @@ export async function removeWord(request, env, ctx, url, params) {
 
 // ---------- Staff: audit log ----------
 export async function listAudit(request, env, ctx, url) {
-  await requireStaff(request, env);
+  const staff = await requireStaff(request, env);
+  // Moderators only see the moderation actions (the same list as #Staff Logs). Private entries (who read whose DMs, password
+  // changes, deleted staff-channel messages...) are for the owner.
+  const only = staff.owner ? null : LOG_ACTIONS;
   const before = url.searchParams.get("before");
   const sql = getDb(env);
   const rows = await sql.query(
@@ -450,9 +454,9 @@ export async function listAudit(request, env, ctx, url) {
        FROM audit_log a
        LEFT JOIN users actor ON actor.id = a.actor_id
        LEFT JOIN users t ON t.id = a.target_user_id
-      WHERE ($1::bigint IS NULL OR a.id < $1)
+      WHERE ($1::bigint IS NULL OR a.id < $1) AND ($2::text[] IS NULL OR a.action = ANY($2::text[]))
       ORDER BY a.id DESC LIMIT 50`,
-    [before ? Number(before) : null]
+    [before ? Number(before) : null, only]
   );
   return json({
     ok: true,

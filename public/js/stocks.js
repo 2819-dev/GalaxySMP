@@ -4,6 +4,7 @@ import { money, moneyExact } from "/js/money.js";
 import { quoteBuy, quoteSell, FOUNDER_SHARES, TOTAL_SHARES } from "/js/stock-math.js";
 
 const NS = "http://www.w3.org/2000/svg";
+const ROLE_NAMES = { founder: "Founder", cofounder: "Co-Founder", shareholder: "Shareholder" };
 const pct = (x) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
 const tone = (x) => (x > 0.0005 ? "up" : x < -0.0005 ? "down" : "flat");
 const px = (cents) => (cents >= 100000 ? money(Math.round(cents)) : `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: cents < 100 ? 3 : 2 })}`);
@@ -118,7 +119,7 @@ export function mountStocks(body, { toast }) {
       h("div", { class: "sx-id" },
         h("span", { class: "sx-tick", text: `${c.watched ? "★ " : ""}${c.ticker}` }),
         h("div", {}, h("b", { class: "sx-name", text: c.name }),
-          h("span", { class: "sx-sub", text: `${c.kind === "shop" ? "Shop" : "Company"} by ${c.owner}${c.held ? ` · you own ${c.held.shares}` : ""}` }))),
+          h("span", { class: "sx-sub", text: `${c.kind === "shop" ? "Shop" : "Company"} by ${c.owner}${c.held ? ` · ${ROLE_NAMES[c.role] || "Shareholder"}, ${c.held.shares} shares` : ""}` }))),
       line(c.spark || [c.price], 80, 30, `sx-spark sx-${t}`),
       h("div", { class: "sx-px" }, h("b", { text: px(c.price) }), h("span", { class: `sx-chg sx-${t}`, text: pct(c.change24) })));
   }
@@ -183,7 +184,10 @@ export function mountStocks(body, { toast }) {
     const watchBtn = h("button", { type: "button", class: "btn btn-secondary", "aria-pressed": String(watched), text: watched ? "★ Watching" : "☆ Watch", onclick: async () => {
       try { await postJson(`/api/stocks/${id}/watch`, { on: !watched }); watched = !watched; watchBtn.textContent = watched ? "★ Watching" : "☆ Watch"; watchBtn.setAttribute("aria-pressed", String(watched)); load(); } catch (e) { toast(e.message); }
     } });
-    const extra = [watchBtn];
+    const isMember = Boolean(d.mine) || c.mine;
+    const extra = [watchBtn, isMember
+      ? h("button", { type: "button", class: "btn btn-secondary", text: "Open community", onclick: () => communityDialog(c, id) })
+      : h("p", { class: "sx-prev", style: "margin:0", text: "Own a share to join this company's community." })];
     if (c.mine) {
       extra.push(h("button", { type: "button", class: "btn btn-secondary", text: "Pay a dividend", onclick: () => dividendDialog(c, id) }));
     }
@@ -236,6 +240,57 @@ export function mountStocks(body, { toast }) {
   }
 
   const fact = (label, value) => h("div", {}, h("span", { text: label }), h("b", { text: String(value) }));
+
+  // ---- the company's small community: a board for shareholders ----
+  async function communityDialog(c, id) {
+    let v;
+    try { v = await getJson(`/api/stocks/${id}/community`); } catch (e) { toast(e.message); return; }
+    const badge = (role) => h("span", { class: `sx-role sx-role-${role}`, text: ROLE_NAMES[role] });
+    const feed = h("div", { class: "sx-feed" });
+    const people = h("div", { class: "sx-people", hidden: true });
+    const ann = h("input", { type: "checkbox", id: "sx-ann" });
+    const msg = h("textarea", { class: "input sx-msg", rows: 2, maxlength: 280, placeholder: "Say something to your fellow shareholders", "aria-label": "Message" });
+    const count = h("span", { class: "text-3 small", text: "0/280" });
+    msg.addEventListener("input", () => { count.textContent = `${msg.value.length}/280`; });
+    const tabs = ["Board", "Members"].map((l, i) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(i === 0), text: l, onclick: () => { tabs.forEach((b, j) => b.setAttribute("aria-pressed", String(i === j))); feed.hidden = composer.hidden = i !== 0; people.hidden = i !== 1; } }));
+    const act = async (path, body, okText) => { try { const r = await postJson(path, body); if (okText || r.message) toast(r.message || okText); await refresh(); } catch (e) { toast(e.message); } };
+    const composer = h("div", { class: "sx-composer" }, msg,
+      h("div", { class: "sx-compbar" }, count,
+        v.canModerate ? h("label", { class: "check" }, ann, " Announcement") : null,
+        h("button", { type: "button", class: "btn btn-primary", text: "Post", onclick: async () => {
+          if (!msg.value.trim()) return;
+          try { await postJson(`/api/stocks/${id}/posts`, { body: msg.value, announcement: ann.checked }); msg.value = ""; count.textContent = "0/280"; ann.checked = false; await refresh(); } catch (e) { toast(e.message); }
+        } })));
+    function render() {
+      feed.replaceChildren(...(v.posts.length ? v.posts.map((p) => h("div", { class: `sx-post${p.announcement ? " sx-ann" : ""}` },
+        h("div", { class: "sx-posthead" }, h("b", { text: p.name }), badge(p.role), p.pinned ? h("span", { class: "text-3 small", text: "📌 pinned" }) : null, h("span", { class: "text-3 small", text: new Date(p.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) })),
+        h("p", { text: p.body }),
+        (p.mine || v.canModerate) || (v.canModerate && p.announcement) ? h("div", { class: "sx-postact" },
+          v.canModerate && p.announcement ? h("button", { type: "button", class: "sx-link", text: p.pinned ? "Unpin" : "Pin", onclick: () => act(`/api/stocks/${id}/posts/${p.id}/pin`, { on: !p.pinned }) }) : null,
+          h("button", { type: "button", class: "sx-link", text: "Delete", onclick: () => act(`/api/stocks/${id}/posts/${p.id}/delete`, {}) })) : null))
+        : [h("p", { class: "sx-empty", text: "No posts yet. Start the conversation." })]));
+      const cos = v.members.filter((m) => m.role === "cofounder").length;
+      people.replaceChildren(
+        v.description ? h("p", { class: "sx-desc", text: v.description }) : null,
+        v.isFounder ? h("button", { type: "button", class: "btn btn-secondary", text: "Edit description", onclick: editAbout }) : null,
+        ...v.members.map((m) => h("div", { class: "sx-person" }, h("span", {}, h("b", { text: m.name }), " ", badge(m.role)), h("span", { class: "text-3 small", text: `${m.shares} ${m.shares === 1 ? "share" : "shares"}` }),
+          v.isFounder && m.role !== "founder" ? h("button", { type: "button", class: "sx-chip sx-mini", text: m.role === "cofounder" ? "Remove Co-Founder" : "Make Co-Founder", disabled: m.role !== "cofounder" && cos >= v.maxCofounders ? "" : null,
+            onclick: () => act(`/api/stocks/${id}/members`, { name: m.name, role: m.role === "cofounder" ? "shareholder" : "cofounder" }) }) : null)));
+    }
+    function editAbout() {
+      const inp = h("input", { class: "input", maxlength: 200, value: v.description || "" });
+      openDialog({ title: "Company description", body: h("div", { class: "form" }, field("Description", inp)), actions: [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: async () => { await postJson(`/api/stocks/${id}/about`, { description: inp.value }); await refresh(); } }] });
+    }
+    async function refresh() { try { v = await getJson(`/api/stocks/${id}/community`); render(); } catch (e) { toast(e.message); } }
+    render();
+    const dlg = openDialog({
+      title: `${c.name} community`,
+      body: h("div", { class: "form sx-community" }, h("div", { class: "sx-you" }, "You are a ", badge(v.role), ` of ${c.ticker}`), h("div", { class: "sx-filters" }, ...tabs), composer, feed, people,
+        h("p", { class: "text-3 small", style: "margin:0", text: "Only people who own shares can see this board. Be kind: the company's Founder and Co-Founders can remove posts." })),
+      actions: [{ label: "Close" }],
+    });
+    const timer = setInterval(() => { if (!dlg.dialog.isConnected) clearInterval(timer); else refresh(); }, 20000);
+  }
 
   function dividendDialog(c, id) {
     const per = h("input", { class: "input", type: "number", min: 0.01, step: 0.01, value: 0.1, inputmode: "decimal" });

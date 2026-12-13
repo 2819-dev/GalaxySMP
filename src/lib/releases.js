@@ -1210,6 +1210,11 @@ Find it at galaxymc.us/partner.`,
     title: "Stock Market: orders, watchlist and market stats",
     body: "The Stocks tab now works more like a real exchange. Place limit orders (buy when the price falls to your price, sell when it rises to it) and stop-losses (sell automatically if the price drops). They are checked every few minutes and last 30 days. Star companies to build a watchlist, see price charts for 1 day, 1 week, 1 month or all time, all-time high and low, and dividend yield. There is also a Galaxy Market summary (total value, how many are rising or falling), a history of your trades and dividends, and a Top investors list.",
   },
+  {
+    id: "2026-12-13-company-communities",
+    title: "Company communities, and a security tune-up",
+    body: "Every company on the Stock Market now has its own small community, right inside the company page (Stocks tab > open a company > Open community). It has a Board for messages and announcements and a Members list, with three simple roles: Founder, Co-Founder and Shareholder. Only people who own shares can read or post. The Founder can name up to three Co-Founders; Founder and Co-Founders can post and pin announcements and remove posts. Behind the scenes we also tightened security: moderators only see moderation entries in the audit log, staff whose rank is changed reconnect with their new permissions straight away, the server health page shows details only to the owner, and reports and hidden channels respect staff-only privacy.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

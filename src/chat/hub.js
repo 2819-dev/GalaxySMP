@@ -190,6 +190,17 @@ export class CommunityHub extends DurableObject {
       this.broadcast({ type: "presence", userId: event.userId, online: false });
       return;
     }
+    if (event.type === "perms_changed") {
+      // A rank changed: staff sockets that were opened with older permissions reconnect with the new ones.
+      const want = Array.isArray(event.perms) ? [...event.perms].sort().join(",") : null;
+      for (const ws of event.all ? this.ctx.getWebSockets() : this.socketsFor(event.userId)) {
+        const a = ws.deserializeAttachment() || {};
+        if (a.owner || !Array.isArray(a.perms) || !a.perms.length) continue;   // nothing staff-like to take away
+        if (!event.all && want != null && want === [...a.perms].sort().join(",")) continue;
+        try { ws.close(1012, "permissions changed"); } catch { /* gone */ }
+      }
+      return;
+    }
     if (event.type === "voice_invite" || event.type === "call_ring" || event.type === "call_ring_end") { // only the invited / called member
       const text = JSON.stringify(event);
       for (const ws of this.socketsFor(event.to)) { try { ws.send(text); } catch { /* gone */ } }

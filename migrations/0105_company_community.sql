@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS company_members (company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, role text NOT NULL CHECK (role IN ('cofounder')), created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (company_id, xuid));
+CREATE TABLE IF NOT EXISTS company_posts (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, body text NOT NULL, announcement boolean NOT NULL DEFAULT false, pinned boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz);
+CREATE INDEX IF NOT EXISTS company_posts_idx ON company_posts (company_id, id DESC);
+INSERT INTO schema_migrations (version) VALUES ('0105_company_community') ON CONFLICT DO NOTHING;

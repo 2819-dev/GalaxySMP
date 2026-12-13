@@ -133,8 +133,8 @@ export async function bootstrap(request, env) {
 
 // Staff-only channels (the Staff category) can only be read by members with the Staff category permission.
 async function assertCanRead(sql, user, channelId) {
-  const [c] = await sql`SELECT staff_only FROM channels WHERE id = ${channelId}`;
-  if (!c || (c.staff_only && !can(user, "staff_chat"))) throw new HttpError(404, "Unknown channel.");
+  const [c] = await sql`SELECT staff_only, hidden FROM channels WHERE id = ${channelId}`;
+  if (!c || ((c.staff_only || c.hidden) && !can(user, "staff_chat"))) throw new HttpError(404, "Unknown channel.");
 }
 
 export async function history(request, env, ctx, url, params) {
