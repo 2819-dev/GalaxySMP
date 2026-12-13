@@ -21,6 +21,7 @@ import { json, readJson, HttpError } from "../lib/http.js";
 import { can } from "../lib/perms.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { me, linked, clean, loadActive, canSee, debit, pay, dollars, bizTier } from "./stocks.js";
+import { getEntitlements } from "../lib/bizplans.js";
 import { sendRewards } from "./rewards.js";
 import { notify } from "./notify.js";
 import { assertNotFrozen } from "./bizadmin.js";
@@ -29,6 +30,8 @@ import { FOUNDER_LOCK_DAYS, founderMinKeepAt } from "../../public/js/stock-math.
 // ---------------------------------------------------------------------------------------------------------------------
 // Constants (all prices are cents)
 // ---------------------------------------------------------------------------------------------------------------------
+// tip fee in basis points from the plans system; falls back to the old rule (free for BIZ Pro+, 3% otherwise)
+const tipFeeBp = async (env, sql, xuid) => { try { const e = await getEntitlements(sql, { xuid, env }); if (Number.isFinite(e.tipFeePct)) return Math.round(e.tipFeePct * 100); } catch { /* fall back */ } return (await bizTier(env, sql, xuid)) === "pro" ? 0 : 300; };
 export const TIP = { min: 100, max: 50_000, presets: [100, 500, 1000], feeBp: 300, dayCents: 100_000, dayCount: 30, pairPerDay: 10, messageMax: 140 };
 export const SPONSOR = {
   slots: { showcase: "Showcase", discover: "Discover", talent: "Talent", projects: "Projects" },
@@ -189,8 +192,7 @@ export async function tipSend(request, env) {
   const cents = intIn(body.cents, TIP.min, TIP.max, "A tip");
   const message = await text(sql, body.message, TIP.messageMax, "Message");
   const hide = Boolean(body.hideAmount);
-  const tier = await bizTier(env, sql, to.xuid);
-  const fee = tier === "pro" ? 0 : Math.floor((cents * TIP.feeBp) / 10_000);
+  const fee = Math.floor((cents * (await tipFeeBp(env, sql, to.xuid))) / 10_000);
   const net = cents - fee;
   const day = today();
   const reason = `Business tip from ${who.name}`.slice(0, 120);
@@ -231,7 +233,7 @@ export async function tipList(request, env, ctx, url) {
     ? await sql`SELECT count(*)::int AS n, COALESCE(sum(amount_cents - fee_cents), 0)::bigint AS cents FROM biz_tips WHERE to_xuid = ${target.xuid}::text AND company_id = ${target.companyId}::bigint`
     : await sql`SELECT count(*)::int AS n, COALESCE(sum(amount_cents - fee_cents), 0)::bigint AS cents FROM biz_tips WHERE to_xuid = ${target.xuid}::text AND company_id IS NULL`;
   const own = target.xuid === who.xuid;
-  const feePct = (await bizTier(env, sql, target.xuid)) === "pro" ? 0 : TIP.feeBp / 100;
+  const feePct = (await tipFeeBp(env, sql, target.xuid)) / 100;
   return json({ ok: true, feePct, to: { xuid: target.xuid, name: target.name, companyId: target.companyId, companyName: target.companyName }, count: t.n, total: own ? Number(t.cents) : null,
     canTip: Boolean(who.xuid) && !own, rules: { min: TIP.min, max: TIP.max, presets: TIP.presets, messageMax: TIP.messageMax },
     tips: rows.map((r) => shapeTip(r, who.xuid)) });
@@ -247,7 +249,7 @@ export async function tipMine(request, env) {
   ]);
   const tier = await bizTier(env, sql, who.xuid);
   return json({ ok: true, received: got.map((r) => ({ ...shapeTip(r, who.xuid), net: Number(r.amount_cents) - Number(r.fee_cents), amount: Number(r.amount_cents) })), sent: sent.map((r) => ({ ...shapeTip(r, who.xuid), amount: Number(r.amount_cents) })),
-    totals: { last30: Number(sum[0].m30), all: Number(sum[0].total), count: sum[0].n }, feePct: tier === "pro" ? 0 : TIP.feeBp / 100 });
+    totals: { last30: Number(sum[0].m30), all: Number(sum[0].total), count: sum[0].n }, feePct: (await tipFeeBp(env, sql, who.xuid)) / 100 });
 }
 
 // POST /api/biz/tips/:id/reply { text }   (the receiver, once)

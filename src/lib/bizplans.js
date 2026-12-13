@@ -47,7 +47,7 @@ export const BADGE_NAMES = { silver: "Silver", creator: "Creator", gold: "Gold",
 
 const FREE = {
   companies: 1, employees: 10, products: 20, services: 3, portfolio: 3, proposalsPerDay: 5, openProjects: 3,
-  gigFeePct: 5, tipFeePct: 5, storeFeePct: 5, sponsoredCredits: 0,
+  gigFeePct: 5, tipFeePct: 3, storeFeePct: 3, sponsoredCredits: 0,
   analytics: false, brandKit: false, profileThemes: false, teamChat: false, exports: false, verifiedCheck: false, accentColour: false,
   rolesApprovals: false, companyReport: false, searchPriority: 0, supportLevel: 0, seats: 1, badge: "",
 };
@@ -56,14 +56,14 @@ const FREE = {
 export const PLAN_DEFS = {
   free: { name: "BIZ", via: "free", order: 0, tagline: "Everything you need to start.", limits: { ...FREE } },
   plus: { name: "BIZ+", via: "galaxy", galaxy: "plus", galaxyName: "Galaxy+", order: 1, tagline: "More room, lower fees and a silver badge.",
-    limits: { ...FREE, companies: 3, employees: 20, products: 50, services: 10, portfolio: UNLIMITED, proposalsPerDay: 15, openProjects: 6, gigFeePct: 3, tipFeePct: 3, storeFeePct: 3, accentColour: true, searchPriority: 1, badge: "silver" } },
+    limits: { ...FREE, companies: 3, employees: 20, products: 50, services: 10, portfolio: UNLIMITED, proposalsPerDay: 15, openProjects: 6, gigFeePct: 3, tipFeePct: 3, storeFeePct: 2, accentColour: true, searchPriority: 1, badge: "silver" } },
   creator: { name: "BIZ Creator", via: "pass", order: 2, price: 600_000, tagline: "For makers: a bigger showcase and cheaper fees.",
-    limits: { ...FREE, companies: 2, services: 15, portfolio: UNLIMITED, proposalsPerDay: 25, openProjects: 5, gigFeePct: 3, tipFeePct: 0, storeFeePct: 3, sponsoredCredits: 2, profileThemes: true, accentColour: true, searchPriority: 2, badge: "creator" } },
+    limits: { ...FREE, companies: 2, services: 15, portfolio: UNLIMITED, proposalsPerDay: 25, openProjects: 5, gigFeePct: 3, tipFeePct: 0, storeFeePct: 2, sponsoredCredits: 2, profileThemes: true, accentColour: true, searchPriority: 2, badge: "creator" } },
   pro: { name: "BIZ Pro+", via: "galaxy", galaxy: "pro", galaxyName: "Galaxy Pro+", order: 3, popular: true, tagline: "No fees, analytics and the full toolkit.",
-    limits: { ...FREE, companies: UNLIMITED, employees: 40, products: 100, services: 30, portfolio: UNLIMITED, proposalsPerDay: 40, openProjects: 15, gigFeePct: 0, tipFeePct: 0, storeFeePct: 2, sponsoredCredits: 5,
+    limits: { ...FREE, companies: UNLIMITED, employees: 40, products: 100, services: 30, portfolio: UNLIMITED, proposalsPerDay: 40, openProjects: 15, gigFeePct: 0, tipFeePct: 0, storeFeePct: 1, sponsoredCredits: 5,
       analytics: true, profileThemes: true, teamChat: true, exports: true, accentColour: true, searchPriority: 2, supportLevel: 1, badge: "gold" } },
   studio: { name: "BIZ Studio", via: "pass", order: 4, price: 2_500_000, tagline: "Built for teams: shared brand, roles and a verified check.",
-    limits: { ...FREE, companies: 10, employees: 60, products: 150, services: 30, portfolio: UNLIMITED, proposalsPerDay: 40, openProjects: 25, gigFeePct: 2, tipFeePct: 1, storeFeePct: 2, sponsoredCredits: 10,
+    limits: { ...FREE, companies: 10, employees: 60, products: 150, services: 30, portfolio: UNLIMITED, proposalsPerDay: 40, openProjects: 25, gigFeePct: 2, tipFeePct: 1, storeFeePct: 1, sponsoredCredits: 10,
       analytics: true, brandKit: true, profileThemes: true, teamChat: true, exports: true, verifiedCheck: true, accentColour: true, rolesApprovals: true, companyReport: true, searchPriority: 3, supportLevel: 2, seats: 25, badge: "studio" } },
   // Founder is an add-on on top of whatever else the member has: a display badge and one more company.
   founder: { name: "BIZ Founder", via: "grant", order: -1, tagline: "An early-member badge with one extra company slot.", overlay: true, limits: { companies: 1 } },
@@ -120,7 +120,7 @@ export const passDays = (term) => (term === "year" ? PASS.yearDays : PASS.monthD
 const EXTRA_KEYS = {
   company_slot: "companies", companies: "companies", extra_company: "companies",
   service_slot: "services", services: "services", extra_services: "services",
-  portfolio_slot: "portfolio", portfolio: "portfolio", extra_portfolio: "portfolio",
+  portfolio_slot: "portfolio", portfolio_slots: "portfolio", featured_credit: "sponsoredCredits", portfolio: "portfolio", extra_portfolio: "portfolio",
   proposals: "proposalsPerDay", proposal_pack: "proposalsPerDay", extra_proposals: "proposalsPerDay",
   sponsored: "sponsoredCredits", sponsored_credits: "sponsoredCredits", credits: "sponsoredCredits",
   project_slot: "openProjects", open_projects: "openProjects", extra_projects: "openProjects",
@@ -133,7 +133,8 @@ export function normalizeExtras(rows, now = Date.now()) {
     const status = String(r.status || "active").toLowerCase();
     if (["refunded", "cancelled", "canceled", "revoked", "expired", "pending", "failed"].includes(status)) continue;
     if (r.revoked_at || r.refunded_at) continue;
-    if (r.expires_at && new Date(r.expires_at).getTime() <= now) continue;
+    const exp = r.expires_at ?? r.expires;
+    if (exp && new Date(exp).getTime() <= now) continue;
     const key = EXTRA_KEYS[String(r.kind ?? r.extra ?? r.sku ?? r.key ?? "").toLowerCase()];
     if (!key) continue;
     const qty = Math.floor(Number(r.qty ?? r.quantity ?? r.amount ?? r.count ?? 1));
@@ -205,7 +206,7 @@ export async function getEntitlements(sql, who = {}, envArg) {
   const [passes, grants, extraRows, store] = await Promise.all([
     safe(() => sql`SELECT plan, term, expires_at, auto_renew FROM biz_plan_passes WHERE xuid = ${xuid} AND expires_at > now()`, []),
     safe(() => sql`SELECT id, plan, kind, expires_at FROM biz_plan_grants WHERE xuid = ${xuid} AND revoked_at IS NULL AND starts_at <= now() AND (expires_at IS NULL OR expires_at > now())`, []),
-    safe(async () => ((await sql`SELECT to_regclass('biz_extras') AS t`)[0]?.t ? await sql`SELECT to_jsonb(e) AS r FROM biz_extras e WHERE e.xuid = ${xuid}` : []), []),
+    safe(async () => ((await sql`SELECT to_regclass('biz_extras') AS t`)[0]?.t ? await sql`SELECT to_jsonb(e) AS r FROM biz_extras e WHERE e.user_xuid = ${xuid}` : []), []),
     safe(() => sql`SELECT extra_companies FROM players WHERE xuid = ${xuid}`, []),
   ]);
   for (const p of passes) if (PLAN_DEFS[p.plan]?.via === "pass") held.push({ key: p.plan, source: "pass", expiresAt: p.expires_at, term: p.term, autoRenew: Boolean(p.auto_renew) });

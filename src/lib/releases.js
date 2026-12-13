@@ -1275,6 +1275,11 @@ Find it at galaxymc.us/partner.`,
     title: "Galaxy Business 2.0",
     body: "Galaxy Business (biz.galaxymc.us) has a new Home screen with a daily briefing, a workspace for every company you run or work at, and a lot more. Money: recurring invoices, quotes and orders, bulk orders with volume discounts, escrow, company loans and a profit and loss report. Team: roles and permissions, shifts and time off, bonuses, raises and private reviews, referral hiring, and a work history on player profiles. Reputation: verified companies, a trust score, disputes, search filters with saved searches, and company themes with a pinned announcement. Investing: dividend history and a standing dividend, share splits, buybacks and shareholder votes. Insights: price alerts, a watchlist, a weekly digest, portfolio insights and company analytics. The app also works offline for what you last opened, sends alerts to your phone, shares company cards, and staff can freeze a company and see an activity log. The #Business channel in the community is now just the stock market, with a button to get the Galaxy Business app.",
   },
+  {
+    id: "2026-12-16-galaxy-business-marketplace",
+    title: "Galaxy Business 3.0: talent, projects and showcase",
+    body: "Galaxy Business (biz.galaxymc.us) has a new look and a marketplace. Talent: freelancer profiles with services, a portfolio, skill badges and talent levels. Projects: post a job, get proposals and pay in safe milestones with revisions and disputes. Showcase: an image feed of the best work, with collections you can follow and weekly awards. Store: companies sell products with coupons, sales, stock, repeat orders and gift cards. Workspace tools: tasks, goals, notes, a calendar, customer notes, team chat and a weekly report. Plus: tips, sponsored spots, referrals, selling by the hour, pay-what-you-want, limited editions, share gifts and a cash calendar. New plans: BIZ Studio and BIZ Creator, a 7-day trial and the Founder badge. Press Ctrl or Cmd and K to jump anywhere. Money features need the game server online.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

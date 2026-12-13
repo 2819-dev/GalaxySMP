@@ -75,8 +75,24 @@ export function morePage(page, { me, biz, toast, isStaff, signOut, install, canI
     h("div", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: "Explore" })), h("div", { class: "biz-list" },
       link("Notifications", "Invoices, applications and alerts", "#/inbox"),
       link("Activity and rankings", "Market activity, top sellers, top investors", "#/market-more"),
-      link("Plans", "BIZ, BIZ+ and BIZ Pro+", "#/plans"),
+      link("Plans", "BIZ, BIZ+, BIZ Pro+, Studio and Creator", "#/plans"),
       isStaff ? link("Staff tools", "Verify, disputes, freeze, activity log", "#/admin") : null)),
+    h("div", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: "Grow" })), h("div", { class: "biz-list" },
+      link("Extras", "Boosts, extra slots and proposal packs", "#/extras"),
+      link("Sponsored spots", "Get featured on Showcase, Talent and Projects", "#/sponsor"),
+      link("Referrals", "Earn when people you bring do business", "#/affiliate"),
+      link("Hourly services and bookings", "Sell your time, manage bookings", "#/services"),
+      link("Share gifts", "Gift shares to a friend", "#/gifts"),
+      link("Trending skills", "What is being hired for this week", "#/trending"),
+      link("Hiring fairs", "Fair weeks with featured roles", "#/fair"),
+      link("Mentors", "Learn from experienced members", "#/mentors"),
+      link("Find a co-founder", "Meet people to build with", "#/cofounders"))),
+    h("div", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: "Tools" })), h("div", { class: "biz-list" },
+      link("My talent profile", "Services, portfolio and availability", "#/talent/me"),
+      link("My purchases", "Orders, refunds and reorders", "#/purchases"),
+      link("Saved replies", "Templates for proposals and messages", "#/templates"),
+      link("Streaks", "Keep your habits going", "#/streaks"),
+      link("Export my data", "Download sales, gigs, invoices and more", "#/exports"))),
     h("div", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: "Settings" })), h("div", { class: "biz-list" },
       canInstall() ? h("button", { type: "button", class: "biz-row", onclick: install }, h("div", {}, h("b", { text: "Install the app" }), h("small", { text: "Add Galaxy Business to your home screen" }))) : null,
       h("div", { class: "biz-row static" }, h("div", {}, h("b", { text: "Alerts on this device" }), h("small", { text: "Get invoices, applications and price alerts as notifications" })), h("div", { id: "biz-push-slot" })),
@@ -134,5 +150,9 @@ export function adminPage(page, { toast }) {
   page.append(rep.card);
   loadCss("rep");
   safeMount(rep.body, "rep", "mountRepAdmin", ctx);
+  const more = h("div", {}); page.append(more);
+  mountInto(more, "Gig disputes", "gigs", "mountGigsAdmin", ctx, { wide: true });
+  mountInto(more, "Showcase reports", "showcase", "mountShowcaseAdmin", ctx, { wide: true });
+  mountInto(more, "Plans and passes", "plans", "mountPlansAdmin", ctx, { wide: true });
   return () => stops.forEach((s) => s?.());
 }

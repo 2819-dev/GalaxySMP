@@ -610,6 +610,8 @@ export default {
     }
     // Share links for companies show a preview, then open the app
     if (/^\/share\/\d{1,12}$/.test(url.pathname)) return (await import("./routes/bizshare.js")).sharePage(request, env, url);
+    // Shared weekly company report cards: the plain public page lives under the API path
+    { const rm = /^\/biz-report\/([\w-]{10,100})$/.exec(url.pathname); if (rm) return Response.redirect(`${url.origin}/api/biz/report-page/${rm[1]}`, 302); }
     // biz.galaxymc.us is the standalone Galaxy Business app (a separate installable app). It is the same site and data, with its own pages from /biz.
     // The app opens at "/", and any page-like address (a path with no file ending) opens the app. galaxymc.us/biz also opens it.
     if (!url.pathname.startsWith("/api/") && (url.hostname === "biz.galaxymc.us" || url.pathname === "/biz" || url.pathname === "/biz/")) {

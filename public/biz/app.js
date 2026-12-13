@@ -37,8 +37,8 @@ const TOP_NAV = ["home", "showcase", "talent", "projects", "discover", "network"
 const PHONE_NAV = ["home", "showcase", "projects", "businesses", "more"];
 const PHONE_LABEL = { businesses: "Mine" };
 // pages that live in their own module: route -> [file, css, export]
-const MODULE_PAGES = { talent: ["talent", "talent", "mountTalent"], projects: ["gigs", "gigs", "mountProjects"], showcase: ["showcase", "showcase", "mountShowcase"], shop: ["commerce", "commerce", "mountStoreFeed"], plans: ["plans", "plans", "mountPlans"], mentors: ["trust", "trust", "mountMentors"], cofounders: ["trust", "trust", "mountCofounders"], fair: ["trust", "trust", "mountFair"], trending: ["trust", "trust", "mountTrendingSkills"], purchases: ["commerce", "commerce", "mountMyPurchases"] };
-const TITLES = { mentors: "Mentors", cofounders: "Find a co-founder", fair: "Hiring fair", trending: "Trending skills", showcase: "Showcase", talent: "Talent", projects: "Projects", shop: "Shop", purchases: "My purchases", home: "Home", discover: "Discover", portfolio: "Portfolio", businesses: "Businesses", network: "Network", more: "More", plans: "Plans", c: "Company", m: "Workspace", inbox: "Notifications", admin: "Staff tools", "market-more": "Activity and rankings" };
+const MODULE_PAGES = { talent: ["talent", "talent", "mountTalent"], projects: ["gigs", "gigs", "mountProjects"], showcase: ["showcase", "showcase", "mountShowcase"], shop: ["commerce", "commerce", "mountStoreFeed"], collections: ["social", "social", "mountCollections"], contracts: ["social", "social", "mountMyContracts"], templates: ["social", "social", "mountTemplates"], exports: ["social", "social", "mountExports"], streaks: ["social", "social", "mountStreaks"], extras: ["monetize", "monetize", "mountExtrasShop"], affiliate: ["monetize", "monetize", "mountAffiliate"], sponsor: ["monetize", "monetize", "mountSponsoredBuy"], bookings: ["monetize", "monetize", "mountBookings"], services: ["monetize", "monetize", "mountBookingSetup"], gifts: ["monetize", "monetize", "mountShareGifts"], plans: ["plans", "plans", "mountPlans"], mentors: ["trust", "trust", "mountMentors"], cofounders: ["trust", "trust", "mountCofounders"], fair: ["trust", "trust", "mountFair"], trending: ["trust", "trust", "mountTrendingSkills"], purchases: ["commerce", "commerce", "mountMyPurchases"] };
+const TITLES = { collections: "Collections", contracts: "Contracts", templates: "Saved replies", exports: "Export my data", streaks: "Streaks", extras: "Extras", affiliate: "Referrals", sponsor: "Sponsored spots", bookings: "Bookings", services: "My hourly services", gifts: "Share gifts", mentors: "Mentors", cofounders: "Find a co-founder", fair: "Hiring fair", trending: "Trending skills", showcase: "Showcase", talent: "Talent", projects: "Projects", shop: "Shop", purchases: "My purchases", home: "Home", discover: "Discover", portfolio: "Portfolio", businesses: "Businesses", network: "Network", more: "More", plans: "Plans", c: "Company", m: "Workspace", inbox: "Notifications", admin: "Staff tools", "market-more": "Activity and rankings" };
 let me = null, biz = null, stop = null, deferredInstall = null;
 
 // ---- theme ----
@@ -62,6 +62,7 @@ if ("serviceWorker" in navigator && location.hostname.startsWith("biz.")) naviga
 
 // ---- start ----
 if (!location.hash || location.hash === "#/discover") { /* the app now opens on Home */ }
+import("/biz/monetize.js").then((m) => m.captureRef?.()).catch(() => {});
 async function boot() {
   // Coming back from Galaxy ID: swap the one-time code in the address for this app's own sign-in
   const back = /^#\/id\/([\w-]{20,100})$/.exec(location.hash);
@@ -77,6 +78,8 @@ async function boot() {
   try { biz = await getJson("/api/biz/me"); } catch { biz = { tier: "free", tierName: "BIZ", perks: {}, tiers: {}, linked: false, name: me.username }; }
   shell();
   route();
+  import("/biz/social.js").then((m) => m.installQuickSwitch?.({ me, biz, toast })).catch(() => {});
+  import("/biz/monetize.js").then((m) => m.claimStoredRef?.()).catch(() => {});
 }
 
 async function signOut() {
@@ -104,7 +107,7 @@ function shell() {
   const installBtn = h("button", { type: "button", class: "biz-menu-item biz-install", text: "Install app", onclick: install, hidden: standalone() || !(deferredInstall || isIos()) });
   const menu = h("div", { class: "biz-menu", id: "biz-menu", hidden: true },
     h("div", { class: "biz-menu-head" }, h("b", { text: biz.name || me.username }), h("span", { class: `biz-tier ${tierCls}`, text: biz.tierName })),
-    ...[["businesses", "My companies"], ["portfolio", "My portfolio"], ["talent/me", "My talent profile"], ["projects/my", "My work and projects"], ["shop", "Shop"], ["mentors", "Mentors"], ["cofounders", "Find a co-founder"], ["fair", "Hiring fairs"], ["trending", "Trending skills"], ["purchases", "My purchases"], ["inbox", "Notifications"], ["plans", "Plans"], ["more", "Settings and more"]].map(([k, l]) => h("a", { class: "biz-menu-item", href: `#/${k}`, text: l })),
+    ...[["businesses", "My companies"], ["portfolio", "My portfolio"], ["talent/me", "My talent profile"], ["projects/my", "My work and projects"], ["shop", "Shop"], ["collections", "Collections"], ["contracts", "Contracts"], ["extras", "Extras"], ["purchases", "My purchases"], ["inbox", "Notifications"], ["plans", "Plans"], ["more", "Settings and more"]].map(([k, l]) => h("a", { class: "biz-menu-item", href: `#/${k}`, text: l })),
     installBtn,
     h("button", { type: "button", class: "biz-menu-item", id: "biz-hap", text: delight.haptics ? "Haptics: on" : "Haptics: off", onclick: (e) => { delight.haptics = !delight.haptics; e.target.textContent = delight.haptics ? "Haptics: on" : "Haptics: off"; } }),
     h("button", { type: "button", class: "biz-menu-item", text: delight.sounds ? "Sounds: on" : "Sounds: off", onclick: (e) => { delight.sounds = !delight.sounds; e.target.textContent = delight.sounds ? "Sounds: on" : "Sounds: off"; } }),
@@ -170,7 +173,7 @@ function route() {
   const [, r = "home", arg, arg2] = (location.hash || "#/home").split("/");
   const page = document.getElementById("biz-page");
   if (!page) return;
-  const active = { talent: "talent", projects: "projects", showcase: "showcase", c: "discover", shop: "more", mentors: "more", cofounders: "more", fair: "more", trending: "more", purchases: "more", search: "discover", m: "businesses", "market-more": "more", inbox: "more", admin: "more", plans: "more" }[r] || r;
+  const active = { talent: "talent", projects: "projects", showcase: "showcase", c: "discover", shop: "more", collections: "more", contracts: "more", templates: "more", exports: "more", streaks: "more", extras: "more", affiliate: "more", sponsor: "more", bookings: "more", services: "more", gifts: "more", mentors: "more", cofounders: "more", fair: "more", trending: "more", purchases: "more", search: "discover", m: "businesses", "market-more": "more", inbox: "more", admin: "more", plans: "more" }[r] || r;
   document.querySelectorAll("[data-r]").forEach((a) => a.setAttribute("aria-current", a.dataset.r === active ? "page" : "false"));
   document.getElementById("biz-title").textContent = TITLES[r] || "Home";
   page.replaceChildren();

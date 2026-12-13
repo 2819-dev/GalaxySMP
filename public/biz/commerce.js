@@ -103,6 +103,9 @@ export async function openProduct(pid, cx, { onChange } = {}) {
   const coupon = input({ placeholder: "Coupon code", maxlength: 20, autocomplete: "off", spellcheck: "false", "aria-label": "Coupon code" });
   const gift = input({ placeholder: "Gift card code", maxlength: 24, autocomplete: "off", spellcheck: "false", "aria-label": "Gift card code" });
   const repeat = h("input", { type: "checkbox", id: nid("rep") });
+  const offer = input({ type: "number", min: "1", step: "0.01", inputmode: "decimal", "aria-label": "Your price in dollars", placeholder: "Your price ($)" });
+  let pwyw = null;
+  const offerCents = () => (pwyw && Number(offer.value) > 0 ? Math.round(Number(offer.value) * 100) : undefined);
   const quoteBox = h("div", { class: "cm-quote", "aria-live": "polite" });
   const buyBtn = btn("Buy now", () => review(), "primary lg");
   const qtyInput = input({ type: "number", min: "1", max: "99", value: "1", inputmode: "numeric", "aria-label": "Quantity" });
@@ -113,7 +116,7 @@ export async function openProduct(pid, cx, { onChange } = {}) {
     if (gone || !d?.canBuy) return;
     qty = Math.max(1, Math.min(99, Math.floor(Number(qtyInput.value) || 1)));
     try {
-      const r = await api("/api/biz/shop/quote", { productId: pid, qty, coupon: coupon.value.trim(), giftCode: gift.value.trim() });
+      const r = await api("/api/biz/shop/quote", { productId: pid, qty, coupon: coupon.value.trim(), giftCode: gift.value.trim(), offerCents: offerCents() });
       quote = r.quote; quote.canAfford = r.canAfford; paintQuote();
     } catch (e) { quote = null; put(quoteBox, note(e.message, "bad")); buyBtn.disabled = true; }
   }
@@ -144,7 +147,7 @@ export async function openProduct(pid, cx, { onChange } = {}) {
         note(q.total ? `${usd(q.total)} comes out of your in-game balance right now. The game server has to be online. You can ask for a refund within 7 days.` : "Nothing comes out of your balance. This is paid with store credit.", "warn")),
       actions: [{ label: "Back" }, { label: q.total ? `Pay ${usd(q.total)}` : "Place order", kind: "primary", onClick: async () => {
         try {
-          const r = await api("/api/biz/shop/buy", { productId: pid, qty: q.qty, coupon: coupon.value.trim(), giftCode: gift.value.trim(), expectTotal: q.total, repeat: repeat.checked });
+          const r = await api("/api/biz/shop/buy", { productId: pid, qty: q.qty, coupon: coupon.value.trim(), giftCode: gift.value.trim(), expectTotal: q.total, repeat: repeat.checked, offerCents: offerCents() });
           toastOf(cx)(r.message); dlg.close(); onChange?.(r);
           if (r.subscribed) toastOf(cx)("Repeat order saved. We'll ask you before anything is charged.");
         } catch (e) {
@@ -199,13 +202,15 @@ export async function openProduct(pid, cx, { onChange } = {}) {
   else if (!d.canBuy) action.append(note(p.listed === false ? "This item isn't for sale right now." : "This store is paused right now."));
   else {
     qtyInput.disabled = p.isGift ? false : false;
+    try { const rr = await fetch(`/api/biz/products/${pid}/rules`, { credentials: "same-origin" }).then((x) => x.json()); pwyw = rr?.pwyw || rr?.rules?.pwyw || null; if (pwyw) offer.value = String(((pwyw.suggestedCents || pwyw.minCents || 100) / 100).toFixed(2)); } catch { /* no extra pricing rules */ }
     const step = (dlt) => { qtyInput.value = String(Math.max(1, Math.min(99, (Number(qtyInput.value) || 1) + dlt))); refresh(); };
     action.append(...[
+      pwyw ? h("div", { class: "cm-qty" }, h("span", { text: `Pay what you want (from ${usd(pwyw.minCents)})` }), offer) : null,
       h("div", { class: "cm-qty" }, h("span", { text: "Quantity" }), h("div", { class: "cm-stepper" }, btn("−", () => step(-1), "", { "aria-label": "One less" }), qtyInput, btn("+", () => step(1), "", { "aria-label": "One more" }))),
       p.isGift ? null : h("div", { class: "cm-codes" }, labelled("Coupon", coupon), labelled("Gift card", gift, "A store gift card from this company")),
       p.repeat && !p.isGift ? h("label", { class: "cm-check" }, repeat, ` Repeat this every ${p.repeat === "weekly" ? "week" : "month"} (you approve each one)`) : null,
       quoteBox, buyBtn].filter(Boolean));
-    qtyInput.addEventListener("input", refresh); coupon.addEventListener("input", refresh); gift.addEventListener("input", refresh);
+    offer.addEventListener("input", refresh); qtyInput.addEventListener("input", refresh); coupon.addEventListener("input", refresh); gift.addEventListener("input", refresh);
     buyBtn.disabled = true; loadQuote();
   }
   const secondary = h("div", { class: "cm-pd-sec" }, heart, d.linked && !d.isTeam && p.quotes ? btn("Request a quote", askQuote) : null, d.canReview ? btn("Write a review", writeReview) : null);

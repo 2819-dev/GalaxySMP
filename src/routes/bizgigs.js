@@ -15,6 +15,7 @@ import { json, readJson, HttpError } from "../lib/http.js";
 import { can } from "../lib/perms.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { me, linked, clean, bizTier, debit, pay, dollars } from "./stocks.js";
+import { getEntitlements } from "../lib/bizplans.js";
 import { sendRewards } from "./rewards.js";
 import { notify } from "./notify.js";
 
@@ -27,6 +28,10 @@ export const LIMITS = {
 };
 // Platform fee, by the FREELANCER's BIZ plan, in basis points of what the freelancer is paid (BIZ 5%, BIZ+ 3%, BIZ Pro+ 0%).
 export const FEE_BP = { free: 500, plus: 300, pro: 0 };
+// the member's real limits come from the plans system (Galaxy plan, passes, trial, extras); the tier table above is the fallback
+const entOf = async (env, sql, xuid) => { try { return await getEntitlements(sql, { xuid, env }); } catch { return null; } };
+const capOf = (v, fallback) => (v === -1 || v === Infinity ? 1_000_000 : Number.isFinite(v) && v >= 0 ? v : fallback);
+const feeBpOf = async (env, sql, xuid) => { const e = await entOf(env, sql, xuid); return e && Number.isFinite(e.gigFeePct) ? Math.round(e.gigFeePct * 100) : FEE_BP[await bizTier(env, sql, xuid)]; };
 
 // ---------- small helpers ----------
 const num = (v) => Math.floor(Number(v) || 0);
@@ -278,7 +283,7 @@ export async function createProject(request, env) {
   const images = await pictures(sql, who, b.images);
   const visibility = b.visibility === "invite" ? "invite" : "public";
   const company = b.companyId ? await runsCompany(sql, who.xuid, b.companyId) : null;
-  const tier = await bizTier(env, sql, who.xuid), cap = LIMITS.openProjects[tier];
+  const tier = await bizTier(env, sql, who.xuid), cap = capOf((await entOf(env, sql, who.xuid))?.openProjects, LIMITS.openProjects[tier]);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM biz_projects WHERE client_xuid = ${who.xuid} AND status = 'open'`;
   if (n >= cap) throw new HttpError(400, `You can have ${cap} open projects at a time. Close one first${tier === "pro" ? "." : ", or get a higher BIZ plan for more."}`);
   const made = await sql`
@@ -338,7 +343,7 @@ async function propose(env, sql, who, projectId, b) {
     milestones = (await plan(sql, b.milestones.map((m) => ({ ...m, days: m.days ?? days })), { total: price })).map((m) => ({ title: m.title, amountCents: m.amountCents, days: Math.max(1, Math.round((Date.parse(m.due) - Date.parse(today())) / 864e5)) }));
   }
   const portfolio = b.portfolio ? who.xuid : null;
-  const tier = await bizTier(env, sql, who.xuid), cap = LIMITS.proposalsPerDay[tier];
+  const tier = await bizTier(env, sql, who.xuid), cap = capOf((await entOf(env, sql, who.xuid))?.proposalsPerDay, LIMITS.proposalsPerDay[tier]);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM biz_gig_proposals WHERE freelancer_xuid = ${who.xuid} AND created_at > now() - interval '1 day'`;
   if (n >= cap) throw new HttpError(429, `You can send ${cap} proposals a day. Try again tomorrow${tier === "pro" ? "." : ", or get a higher BIZ plan for more."}`);
   const made = await sql`
@@ -541,7 +546,7 @@ async function threadInfo(sql, who, scope, ref) {
 export async function getGig(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, { link: false });
   const { g, role } = await loadGig(sql, who, params.id);
-  const bp = FEE_BP[await bizTier(env, sql, g.freelancer_xuid)];
+  const bp = await feeBpOf(env, sql, g.freelancer_xuid);
   const ms = await sql`SELECT * FROM biz_gig_milestones WHERE gig_id = ${Number(g.id)} ORDER BY pos`;
   const events = await sql`SELECT kind, actor, note, milestone_id, created_at FROM biz_gig_events WHERE gig_id = ${Number(g.id)} ORDER BY id DESC LIMIT 40`;
   const reviews = await sql`SELECT 'client' AS side, rating, body, created_at, updated_at, reviewer_name FROM biz_gig_reviews WHERE gig_id = ${Number(g.id)}
@@ -605,7 +610,7 @@ async function loadMs(sql, id) {
 // pct = the share (0 to 100) that goes to the freelancer; the rest goes back to the client. The fee is taken from the freelancer's share only.
 // mode: 'any' | 'autorelease' (submitted 5+ days ago) | 'autorefund' (past its deadline, never delivered)
 export async function settle(env, sql, m, { pct, by, from, mode = "any" }) {
-  const bp = FEE_BP[await bizTier(env, sql, m.freelancer_xuid)];
+  const bp = await feeBpOf(env, sql, m.freelancer_xuid);
   const final = pct >= 100 ? "released" : pct <= 0 ? "refunded" : "split";
   const rF = `Business gig #${m.gig_id}: payment for "${String(m.title).slice(0, 40)}"`;
   const rC = `Business gig #${m.gig_id}: refund for "${String(m.title).slice(0, 40)}"`;
@@ -938,7 +943,7 @@ export async function getInvite(request, env, ctx, url, params) {
   return json({ ok: true, role: i.client_xuid === who.xuid ? "client" : "freelancer", gigId: g ? Number(g.id) : null,
     invite: { id: Number(i.id), title: i.title, description: i.description, budget: Number(i.budget_cents), days: Number(i.days), milestones: i.milestones || [], status: i.status === "pending" && new Date(i.expires_at) < new Date() ? "expired" : i.status, at: i.created_at, expiresAt: i.expires_at,
       client: { xuid: i.client_xuid, name: i.client_name }, freelancer: { xuid: i.freelancer_xuid, name: i.freelancer_name } },
-    feePct: FEE_BP[await bizTier(env, sql, i.freelancer_xuid)] / 100, thread: await threadInfo(sql, who, "invite", Number(i.id)) });
+    feePct: (await feeBpOf(env, sql, i.freelancer_xuid)) / 100, thread: await threadInfo(sql, who, "invite", Number(i.id)) });
 }
 
 // ---------- the 5-minute job ----------

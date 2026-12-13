@@ -17,6 +17,8 @@ import { isOwner } from "../lib/names.js";
 import { can } from "../lib/perms.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { me, linked, clean, bizTier, debit, dollars, loadActive, canSee } from "./stocks.js";
+import { getEntitlements } from "../lib/bizplans.js";
+import { priceRules, resolvePrice, claimEdition, releaseEdition, creditAffiliate } from "./bizmonetize.js";
 import { sendRewards } from "./rewards.js";
 import { notify } from "./notify.js";
 
@@ -80,7 +82,9 @@ const pingBuyer = (env, sale, title, body) => ping(env, [sale.buyer_user_id], ti
 const logCo = (sql, id, actor, action, detail = "") => sql`INSERT INTO company_log (company_id, actor, action, detail) VALUES (${Number(id)}::bigint, ${actor}::text, ${action}::text, ${detail}::text)`.catch(() => {});
 
 // ---------- prices (the only place a price is worked out) ----------
-const feeFor = (cash, tier) => Math.round((cash * (FEE_BP[tier] ?? FEE_BP.free)) / 10000);
+const feeFor = (cash, tier) => Math.round((cash * (typeof tier === "number" ? tier : (FEE_BP[tier] ?? FEE_BP.free))) / 10000);
+// the seller's fee comes from the plans system (basis points); the tier table above is the fallback
+const storeFeeBp = async (env, sql, xuid) => { try { const e = await getEntitlements(sql, { xuid, env }); if (Number.isFinite(e.storeFeePct)) return Math.round(e.storeFeePct * 100); } catch { /* fall back */ } return FEE_BP[await bizTier(env, sql, xuid)] ?? FEE_BP.free; };
 export function priceOrder({ list, qty, promoPct = 0, coupon = null, giftBalance = 0, isGift = false, tier = "free" }) {
   const pct = isGift ? 0 : Math.max(0, Math.min(90, promoPct | 0));
   const unit = pct ? Math.round((list * (100 - pct)) / 100) : list;
@@ -142,6 +146,12 @@ async function buildQuote(env, sql, who, body, { soft = false } = {}) {
   if (!(await canSee(sql, c, who.xuid))) throw new HttpError(404, "That store isn't open.");
   const qty = intIn(body.qty ?? 1, 1, LIMITS.maxQty, "Quantity");
   const problems = [];
+  // pay-what-you-want and limited editions (set up in the monetize module)
+  const rules = await priceRules(sql, p.id);
+  if (rules.soldOut) problems.push("This limited edition is sold out.");
+  else if (rules.limited && qty > 1) problems.push("Limited editions are one per order.");
+  else if (rules.limited && qty > rules.limited.left) problems.push(`Only ${rules.limited.left} left.`);
+  if (rules.pwyw) { try { p.price_cents = resolvePrice(rules, p.price_cents, body.offerCents); } catch (e) { if (!(e instanceof HttpError)) throw e; problems.push(e.message); } }
   if (!p.listed) problems.push("This item isn't for sale right now.");
   if (p.price_cents < LIMITS.minPrice) problems.push("This item isn't for sale right now.");
   if (p.stock != null && p.stock <= 0) problems.push("Sold out.");
@@ -152,7 +162,7 @@ async function buildQuote(env, sql, who, body, { soft = false } = {}) {
   let coupon = null, couponError = "", gift = null, giftError = "";
   try { coupon = await findCoupon(sql, p.company_id, body.coupon, who.xuid, p.id); if (coupon && p.is_gift) { coupon = null; couponError = "Coupons don't work on gift cards."; } } catch (e) { if (!soft || !(e instanceof HttpError)) throw e; couponError = e.message; }
   try { gift = await findGift(sql, p.company_id, body.giftCode); if (gift && p.is_gift) { gift = null; giftError = "Gift cards can't pay for gift cards."; } } catch (e) { if (!soft || !(e instanceof HttpError)) throw e; giftError = e.message; }
-  const tier = await bizTier(env, sql, c.owner_xuid);
+  const tier = await storeFeeBp(env, sql, c.owner_xuid);
   const price = priceOrder({ list: p.price_cents, qty, promoPct: promo, coupon, giftBalance: gift?.balance || 0, isGift: p.is_gift, tier });
   if (price.value > LIMITS.maxOrderCents) problems.push(`One order can be at most ${dollars(LIMITS.maxOrderCents)}. Lower the quantity.`);
   return { p, c, coupon, gift, couponError, giftError, price, problems, tier };
@@ -181,7 +191,22 @@ async function ensureMeta(sql, productId) { await sql`INSERT INTO biz_product_me
 class PriceChanged extends HttpError {}
 
 // The whole purchase. `via` = { subId } for a repeat order. Throws HttpError; an offline server leaves nothing behind.
+// claims a limited-edition number before any money moves and gives it back if the order fails
 export async function placeOrder(env, sql, who, body, via = {}) {
+  const rules = await priceRules(sql, Number(body.productId));
+  let ed = null;
+  if (rules.limited) ed = await claimEdition(sql, Number(body.productId), who.xuid, { buyerName: who.name });
+  try {
+    const r = await placeOrderInner(env, sql, who, body, via);
+    if (ed && r?.saleId) await sql`UPDATE biz_edition_claims SET ref = ${String(r.saleId)}::text WHERE product_id = ${Number(body.productId)}::bigint AND edition_no = ${ed.edition}::int AND buyer_xuid = ${who.xuid}::text`.catch(() => {});
+    if (r && ed) r.edition = ed.label;
+    return r;
+  } catch (e) {
+    if (ed) await releaseEdition(sql, Number(body.productId), ed.edition, who.xuid).catch(() => {});
+    throw e;
+  }
+}
+async function placeOrderInner(env, sql, who, body, via = {}) {
   const q = await buildQuote(env, sql, who, body);
   if (q.problems.length) throw new HttpError(409, q.problems[0]);
   const { p, c, price } = q;
@@ -254,6 +279,7 @@ export async function placeOrder(env, sql, who, body, via = {}) {
   if (via.subId == null && body.repeat && p.repeat_every && REPEAT[p.repeat_every]) subscribed = await makeSub(sql, who, p, price.qty).catch(() => false);
   await logCo(sql, c.id, who.name, "store sale", `${p.name} x${price.qty}: ${dollars(price.total + price.credit)}`);
   await ping(env, await teamUsers(sql, c), `New order: ${p.name}${price.qty > 1 ? ` x${price.qty}` : ""}`, `${who.name} paid ${dollars(price.total + price.credit)}.`, `shop-new-${saleId}`);
+  creditAffiliate(env, sql, { buyerXuid: who.xuid, buyerName: who.name, cents: price.total, kind: "store", refId: String(saleId) }).catch(() => {});
   const [fresh] = await sql`SELECT * FROM biz_sales WHERE id = ${saleId}`;
   return { ok: true, saleId, subscribed, message: p.is_gift ? "Gift card ready. Find the code in My purchases." : `Thanks! You paid ${dollars(price.total)}${price.credit ? ` plus ${dollars(price.credit)} store credit` : ""}.`, sale: saleShape(fresh, "buyer") };
 }
