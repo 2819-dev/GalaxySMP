@@ -1165,6 +1165,11 @@ Find it at galaxymc.us/partner.`,
 - **Store:** fixed the page being slightly wider than the screen, so it no longer wobbles sideways.
 - **Easier to tap:** small buttons and toggles are larger on touch screens, taps respond right away without a double-tap delay, and text boxes no longer make the page zoom in when you tap them.`,
   },
+  {
+    id: "2026-12-13-aurora-cotton-candy",
+    title: "New look: Aurora and Cotton Candy",
+    body: "The whole website has a new look. Dark mode is now Aurora, with deep teal-navy skies drifting into violet and glowing mint and cyan accents. Light mode is Cotton Candy, with soft pink, lavender and sky-blue pastels and bubblegum buttons. Buttons, cards, the Community chat and Direct Messages all use the new colours, and season themes still work.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
