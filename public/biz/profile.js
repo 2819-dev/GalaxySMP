@@ -31,7 +31,7 @@ function chart(values, color) {
 }
 
 export function profilePage(page, { id, toast, biz }) {
-  let tab = "overview", range = "1w", d = null, bz = null, an = null, alive = true;
+  let tab = "overview", range = "1w", d = null, bz = null, an = null, alive = true, tracked = false;
   const root = h("div", { class: "bp" });
   page.append(root);
   // a hidden helper gives us the trading dialog and the same role information as the rest of the app
@@ -46,6 +46,7 @@ export function profilePage(page, { id, toast, biz }) {
       if (bz.canEdit && bz.perks.analytics) an = await getJson(`/api/stocks/${id}/analytics`).catch(() => null);
     } catch (e) { root.replaceChildren(back(), h("p", { class: "sx-empty", text: e.message || "This company isn't available." })); return; }
     if (alive) draw();
+    if (!tracked) { tracked = true; import("/biz/insights.js").then((m) => m.trackVisit?.(id)).catch(() => {}); }
   }
   const back = () => h("button", { type: "button", class: "bp-back", onclick: () => { if (history.length > 1) history.back(); else location.hash = "#/discover"; } }, "← Back");
   const act = async (path, body, okText) => { try { const r = await postJson(path, body); toast(r.message || okText || "Done."); await load(); } catch (e) { toast(e.message || "That didn't work."); } };
