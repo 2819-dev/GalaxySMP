@@ -1156,6 +1156,15 @@ Find it at galaxymc.us/partner.`,
 - **Community chat:** the channel list, messages and member list follow Discord's layout, in deep indigo.
 - **Season themes** keep their own accent colour.`,
   },
+  {
+    id: "2026-12-13-mobile-polish",
+    title: "Better on phones: Store, Direct Messages and Community",
+    body: `The whole site has been tidied up for phones, with the most work on Community and Direct Messages.
+- **Direct Messages:** a slimmer header with a one-tap back arrow, a status line that no longer wraps, roomier message bubbles, and a message box with a bigger Send button that stays clear of the phone's bottom edge.
+- **Friends:** a friend's name is no longer cut off. The Accept, Decline and Message buttons sit on their own line.
+- **Store:** fixed the page being slightly wider than the screen, so it no longer wobbles sideways.
+- **Easier to tap:** small buttons and toggles are larger on touch screens, taps respond right away without a double-tap delay, and text boxes no longer make the page zoom in when you tap them.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

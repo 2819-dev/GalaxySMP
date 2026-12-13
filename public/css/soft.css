@@ -728,3 +728,55 @@ html[data-theme="light"] .channel[aria-current="true"] { background: #d9dffa !im
 html[data-theme="light"] .composer { background: #e9edfb; }
 html[data-theme="light"] .site-header .container { background: rgba(255, 255, 255, .92); border-color: #dbe0f5; }
 html[data-theme="light"] .site-header .nav-links a[aria-current="page"] { background: #dfe5fb; color: #141a38; }
+
+/* =====================================================================
+   Mobile
+   ===================================================================== */
+/* The Stages page's wrapper class (.st-wrap, 2px sides) also sits on the Store's page container: give it the normal page gutter back */
+.container.st-wrap { padding: 4px 20px 24px; }
+
+/* Touch basics: no double-tap delay, no grey tap flash, inputs big enough that phones don't zoom in on focus */
+html { -webkit-tap-highlight-color: transparent; }
+a, button, [role="button"], summary, label, select, input, textarea { touch-action: manipulation; }
+.dm-log, .messages, .dm-side, .chat-side, .chat-members, .dm-pick { overscroll-behavior: contain; }
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), textarea, select, .input { font-size: 16px; }
+  .btn-sm { height: 40px; padding: 0 16px; }
+  .seg button, [data-days], .tab, .lb-subtabs button, .staff-tabs button, .fr-tab, .mk-seg button { min-height: 40px; }
+  .site-header .nav-links a, .drawer-links a { min-height: 44px; }
+}
+
+/* Phones */
+@media (max-width: 760px) {
+  body { overflow-x: clip; }          /* a stray wide element can never make the whole page wobble sideways */
+  img, video, canvas, svg { max-width: 100%; }
+  table { max-width: 100%; }
+  .dialog { width: min(100vw - 24px, 560px); }
+
+  /* Direct messages: one slim header, a roomy message box, safe area at the bottom */
+  .dm-head { gap: 8px; padding: 8px 10px; min-height: 56px; }
+  .dm-back { font-size: 0; width: 40px; height: 40px; padding: 0; justify-content: center; flex: none; }
+  .dm-back::before { content: "\2190"; font-size: 1.3rem; line-height: 1; }
+  .dm-face { width: 34px; height: 34px; }
+  .dm-head-main { gap: 0; }
+  .dm-head-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dm-head-main span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .78rem; }
+  .dm-head .btn-sm { height: 36px; padding: 0 12px; flex: none; }
+  .dm-log { padding: 12px 10px; gap: 4px; }
+  .dm-bubble { max-width: 86%; }
+  .dm-composer { gap: 6px; padding: 8px 8px calc(8px + var(--safe-bottom)); }
+  .dm-composer .btn-primary { padding: 0 16px; min-width: 0; height: 44px; flex: none; }
+  .dm-side { padding: 8px; }
+  .dm-row { padding: 10px 8px; min-height: 60px; }
+  .dm-side-head { padding: 4px 2px 10px; }
+}
+@media (max-width: 760px) {
+  .dm-composer button:not(.btn), .composer button:not(.btn):not(.send) { min-width: 40px; min-height: 44px; }
+}
+@media (max-width: 520px) {
+  /* Friend rows: the name gets the full width, the buttons go on their own line below */
+  .fr-row { flex-wrap: wrap; row-gap: 8px; }
+  .fr-who { flex: 1 1 100%; }
+  .fr-btns { flex: 1 1 100%; flex-wrap: wrap; }
+  .fr-btns .btn { flex: 1 1 auto; justify-content: center; }
+}
