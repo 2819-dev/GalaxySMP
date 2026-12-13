@@ -62,3 +62,45 @@ export const BIZ_TIERS = {
   pro:  { name: "BIZ Pro+", employees: 40, products: 100, listings: 12, jobs: 20, invoiceMax: 5_000_000, invoiceFee: 0, news: 120, brand: true, contact: true, analytics: true, featured: true },
 };
 export const BIZ_COVERS = ["slate", "indigo", "emerald", "rose", "amber", "sky", "violet", "graphite"];
+
+// ---- Share splits and buybacks (Galaxy Business > Investor tools) ----
+// A split multiplies every share count by N and divides the price by N. A company remembers its total split factor as
+// `share_scale`; the share-count limits above (per-trade cap, the pool's last shares, the founder's 30%) grow with it, so
+// they keep meaning the same part of the company. Scale 1 is an ordinary company: these behave exactly like the ones above.
+export const SPLIT_FACTORS = [2, 3, 5];
+export const SPLIT_COOLDOWN_DAYS = 30;
+export const SPLIT_MIN_PRICE = 2_000;          // $20 a share (in cents) before a split is allowed
+export const MAX_SHARE_SCALE = 125;            // 5 x 5 x 5: keeps share counts small
+export const BUYBACK_WEEKLY = 0.05;            // at most 5% of all shares can be bought back and retired per 7 days
+export const DIVIDEND_POLICY_DAYS = 7;
+export const MAX_DIVIDEND_PER_SHARE = 100_000; // cents, the same limit a single dividend has
+
+export const maxBuyAt = (pool, scale = 1) => Math.max(0, Math.min(MAX_PER_TRADE * scale, Math.floor(pool * 0.25), pool - MIN_POOL * scale));
+export const founderMinKeepAt = (scale = 1) => FOUNDER_MIN_KEEP * scale;
+
+// Same as quoteBuy / quoteSell, with the limits of a company that has split `scale` times over.
+export function quoteBuyAt(reserve, pool, k, scale = 1) {
+  k = Math.floor(k);
+  if (!(k >= 1) || k > maxBuyAt(pool, scale)) return null;
+  const cost = Math.ceil((reserve * k) / (pool - k));
+  const fee = Math.ceil(cost * FEE);
+  return { shares: k, cost, fee, total: cost + fee, ownerCut: Math.floor(cost * OWNER_CUT), reserve: reserve + cost, pool: pool - k, price: spot(reserve + cost, pool - k) };
+}
+export function quoteSellAt(reserve, pool, k, scale = 1) {
+  k = Math.floor(k);
+  if (!(k >= 1) || k > MAX_PER_TRADE * 10 * scale) return null;
+  const gross = Math.floor((reserve * k) / (pool + k));
+  const fee = Math.ceil(gross * FEE);
+  return { shares: k, gross, fee, net: gross - fee, ownerCut: Math.floor(gross * OWNER_CUT), reserve: reserve - gross, pool: pool + k, price: spot(reserve - gross, pool + k) };
+}
+
+// What a split does: { factor, total, pool, scale, price, founderMinKeep } after it. Nobody's value changes.
+export function previewSplit(c, factor) {
+  const f = Math.floor(factor);
+  if (!SPLIT_FACTORS.includes(f)) return null;
+  const scale = (c.scale || 1) * f;
+  return { factor: f, scale, total: c.total * f, pool: c.pool * f, reserve: c.reserve, price: spot(c.reserve, c.pool * f), priceBefore: spot(c.reserve, c.pool), founderMinKeep: founderMinKeepAt(scale), maxBuy: maxBuyAt(c.pool * f, scale) };
+}
+
+// How many shares the founder may still buy back and retire this week.
+export const buybackAllowance = (total, usedThisWeek) => Math.max(0, Math.floor(total * BUYBACK_WEEKLY) - usedThisWeek);
