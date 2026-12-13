@@ -336,6 +336,8 @@ export async function profile(request, env, ctx, url, params) {
       // the owner can pick this player's picture: Xbox picture or player head (their own Pro+ picture comes first)
       ...(me.owner ? { picture: { xuid: p.xuid, source: p.pic_source || "auto", hasHead: Boolean(p.has_head), custom: p.pic_source === "custom" && Boolean(p.has_custom) } } : {}),
       badges: p.user_id ? (await badgesFor(env, sql, [{ id: p.user_id, username: p.user_name, platform: p.user_platform }])).get(Number(p.user_id)) : [],
+      // where they work (public companies only) and their job history; a failed lookup never breaks the profile
+      work: await import("./bizteam.js").then((m) => m.workFor(sql, p.xuid)).catch(() => null),
     },
   }, 200, { "Cache-Control": "private, no-store" });
 }
