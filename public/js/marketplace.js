@@ -10,7 +10,7 @@ import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
 import { iconEl } from "/js/site.js";
 
-const TABS = [["discover", "Discover"], ["auction", "Auction House"], ["shops", "Shops"], ["plots", "Plots"], ["trades", "Trades"], ["jobs", "Jobs"], ["stocks", "Stocks"]];
+const TABS = [["discover", "Discover"], ["auction", "Auction House"], ["shops", "Shops"], ["plots", "Plots"], ["trades", "Trades"], ["jobs", "Jobs"]];
 const TILE_COLORS = ["#2457eb", "#8a4fd8", "#16a36b", "#d4532f", "#c48a12", "#1d8fb3", "#b8336a"];
 const tileColor = (id) => TILE_COLORS[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % TILE_COLORS.length];
 const eachOf = (l) => l.price / Math.max(1, l.amount);
@@ -353,7 +353,7 @@ export function renderMarketplace(root, helpers) {
     h("div", { class: "mk-searchbar" }, iconEl("search"), search), seg, body);
   root.append(wrap);
 
-  let jobsTimer = null, tradesRefresh = null, drawn = null, stocksStop = null;
+  let jobsTimer = null, tradesRefresh = null, drawn = null;
   const go = (tab) => {
     st.tab = tab;
     try { history.replaceState(history.state, "", `#marketplace${tab === "discover" ? "" : `/${tab}`}`); } catch { /* ignore */ }
@@ -373,18 +373,15 @@ export function renderMarketplace(root, helpers) {
     balance.textContent = bal != null ? money(bal) : "";
     balance.hidden = bal == null;
     balance.title = "Your in-game balance";
-    search.closest(".mk-searchbar").hidden = st.tab === "trades" || st.tab === "jobs" || st.tab === "stocks";
+    search.closest(".mk-searchbar").hidden = st.tab === "trades" || st.tab === "jobs";
     // Trades and Jobs keep their own state, so they're only built when you open the tab.
-    if (!force && (st.tab === "trades" || st.tab === "jobs" || st.tab === "stocks") && drawn === st.tab) return;
+    if (!force && (st.tab === "trades" || st.tab === "jobs") && drawn === st.tab) return;
     if (jobsTimer) { clearInterval(jobsTimer); jobsTimer = null; }
     tradesRefresh = null;
-    if (stocksStop) { stocksStop(); stocksStop = null; }
     drawn = st.tab;
     body.replaceChildren();
     if (st.tab === "trades") {
       import("/js/trades.js").then((m) => { tradesRefresh = m.mountTrades(body, { toast, start: helpers.tradeTab }); });
-    } else if (st.tab === "stocks") {
-      import("/js/stocks.js").then((m) => { stocksStop = m.mountStocks(body, { toast }); });
     } else if (st.tab === "jobs") {
       import("/js/community-jobs.js").then((m) => m.renderJobs(body, { toast, setTimer: (t) => { jobsTimer = t; } }));
     } else if (st.q && st.tab === "discover") body.append(results());
@@ -561,7 +558,7 @@ export function renderMarketplace(root, helpers) {
   const timer = setInterval(() => {
     if (document.hidden || document.querySelector("dialog[open]")) return;
     if (st.tab === "trades") tradesRefresh?.();
-    else if (st.tab !== "jobs" && st.tab !== "stocks") refresh();
+    else if (st.tab !== "jobs") refresh();
   }, 30000);
-  helpers.setCleanup?.(() => { clearInterval(timer); if (stocksStop) stocksStop(); if (jobsTimer) clearInterval(jobsTimer); });
+  helpers.setCleanup?.(() => { clearInterval(timer); if (jobsTimer) clearInterval(jobsTimer); });
 }
