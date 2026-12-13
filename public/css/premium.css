@@ -1,0 +1,73 @@
+/* =====================================================================
+   GalaxySMP "Premium" polish (loads after aurora.css)
+   Brings back the richer pre-redesign feel in Aurora / Cotton Candy colours:
+   Space Grotesk headings, a deeper night sky with faint still stars, glass cards with
+   soft corner glows and a bright top edge, pill buttons with a gentle glow, a full-width glass top bar.
+   ===================================================================== */
+:root { --display: "Space Grotesk Variable", "Space Grotesk", "Inter Variable", Inter, system-ui, sans-serif; --headline: var(--display);
+  --radius: 12px; --radius-lg: 20px; --ease: cubic-bezier(.2, .8, .2, 1);
+  --edge: inset 0 1px 0 rgba(255, 255, 255, .08); }
+
+/* Type: headings in Space Grotesk, tight and confident */
+h1, h2, h3, .page-head h1, .section-head h2, .feature h3, .hero h1, .stats-strip .num, .plan-card h3, .panel h3 { font-family: var(--display) !important; letter-spacing: -.02em; }
+h1 { letter-spacing: -.03em; }
+.page-head h1 { font-weight: 700; }
+.lead, .page-head p { color: var(--text-2); }
+
+/* The sky: deeper, darker at the bottom, with a faint still starfield */
+body::before {
+  background:
+    radial-gradient(1000px 560px at 8% -10%, rgba(40, 224, 186, .26), transparent 62%),
+    radial-gradient(900px 560px at 96% 0%, rgba(150, 105, 255, .26), transparent 62%),
+    radial-gradient(800px 500px at 82% 105%, rgba(255, 105, 190, .10), transparent 66%),
+    linear-gradient(180deg, #091b2c 0%, #0a1830 30%, #0a1226 62%, #070d1d 100%) !important; }
+html:not([data-theme="light"]) body::after { display: block !important; content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .55;
+  background:
+    radial-gradient(1.2px 1.2px at 12% 22%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 78% 14%, #bfeee6 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 33% 74%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 64% 48%, #d8ccff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 90% 82%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 48% 30%, #fff 50%, transparent 51%);
+  background-size: 430px 430px, 370px 370px, 520px 520px, 310px 310px, 470px 470px, 610px 610px; animation: none; }
+
+/* Top bar: a full-width glass bar with a hairline under it */
+.site-header { background: rgba(8, 20, 34, .72); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+  border-bottom: 1px solid rgba(120, 215, 200, .18); }
+.site-header .container { background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; }
+.site-header .nav-links a { border-radius: 999px; }
+.site-header .nav-links a[aria-current="page"] { box-shadow: inset 0 0 0 1px rgba(150, 240, 225, .34), 0 0 18px -6px rgba(47, 208, 170, .5); }
+
+/* Pills: round buttons with a soft coloured glow and a small lift */
+.btn, .btn-lg, .btn-sm { border-radius: 999px; }
+.btn { transition: transform .18s var(--ease), box-shadow .18s var(--ease), background .18s, border-color .18s; }
+.btn-primary { box-shadow: 0 12px 28px -12px var(--btn-glow), inset 0 1px 0 rgba(255, 255, 255, .22); }
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 34px -12px var(--btn-glow), inset 0 1px 0 rgba(255, 255, 255, .26); }
+.btn-primary:active { transform: translateY(0); }
+.btn-secondary:hover { transform: translateY(-2px); }
+.btn-ghost:hover { transform: none; }
+.eyebrow { border-radius: 999px; letter-spacing: .14em; }
+.eyebrow::before { box-shadow: 0 0 10px currentColor; }
+
+/* Cards: bigger radius, glass, bright top edge, soft lift on hover */
+.feature, .world, .goal-card, .online-card, .trust-grid > *, .server-card, .panel, .plan-card, .report-card, .leaderboard, .ap-card, .store-me, .sg-card, .stats-strip > *, .acc-nav, .cp-nav {
+  border-radius: 20px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.feature, .world, .plan-card, .ap-card { transition: transform .22s var(--ease), border-color .22s, box-shadow .22s; }
+.feature:hover, .world:hover, .plan-card:hover, .ap-card:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 rgba(180, 255, 240, .12), 0 26px 48px -26px rgba(40, 200, 180, .35); }
+.voice-band, .cta-band { border-radius: 26px; }
+.stats-strip { gap: 14px; }
+.feature .ico, .trust-grid .ico { border-radius: 14px; background: linear-gradient(135deg, rgba(95, 240, 215, .22), rgba(150, 110, 255, .24)); }
+.chat, .composer, input, textarea, select, .input { border-radius: 12px; }
+.composer { border-radius: 999px; }
+.site-footer, footer.site-footer { border-top: 1px solid rgba(120, 215, 200, .14); }
+
+/* Cotton Candy keeps the same shapes with softer, whiter glass */
+html[data-theme="light"] .site-header { background: rgba(255, 255, 255, .72); border-bottom-color: #f1cfe5; }
+html[data-theme="light"] .btn-primary { box-shadow: 0 12px 26px -12px var(--btn-glow), inset 0 1px 0 rgba(255, 255, 255, .35); }
+html[data-theme="light"] :is(.feature, .world, .plan-card, .ap-card):hover { box-shadow: 0 1px 0 #fff inset, 0 26px 46px -26px rgba(200, 90, 170, .5); }
+html[data-theme="light"] .site-header .nav-links a[aria-current="page"] { box-shadow: inset 0 0 0 1px #efbfdc; }
+
+@media (max-width: 760px) {
+  .site-header { background: rgba(8, 20, 34, .86); }
+  html[data-theme="light"] .site-header { background: rgba(255, 255, 255, .86); }
+  .feature:hover, .world:hover, .plan-card:hover, .ap-card:hover { transform: none; }
+  .composer { border-radius: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .btn, .feature, .world, .plan-card, .ap-card { transition: none; } .btn:hover, .feature:hover, .world:hover { transform: none !important; } }
