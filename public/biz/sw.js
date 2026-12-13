@@ -4,7 +4,7 @@
 // briefing) is also kept on this device so the app still opens without internet. It is wiped when you sign out.
 const CACHE = "biz-shell-v3";
 const DATA = "biz-data-v1";
-const SHELL = ["/", "/biz/app.js", "/biz/profile.js", "/biz/pages.js", "/biz/workspace.js", "/biz/kit.js", "/biz/biz.css", "/biz/look.css", "/biz/talent.css", "/biz/gigs.css", "/biz/showcase.css", "/css/style.css", "/css/premium.css"];
+const SHELL = ["/", "/biz/app.js", "/biz/profile.js", "/biz/pages.js", "/biz/workspace.js", "/biz/kit.js", "/biz/biz.css", "/biz/look.css", "/biz/delight.js", "/biz/talent.css", "/biz/gigs.css", "/biz/showcase.css", "/css/style.css", "/css/premium.css"];
 const READABLE = [/^\/api\/me$/, /^\/api\/biz\/me$/, /^\/api\/stocks$/, /^\/api\/stocks\/\d+$/, /^\/api\/stocks\/\d+\/business$/, /^\/api\/b2b$/,
   /^\/api\/biz\/(briefing|watchlist|portfolio-insights|digest|search|admin\/overview)$/, /^\/api\/biz\/\d+\/(rep|investor|insights)$/, /^\/api\/inbox$/];
 

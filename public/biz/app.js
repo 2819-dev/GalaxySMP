@@ -8,6 +8,8 @@ import { profilePage } from "/biz/profile.js";
 import { workspacePage } from "/biz/workspace.js";
 import { homePage, businessesPage, morePage, marketMorePage, inboxPage, adminPage } from "/biz/pages.js";
 import { safeMount, loadCss } from "/biz/kit.js";
+import { install as installDelight, prefs as delight } from "/biz/delight.js";
+installDelight();
 
 const app = document.getElementById("app");
 const ICONS = {
@@ -104,6 +106,8 @@ function shell() {
     h("div", { class: "biz-menu-head" }, h("b", { text: biz.name || me.username }), h("span", { class: `biz-tier ${tierCls}`, text: biz.tierName })),
     ...[["businesses", "My companies"], ["portfolio", "My portfolio"], ["talent/me", "My talent profile"], ["projects/my", "My work and projects"], ["purchases", "My purchases"], ["inbox", "Notifications"], ["plans", "Plans"], ["more", "Settings and more"]].map(([k, l]) => h("a", { class: "biz-menu-item", href: `#/${k}`, text: l })),
     installBtn,
+    h("button", { type: "button", class: "biz-menu-item", id: "biz-hap", text: delight.haptics ? "Haptics: on" : "Haptics: off", onclick: (e) => { delight.haptics = !delight.haptics; e.target.textContent = delight.haptics ? "Haptics: on" : "Haptics: off"; } }),
+    h("button", { type: "button", class: "biz-menu-item", text: delight.sounds ? "Sounds: on" : "Sounds: off", onclick: (e) => { delight.sounds = !delight.sounds; e.target.textContent = delight.sounds ? "Sounds: on" : "Sounds: off"; } }),
     h("button", { type: "button", class: "biz-menu-item", text: "Switch light and dark", onclick: () => applyTheme(theme() === "dark" ? "light" : "dark") }),
     h("button", { type: "button", class: "biz-menu-item", text: "Sign out", onclick: signOut }));
   const toggle = (e) => { e?.stopPropagation(); menu.hidden = !menu.hidden; };
@@ -201,7 +205,7 @@ function route() {
   }
   location.hash = "#/home";
 }
-addEventListener("hashchange", route);
+addEventListener("hashchange", () => { if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(() => route()); else route(); });
 
 // ---- plans ----
 function plans(page) {

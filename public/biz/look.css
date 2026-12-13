@@ -111,3 +111,4 @@ body.biz .btn-primary:hover { box-shadow: 0 10px 24px -10px rgba(13, 12, 34, .5)
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 ::selection { background: var(--accent-tint); }
 @media (prefers-reduced-motion: reduce) { .biz-hero::before, .biz-hero::after, .biz-page > *, .biz-skeleton { animation: none; } .biz-card:hover, .biz-co:hover { transform: none; } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
