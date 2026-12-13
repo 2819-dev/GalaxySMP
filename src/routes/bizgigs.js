@@ -151,7 +151,7 @@ export async function meta(request, env) {
       .map((c) => ({ id: Number(c.id), name: c.name, ticker: c.ticker, emoji: c.emoji || "" }));
   }
   const [{ n: open }] = who.xuid ? await sql`SELECT count(*)::int AS n FROM biz_projects WHERE client_xuid = ${who.xuid} AND status = 'open'` : [{ n: 0 }];
-  const [{ n: sent }] = who.xuid ? await sql`SELECT count(*)::int AS n FROM biz_proposals WHERE freelancer_xuid = ${who.xuid} AND created_at > now() - interval '1 day'` : [{ n: 0 }];
+  const [{ n: sent }] = who.xuid ? await sql`SELECT count(*)::int AS n FROM biz_gig_proposals WHERE freelancer_xuid = ${who.xuid} AND created_at > now() - interval '1 day'` : [{ n: 0 }];
   return json({ ok: true, linked: Boolean(who.xuid), categories: CATEGORIES, tier,
     limits: { ...LIMITS, openProjects: LIMITS.openProjects[tier], proposalsPerDay: LIMITS.proposalsPerDay[tier], feePct: FEE_BP[tier] / 100 },
     fees: Object.fromEntries(Object.entries(FEE_BP).map(([k, v]) => [k, v / 100])), usage: { openProjects: open, proposalsToday: sent }, companies });
@@ -177,7 +177,7 @@ export async function listProjects(request, env, ctx, url) {
            (SELECT count(*) FROM biz_gigs g WHERE g.client_xuid = p.client_xuid AND g.status = 'completed')::int AS client_done,
            mp.id AS my_proposal_id, mp.status AS my_proposal_status
       FROM biz_projects p LEFT JOIN companies c ON c.id = p.company_id
-      LEFT JOIN biz_proposals mp ON mp.project_id = p.id AND mp.freelancer_xuid = ${x}::text
+      LEFT JOIN biz_gig_proposals mp ON mp.project_id = p.id AND mp.freelancer_xuid = ${x}::text
      WHERE p.status = 'open' AND p.expires_at > now()
        AND (p.visibility = 'public' OR p.client_xuid = ${x}::text OR EXISTS (SELECT 1 FROM biz_project_invites i WHERE i.project_id = p.id AND i.xuid = ${x}::text))
        AND (${cat}::text IS NULL OR p.category = ${cat}::text)
@@ -204,7 +204,7 @@ async function loadProject(sql, who, id, { allowClosed = true } = {}) {
            mp.id AS my_proposal_id, mp.status AS my_proposal_status,
            EXISTS (SELECT 1 FROM biz_project_invites i WHERE i.project_id = p.id AND i.xuid = ${x}::text) AS invited
       FROM biz_projects p LEFT JOIN companies c ON c.id = p.company_id
-      LEFT JOIN biz_proposals mp ON mp.project_id = p.id AND mp.freelancer_xuid = ${x}::text
+      LEFT JOIN biz_gig_proposals mp ON mp.project_id = p.id AND mp.freelancer_xuid = ${x}::text
      WHERE p.id = ${num(id)}`;
   if (!r) throw new HttpError(404, "That project isn't here any more.");
   const mineP = r.client_xuid === who.xuid;
@@ -228,12 +228,12 @@ export async function getProject(request, env, ctx, url, params) {
              (SELECT count(*) FROM biz_gig_reviews v WHERE v.reviewee_xuid = pr.freelancer_xuid)::int AS reviews,
              (SELECT count(*) FROM biz_gig_messages m WHERE m.scope = 'proposal' AND m.ref_id = pr.id AND m.sender_xuid <> ${visibleTo(who.xuid)}::text
                 AND m.id > COALESCE((SELECT last_id FROM biz_gig_reads x WHERE x.scope = 'proposal' AND x.ref_id = pr.id AND x.xuid = ${visibleTo(who.xuid)}::text), 0))::int AS unread
-        FROM biz_proposals pr WHERE pr.project_id = ${num(params.id)} AND pr.status <> 'withdrawn'
+        FROM biz_gig_proposals pr WHERE pr.project_id = ${num(params.id)} AND pr.status <> 'withdrawn'
        ORDER BY (pr.status = 'shortlisted') DESC, pr.id DESC LIMIT 100`;
     proposals = rows.map(proposalShape);
     if (p.mine) invited = (await sql`SELECT xuid, name FROM biz_project_invites WHERE project_id = ${num(params.id)} ORDER BY created_at LIMIT 30`).map((i) => ({ xuid: i.xuid, name: i.name }));
   } else if (r.my_proposal_id) {
-    const [row] = await sql`SELECT pr.*, 0 AS done, NULL::float AS rating, 0 AS reviews, 0 AS unread FROM biz_proposals pr WHERE pr.id = ${Number(r.my_proposal_id)}`;
+    const [row] = await sql`SELECT pr.*, 0 AS done, NULL::float AS rating, 0 AS reviews, 0 AS unread FROM biz_gig_proposals pr WHERE pr.id = ${Number(r.my_proposal_id)}`;
     if (row) { mine = proposalShape(row); mine.unread = Number((await sql`SELECT count(*)::int AS n FROM biz_gig_messages m WHERE m.scope = 'proposal' AND m.ref_id = ${Number(r.my_proposal_id)} AND m.sender_xuid <> ${visibleTo(who.xuid)}::text
         AND m.id > COALESCE((SELECT last_id FROM biz_gig_reads x WHERE x.scope = 'proposal' AND x.ref_id = ${Number(r.my_proposal_id)} AND x.xuid = ${visibleTo(who.xuid)}::text), 0)`)[0].n); }
   }
@@ -302,7 +302,7 @@ export async function projectAct(request, env, ctx, url, params) {
   if (params.action === "close") {
     const done = await sql`
       WITH u AS (UPDATE biz_projects SET status = 'closed', closed_at = now() WHERE id = ${id} AND status = 'open' RETURNING id),
-           d AS (UPDATE biz_proposals SET status = 'declined' WHERE project_id = ${id} AND status IN ('sent', 'shortlisted') AND EXISTS (SELECT 1 FROM u) RETURNING freelancer_user_id)
+           d AS (UPDATE biz_gig_proposals SET status = 'declined' WHERE project_id = ${id} AND status IN ('sent', 'shortlisted') AND EXISTS (SELECT 1 FROM u) RETURNING freelancer_user_id)
       SELECT (SELECT count(*) FROM u)::int AS n, COALESCE((SELECT array_agg(freelancer_user_id) FROM d WHERE freelancer_user_id IS NOT NULL), '{}') AS people`;
     if (!done[0].n) throw new HttpError(409, "That project is already closed.");
     await tell(env, done[0].people || [], "Project closed", `"${p.title}" was closed by its client.`, `gigs:p${id}:closed`, `/#/projects/${id}`);
@@ -328,7 +328,7 @@ async function propose(env, sql, who, projectId, b) {
   const r = await loadProject(sql, who, projectId, { allowClosed: true });
   if (r.client_xuid === who.xuid) throw new HttpError(400, "You can't send a proposal to your own project.");
   if (r.status !== "open" || new Date(r.expires_at) <= new Date()) throw new HttpError(409, "That project isn't taking proposals any more.");
-  const [dup] = await sql`SELECT id FROM biz_proposals WHERE project_id = ${projectId} AND freelancer_xuid = ${who.xuid}`;
+  const [dup] = await sql`SELECT id FROM biz_gig_proposals WHERE project_id = ${projectId} AND freelancer_xuid = ${who.xuid}`;
   if (dup) throw new HttpError(409, "You already sent a proposal for this project.");
   const cover = await text(sql, b.cover, LIMITS.coverMax, "Cover note", 20);
   const price = intIn(b.priceCents, LIMITS.budgetMin, LIMITS.budgetMax, "Your price");
@@ -339,33 +339,33 @@ async function propose(env, sql, who, projectId, b) {
   }
   const portfolio = b.portfolio ? who.xuid : null;
   const tier = await bizTier(env, sql, who.xuid), cap = LIMITS.proposalsPerDay[tier];
-  const [{ n }] = await sql`SELECT count(*)::int AS n FROM biz_proposals WHERE freelancer_xuid = ${who.xuid} AND created_at > now() - interval '1 day'`;
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM biz_gig_proposals WHERE freelancer_xuid = ${who.xuid} AND created_at > now() - interval '1 day'`;
   if (n >= cap) throw new HttpError(429, `You can send ${cap} proposals a day. Try again tomorrow${tier === "pro" ? "." : ", or get a higher BIZ plan for more."}`);
   const made = await sql`
-    INSERT INTO biz_proposals (project_id, freelancer_xuid, freelancer_name, freelancer_user_id, cover, price_cents, days, milestones, portfolio_xuid)
+    INSERT INTO biz_gig_proposals (project_id, freelancer_xuid, freelancer_name, freelancer_user_id, cover, price_cents, days, milestones, portfolio_xuid)
     SELECT ${projectId}::bigint, ${who.xuid}::text, ${who.name}::text, ${who.user.id}::bigint, ${cover}::text, ${price}::bigint, ${days}::int, ${JSON.stringify(milestones)}::jsonb, ${portfolio}::text
      WHERE EXISTS (SELECT 1 FROM biz_projects WHERE id = ${projectId} AND status = 'open' AND expires_at > now())
-       AND (SELECT count(*) FROM biz_proposals WHERE freelancer_xuid = ${who.xuid} AND created_at > now() - interval '1 day') < ${cap}::int
-       AND (SELECT count(*) FROM biz_proposals WHERE project_id = ${projectId} AND status <> 'withdrawn') < ${LIMITS.proposalsPerProject}::int
+       AND (SELECT count(*) FROM biz_gig_proposals WHERE freelancer_xuid = ${who.xuid} AND created_at > now() - interval '1 day') < ${cap}::int
+       AND (SELECT count(*) FROM biz_gig_proposals WHERE project_id = ${projectId} AND status <> 'withdrawn') < ${LIMITS.proposalsPerProject}::int
     ON CONFLICT (project_id, freelancer_xuid) DO NOTHING RETURNING id`;
   if (!made.length) throw new HttpError(409, "That proposal couldn't be sent. The project may be closed or full.");
   await recount(sql, projectId);
   await tell(env, [r.client_user_id], "New proposal", `${who.name} sent a proposal for "${r.title}".`, `gigs:p${projectId}:new:${who.xuid}`, `/#/projects/${projectId}`);
   return json({ ok: true, id: Number(made[0].id), message: "Proposal sent. The client will see it and can reply." });
 }
-const recount = (sql, projectId) => sql`UPDATE biz_projects SET proposals_count = (SELECT count(*) FROM biz_proposals WHERE project_id = ${num(projectId)} AND status <> 'withdrawn') WHERE id = ${num(projectId)}`;
+const recount = (sql, projectId) => sql`UPDATE biz_projects SET proposals_count = (SELECT count(*) FROM biz_gig_proposals WHERE project_id = ${num(projectId)} AND status <> 'withdrawn') WHERE id = ${num(projectId)}`;
 
 // POST /api/biz/proposals/:id/:action  (withdraw | shortlist | unshortlist | decline | accept)
 export async function proposalAct(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, { write: true, key: `prop${params.action}` });
   const b = await body(request);
   const [pr] = await sql`SELECT pr.*, p.client_xuid, p.client_name, p.client_user_id, p.title AS project_title, p.status AS project_status, p.company_id, p.deadline
-                           FROM biz_proposals pr JOIN biz_projects p ON p.id = pr.project_id WHERE pr.id = ${num(params.id)}`;
+                           FROM biz_gig_proposals pr JOIN biz_projects p ON p.id = pr.project_id WHERE pr.id = ${num(params.id)}`;
   if (!pr) throw new HttpError(404, "Proposal not found.");
   const id = Number(pr.id), pid = Number(pr.project_id), a = params.action;
   if (a === "withdraw") {
     if (pr.freelancer_xuid !== who.xuid) throw new HttpError(403, "That isn't your proposal.");
-    const done = await sql`UPDATE biz_proposals SET status = 'withdrawn' WHERE id = ${id} AND status IN ('sent', 'shortlisted') RETURNING id`;
+    const done = await sql`UPDATE biz_gig_proposals SET status = 'withdrawn' WHERE id = ${id} AND status IN ('sent', 'shortlisted') RETURNING id`;
     if (!done.length) throw new HttpError(409, "That proposal can't be withdrawn now.");
     await recount(sql, pid);
     await tell(env, [pr.client_user_id], "Proposal withdrawn", `${pr.freelancer_name} withdrew their proposal for "${pr.project_title}".`, `gigs:p${pid}:wd:${pr.freelancer_xuid}`, `/#/projects/${pid}`);
@@ -374,13 +374,13 @@ export async function proposalAct(request, env, ctx, url, params) {
   if (pr.client_xuid !== who.xuid) throw new HttpError(403, "Only the client can do that.");
   if (a === "shortlist" || a === "unshortlist") {
     const on = a === "shortlist";
-    const done = await sql`UPDATE biz_proposals SET status = ${on ? "shortlisted" : "sent"}::text WHERE id = ${id} AND status = ${on ? "sent" : "shortlisted"}::text RETURNING id`;
+    const done = await sql`UPDATE biz_gig_proposals SET status = ${on ? "shortlisted" : "sent"}::text WHERE id = ${id} AND status = ${on ? "sent" : "shortlisted"}::text RETURNING id`;
     if (!done.length) throw new HttpError(409, "That proposal can't be changed now.");
     if (on) await tell(env, [pr.freelancer_user_id], "You're shortlisted", `${pr.client_name} shortlisted your proposal for "${pr.project_title}".`, `gigs:pr${id}:short`, `/#/projects/${pid}`);
     return json({ ok: true, message: on ? "Shortlisted." : "Removed from the shortlist." });
   }
   if (a === "decline") {
-    const done = await sql`UPDATE biz_proposals SET status = 'declined' WHERE id = ${id} AND status IN ('sent', 'shortlisted') RETURNING id`;
+    const done = await sql`UPDATE biz_gig_proposals SET status = 'declined' WHERE id = ${id} AND status IN ('sent', 'shortlisted') RETURNING id`;
     if (!done.length) throw new HttpError(409, "That proposal can't be changed now.");
     await tell(env, [pr.freelancer_user_id], "Proposal declined", `${pr.client_name} chose not to go ahead with your proposal for "${pr.project_title}".`, `gigs:pr${id}:dec`, `/#/projects/${pid}`);
     return json({ ok: true, message: "Proposal declined." });
@@ -408,13 +408,13 @@ async function acceptProposal(env, sql, who, pr, b) {
   const total = ms.reduce((a, m) => a + m.amountCents, 0);
   const got = await sql`
     WITH p AS (UPDATE biz_projects SET status = 'hired', hired_at = now() WHERE id = ${pid} AND status = 'open' AND client_xuid = ${who.xuid} RETURNING id, title, description, company_id),
-         pr AS (UPDATE biz_proposals SET status = 'accepted' WHERE id = ${id} AND project_id = ${pid} AND status IN ('sent', 'shortlisted') AND EXISTS (SELECT 1 FROM p) RETURNING id, freelancer_xuid, freelancer_name, freelancer_user_id),
+         pr AS (UPDATE biz_gig_proposals SET status = 'accepted' WHERE id = ${id} AND project_id = ${pid} AND status IN ('sent', 'shortlisted') AND EXISTS (SELECT 1 FROM p) RETURNING id, freelancer_xuid, freelancer_name, freelancer_user_id),
          g AS (INSERT INTO biz_gigs (client_xuid, client_name, client_user_id, freelancer_xuid, freelancer_name, freelancer_user_id, title, description, budget_cents, company_id, project_id, proposal_id)
                SELECT ${who.xuid}::text, ${who.name}::text, ${who.user.id}::bigint, pr.freelancer_xuid, pr.freelancer_name, pr.freelancer_user_id, p.title, p.description, ${total}::bigint, p.company_id, p.id, pr.id FROM p, pr RETURNING id),
          m AS (INSERT INTO biz_gig_milestones (gig_id, pos, title, amount_cents, due_date)
                SELECT (SELECT id FROM g), e.ord::int, e.v->>'title', (e.v->>'amountCents')::bigint, (e.v->>'due')::date
                  FROM jsonb_array_elements(${JSON.stringify(ms)}::jsonb) WITH ORDINALITY AS e(v, ord) WHERE EXISTS (SELECT 1 FROM g) RETURNING 1),
-         o AS (UPDATE biz_proposals SET status = 'declined' WHERE project_id = ${pid} AND id <> ${id} AND status IN ('sent', 'shortlisted') AND EXISTS (SELECT 1 FROM g) RETURNING 1)
+         o AS (UPDATE biz_gig_proposals SET status = 'declined' WHERE project_id = ${pid} AND id <> ${id} AND status IN ('sent', 'shortlisted') AND EXISTS (SELECT 1 FROM g) RETURNING 1)
     SELECT (SELECT id FROM g) AS gig_id, (SELECT count(*) FROM m)::int AS made`;
   if (!got[0]?.gig_id) {
     // we may have claimed the project but lost the proposal (it was withdrawn at the same moment): open the project again
@@ -424,7 +424,7 @@ async function acceptProposal(env, sql, who, pr, b) {
   const gigId = Number(got[0].gig_id);
   await recount(sql, pid);
   await logEv(sql, gigId, null, "created", who.name, `Hired ${pr.freelancer_name} for ${dollars(total)}`);
-  const others = await sql`SELECT freelancer_user_id FROM biz_proposals WHERE project_id = ${pid} AND id <> ${id} AND status = 'declined' AND freelancer_user_id IS NOT NULL`;
+  const others = await sql`SELECT freelancer_user_id FROM biz_gig_proposals WHERE project_id = ${pid} AND id <> ${id} AND status = 'declined' AND freelancer_user_id IS NOT NULL`;
   await tell(env, [pr.freelancer_user_id], "You got the job", `${who.name} accepted your proposal for "${pr.project_title}". The first payment is held safely before you start.`, `gigs:g${gigId}:new`, `/#/projects/g${gigId}`);
   await tell(env, others.map((o) => o.freelancer_user_id), "Project filled", `"${pr.project_title}" went to another freelancer. Thanks for your proposal.`, `gigs:p${pid}:filled`, `/#/projects/${pid}`);
   return json({ ok: true, gigId, message: "Freelancer hired. Fund the first milestone to get them started." });
@@ -785,7 +785,7 @@ async function threadParties(sql, who, scope, ref) {
     [r] = await sql`SELECT client_xuid AS a, client_name AS an, client_user_id AS au, freelancer_xuid AS b, freelancer_name AS bn, freelancer_user_id AS bu, title, status NOT IN ('pending', 'accepted') AS closed FROM biz_gig_invites WHERE id = ${ref}`;
   } else if (scope === "proposal") {
     [r] = await sql`SELECT p.client_xuid AS a, p.client_name AS an, p.client_user_id AS au, pr.freelancer_xuid AS b, pr.freelancer_name AS bn, pr.freelancer_user_id AS bu, p.title, pr.status NOT IN ('sent', 'shortlisted', 'accepted') AS closed
-                      FROM biz_proposals pr JOIN biz_projects p ON p.id = pr.project_id WHERE pr.id = ${ref}`;
+                      FROM biz_gig_proposals pr JOIN biz_projects p ON p.id = pr.project_id WHERE pr.id = ${ref}`;
   } else throw new HttpError(404, "Unknown chat.");
   if (!r) throw new HttpError(404, "That chat isn't here.");
   const side = who.xuid === r.a ? "a" : who.xuid === r.b ? "b" : null;
@@ -829,7 +829,7 @@ export async function threadPost(request, env, ctx, url, params) {
             ON CONFLICT (scope, ref_id, xuid) DO UPDATE SET last_id = GREATEST(biz_gig_reads.last_id, EXCLUDED.last_id)`;
   const where = params.scope === "gig" ? `g${ref}` : params.scope === "invite" ? `i${ref}` : null;
   let linkTo = where ? `/#/projects/${where}` : "/#/projects/my";
-  if (params.scope === "proposal") { const [p] = await sql`SELECT project_id FROM biz_proposals WHERE id = ${ref}`; if (p) linkTo = `/#/projects/${Number(p.project_id)}`; }
+  if (params.scope === "proposal") { const [p] = await sql`SELECT project_id FROM biz_gig_proposals WHERE id = ${ref}`; if (p) linkTo = `/#/projects/${Number(p.project_id)}`; }
   await tell(env, [t.other.userId], `New message from ${who.name}`, msg.slice(0, 80), `gigs:msg:${params.scope}:${ref}`, linkTo);
   return json({ ok: true, id: Number(made[0].id), at: made[0].created_at });
 }
@@ -876,11 +876,11 @@ export async function myWork(request, env) {
   const x = who.xuid;
   const [projects, proposals, gigs, incoming, outgoing] = await Promise.all([
     sql`SELECT id, title, category, budget_min_cents, budget_max_cents, status, visibility, proposals_count, created_at, expires_at,
-               (SELECT count(*) FROM biz_proposals pr WHERE pr.project_id = biz_projects.id AND pr.status = 'sent')::int AS fresh
+               (SELECT count(*) FROM biz_gig_proposals pr WHERE pr.project_id = biz_projects.id AND pr.status = 'sent')::int AS fresh
           FROM biz_projects WHERE client_xuid = ${x} ORDER BY (status = 'open') DESC, id DESC LIMIT 60`,
     sql`SELECT pr.id, pr.project_id, pr.price_cents, pr.days, pr.status, pr.created_at, p.title, p.client_name, p.status AS project_status,
                (SELECT id FROM biz_gigs g WHERE g.proposal_id = pr.id) AS gig_id
-          FROM biz_proposals pr JOIN biz_projects p ON p.id = pr.project_id WHERE pr.freelancer_xuid = ${x} ORDER BY pr.id DESC LIMIT 60`,
+          FROM biz_gig_proposals pr JOIN biz_projects p ON p.id = pr.project_id WHERE pr.freelancer_xuid = ${x} ORDER BY pr.id DESC LIMIT 60`,
     sql`SELECT g.id, g.title, g.status, g.budget_cents, g.client_xuid, g.client_name, g.freelancer_name, g.created_at, g.completed_at,
                (SELECT count(*) FROM biz_gig_milestones m WHERE m.gig_id = g.id)::int AS ms_total,
                (SELECT count(*) FROM biz_gig_milestones m WHERE m.gig_id = g.id AND m.state IN ('released', 'refunded', 'split', 'cancelled'))::int AS ms_done,
@@ -914,7 +914,7 @@ export async function widget(request, env) {
     sql`SELECT m.id, m.title, g.id AS gid, g.client_name FROM biz_gig_milestones m JOIN biz_gigs g ON g.id = m.gig_id WHERE g.freelancer_xuid = ${x} AND m.state = 'held' AND m.revision_note <> '' LIMIT 10`,
     sql`SELECT m.id, m.title, m.due_date, g.id AS gid, g.client_name FROM biz_gig_milestones m JOIN biz_gigs g ON g.id = m.gig_id WHERE g.freelancer_xuid = ${x} AND m.state = 'held' AND m.revision_note = '' ORDER BY m.due_date LIMIT 10`,
     sql`SELECT id, client_name, title, budget_cents FROM biz_gig_invites WHERE freelancer_xuid = ${x} AND status = 'pending' AND expires_at > now() LIMIT 10`,
-    sql`SELECT p.id, p.title, count(*)::int AS n FROM biz_projects p JOIN biz_proposals pr ON pr.project_id = p.id AND pr.status = 'sent' WHERE p.client_xuid = ${x} AND p.status = 'open' GROUP BY p.id, p.title ORDER BY p.id DESC LIMIT 10`,
+    sql`SELECT p.id, p.title, count(*)::int AS n FROM biz_projects p JOIN biz_gig_proposals pr ON pr.project_id = p.id AND pr.status = 'sent' WHERE p.client_xuid = ${x} AND p.status = 'open' GROUP BY p.id, p.title ORDER BY p.id DESC LIMIT 10`,
     sql`SELECT g.id, g.title, count(*)::int AS n FROM biz_gigs g JOIN biz_gig_messages m ON m.scope = 'gig' AND m.ref_id = g.id AND m.sender_xuid <> ${x}
          WHERE (g.client_xuid = ${x} OR g.freelancer_xuid = ${x}) AND g.status IN ('open', 'active', 'delivered', 'disputed')
            AND m.id > COALESCE((SELECT last_id FROM biz_gig_reads r WHERE r.scope = 'gig' AND r.ref_id = g.id AND r.xuid = ${x}), 0) GROUP BY g.id, g.title LIMIT 10`,
@@ -956,7 +956,7 @@ export async function cron(env) {
   // projects expire after 30 days; invitations after 14
   const exp = await sql`
     WITH e AS (UPDATE biz_projects SET status = 'expired', closed_at = now() WHERE status = 'open' AND expires_at < now() RETURNING id, client_user_id, title),
-         d AS (UPDATE biz_proposals SET status = 'declined' WHERE project_id IN (SELECT id FROM e) AND status IN ('sent', 'shortlisted') RETURNING 1)
+         d AS (UPDATE biz_gig_proposals SET status = 'declined' WHERE project_id IN (SELECT id FROM e) AND status IN ('sent', 'shortlisted') RETURNING 1)
     SELECT id, client_user_id, title FROM e`;
   for (const p of exp) await tell(env, [p.client_user_id], "Project expired", `"${p.title}" ran for 30 days and was closed. Post it again if you still need help.`, `gigs:p${p.id}:exp`, "/#/projects/my");
   await sql`UPDATE biz_gig_invites SET status = 'expired', answered_at = now() WHERE status = 'pending' AND expires_at < now()`;

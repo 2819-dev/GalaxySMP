@@ -994,7 +994,7 @@ async function trendingRows(sql) {
   const win = (col) => `${col} > now() - interval '${TRENDING_WEEKS * 7} days'`;
   const pc = await colsOf(sql, "biz_projects");
   if (pc?.has("skills")) parts.push(`SELECT lower(trim(s)) AS skill, ${age("p.created_at")} AS age FROM biz_projects p, jsonb_array_elements_text(${arr("p.skills")}) s WHERE ${win("p.created_at")} AND p.visibility = 'public'`);
-  if (pc?.has("skills") && (await has(sql, "biz_proposals"))) parts.push(`SELECT lower(trim(s)) AS skill, ${age("pr.created_at")} AS age FROM biz_proposals pr JOIN biz_projects p ON p.id = pr.project_id, jsonb_array_elements_text(${arr("p.skills")}) s WHERE ${win("pr.created_at")}`);
+  if (pc?.has("skills") && (await has(sql, "biz_gig_proposals"))) parts.push(`SELECT lower(trim(s)) AS skill, ${age("pr.created_at")} AS age FROM biz_gig_proposals pr JOIN biz_projects p ON p.id = pr.project_id, jsonb_array_elements_text(${arr("p.skills")}) s WHERE ${win("pr.created_at")}`);
   const tc = await colsOf(sql, "biz_talent");
   if (tc?.has("skills")) {
     const col = tc.has("updated_at") ? "coalesce(t.updated_at, t.created_at)" : "t.created_at";

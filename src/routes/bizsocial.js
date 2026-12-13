@@ -1192,10 +1192,10 @@ async function achieved(sql, xuid, habit, ws) {
       return Number(r.n) > 0;
     }
     if (habit === "replied") {
-      const pc = await columnsOf(sql, "biz_proposals"), pj = await columnsOf(sql, "biz_projects");
+      const pc = await columnsOf(sql, "biz_gig_proposals"), pj = await columnsOf(sql, "biz_projects");
       if (!pc || !pj || !pc.has("project_id") || !pc.has("status") || !pc.has("freelancer_xuid") || !pj.has("client_xuid")) return null;
       const [r] = await sql`SELECT count(*)::int AS total, count(*) FILTER (WHERE p.status = 'sent' AND p.created_at < now() - interval '2 days')::int AS waiting
-                              FROM biz_proposals p JOIN biz_projects j ON j.id = p.project_id WHERE j.client_xuid = ${xuid}::text`;
+                              FROM biz_gig_proposals p JOIN biz_projects j ON j.id = p.project_id WHERE j.client_xuid = ${xuid}::text`;
       return Number(r.total) > 0 && Number(r.waiting) === 0;
     }
   } catch (e) { console.error("streak check failed", habit, e); }

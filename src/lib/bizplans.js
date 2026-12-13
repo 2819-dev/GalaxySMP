@@ -249,7 +249,7 @@ export async function usageOf(sql, xuid) {
   const one = async (q) => safe(async () => Number((await q())[0]?.n || 0), null);
   const [companies, proposalsPerDay, openProjects, portfolio, services] = await Promise.all([
     one(() => sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${xuid} AND status = 'active'`),
-    one(async () => ((await sql`SELECT to_regclass('biz_proposals') AS t`)[0]?.t ? sql`SELECT count(*)::int AS n FROM biz_proposals WHERE freelancer_xuid = ${xuid} AND created_at >= date_trunc('day', now())` : [])),
+    one(async () => ((await sql`SELECT to_regclass('biz_gig_proposals') AS t`)[0]?.t ? sql`SELECT count(*)::int AS n FROM biz_gig_proposals WHERE freelancer_xuid = ${xuid} AND created_at >= date_trunc('day', now())` : [])),
     one(async () => ((await sql`SELECT to_regclass('biz_projects') AS t`)[0]?.t ? sql`SELECT count(*)::int AS n FROM biz_projects WHERE client_xuid = ${xuid} AND status = 'open'` : [])),
     one(async () => ((await sql`SELECT to_regclass('biz_talent_items') AS t`)[0]?.t ? sql`SELECT count(*)::int AS n FROM biz_talent_items WHERE xuid = ${xuid}` : [])),
     one(async () => ((await sql`SELECT to_regclass('biz_talent_packages') AS t`)[0]?.t ? sql`SELECT count(*)::int AS n FROM biz_talent_packages WHERE xuid = ${xuid}` : [])),
