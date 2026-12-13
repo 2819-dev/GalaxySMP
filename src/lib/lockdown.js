@@ -105,17 +105,17 @@ export function lockPage(lock) {
   footer { margin-top: 44px; font-size: .84rem; color: var(--dim); display: flex; gap: 10px; align-items: center; justify-content: center; }
   footer a { color: var(--dim); text-underline-offset: 3px; } footer a:hover { color: var(--text); }
   @media (prefers-color-scheme: light) {
-    :root { color-scheme: light; --text: #3a2a55; --sub: #5a4777; --dim: #75638f; --line: #f1cfe5; --chip: rgba(255, 255, 255, .78); --accent: #b02a7a; }
-    body { background: radial-gradient(900px 600px at 4% -6%, rgba(255, 150, 205, .55), transparent 62%), radial-gradient(900px 600px at 98% 2%, rgba(150, 195, 255, .55), transparent 62%),
-      radial-gradient(900px 640px at 60% 108%, rgba(190, 160, 255, .45), transparent 64%), linear-gradient(165deg, #ffe4f2 0%, #f3e6ff 40%, #e2f0ff 74%, #e6fbf2 100%) fixed, #fdf1f8; }
-    .logo { filter: drop-shadow(0 6px 16px rgba(200, 90, 170, .35)); }
-    .orb::before { background: radial-gradient(circle, rgba(255, 130, 200, .45), rgba(170, 130, 255, .25) 42%, transparent 68%); }
-    .planet { background: radial-gradient(circle at 30% 26%, #fff0f8 0, #ffb3dc 14%, #d27be8 38%, #8a7cf0 62%, #5a6ee0 100%);
-      box-shadow: inset -20px -14px 40px rgba(90, 60, 170, .45), inset 7px 5px 20px rgba(255, 255, 255, .6), 0 0 50px rgba(224, 72, 159, .35), 0 0 110px rgba(111, 124, 242, .3); }
-    .ring::before { background: linear-gradient(100deg, rgba(224, 72, 159, 0), rgba(224, 72, 159, .85) 30%, rgba(111, 124, 242, .9) 70%, rgba(111, 124, 242, 0)) border-box; filter: drop-shadow(0 0 8px rgba(224, 72, 159, .4)); }
-    h1 { background: linear-gradient(100deg, #e0489f 10%, #b45fe0 55%, #6f7cf2); -webkit-background-clip: text; background-clip: text; }
-    .count div { background: linear-gradient(165deg, rgba(255, 255, 255, .95), rgba(255, 238, 248, .9)); box-shadow: 0 14px 30px -22px rgba(190, 90, 160, .5); }
-    .count b { background: linear-gradient(100deg, #e0489f, #7a6cf0); -webkit-background-clip: text; background-clip: text; }
+    :root { color-scheme: light; --text: #14303a; --sub: #3a5a62; --dim: #567880; --line: #c4e5de; --chip: rgba(255, 255, 255, .78); --accent: #0a7a68; }
+    body { background: radial-gradient(900px 600px at 4% -6%, rgba(120, 230, 205, .55), transparent 62%), radial-gradient(900px 600px at 98% 2%, rgba(170, 165, 255, .45), transparent 62%),
+      radial-gradient(900px 640px at 60% 108%, rgba(190, 160, 255, .45), transparent 64%), linear-gradient(165deg, #d9f7ef 0%, #e2f0ff 40%, #ebe6ff 74%, #f3e9ff 100%) fixed, #eefaf7; }
+    .logo { filter: drop-shadow(0 6px 16px rgba(40, 150, 150, .35)); }
+    .orb::before { background: radial-gradient(circle, rgba(60, 220, 190, .40), rgba(150, 120, 255, .25) 42%, transparent 68%); }
+    .planet { background: radial-gradient(circle at 30% 26%, #f0fff9 0, #9af0d6 14%, #4cc7d8 38%, #6a86f0 62%, #6a55e0 100%);
+      box-shadow: inset -20px -14px 40px rgba(60, 60, 170, .4), inset 7px 5px 20px rgba(255, 255, 255, .6), 0 0 50px rgba(47, 208, 170, .35), 0 0 110px rgba(106, 79, 220, .3); }
+    .ring::before { background: linear-gradient(100deg, rgba(47, 208, 170, 0), rgba(47, 208, 170, .85) 30%, rgba(106, 79, 220, .9) 70%, rgba(106, 79, 220, 0)) border-box; filter: drop-shadow(0 0 8px rgba(47, 208, 170, .4)); }
+    h1 { background: linear-gradient(100deg, #0b8f7b 10%, #3a7fe0 55%, #7a5fe0); -webkit-background-clip: text; background-clip: text; }
+    .count div { background: linear-gradient(165deg, rgba(255, 255, 255, .95), rgba(226, 246, 242, .9)); box-shadow: 0 14px 30px -22px rgba(40, 130, 140, .5); }
+    .count b { background: linear-gradient(100deg, #0b8f7b, #6a55e0); -webkit-background-clip: text; background-clip: text; }
   }
   @media (prefers-reduced-motion: reduce) { .orb, .planet::before, body::before { animation: none; } }
 </style></head>

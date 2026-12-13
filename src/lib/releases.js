@@ -1185,6 +1185,11 @@ Find it at galaxymc.us/partner.`,
     title: "A more premium look",
     body: "The whole site has a richer, more refined finish. Headings use Space Grotesk again, the night sky is deeper with a faint starfield, and the top bar is a full-width frosted-glass bar. Cards have softer corners with a glassy edge and lift gently when you hover, and buttons are round with a soft glow. Aurora in dark mode and Cotton Candy in light mode keep their colours.",
   },
+  {
+    id: "2026-12-13-light-aurora",
+    title: "Light mode is now Light Aurora",
+    body: "Light mode has moved from pink to a light version of Aurora: soft mint, sky and lavender backgrounds with white cards, teal accents and the same teal-to-violet gradient buttons as dark mode. The closed-site page, Community, Account and the staff area follow along.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

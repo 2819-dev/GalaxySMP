@@ -1,6 +1,6 @@
 /* =====================================================================
    GalaxySMP "Premium" polish (loads after aurora.css)
-   Brings back the richer pre-redesign feel in Aurora / Cotton Candy colours:
+   Brings back the richer pre-redesign feel in Aurora colours:
    Space Grotesk headings, a deeper night sky with faint still stars, glass cards with
    soft corner glows and a bright top edge, pill buttons with a gentle glow, a full-width glass top bar.
    ===================================================================== */
@@ -58,11 +58,11 @@ html:not([data-theme="light"]) body::after { display: block !important; content:
 .composer { border-radius: 999px; }
 .site-footer, footer.site-footer { border-top: 1px solid rgba(120, 215, 200, .14); }
 
-/* Cotton Candy keeps the same shapes with softer, whiter glass */
-html[data-theme="light"] .site-header { background: rgba(255, 255, 255, .72); border-bottom-color: #f1cfe5; }
+/* Light Aurora keeps the same shapes with softer, whiter glass */
+html[data-theme="light"] .site-header { background: rgba(255, 255, 255, .72); border-bottom-color: #c4e5de; }
 html[data-theme="light"] .btn-primary { box-shadow: 0 12px 26px -12px var(--btn-glow), inset 0 1px 0 rgba(255, 255, 255, .35); }
-html[data-theme="light"] :is(.feature, .world, .plan-card, .ap-card):hover { box-shadow: 0 1px 0 #fff inset, 0 26px 46px -26px rgba(200, 90, 170, .5); }
-html[data-theme="light"] .site-header .nav-links a[aria-current="page"] { box-shadow: inset 0 0 0 1px #efbfdc; }
+html[data-theme="light"] :is(.feature, .world, .plan-card, .ap-card):hover { box-shadow: 0 1px 0 #fff inset, 0 26px 46px -26px rgba(40, 130, 140, .5); }
+html[data-theme="light"] .site-header .nav-links a[aria-current="page"] { box-shadow: inset 0 0 0 1px #b4dbd3; }
 
 @media (max-width: 760px) {
   .site-header { background: rgba(8, 20, 34, .86); }
@@ -71,3 +71,4 @@ html[data-theme="light"] .site-header .nav-links a[aria-current="page"] { box-sh
   .composer { border-radius: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .btn, .feature, .world, .plan-card, .ap-card { transition: none; } .btn:hover, .feature:hover, .world:hover { transform: none !important; } }
+html[data-theme="light"] .eyebrow::before { background: #0fa58a; }
