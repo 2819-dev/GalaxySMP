@@ -1,8 +1,9 @@
 // Galaxy Business: every feature module registers its routes (and optional 5-minute job) here.
 import * as admin from "./bizadmin.js";
 import * as insights from "./bizinsights.js";
+import * as rep from "./bizrep.js";
 
-export const MODULES = [admin, insights];
+export const MODULES = [admin, insights, rep];
 export const routes = MODULES.flatMap((m) => m.routes || []);
 
 // Runs each module's cron(env) (every 5 minutes). One failing module never stops the others.

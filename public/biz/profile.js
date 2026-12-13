@@ -31,6 +31,7 @@ function chart(values, color) {
 }
 
 export function profilePage(page, { id, toast, biz }) {
+  let rep = null;
   let tab = "overview", range = "1w", d = null, bz = null, an = null, alive = true, tracked = false;
   const root = h("div", { class: "bp" });
   page.append(root);
@@ -43,10 +44,24 @@ export function profilePage(page, { id, toast, biz }) {
     try {
       [d, bz] = await Promise.all([getJson(`/api/stocks/${id}?range=${r}`), getJson(`/api/stocks/${id}/business`)]);
       range = r;
+      rep = await getJson(`/api/biz/${id}/rep`).catch(() => null);
       if (bz.canEdit && bz.perks.analytics) an = await getJson(`/api/stocks/${id}/analytics`).catch(() => null);
     } catch (e) { root.replaceChildren(back(), h("p", { class: "sx-empty", text: e.message || "This company isn't available." })); return; }
-    if (alive) draw();
+    if (alive) { draw(); decorate(); }
     if (!tracked) { tracked = true; import("/biz/insights.js").then((m) => m.trackVisit?.(id)).catch(() => {}); }
+  }
+  // trust, verified, theme and the pinned announcement come from the reputation module (the page works without it)
+  async function decorate() {
+    if (!rep) return;
+    try {
+      const m = await import("/biz/rep.js");
+      const h1 = root.querySelector(".bp-title h1"), cover = root.querySelector(".bp-cover");
+      if (rep.verified && h1) h1.append(m.verifiedBadge({ label: true }));
+      if (h1 && rep.trust) h1.append(m.trustPill(rep.trust.score));
+      if (cover && rep.theme) m.applyTheme(root, rep.theme);
+      const banner = m.pinnedBanner(rep.pinned);
+      if (banner && cover) cover.after(banner);
+    } catch { /* optional */ }
   }
   const back = () => h("button", { type: "button", class: "bp-back", onclick: () => { if (history.length > 1) history.back(); else location.hash = "#/discover"; } }, "← Back");
   const act = async (path, body, okText) => { try { const r = await postJson(path, body); toast(r.message || okText || "Done."); await load(); } catch (e) { toast(e.message || "That didn't work."); } };

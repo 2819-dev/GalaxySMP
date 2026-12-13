@@ -591,6 +591,20 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS biz_visits_day_idx ON biz_visits (day)",
     "INSERT INTO schema_migrations (version) VALUES ('0118_biz_insights') ON CONFLICT DO NOTHING",
   ]],
+  ["0117_biz_rep", [
+    "CREATE TABLE IF NOT EXISTS company_verifications (company_id bigint PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE, verified_by bigint, note text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE TABLE IF NOT EXISTS company_trust_cache (company_id bigint PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE, score int NOT NULL DEFAULT 0, level text NOT NULL DEFAULT 'New', factors jsonb NOT NULL DEFAULT '[]'::jsonb, computed_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE TABLE IF NOT EXISTS company_disputes (id bigserial PRIMARY KEY, kind text NOT NULL, ref_id bigint NOT NULL, buyer_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, seller_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, opened_by_company bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, opened_by_xuid text NOT NULL, opened_by_name text NOT NULL DEFAULT '', reason text NOT NULL, evidence text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'open', outcome text, resolution_note text NOT NULL DEFAULT '', resolved_by bigint, resolved_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE UNIQUE INDEX IF NOT EXISTS company_disputes_open_ref_idx ON company_disputes (kind, ref_id) WHERE status = 'open'",
+    "CREATE INDEX IF NOT EXISTS company_disputes_buyer_idx ON company_disputes (buyer_id, status)",
+    "CREATE INDEX IF NOT EXISTS company_disputes_seller_idx ON company_disputes (seller_id, status)",
+    "CREATE TABLE IF NOT EXISTS company_dispute_messages (id bigserial PRIMARY KEY, dispute_id bigint NOT NULL REFERENCES company_disputes(id) ON DELETE CASCADE, company_id bigint, author_xuid text NOT NULL DEFAULT '', author_name text NOT NULL DEFAULT '', staff boolean NOT NULL DEFAULT false, body text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE INDEX IF NOT EXISTS company_dispute_messages_idx ON company_dispute_messages (dispute_id, id)",
+    "CREATE TABLE IF NOT EXISTS company_branding (company_id bigint PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE, theme text NOT NULL DEFAULT '', font text NOT NULL DEFAULT '', density text NOT NULL DEFAULT '', pin_title text NOT NULL DEFAULT '', pin_text text NOT NULL DEFAULT '', pin_company_id bigint, pin_start timestamptz, pin_end timestamptz, updated_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE TABLE IF NOT EXISTS company_saved_searches (id bigserial PRIMARY KEY, user_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE, name text NOT NULL, filters jsonb NOT NULL DEFAULT '{}'::jsonb, notify boolean NOT NULL DEFAULT false, last_seen_id bigint NOT NULL DEFAULT 0, last_notified_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE INDEX IF NOT EXISTS company_saved_searches_user_idx ON company_saved_searches (user_id)",
+    "INSERT INTO schema_migrations (version) VALUES ('0117_biz_rep') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

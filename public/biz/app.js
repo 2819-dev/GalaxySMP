@@ -148,9 +148,9 @@ function route() {
   }
   if (r === "discover") {
     const top = h("div", {}); page.append(top);
-    loadCss("rep"); safeMount(top, "rep", "mountSearchFilters", ctx);
-    const host = h("div", {}); page.append(host);
-    stop = mountStocks(host, { ...opts, tab: "market" });
+    loadCss("rep");
+    import("/biz/rep.js").then((m) => m.mountSearchFilters(top, { ...ctx, onOpen: opts.onOpen }))
+      .catch(() => { stop = mountStocks(top, { ...opts, tab: "market" }); });   // the old market list if search can't load
     return;
   }
   location.hash = "#/home";
