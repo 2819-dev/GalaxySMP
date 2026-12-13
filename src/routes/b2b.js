@@ -118,13 +118,9 @@ export async function invoiceSend(request, env) {
   return json({ ok: true, message: `Invoice for ${dollars(amount)} sent to ${to.name}.` });
 }
 
-// POST /api/b2b/invoices/pay { id }   (the paying company's Founder)
-export async function invoicePay(request, env) {
-  const sql = getDb(env);
-  const who = linked(await me(request, env, sql));
-  await rateLimit(env, "POLL_LIMITER", `b2bpay:${who.user.id}`);
-  const body = await readJson(request);
-  const id = Math.floor(Number(body.id) || 0);
+// Pays one invoice from the paying company's Founder (who = { xuid, name }). Used by the route below and by Galaxy Business
+// (orders, recurring auto-pay). Throws HttpError; an offline server leaves the invoice pending.
+export async function payInvoiceCore(env, sql, who, id) {
   const [inv] = await sql`SELECT i.*, t.owner_xuid AS payer_xuid, t.name AS payer_name, t.ticker AS payer_ticker, f.owner_xuid AS seller_xuid, f.owner_name AS seller_name, f.name AS seller_name_co, f.ticker AS seller_ticker
                             FROM company_invoices i JOIN companies t ON t.id = i.to_id AND t.status = 'active' JOIN companies f ON f.id = i.from_id AND f.status = 'active' WHERE i.id = ${id}`;
   if (!inv || inv.payer_xuid !== who.xuid) throw new HttpError(404, "That invoice isn't addressed to a company you founded.");
@@ -137,7 +133,18 @@ export async function invoicePay(request, env) {
   await pay(env, sql, inv.seller_xuid, inv.seller_name, amount - fee, `Stock market: invoice paid by ${inv.payer_name}`);
   await logCo(sql, Number(inv.to_id), who.name, "invoice paid", `${inv.seller_ticker}: ${dollars(amount)}`);
   await logCo(sql, Number(inv.from_id), inv.payer_name, "invoice received", `${dollars(amount - fee)} after ${dollars(fee)} fee`);
-  return json({ ok: true, message: `Paid ${dollars(amount)} to ${inv.seller_name_co}.` });
+  await sql`UPDATE biz_orders SET status = 'paid', paid_at = now() WHERE invoice_id = ${id} AND status IN ('ordered', 'delivered')`.catch(() => {});   // Galaxy Business orders (table may not exist yet)
+  return { inv, amount, fee, message: `Paid ${dollars(amount)} to ${inv.seller_name_co}.` };
+}
+
+// POST /api/b2b/invoices/pay { id }   (the paying company's Founder)
+export async function invoicePay(request, env) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  await rateLimit(env, "POLL_LIMITER", `b2bpay:${who.user.id}`);
+  const body = await readJson(request);
+  const r = await payInvoiceCore(env, sql, who, Math.floor(Number(body.id) || 0));
+  return json({ ok: true, message: r.message });
 }
 
 // POST /api/b2b/invoices/decline { id } (the paying company's Founder or Co-Founder) and /cancel { id } (the sender)
