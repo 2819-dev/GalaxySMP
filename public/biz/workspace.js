@@ -8,6 +8,7 @@ const TABS = [
   ["overview", "Overview", null],
   ["money", "Money", "money"],
   ["team", "Team", "team"],
+  ["tools", "Tools", "tools"],
   ["rep", "Reputation", "rep"],
   ["insights", "Insights", "insights"],
   ["invest", "Investors", "invest"],
@@ -34,7 +35,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
   function draw(c) {
     cleanup?.(); cleanup = null;
     const lead = ["founder", "cofounder"].includes(c.role);
-    const allowed = lead ? TABS : TABS.filter(([k]) => k === "overview" || k === "team");
+    const allowed = lead ? TABS : TABS.filter(([k]) => ["overview", "team", "tools"].includes(k));
     if (!allowed.some(([k]) => k === tab)) tab = "overview";
     const ctx = { company: c, me, biz, toast, reload: load, openSettings: () => manageDialog({ id, toast, onChange: load }) };
     const body = h("div", { class: "biz-ws-body" });
@@ -52,7 +53,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
     else if (tab === "settings") settings(body, ctx);
     else {
       const [, , mod] = TABS.find(([k]) => k === tab);
-      const fn = { money: "mountMoney", team: "mountTeam", rep: "mountReputation", insights: "mountCompanyInsights", invest: "mountInvest" }[tab];
+      const fn = { money: "mountMoney", team: "mountTeam", rep: "mountReputation", insights: "mountCompanyInsights", invest: "mountInvest", tools: "mountTools" }[tab];
       loadCss(mod);
       safeMount(body, mod, fn, ctx).then((stop) => { cleanup = stop; });
     }
@@ -74,6 +75,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
         ["founder", "cofounder"].includes(c.role) ? h("a", { class: "btn btn-secondary", href: `#/m/${id}/money`, text: "Open Money" }) : null));
     const slot = h("div", {});
     body.append(slot);
+    const toolsBox = h("div", {}); body.append(toolsBox); loadCss("tools"); safeMount(toolsBox, "tools", "mountToolsSummary", ctx);
     if (["founder", "cofounder"].includes(c.role)) { loadCss("money"); safeMount(slot, "money", "mountOrdersInbox", ctx).then((s) => { cleanup = s; }); }
   }
 
