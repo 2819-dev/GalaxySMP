@@ -6,8 +6,9 @@ import * as invest from "./bizinvest.js";
 import * as team from "./bizteam.js";
 import * as money from "./bizmoney.js";
 import * as images from "./bizimages.js";
+import * as gigs from "./bizgigs.js";
 
-export const MODULES = [admin, insights, rep, invest, team, money, images];
+export const MODULES = [admin, insights, rep, invest, team, money, images, gigs];
 export const routes = MODULES.flatMap((m) => m.routes || []);
 
 // Runs each module's cron(env) (every 5 minutes). One failing module never stops the others.
