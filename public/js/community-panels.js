@@ -130,8 +130,8 @@ export function showPanel(channel, context) {
     jobs: (el) => renderJobs(el, helpers),
     marketplace: (el) => import("/js/marketplace.js").then((m) => m.renderMarketplace(el, helpers)),
     companies: (el) => import("/js/stocks.js").then((m) => {
-      const body = h("div", { class: "mk-body" });
-      el.append(h("div", { class: "mk" }, h("header", { class: "mk-head" }, h("div", {}, h("p", { class: "mk-eyebrow", text: "GalaxySMP" }), h("h1", { text: "Companies" }))), body));
+      const body = h("div", { class: "sx-app" });
+      el.append(body);
       helpers.setCleanup?.(m.mountStocks(body, { toast: helpers.toast }));
     }),
     auction: (el) => import("/js/marketplace.js").then((m) => m.renderMarketplace(el, helpers)),

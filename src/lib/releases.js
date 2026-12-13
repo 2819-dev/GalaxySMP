@@ -1240,6 +1240,11 @@ Find it at galaxymc.us/partner.`,
     title: "Companies: simpler management",
     body: "Managing a company is now organised into four tabs. Overview shows your cash, share price, team and payroll at a glance, a To do list (job applications waiting, payday ready, missing profile) and recent activity. Team has your employees, payroll, open jobs and applications together. Storefront holds your profile, products and news. Settings has rename, public or private, industry, invites and closing the company. In My companies, a company that needs you is marked on its Manage button and on the tab.",
   },
+  {
+    id: "2026-12-14-companies-app",
+    title: "Companies is now its own app",
+    body: "Companies has a new full-screen layout. A top bar has a Back button that returns you to the channel list and a + button to start a company, and a bottom navigation bar switches between Market, Portfolio, Mine, Activity and Leaders. A red dot on Mine means one of your companies needs you. Summary cards show only where they help, and your own companies are grouped into single cards with Manage and Community buttons.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

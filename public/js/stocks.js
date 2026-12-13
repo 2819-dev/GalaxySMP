@@ -53,21 +53,32 @@ export function mountStocks(body, { toast }) {
   function draw() {
     const pf = data.portfolio, m = data.market, mineCos = data.companies.filter((c) => ["founder", "cofounder", "employee"].includes(c.role));
     const parts = [];
-    parts.push(h("div", { class: "sx-cards" },
+    parts.push(h("header", { class: "sx-appbar" },
+      h("button", { type: "button", class: "sx-back", "aria-label": "Back to channels", onclick: goBack }, h("span", { "aria-hidden": "true", text: "←" }), " Back"),
+      h("h1", { text: ({ market: "Market", portfolio: "Portfolio", mine: "My companies", activity: "Activity", leaders: "Leaders" })[tab] }),
+      h("button", { type: "button", class: "sx-plus", "aria-label": "Start a company", onclick: foundDialog, text: "＋" })));
+    if (tab === "market" || tab === "portfolio") parts.push(h("div", { class: "sx-cards" },
       card("Your shares", money(pf.value), `${data.companies.filter((c) => c.held).length} positions`),
       card("Profit / loss", `${pf.pnl >= 0 ? "+" : "-"}${money(Math.abs(pf.pnl))}`, `${money(pf.cost)} invested`, tone(pf.pnl)),
       m ? card("Galaxy Market", money(m.cap), `${pct(m.change24)} today`, tone(m.change24)) : null));
     if (data.me && !data.me.linked) parts.push(h("p", { class: "sx-warn", text: "Link your Minecraft account first (Account > Link) to buy, sell or start a company." }));
-    const tabs = [["market", "Market"], ["portfolio", "Portfolio"], ["mine", `My companies${mineCos.length ? ` (${mineCos.length})` : ""}${mineCos.some((c) => c.todo) ? " •" : ""}`], ["activity", "Activity"], ["leaders", "Leaders"]];
-    parts.push(h("div", { class: "sx-tabs", role: "tablist" }, ...tabs.map(([k, l]) => h("button", { type: "button", role: "tab", class: "sx-tab", "aria-selected": String(tab === k), text: l, onclick: () => { tab = k; draw(); } }))));
+    const tabs = [["market", "🏪", "Market"], ["portfolio", "💼", "Portfolio"], ["mine", "🏢", "Mine"], ["activity", "🧾", "Activity"], ["leaders", "🏆", "Leaders"]];
+    const alert = mineCos.some((c) => c.todo);
     const view = h("div", { class: "sx-view" });
     parts.push(view);
+    parts.push(h("nav", { class: "sx-nav", "aria-label": "Companies" }, ...tabs.map(([k, ic, l]) => h("button", { type: "button", class: "sx-nav-btn", "aria-current": String(tab === k), onclick: () => { tab = k; draw(); root.closest("#channel-panel")?.scrollTo?.(0, 0); } },
+      h("span", { class: "sx-nav-ic", "aria-hidden": "true", text: ic }), h("span", { text: l }), k === "mine" && alert ? h("i", { class: "sx-dot", "aria-label": "Needs attention" }) : null))));
     root.replaceChildren(...parts);
     if (tab === "market") marketView(view);
     else if (tab === "portfolio") portfolioView(view);
     else if (tab === "mine") mineView(view, mineCos);
     else if (tab === "activity") { activityView(view); loadHistory(); }
     else leadersView(view);
+  }
+
+  function goBack() {
+    if (document.body.classList.contains("cx-app")) document.getElementById("open-channels")?.click();
+    else location.hash = "#chat";
   }
 
   const card = (label, value, sub, t) => h("div", { class: "sx-card" }, h("span", { class: "sx-k", text: label }), h("b", { class: t ? `sx-${t}` : "", text: value }), sub ? h("span", { class: `sx-sub ${t ? `sx-${t}` : ""}`, text: sub }) : null);
