@@ -20,6 +20,7 @@ import { queueReward, sendRewards } from "./rewards.js";
 import {
   TOTAL_SHARES, FOUNDER_SHARES, POOL_START, FOUNDER_MIN_KEEP, FOUNDER_LOCK_DAYS, SEED_MIN, SEED_MAX, MAX_COMPANIES_PER_PLAYER,
   TICKER_RE, filingFee, INDUSTRIES, BIZ_TIERS, quoteBuy, quoteSell, spot, maxBuy, MAX_PER_TRADE,
+  quoteBuyAt, quoteSellAt, maxBuyAt, founderMinKeepAt,
 } from "../../public/js/stock-math.js";
 
 // How many companies a player can run: the plan (Free 1, Galaxy+ 3, Galaxy Pro+ 5) plus the slots bought in the Store. The owner has no limit.
@@ -105,7 +106,7 @@ function shape(c, extra = {}) {
   return {
     id: Number(c.id), name: c.name, ticker: c.ticker, kind: c.kind, description: c.description, owner: c.owner_name,
     price, change24: base > 0 ? (price - base) / base : 0, marketCap: price * Number(c.shares_total), reserve, pool, total: Number(c.shares_total),
-    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, maxBuy: maxBuy(pool), visibility: c.visibility || "public", industry: c.industry || "other", emoji: c.emoji || "", tagline: c.tagline || "", cover: c.cover || "", accent: c.accent || "", ...extra,
+    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, scale: Number(c.share_scale || 1), maxBuy: maxBuyAt(pool, Number(c.share_scale || 1)), visibility: c.visibility || "public", industry: c.industry || "other", emoji: c.emoji || "", tagline: c.tagline || "", cover: c.cover || "", accent: c.accent || "", ...extra,
   };
 }
 
@@ -159,7 +160,7 @@ export async function listStocks(request, env) {
     const s = shape(r, { spark: downsample([...(lines.get(Number(r.id)) || []), spot(Number(r.reserve_cents), Number(r.pool_shares))], 24), mine: who.xuid === r.owner_xuid });
     const h = mine.get(s.id);
     if (h) {
-      const sellNet = quoteSell(s.reserve, s.pool, Number(h.shares))?.net ?? 0;
+      const sellNet = quoteSellAt(s.reserve, s.pool, Number(h.shares), s.scale)?.net ?? 0;
       s.held = { shares: Number(h.shares), cost: Number(h.cost_cents), value: sellNet, pnl: sellNet - Number(h.cost_cents) };
       value += sellNet; cost += Number(h.cost_cents);
     }
@@ -201,7 +202,7 @@ export async function stockDetail(request, env, ctx, url, params) {
   const id = Number(params.id);
   const [c] = await sql`SELECT c.*, (SELECT COALESCE(sum(cents), 0) FROM stock_trades t WHERE t.company_id = c.id AND t.side IN ('buy', 'sell') AND t.created_at > now() - interval '24 hours') AS vol24 FROM companies c WHERE c.id = ${id}`;
   if (!c || !(await canSee(sql, c, who.xuid))) throw new HttpError(404, "That company doesn't exist.");
-  const [chart, holders, recent, mineRow, ath, divs, wrow] = await Promise.all([
+  const [chart, holders, recent, mineRow, ath, divs, wrow, splits] = await Promise.all([
     sql`SELECT price_after, created_at FROM stock_trades WHERE company_id = ${id} AND side <> 'dividend' AND created_at > now() - ${RANGES[range]}::interval ORDER BY id DESC LIMIT 1500`,
     sql`SELECT name, xuid, shares FROM stock_holdings WHERE company_id = ${id} AND shares > 0 ORDER BY shares DESC LIMIT 8`,
     sql`SELECT name, side, shares, cents, created_at FROM stock_trades WHERE company_id = ${id} ORDER BY id DESC LIMIT 15`,
@@ -209,6 +210,7 @@ export async function stockDetail(request, env, ctx, url, params) {
     sql`SELECT max(price_after) AS hi, min(price_after) FILTER (WHERE price_after > 0) AS lo FROM stock_trades WHERE company_id = ${id} AND side <> 'dividend'`,
     sql`SELECT COALESCE(sum(cents::numeric / NULLIF(shares, 0)), 0) AS per FROM stock_trades WHERE company_id = ${id} AND side = 'dividend' AND created_at > now() - interval '30 days'`,
     sql`SELECT 1 AS x FROM stock_watch WHERE user_id = ${who.user.id} AND company_id = ${id}`,
+    sql`SELECT factor, created_at FROM stock_splits WHERE company_id = ${id} AND created_at > now() - ${RANGES[range]}::interval ORDER BY id`.catch(() => []),   // chart markers (table comes with the investor tools)
   ]);
   const s = shape(c, { mine: who.xuid === c.owner_xuid });
   const heldShares = Number(mineRow[0]?.shares || 0);
@@ -220,7 +222,8 @@ export async function stockDetail(request, env, ctx, url, params) {
     holders: holders.map((h) => ({ name: h.name, shares: Number(h.shares), pct: Number(h.shares) / s.total, founder: h.xuid === c.owner_xuid })),
     recent: recent.map((r) => ({ name: r.name, side: r.side, shares: r.shares, cents: Number(r.cents), at: r.created_at })),
     mine: heldShares ? { shares: heldShares, cost: Number(mineRow[0].cost_cents) } : null,
-    founderSellable: s.mine ? (locked ? 0 : Math.max(0, heldShares - FOUNDER_MIN_KEEP)) : null,
+    founderSellable: s.mine ? (locked ? 0 : Math.max(0, heldShares - founderMinKeepAt(s.scale))) : null,
+    splits: splits.map((x) => ({ factor: Number(x.factor), at: x.created_at })),
     range, stats: { high: Number(ath[0]?.hi || s.price), low: Number(ath[0]?.lo || s.price), dividend30: Number(divs[0]?.per || 0), yield30: s.price > 0 ? Number(divs[0]?.per || 0) / s.price : 0 },
     watched: wrow.length > 0,
     founderLocked: s.mine ? locked : null, nextDividend,
@@ -305,8 +308,9 @@ async function runBuy(env, sql, who, { id, k, maxTotal }) {
   const body = { maxTotal };
   const c = await loadActive(sql, id);
   if (!(await canSee(sql, c, who.xuid))) throw new HttpError(403, "This company is private. Ask its Founder for an invite to buy shares.");
-  const q = quoteBuy(Number(c.reserve_cents), Number(c.pool_shares), k);
-  if (!q) throw new HttpError(400, `You can buy 1 to ${maxBuy(Number(c.pool_shares))} shares at a time.`);
+  const scale = Number(c.share_scale || 1);
+  const q = quoteBuyAt(Number(c.reserve_cents), Number(c.pool_shares), k, scale);
+  if (!q) throw new HttpError(400, `You can buy 1 to ${maxBuyAt(Number(c.pool_shares), scale)} shares at a time.`);
   if (body.maxTotal != null && q.total > Number(body.maxTotal)) throw new HttpError(409, "The price moved. Check the new price and try again.");
   await debit(env, who.xuid, q.total, `Bought ${k} ${c.ticker}`);
   const reason = `Stock market: your share of fees from ${c.ticker}`;
@@ -351,9 +355,10 @@ async function runSell(env, sql, who, { id, k, minNet }) {
   if (have < k) throw new HttpError(400, have ? `You only own ${have} of these shares.` : "You don't own any shares of this company.");
   if (c.owner_xuid === who.xuid) {
     if (Date.now() < new Date(c.created_at).getTime() + FOUNDER_LOCK_DAYS * 864e5) throw new HttpError(403, `Founders can't sell shares in the first ${FOUNDER_LOCK_DAYS} days.`);
-    if (have - k < FOUNDER_MIN_KEEP) throw new HttpError(400, `Founders must keep at least ${FOUNDER_MIN_KEEP} shares (30%). You can sell up to ${Math.max(0, have - FOUNDER_MIN_KEEP)}.`);
+    const keep = founderMinKeepAt(Number(c.share_scale || 1));
+    if (have - k < keep) throw new HttpError(400, `Founders must keep at least ${keep} shares (30%). You can sell up to ${Math.max(0, have - keep)}.`);
   }
-  const q = quoteSell(Number(c.reserve_cents), Number(c.pool_shares), k);
+  const q = quoteSellAt(Number(c.reserve_cents), Number(c.pool_shares), k, Number(c.share_scale || 1));
   if (!q || q.net < 1) throw new HttpError(400, "That's too small to sell.");
   if (body.minNet != null && q.net < Number(body.minNet)) throw new HttpError(409, "The price moved. Check the new price and try again.");
   const costShare = Math.floor((Number(h.cost_cents) * k) / have);
@@ -386,7 +391,7 @@ export async function payDividend(request, env, ctx, url, params) {
   catch (e) { if (e.offline) { const c = await loadActive(sql, id); return enqueue(sql, who, "dividend", id, p, `pay a dividend of ${dollars(p.per)} per share for ${c.ticker}`); } throw e; }
 }
 
-async function runDividend(env, sql, who, { id, per }) {
+export async function runDividend(env, sql, who, { id, per }) {
   const c = await loadActive(sql, id);
   if (c.owner_xuid !== who.xuid) throw new HttpError(403, "Only the founder can pay a dividend.");
   if (!(per >= 1 && per <= 100_000)) throw new HttpError(400, "Choose a dividend of at least 1 cent per share.");
@@ -477,7 +482,8 @@ export async function placeOrder(request, env, ctx, url, params) {
   if (type === "limit_buy" && target >= now) throw new HttpError(400, "A limit buy waits for the price to fall to your price, so it has to be lower than the price now. To buy now, use Buy.");
   if (type === "limit_sell" && target <= now) throw new HttpError(400, "A limit sell waits for the price to rise to your price, so it has to be higher than the price now. To sell now, use Sell.");
   if (type === "stop_loss" && target >= now) throw new HttpError(400, "A stop-loss sells if the price falls to your price, so it has to be lower than the price now.");
-  if (k > (type === "limit_buy" ? maxBuy(Number(c.pool_shares)) : 1000)) throw new HttpError(400, `You can trade up to ${MAX_PER_TRADE} shares at a time.`);
+  const scale = Number(c.share_scale || 1);
+  if (k > (type === "limit_buy" ? maxBuyAt(Number(c.pool_shares), scale) : 1000 * scale)) throw new HttpError(400, `You can trade up to ${MAX_PER_TRADE * scale} shares at a time.`);
   if (type !== "limit_buy") {
     const [h] = await sql`SELECT shares FROM stock_holdings WHERE company_id = ${id} AND xuid = ${who.xuid}`;
     if (Number(h?.shares || 0) < k) throw new HttpError(400, "You don't own that many shares.");
