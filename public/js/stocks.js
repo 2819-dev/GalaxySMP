@@ -57,7 +57,7 @@ export function mountStocks(body, { toast }) {
     const parts = [];
     parts.push(h("header", { class: "sx-appbar" },
       h("button", { type: "button", class: "sx-back", "aria-label": "Back to channels", onclick: goBack }, h("span", { "aria-hidden": "true", text: "←" }), " Back"),
-      h("h1", { text: ({ market: "Market", portfolio: "Portfolio", b2b: "Business to business", mine: "My companies", more: more === "leaders" ? "Leaders" : "Activity" })[tab] }),
+      h("h1", { text: ({ market: "Market", portfolio: "Portfolio", b2b: "Business to business", mine: "My companies", more: more === "leaders" ? "Top investors" : more === "rank" ? "Rankings" : "Activity" })[tab] }),
       h("button", { type: "button", class: "sx-plus", "aria-label": "Start a company", onclick: foundDialog, text: "＋" })));
     if (tab === "market" || tab === "portfolio") parts.push(h("div", { class: "sx-cards" },
       card("Your shares", money(pf.value), `${data.companies.filter((c) => c.held).length} positions`),
@@ -76,8 +76,8 @@ export function mountStocks(body, { toast }) {
     else if (tab === "mine") mineView(view, mineCos);
     else if (tab === "b2b") mountB2B(view, { toast, openCompany: detail, refresh: load });
     else {
-      view.append(h("div", { class: "sx-filters" }, ...[["activity", "Activity"], ["leaders", "Top investors"]].map(([k, l]) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(more === k), text: l, onclick: () => { more = k; draw(); } }))));
-      if (more === "activity") { activityView(view); loadHistory(); } else leadersView(view);
+      view.append(h("div", { class: "sx-filters" }, ...[["activity", "Activity"], ["rank", "Rankings"], ["leaders", "Top investors"]].map(([k, l]) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(more === k), text: l, onclick: () => { more = k; draw(); } }))));
+      if (more === "activity") { activityView(view); loadHistory(); } else if (more === "rank") rankingsView(view); else leadersView(view);
     }
   }
 
@@ -151,6 +151,19 @@ export function mountStocks(body, { toast }) {
           o.status === "pending" ? h("button", { type: "button", class: "sx-chip", text: "Cancel", onclick: async () => { try { await postJson(`/api/stocks/orders/${o.id}/cancel`, {}); } catch (e) { toast(e.message); } load(); } }) : null))));
     }
     view.append(historyView());
+  }
+
+  async function rankingsView(view) {
+    const box = h("div", { class: "sx-view" }, h("p", { class: "sx-empty", text: "Loading…" }));
+    view.append(box);
+    let r;
+    try { r = await getJson("/api/b2b/rankings"); } catch (e) { box.replaceChildren(h("p", { class: "sx-empty", text: e.message })); return; }
+    const section = (title, rows, fmt) => h("div", { class: "sx-holders sx-leaders" }, h("b", { text: title }),
+      ...(rows.length ? rows.map((x, i) => h("div", {}, h("button", { type: "button", class: "sx-link", text: `${i + 1}. ${x.emoji ? `${x.emoji} ` : ""}${x.name} (${x.ticker})`, onclick: () => detail(x.id) }), h("span", { text: fmt(x) }))) : [h("p", { class: "sx-empty", text: "Nothing here yet." })]));
+    box.replaceChildren(
+      section("Top sellers (paid invoices, 30 days)", r.sellers, (x) => `${money(x.total)} · ${x.count}`),
+      section("Top rated (2+ reviews)", r.rated, (x) => `${"★".repeat(Math.round(x.avg))} ${x.avg.toFixed(1)} · ${x.count}`),
+      section("Most followed", r.followed, (x) => `${x.count} following`));
   }
 
   function leadersView(view) {
@@ -255,6 +268,9 @@ export function mountStocks(body, { toast }) {
       ? h("button", { type: "button", class: "btn btn-secondary", text: "Open community", onclick: () => communityDialog(c, id) })
       : h("p", { class: "sx-prev", style: "margin:0", text: "Own a share to join this company's community." })];
     const myRole = data.companies.find((x) => x.id === id)?.role;
+    if (!["founder", "cofounder"].includes(myRole) && c.visibility !== "private" && myPublic().length) {
+      extra.push(h("button", { type: "button", class: "btn btn-secondary", text: "Send invoice", onclick: () => b2bQuick("invoice", c) }), h("button", { type: "button", class: "btn btn-secondary", text: "Partner up", onclick: () => b2bQuick("partner", c) }));
+    }
     if (["founder", "cofounder"].includes(myRole)) extra.push(h("button", { type: "button", class: "btn btn-primary", text: "Manage company", onclick: () => manageDialog({ id, toast, onChange: load }) }));
     if (c.mine) {
       extra.push(h("button", { type: "button", class: "btn btn-secondary", text: "Pay a dividend", onclick: () => dividendDialog(c, id) }));
@@ -281,7 +297,8 @@ export function mountStocks(body, { toast }) {
           ...bz.products.map((x) => h("div", {}, h("span", { text: `${x.name}${x.note ? ` · ${x.note}` : ""}` }), h("span", { text: money(x.price) })))) : null,
         bz?.news?.length ? h("div", { class: "sx-holders" }, h("b", { text: "Company news" }),
           ...bz.news.slice(0, 3).map((n) => h("div", {}, h("span", { text: n.body }), h("span", { class: "text-3 small", text: new Date(n.at).toLocaleDateString() })))) : null,
-        bz ? ratingBlock(bz, id) : null,
+        bz?.badges?.length ? h("div", { class: "sx-badges" }, ...bz.badges.map((b) => h("span", { class: "sx-badge", text: `${b.emoji} ${b.label}` }))) : null,
+        bz ? ratingBlock(bz, id, myRole) : null,
         bz?.partners?.length ? h("div", { class: "sx-holders" }, h("b", { text: "Partners" }), ...bz.partners.map((x) => h("div", {}, h("button", { type: "button", class: "sx-link", text: `${x.emoji ? `${x.emoji} ` : ""}${x.name} (${x.ticker})`, onclick: () => detail(x.id) })))) : null,
         bz?.jobs?.length ? h("div", { class: "sx-holders" }, h("b", { text: "We're hiring" }),
           ...bz.jobs.map((j) => h("div", {}, h("span", { text: `${j.title} · ${money(j.wage)} / payday${j.description ? ` · ${j.description}` : ""}` }),
@@ -372,13 +389,37 @@ export function mountStocks(body, { toast }) {
   }
 
   const stars = (n) => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math.round(n));
-  function ratingBlock(bz, id) {
+  function ratingBlock(bz, id, myRole) {
     const box = h("div", { class: "sx-holders" }, h("b", { text: bz.rating.count ? `Reviews · ${stars(bz.rating.avg)} ${bz.rating.avg.toFixed(1)} (${bz.rating.count})${bz.followers ? ` · ${bz.followers} following` : ""}` : `Reviews${bz.followers ? ` · ${bz.followers} following` : ""}` }),
-      ...bz.reviews.map((r) => h("div", {}, h("span", { text: `${stars(r.stars)} ${r.name}${r.body ? `: ${r.body}` : ""}` }), h("span", { class: "text-3 small", text: new Date(r.at).toLocaleDateString() }))),
+      ...bz.reviews.map((r) => h("div", { class: "sx-review" }, h("span", { text: `${stars(r.stars)} ${r.name}${r.body ? `: ${r.body}` : ""}` }), h("span", { class: "text-3 small", text: new Date(r.at).toLocaleDateString() }),
+        r.reply ? h("p", { class: "sx-reply", text: `↳ Reply from the company: ${r.reply}` }) : null,
+        ["founder", "cofounder"].includes(myRole) ? h("button", { type: "button", class: "sx-link", text: r.reply ? "Edit reply" : "Reply", onclick: () => replyDialog(id, r) }) : null)),
       !bz.rating.count ? h("p", { class: "text-3 small", style: "margin:0", text: "No reviews yet." }) : null,
       bz.canReview ? h("button", { type: "button", class: "sx-chip sx-mini", text: "Write a review", onclick: () => reviewDialog(id) }) : null);
     return box;
   }
+  function replyDialog(id, r) {
+    const msg = h("input", { class: "input", maxlength: 140, value: r.reply || "", placeholder: "Reply to the customer" });
+    openDialog({ title: `Reply to ${r.name}`, body: h("div", { class: "form" }, field("Your reply (leave empty to remove)", msg)),
+      actions: [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: async () => { const x = await postJson(`/api/stocks/${id}/reviews/reply`, { name: r.name, body: msg.value }); toast(x.message); } }] });
+  }
+  // quick B2B actions from a company page: send it an invoice or ask it to partner
+  const myPublic = () => data.companies.filter((c) => ["founder", "cofounder"].includes(c.role) && c.visibility === "public");
+  function b2bQuick(kind, c) {
+    const mineCos = myPublic().filter((x) => x.id !== c.id);
+    if (!mineCos.length) { toast("You need a public company of your own to do this."); return; }
+    const co = h("select", { class: "input" }, ...mineCos.map((x) => h("option", { value: x.id, text: `${x.name} (${x.ticker})` })));
+    const amt = h("input", { class: "input", type: "number", min: 1, max: 5000, step: 0.01, inputmode: "decimal", placeholder: "Amount in dollars" });
+    const note = h("input", { class: "input", maxlength: 100, placeholder: "What is it for?" });
+    openDialog({ title: kind === "invoice" ? `Invoice ${c.name}` : `Partner with ${c.name}`,
+      body: h("div", { class: "form" }, field("From your company", co), kind === "invoice" ? field("Amount", amt) : null, kind === "invoice" ? field("For", note) : null,
+        h("p", { class: "text-3 small", style: "margin:0", text: kind === "invoice" ? "Their Founder pays from their in-game balance. You receive the amount minus a 1% fee." : "They need to accept. Partners are shown on both company pages." })),
+      actions: [{ label: "Cancel" }, { label: "Send", kind: "primary", onClick: async () => {
+        const r = kind === "invoice" ? await postJson("/api/b2b/invoices", { fromId: Number(co.value), toTicker: c.ticker, amount: Math.round(Number(amt.value) * 100), note: note.value }) : await postJson("/api/b2b/partners", { fromId: Number(co.value), toTicker: c.ticker });
+        toast(r.message);
+      } }] });
+  }
+
   function reviewDialog(id) {
     const st = h("select", { class: "input" }, ...[5, 4, 3, 2, 1].map((n) => h("option", { value: n, text: `${"★".repeat(n)}${"☆".repeat(5 - n)}` })));
     const msg = h("input", { class: "input", maxlength: 140, placeholder: "How was it? (optional)" });

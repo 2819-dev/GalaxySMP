@@ -36,6 +36,7 @@ export function manageDialog({ id, toast, onChange }) {
     const c = v.company, t = v.treasury;
     const todo = [];
     if (bz.applications.length) todo.push(["📨", `${bz.applications.length} job ${bz.applications.length === 1 ? "application is" : "applications are"} waiting`, "Review", () => { tab = "team"; draw(); }]);
+    if (v.ledger.due) todo.push(["🧾", `${v.ledger.due} ${v.ledger.due === 1 ? "invoice is" : "invoices are"} waiting to be paid`, "Open B2B", () => { dlg.close?.(); toast("Open the B2B tab to pay or decline."); }]);
     if (ready()) todo.push(["💵", `Payday is ready (${money(v.payroll.total)})`, "Run payroll", () => run("payroll", {})]);
     if (!bz.profile.tagline && !bz.profile.emoji) todo.push(["✨", "Add an icon and tagline so people can find you", "Set up", () => { tab = "store"; draw(); }]);
     if (!bz.products.length) todo.push(["🛒", "List what you sell", "Add products", () => { tab = "store"; draw(); }]);
@@ -43,7 +44,8 @@ export function manageDialog({ id, toast, onChange }) {
     return h("div", { class: "sx-pane" },
       h("div", { class: "sx-headline" }, h("b", { text: `${bz.profile.emoji ? `${bz.profile.emoji} ` : ""}${c.name}` }), h("span", { class: "text-3 small", text: bz.profile.tagline || `${c.ticker} · ${industryName(c.industry)}` })),
       h("div", { class: "mk-facts" }, stat("Company cash", money(t.cash)), stat("Share price", money(t.price)), stat("Employees", `${v.employees.length} of ${v.limits.employees}`), stat("Payroll / payday", money(v.payroll.total)),
-        stat("Visibility", c.visibility === "private" ? "🔒 Private" : "Public"), stat("Open jobs", String(bz.jobs.length))),
+        stat("Visibility", c.visibility === "private" ? "🔒 Private" : "Public"), stat("Open jobs", String(bz.jobs.length)),
+        stat("Invoices paid to you (30d)", money(v.ledger.income)), stat("You paid (30d)", money(v.ledger.spent))),
       todo.length ? h("div", { class: "sx-todo" }, h("b", { text: "To do" }), ...todo.map(([i, text, label, fn]) => h("div", { class: "sx-todo-row" }, h("span", { text: `${i} ${text}` }), h("button", { type: "button", class: "btn btn-secondary", text: label, onclick: fn }))))
         : h("p", { class: "sx-prev", text: "✅ All caught up. Nothing needs your attention." }),
       h("div", { class: "sx-holders" }, h("b", { text: "Recent activity" }),

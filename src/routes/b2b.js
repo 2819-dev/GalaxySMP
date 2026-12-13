@@ -197,3 +197,22 @@ export async function partnerRespond(request, env) {
   await sql`DELETE FROM company_partners WHERE id = ${Number(p.id)}`;
   return json({ ok: true, message: p.status === "active" ? "Partnership ended." : "Request declined." });
 }
+
+// GET /api/b2b/rankings: top rated, most followed and top sellers among public companies
+export async function rankings(request, env) {
+  const sql = getDb(env);
+  await me(request, env, sql);
+  const [rated, followed, sellers] = await Promise.all([
+    sql`SELECT c.id, c.name, c.ticker, c.emoji, avg(r.stars)::float AS avg, count(*)::int AS n FROM company_reviews r JOIN companies c ON c.id = r.company_id
+         WHERE c.status = 'active' AND c.visibility = 'public' GROUP BY c.id HAVING count(*) >= 2 ORDER BY avg(r.stars) DESC, count(*) DESC LIMIT 10`,
+    sql`SELECT c.id, c.name, c.ticker, c.emoji, count(*)::int AS n FROM stock_watch w JOIN companies c ON c.id = w.company_id
+         WHERE c.status = 'active' AND c.visibility = 'public' GROUP BY c.id ORDER BY count(*) DESC LIMIT 10`,
+    sql`SELECT c.id, c.name, c.ticker, c.emoji, sum(i.amount_cents)::bigint AS total, count(*)::int AS n FROM company_invoices i JOIN companies c ON c.id = i.from_id
+         WHERE i.status = 'paid' AND i.settled_at > now() - interval '30 days' AND c.status = 'active' AND c.visibility = 'public' GROUP BY c.id ORDER BY sum(i.amount_cents) DESC LIMIT 10`,
+  ]);
+  const row = (r, extra) => ({ id: Number(r.id), name: r.name, ticker: r.ticker, emoji: r.emoji || "", ...extra });
+  return json({ ok: true,
+    rated: rated.map((r) => row(r, { avg: Number(r.avg), count: r.n })),
+    followed: followed.map((r) => row(r, { count: r.n })),
+    sellers: sellers.map((r) => row(r, { total: Number(r.total), count: r.n })) });
+}

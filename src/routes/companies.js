@@ -34,7 +34,12 @@ async function findPlayer(sql, name) {
 export async function manageView(request, env, ctx, url, params) {
   const { sql, who, c, role } = await leaders(request, env, params, false);
   const id = Number(c.id);
-  const [employees, invites, log] = await Promise.all([
+  const [[ledger], employees, invites, log] = await Promise.all([
+    sql`SELECT COALESCE(sum(amount_cents - fee_cents) FILTER (WHERE from_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days'), 0)::bigint AS income,
+               COALESCE(sum(amount_cents) FILTER (WHERE to_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days'), 0)::bigint AS spent,
+               count(*) FILTER (WHERE to_id = ${id} AND status = 'pending')::int AS due,
+               count(*) FILTER (WHERE from_id = ${id} AND status = 'pending')::int AS owed
+          FROM company_invoices WHERE from_id = ${id} OR to_id = ${id}`,
     sql`SELECT name, title, wage_cents, hired_at FROM company_employees WHERE company_id = ${id} ORDER BY hired_at`,
     sql`SELECT name, created_at FROM company_invites WHERE company_id = ${id} ORDER BY created_at DESC`,
     sql`SELECT actor, action, detail, created_at FROM company_log WHERE company_id = ${id} ORDER BY id DESC LIMIT 40`,
@@ -46,6 +51,7 @@ export async function manageView(request, env, ctx, url, params) {
     ok: true, role, isFounder: role === "founder",
     company: { id, name: c.name, ticker: c.ticker, kind: c.kind, industry: c.industry, visibility: c.visibility, description: c.description, createdAt: c.created_at, filingPaid: Number(c.filing_cents || 0) },
     treasury: { cash: Number(c.reserve_cents), pool: Number(c.pool_shares), total: Number(c.shares_total), price: spot(Number(c.reserve_cents), Number(c.pool_shares)) },
+    ledger: { income: Number(ledger.income), spent: Number(ledger.spent), due: ledger.due, owed: ledger.owed },
     fees: { rename: RENAME_FEE, visibility: VISIBILITY_FEE },
     limits: { employees: MAX_EMPLOYEES, invites: MAX_INVITES, wage: MAX_WAGE },
     employees: employees.map((e) => ({ name: e.name, title: e.title, wage: Number(e.wage_cents), since: e.hired_at })),

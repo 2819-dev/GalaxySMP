@@ -30,16 +30,28 @@ export async function businessView(request, env, ctx, url, params) {
   const id = Number(c.id);
   const role = who.xuid ? await roleOf(sql, c, who.xuid) : null;
   const mod = role === "founder" || role === "cofounder";
-  const [products, news, jobs, mine, apps, partners, rev, followers] = await Promise.all([
+  const [products, news, jobs, mine, apps, partners, rev, followers, stats] = await Promise.all([
     sql`SELECT id, name, price_cents, note FROM company_products WHERE company_id = ${id} ORDER BY id`,
     sql`SELECT id, author, body, created_at FROM company_news WHERE company_id = ${id} ORDER BY id DESC LIMIT 10`,
     sql`SELECT id, title, wage_cents, description FROM company_jobs WHERE company_id = ${id} AND open ORDER BY id DESC`,
     who.xuid ? sql`SELECT job_id, status FROM company_applications WHERE company_id = ${id} AND xuid = ${who.xuid}` : [],
     mod ? sql`SELECT a.id, a.job_id, a.name, a.message, a.created_at, j.title FROM company_applications a JOIN company_jobs j ON j.id = a.job_id WHERE a.company_id = ${id} AND a.status = 'pending' ORDER BY a.id` : [],
     sql`SELECT c.id, c.name, c.ticker, c.emoji FROM company_partners p JOIN companies c ON c.id = CASE WHEN p.from_id = ${id} THEN p.to_id ELSE p.from_id END WHERE p.status = 'active' AND (p.from_id = ${id} OR p.to_id = ${id}) AND c.status = 'active' AND c.visibility = 'public'`,
-    sql`SELECT name, stars, body, created_at, xuid FROM company_reviews WHERE company_id = ${id} ORDER BY created_at DESC LIMIT 20`,
+    sql`SELECT name, stars, body, reply, created_at, xuid FROM company_reviews WHERE company_id = ${id} ORDER BY created_at DESC LIMIT 20`,
     sql`SELECT count(*)::int AS n FROM stock_watch WHERE company_id = ${id}`,
+    sql`SELECT (SELECT count(*)::int FROM company_employees WHERE company_id = ${id}) AS staff,
+               (SELECT count(*)::int FROM company_invoices WHERE from_id = ${id} AND status = 'paid') AS sold`,
   ]);
+  const avg = rev.length ? rev.reduce((a, r) => a + r.stars, 0) / rev.length : 0;
+  const badges = [
+    jobs.length ? ["hiring", "📣", "Hiring"] : null,
+    stats[0].staff >= 3 ? ["employer", "🧑‍🤝‍🧑", "Employer"] : null,
+    partners.length >= 3 ? ["connected", "🔗", "Well connected"] : null,
+    rev.length >= 3 && avg >= 4.5 ? ["rated", "⭐", "Top rated"] : null,
+    followers[0].n >= 10 ? ["popular", "🔥", "Popular"] : null,
+    stats[0].sold >= 5 ? ["seller", "🤝", "Trusted seller"] : null,
+    Date.now() - new Date(c.created_at).getTime() >= 30 * 864e5 ? ["veteran", "🏛️", "Veteran"] : null,
+  ].filter(Boolean).map(([key, emoji, label]) => ({ key, emoji, label }));
   const myApp = new Map(mine.map((a) => [Number(a.job_id), a.status]));
   return json({
     ok: true, canEdit: mod, isFounder: role === "founder",
@@ -52,8 +64,9 @@ export async function businessView(request, env, ctx, url, params) {
     canApply: Boolean(who.xuid) && !role,
     partners: partners.map((x) => ({ id: Number(x.id), name: x.name, ticker: x.ticker, emoji: x.emoji || "" })),
     followers: followers[0].n,
+    badges,
     rating: { count: rev.length, avg: rev.length ? rev.reduce((a, r) => a + r.stars, 0) / rev.length : 0 },
-    reviews: rev.slice(0, 5).map((r) => ({ name: r.name, stars: r.stars, body: r.body, at: r.created_at, mine: r.xuid === who.xuid })),
+    reviews: rev.slice(0, 5).map((r) => ({ name: r.name, stars: r.stars, body: r.body, reply: r.reply || "", at: r.created_at, mine: r.xuid === who.xuid })),
     canReview: Boolean(who.xuid) && !role,
   });
 }
@@ -189,4 +202,15 @@ export async function reviewSave(request, env, ctx, url, params) {
   await sql`INSERT INTO company_reviews (company_id, xuid, name, stars, body) VALUES (${Number(c.id)}::bigint, ${who.xuid}::text, ${who.name}::text, ${stars}::int, ${text}::text)
             ON CONFLICT (company_id, xuid) DO UPDATE SET stars = EXCLUDED.stars, body = EXCLUDED.body, created_at = now()`;
   return json({ ok: true, message: "Thanks for your review." });
+}
+
+// POST /api/stocks/:id/reviews/reply { name, body }   (Founder or Co-Founder answers a review; empty body removes the reply)
+export async function reviewReply(request, env, ctx, url, params) {
+  const { sql, who, c } = await staff(request, env, params, false);
+  await rateLimit(env, "POLL_LIMITER", `coreply:${who.user.id}`);
+  const body = await readJson(request);
+  const text = String(body.body || "").trim() ? await clean(sql, body.body, 140, "Reply") : "";
+  const done = await sql`UPDATE company_reviews SET reply = ${text}::text WHERE company_id = ${Number(c.id)} AND lower(name) = lower(${String(body.name || "")}) RETURNING name`;
+  if (!done.length) throw new HttpError(404, "That review isn't there any more.");
+  return json({ ok: true, message: text ? "Reply posted." : "Reply removed." });
 }

@@ -561,6 +561,10 @@ export const PENDING = [
     "UPDATE channels SET slug = 'business', name = 'Business', topic = 'Start a company or shop, trade shares, hire a team and do business with other companies.' WHERE kind = 'companies' AND NOT EXISTS (SELECT 1 FROM channels WHERE slug = 'business')",
     "INSERT INTO schema_migrations (version) VALUES ('0111_channel_business') ON CONFLICT DO NOTHING",
   ]],
+  ["0112_review_replies", [
+    "ALTER TABLE company_reviews ADD COLUMN IF NOT EXISTS reply text NOT NULL DEFAULT ''",
+    "INSERT INTO schema_migrations (version) VALUES ('0112_review_replies') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

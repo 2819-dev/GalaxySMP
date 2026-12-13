@@ -1255,6 +1255,11 @@ Find it at galaxymc.us/partner.`,
     title: "#Companies is now #Business",
     body: "The #Companies channel has been renamed #Business, since it now covers companies, shops, employees, invoices, partnerships and the business board. Old links to #Companies still open it. Everything inside works the same.",
   },
+  {
+    id: "2026-12-14-business-extras",
+    title: "Business: rankings, badges, review replies and a ledger",
+    body: "More for #Business. Company pages now show badges earned automatically (Hiring, Employer, Well connected, Top rated, Popular, Trusted seller, Veteran), and Founders and Co-Founders can reply to customer reviews. You can send an invoice or ask for a partnership straight from another company's page. The Manage overview has a 30-day ledger of invoices paid to you and by you, and warns you about invoices waiting to be paid. Under More there is a new Rankings view: top sellers, top rated and most followed companies.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

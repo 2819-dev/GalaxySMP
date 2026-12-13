@@ -252,3 +252,7 @@ html[data-theme="light"] .sx-tab[aria-selected="true"] { color: #fff; }
 .sx-st-paid { color: #2fe0b4; } .sx-st-pending { color: #ffc857; } .sx-st-declined, .sx-st-cancelled { color: var(--text-3); }
 .sx-link { background: none; border: 0; padding: 0; color: var(--accent, #6fd0ff); font: 600 .85rem var(--font); cursor: pointer; text-align: left; }
 html[data-theme="light"] .sx-kind { color: #0b8f7b; } html[data-theme="light"] .sx-kind-request { color: #6a4fdc; }
+.sx-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.sx-badge { padding: 3px 10px; border-radius: 999px; font: 600 .75rem var(--font); background: var(--surface-2); border: 1px solid var(--border); }
+.sx-review { display: flex !important; flex-wrap: wrap; gap: 4px 10px; }
+.sx-reply { flex-basis: 100%; margin: 0; font-size: .82rem; color: var(--text-3); }
