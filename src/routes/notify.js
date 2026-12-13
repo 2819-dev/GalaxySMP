@@ -25,6 +25,7 @@ export const KINDS = {
   community: { name: "Suggestions & builds", hint: "Replies to your suggestions, and Build of the Week", default: true },
   giveaways: { name: "Giveaways", hint: "New giveaways, and when you win one", default: true },
   summary: { name: "Daily summary", hint: "Each evening: who played today, your money and streak", default: true },
+  business: { name: "Galaxy Business", hint: "Invoices, job applications, deliveries, price alerts and your weekly business digest", default: true },
   calls: { name: "Calls", hint: "When a friend calls you, and calls you missed", default: true },
 };
 // How long the bell keeps notifications
