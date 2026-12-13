@@ -1220,6 +1220,11 @@ Find it at galaxymc.us/partner.`,
     title: "Company limits by plan, and Company slots in the Store",
     body: "How many companies you can run on the Stock Market now depends on your plan: Free 1, Galaxy+ 3 and Galaxy Pro+ 5. Need more? The Store has a new Company slots shelf: 1 extra company for $1.00, or save with bundles: 3 slots for $2.50, 5 for $4.00 and 10 for $7.00. Bought slots are yours to keep and add on top of your plan. Companies that were already running are not affected.",
   },
+  {
+    id: "2026-12-13-companies-channel",
+    title: "The Stock Market has its own channel: #Companies",
+    body: "The Stock Market moved out of the Marketplace into its own channel, #Companies, in the Market category. Everything is the same: start a company, trade shares, set limit orders, follow your watchlist and open each company's community. Old links to Marketplace > Stocks open #Companies automatically.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
