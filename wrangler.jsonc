@@ -9,7 +9,12 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   // Galaxy Business, the standalone business app, lives at its own address (same Worker, same data).
-  "routes": [{ "pattern": "biz.galaxymc.us", "custom_domain": true }],
+  "routes": [
+    { "pattern": "galaxymc.us", "custom_domain": true },
+    { "pattern": "www.galaxymc.us", "custom_domain": true },
+    { "pattern": "cube.galaxymc.us", "custom_domain": true },
+    { "pattern": "biz.galaxymc.us", "custom_domain": true }
+  ],
   "preview_urls": false,
 
   // Pages, styles and scripts in /public are packed into the Worker before each deploy.
