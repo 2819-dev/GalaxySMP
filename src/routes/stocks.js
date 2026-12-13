@@ -14,12 +14,24 @@ import { requireUser } from "../lib/auth.js";
 import { can } from "../lib/perms.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { checkMessage, compileWordList } from "../lib/filter.js";
+import { isOwner } from "../lib/names.js";
 import { voiceStub } from "./voice.js";
 import { queueReward, sendRewards } from "./rewards.js";
 import {
   TOTAL_SHARES, FOUNDER_SHARES, POOL_START, FOUNDER_MIN_KEEP, FOUNDER_LOCK_DAYS, SEED_MIN, SEED_MAX, MAX_COMPANIES_PER_PLAYER,
   TICKER_RE, quoteBuy, quoteSell, spot, maxBuy, MAX_PER_TRADE,
 } from "../../public/js/stock-math.js";
+
+// How many companies a player can run: the plan (Free 1, Galaxy+ 3, Galaxy Pro+ 5) plus the slots bought in the Store. The owner has no limit.
+const PLAN_COMPANIES = { free: 1, plus: 3, pro: 5 };
+async function companySlots(env, sql, userId, xuid) {
+  const [u] = await sql`SELECT username, platform FROM users WHERE id = ${userId}`;
+  if (u && isOwner(env, u.username, u.platform === "bedrock")) return { limit: null, plan: "owner", extra: 0 };
+  const [r] = await sql`SELECT p.extra_companies, (SELECT s.plan FROM subscriptions s WHERE s.xuid = p.xuid AND (s.expires_at IS NULL OR s.expires_at > now())) AS plan FROM players p WHERE p.xuid = ${xuid}`;
+  const plan = PLAN_COMPANIES[r?.plan] ? r.plan : "free";
+  const extra = Number(r?.extra_companies || 0);
+  return { limit: PLAN_COMPANIES[plan] + extra, plan, extra };
+}
 
 const dollars = (c) => `$${(Number(c) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const MAX_DIVIDEND_TOTAL = 5_000_000;   // $50,000 per dividend
@@ -106,6 +118,8 @@ export async function listStocks(request, env) {
   const held = who.xuid ? await sql`SELECT company_id, shares, cost_cents FROM stock_holdings WHERE xuid = ${who.xuid} AND shares > 0` : [];
   const mine = new Map(held.map((h) => [Number(h.company_id), h]));
   const orders = who.user ? await sql`SELECT id, kind, what, status, message, created_at FROM stock_orders WHERE user_id = ${who.user.id} ORDER BY id DESC LIMIT 10`.then((r) => r.map((o) => ({ id: Number(o.id), kind: o.kind, what: o.what, status: o.status, message: o.message, at: o.created_at }))) : [];
+  const slots = who.xuid ? await companySlots(env, sql, who.user.id, who.xuid) : { limit: 1, plan: "free", extra: 0 };
+  const mineCount = who.xuid ? (await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active'`)[0].n : 0;
   const coRows = who.xuid ? await sql`SELECT company_id FROM company_members WHERE xuid = ${who.xuid} AND role = 'cofounder'` : [];
   const coSet = new Set(coRows.map((x) => Number(x.company_id)));
   const watch = new Set((await sql`SELECT company_id FROM stock_watch WHERE user_id = ${who.user.id}`).map((w) => Number(w.company_id)));
@@ -136,7 +150,7 @@ export async function listStocks(request, env) {
     ok: true, me: { linked: Boolean(who.xuid), name: who.name, balance: who.balance, canStaff: can(who.user, "manage_economy") },
     portfolio: { value, cost, pnl: value - cost, positions: held.length }, companies,
     orders, market, leaders,
-    rules: { total: TOTAL_SHARES, founder: FOUNDER_SHARES, pool: POOL_START, seedMin: SEED_MIN, seedMax: SEED_MAX, founderMinKeep: FOUNDER_MIN_KEEP, lockDays: FOUNDER_LOCK_DAYS, maxPerTrade: MAX_PER_TRADE, maxCompanies: MAX_COMPANIES_PER_PLAYER },
+    rules: { total: TOTAL_SHARES, founder: FOUNDER_SHARES, pool: POOL_START, seedMin: SEED_MIN, seedMax: SEED_MAX, founderMinKeep: FOUNDER_MIN_KEEP, lockDays: FOUNDER_LOCK_DAYS, maxPerTrade: MAX_PER_TRADE, maxCompanies: slots.limit, companies: mineCount, plan: slots.plan, extraSlots: slots.extra },
   });
 }
 
@@ -197,7 +211,8 @@ export async function foundCompany(request, env) {
 async function runFound(env, sql, who, { name, ticker, kind, description, seed }) {
   if (!(seed >= SEED_MIN && seed <= SEED_MAX)) throw new HttpError(400, `Put in between ${dollars(SEED_MIN)} and ${dollars(SEED_MAX)} to start the company.`);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active'`;
-  if (n >= MAX_COMPANIES_PER_PLAYER) throw new HttpError(400, `You can run up to ${MAX_COMPANIES_PER_PLAYER} companies at a time.`);
+  const slots = await companySlots(env, sql, who.user.id, who.xuid);
+  if (slots.limit != null && n >= slots.limit) throw new HttpError(403, `You're using ${slots.limit === 1 ? "your only company slot" : `all ${slots.limit} of your company slots`}. Get more in the Store (Company slots, from $1.00), or upgrade to Galaxy+ (3) or Galaxy Pro+ (5).`);
   const [dupe] = await sql`SELECT 1 AS x FROM companies WHERE ticker = ${ticker} OR lower(name) = lower(${name}) LIMIT 1`;
   if (dupe) throw new HttpError(409, "A company already uses that name or ticker.");
 

@@ -1215,6 +1215,11 @@ Find it at galaxymc.us/partner.`,
     title: "Company communities, and a security tune-up",
     body: "Every company on the Stock Market now has its own small community, right inside the company page (Stocks tab > open a company > Open community). It has a Board for messages and announcements and a Members list, with three simple roles: Founder, Co-Founder and Shareholder. Only people who own shares can read or post. The Founder can name up to three Co-Founders; Founder and Co-Founders can post and pin announcements and remove posts. Behind the scenes we also tightened security: moderators only see moderation entries in the audit log, staff whose rank is changed reconnect with their new permissions straight away, the server health page shows details only to the owner, and reports and hidden channels respect staff-only privacy.",
   },
+  {
+    id: "2026-12-13-company-slots",
+    title: "Company limits by plan, and Company slots in the Store",
+    body: "How many companies you can run on the Stock Market now depends on your plan: Free 1, Galaxy+ 3 and Galaxy Pro+ 5. Need more? The Store has a new Company slots shelf: 1 extra company for $1.00, or save with bundles: 3 slots for $2.50, 5 for $4.00 and 10 for $7.00. Bought slots are yours to keep and add on top of your plan. Companies that were already running are not affected.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

@@ -514,6 +514,10 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS company_posts_idx ON company_posts (company_id, id DESC)",
     "INSERT INTO schema_migrations (version) VALUES ('0105_company_community') ON CONFLICT DO NOTHING",
   ]],
+  ["0106_company_slots", [
+    "ALTER TABLE players ADD COLUMN IF NOT EXISTS extra_companies integer NOT NULL DEFAULT 0",
+    "INSERT INTO schema_migrations (version) VALUES ('0106_company_slots') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

@@ -256,6 +256,7 @@ const COMPARE = [
   ["Money & rewards", [
     ["Auction House listings", "10", "20", "30"],
     ["Daily rewards bonus", false, "+25%", "+50%"],
+    ["Stock Market companies", "1", "3", "5"],
     ["Season Pass", "Free track", "Free track", "Free + Pro+ tracks"],
   ]],
   ["Community", [
@@ -351,26 +352,27 @@ function renderCompare() {
 
 // ---------- Shop: one shelf per category ----------
 let filter = "all";
-const CAT_NAMES = { devices: "Galaxy Cube", money: "Money", packs: "Packs", bundles: "Bundles", plots: "Land", effects: "Effects", cosmetics: "Cosmetics" };
+const CAT_NAMES = { devices: "Galaxy Cube", money: "Money", packs: "Packs", bundles: "Bundles", plots: "Land", companies: "Company slots", effects: "Effects", cosmetics: "Cosmetics" };
 const CAT_LINES = {
   devices: "Our first device. Coming soon.",
   money: "Added to your balance instantly.",
   packs: "Useful items, straight to your inventory.",
   bundles: "Several things together, for less.",
   plots: "More room to build. Yours to keep.",
+  companies: "Run more companies on the Stock Market. Bundles save you money.",
   effects: "Handy boosts that last while you play.",
   cosmetics: "Stand out wherever you go.",
 };
-const CAT_ICON = { devices: "cube", money: "coins", packs: "gift", bundles: "bag", plots: "homes", effects: "moon", cosmetics: "sparkles" };
+const CAT_ICON = { devices: "cube", money: "coins", packs: "gift", bundles: "bag", plots: "homes", companies: "bag", effects: "moon", cosmetics: "sparkles" };
 // Pixel-art graphics (the same set as the rank badges) for every plan, category and item.
 const PIX = {
   free: "tree", plus: "star", pro: "wingeddiamond",
   money_1k: "coin", money_10k: "goldingot", money_100k: "moneybag", money_1m: "crown",
-  extra_plot: "tree", extra_shop_plot: "flag", night_vision: "potion",
+  extra_plot: "tree", extra_shop_plot: "flag", extra_company_1: "goldingot", extra_company_3: "goldingot", extra_company_5: "moneybag", extra_company_10: "moneybag", night_vision: "potion",
   trail_hearts: "heart", trail_flames: "flame", trail_notes: "music", trail_stars: "shootingstar", trail_soul: "ghost",
   trail_cherry: "flower", trail_sparkle: "amethyst", trail_galaxy: "planet", join_firework: "rocket", join_sound: "bell", join_message: "book",
   galaxy_cube: "gamepad", credits: "emerald",
-  cat_ranks: "wingeddiamond", cat_devices: "gamepad", cat_money: "coin", cat_plots: "tree", cat_effects: "potion", cat_cosmetics: "heart", cat_credits: "emerald",
+  cat_ranks: "wingeddiamond", cat_devices: "gamepad", cat_money: "coin", cat_plots: "tree", cat_companies: "moneybag", cat_effects: "potion", cat_cosmetics: "heart", cat_credits: "emerald",
 };
 const pix = (key, size = 96, cls = "ap-pix") => {
   const img = h("img", { class: cls, alt: "", width: size, height: size, loading: "lazy", decoding: "async" });

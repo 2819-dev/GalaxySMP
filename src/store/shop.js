@@ -55,6 +55,15 @@ export const SHOP = [
     ],
   },
   {
+    id: "companies", name: "Company slots", blurb: "Run more companies on the Stock Market, on top of what your plan gives. Yours to keep.",
+    items: [
+      { id: "extra_company_1", name: "Extra company", price: 100, companies: 1, icon: "bank", description: "One more company slot on the Stock Market." },
+      { id: "extra_company_3", name: "3 company slots", price: 250, companies: 3, icon: "bank", badge: "Save 17%", description: "Three more company slots for $2.50 (instead of $3.00)." },
+      { id: "extra_company_5", name: "5 company slots", price: 400, companies: 5, icon: "bank", badge: "Save 20%", description: "Five more company slots for $4.00 (instead of $5.00)." },
+      { id: "extra_company_10", name: "10 company slots", price: 700, companies: 10, icon: "bank", badge: "Best value", description: "Ten more company slots for $7.00 (instead of $10.00)." },
+    ],
+  },
+  {
     id: "streak", name: "Streak", blurb: "Keep your daily streak safe. A freeze is used up by itself if you miss a day of /daily.",
     items: [
       { id: "streak_freeze_1", name: "Streak Freeze", price: 50, freezes: 1, icon: "snowflake", description: "Saves your daily streak once if you miss a day." },
