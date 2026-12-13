@@ -53,6 +53,7 @@ import * as trades from "./routes/trades.js";
 import * as shops from "./routes/shops.js";
 import * as stocks from "./routes/stocks.js";
 import * as companies from "./routes/companies.js";
+import * as business from "./routes/business.js";
 import * as joinreq from "./routes/joinrequests.js";
 import * as partners from "./routes/partners.js";
 import * as serverctl from "./routes/servercontrol.js";
@@ -204,6 +205,16 @@ const routes = [
   ["POST", "/api/stocks/:id/members", stocks.communityRole],
   ["POST", "/api/stocks/:id/about", stocks.communityAbout],
   ["GET", "/api/stocks/:id/manage", companies.manageView],
+  ["GET", "/api/stocks/:id/business", business.businessView],
+  ["POST", "/api/stocks/:id/profile", business.saveProfile],
+  ["POST", "/api/stocks/:id/products", business.productAdd],
+  ["POST", "/api/stocks/:id/products/remove", business.productRemove],
+  ["POST", "/api/stocks/:id/news", business.newsAdd],
+  ["POST", "/api/stocks/:id/news/remove", business.newsRemove],
+  ["POST", "/api/stocks/:id/jobs", business.jobAdd],
+  ["POST", "/api/stocks/:id/jobs/close", business.jobClose],
+  ["POST", "/api/stocks/:id/jobs/apply", business.jobApply],
+  ["POST", "/api/stocks/:id/applications/decide", business.appDecide],
   ["POST", "/api/stocks/:id/invites", companies.inviteAdd],
   ["POST", "/api/stocks/:id/invites/remove", companies.inviteRemove],
   ["POST", "/api/stocks/:id/employees", companies.employeeSet],

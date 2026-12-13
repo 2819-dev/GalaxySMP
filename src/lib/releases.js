@@ -1230,6 +1230,11 @@ Find it at galaxymc.us/partner.`,
     title: "Companies: management, filing fees, private companies and employees",
     body: "#Companies has a cleaner layout with Market, Portfolio, My companies, Activity and Leaders tabs, plus search and industry filters. Founders and Co-Founders get a Manage dialog: hire employees with a job title and a wage and run payroll once a day, invite people to a private company, rename it, switch it between public and private, change its industry, read the activity log, and close it after the first 3 days (shareholders are paid out). Starting a company now has a filing fee of 2% of the starting money (minimum $50, maximum $2,000), shown before you confirm. Renaming costs $500 and switching public or private costs $100. Private companies are only visible to their shareholders, employees and invited players. Employees can join their company's community. Fees and payroll are paid from your in-game balance, so the game server needs to be online and GalaxyLink 2.112.0 installed.",
   },
+  {
+    id: "2026-12-14-company-business-tools",
+    title: "Companies: profiles, products, news and a job board",
+    body: "Founders and Co-Founders can now give their company a public profile with an icon, a tagline and where to find it in game, list up to 20 products or services with prices, and post company news. Founders can also post jobs. Players who can see the company can apply, and the Founder can hire or decline from Manage > Jobs; hiring gives the person the job's title and wage. Everything is on the company page and in the Manage dialog. None of this moves money, so it works even when the game server is offline.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

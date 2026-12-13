@@ -213,3 +213,6 @@ html[data-theme="light"] .sx-role-founder { color: #fff; background: linear-grad
 }
 html[data-theme="light"] .sx-role-employee { color: #8a5a00; background: rgba(214,150,0,.14); border-color: rgba(214,150,0,.45); }
 html[data-theme="light"] .sx-tab[aria-selected="true"] { color: #fff; }
+.sx-formrow2 { grid-template-columns: 70px minmax(0, 1fr); }
+.sx-app { display: grid; gap: 8px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
+.sx-formpair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

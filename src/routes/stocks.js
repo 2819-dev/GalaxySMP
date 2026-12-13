@@ -96,7 +96,7 @@ function shape(c, extra = {}) {
   return {
     id: Number(c.id), name: c.name, ticker: c.ticker, kind: c.kind, description: c.description, owner: c.owner_name,
     price, change24: base > 0 ? (price - base) / base : 0, marketCap: price * Number(c.shares_total), reserve, pool, total: Number(c.shares_total),
-    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, maxBuy: maxBuy(pool), visibility: c.visibility || "public", industry: c.industry || "other", ...extra,
+    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, maxBuy: maxBuy(pool), visibility: c.visibility || "public", industry: c.industry || "other", emoji: c.emoji || "", tagline: c.tagline || "", ...extra,
   };
 }
 

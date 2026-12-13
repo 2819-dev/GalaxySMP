@@ -164,7 +164,8 @@ export function mountStocks(body, { toast }) {
     return h("button", { type: "button", class: "sx-row", onclick: () => detail(c.id) },
       h("div", { class: "sx-id" },
         h("span", { class: "sx-tick", text: `${c.watched ? "★ " : ""}${c.ticker}` }),
-        h("div", {}, h("b", { class: "sx-name", text: `${c.visibility === "private" ? "🔒 " : ""}${c.name}` }),
+        h("div", {}, h("b", { class: "sx-name", text: `${c.visibility === "private" ? "🔒 " : ""}${c.emoji ? `${c.emoji} ` : ""}${c.name}` }),
+          c.tagline ? h("span", { class: "sx-sub", text: c.tagline }) : null,
           h("span", { class: "sx-sub", text: `${c.kind === "shop" ? "Shop" : "Company"}${ind && c.industry !== "other" ? ` · ${ind}` : ""} by ${c.owner}` }),
           c.role ? h("span", { class: `sx-role sx-role-${c.role}`, text: c.role === "employee" && c.title ? c.title : ROLE_NAMES[c.role] }) : c.invited ? h("span", { class: "sx-role", text: "Invited" }) : null,
           c.held ? h("span", { class: "sx-sub", text: `${c.held.shares} shares · ${money(c.held.value)}` }) : null)),
@@ -174,7 +175,8 @@ export function mountStocks(body, { toast }) {
 
   async function detail(id) {
     let d;
-    try { d = await getJson(`/api/stocks/${id}`); } catch (e) { toast(e.message); return; }
+    let bz = null;
+    try { [d, bz] = await Promise.all([getJson(`/api/stocks/${id}`), getJson(`/api/stocks/${id}/business`).catch(() => null)]); } catch (e) { toast(e.message); return; }
     const c = d.company;
     const t = tone(c.change24);
     const qty = h("input", { class: "input", type: "number", min: 1, max: 100, value: 1, inputmode: "numeric", "aria-label": "Number of shares" });
@@ -249,6 +251,7 @@ export function mountStocks(body, { toast }) {
         h("div", { class: "sx-head" }, h("b", { class: "sx-big", text: px(c.price) }), h("span", { class: `sx-chg sx-${t}`, text: `${pct(c.change24)} today` })),
         chartBox, h("div", { class: "sx-ranges" }, ...rangeBtns),
         c.description ? h("p", { class: "sx-desc", text: c.description }) : null,
+        bz?.profile && (bz.profile.tagline || bz.profile.location) ? h("p", { class: "sx-desc", text: [bz.profile.emoji, bz.profile.tagline, bz.profile.location ? `📍 ${bz.profile.location}` : ""].filter(Boolean).join(" · ") }) : null,
         h("div", { class: "mk-facts" },
           fact("Market value", money(c.marketCap)), fact("Traded today", money(c.volume24)),
           fact("All-time high", px(d.stats.high)), fact("All-time low", px(d.stats.low)),
@@ -258,6 +261,14 @@ export function mountStocks(body, { toast }) {
         h("div", { class: "sx-sides" }, ...sideBtns),
         field("Order", whenSel), field("How many shares?", qty), targetField, preview,
         extra.length ? h("div", { class: "sx-extra" }, ...extra) : null,
+        bz?.products?.length ? h("div", { class: "sx-holders" }, h("b", { text: "Products and services" }),
+          ...bz.products.map((x) => h("div", {}, h("span", { text: `${x.name}${x.note ? ` · ${x.note}` : ""}` }), h("span", { text: money(x.price) })))) : null,
+        bz?.news?.length ? h("div", { class: "sx-holders" }, h("b", { text: "Company news" }),
+          ...bz.news.slice(0, 3).map((n) => h("div", {}, h("span", { text: n.body }), h("span", { class: "text-3 small", text: new Date(n.at).toLocaleDateString() })))) : null,
+        bz?.jobs?.length ? h("div", { class: "sx-holders" }, h("b", { text: "We're hiring" }),
+          ...bz.jobs.map((j) => h("div", {}, h("span", { text: `${j.title} · ${money(j.wage)} / payday${j.description ? ` · ${j.description}` : ""}` }),
+            j.applied ? h("span", { class: "text-3 small", text: j.applied === "accepted" ? "Hired" : j.applied === "declined" ? "Declined" : "Applied" })
+              : bz.canApply ? h("button", { type: "button", class: "sx-chip sx-mini", text: "Apply", onclick: () => applyDialog(id, j) }) : null))) : null,
         d.holders.length ? h("div", { class: "sx-holders" }, h("b", { text: "Biggest owners" }),
           ...d.holders.map((x) => h("div", {}, h("span", { text: `${x.name}${x.founder ? " (founder)" : ""}` }), h("span", { text: `${(x.pct * 100).toFixed(1)}%` })))) : null,
         d.recent.length ? h("div", { class: "sx-holders" }, h("b", { text: "Recent trades" }),
@@ -340,6 +351,12 @@ export function mountStocks(body, { toast }) {
       actions: [{ label: "Close" }],
     });
     const timer = setInterval(() => { if (!dlg.dialog.isConnected) clearInterval(timer); else refresh(); }, 20000);
+  }
+
+  function applyDialog(id, j) {
+    const msg = h("textarea", { class: "input", rows: 3, maxlength: 140, placeholder: "Tell them why you'd be great (optional)", "aria-label": "Message" });
+    openDialog({ title: `Apply: ${j.title}`, body: h("div", { class: "form" }, field("Message to the Founder", msg)),
+      actions: [{ label: "Cancel" }, { label: "Send", kind: "primary", onClick: async () => { const r = await postJson(`/api/stocks/${id}/jobs/apply`, { id: j.id, message: msg.value }); toast(r.message); } }] });
   }
 
   function dividendDialog(c, id) {

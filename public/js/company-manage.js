@@ -8,7 +8,7 @@ const when = (iso) => new Date(iso).toLocaleString([], { month: "short", day: "n
 const industryName = (k) => (INDUSTRIES.find(([key]) => key === k) || [0, "Other"])[1];
 
 export function manageDialog({ id, toast, onChange }) {
-  let v = null;
+  let v = null, bz = null;
   let tab = "overview";
   const box = h("div", { class: "form sx-manage" }, h("p", { class: "sx-empty", text: "Loading…" }));
   const nav = h("div", { class: "sx-filters sx-subtabs" });
@@ -18,16 +18,16 @@ export function manageDialog({ id, toast, onChange }) {
     try { const r = await postJson(`/api/stocks/${id}/${path}`, body); if (r.message) toast(r.message); await load(); if (after) after(r); onChange?.(); } catch (e) { toast(e.message || "That didn't work."); }
   };
   async function load() {
-    try { v = await getJson(`/api/stocks/${id}/manage`); } catch (e) { box.replaceChildren(h("p", { class: "sx-empty", text: e.message })); return; }
+    try { [v, bz] = await Promise.all([getJson(`/api/stocks/${id}/manage`), getJson(`/api/stocks/${id}/business`)]); } catch (e) { box.replaceChildren(h("p", { class: "sx-empty", text: e.message })); return; }
     draw();
   }
 
   function draw() {
     const c = v.company;
-    const tabs = [["overview", "Overview"], ["team", `Team (${v.employees.length})`], ...(c.visibility === "private" ? [["invites", `Invites (${v.invites.length})`]] : []), ["log", "Log"], ...(v.isFounder ? [["danger", "Close company"]] : [])];
+    const tabs = [["overview", "Overview"], ["business", "Business"], ["jobs", `Jobs${bz.applications.length ? ` (${bz.applications.length})` : ""}`], ["team", `Team (${v.employees.length})`], ...(c.visibility === "private" ? [["invites", `Invites (${v.invites.length})`]] : []), ["log", "Log"], ...(v.isFounder ? [["danger", "Close company"]] : [])];
     if (!tabs.some(([k]) => k === tab)) tab = "overview";
     nav.replaceChildren(...tabs.map(([k, l]) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(tab === k), text: l, onclick: () => { tab = k; draw(); } })));
-    box.replaceChildren(tab === "overview" ? overview() : tab === "team" ? team() : tab === "invites" ? invites() : tab === "log" ? log() : danger());
+    box.replaceChildren(tab === "overview" ? overview() : tab === "business" ? business() : tab === "jobs" ? jobs() : tab === "team" ? team() : tab === "invites" ? invites() : tab === "log" ? log() : danger());
   }
 
   const stat = (l, val) => h("div", {}, h("span", { text: l }), h("b", { text: String(val) }));
@@ -81,6 +81,51 @@ export function manageDialog({ id, toast, onChange }) {
           h("span", { text: `Payroll: ${money(v.payroll.total)} per payday. ${next}` }),
           h("button", { type: "button", class: "btn btn-primary", text: "Run payroll", disabled: v.payroll.total > 0 && !v.payroll.next ? null : "", onclick: () => run("payroll", {}) })),
         h("p", { class: "text-3 small", style: "margin:0", text: `Up to ${v.limits.employees} employees. Wages come from your own balance, once every 24 hours.` })) : null);
+  }
+
+  const row2 = (...kids) => h("div", { class: "sx-formrow sx-formrow2" }, ...kids);
+  const pair = (...kids) => h("div", { class: "sx-formrow sx-formpair" }, ...kids);
+  function business() {
+    const p = bz.profile;
+    const emoji = h("input", { class: "input", maxlength: 4, value: p.emoji, placeholder: "🍞", "aria-label": "Icon (an emoji)" });
+    const tag = h("input", { class: "input", maxlength: 60, value: p.tagline, placeholder: "Tagline, e.g. Fresh bread daily", "aria-label": "Tagline" });
+    const loc = h("input", { class: "input", maxlength: 60, value: p.location, placeholder: "Where to find you in game", "aria-label": "Location" });
+    const pn = h("input", { class: "input", maxlength: 40, placeholder: "Product", "aria-label": "Product name" });
+    const pp = h("input", { class: "input", type: "number", min: 0, step: 0.01, placeholder: "Price $", inputmode: "decimal", "aria-label": "Price in dollars" });
+    const pnote = h("input", { class: "input", maxlength: 80, placeholder: "Note (optional)", "aria-label": "Note" });
+    const news = h("textarea", { class: "input", rows: 2, maxlength: 280, placeholder: "Share an update with everyone who can see your company", "aria-label": "News" });
+    return h("div", { class: "sx-pane" },
+      h("b", { text: "Public profile" }),
+      row2(emoji, tag), loc,
+      h("button", { type: "button", class: "btn btn-secondary", text: "Save profile", onclick: () => run("profile", { emoji: emoji.value, tagline: tag.value, location: loc.value }) }),
+      h("b", { text: `Products and services (${bz.products.length}/${bz.limits.products})` }),
+      bz.products.length ? h("div", { class: "sx-holders" }, ...bz.products.map((x) => h("div", { class: "sx-person" }, h("span", {}, h("b", { text: x.name }), x.note ? h("span", { class: "text-3 small", text: ` · ${x.note}` }) : null), h("span", { class: "text-3 small", text: money(x.price) }),
+        h("button", { type: "button", class: "sx-chip sx-mini", text: "Remove", onclick: () => run("products/remove", { id: x.id }) })))) : null,
+      pair(pn, pp), pnote,
+      h("button", { type: "button", class: "btn btn-secondary", text: "Add product", onclick: () => run("products", { name: pn.value, price: Math.round(Number(pp.value) * 100), note: pnote.value }) }),
+      h("b", { text: "Company news" }), news,
+      h("button", { type: "button", class: "btn btn-secondary", text: "Post news", onclick: () => run("news", { body: news.value }) }),
+      bz.news.length ? h("div", { class: "sx-holders" }, ...bz.news.map((n) => h("div", { class: "sx-person" }, h("span", { text: n.body }), h("button", { type: "button", class: "sx-chip sx-mini", text: "Delete", onclick: () => run("news/remove", { id: n.id }) })))) : null);
+  }
+
+  function jobs() {
+    const title = h("input", { class: "input", maxlength: 24, placeholder: "Job title", "aria-label": "Job title" });
+    const wage = h("input", { class: "input", type: "number", min: 0, step: 1, value: 0, inputmode: "numeric", "aria-label": "Wage per payday in dollars" });
+    const desc = h("input", { class: "input", maxlength: 120, placeholder: "What will they do?", "aria-label": "Description" });
+    return h("div", { class: "sx-pane" },
+      bz.applications.length ? h("div", { class: "sx-holders" }, h("b", { text: "Applications" }), ...bz.applications.map((a) => h("div", { class: "sx-app" },
+        h("span", {}, h("b", { text: a.name }), ` applied for ${a.job}`, a.message ? h("span", { class: "text-3 small", text: `: “${a.message}”` }) : null),
+        bz.isFounder ? h("span", { class: "sx-mine-actions" },
+          h("button", { type: "button", class: "btn btn-primary", text: "Hire", onclick: () => run("applications/decide", { id: a.id, accept: true }) }),
+          h("button", { type: "button", class: "btn btn-secondary", text: "Decline", onclick: () => run("applications/decide", { id: a.id, accept: false }) })) : null)))
+        : h("p", { class: "sx-empty", text: "No applications waiting." }),
+      h("b", { text: `Open jobs (${bz.jobs.length}/${bz.limits.jobs})` }),
+      bz.jobs.length ? h("div", { class: "sx-holders" }, ...bz.jobs.map((j) => h("div", { class: "sx-person" }, h("span", {}, h("b", { text: j.title }), h("span", { class: "text-3 small", text: ` · ${money(j.wage)} / payday` })),
+        bz.isFounder ? h("button", { type: "button", class: "sx-chip sx-mini", text: "Close", onclick: () => run("jobs/close", { id: j.id }) }) : null))) : null,
+      bz.isFounder ? h("div", { class: "sx-pane" }, pair(title, wage), desc,
+        h("button", { type: "button", class: "btn btn-secondary", text: "Post job", onclick: () => run("jobs", { title: title.value, wage: Math.round(Number(wage.value) * 100), description: desc.value }) }),
+        h("p", { class: "text-3 small", style: "margin:0", text: "Players who can see your company can apply. Hiring someone gives them the job's title and wage." }))
+        : h("p", { class: "sx-prev", text: "Only the Founder can post jobs and hire." }));
   }
 
   function invites() {
