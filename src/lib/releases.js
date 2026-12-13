@@ -1175,6 +1175,11 @@ Find it at galaxymc.us/partner.`,
     title: "Aurora look for the closed page and Galaxy Wrapped",
     body: "The page shown while the site is closed and Galaxy Wrapped now match the new Aurora look. The closed page has the aurora sky and a teal-and-violet planet, and follows your device's light or dark setting (Cotton Candy in light). Wrapped uses Aurora colours for its story slides and the pixel night sky.",
   },
+  {
+    id: "2026-12-13-aurora-account-staff",
+    title: "Aurora look for Account settings and the staff area",
+    body: "Account settings and the staff area now match the Aurora look (Cotton Candy in light mode). Side menus, selected sections, tabs, badges, tables and pop-up cards use the new teal-and-violet colours, and the buttons are smooth gradients.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
