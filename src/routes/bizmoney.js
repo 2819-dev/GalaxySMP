@@ -971,3 +971,12 @@ export const routes = [
   ["POST", "/api/biz/loans/:id/:action", loanAct],
   ["GET", "/api/biz/pnl", pnl],
 ];
+
+// Used when staff resolve a dispute about an order: pays the held escrow to the seller or back to the buyer.
+// Returns "released", "refunded" or "none" (no held escrow for that order).
+export async function settleOrderEscrow(env, sql, orderId, to, by) {
+  const [e] = await sql`SELECT e.*, o.delivered_at FROM biz_escrow e JOIN biz_orders o ON o.id = e.order_id WHERE e.order_id = ${Number(orderId)} AND e.state = 'held'`;
+  if (!e) return "none";
+  if (to === "seller") return (await releaseEscrow(env, sql, e, { by })) ? "released" : "none";
+  return (await refundEscrow(env, sql, e, { by })) ? "refunded" : "none";
+}

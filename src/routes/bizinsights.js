@@ -68,12 +68,11 @@ async function portfolioMove(sql, xuid, days) {
 // Counts waiting items in tables other builders add in parallel (quotes, orders, loans, time off, disputes).
 // We don't know their exact columns, so a table is only used when it has `status` and `to_id` (or `company_id`).
 const PENDING_TABLES = [
-  { table: "quotes", statuses: ["pending", "sent", "open"], kind: "quote", one: "quote waiting for your answer", many: "quotes waiting for your answer", href: "#/network", cta: "Open Network", severity: "warn" },
-  { table: "orders", statuses: ["pending", "placed", "open"], kind: "order", one: "order waiting for you", many: "orders waiting for you", href: "#/network", cta: "Open Network", severity: "warn" },
-  { table: "loans", statuses: ["pending", "offered", "open"], kind: "loan", one: "loan waiting for your answer", many: "loans waiting for your answer", href: "#/network", cta: "Open Network", severity: "warn" },
-  { table: "company_time_off", statuses: ["pending"], kind: "time_off", one: "time-off request to review", many: "time-off requests to review", href: "", cta: "Review", severity: "info" },
-  { table: "company_disputes", statuses: ["open", "pending"], kind: "dispute", one: "open dispute", many: "open disputes", href: "#/network", cta: "Open Network", severity: "urgent" },
-  { table: "disputes", statuses: ["open", "pending"], kind: "dispute", one: "open dispute", many: "open disputes", href: "#/network", cta: "Open Network", severity: "urgent" },
+  { table: "biz_quotes", col: "to_id", statuses: ["sent"], kind: "quote", one: "quote waiting for your answer", many: "quotes waiting for your answer", href: "", cta: "Open", severity: "warn" },
+  { table: "biz_orders", col: "seller_id", statuses: ["ordered"], kind: "order", one: "order to deliver", many: "orders to deliver", href: "", cta: "Open", severity: "warn" },
+  { table: "biz_loans", col: "borrower_id", statuses: ["offered"], kind: "loan", one: "loan offer waiting for your answer", many: "loan offers waiting for your answer", href: "", cta: "Open", severity: "warn" },
+  { table: "company_timeoff", col: "company_id", statuses: ["pending"], kind: "time_off", one: "time-off request to review", many: "time-off requests to review", href: "", cta: "Review", severity: "info" },
+  { table: "company_disputes", col: "company_id", statuses: ["open", "pending"], kind: "dispute", one: "open dispute", many: "open disputes", href: "", cta: "Open", severity: "urgent" },
 ];
 async function waitingElsewhere(sql, managed) {
   const out = [];
@@ -83,13 +82,13 @@ async function waitingElsewhere(sql, managed) {
     try {
       if (!(await hasTable(sql, t.table))) continue;
       const cols = await columnsOf(sql, t.table);
-      const col = cols.has("to_id") ? "to_id" : cols.has("company_id") ? "company_id" : null;
-      if (!cols.has("status") || !col) continue;
+      const col = t.col;
+      if (!cols.has("status") || !cols.has(col)) continue;
       const rows = await sql.query(`SELECT ${col} AS cid, count(*)::int AS n FROM ${t.table} WHERE ${col} = ANY($1::bigint[]) AND status = ANY($2::text[]) GROUP BY ${col}`, [ids, t.statuses]);
       for (const r of rows) {
         const co = byId.get(Number(r.cid));
         if (!co || !r.n) continue;
-        out.push({ kind: t.kind, title: `${r.n} ${r.n === 1 ? t.one : t.many}`, detail: co.name, company: { id: co.id, name: co.name, ticker: co.ticker }, cta: { label: t.cta, href: t.href || `#/c/${co.id}` }, severity: t.severity, action: true });
+        out.push({ kind: t.kind, title: `${r.n} ${r.n === 1 ? t.one : t.many}`, detail: co.name, company: { id: co.id, name: co.name, ticker: co.ticker }, cta: { label: t.cta, href: t.href || `#/m/${co.id}/${t.kind === "time_off" ? "team" : t.kind === "dispute" ? "rep" : "money"}` }, severity: t.severity, action: true });
       }
     } catch (e) { console.error("briefing source skipped", t.table, e.message); }
   }

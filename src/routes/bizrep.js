@@ -79,17 +79,15 @@ const pick = (cols, list) => list.find((c) => cols.has(c));
 // completed escrow deals of a company as seller (0 when there is no such table or the columns don't look like we expect)
 async function escrowDone(sql, id) {
   try {
-    const cols = await columnsOf(sql, "escrow");
-    if (!cols || !cols.has("status")) return 0;
-    const seller = pick(cols, ["seller_company_id", "seller_id"]);
-    if (!seller) return 0;
-    const rows = await sql.query(`SELECT count(*)::int AS n FROM escrow WHERE ${seller} = $1 AND status IN ('released', 'completed', 'paid')`, [id]);
+    const cols = await columnsOf(sql, "biz_escrow");
+    if (!cols || !cols.has("state") || !cols.has("seller_id")) return 0;
+    const rows = await sql.query(`SELECT count(*)::int AS n FROM biz_escrow WHERE seller_id = $1 AND state = 'released'`, [id]);
     return Number(rows[0]?.n || 0);
   } catch { return 0; }
 }
 // buyer + seller company of an escrow/order, or null if we can't tell
 async function orderParties(sql, refId) {
-  for (const table of ["escrow", "orders"]) {
+  for (const table of ["biz_orders"]) {
     try {
       const cols = await columnsOf(sql, table);
       if (!cols) continue;
@@ -368,6 +366,7 @@ export async function disputeOpen(request, env) {
     throw new HttpError(dupe ? 409 : 429, dupe ? "A dispute is already open for that." : `You can have ${MAX_OPEN_DISPUTES} open disputes at a time. Wait for one to be resolved.`);
   }
   const id = Number(made[0].id);
+  if (kind === "order") await sql`UPDATE biz_escrow SET disputed = true WHERE order_id = ${refId} AND state = 'held'`.catch(() => {});   // pause automatic release while staff look
   await sql`INSERT INTO company_log (company_id, actor, action, detail) VALUES (${Number(mine.id)}::bigint, ${who.name}::text, 'dispute opened', ${`#${id}`}::text)`.catch(() => {});
   const other = Number(mine.id) === buyer ? seller : buyer;
   const [o] = await sql`SELECT name FROM companies WHERE id = ${other}`;
@@ -474,7 +473,15 @@ export async function disputeResolve(request, env, ctx, url, params) {
   const done = await sql`UPDATE company_disputes SET status = 'resolved', outcome = ${outcome}::text, resolution_note = ${note}::text, resolved_by = ${user.id}::bigint, resolved_at = now() WHERE id = ${Number(d.id)} AND status = 'open' RETURNING id`;
   if (!done.length) throw new HttpError(409, "That dispute was already resolved.");
   await forgetTrust(sql, d.buyer_id, d.seller_id);
-  await audit(sql, user.id, "biz_dispute_resolve", { id: Number(d.id), kind: d.kind, refId: Number(d.ref_id), outcome });
+  // a dispute about an order also settles the money held in escrow for it
+  let settled = "none";
+  if (d.kind === "order" && outcome !== "dismissed") {
+    try { settled = await (await import("./bizmoney.js")).settleOrderEscrow(env, sql, Number(d.ref_id), outcome, `Staff (${user.username})`); }
+    catch (e) { console.error("escrow settle failed", e); }
+  } else if (d.kind === "order") {
+    await sql`UPDATE biz_escrow SET disputed = false WHERE order_id = ${Number(d.ref_id)} AND state = 'held'`.catch(() => {});   // dismissed: normal timing resumes
+  }
+  await audit(sql, user.id, "biz_dispute_resolve", { id: Number(d.id), kind: d.kind, refId: Number(d.ref_id), outcome, escrow: settled });
   await tell(env, await runnersOf(sql, [Number(d.buyer_id), Number(d.seller_id)]), "Dispute resolved", `${OUTCOMES[outcome]}. Open the dispute to read the team's note.`, `dispute-${Number(d.id)}-resolved`);
   return json({ ok: true, message: `Resolved: ${OUTCOMES[outcome].toLowerCase()}.` });
 }

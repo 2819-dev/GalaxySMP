@@ -1270,6 +1270,11 @@ Find it at galaxymc.us/partner.`,
     title: "Galaxy Business: sign in with Galaxy ID",
     body: "The Galaxy Business app (biz.galaxymc.us) no longer asks for your username and password. If you are already signed in on galaxymc.us, tap Sign in with Galaxy ID and you are in straight away, with nothing to type. If you are not, sign in on galaxymc.us once (two-step sign-in included) and try again. The app only receives a one-time sign-in that lasts two minutes and never sees your password. There is also a Sign out button in the app.",
   },
+  {
+    id: "2026-12-15-galaxy-business-v2",
+    title: "Galaxy Business 2.0",
+    body: "Galaxy Business (biz.galaxymc.us) has a new Home screen with a daily briefing, a workspace for every company you run or work at, and a lot more. Money: recurring invoices, quotes and orders, bulk orders with volume discounts, escrow, company loans and a profit and loss report. Team: roles and permissions, shifts and time off, bonuses, raises and private reviews, referral hiring, and a work history on player profiles. Reputation: verified companies, a trust score, disputes, search filters with saved searches, and company themes with a pinned announcement. Investing: dividend history and a standing dividend, share splits, buybacks and shareholder votes. Insights: price alerts, a watchlist, a weekly digest, portfolio insights and company analytics. The app also works offline for what you last opened, sends alerts to your phone, shares company cards, and staff can freeze a company and see an activity log. The #Business channel in the community is now just the stock market, with a button to get the Galaxy Business app.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

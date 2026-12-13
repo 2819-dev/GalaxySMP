@@ -6,6 +6,7 @@ import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { me, linked, clean, loadActive, canSee, debit, pay, dollars, bizTier } from "./stocks.js";
 import { BIZ_TIERS } from "../../public/js/stock-math.js";
+import { assertNotFrozen } from "./bizadmin.js";
 
 // Invoice limits and the platform fee follow the BIZ plan (BIZ $5,000 / 1%, BIZ+ $15,000 / 0.5%, BIZ Pro+ $50,000 / 0%).
 const MAX_PENDING_INVOICES = 5, MAX_PARTNERS = 10;
@@ -124,6 +125,7 @@ export async function payInvoiceCore(env, sql, who, id) {
   const [inv] = await sql`SELECT i.*, t.owner_xuid AS payer_xuid, t.name AS payer_name, t.ticker AS payer_ticker, f.owner_xuid AS seller_xuid, f.owner_name AS seller_name, f.name AS seller_name_co, f.ticker AS seller_ticker
                             FROM company_invoices i JOIN companies t ON t.id = i.to_id AND t.status = 'active' JOIN companies f ON f.id = i.from_id AND f.status = 'active' WHERE i.id = ${id}`;
   if (!inv || inv.payer_xuid !== who.xuid) throw new HttpError(404, "That invoice isn't addressed to a company you founded.");
+  await assertNotFrozen(sql, inv.to_id); await assertNotFrozen(sql, inv.from_id);
   const claim = await sql`UPDATE company_invoices SET status = 'paying' WHERE id = ${id} AND status = 'pending' RETURNING id`;
   if (!claim.length) throw new HttpError(409, "That invoice was already handled.");
   const amount = Number(inv.amount_cents), fee = Math.round(amount * BIZ_TIERS[await bizTier(env, sql, inv.seller_xuid)].invoiceFee);

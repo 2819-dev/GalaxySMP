@@ -285,6 +285,7 @@ async function runFound(env, sql, who, { name, ticker, kind, description, seed, 
 async function loadActive(sql, id) {
   const [c] = await sql`SELECT * FROM companies WHERE id = ${id} AND status = 'active'`;
   if (!c) throw new HttpError(404, "That company isn't on the market.");
+  if (c.frozen_at) throw new HttpError(423, `This company is frozen by staff${c.frozen_reason ? `: ${c.frozen_reason}` : ""}.`);
   return c;
 }
 const whole = (v) => {

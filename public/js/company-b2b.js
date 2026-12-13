@@ -4,7 +4,7 @@ import { money } from "/js/money.js";
 import { INDUSTRIES } from "/js/stock-math.js";
 
 const ago = (iso) => { const m = Math.max(1, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
-const STATUS = { pending: "Unpaid", paid: "Paid", declined: "Declined", cancelled: "Cancelled", paying: "Paying…" };
+const STATUS = { pending: "Unpaid", paid: "Paid", declined: "Declined", cancelled: "Cancelled", paying: "Paying…", escrow: "In escrow" };
 
 export async function mountB2B(view, { toast, openCompany, refresh }) {
   let d;
