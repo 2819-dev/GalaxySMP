@@ -84,10 +84,10 @@ export const PIXEL = {
   // a starry night over dark hills
   night(g, o) {
     const u = o.u;
-    bands(g, o, ["#060a22", "#15174a", "#32286f"]);
+    bands(g, o, ["#06182a", "#0e3a48", "#3a2a82"]);
     stars(g, o, 80, 11, { tint: o.cur[2] && `rgb(${o.cur[2].map((v) => Math.round(v + (255 - v) * 0.4)).join(",")})` });
     picture(g, "moon", o.W * 0.74, o.H * 0.1 + Math.sin(o.t * 0.4) * u, u * 12);
-    clouds(g, o, "rgba(140,130,210,.28)", { rows: 3, y0: 0.14, y1: 0.4, seed: 5 });
+    clouds(g, o, "rgba(120,220,210,.24)", { rows: 3, y0: 0.14, y1: 0.4, seed: 5 });
     hills(g, o, { base: 0.82, amp: 0.05, seed: 21, grass: "#1f3f4a", dirt: "#1b2a3a", dirt2: "#17243a", stone: "#121a2e", f: [0.8, 1.9] });
     hills(g, o, { base: 0.9, amp: 0.045, seed: 33, grass: "#2f7a3a", dirt: "#4b3320", dirt2: "#413020", stone: "#2c2c38", trees: 4, leaf: "#1f5a2a", leaf2: "#194a22", trunk: "#3d2a18", f: [1.3, 2.7] });
   },

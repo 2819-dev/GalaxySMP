@@ -1170,6 +1170,11 @@ Find it at galaxymc.us/partner.`,
     title: "New look: Aurora and Cotton Candy",
     body: "The whole website has a new look. Dark mode is now Aurora, with deep teal-navy skies drifting into violet and glowing mint and cyan accents. Light mode is Cotton Candy, with soft pink, lavender and sky-blue pastels and bubblegum buttons. Buttons, cards, the Community chat and Direct Messages all use the new colours, and season themes still work.",
   },
+  {
+    id: "2026-12-13-aurora-lock-wrapped",
+    title: "Aurora look for the closed page and Galaxy Wrapped",
+    body: "The page shown while the site is closed and Galaxy Wrapped now match the new Aurora look. The closed page has the aurora sky and a teal-and-violet planet, and follows your device's light or dark setting (Cotton Candy in light). Wrapped uses Aurora colours for its story slides and the pixel night sky.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

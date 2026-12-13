@@ -36,10 +36,10 @@ const lighten = (hex, k) => `rgb(${hexRgb(hex).map((v) => Math.round(v + (255 - 
 // ===================================================================
 // Slides
 // ===================================================================
-const THEMES = [
-  ["#240a52", "#ff2d95", "#27e6ff", "#ffe14a"], ["#06224d", "#2f8bff", "#2cff9a", "#d6ff4a"], ["#3a0b16", "#ff6a1f", "#ffcf3d", "#ff3d8b"],
-  ["#052d29", "#19f0b4", "#3d7bff", "#e0ff4f"], ["#2a0847", "#9a4dff", "#ff4fa3", "#4ff3ff"], ["#3a1d05", "#ffb21f", "#ff3d5a", "#fff08a"],
-  ["#081a40", "#3d8dff", "#c25bff", "#5bffe0"], ["#0b3012", "#6dff3a", "#19f0e6", "#fff36a"],
+const THEMES = [   // Aurora palettes: [sky, glow 1, glow 2, accent]
+  ["#0a2a33", "#2fe0b4", "#6a4fdc", "#b8ffe9"], ["#0c2038", "#3d9bff", "#2fe0b4", "#c6f7ff"], ["#1a1848", "#a98bff", "#ff8fd0", "#ffe1f3"],
+  ["#07302f", "#19f0b4", "#4f8bff", "#d8ffe9"], ["#261452", "#9a6bff", "#ff6fb8", "#8ff3ff"], ["#1a2250", "#6fd0ff", "#c25bff", "#a8ffe8"],
+  ["#0b2442", "#4fb6ff", "#8a6bff", "#9bffe6"], ["#0a3030", "#5ff0c0", "#3d7bff", "#e6ffb0"],
 ];
 
 // ===================================================================
@@ -480,7 +480,7 @@ function shareCanvas(d, period, { level = 0, xp = 0 } = {}) {
   const PIXFONT = '"Jersey 15", "Courier New", monospace';
   const font = (size) => `${size}px ${PIXFONT}`;
   // the night sky and hills (the same world as the slides)
-  PIXEL.night(g, { W, H, t: 3.2, beat: 0, a: 1, u: 12, boost: 0, cur: [[255, 92, 200], [79, 235, 253], [255, 216, 79]] });
+  PIXEL.night(g, { W, H, t: 3.2, beat: 0, a: 1, u: 12, boost: 0, cur: [[47, 224, 180], [111, 208, 255], [169, 139, 255]] });
   const shade = g.createLinearGradient(0, 0, 0, H); shade.addColorStop(0, "rgba(0,0,0,.25)"); shade.addColorStop(0.25, "rgba(0,0,0,0)"); shade.addColorStop(1, "rgba(0,0,0,.1)");
   g.fillStyle = shade; g.fillRect(0, 0, W, H);
   const text = (txt, x, y, size, col, { shadow = Math.max(3, Math.round(size / 14)), align = "left" } = {}) => {
@@ -881,7 +881,7 @@ async function load() {
     sky.width = w; sky.height = ht;
     const g = sky.getContext("2d");
     g.imageSmoothingEnabled = false;
-    PIXEL.night(g, { W: w, H: ht, t: 4, beat: 0, a: 1, u: 6, boost: 0, cur: [[255, 92, 200], [79, 235, 253], [255, 216, 79]] });
+    PIXEL.night(g, { W: w, H: ht, t: 4, beat: 0, a: 1, u: 6, boost: 0, cur: [[47, 224, 180], [111, 208, 255], [169, 139, 255]] });
   };
   if ("ResizeObserver" in window) new ResizeObserver(paintHero).observe(hero); else window.addEventListener("resize", paintHero);
   const others = d.periods.filter((p) => p.key !== d.featured);

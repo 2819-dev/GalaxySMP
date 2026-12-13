@@ -205,3 +205,13 @@ html[data-theme="light"] :is(.seg button)[aria-pressed="true"], html[data-theme=
 @media (max-width: 760px) {
   .btn { border-radius: 12px; }
 }
+
+/* ---------- Wrapped ---------- */
+.wr-hero { background: linear-gradient(140deg, #0a2a33 0%, #0c2038 40%, #261452 100%); border: 1px solid rgba(130, 225, 210, .26); box-shadow: 0 24px 70px -22px rgba(47, 208, 170, .45); }
+.wr-hero-bg i:nth-child(1) { background: #a98bff; }
+.wr-hero-bg i:nth-child(2) { background: #2fe0b4; }
+.wr-hero-bg i:nth-child(3) { background: #4f8bff; }
+.wr-overlay { background: radial-gradient(130% 90% at 50% 18%, var(--c0, #0a2a33), #060f1a 125%); }
+.wr-past-item { background: rgba(47, 208, 170, .07); }
+html[data-theme="light"] .wr-hero { border-color: #efc4de; box-shadow: 0 24px 60px -28px rgba(200, 90, 170, .6); }
+html[data-theme="light"] .wr-past-item { background: #fff; border-color: #f1cfe5; }
