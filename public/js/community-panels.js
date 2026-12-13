@@ -132,7 +132,7 @@ export function showPanel(channel, context) {
     companies: (el) => import("/js/stocks.js").then((m) => {
       const body = h("div", { class: "sx-app" });
       el.append(body);
-      helpers.setCleanup?.(m.mountStocks(body, { toast: helpers.toast }));
+      helpers.setCleanup?.(m.mountStocks(body, { toast: helpers.toast, channel: true }));
     }),
     auction: (el) => import("/js/marketplace.js").then((m) => m.renderMarketplace(el, helpers)),
     streams: (el) => import("/js/streams.js").then((m) => m.renderStreams(el, helpers)),

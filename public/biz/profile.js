@@ -3,6 +3,7 @@
 import { h, getJson, postJson, field, openDialog } from "/js/dialog.js";
 import { money } from "/js/money.js";
 import { INDUSTRIES } from "/js/stock-math.js";
+import { shareCompany } from "/biz/share.js";
 import { mountStocks } from "/js/stocks.js";
 import { manageDialog } from "/js/company-manage.js";
 
@@ -66,6 +67,7 @@ export function profilePage(page, { id, toast, biz }) {
           bz.profile.tagline ? h("p", { class: "bp-tag", text: bz.profile.tagline }) : null),
         h("div", { class: "bp-actions" },
           h("button", { type: "button", class: "btn btn-primary", text: "Trade shares", onclick: async () => { await helper.ready; helper.detail(id); } }),
+          h("button", { type: "button", class: "btn btn-secondary", text: "Share", onclick: () => shareCompany(c, { toast, rating: bz.rating?.count ? bz.rating.avg : 0 }) }),
           h("button", { type: "button", class: "btn btn-secondary", text: d.watched ? "★ Following" : "☆ Follow", onclick: () => act(`/api/stocks/${id}/watch`, { on: !d.watched }) }),
           mod ? h("button", { type: "button", class: "btn btn-secondary", text: "Manage", onclick: () => manageDialog({ id, toast, onChange: load }) }) : null)),
       h("div", { class: "bp-meta" },

@@ -1,0 +1,13 @@
+// Galaxy Business: every feature module registers its routes (and optional 5-minute job) here.
+import * as admin from "./bizadmin.js";
+
+export const MODULES = [admin];
+export const routes = MODULES.flatMap((m) => m.routes || []);
+
+// Runs each module's cron(env) (every 5 minutes). One failing module never stops the others.
+export async function cronAll(env) {
+  for (const m of MODULES) {
+    if (typeof m.cron !== "function") continue;
+    try { await m.cron(env); } catch (e) { console.error("business job failed", e); }
+  }
+}

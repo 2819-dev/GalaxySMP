@@ -258,3 +258,11 @@ html[data-theme="light"] .sx-kind { color: #0b8f7b; } html[data-theme="light"] .
 .sx-reply { flex-basis: 100%; margin: 0; font-size: .82rem; color: var(--text-3); }
 .sx-role-pro { background: linear-gradient(120deg, #7c8cff, #c084fc); color: #fff; border-color: transparent; }
 .sx-role-plus { background: rgba(52, 211, 153, .16); color: #34d399; border-color: transparent; }
+
+/* Business channel is stocks only; a banner points to the Galaxy Business app */
+.sx-plus.sx-getapp-mini { width: auto; padding: 0 14px; font-size: .85rem; text-decoration: none; }
+.sx-getapp { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-2); }
+.sx-getapp > div { flex: 1 1 220px; min-width: 0; }
+.sx-getapp b { display: block; margin-bottom: 2px; }
+.sx-getapp span { color: var(--text-2); font-size: .9rem; }
+.sx-getapp .btn { text-decoration: none; }

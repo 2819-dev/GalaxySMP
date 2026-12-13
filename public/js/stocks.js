@@ -35,7 +35,7 @@ function line(values, w, hgt, cls) {
 let stopPrevious = null;
 // Options for the standalone Business app (biz.galaxymc.us): bare = no top bar or bottom bar (the app has its own), tab = which view to show,
 // onOpen(id) = open a company page instead of the dialog, keep = a hidden helper that only provides .detail(id).
-export function mountStocks(body, { toast, bare = false, tab: startTab = "market", onOpen = null, keep = false }) {
+export function mountStocks(body, { toast, bare = false, tab: startTab = "market", onOpen = null, keep = false, channel = false }) {
   if (!keep && stopPrevious) { stopPrevious(); stopPrevious = null; }
   body.querySelectorAll(".sx").forEach((e) => e.remove());   // never two copies, even if the tab is drawn twice
   let data = null;
@@ -60,13 +60,16 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
     if (!bare) parts.push(h("header", { class: "sx-appbar" },
       h("button", { type: "button", class: "sx-back", "aria-label": "Back to channels", onclick: goBack }, h("span", { "aria-hidden": "true", text: "←" }), " Back"),
       h("h1", { text: ({ market: "Market", portfolio: "Portfolio", b2b: "Business to business", mine: "My companies", more: more === "leaders" ? "Top investors" : more === "rank" ? "Rankings" : "Activity" })[tab] }),
-      h("button", { type: "button", class: "sx-plus", "aria-label": "Start a company", onclick: foundDialog, text: "＋" })));
+      channel ? h("a", { class: "sx-plus sx-getapp-mini", href: BIZ_APP, target: "_blank", rel: "noopener", "aria-label": "Get the Galaxy Business app", text: "App" })
+        : h("button", { type: "button", class: "sx-plus", "aria-label": "Start a company", onclick: foundDialog, text: "＋" })));
+    if (channel && (tab === "market" || tab === "portfolio")) parts.push(getAppBanner(mineCos.length));
     if (tab === "market" || tab === "portfolio") parts.push(h("div", { class: "sx-cards" },
       card("Your shares", money(pf.value), `${data.companies.filter((c) => c.held).length} positions`),
       card("Profit / loss", `${pf.pnl >= 0 ? "+" : "-"}${money(Math.abs(pf.pnl))}`, `${money(pf.cost)} invested`, tone(pf.pnl)),
       m ? card("Galaxy Market", money(m.cap), `${pct(m.change24)} today`, tone(m.change24)) : null));
     if (data.me && !data.me.linked) parts.push(h("p", { class: "sx-warn", text: "Link your Minecraft account first (Account > Link) to buy, sell or start a company." }));
-    const tabs = [["market", "🏪", "Market"], ["portfolio", "💼", "Portfolio"], ["b2b", "🤝", "B2B"], ["mine", "🏢", "Mine"], ["more", "☰", "More"]];
+    const tabs = channel ? [["market", "🏪", "Market"], ["portfolio", "💼", "Portfolio"], ["more", "☰", "More"]]
+      : [["market", "🏪", "Market"], ["portfolio", "💼", "Portfolio"], ["b2b", "🤝", "B2B"], ["mine", "🏢", "Mine"], ["more", "☰", "More"]];
     const alert = mineCos.some((c) => c.todo);
     const view = h("div", { class: "sx-view" });
     parts.push(view);
@@ -82,6 +85,13 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
       view.append(h("div", { class: "sx-filters" }, ...[["activity", "Activity"], ["rank", "Rankings"], ["leaders", "Top investors"]].map(([k, l]) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(more === k), text: l, onclick: () => { more = k; draw(); } }))));
       if (more === "activity") { activityView(view); loadHistory(); } else if (more === "rank") rankingsView(view); else leadersView(view);
     }
+  }
+
+  const BIZ_APP = "https://biz.galaxymc.us";
+  function getAppBanner(mine) {
+    return h("div", { class: "sx-getapp" },
+      h("div", {}, h("b", { text: "Running a company?" }), h("span", { text: mine ? " Manage your team, invoices and payroll in the Galaxy Business app." : " Start one, hire a team, send invoices and do business in the Galaxy Business app." })),
+      h("a", { class: "btn btn-primary", href: BIZ_APP, target: "_blank", rel: "noopener", text: "Get the business app" }));
   }
 
   function goBack() {
@@ -506,6 +516,7 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
   const stop = () => clearInterval(timer);
   if (!keep) stopPrevious = stop;
   stop.detail = detail;
+  stop.found = foundDialog;
   stop.ready = loaded;
   return stop;
 }

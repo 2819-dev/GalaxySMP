@@ -71,6 +71,7 @@ import * as engage from "./routes/engage.js";
 import { isActingRequest, getUser } from "./lib/auth.js";
 import { ensureSchema } from "./lib/autoschema.js";
 import { lockdownGate, lockdownState } from "./lib/lockdown.js";
+import { routes as bizRoutes, cronAll as bizCron } from "./routes/bizindex.js";
 
 export { CommunityHub } from "./chat/hub.js";
 export { VoiceHub } from "./voice/hub.js";
@@ -543,6 +544,7 @@ const routes = [
   ["GET", "/api/mod/welcome", help.adminGetWelcome],
   ["POST", "/api/mod/welcome/:action", help.adminWelcomeAction],
 ];
+routes.push(...bizRoutes);
 
 function matchPath(pattern, pathname) {
   const a = pattern.split("/");
@@ -590,7 +592,7 @@ export default {
   async scheduled(event, env, ctx) {
     // Local testing only (DEBUG_PUSH is set in .dev.vars, never on the live site): post the recap now.
     if (env.DEBUG_PUSH && event.cron === "recap-test") return ctx.waitUntil(import("./routes/recap.js").then((m) => m.weeklyRecap(env, true)));
-    if (event.cron === "*/5 * * * *") ctx.waitUntil(ensureSchema(env).then(() => features.tick(env)).catch((e) => console.error("5-minute jobs failed", e)));
+    if (event.cron === "*/5 * * * *") ctx.waitUntil(ensureSchema(env).then(() => features.tick(env)).then(() => bizCron(env)).catch((e) => console.error("5-minute jobs failed", e)));
     else ctx.waitUntil(notifyRoutes.daily(env, event.cron).catch((e) => console.error("daily notifications failed", e)));
   },
 
@@ -606,6 +608,8 @@ export default {
     if (url.hostname.startsWith("cube.") && !url.pathname.startsWith("/api/")) {
       return Response.redirect(`https://galaxymc.us/cube${url.search}`, 302);
     }
+    // Share links for companies show a preview, then open the app
+    if (/^\/share\/\d{1,12}$/.test(url.pathname)) return (await import("./routes/bizshare.js")).sharePage(request, env, url);
     // biz.galaxymc.us is the standalone Galaxy Business app (a separate installable app). It is the same site and data, with its own pages from /biz.
     // The app opens at "/", and any page-like address (a path with no file ending) opens the app. galaxymc.us/biz also opens it.
     if (!url.pathname.startsWith("/api/") && (url.hostname === "biz.galaxymc.us" || url.pathname === "/biz" || url.pathname === "/biz/")) {
