@@ -65,7 +65,7 @@ import * as friendStreaks from "./routes/friendstreaks.js";
 import * as merch from "./routes/merch.js";
 import * as cart from "./routes/cart.js";
 import * as engage from "./routes/engage.js";
-import { isActingRequest } from "./lib/auth.js";
+import { isActingRequest, getUser } from "./lib/auth.js";
 import { ensureSchema } from "./lib/autoschema.js";
 import { lockdownGate, lockdownState } from "./lib/lockdown.js";
 
@@ -77,7 +77,7 @@ export { StreamRoom } from "./streams/room.js";
 // Each entry: [method, path, handler]. A path segment like ":id" matches any value.
 const routes = [
   ["GET", "/api/status", (req, env, ctx) => handleStatus(req, ctx, env)],
-  ["GET", "/api/health", (req, env) => health(env)],
+  ["GET", "/api/health", (req, env) => health(env, req)],
   ["GET", "/api/store/mine", (req, env) => storeMine(req, env)],
   ["POST", "/api/store/promo", (req, env) => promos.checkRoute(req, env)],
   ["GET", "/api/panel/promos", (req, env) => promos.listRoute(req, env)],
@@ -513,7 +513,7 @@ function matchPath(pattern, pathname) {
 
 // Lets you check, from a browser, that the settings reached the app.
 // It never shows the values themselves.
-async function health(env) {
+async function health(env, request) {
   const result = {
     ok: true,
     settings: {
@@ -534,6 +534,9 @@ async function health(env) {
   } else {
     result.ok = false;
   }
+  // Strangers only learn "up or not". The details (which settings exist, how many channels) are for the owner.
+  const who = await getUser(request, env).catch(() => null);
+  if (!who?.owner) return json({ ok: result.ok });
   return json(result);
 }
 
