@@ -1,0 +1,37 @@
+/* Galaxy Business look: clean, bright and card-based, with big rounded cards, pill buttons and a pink-coral accent.
+   Everything in the app reads these variables, so one place sets the whole look (light is the default, dark is an option). */
+:root, html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff; --bg-raised: #ffffff; --surface: #ffffff; --surface-2: #f6f6f8; --surface-3: #ecedf1;
+  --border: #e7e7ea; --border-strong: #cfd0d8; --text: #0d0c22; --text-2: #3d3d4e; --text-3: #6e6d7a;
+  --accent: #e5457a; --accent-hover: #d2366b; --accent-text: #c92e66; --accent-tint: rgba(229, 69, 122, .1);
+  --ink: #0d0c22; --ink-text: #ffffff;
+  --ok: #0f9f6e; --bad: #d93a3a; --warn: #b7791f;
+  --btn-grad: #0d0c22; --btn-glow: rgba(13, 12, 34, .25);
+  --radius: 14px; --radius-lg: 22px; --shadow: 0 1px 2px rgba(13, 12, 34, .05), 0 8px 24px -12px rgba(13, 12, 34, .12);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e0d16; --bg-raised: #14131e; --surface: #17161f; --surface-2: #1d1c28; --surface-3: #262535;
+  --border: #2a2938; --border-strong: #3a3950; --text: #f4f3fa; --text-2: #c4c3d3; --text-3: #8c8ba0;
+  --accent: #ff5c92; --accent-hover: #ff7aa6; --accent-text: #ff7aa6; --accent-tint: rgba(255, 92, 146, .14);
+  --ink: #f4f3fa; --ink-text: #0e0d16;
+  --ok: #34d399; --bad: #f87171; --warn: #fbbf24;
+  --btn-grad: #f4f3fa; --btn-glow: rgba(255, 255, 255, .12);
+  --radius: 14px; --radius-lg: 22px; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px -14px rgba(0, 0, 0, .6);
+}
+/* pill buttons: solid ink for the main action, soft outline for the rest */
+body.biz .btn { border-radius: 999px; font-weight: 700; padding-inline: 1.1rem; }
+body.biz .btn-primary { background: var(--ink); color: var(--ink-text); box-shadow: none; }
+body.biz .btn-primary:hover { background: var(--ink); filter: none; opacity: .88; transform: none; }
+body.biz .btn-secondary { background: var(--surface); border: 1px solid var(--border-strong); }
+body.biz .btn-secondary:hover { border-color: var(--text-3); }
+body.biz .sx-tab[aria-selected="true"], body.biz .sx-plus, body.biz .sx-role-founder { background: var(--ink); color: var(--ink-text); }
+body.biz .input, body.biz select.input, body.biz textarea.input { border-radius: 12px; background: var(--surface); }
+body.biz .input:focus { outline-color: var(--accent); }
+body.biz .dialog { border-radius: 24px; }
+/* cards: big radius, hairline border, soft shadow on hover */
+.biz-card, .biz-kpi, .biz-co, .biz-plancard { border-radius: var(--radius-lg); }
+.biz-card:hover, .biz-co:hover { box-shadow: var(--shadow); }
+.biz-tier.pro { background: linear-gradient(120deg, #e5457a, #f59e0b); color: #fff; }
+.biz-tier.plus { background: var(--accent-tint); color: var(--accent-text); }

@@ -29,7 +29,7 @@ const TITLES = { home: "Home", discover: "Discover", portfolio: "Portfolio", bus
 let me = null, biz = null, stop = null, deferredInstall = null;
 
 // ---- theme ----
-const theme = () => { try { return localStorage.getItem("biz_theme") || "dark"; } catch { return "dark"; } };
+const theme = () => { try { return localStorage.getItem("biz_theme") || "light"; } catch { return "light"; } };
 function applyTheme(t) {
   document.documentElement.dataset.theme = t;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f5f6fb" : "#0b0e1a");
