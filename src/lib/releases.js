@@ -1205,6 +1205,11 @@ Find it at galaxymc.us/partner.`,
     title: "Stock Market works while the server is offline",
     body: "Starting a company, buying shares and paying dividends no longer need the game server to be online. If it is offline, the action waits under \"Your recent actions\" in the Stocks tab and goes through by itself within a few minutes of the server coming back. Your money is only taken at that moment, and you can cancel a waiting action at any time. Waiting actions are cancelled after 48 hours.",
   },
+  {
+    id: "2026-12-13-stock-pro",
+    title: "Stock Market: orders, watchlist and market stats",
+    body: "The Stocks tab now works more like a real exchange. Place limit orders (buy when the price falls to your price, sell when it rises to it) and stop-losses (sell automatically if the price drops). They are checked every few minutes and last 30 days. Star companies to build a watchlist, see price charts for 1 day, 1 week, 1 month or all time, all-time high and low, and dividend yield. There is also a Galaxy Market summary (total value, how many are rising or falling), a history of your trades and dividends, and a Top investors list.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

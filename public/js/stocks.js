@@ -40,6 +40,7 @@ export function mountStocks(body, { toast }) {
   body.append(root);
 
   async function load() {
+    history = null;
     try { data = await getJson("/api/stocks"); } catch (e) { root.replaceChildren(h("p", { class: "sx-empty", text: e.message || "Couldn't load the stock market." })); return; }
     draw();
   }
@@ -53,6 +54,12 @@ export function mountStocks(body, { toast }) {
         h("div", {}, h("span", { class: "sx-k", text: "Invested" }), h("b", { text: money(pf.cost) })),
         h("div", {}, h("span", { class: "sx-k", text: "Profit / loss" }), h("b", { class: `sx-${tone(pf.pnl)}`, text: `${pf.pnl >= 0 ? "+" : "-"}${money(Math.abs(pf.pnl))}` }))),
       h("button", { type: "button", class: "btn btn-primary sx-new", text: "Start a company", onclick: foundDialog })));
+    const m = data.market;
+    if (m) parts.push(h("div", { class: "sx-index" },
+      h("div", {}, h("span", { class: "sx-k", text: "Galaxy Market" }), h("b", { text: money(m.cap) }), h("span", { class: `sx-chg sx-${tone(m.change24)}`, text: `${pct(m.change24)} today` })),
+      h("div", {}, h("span", { class: "sx-k", text: "Rising / falling" }), h("b", {}, h("span", { class: "sx-up", text: String(m.up) }), " / ", h("span", { class: "sx-down", text: String(m.down) }))),
+      h("div", {}, h("span", { class: "sx-k", text: "Traded today" }), h("b", { text: money(m.volume24) })),
+      h("div", {}, h("span", { class: "sx-k", text: "Companies" }), h("b", { text: String(m.companies) }))));
     parts.push(h("p", { class: "sx-note", text: "Prices move when people buy and sell. You can make money or lose it, and a 2% fee applies to every trade. Only invest what you can afford to lose." }));
     if (me && !me.linked) parts.push(h("p", { class: "sx-warn", text: "Link your Minecraft account first (Account > Link) to buy, sell or start a company." }));
 
@@ -64,7 +71,7 @@ export function mountStocks(body, { toast }) {
           o.status === "pending" ? h("button", { type: "button", class: "sx-chip", text: "Cancel", onclick: async () => { try { await postJson(`/api/stocks/orders/${o.id}/cancel`, {}); } catch (e) { toast(e.message); } load(); } }) : null))));
     }
     const filters = h("div", { class: "sx-filters" },
-      ...[["all", "All"], ["company", "Companies"], ["shop", "Shops"], ["mine", "My shares"]].map(([k, l]) =>
+      ...[["all", "All"], ["company", "Companies"], ["shop", "Shops"], ["mine", "My shares"], ["watch", "★ Watchlist"], ["history", "History"], ["leaders", "Top investors"]].map(([k, l]) =>
         h("button", { type: "button", class: "sx-chip", "aria-pressed": String(kind === k), text: l, onclick: () => { kind = k; draw(); } })),
       (() => {
         const s = h("select", { class: "input sx-sort", "aria-label": "Sort companies" },
@@ -75,19 +82,41 @@ export function mountStocks(body, { toast }) {
       })());
     parts.push(filters);
 
-    let list = data.companies.filter((c) => (kind === "all" ? true : kind === "mine" ? c.held : c.kind === kind));
+    if (kind === "history") { parts.push(historyView()); root.replaceChildren(...parts); loadHistory(); return; }
+    if (kind === "leaders") {
+      parts.push(h("div", { class: "sx-holders sx-leaders" }, h("b", { text: "Top investors (value of their shares now)" }),
+        ...(data.leaders?.length ? data.leaders.map((x, i) => h("div", {}, h("span", { text: `${i + 1}. ${x.name} · ${x.positions} ${x.positions === 1 ? "company" : "companies"}` }), h("span", { text: money(x.value) }))) : [h("p", { class: "sx-empty", text: "Nobody owns shares yet." })])));
+      root.replaceChildren(...parts); return;
+    }
+    let list = data.companies.filter((c) => (kind === "all" ? true : kind === "mine" ? c.held : kind === "watch" ? c.watched : c.kind === kind));
     const by = { cap: (a, b) => b.marketCap - a.marketCap, up: (a, b) => b.change24 - a.change24, down: (a, b) => a.change24 - b.change24, vol: (a, b) => b.volume24 - a.volume24, new: (a, b) => new Date(b.createdAt) - new Date(a.createdAt) };
     list = [...list].sort(by[sort]);
-    if (!list.length) parts.push(h("p", { class: "sx-empty", text: kind === "mine" ? "You don't own any shares yet." : "No companies yet. Be the first to start one." }));
+    if (!list.length) parts.push(h("p", { class: "sx-empty", text: kind === "mine" ? "You don't own any shares yet." : kind === "watch" ? "Your watchlist is empty. Open a company and tap Watch." : "No companies yet. Be the first to start one." }));
     else parts.push(h("div", { class: "sx-list" }, list.map(row)));
     root.replaceChildren(...parts);
+  }
+
+  let history = null;
+  async function loadHistory() {
+    if (history) return;
+    try { history = await getJson("/api/stocks/history"); } catch (e) { toast(e.message); return; }
+    if (kind === "history") draw();
+  }
+  function historyView() {
+    if (!history) return h("p", { class: "sx-empty", text: "Loading…" });
+    if (!history.trades.length) return h("p", { class: "sx-empty", text: "No trades yet. Your buys, sells and dividends show up here." });
+    const names = { buy: "Bought", sell: "Sold", found: "Started", dividend: "Dividend paid", delist: "Delisted" };
+    return h("div", { class: "sx-holders sx-leaders" },
+      history.dividends?.length ? h("div", { class: "sx-divs" }, h("b", { text: "Dividends you've received" }), ...history.dividends.map((d) => h("div", {}, h("span", { text: `${d.name} (${d.ticker})` }), h("span", { class: "sx-up", text: `+${money(d.cents)}` })))) : null,
+      h("b", { text: "Your trades" }),
+      ...history.trades.map((x) => h("div", {}, h("span", { text: `${names[x.side] || x.side}${x.shares ? ` ${x.shares}` : ""} · ${x.ticker} · ${new Date(x.at).toLocaleDateString()}` }), h("span", { text: money(x.cents) }))));
   }
 
   function row(c) {
     const t = tone(c.change24);
     return h("button", { type: "button", class: "sx-row", onclick: () => detail(c.id) },
       h("div", { class: "sx-id" },
-        h("span", { class: "sx-tick", text: c.ticker }),
+        h("span", { class: "sx-tick", text: `${c.watched ? "★ " : ""}${c.ticker}` }),
         h("div", {}, h("b", { class: "sx-name", text: c.name }),
           h("span", { class: "sx-sub", text: `${c.kind === "shop" ? "Shop" : "Company"} by ${c.owner}${c.held ? ` · you own ${c.held.shares}` : ""}` }))),
       line(c.spark || [c.price], 80, 30, `sx-spark sx-${t}`),
@@ -102,13 +131,34 @@ export function mountStocks(body, { toast }) {
     const qty = h("input", { class: "input", type: "number", min: 1, max: 100, value: 1, inputmode: "numeric", "aria-label": "Number of shares" });
     const preview = h("p", { class: "sx-prev" });
     let side = "buy";
+    let when = "now";   // now | limit | stop
     const sideBtns = ["buy", "sell"].map((s) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(s === "buy"), text: s === "buy" ? "Buy" : "Sell", onclick: () => { side = s; update(); } }));
     const owned = d.mine?.shares || 0;
     const sellCap = c.mine ? d.founderSellable : owned;
     const k = () => Math.max(1, Math.floor(Number(qty.value) || 1));
+    const target = h("input", { class: "input", type: "number", min: 0.001, step: 0.01, inputmode: "decimal", "aria-label": "Price in dollars", value: (c.price / 100 * (side === "buy" ? 0.9 : 1.1)).toFixed(2) });
+    const whenSel = h("select", { class: "input", "aria-label": "When" });
+    const targetField = field("Trade when the price reaches ($ per share)", target);
+    const setWhen = () => {
+      whenSel.replaceChildren(h("option", { value: "now", text: "Now, at the current price" }), h("option", { value: "limit", text: side === "buy" ? "Limit buy: when it falls to my price" : "Limit sell: when it rises to my price" }),
+        ...(side === "sell" ? [h("option", { value: "stop", text: "Stop-loss: sell if it falls to my price" })] : []));
+      if (when === "stop" && side === "buy") when = "now";
+      whenSel.value = when;
+      targetField.hidden = when === "now";
+    };
+    whenSel.addEventListener("change", () => { when = whenSel.value; target.value = (c.price / 100 * (when === "limit" && side === "sell" ? 1.1 : when === "limit" ? 0.9 : 0.9)).toFixed(2); update(); });
     const update = () => {
       sideBtns.forEach((b, i) => b.setAttribute("aria-pressed", String((i === 0) === (side === "buy"))));
+      setWhen();
       preview.className = "sx-prev";
+      if (when !== "now") {
+        const tp = Math.round(Number(target.value) * 100);
+        const bad = !(tp >= 1) ? "Choose a price." : side === "buy" && tp >= c.price ? "A limit buy waits for the price to fall, so choose a price lower than now." : side === "sell" && when === "limit" && tp <= c.price ? "A limit sell waits for the price to rise, so choose a price higher than now." : when === "stop" && tp >= c.price ? "A stop-loss sells when the price falls, so choose a price lower than now." : null;
+        if (bad) { preview.textContent = bad; preview.classList.add("bad"); return; }
+        if (side === "sell" && k() > sellCap) { preview.textContent = `You can sell up to ${sellCap}.`; preview.classList.add("bad"); return; }
+        preview.textContent = `${side === "buy" ? "Buys" : "Sells"} ${k()} ${k() === 1 ? "share" : "shares"} when the price ${side === "sell" && when === "limit" ? "reaches" : "falls to"} ${px(tp)}. It's checked every few minutes, lasts 30 days, and the normal 2% fee applies. Cancel it any time.`;
+        return;
+      }
       if (side === "buy") {
         const q = quoteBuy(c.reserve, c.pool, k());
         if (!q) { preview.textContent = `You can buy up to ${c.maxBuy} shares at a time.`; preview.classList.add("bad"); return; }
@@ -121,10 +171,19 @@ export function mountStocks(body, { toast }) {
       }
     };
     qty.addEventListener("input", update);
+    target.addEventListener("input", update);
     update();
 
     const chartVals = (d.chart.length ? d.chart.map((p) => p.p) : [c.price]);
-    const extra = [];
+    const chartBox = h("div", { class: "sx-chartbox" }, line(chartVals, 320, 90, `sx-chart sx-${t}`));
+    const rangeBtns = [["1d", "1D"], ["1w", "1W"], ["1m", "1M"], ["all", "All"]].map(([r, l]) => h("button", { type: "button", class: "sx-chip sx-mini", "aria-pressed": String(r === d.range), text: l, onclick: async () => {
+      try { const nd = await getJson(`/api/stocks/${id}?range=${r}`); const v = nd.chart.length ? nd.chart.map((p) => p.p) : [c.price]; chartBox.replaceChildren(line(v, 320, 90, `sx-chart sx-${tone(v[v.length - 1] - v[0])}`)); rangeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === l))); } catch (e) { toast(e.message); }
+    } }));
+    let watched = Boolean(d.watched);
+    const watchBtn = h("button", { type: "button", class: "btn btn-secondary", "aria-pressed": String(watched), text: watched ? "★ Watching" : "☆ Watch", onclick: async () => {
+      try { await postJson(`/api/stocks/${id}/watch`, { on: !watched }); watched = !watched; watchBtn.textContent = watched ? "★ Watching" : "☆ Watch"; watchBtn.setAttribute("aria-pressed", String(watched)); load(); } catch (e) { toast(e.message); }
+    } });
+    const extra = [watchBtn];
     if (c.mine) {
       extra.push(h("button", { type: "button", class: "btn btn-secondary", text: "Pay a dividend", onclick: () => dividendDialog(c, id) }));
     }
@@ -134,14 +193,16 @@ export function mountStocks(body, { toast }) {
       title: `${c.name} (${c.ticker})`,
       body: h("div", { class: "form sx-sheet" },
         h("div", { class: "sx-head" }, h("b", { class: "sx-big", text: px(c.price) }), h("span", { class: `sx-chg sx-${t}`, text: `${pct(c.change24)} today` })),
-        line(chartVals, 320, 90, `sx-chart sx-${t}`),
+        chartBox, h("div", { class: "sx-ranges" }, ...rangeBtns),
         c.description ? h("p", { class: "sx-desc", text: c.description }) : null,
         h("div", { class: "mk-facts" },
           fact("Market value", money(c.marketCap)), fact("Traded today", money(c.volume24)),
+          fact("All-time high", px(d.stats.high)), fact("All-time low", px(d.stats.low)),
+          fact("Dividend yield (30 days)", d.stats.yield30 > 0 ? `${(d.stats.yield30 * 100).toFixed(1)}%` : "None"),
           fact("Founder", c.owner), fact("Shares for sale", `${c.pool} of ${c.total}`), fact("Company cash", money(c.reserve)),
           d.mine ? fact("You own", `${d.mine.shares} (${money(d.mine.cost)} paid)`) : null),
         h("div", { class: "sx-sides" }, ...sideBtns),
-        field("How many shares?", qty), preview,
+        field("Order", whenSel), field("How many shares?", qty), targetField, preview,
         extra.length ? h("div", { class: "sx-extra" }, ...extra) : null,
         d.holders.length ? h("div", { class: "sx-holders" }, h("b", { text: "Biggest owners" }),
           ...d.holders.map((x) => h("div", {}, h("span", { text: `${x.name}${x.founder ? " (founder)" : ""}` }), h("span", { text: `${(x.pct * 100).toFixed(1)}%` })))) : null,
@@ -153,7 +214,11 @@ export function mountStocks(body, { toast }) {
         onClick: async () => {
           if (!data.me?.linked) throw new Error("Link your Minecraft account first (Account > Link).");
           const n = k();
-          if (side === "buy") {
+          if (when !== "now") {
+            const type = side === "buy" ? "limit_buy" : when === "stop" ? "stop_loss" : "limit_sell";
+            const r = await postJson(`/api/stocks/${id}/order`, { type, shares: n, price: Math.round(Number(target.value) * 100) });
+            toast(r.message || "Order placed.");
+          } else if (side === "buy") {
             const q = quoteBuy(c.reserve, c.pool, n);
             if (!q) throw new Error(`You can buy up to ${c.maxBuy} shares at a time.`);
             const r = await postJson(`/api/stocks/${id}/buy`, { shares: n, maxTotal: Math.ceil(q.total * 1.02) });

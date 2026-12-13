@@ -50,7 +50,7 @@ async function debit(env, xuid, cents, note) {
 // ---- actions that need the game server wait in a queue while it's offline, and run when it's back ----
 const MAX_PENDING = 5;
 async function enqueue(sql, who, kind, companyId, params, what) {
-  const [{ n }] = await sql`SELECT count(*)::int AS n FROM stock_orders WHERE user_id = ${who.user.id} AND status = 'pending'`;
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM stock_orders WHERE user_id = ${who.user.id} AND status = 'pending' AND kind IN ('found', 'buy', 'dividend')`;
   if (n >= MAX_PENDING) throw new HttpError(429, `You already have ${MAX_PENDING} actions waiting for the server. Wait for them to finish or cancel one.`);
   if (kind === "found") {
     const [dupe] = await sql`SELECT 1 AS x FROM stock_orders WHERE status = 'pending' AND kind = 'found' AND (params->>'ticker' = ${params.ticker} OR lower(params->>'name') = lower(${params.name})) LIMIT 1`;
@@ -106,6 +106,7 @@ export async function listStocks(request, env) {
   const held = who.xuid ? await sql`SELECT company_id, shares, cost_cents FROM stock_holdings WHERE xuid = ${who.xuid} AND shares > 0` : [];
   const mine = new Map(held.map((h) => [Number(h.company_id), h]));
   const orders = who.user ? await sql`SELECT id, kind, what, status, message, created_at FROM stock_orders WHERE user_id = ${who.user.id} ORDER BY id DESC LIMIT 10`.then((r) => r.map((o) => ({ id: Number(o.id), kind: o.kind, what: o.what, status: o.status, message: o.message, at: o.created_at }))) : [];
+  const watch = new Set((await sql`SELECT company_id FROM stock_watch WHERE user_id = ${who.user.id}`).map((w) => Number(w.company_id)));
   let value = 0, cost = 0;
   const companies = rows.map((r) => {
     const s = shape(r, { spark: downsample([...(lines.get(Number(r.id)) || []), spot(Number(r.reserve_cents), Number(r.pool_shares))], 24), mine: who.xuid === r.owner_xuid });
@@ -115,28 +116,45 @@ export async function listStocks(request, env) {
       s.held = { shares: Number(h.shares), cost: Number(h.cost_cents), value: sellNet, pnl: sellNet - Number(h.cost_cents) };
       value += sellNet; cost += Number(h.cost_cents);
     }
+    s.watched = watch.has(s.id);
     return s;
   });
+  const cap = companies.reduce((a, c) => a + c.marketCap, 0);
+  const capBefore = companies.reduce((a, c) => a + c.marketCap / (1 + c.change24 || 1), 0);
+  const market = { companies: companies.length, cap, change24: capBefore > 0 ? (cap - capBefore) / capBefore : 0, volume24: companies.reduce((a, c) => a + c.volume24, 0),
+    up: companies.filter((c) => c.change24 > 0.0005).length, down: companies.filter((c) => c.change24 < -0.0005).length };
+  // top investors: what their shares are worth right now (the pool price, before fees)
+  const price = new Map(companies.map((c) => [c.id, c.price]));
+  const hold = ids.length ? await sql`SELECT xuid, name, company_id, shares FROM stock_holdings WHERE shares > 0 AND company_id = ANY(${ids}::bigint[]) LIMIT 5000` : [];
+  const worth = new Map();
+  for (const x of hold) { const w = worth.get(x.xuid) || { name: x.name, value: 0, positions: 0 }; w.value += Math.round(Number(x.shares) * (price.get(Number(x.company_id)) || 0)); w.positions += 1; worth.set(x.xuid, w); }
+  const leaders = [...worth.values()].sort((a, b) => b.value - a.value).slice(0, 10);
   return json({
     ok: true, me: { linked: Boolean(who.xuid), name: who.name, balance: who.balance, canStaff: can(who.user, "manage_economy") },
     portfolio: { value, cost, pnl: value - cost, positions: held.length }, companies,
-    orders,
+    orders, market, leaders,
     rules: { total: TOTAL_SHARES, founder: FOUNDER_SHARES, pool: POOL_START, seedMin: SEED_MIN, seedMax: SEED_MAX, founderMinKeep: FOUNDER_MIN_KEEP, lockDays: FOUNDER_LOCK_DAYS, maxPerTrade: MAX_PER_TRADE, maxCompanies: MAX_COMPANIES_PER_PLAYER },
   });
 }
 
-// GET /api/stocks/:id
+const RANGES = { "1d": "1 day", "1w": "7 days", "1m": "30 days", all: "100 years" };
+
+// GET /api/stocks/:id?range=1d|1w|1m|all
 export async function stockDetail(request, env, ctx, url, params) {
   const sql = getDb(env);
+  const range = Object.hasOwn(RANGES, url.searchParams.get("range")) ? url.searchParams.get("range") : "1w";
   const who = await me(request, env, sql);
   const id = Number(params.id);
   const [c] = await sql`SELECT c.*, (SELECT COALESCE(sum(cents), 0) FROM stock_trades t WHERE t.company_id = c.id AND t.side IN ('buy', 'sell') AND t.created_at > now() - interval '24 hours') AS vol24 FROM companies c WHERE c.id = ${id}`;
   if (!c) throw new HttpError(404, "That company doesn't exist.");
-  const [chart, holders, recent, mineRow] = await Promise.all([
-    sql`SELECT price_after, created_at FROM stock_trades WHERE company_id = ${id} AND side <> 'dividend' ORDER BY id DESC LIMIT 400`,
+  const [chart, holders, recent, mineRow, ath, divs, wrow] = await Promise.all([
+    sql`SELECT price_after, created_at FROM stock_trades WHERE company_id = ${id} AND side <> 'dividend' AND created_at > now() - ${RANGES[range]}::interval ORDER BY id DESC LIMIT 1500`,
     sql`SELECT name, xuid, shares FROM stock_holdings WHERE company_id = ${id} AND shares > 0 ORDER BY shares DESC LIMIT 8`,
     sql`SELECT name, side, shares, cents, created_at FROM stock_trades WHERE company_id = ${id} ORDER BY id DESC LIMIT 15`,
     who.xuid ? sql`SELECT shares, cost_cents FROM stock_holdings WHERE company_id = ${id} AND xuid = ${who.xuid}` : Promise.resolve([]),
+    sql`SELECT max(price_after) AS hi, min(price_after) FILTER (WHERE price_after > 0) AS lo FROM stock_trades WHERE company_id = ${id} AND side <> 'dividend'`,
+    sql`SELECT COALESCE(sum(cents::numeric / NULLIF(shares, 0)), 0) AS per FROM stock_trades WHERE company_id = ${id} AND side = 'dividend' AND created_at > now() - interval '30 days'`,
+    sql`SELECT 1 AS x FROM stock_watch WHERE user_id = ${who.user.id} AND company_id = ${id}`,
   ]);
   const s = shape(c, { mine: who.xuid === c.owner_xuid });
   const heldShares = Number(mineRow[0]?.shares || 0);
@@ -149,6 +167,8 @@ export async function stockDetail(request, env, ctx, url, params) {
     recent: recent.map((r) => ({ name: r.name, side: r.side, shares: r.shares, cents: Number(r.cents), at: r.created_at })),
     mine: heldShares ? { shares: heldShares, cost: Number(mineRow[0].cost_cents) } : null,
     founderSellable: s.mine ? (locked ? 0 : Math.max(0, heldShares - FOUNDER_MIN_KEEP)) : null,
+    range, stats: { high: Number(ath[0]?.hi || s.price), low: Number(ath[0]?.lo || s.price), dividend30: Number(divs[0]?.per || 0), yield30: s.price > 0 ? Number(divs[0]?.per || 0) / s.price : 0 },
+    watched: wrow.length > 0,
     founderLocked: s.mine ? locked : null, nextDividend,
   });
 }
@@ -261,6 +281,11 @@ export async function sellShares(request, env, ctx, url, params) {
   const who = linked(await me(request, env, sql));
   await rateLimit(env, "POLL_LIMITER", `stocksell:${who.user.id}`);
   const id = Number(params.id), body = await readJson(request), k = whole(body.shares);
+  return json(await runSell(env, sql, who, { id, k, minNet: body.minNet != null ? Number(body.minNet) : null }));
+}
+
+async function runSell(env, sql, who, { id, k, minNet }) {
+  const body = { minNet };
   const c = await loadActive(sql, id);
   const [h] = await sql`SELECT shares, cost_cents FROM stock_holdings WHERE company_id = ${id} AND xuid = ${who.xuid}`;
   const have = Number(h?.shares || 0);
@@ -288,7 +313,7 @@ export async function sellShares(request, env, ctx, url, params) {
     SELECT (SELECT count(*) FROM upd)::int AS n, (SELECT count(*) FROM hold)::int AS m`;
   if (!done[0]?.n || !done[0]?.m) throw new HttpError(409, "The price moved while you were selling, so nothing was sold. Try again.");
   await sendRewards(env, sql).catch(() => {});
-  return json({ ok: true, message: `Sold ${k} ${k === 1 ? "share" : "shares"} of ${c.ticker} for ${dollars(q.net)}. It's added to your balance.`, price: q.price });
+  return { ok: true, message: `Sold ${k} ${k === 1 ? "share" : "shares"} of ${c.ticker} for ${dollars(q.net)}. It's added to your balance.`, price: q.price };
 }
 
 // POST /api/stocks/:id/dividend { perShare (cents) }   (the founder, once a day)
@@ -364,23 +389,97 @@ export async function cancelOrder(request, env, ctx, url, params) {
   return json({ ok: true, message: "Cancelled." });
 }
 
-// Runs every 5 minutes: carries out the actions that were waiting for the game server.
+// ---- limit orders and stop-losses: they wait until the price reaches the number you chose ----
+const CONDITIONAL = ["limit_buy", "limit_sell", "stop_loss"];
+const MAX_CONDITIONAL = 10;
+const ORDER_DAYS = 30;
+const ORDER_NAMES = { limit_buy: "Buy", limit_sell: "Sell", stop_loss: "Stop-loss: sell" };
+
+// POST /api/stocks/:id/order { type, shares, price (cents per share) }
+export async function placeOrder(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  await rateLimit(env, "POLL_LIMITER", `stockord:${who.user.id}`);
+  const id = Number(params.id), body = await readJson(request), k = whole(body.shares);
+  const type = String(body.type);
+  if (!CONDITIONAL.includes(type)) throw new HttpError(400, "Choose a limit buy, limit sell or stop-loss.");
+  const target = Math.floor(Number(body.price));
+  if (!(target >= 1)) throw new HttpError(400, "Choose a price.");
+  const c = await loadActive(sql, id);
+  const now = spot(Number(c.reserve_cents), Number(c.pool_shares));
+  if (type === "limit_buy" && target >= now) throw new HttpError(400, "A limit buy waits for the price to fall to your price, so it has to be lower than the price now. To buy now, use Buy.");
+  if (type === "limit_sell" && target <= now) throw new HttpError(400, "A limit sell waits for the price to rise to your price, so it has to be higher than the price now. To sell now, use Sell.");
+  if (type === "stop_loss" && target >= now) throw new HttpError(400, "A stop-loss sells if the price falls to your price, so it has to be lower than the price now.");
+  if (k > (type === "limit_buy" ? maxBuy(Number(c.pool_shares)) : 1000)) throw new HttpError(400, `You can trade up to ${MAX_PER_TRADE} shares at a time.`);
+  if (type !== "limit_buy") {
+    const [h] = await sql`SELECT shares FROM stock_holdings WHERE company_id = ${id} AND xuid = ${who.xuid}`;
+    if (Number(h?.shares || 0) < k) throw new HttpError(400, "You don't own that many shares.");
+  }
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM stock_orders WHERE user_id = ${who.user.id} AND status = 'pending' AND kind = ANY(${CONDITIONAL}::text[])`;
+  if (n >= MAX_CONDITIONAL) throw new HttpError(429, `You can have ${MAX_CONDITIONAL} price orders waiting at once. Cancel one first.`);
+  const what = `${ORDER_NAMES[type]} ${k} ${k === 1 ? "share" : "shares"} of ${c.ticker} when the price ${type === "limit_sell" ? "reaches" : "falls to"} ${dollars(target)}`;
+  await sql`INSERT INTO stock_orders (user_id, xuid, name, kind, company_id, params, what) VALUES (${who.user.id}::bigint, ${who.xuid}::text, ${who.name}::text, ${type}::text, ${id}::bigint, ${JSON.stringify({ id, k, price: target })}::jsonb, ${what}::text)`;
+  return json({ ok: true, queued: true, message: `Order placed: ${what}. It's checked every few minutes and lasts ${ORDER_DAYS} days. You can cancel it any time.` });
+}
+
+// POST /api/stocks/:id/watch { on }
+export async function watchStock(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const user = await requireUser(request, env);
+  const id = Number(params.id), body = await readJson(request);
+  if (body.on) {
+    const [{ n }] = await sql`SELECT count(*)::int AS n FROM stock_watch WHERE user_id = ${user.id}`;
+    if (n >= 50) throw new HttpError(400, "Your watchlist is full (50).");
+    await sql`INSERT INTO stock_watch (user_id, company_id) SELECT ${user.id}::bigint, id FROM companies WHERE id = ${id}::bigint ON CONFLICT DO NOTHING`;
+  } else await sql`DELETE FROM stock_watch WHERE user_id = ${user.id} AND company_id = ${id}`;
+  return json({ ok: true });
+}
+
+// GET /api/stocks/history: your own trades
+export async function myHistory(request, env) {
+  const sql = getDb(env);
+  const who = await me(request, env, sql);
+  if (!who.xuid) return json({ ok: true, trades: [] });
+  const rows = await sql`SELECT t.side, t.shares, t.cents, t.created_at, c.name, c.ticker, c.id FROM stock_trades t JOIN companies c ON c.id = t.company_id WHERE t.xuid = ${who.xuid} ORDER BY t.id DESC LIMIT 60`;
+  const divs = await sql`SELECT c.ticker, c.name, sum(g.cents)::bigint AS cents FROM game_rewards g JOIN companies c ON g.reason = 'Stock market: dividend from ' || c.ticker WHERE g.xuid = ${who.xuid} GROUP BY c.ticker, c.name`.catch(() => []);
+  return json({ ok: true, trades: rows.map((r) => ({ id: Number(r.id), name: r.name, ticker: r.ticker, side: r.side, shares: r.shares, cents: Number(r.cents), at: r.created_at })),
+    dividends: divs.map((d) => ({ ticker: d.ticker, name: d.name, cents: Number(d.cents) })) });
+}
+
+// Runs every 5 minutes: carries out the actions that were waiting for the game server, and the price orders whose price was reached.
 export async function processOrders(env) {
   const sql = getDb(env);
-  await sql`UPDATE stock_orders SET status = 'cancelled', message = 'It waited too long for the server, so it was cancelled. Nothing was taken.', done_at = now() WHERE status = 'pending' AND created_at < now() - interval '48 hours'`;
+  await sql`UPDATE stock_orders SET status = 'cancelled', message = 'It waited too long for the server, so it was cancelled. Nothing was taken.', done_at = now() WHERE status = 'pending' AND kind IN ('found', 'buy', 'dividend') AND created_at < now() - interval '48 hours'`;
+  await sql`UPDATE stock_orders SET status = 'cancelled', message = ${`It reached its ${ORDER_DAYS} days without the price being reached, so it ended.`}, done_at = now() WHERE status = 'pending' AND kind = ANY(${CONDITIONAL}::text[]) AND created_at < now() - ${ORDER_DAYS + " days"}::interval`;
   await sql`UPDATE stock_orders SET status = 'failed', message = 'Something went wrong. Check your balance, and try again.', done_at = now() WHERE status = 'working' AND created_at < now() - interval '15 minutes'`;
   await sql`DELETE FROM stock_orders WHERE status <> 'pending' AND status <> 'working' AND done_at < now() - interval '7 days'`;
-  const todo = await sql`SELECT id FROM stock_orders WHERE status = 'pending' ORDER BY id LIMIT 30`;
+  const todo = await sql`SELECT id FROM stock_orders WHERE status = 'pending' ORDER BY id LIMIT 60`;
+  let serverOffline = false;
   for (const { id } of todo) {
+    const [peek] = await sql`SELECT kind, params FROM stock_orders WHERE id = ${id} AND status = 'pending'`;
+    if (!peek) continue;
+    const conditional = CONDITIONAL.includes(peek.kind);
+    if (serverOffline && !(peek.kind === "limit_sell" || peek.kind === "stop_loss")) continue;
+    if (conditional) {
+      // only act when the price has reached the chosen number
+      const [c] = await sql`SELECT reserve_cents, pool_shares, status FROM companies WHERE id = ${Number(peek.params.id)}`;
+      if (!c || c.status !== "active") { await sql`UPDATE stock_orders SET status = 'cancelled', message = 'The company is no longer on the market.', done_at = now() WHERE id = ${id}`; continue; }
+      const now = spot(Number(c.reserve_cents), Number(c.pool_shares));
+      const hit = peek.kind === "limit_sell" ? now >= peek.params.price : now <= peek.params.price;
+      if (!hit) continue;
+    }
     const [o] = await sql`UPDATE stock_orders SET status = 'working' WHERE id = ${id} AND status = 'pending' RETURNING *`;
     if (!o) continue;
     const who = { user: { id: Number(o.user_id) }, xuid: o.xuid, name: o.name };
     const p = o.params;
     try {
-      const r = o.kind === "found" ? await runFound(env, sql, who, p) : o.kind === "buy" ? await runBuy(env, sql, who, p) : await runDividend(env, sql, who, p);
+      const r = o.kind === "found" ? await runFound(env, sql, who, p)
+        : o.kind === "buy" || o.kind === "limit_buy" ? await runBuy(env, sql, who, { id: p.id, k: p.k, maxTotal: null })
+        : o.kind === "limit_sell" || o.kind === "stop_loss" ? await runSell(env, sql, who, { id: p.id, k: p.k, minNet: null })
+        : await runDividend(env, sql, who, p);
       await sql`UPDATE stock_orders SET status = 'done', message = ${r.message}, done_at = now() WHERE id = ${id}`;
     } catch (e) {
-      if (e.offline) { await sql`UPDATE stock_orders SET status = 'pending' WHERE id = ${id}`; break; }   // still offline: try again next time
+      if (e.offline) { await sql`UPDATE stock_orders SET status = 'pending' WHERE id = ${id}`; serverOffline = true; continue; }   // still offline: try again next time
       await sql`UPDATE stock_orders SET status = 'failed', message = ${bad(e) ? e.message : "Something went wrong. Nothing was lost."}, done_at = now() WHERE id = ${id}`;
     }
   }

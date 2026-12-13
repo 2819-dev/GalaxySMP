@@ -150,3 +150,12 @@ html[data-theme="light"] .sx-tick { background: rgba(47,111,208,.12); }
 .sx-order .sx-chip { height: 32px; flex: none; }
 .sx-o-failed { color: #ff7b8a; }
 html[data-theme="light"] .sx-o-failed { color: #c0344a; }
+.sx-index { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 12px 16px; border-radius: 16px; background: linear-gradient(120deg, rgba(47,224,180,.1), rgba(111,208,255,.08), rgba(169,139,255,.1)); border: 1px solid var(--border); }
+.sx-index > div { display: grid; gap: 2px; min-width: 0; }
+.sx-index b { font-size: 1.05rem; }
+.sx-ranges { display: flex; gap: 6px; }
+.sx-mini { height: 30px; padding: 0 12px; font-size: .8rem; }
+.sx-chartbox { min-height: 90px; }
+.sx-leaders { padding: 14px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); }
+.sx-divs { display: grid; gap: 4px; margin-bottom: 10px; }
+@media (max-width: 520px) { .sx-index { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
