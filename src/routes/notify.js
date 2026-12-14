@@ -63,13 +63,17 @@ export async function subscribe(request, env) {
   }
   if (!/^[A-Za-z0-9_-]{60,120}$/.test(p256dh) || !/^[A-Za-z0-9_-]{10,40}$/.test(auth)) throw new HttpError(400, "That subscription isn't valid.");
   const sql = getDb(env);
+  // which app turned this on: the Galaxy Business app (biz.galaxymc.us) or the GalaxySMP site
+  let reqHost = "";
+  try { reqHost = new URL(request.url).hostname; } catch { /* ignore */ }
+  const app = reqHost.startsWith("biz.") || body.app === "biz" ? "biz" : "site";
   await sql`
-    INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, device)
-    VALUES (${user.id}, ${endpoint}, ${p256dh}, ${auth}, ${String(body.device || "").slice(0, 60)})
-    ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, device = EXCLUDED.device`;
+    INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, device, app)
+    VALUES (${user.id}, ${endpoint}, ${p256dh}, ${auth}, ${String(body.device || "").slice(0, 60)}, ${app})
+    ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, device = EXCLUDED.device, app = EXCLUDED.app`;
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM push_subscriptions WHERE user_id = ${user.id}`;
-  if (n > 10) { // keep the newest 10 devices
-    await sql`DELETE FROM push_subscriptions WHERE id IN (SELECT id FROM push_subscriptions WHERE user_id = ${user.id} ORDER BY id DESC OFFSET 10)`;
+  if (n > 20) { // keep the newest 20 devices (the site and the Business app count separately)
+    await sql`DELETE FROM push_subscriptions WHERE id IN (SELECT id FROM push_subscriptions WHERE user_id = ${user.id} ORDER BY id DESC OFFSET 20)`;
   }
   return json({ ok: true });
 }
@@ -98,7 +102,10 @@ export async function savePrefs(request, env) {
 
 export async function testPush(request, env) {
   const user = await requireUser(request, env);
-  const sent = await notify(env, [user.id], null, { title: "Notifications are on", body: "You'll get GalaxySMP notifications on this device.", url: "/community", tag: "test" });
+  let h = "";
+  try { h = new URL(request.url).hostname; } catch { /* ignore */ }
+  const app = h.startsWith("biz.") ? "biz" : "site";   // the test goes to the app you pressed the button in
+  const sent = await notify(env, [user.id], null, { title: "Notifications are on", body: app === "biz" ? "You'll get Galaxy Business notifications on this device." : "You'll get GalaxySMP notifications on this device.", url: app === "biz" ? "/#/inbox" : "/community", tag: "test" }, { app });
   if (!sent) throw new HttpError(409, "No device got it. Turn notifications on again on this device.");
   return json({ ok: true, sent });
 }
@@ -182,6 +189,9 @@ export async function notify(env, userIds, kind, message, options = {}) {
   if (!env.VAPID_PRIVATE_KEY) return 0;
   const exclude = [...skip];
   const def = kind ? KINDS[kind].default : true;
+  // Each app only gets its own notifications: Galaxy Business ones go to the Business app (or to the site if you only have the site),
+  // everything else goes to the GalaxySMP site. A test goes to the app that asked.
+  const appRule = options.app || (kind === "business" ? "biz-first" : kind === null ? "any" : "site");
   const subs = await sql`
     SELECT s.id, s.endpoint, s.p256dh, s.auth FROM push_subscriptions s
       JOIN users u ON u.id = s.user_id
@@ -190,6 +200,8 @@ export async function notify(env, userIds, kind, message, options = {}) {
        AND (${ids === null} OR s.user_id = ANY(${ids || []}::bigint[]))
        AND NOT (s.user_id = ANY(${exclude}::bigint[]))
        AND (${kind === null} OR coalesce((n.prefs ->> ${kind || "x"})::boolean, ${def}))
+       AND (${appRule} = 'any' OR s.app = ${appRule}
+            OR (${appRule} = 'biz-first' AND (s.app = 'biz' OR NOT EXISTS (SELECT 1 FROM push_subscriptions b WHERE b.user_id = s.user_id AND b.app = 'biz'))))
      LIMIT 2000`;
   if (env.DEBUG_PUSH) console.log("PUSHDEBUG", kind, JSON.stringify(ids), "exclude", JSON.stringify(exclude), "devices", subs.length);
   if (!subs.length) return 0;

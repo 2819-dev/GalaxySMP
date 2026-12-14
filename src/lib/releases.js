@@ -1280,6 +1280,11 @@ Find it at galaxymc.us/partner.`,
     title: "Galaxy Business 3.0: talent, projects and showcase",
     body: "Galaxy Business (biz.galaxymc.us) has a new look and a marketplace. Talent: freelancer profiles with services, a portfolio, skill badges and talent levels. Projects: post a job, get proposals and pay in safe milestones with revisions and disputes. Showcase: an image feed of the best work, with collections you can follow and weekly awards. Store: companies sell products with coupons, sales, stock, repeat orders and gift cards. Workspace tools: tasks, goals, notes, a calendar, customer notes, team chat and a weekly report. Plus: tips, sponsored spots, referrals, selling by the hour, pay-what-you-want, limited editions, share gifts and a cash calendar. New plans: BIZ Studio and BIZ Creator, a 7-day trial and the Founder badge. Press Ctrl or Cmd and K to jump anywhere. Money features need the game server online.",
   },
+  {
+    id: "2026-12-17-notifications-per-app",
+    title: "Notifications are now separate for each app",
+    body: "If you use both GalaxySMP and Galaxy Business, each app now only sends its own notifications. Business alerts such as invoices, payments, applicants and price alerts go to the Business app. Everything else, such as messages, events and the server status, goes to the GalaxySMP app. Open the Business app once so your phone is matched to it. If you only use one of the apps, you still get what you need.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

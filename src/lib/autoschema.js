@@ -930,6 +930,11 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS biz_export_log_user ON biz_export_log (user_id, created_at DESC)",
     "INSERT INTO schema_migrations (version) VALUES ('0130_biz_social') ON CONFLICT DO NOTHING",
   ]],
+  ["0131_push_app", [
+    "ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS app text NOT NULL DEFAULT 'site'",
+    "CREATE INDEX IF NOT EXISTS push_subscriptions_app_idx ON push_subscriptions (user_id, app)",
+    "INSERT INTO schema_migrations (version) VALUES ('0131_push_app') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

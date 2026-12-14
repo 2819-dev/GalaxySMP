@@ -78,8 +78,18 @@ async function boot() {
   try { biz = await getJson("/api/biz/me"); } catch { biz = { tier: "free", tierName: "BIZ", perks: {}, tiers: {}, linked: false, name: me.username }; }
   shell();
   route();
+  syncPush();
   import("/biz/social.js").then((m) => m.installQuickSwitch?.({ me, biz, toast })).catch(() => {});
   import("/biz/monetize.js").then((m) => m.claimStoredRef?.()).catch(() => {});
+}
+
+// Tell the server that this device's notifications belong to the Business app (keeps them apart from the GalaxySMP site's)
+async function syncPush() {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || Notification.permission !== "granted") return;
+    const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+    if (sub) await postJson("/api/notify/subscribe", { subscription: sub.toJSON(), device: (navigator.userAgent.match(/iPhone|iPad|Android|Windows|Mac|Linux/) || ["Device"])[0], app: "biz" });
+  } catch { /* best effort */ }
 }
 
 async function signOut() {

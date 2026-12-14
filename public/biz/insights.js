@@ -179,7 +179,7 @@ export async function enablePush(ctx = {}) {
   if (!settings.publicKey) { say("Notifications aren't set up on the server yet."); return false; }
   const reg = await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(settings.publicKey) }));
-  await postJson("/api/notify/subscribe", { subscription: sub.toJSON(), device: deviceName() });
+  await postJson("/api/notify/subscribe", { subscription: sub.toJSON(), device: deviceName(), app: "biz" });
   return true;
 }
 export async function disablePush() {
