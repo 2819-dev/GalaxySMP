@@ -13,6 +13,8 @@ the Sift is its round valley.
 import math
 import time
 
+from endstone_galaxylink import ui
+
 AXE = "galaxysmp:border_axe"
 MAIN = "GalaxySMP"
 SIFT = "The Sift"        # its border is built in: it always follows the valley, at the foot of its cliffs
@@ -306,7 +308,7 @@ class Borders:
                 return
             self.set_border(pl, box, names[i], name)
         size = f"{box['x2'] - box['x1'] + 1} x {box['z2'] - box['z1'] + 1} blocks"
-        p.send_form(ModalForm(title="New Border", controls=[
+        p.send_form(ModalForm(title=ui.title("New Border", "staff"), controls=[
             TextInput(f"Name this border ({size})", "e.g. Main World", ""),
             Dropdown("Whose border is this?", names, 0)],
             submit_button="Save border", on_submit=submit))
@@ -386,21 +388,22 @@ class Borders:
     def menu(self, p):
         from endstone.form import ActionForm
         items = self.borders()
-        form = ActionForm(title="World Borders", content="§7Tap a border to go there or change it. §f/border axe§7 makes a new one.\n"
+        form = ActionForm(title=ui.title("World Borders", "staff"), content="§7Tap a border to go there or change it. §f/border axe§7 makes a new one.\n"
                                                           "§7Only the owner can go outside the borders.")
         for b in items:
             form.add_button(f"§l{self.label(b)}§r\n§7{b['server']} · {b['dim']}", on_click=lambda pl, b=b: self.border_menu(pl, b))
-        form.add_button("§bGet the Border Axe", on_click=lambda pl: self.command(pl, ["axe"]))
+        form.add_button(ui.button("Get the Border Axe", "Mark the corners of a new border"), on_click=lambda pl: self.command(pl, ["axe"]))
+        ui.close(form)
         p.send_form(form)
 
     def border_menu(self, p, b):
         from endstone.form import ActionForm
-        form = ActionForm(title=self.label(b), content=self.describe(b))
+        form = ActionForm(title=ui.title(self.label(b), "staff"), content=self.describe(b))
         form.add_button("§aTeleport there", on_click=lambda pl: self.teleport(pl, b))
         form.add_button("Rename", on_click=lambda pl: self.ask_rename(pl, b))
         if b.get("id") != "sift":
             form.add_button("§cRemove this border", on_click=lambda pl: self.remove(pl, b["id"]))
-        form.add_button("< Back", on_click=self.menu)
+        ui.back(form, self.menu)
         p.send_form(form)
 
     def ask_rename(self, p, b):
@@ -420,7 +423,7 @@ class Borders:
                     x["name"] = name
             self.save(items)
             pl.send_message(f"§aRenamed to §f{name}§a.")
-        p.send_form(ModalForm(title="Rename border", controls=[TextInput("New name", self.label(b), self.label(b))],
+        p.send_form(ModalForm(title=ui.title("Rename border", "staff"), controls=[TextInput("New name", self.label(b), self.label(b))],
                               submit_button="Save", on_submit=submit))
 
     def describe(self, b):
@@ -437,16 +440,16 @@ class Borders:
         from endstone.form import ActionForm
         if b.get("shape") == "sift":
             near, far = self.sift_span()
-            form = ActionForm(title=f"{self.label(b)} border", content=f"§fThe Sift's valley, at the foot of its cliffs ({near}-{far} blocks "
+            form = ActionForm(title=ui.title(f"{self.label(b)} border", "staff"), content=f"§fThe Sift's valley, at the foot of its cliffs ({near}-{far} blocks "
                                                                        "from the middle)§r\n\n§7It's always set by the Sift, so it can't be removed.")
             form.add_button("§aTeleport to the middle", on_click=lambda pl: self.teleport(pl, b))
-            form.add_button("OK")
+            ui.back(form, self.menu)
             return p.send_form(form)
         elif b.get("shape") == "circle":
             where = f"a circle {b['r'] * 2} blocks across"
         else:
             where = f"{b['x2'] - b['x1'] + 1} x {b['z2'] - b['z1'] + 1} blocks, from {b['x1']} {b['z1']} to {b['x2']} {b['z2']}"
-        form = ActionForm(title=f"{self.label(b)} border", content=f"§f{where}§r\n\n§7Make a new one with the Border Axe to replace it.")
+        form = ActionForm(title=ui.title(f"{self.label(b)} border", "staff"), content=f"§f{where}§r\n\n§7Make a new one with the Border Axe to replace it.")
         form.add_button("§aTeleport to the middle", on_click=lambda pl: self.teleport(pl, b))
         form.add_button("§cRemove this border", on_click=lambda pl: self.remove(pl, b["id"]))
         form.add_button("Keep it")

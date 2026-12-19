@@ -21,6 +21,7 @@ import time
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
 
 from endstone_galaxylink import money
+from endstone_galaxylink import ui
 
 GRID = 4                    # 4 x 4 = 16 plots
 SIZE = 15                   # build area per plot
@@ -119,20 +120,20 @@ class BuildContest:
             where = f"{d} {ox}, {oy}, {oz} ({WIDTH} x {WIDTH}, {MAX_PLAYERS} plots)" + ("" if self.cfg.get("built") else " §c(still building)")
         else:
             where = "§cnot built yet"
-        form = ActionForm(title="Build Contest arena", content=f"Arena: {where}§r\n\nHosts can pick Build Contest once the arena "
+        form = ActionForm(title=ui.title("Build Contest arena", "play"), content=f"Arena: {where}§r\n\nHosts can pick Build Contest once the arena "
                           "is built. Build it on flat open ground, away from players' builds.")
         form.add_button("§2§lBuild the arena here§r\n§8Starts at your feet, goes south-east", on_click=self.confirm_build)
         if self.cfg.get("arena"):
             form.add_button("Set the lobby to where I'm standing", on_click=self.set_lobby)
             form.add_button("Clear all plots now", on_click=lambda p: (self.reset_all(), p.send_message("§aClearing the contest plots.")))
-        form.add_button("§l< Back", on_click=lambda p: self.plugin.minigames.setup_menu(p))
+        ui.back(form, lambda p: self.plugin.minigames.setup_menu(p))
         player.send_form(form)
 
     def confirm_build(self, player):
         if self.running():
             player.send_message("§cA Build Contest is running. Build the arena when it's over.")
             return
-        form = ActionForm(title="Build the arena here?", content=f"Everything in a {WIDTH} x {WIDTH} area from your feet towards the "
+        form = ActionForm(title=ui.title("Build the arena here?", "play"), content=f"Everything in a {WIDTH} x {WIDTH} area from your feet towards the "
                           f"south-east (+X, +Z), up to {HEIGHT} blocks high, is replaced by the arena. This can't be undone.")
         form.add_button("§2§lYes, build it", on_click=self.build_here)
         form.add_button("Cancel", on_click=self.setup_menu)
@@ -235,7 +236,7 @@ class BuildContest:
             if prize:
                 p.send_message(f"§7{usd(prize)} is held for the prize. You get it back if the contest doesn't happen.")
 
-        player.send_form(ModalForm(title="Build Contest", controls=controls, submit_button="Send request", on_submit=submit))
+        player.send_form(ModalForm(title=ui.title("Build Contest", "play"), controls=controls, submit_button="Send request", on_submit=submit))
 
     def refund(self, e):
         c = e.get("contest")
@@ -418,7 +419,7 @@ class BuildContest:
             self.vote_form(p, e["id"], idx, n, total)
 
     def vote_form(self, player, eid, idx, n, total):
-        form = ActionForm(title=f"Rate build {n} of {total}", content="How good is this build for the theme?")
+        form = ActionForm(title=ui.title(f"Rate build {n} of {total}", "play"), content=ui.intro("How good is this build for the theme?"))
         for score, label in RATINGS:
             form.add_button(label, on_click=lambda p, s=score: self.vote(p, eid, idx, s))
         player.send_form(form)

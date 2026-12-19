@@ -464,7 +464,7 @@ ok(pg.on_interact_actor(ev) is False and not ev.is_cancelled, "a carrot on a wil
 server.run_all()
 ok(OWNER_TAG + "1" in wild.tags and NAME_TAG + "Alice" in wild.tags, "a tick later it is Alice's")
 ok(any(p["kind"] == "bunny" for p in pets.of("1")), "and it is in her pet list as a bunny")
-ok(any(isinstance(f, Modal) and f.title == "Name your Bunny" for f in alice.forms), "she is asked to name it ('Name your Bunny')")
+ok(any(isinstance(f, Modal) and plain(f.title) == "Name your Bunny" for f in alice.forms), "she is asked to name it ('Name your Bunny')")
 ok(server.said("heart_particle"), "with hearts")
 # somebody else's bunny: the carrot is not used up (the tap is cancelled)
 ev = tap_event(bob, wild)

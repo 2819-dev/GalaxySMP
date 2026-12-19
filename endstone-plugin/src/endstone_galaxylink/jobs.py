@@ -271,7 +271,7 @@ class Jobs:
         player.send_message(f"§aYou're now a §l{JOB_BY_KEY[key][1]}§r§a! §7{JOB_BY_KEY[key][3]}.")
 
     def confirm_leave(self, player):
-        form = ActionForm(title="Leave your job?", content="You'll stop earning job money and lose your job level. "
+        form = ActionForm(title=ui.title("Leave your job?", "money"), content="You'll stop earning job money and lose your job level. "
                                                            "Picking a job again later costs " + dollars(SWITCH_CENTS) + ".")
         form.add_button("§c§lLeave my job", on_click=self.leave)
         form.add_button("Cancel", on_click=self.menu)

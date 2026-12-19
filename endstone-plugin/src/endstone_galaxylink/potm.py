@@ -16,6 +16,8 @@ import uuid
 from endstone.event import PlayerInteractEvent
 from endstone.form import ActionForm, ModalForm, TextInput
 
+from endstone_galaxylink import ui
+
 LIST_LIMIT = 60  # names per page in the list
 
 
@@ -110,10 +112,11 @@ class PlayerOfTheMonth:
         if not self.is_staff(player):
             player.send_message("§cOnly staff can set up Voting Computers. Tap a Voting Computer to vote.")
             return
-        form = ActionForm(title="§l§6Voting Computers", content=f"§7Voting is {'§aopen' if self.open else '§cclosed'}§7. There {'is' if len(self.computers) == 1 else 'are'} {len(self.computers)} Voting Computer{'' if len(self.computers) == 1 else 's'}.")
+        form = ActionForm(title=ui.title("Voting Computers", "social"), content=f"§7Voting is {'§aopen' if self.open else '§cclosed'}§7. There {'is' if len(self.computers) == 1 else 'are'} {len(self.computers)} Voting Computer{'' if len(self.computers) == 1 else 's'}.")
         form.add_button("§lMake a Voting Computer§r\n§8Then tap any block", icon="textures/ui/color_plus", on_click=lambda p: self.arm(p, "place"))
         form.add_button("§lRemove a Voting Computer§r\n§8Then tap it", icon="textures/ui/trash", on_click=lambda p: self.arm(p, "remove"))
         form.add_button(self.switch_label(), icon="textures/ui/lock" if self.open else "textures/ui/unlock", on_click=self.toggle)
+        ui.close(form)
         player.send_form(form)
 
     def switch_label(self):
@@ -170,11 +173,11 @@ class PlayerOfTheMonth:
     def open_computer(self, player):
         staff = self.is_staff(player)
         if not self.open:
-            form = ActionForm(title="§l§6Player of the Month",
+            form = ActionForm(title=ui.title("Player of the Month", "social"),
                               content="§l§cVoting Closed§r\n\n§7Voting for Player of the Month isn't open right now. Check back soon!")
             if staff:
                 form.add_button(self.switch_label(), icon="textures/ui/unlock", on_click=self.toggle)
-            form.add_button("Close")
+            ui.close(form)
             player.send_form(form)
             return
         self.ask(player, {"type": "potm_mine"})  # so we can show their current vote next time
@@ -183,11 +186,11 @@ class PlayerOfTheMonth:
                 "§7Your vote is secret. You get one vote, and you can change it while voting is open.")
         if mine:
             text += f"\n\n§7Your vote: §e{mine}"
-        form = ActionForm(title="§l§6Player of the Month", content=text)
+        form = ActionForm(title=ui.title("Player of the Month", "social"), content=text)
         form.add_button("§l§aStart Voting" if not mine else "§l§aChange my vote", icon="textures/ui/icon_best3", on_click=self.choose)
         if staff:
             form.add_button(self.switch_label(), icon="textures/ui/lock", on_click=self.toggle)
-        form.add_button("Close")
+        ui.close(form)
         player.send_form(form)
 
     def others(self, player):
@@ -197,10 +200,10 @@ class PlayerOfTheMonth:
     def choose(self, player):
         if not self.open:
             return self.open_computer(player)
-        form = ActionForm(title="§l§6Start Voting", content="§7Search for a player by name, or browse everyone.")
+        form = ActionForm(title=ui.title("Start Voting", "social"), content="§7Search for a player by name, or browse everyone.")
         form.add_button("§lSearch by name", icon="textures/ui/magnifyingGlass", on_click=self.search)
         form.add_button(f"§lBrowse everyone§r\n§8{len(self.others(player))} players", icon="textures/ui/FriendsIcon", on_click=lambda p: self.listing(p, self.others(p), 0))
-        form.add_button("Back", on_click=self.open_computer)
+        ui.back(form, self.open_computer)
         player.send_form(form)
 
     def search(self, player):
@@ -214,25 +217,25 @@ class PlayerOfTheMonth:
                 p.send_message(f"§cNo player found for \"{q}\".")
                 return self.choose(p)
             self.listing(p, found, 0, q)
-        player.send_form(ModalForm(title="§l§6Search", controls=[TextInput("Type part of their name", "e.g. Steve")],
+        player.send_form(ModalForm(title=ui.title("Search", "social"), controls=[TextInput("Type part of their name", "e.g. Steve")],
                                    submit_button="Search", on_submit=submit))
 
     def listing(self, player, people, page, q=""):
         start = page * LIST_LIMIT
         chunk = people[start:start + LIST_LIMIT]
         head = f"§7Results for \"{q}\"" if q else "§7Everyone who has played on GalaxySMP"
-        form = ActionForm(title="§l§6Pick a player", content=f"{head} §8({start + 1}-{start + len(chunk)} of {len(people)})")
+        form = ActionForm(title=ui.title("Pick a player", "social"), content=f"{head} §8({start + 1}-{start + len(chunk)} of {len(people)})")
         for c in chunk:
             form.add_button(c["name"], on_click=lambda p, c=c: self.confirm(p, c))
         if start + LIST_LIMIT < len(people):
             form.add_button("§lNext page", icon="textures/ui/arrow_right", on_click=lambda p: self.listing(p, people, page + 1, q))
         if page > 0:
             form.add_button("§lPrevious page", icon="textures/ui/arrow_left", on_click=lambda p: self.listing(p, people, page - 1, q))
-        form.add_button("Back", on_click=self.choose)
+        ui.back(form, self.choose)
         player.send_form(form)
 
     def confirm(self, player, c):
-        form = ActionForm(title="§l§6Confirm your vote", content=f"§fVote for §e§l{c['name']}§r§f as Player of the Month?\n\n§7Nobody else will see who you voted for.")
+        form = ActionForm(title=ui.title("Confirm your vote", "social"), content=f"§fVote for §e§l{c['name']}§r§f as Player of the Month?\n\n§7Nobody else will see who you voted for.")
         form.add_button("§l§aYes, vote", icon="textures/ui/confirm", on_click=lambda p: self.vote(p, c))
         form.add_button("Pick someone else", on_click=self.choose)
         player.send_form(form)

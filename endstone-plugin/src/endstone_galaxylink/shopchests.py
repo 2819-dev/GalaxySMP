@@ -21,6 +21,7 @@ from endstone.event import PlayerInteractEvent
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput, Toggle
 
 from endstone_galaxylink import money
+from endstone_galaxylink import ui
 
 MAX_PRICE = 100_000_000   # $1,000,000 per trade
 MAX_STOCK = 100_000
@@ -286,7 +287,7 @@ class ShopChests:
             p.send_message(f"§aShop chest ready: {'selling' if s['mode'] == 'sell' else 'buying'} {self.deal(s)}."
                            + (f" §7Stock: {s['stock']}." if s["mode"] == "sell" else " §7Make sure you have money to pay sellers."))
 
-        player.send_form(ModalForm(title="§lNew shop chest", controls=[
+        player.send_form(ModalForm(title=ui.title("New shop chest", "shop"), controls=[
             Dropdown(f"What should this chest do with {name}?", ["Sell it to players", "Buy it from players"], 0),
             TextInput("Items per trade (1-64)", "1", "1"),
             TextInput("Price per trade ($)", "e.g. 15", ""),
@@ -298,7 +299,7 @@ class ShopChests:
         if not s:
             return
         verb = "Selling" if s["mode"] == "sell" else "Buying"
-        form = ActionForm(title="§lYour shop chest", content=f"{verb} §l{self.deal(s)}§r\nStock: {s['stock']:,} {self.item_name(s)}"
+        form = ActionForm(title=ui.title("Your shop chest", "shop"), content=f"{verb} §l{self.deal(s)}§r\nStock: {s['stock']:,} {self.item_name(s)}"
                           + (f"\n§7Buying until stock reaches {s.get('limit', 640):,}." if s["mode"] == "buy" else
                              "\n§7Galaxy+ and Galaxy Pro+ members' shops are also listed on galaxymc.us/shops."))
         have = self.plugin.shop.count(player, s["item"])
@@ -309,7 +310,7 @@ class ShopChests:
         form.add_button("§lChange price or amount", icon="textures/ui/settings_glyph_color_2x", on_click=lambda p: self.edit(p, sid))
         form.add_button("§c§lRemove shop chest§r\n§8Stock goes back to you", icon="textures/ui/trash",
                         on_click=lambda p: (self.remove_shop(sid, p), p.send_message("§7Shop chest removed. You got the stock back.")))
-        form.add_button("Close")
+        ui.close(form)
         player.send_form(form)
 
     def add_stock(self, player, sid):
@@ -352,7 +353,7 @@ class ShopChests:
             s.update({"mode": "sell" if int(v[0]) == 0 else "buy", "amount": amount, "price": price, "limit": limit})
             self.save(sid)
             p.send_message(f"§aSaved: {'selling' if s['mode'] == 'sell' else 'buying'} {self.deal(s)}.")
-        player.send_form(ModalForm(title="Change shop chest", controls=[
+        player.send_form(ModalForm(title=ui.title("Change shop chest", "shop"), controls=[
             Dropdown("Mode", ["Sell to players", "Buy from players"], 0 if s["mode"] == "sell" else 1),
             TextInput("Items per trade (1-64)", "1", str(s["amount"])),
             TextInput("Price per trade ($)", "e.g. 15", f"{s['price'] / 100:g}"),
@@ -370,7 +371,7 @@ class ShopChests:
             can = s["stock"] // s["amount"]
             body = (f"§l{shop_name}§r by {s['owner_name']}\n\nSelling §l{self.deal(s)}§r\n"
                     f"In stock: {s['stock']:,} ({can:,} trade{'s' if can != 1 else ''})\nYour balance: {self.eco.balance_text(player)}")
-            form = ActionForm(title=f"§l{self.item_name(s)}", content=body)
+            form = ActionForm(title=ui.title(f"{self.item_name(s)}", "shop"), content=body)
             for times in (1, 4, 16):
                 if can >= times:
                     form.add_button(f"§2§lBuy {times * s['amount']}x§r\n§8{money.exact(times * s['price'])}",
@@ -383,14 +384,14 @@ class ShopChests:
             have = self.plugin.shop.count(player, s["item"])
             body = (f"§l{shop_name}§r by {s['owner_name']}\n\nBuying §l{self.deal(s)}§r\n"
                     f"You have {have:,} {self.item_name(s)}.")
-            form = ActionForm(title=f"§l{self.item_name(s)}", content=body)
+            form = ActionForm(title=ui.title(f"{self.item_name(s)}", "shop"), content=body)
             for times in (1, 4, 16):
                 if have >= times * s["amount"]:
                     form.add_button(f"§6§lSell {times * s['amount']}x§r\n§8Get {money.exact(times * s['price'])}",
                                     on_click=lambda p, t=times: self.sell(p, sid, t))
             if have >= s["amount"]:
                 form.add_button("§lSell a different amount", on_click=lambda p: self.amount_form(p, sid))
-        form.add_button("Close")
+        ui.close(form)
         player.send_form(form)
 
     def amount_form(self, player, sid):
@@ -404,7 +405,7 @@ class ShopChests:
             except (ValueError, IndexError, TypeError):
                 return
             (self.buy if s["mode"] == "sell" else self.sell)(p, sid, times)
-        player.send_form(ModalForm(title="How many trades?", controls=[
+        player.send_form(ModalForm(title=ui.title("How many trades?", "shop"), controls=[
             TextInput(f"Number of trades ({s['amount']} items for {money.exact(s['price'])} each)", "1", "1")],
             submit_button="OK", on_submit=submit))
 

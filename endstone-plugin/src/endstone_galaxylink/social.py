@@ -18,6 +18,7 @@ import time
 
 from endstone.form import ActionForm, ModalForm, TextInput
 
+from endstone_galaxylink import ui
 from endstone_galaxylink.safety import alive, later_uid, online_ids
 
 PARTY_MAX = 4
@@ -370,7 +371,7 @@ class Social:
                 then(p, name)
             elif back:
                 back(p)
-        player.send_form(ModalForm(title=title, controls=[TextInput(label, "e.g. Steve", "")], submit_button="OK", on_submit=submit,
+        player.send_form(ModalForm(title=ui.title(title, "social"), controls=[TextInput(label, "e.g. Steve", "")], submit_button="OK", on_submit=submit,
                                    on_close=back))
 
     def ask_message(self, player, to_name, then=None):
@@ -386,5 +387,5 @@ class Social:
                     dms.send(p, to_name, text)
             if then:
                 then(p)
-        player.send_form(ModalForm(title=f"Message {to_name}", controls=[TextInput("Message (they see it in game and on galaxymc.us)", "Hi!", "")],
+        player.send_form(ModalForm(title=ui.title(f"Message {to_name}", "social"), controls=[TextInput("Message (they see it in game and on galaxymc.us)", "Hi!", "")],
                                    submit_button="Send", on_submit=submit, on_close=then))

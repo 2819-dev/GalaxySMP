@@ -16,6 +16,7 @@ import time
 from endstone.form import ActionForm
 
 from endstone_galaxylink import money
+from endstone_galaxylink import ui
 from endstone_galaxylink.pvp_arenas import fill
 
 DIM = "TheEnd"
@@ -271,18 +272,18 @@ class Dungeons:
         uid = str(player.unique_id)
         party = self.plugin.social.party_of(uid) if getattr(self.plugin, "social", None) else []
         who = f"Your party of {len(party)}" if len(party) > 1 else "Just you"
-        form = ActionForm(title="§l§5Co-op Dungeons",
+        form = ActionForm(title=ui.title("Co-op Dungeons", "play"),
                           content=f"§7Fight through a private dungeon: three rooms, a mini-boss and a boss. {who} will go together "
                                   "(make a party in §e/menu §7> Social to bring friends, up to 4).\n\n§7Everyone gets 3 lives. Loot for every clear!")
         for key, d in DIFFS.items():
             form.add_button(f"{d['color']}§l{d['name']}§r\n§8{d['blurb']}", on_click=lambda p, k=key: self.start(p, k))
-        form.add_button("§7Close")
+        ui.close(form)
         player.send_form(form)
 
     def leave_menu(self, player):
-        form = ActionForm(title="§l§5Dungeon", content="§7You're in a dungeon. Leave it?")
+        form = ActionForm(title=ui.title("Dungeon", "play"), content="§7You're in a dungeon. Leave it?")
         form.add_button("§c§lLeave the dungeon", on_click=self.leave)
-        form.add_button("§7Stay")
+        ui.close(form, "Stay")
         player.send_form(form)
 
     def refuse(self, player, text):

@@ -128,8 +128,16 @@
    10
   ],
   "size": [
+   "70%",
+   "90%"
+  ],
+  "min_size": [
    225,
-   200
+   180
+  ],
+  "max_size": [
+   400,
+   320
   ],
   "$text_name": "#title_text",
   "$title_text_binding_type": "none",
@@ -4718,7 +4726,7 @@
   "type": "stack_panel",
   "size": [
    "100%",
-   32
+   40
   ],
   "orientation": "horizontal",
   "controls": [
@@ -4726,7 +4734,7 @@
     "panel_name": {
      "type": "panel",
      "size": [
-      34,
+      40,
       "100%c"
      ],
      "bindings": [
@@ -4744,12 +4752,12 @@
         "type": "image",
         "layer": 2,
         "size": [
-         32,
-         32
+         36,
+         36
         ],
         "offset": [
-         0,
-         0
+         1,
+         1
         ],
         "bindings": [
          {
@@ -4775,12 +4783,12 @@
       {
        "progress@progress.progress_loading_bars": {
         "size": [
-         30,
+         34,
          4
         ],
         "offset": [
-         -2,
-         16
+         -1,
+         18
         ],
         "bindings": [
          {
@@ -4827,7 +4835,7 @@
      "anchor_to": "top_left",
      "size": [
       "fill",
-      30
+      38
      ],
      "$button_text": "#form_button_text",
      "$button_text_binding_type": "collection",
@@ -4903,7 +4911,7 @@
      "anchor_to": "top_left",
      "size": [
       "100%",
-      28
+      32
      ],
      "$button_text": "#submit_text",
      "$button_text_binding_type": "global",
@@ -4936,8 +4944,16 @@
    10
   ],
   "size": [
+   "70%",
+   "90%"
+  ],
+  "min_size": [
    225,
-   200
+   180
+  ],
+  "max_size": [
+   400,
+   320
   ],
   "$text_name": "#title_text",
   "$title_text_binding_type": "none",

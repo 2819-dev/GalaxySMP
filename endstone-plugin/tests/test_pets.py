@@ -149,7 +149,7 @@ bub = tame(pets, over, BLUB, "Bubbles", 600, 600)
 bao = tame(pets, over, DUMPLING, "Bao", 610, 600)
 pets.command(p1, [])
 p1_for_taps[0] = p1
-ok(len(p1.forms) == 1 and p1.forms[0].title == "§l§bMy Pets" and len(p1.forms[0].buttons) == 5 and has(p1.forms[0], "Bring everyone") and has(p1.forms[0], "Settle in here") and has(p1.forms[0], "Habitat guide"), "/pet opens a list with a Bring everyone button and the habitat guide")
+ok(len(p1.forms) == 1 and plain(p1.forms[0].title) == "My Pets" and len(p1.forms[0].buttons) == 6 and has(p1.forms[0], "Bring everyone") and has(p1.forms[0], "Settle in here") and has(p1.forms[0], "Habitat guide"), "/pet opens a list with a Bring everyone button and the habitat guide")
 p1.sent.clear()
 pets.command(p1, ["list"])
 ok(p1.said("Bubbles") and p1.said("Bao"), "/pet list names them")
@@ -157,7 +157,7 @@ pets.command(p1, ["nobody"])
 ok(p1.said("don't have a pet called nobody"), "an unknown name says so")
 p1.forms[0].buttons[1][1](p1)       # the Bubbles button opens its page
 page = p1.forms[-1]
-ok(page.title == "§lBubbles" and "Fun" in plain(page.content) and "Settled" in plain(page.content) and "Home" in plain(page.content) and "little forever" not in plain(page.content), "tapping a pet in the list opens its page")
+ok(plain(page.title) == "Bubbles" and "Fun" in plain(page.content) and "Settled" in plain(page.content) and "Home" in plain(page.content) and "little forever" not in plain(page.content), "tapping a pet in the list opens its page")
 ok(bub.location.x == 600, "(it hasn't moved yet)")
 page.buttons[0][1](p1)              # Bring Bubbles to me
 ok(bub.location.x != 600 and abs(bub.location.x - 500) < 3 and abs(bub.location.z - 500) < 3, "the page's Bring button brings it")

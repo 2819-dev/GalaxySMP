@@ -1285,6 +1285,17 @@ Find it at galaxymc.us/partner.`,
     title: "Notifications are now separate for each app",
     body: "If you use both GalaxySMP and Galaxy Business, each app now only sends its own notifications. Business alerts such as invoices, payments, applicants and price alerts go to the Business app. Everything else, such as messages, events and the server status, goes to the GalaxySMP app. Open the Business app once so your phone is matched to it. If you only use one of the apps, you still get what you need.",
   },
+  {
+    id: "2026-12-20-bigger-menus",
+    title: "Bigger, clearer menus in game",
+    body: `Every pop-up menu in game is now bigger and easier to use.
+- **More room:** menus open wider and taller, so text and buttons are easier to read and tap, especially on phones. They still leave the world visible around them.
+- **Bigger buttons:** taller buttons with larger icons, and longer descriptions under each one.
+- **One look everywhere:** Moderation, Ranks, Pets, Shop Chests, Crates, PvP, Bedwars, Minigames, Elevators, Parkour, Trades and more now share the same colours, headings and layout.
+- **Easy to get around:** every page now has a Back or Close button in the same place at the bottom.
+- **Clearer commands:** shorter descriptions when you type a / command.
+- **Needs the update:** this uses **icons pack 1.43.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.113.0**. Players get the new pack the next time they join.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

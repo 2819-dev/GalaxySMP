@@ -247,7 +247,7 @@ class Cosmetics:
             self.save()
             p.send_message("§aJoin effects saved.")
 
-        player.send_form(ModalForm(title="§lJoin effects", controls=controls, on_submit=submit))
+        player.send_form(ModalForm(title=ui.title("Join effects", "progress"), controls=controls, on_submit=submit))
 
     # ---------- joining ----------
     def on_join(self, player):

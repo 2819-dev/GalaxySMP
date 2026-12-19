@@ -15,6 +15,8 @@ import time
 
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
 
+from endstone_galaxylink import ui
+
 KEEP_DAYS = 14
 BATCH = 250
 MAX_ROWS = 1_000_000      # the log never grows past about this many changes (the oldest go first), so it can't fill the disk
@@ -206,7 +208,7 @@ class BlockLog:
 
     # ---------- staff menu ----------
     def menu(self, player):
-        form = ActionForm(title="§lBlock logs", content="Find out who placed or broke blocks, and undo griefing.")
+        form = ActionForm(title=ui.title("Block logs", "staff"), content=ui.intro("Find out who placed or broke blocks, and undo griefing."))
         on = self.is_inspecting(player)
         form.add_button(f"§lInspector: {'§aON' if on else '§cOFF'}§r\n§8Tap blocks to see who changed them", icon="textures/ui/magnifying_glass",
                         on_click=lambda p: (self.toggle(p), None)[1])
@@ -214,7 +216,7 @@ class BlockLog:
             form.add_button("§lRoll back a player§r\n§8Undo their block changes", icon="textures/ui/refresh_light", on_click=lambda p: self.rollback_form(p))
         mod = getattr(self.plugin, "moderation", None)
         if mod:
-            form.add_button("§l< Back", on_click=mod.panel)
+            ui.back(form, mod.panel)
         player.send_form(form)
 
     def player_changes(self, player, xuid, name):
@@ -224,12 +226,12 @@ class BlockLog:
         lines = [f"{'§cbroke' if a == 'break' else '§aplaced'}§r {nice(o if a == 'break' else n)} at {x}, {y}, {z}"
                  f"{'' if d == 'Overworld' else f' ({d})'} §8{ago(t)}{' [rolled back]' if u else ''}"
                  for a, o, n, d, x, y, z, t, u in rows]
-        form = ActionForm(title=f"Block changes: {name}", content="\n".join(lines) if lines else "No block changes in the last 14 days.")
+        form = ActionForm(title=ui.title(f"Block changes: {name}", "staff"), content="\n".join(lines) if lines else "No block changes in the last 14 days.")
         if rows and self.allowed(player, ROLLBACK_PERMISSION):
             form.add_button("§lRoll back this player", icon="textures/ui/refresh_light", on_click=lambda p: self.rollback_form(p, name))
         mod = getattr(self.plugin, "moderation", None)
         if mod:
-            form.add_button("§l< Back", on_click=lambda p: mod.player_menu(p, xuid, name))
+            ui.back(form, lambda p: mod.player_menu(p, xuid, name))
         player.send_form(form)
 
     # ---------- rollback ----------
@@ -248,7 +250,7 @@ class BlockLog:
             except ValueError:
                 return
             self.preview(p, " ".join(str(v[0]).split()), SPANS[int(v[1])], RADII[int(v[2])])
-        player.send_form(ModalForm(title="§lRoll back a player", controls=[
+        player.send_form(ModalForm(title=ui.title("Roll back a player", "staff"), controls=[
             TextInput("Player's gamertag", "e.g. Griefer123", name),
             Dropdown("Undo their changes from the last", [s[1] for s in SPANS], 1),
             Dropdown("Where", [r[1] for r in RADII], 1),
@@ -299,7 +301,7 @@ class BlockLog:
             return player.send_message(f"§e{name} changed more than {MAX_ROLLBACK:,} blocks in that time and place. §7Pick a shorter time or a smaller area and roll back in steps.")
         if not changes:
             return player.send_message(f"§7Nothing to roll back for {name} in the last {span[1]} {radius[1].replace('around me', 'around you').lower()}.")
-        form = ActionForm(title="§lConfirm rollback",
+        form = ActionForm(title=ui.title("Confirm rollback", "staff"),
                           content=f"Undo §l{len(changes)}§r block change{'s' if len(changes) != 1 else ''} by §l{name}§r from the last {span[1]}"
                                   f" ({radius[1].replace('around me', 'around you').lower()})?\n\n§7Broken blocks come back and placed blocks disappear. "
                                   "Spots other players changed afterwards are left alone. Chest contents can't be restored.")

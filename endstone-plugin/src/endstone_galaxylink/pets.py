@@ -19,6 +19,7 @@ import time
 import uuid
 
 from endstone_galaxylink.penguins import OWNABLE, OWNER_TAG, NAME_TAG, EDGE, PENGUIN, DUMPLING, BLUB, BUNNY, owner_of, type_of
+from endstone_galaxylink import ui
 from endstone_galaxylink.floating import dim_cmd
 from endstone_galaxylink.petlife import PetLife, YOUNG_TAG, TIP, TIPS
 from endstone_galaxylink import habitat as H
@@ -398,7 +399,7 @@ class Pets:
         lines = [f"§7{len(rows)} pet{'s' if len(rows) != 1 else ''}  §8·  §a{happy} happy"
                  + (f"  §8·  §e{len(bored)} could use some fun" if bored else ""),
                  "§8Tap a pet to see how it is doing, bring it to you or choose its home. Pets can't come into spawn or another dimension."]
-        form = ActionForm(title="§l§bMy Pets", content="\n".join(lines))
+        form = ActionForm(title=ui.title("My Pets", "pets"), content="\n".join(lines))
         if len(rows) > 1:
             form.add_button("§l§bBring everyone§r\n§8" + f"{len(rows)} pets", icon="textures/ui/FriendsIcon",
                             on_click=lambda p: self.bring(p, self.named(p.xuid)))
@@ -408,6 +409,7 @@ class Pets:
         form.add_button("§lSettle in here§r\n§8Pets nearby learn this spot", icon="textures/blocks/planks_oak",
                         on_click=lambda p: self.settle_here(p, self.named(p.xuid), ""))
         form.add_button("§lHabitat guide§r\n§8What each pet loves", icon="textures/blocks/grass_side_carried", on_click=self.guide)
+        ui.close(form)
         player.send_form(form)
 
     @staticmethod
@@ -446,7 +448,7 @@ class Pets:
             lines += ["", f"§e{st['tip']}"]
         elif st["mood"] in ("Bored", "Lonely"):
             lines += ["", f"§e{TIPS.get(KIND_TYPE.get(pet['kind']), TIP)}"]
-        form = ActionForm(title=f"§l{pet['name']}", content="\n".join(lines))
+        form = ActionForm(title=ui.title(f"{pet['name']}", "pets"), content="\n".join(lines))
         form.add_button(f"§lBring {pet['name']} to me", icon=KIND_ICON.get(pet["kind"]), on_click=lambda p: self.bring(p, [pet]))
         form.add_button(f"§lPlay with {pet['name']}§r\n§8It does a trick and has fun", icon="textures/items/snowball", on_click=lambda p: self.play_with(p, pet))
         form.add_button("§lSet its home here§r\n§8Where I'm standing now", icon="textures/blocks/planks_oak", on_click=lambda p: self.set_home_here(p, pet))
@@ -463,7 +465,7 @@ class Pets:
         else:
             form.add_button(f"§lKeep {pet['name']} little forever§r\n§8Stays a baby, never grows up", icon="textures/items/cake", on_click=lambda p: self.set_young(p, pet, True))
         form.add_button(f"§l§cRemove {pet['name']}§r\n§8Gone for good, can't be undone", icon="textures/ui/cancel", on_click=lambda p: self.remove_confirm(p, pet))
-        form.add_button("§lBack", on_click=lambda p: self.command(p, []))
+        ui.back(form, lambda p: self.command(p, []))
         player.send_form(form)
 
     def remove_confirm(self, player, pet):
@@ -526,10 +528,10 @@ class Pets:
         if tip:
             lines += ["", f"§e{tip}"]
         lines += ["", f"§8{H.BUILD.get(kind, '')}"]
-        form = ActionForm(title=f"§l{pet['name']}'s habitat", content="\n".join(lines))
+        form = ActionForm(title=ui.title(f"{pet['name']}'s habitat", "pets"), content="\n".join(lines))
         form.add_button("§lCheck the spot I'm on§r\n§8See how it would suit " + pet["name"], icon="textures/ui/magnifyingGlass", on_click=lambda p: self.habitat_page(p, pid, True))
         form.add_button("§lSet its home here", icon="textures/blocks/planks_oak", on_click=lambda p: self.set_home_here(p, pet))
-        form.add_button("§lBack", on_click=lambda p: self.page(p, pid))
+        ui.back(form, lambda p: self.page(p, pid))
         player.send_form(form)
 
     def guide(self, player):
@@ -541,8 +543,8 @@ class Pets:
             lines += [f"§l{OWNABLE[kind][0]} §r§8· §f{name}", f"§7Loves: {', '.join(likes)}.", f"§8{H.BUILD.get(kind, '')}", ""]
         lines.append("§7Stand in its room and type §f/pet settle§7: the pets near you look around, learn the place and make it their home. "
                      "A pet that lives at a home you chose stays there when you walk away and explores the whole room.")
-        form = ActionForm(title="§l§bPets & habitats", content="\n".join(lines))
-        form.add_button("§lBack", on_click=lambda p: self.command(p, []))
+        form = ActionForm(title=ui.title("Pets & habitats", "pets"), content="\n".join(lines))
+        ui.back(form, lambda p: self.command(p, []))
         player.send_form(form)
 
     # ---------- homes ----------
@@ -697,7 +699,7 @@ class Pets:
             uid = p.unique_id
             self.plugin.server.scheduler.run_task(self.plugin, lambda: self.rename_later(uid, pid, what, raw), delay=2)
         try:
-            player.send_form(ModalForm(title=f"Rename {pet['name']}", controls=[TextInput("New name", f"e.g. {self.example(what)}", pet["name"])],
+            player.send_form(ModalForm(title=ui.title(f"Rename {pet['name']}", "pets"), controls=[TextInput("New name", f"e.g. {self.example(what)}", pet["name"])],
                                        submit_button="Done", on_submit=submit))
         except Exception as e:
             self.plugin.logger.warning(f"Pet rename popup failed: {e}")
@@ -932,7 +934,7 @@ class Pets:
                 self.plugin.server.scheduler.run_task(
                     self.plugin, lambda: self.set_name_later(uid, aid, dim_name, pid, what, raw, baby), delay=2)
             try:
-                p.send_form(ModalForm(title=f"Name your {'baby ' if baby else ''}{what}",
+                p.send_form(ModalForm(title=ui.title(f"Name your {'baby ' if baby else ''}{what}", "pets"),
                                       controls=[TextInput(label, f"e.g. {self.example(what)}", "")],
                                       submit_button="Done", on_submit=submit))
             except Exception as e:

@@ -22,6 +22,7 @@ import time
 from endstone.form import ActionForm
 
 from endstone_galaxylink import money
+from endstone_galaxylink import ui
 from endstone_galaxylink.plates import key_of
 
 MAX_RUN = 30 * 60      # a run longer than 30 minutes is dropped
@@ -162,13 +163,14 @@ class Parkour:
 
     def menu(self, p):
         courses = self.ready()
-        form = ActionForm(title="§lParkour", content="Step on a course's start plate to begin. Hit every checkpoint in order, then the finish.\n"
+        form = ActionForm(title=ui.title("Parkour", "play"), content="Step on a course's start plate to begin. Hit every checkpoint in order, then the finish.\n"
                           "§7/parkour back: last checkpoint · /parkour leave: stop\n" + ("" if courses else "\n§7No courses yet."))
         for name, c in courses.items():
             rec = self.top(name, 1)
             best = self.mine(name, p.xuid)
             sub = (f"Record {clock(rec[0][1])} by {rec[0][0]}" if rec else "No record yet") + (f" · You: {clock(best)}" if best else "")
             form.add_button(f"§l{name}§r\n§8{sub}", on_click=lambda pl, name=name: self.course_menu(pl, name))
+        ui.close(form)
         p.send_form(form)
 
     def course_menu(self, p, name):
@@ -181,9 +183,9 @@ class Parkour:
         best = self.mine(name, p.xuid)
         if best:
             lines += ["", f"Your best: §b{clock(best)}"]
-        form = ActionForm(title="§lParkour", content="\n".join(lines))
+        form = ActionForm(title=ui.title("Parkour", "play"), content="\n".join(lines))
         form.add_button("§lGo to the start§r\n§8Teleport there", icon="textures/ui/arrow_right", on_click=lambda pl: self.go_start(pl, name))
-        form.add_button("§l< Back", on_click=self.menu)
+        ui.back(form, self.menu)
         p.send_form(form)
 
     def teleport(self, p, spot):

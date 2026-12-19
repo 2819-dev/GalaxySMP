@@ -414,7 +414,7 @@ class Bedwars:
                 lines.append(f" §7• §f{p.name if p else 'Offline player'}{' §e(leader)' if m == party[0] else ''}")
         else:
             lines.append("§7Make a party to play on the same team as your friends. Up to 4 players.")
-        form = ActionForm(title="§l§cBedwars Party", content="\n".join(lines))
+        form = ActionForm(title=ui.title("Bedwars Party", "play"), content="\n".join(lines))
         if inv and not party:
             leader = self.online(inv[0])
             form.add_button(f"§a§lJoin {leader.name if leader else 'the'} party", on_click=self.party_accept)
@@ -423,7 +423,7 @@ class Bedwars:
             form.add_button("§lInvite a player", icon="textures/ui/invite_base", on_click=self.party_invite_menu)
         if party:
             form.add_button("§c§lLeave the party", on_click=self.party_leave)
-        form.add_button("§l< Back", on_click=self.menu)
+        ui.back(form, self.menu)
         player.send_form(form)
 
     def party_invite_menu(self, player):
@@ -432,10 +432,10 @@ class Bedwars:
         if len(party) >= 4:
             return player.send_message("§cYour party is full (4 players).")
         others = [p for p in self.plugin.server.online_players if str(p.unique_id) not in party and str(p.unique_id) != uid]
-        form = ActionForm(title="§lInvite to your party", content="§7Who should play with you?" if others else "§7Nobody else is online right now.")
+        form = ActionForm(title=ui.title("Invite to your party", "play"), content="§7Who should play with you?" if others else "§7Nobody else is online right now.")
         for p in others[:60]:
             form.add_button(p.name, on_click=lambda pl, t=str(p.unique_id): self.party_invite(pl, t))
-        form.add_button("§l< Back", on_click=self.party_menu)
+        ui.back(form, self.party_menu)
         player.send_form(form)
 
     def party_invite(self, player, target_uid):
@@ -501,12 +501,12 @@ class Bedwars:
         uid = str(player.unique_id)
         mine = self.mode_votes.get(uid)
         votes = [v for u, v in self.mode_votes.items() if u in self.queue]
-        form = ActionForm(title="§l§cVote for a mode", content=f"§7The mode with the most votes in the waiting room is played.\n§fNext game: §a{MODES[self.current_mode()]}")
+        form = ActionForm(title=ui.title("Vote for a mode", "play"), content=f"§7The mode with the most votes in the waiting room is played.\n§fNext game: §a{MODES[self.current_mode()]}")
         for m, name in MODES.items():
             n = votes.count(m)
             form.add_button(f"§l{name}{' §a(your vote)' if mine == m else ''}§r\n§8{m} per team · {n} vote{'s' if n != 1 else ''}",
                             on_click=lambda p, m=m: self.vote_mode(p, m))
-        form.add_button("§l< Back", on_click=self.menu)
+        ui.back(form, self.menu)
         player.send_form(form)
 
     def vote_mode(self, player, m):
@@ -521,9 +521,10 @@ class Bedwars:
     # ---------- spectating (only inside the arena) ----------
     def spectate_menu(self, player):
         alive = [(u, st) for u, st in self.players.items() if st.get("alive") and not st.get("gone_at") and self.online(u) is not None]
-        form = ActionForm(title="§lWatch a player", content="§7Teleport to a player who's still in the game." if alive else "§7Nobody left to watch.")
+        form = ActionForm(title=ui.title("Watch a player", "play"), content="§7Teleport to a player who's still in the game." if alive else "§7Nobody left to watch.")
         for u, st in alive:
             form.add_button(f"{TEAM[st['team']][2]}§l{st['name']}", on_click=lambda p, u=u: self.spectate(p, u))
+        ui.close(form)
         player.send_form(form)
 
     def spectate(self, player, target_uid):
@@ -538,14 +539,14 @@ class Bedwars:
             player.send_message(f"§7Watching {target.name}. §8Type /bedwars to pick someone else.")
 
     def how_to(self, player):
-        form = ActionForm(title="§l§cHow to play Bedwars", content=(
+        form = ActionForm(title=ui.title("How to play Bedwars", "play"), content=(
             "§l1. Collect§r: Iron and gold appear at your island. Diamonds and emeralds appear in the middle.\n\n"
             "§l2. Shop§r: Trade them with the §eItem Shop§r for blocks, weapons, armour and tools.\n\n"
             "§l3. Protect your bed§r: While your bed stands, you come back after dying.\n\n"
             "§l4. Break other beds§r: Without a bed, a team is out after its next death.\n\n"
             "§l5. Win§r: Be the last team left.\n\n"
             "§7Use the §cLeave Bedwars§7 item (or /leave) any time to get your own items back."))
-        form.add_button("§l< Back", on_click=self.menu)
+        ui.back(form, self.menu)
         player.send_form(form)
 
     def join(self, player):
@@ -591,7 +592,7 @@ class Bedwars:
             "You'll get your own items back and return to where you were." +
             ("\n\n§eYou're still in the game, so your team loses a player." if playing else "")))
         form.add_button("§c§lLeave", icon="textures/ui/cancel", on_click=lambda p: self.leave(p))
-        form.add_button("§lStay", on_click=lambda p: None)
+        ui.close(form, "Stay")
         player.send_form(form)
 
     def leave(self, player, quiet=False):
@@ -860,7 +861,7 @@ class Bedwars:
         n = self.npc_cfg()
         up = self.team_up(st["team"])
         have = self.count(player, "diamond")
-        form = ActionForm(title=n["name"], content=(n["dialog"] + "\n\n" if n["dialog"] else "") + f"§bDiamonds: {have}")
+        form = ActionForm(title=ui.title(n["name"], "play"), content=(n["dialog"] + "\n\n" if n["dialog"] else "") + f"§bDiamonds: {have}")
         for key, (name, desc, costs) in UPGRADES.items():
             level = up.get(key, 0)
             if level >= len(costs):
@@ -870,6 +871,7 @@ class Bedwars:
                 tier = f" {['I', 'II', 'III', 'IV'][level]}" if len(costs) > 1 and key != "trap" else ""
                 label = f"§l{name}{tier}§r\n{'§b' if have >= cost else '§c'}{cost} Diamond{'s' if cost != 1 else ''}"
             form.add_button(label, on_click=lambda p, key=key: self.buy_upgrade(p, key))
+        ui.close(form)
         player.send_form(form)
 
     def buy_upgrade(self, player, key):
@@ -985,9 +987,10 @@ class Bedwars:
         player.inventory.remove_item(ItemStack(CURRENCY[cur], amount))
 
     def shop(self, player):
-        form = ActionForm(title="§l§eItem Shop", content=self.wallet(player))
+        form = ActionForm(title=ui.title("Item Shop", "play"), content=self.wallet(player))
         for i, (cat, _items) in enumerate(SHOP):
             form.add_button(f"§l{cat}", on_click=lambda p, i=i: self.shop_category(p, i))
+        ui.close(form)
         player.send_form(form)
 
     def wallet(self, player):
@@ -995,12 +998,12 @@ class Bedwars:
 
     def shop_category(self, player, i):
         cat, items = SHOP[i]
-        form = ActionForm(title=f"§l§e{cat}", content=self.wallet(player))
+        form = ActionForm(title=ui.title(f"{cat}", "play"), content=self.wallet(player))
         for j, (label, cur, cost, *_rest) in enumerate(items):
             have = self.count(player, cur) >= cost
             form.add_button(f"§l{label}§r\n{CUR_COLOR[cur] if have else '§c'}{cost} {CUR_NAME[cur]}",
                             on_click=lambda p, i=i, j=j: self.buy(p, i, j))
-        form.add_button("§l< Back", on_click=self.shop)
+        ui.back(form, self.shop)
         player.send_form(form)
 
     def buy(self, player, i, j):
@@ -1872,7 +1875,7 @@ class Bedwars:
             ("§a✔" if len(teams) >= 2 else "§c✘") + f" §fTeams ready: {len(teams)} (need at least 2)",
             f"§7Diamond generators: {len(c.get('diamond') or [])}, emerald generators: {len(c.get('emerald') or [])}",
         ]
-        form = ActionForm(title="§l§6Bedwars setup", content="\n".join(lines) + "\n\n§7Stand where you want something and tap its button.")
+        form = ActionForm(title=ui.title("Bedwars setup", "play"), content="\n".join(lines) + "\n\n§7Stand where you want something and tap its button.")
         form.add_button("§lSet waiting room here", on_click=lambda p: self._set(p, "lobby", spot(p), "Waiting room set."))
         form.add_button("§lArena corner 1 (here)", on_click=lambda p: self._corner(p, 0))
         form.add_button("§lArena corner 2 (here)", on_click=lambda p: self._corner(p, 1))
@@ -1888,7 +1891,7 @@ class Bedwars:
             form.add_button("§c§lEnd the current game", on_click=lambda p: self.finish(None, "ended by staff"))
         elif len(self.queue) >= 2:
             form.add_button("§a§lStart now", on_click=lambda p: self.start())
-        form.add_button("§l< Back", on_click=self.menu)
+        ui.back(form, self.menu)
         player.send_form(form)
 
     def _set(self, player, key, value, msg):
@@ -1936,7 +1939,7 @@ class Bedwars:
         form.add_button("§lSet Item Shop here", on_click=lambda p: self._team_set(p, key, "shop", spot(p)))
         form.add_button("§lSet Team Upgrades NPC here", on_click=lambda p: self._team_set(p, key, "upgrades", spot(p)))
         form.add_button("§c§lClear this team", on_click=lambda p: self._team_clear(p, key))
-        form.add_button("§l< Back", on_click=self.setup_menu)
+        ui.back(form, self.setup_menu)
         player.send_form(form)
 
     def _team_set(self, player, key, what, value):
@@ -1976,7 +1979,7 @@ class Bedwars:
         from endstone.form import Dropdown
         from endstone_galaxylink.npc import LOOKS
         n = self.npc_cfg()
-        form = ModalForm(title="§lTeam Upgrades NPC", submit_button="Save")
+        form = ModalForm(title=ui.title("Team Upgrades NPC", "play"), submit_button="Save")
         form.add_control(TextInput("Name above its head (colour codes work)", UP_NAME, n["name"]))
         form.add_control(TextInput("What it says when tapped", UP_DIALOG, n["dialog"]))
         form.add_control(Dropdown("Look", [l[0] for l in LOOKS], n["look"] if 0 <= n["look"] < len(LOOKS) else 1))
@@ -1993,7 +1996,7 @@ class Bedwars:
 
     def settings_form(self, player):
         r = self.cfg.get("rewards") or {}
-        form = ModalForm(title="§lBedwars rewards and settings", submit_button="Save")
+        form = ModalForm(title=ui.title("Bedwars rewards and settings", "play"), submit_button="Save")
         form.add_control(TextInput("Money for winning (each player)", "250", money.fmt(r.get("win", 25000)).replace("$", "")))
         form.add_control(TextInput("Money per final kill", "10", money.fmt(r.get("final", 1000)).replace("$", "")))
         form.add_control(TextInput("Money per bed broken", "25", money.fmt(r.get("bed", 2500)).replace("$", "")))

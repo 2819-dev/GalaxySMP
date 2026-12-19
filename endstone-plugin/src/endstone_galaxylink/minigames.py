@@ -165,14 +165,14 @@ class Minigames:
         if not self.is_staff(player):
             return
         p = len(self.pending())
-        form = ActionForm(title="§l§dMinigame Staff", content="Accept or decline host requests and manage running games.")
+        form = ActionForm(title=ui.title("Minigame Staff", "play"), content=ui.intro("Accept or decline host requests and manage running games."))
         form.add_button(f"§lHost requests ({p})§r\n§8Accept or decline", icon="textures/ui/mail_icon", on_click=self.review_menu)
         form.add_button("§lManage minigames§r\n§8Rooms, close sign-ups, end a game", icon="textures/ui/settings_glyph_color_2x",
                         on_click=self.manage_menu)
         if player.is_op:
             form.add_button("§6§lSet up minigames§r\n§8Names, backstage rooms, entrances", icon="textures/ui/hammer_l",
                             on_click=self.setup_menu)
-        form.add_button("§l< Back", on_click=self.open)
+        ui.back(form, self.open)
         player.send_form(form)
 
     # ---------- hosting ----------
@@ -185,9 +185,9 @@ class Minigames:
             e = mine[0]
             if e["status"] == "accepted":
                 return self.manage(player, e["id"])  # your running game: close sign-ups, end it
-            form = ActionForm(title="Your request", content=f"Your {self.game_name(e)} is waiting for Minigame Staff to accept it.")
+            form = ActionForm(title=ui.title("Your request", "play"), content=ui.intro(f"Your {self.game_name(e)} is waiting for Minigame Staff to accept it."))
             form.add_button("§cCancel my request", on_click=lambda p: self._cancel_request(p, e["id"]))
-            form.add_button("§l< Back", on_click=self.open)
+            ui.back(form, self.open)
             player.send_form(form)
             return
         types = sorted(self.types.values(), key=lambda t: t["name"].lower())
@@ -225,7 +225,7 @@ class Minigames:
                 return self.bc().details_form(p, ev)  # theme, build time and prize, then the request is sent
             self.create_event(p, ev)
 
-        player.send_form(ModalForm(title="Host a Minigame", controls=controls, submit_button="Next" if contest else "Send request", on_submit=submit))
+        player.send_form(ModalForm(title=ui.title("Host a Minigame", "play"), controls=controls, submit_button="Next" if contest else "Send request", on_submit=submit))
 
     def create_event(self, p, ev):
         cur = self.db.execute("INSERT INTO minigame_events (data) VALUES (?)", (json.dumps(ev),))
@@ -259,11 +259,11 @@ class Minigames:
         if not self.is_staff(player):
             return
         reqs = sorted(self.pending(), key=lambda e: e["created"])
-        form = ActionForm(title="Host requests", content="Tap a request to accept or decline it." if reqs else "No requests right now.")
+        form = ActionForm(title=ui.title("Host requests", "play"), content="Tap a request to accept or decline it." if reqs else "No requests right now.")
         for e in reqs:
             form.add_button(f"§l{self.game_name(e)}§r\n§8by {e['host_name']} · {dict(ACCESS)[e['access']]} · {e['signup_minutes']}m sign-up",
                             on_click=lambda p, eid=e["id"]: self.review(p, eid))
-        form.add_button("§l< Back", on_click=self.staff_menu)
+        ui.back(form, self.staff_menu)
         player.send_form(form)
 
     def review(self, player, eid):
@@ -285,10 +285,10 @@ class Minigames:
         if custom:
             lines += ["", "§eCustom game: if you accept, where you're standing now becomes its backstage room and "
                           "entrance. You can change them in Manage minigames."]
-        form = ActionForm(title="Host request", content="\n".join(lines))
+        form = ActionForm(title=ui.title("Host request", "play"), content="\n".join(lines))
         form.add_button("§2§lAccept", on_click=lambda p: self.accept(p, eid))
         form.add_button("§c§lDecline", on_click=lambda p: self.decline_form(p, eid))
-        form.add_button("§l< Back", on_click=self.review_menu)
+        ui.back(form, self.review_menu)
         player.send_form(form)
 
     def accept(self, staff, eid):
@@ -336,7 +336,7 @@ class Minigames:
             self._refund(e)
             self.mail(e["host"], f"§cYour {self.game_name(e)} request was declined by {p.name}." + (f" §7Reason: {reason}" if reason else ""))
             p.send_message("§7Request declined.")
-        staff.send_form(ModalForm(title="Decline request", controls=[TextInput("Reason (optional, the host sees it)", "e.g. Not enough staff right now", "")],
+        staff.send_form(ModalForm(title=ui.title("Decline request", "play"), controls=[TextInput("Reason (optional, the host sees it)", "e.g. Not enough staff right now", "")],
                                   submit_button="Decline", on_submit=submit))
 
     # ---------- /tpd ----------
@@ -367,14 +367,14 @@ class Minigames:
     def join_menu(self, player):
         games = sorted(self.open_for_signup(), key=lambda e: e["signup_ends"])
         level = self.plan_level(player)
-        form = ActionForm(title="Join a Minigame", content="Games taking players right now." if games else
+        form = ActionForm(title=ui.title("Join a Minigame", "play"), content="Games taking players right now." if games else
                           "No games are taking players right now. §7Watch for announcements in chat!")
         for e in games:
             ok = level >= ACCESS_LEVEL[e["access"]] or player.is_op
             lock = "" if ok else f" §c({dict(ACCESS)[e['access']]})"
             form.add_button(f"§l{self.game_name(e)}{lock}§r\n§8by {e['host_name']} · {len(e['players'])} joined · {mins_left(e['signup_ends'])} left",
                             on_click=lambda p, eid=e["id"]: self.join_detail(p, eid))
-        form.add_button("§l< Back", on_click=self.open)
+        ui.back(form, self.open)
         player.send_form(form)
 
     def join_detail(self, player, eid):
@@ -387,9 +387,9 @@ class Minigames:
         content = (f"§l{self.game_name(e)}§r\n{extra}Host: §f{e['host_name']}§r\nWho can join: §f{dict(ACCESS)[e['access']]}§r\n"
                    f"Players: §f{len(e['players'])}§r\nSign-ups close in: §f{mins_left(e['signup_ends'])}§r\n\n"
                    "§7Enter teleports you to the players' room backstage.")
-        form = ActionForm(title="Join a Minigame", content=content)
+        form = ActionForm(title=ui.title("Join a Minigame", "play"), content=content)
         form.add_button("§2§lEnter", on_click=lambda p: self.enter(p, eid))
-        form.add_button("§l< Back", on_click=self.join_menu)
+        ui.back(form, self.join_menu)
         player.send_form(form)
 
     def enter(self, player, eid):
@@ -414,12 +414,12 @@ class Minigames:
 
     def watch_menu(self, player):
         games = sorted(self.live(), key=lambda e: e["accepted_at"])
-        form = ActionForm(title="Watch a Minigame", content="Tap a game to go to its entrance." if games else "No games are going on right now.")
+        form = ActionForm(title=ui.title("Watch a Minigame", "play"), content="Tap a game to go to its entrance." if games else "No games are going on right now.")
         for e in games:
             state = f"sign-ups {mins_left(e['signup_ends'])}" if e["signup_ends"] > time.time() else "in progress"
             form.add_button(f"§l{self.game_name(e)}§r\n§8by {e['host_name']} · {len(e['players'])} players · {state}",
                             on_click=lambda p, eid=e["id"]: self.watch(p, eid))
-        form.add_button("§l< Back", on_click=self.open)
+        ui.back(form, self.open)
         player.send_form(form)
 
     def watch(self, player, eid):
@@ -432,11 +432,11 @@ class Minigames:
     # ---------- staff / host: managing games ----------
     def manage_menu(self, player):
         games = [e for e in self.live() if self.is_staff(player) or e["host"] == str(player.xuid)]
-        form = ActionForm(title="Manage minigames", content="Running games." if games else "No games are running.")
+        form = ActionForm(title=ui.title("Manage minigames", "play"), content="Running games." if games else "No games are running.")
         for e in games:
             form.add_button(f"§l{self.game_name(e)}§r\n§8by {e['host_name']} · {len(e['players'])} players",
                             on_click=lambda p, eid=e["id"]: self.manage(p, eid))
-        form.add_button("§l< Back", on_click=lambda p: self.staff_menu(p) if self.is_staff(p) else self.open(p))
+        ui.back(form, lambda p: self.staff_menu(p) if self.is_staff(p) else self.open(p))
         player.send_form(form)
 
     def manage(self, player, eid):
@@ -444,7 +444,7 @@ class Minigames:
         if not e or e["status"] != "accepted":
             return
         names = ", ".join((e.get("player_names") or {}).values()) or "nobody yet"
-        form = ActionForm(title=self.game_name(e), content=f"Host: {e['host_name']} · accepted by {e.get('accepted_by')}\nPlayers: {names}")
+        form = ActionForm(title=ui.title(self.game_name(e), "play"), content=f"Host: {e['host_name']} · accepted by {e.get('accepted_by')}\nPlayers: {names}")
         if self.is_staff(player):
             form.add_button("Set backstage room to where I'm standing", on_click=lambda p: self._set_room(p, eid, "backstage"))
             form.add_button("Set entrance to where I'm standing", on_click=lambda p: self._set_room(p, eid, "entrance"))
@@ -454,7 +454,7 @@ class Minigames:
         if c and c.get("phase") == "building":
             form.add_button("Skip to voting", on_click=lambda p: self._skip_to_vote(p, eid))
         form.add_button("§c§lEnd this minigame", on_click=lambda p: self.end(p, eid))
-        form.add_button("§l< Back", on_click=self.manage_menu)
+        ui.back(form, self.manage_menu)
         player.send_form(form)
 
     def _set_room(self, player, eid, which):
@@ -490,7 +490,7 @@ class Minigames:
     def setup_menu(self, player):
         if not player.is_op:
             return
-        form = ActionForm(title="Set up minigames", content="Hosts pick from these. Each needs a backstage room "
+        form = ActionForm(title=ui.title("Set up minigames", "play"), content="Hosts pick from these. Each needs a backstage room "
                           "(where players wait) and an entrance (where watchers go).")
         form.add_button("§2§lAdd a minigame", on_click=self.add_type_form)
         bc = self.bc()
@@ -499,7 +499,7 @@ class Minigames:
         for t in sorted(self.types.values(), key=lambda t: t["name"].lower()):
             ready = "ready" if t.get("backstage") and t.get("entrance") else "§cneeds rooms"
             form.add_button(f"§l{t['name']}§r\n§8{ready}", on_click=lambda p, tid=t["id"]: self.type_menu(p, tid))
-        form.add_button("§l< Back", on_click=self.staff_menu)
+        ui.back(form, self.staff_menu)
         player.send_form(form)
 
     def add_type_form(self, player):
@@ -517,7 +517,7 @@ class Minigames:
             self.save_type(tid)
             p.send_message(f"§aAdded {name}. §7Now go to its backstage room and entrance and set them.")
             self.type_menu(p, tid)
-        player.send_form(ModalForm(title="Add a minigame", controls=[TextInput("Name", "e.g. Spleef", "")],
+        player.send_form(ModalForm(title=ui.title("Add a minigame", "play"), controls=[TextInput("Name", "e.g. Spleef", "")],
                                    submit_button="Add", on_submit=submit))
 
     def type_menu(self, player, tid):
@@ -526,7 +526,7 @@ class Minigames:
             return
         def fmt(s):
             return f"{s['dim']} {round(s['x'])}, {round(s['y'])}, {round(s['z'])}" if s else "§cnot set"
-        form = ActionForm(title=t["name"], content=f"Backstage room: {fmt(t.get('backstage'))}§r\nEntrance: {fmt(t.get('entrance'))}")
+        form = ActionForm(title=ui.title(t["name"], "play"), content=f"Backstage room: {fmt(t.get('backstage'))}§r\nEntrance: {fmt(t.get('entrance'))}")
 
         def set_room(p, which):
             t[which] = spot(p)
@@ -543,7 +543,7 @@ class Minigames:
         form.add_button("Set backstage room to where I'm standing", on_click=lambda p: set_room(p, "backstage"))
         form.add_button("Set entrance to where I'm standing", on_click=lambda p: set_room(p, "entrance"))
         form.add_button("§cRemove this minigame", on_click=delete)
-        form.add_button("§l< Back", on_click=self.setup_menu)
+        ui.back(form, self.setup_menu)
         player.send_form(form)
 
     # ---------- housekeeping + website ----------

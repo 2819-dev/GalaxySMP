@@ -16,6 +16,8 @@ import time
 from endstone import GameMode
 from endstone.form import ActionForm, ModalForm, TextInput, Toggle
 
+from endstone_galaxylink import ui
+
 TAG = "gsmp_npc"
 HOLD_TICKS = 10
 NEAR = 32  # blocks: NPCs further than this from every player are left alone
@@ -271,11 +273,10 @@ class NpcManager:
         if len(actions) == 1 and not rec["dialog"].strip():
             self.run_action(player, actions[0][0])
             return
-        form = ActionForm(title=rec["name"], content=rec["dialog"] or " ")
+        form = ActionForm(title=ui.title(rec["name"], "staff"), content=rec["dialog"] or " ")
         for key, label, icon in actions:
             form.add_button(label, icon=icon, on_click=lambda pl, key=key: self.run_action(pl, key))
-        if not actions:
-            form.add_button("Goodbye")
+        ui.close(form, "Goodbye")
         player.send_form(form)
 
     # ---------- editor (operators) ----------
@@ -283,13 +284,14 @@ class NpcManager:
         rec = self.npcs[nid]
         look = LOOKS[rec["look"] if rec["look"] < len(LOOKS) else 0][0]
         opens = ", ".join(label for key, label, _ in ACTIONS if key in rec["actions"]) or "nothing"
-        form = ActionForm(title="Edit NPC", content=f"{rec['name']}§r\nLook: §f{look}§r\nOpens: §f{opens}§r\n\n"
+        form = ActionForm(title=ui.title("Edit NPC", "staff"), content=f"{rec['name']}§r\nLook: §f{look}§r\nOpens: §f{opens}§r\n\n"
                           "§7Sneak and tap to use it like a player would.")
         form.add_button("§lName, dialog and menus", icon="textures/ui/book_edit_default", on_click=lambda p: self.edit_form(p, nid))
         form.add_button("§lChange look", icon="textures/ui/dressing_room_skins", on_click=lambda p: self.look_form(p, nid))
         form.add_button("§lMove here", icon="textures/ui/move", on_click=lambda p: self.move_here(p, nid))
         form.add_button("§lTry it", icon="textures/ui/icon_recipe_item", on_click=lambda p: self.use(p, nid))
         form.add_button("§c§lRemove NPC", icon="textures/ui/trash", on_click=lambda p: self.confirm_remove(p, nid))
+        ui.close(form)
         player.send_form(form)
 
     def edit_form(self, player, nid):
@@ -313,17 +315,17 @@ class NpcManager:
             p.send_message("§aNPC saved. §7(A new name shows the next time someone taps it.)")
             self.open_editor(p, nid)
 
-        player.send_form(ModalForm(title="Edit NPC", controls=controls, submit_button="Save", on_submit=submit))
+        player.send_form(ModalForm(title=ui.title("Edit NPC", "staff"), controls=controls, submit_button="Save", on_submit=submit))
 
     def look_form(self, player, nid):
-        form = ActionForm(title="Change look", content="Choose what this NPC looks like.\n"
+        form = ActionForm(title=ui.title("Change look", "staff"), content="Choose what this NPC looks like.\n"
                           "§7For Minecraft's NPC outfits: choose NPC, then use \"Pick an NPC outfit\".")
         if LOOKS[self.npcs[nid]["look"]][1] == "minecraft:npc":
             form.add_button("§lPick an NPC outfit§r\n§8Opens Minecraft's NPC editor", icon="textures/ui/dressing_room_skins",
                             on_click=lambda p: self.outfit(p, nid))
         for i, (label, _, _) in enumerate(LOOKS):
             form.add_button(label, on_click=lambda p, i=i: self.set_look(p, nid, i))
-        form.add_button("§l< Back", on_click=lambda p: self.open_editor(p, nid))
+        ui.back(form, lambda p: self.open_editor(p, nid))
         player.send_form(form)
 
     def outfit(self, player, nid):
@@ -353,7 +355,7 @@ class NpcManager:
         player.send_message("§aNPC moved to where you're standing. Step aside!")
 
     def confirm_remove(self, player, nid):
-        form = ActionForm(title="Remove NPC?", content="This NPC will disappear for good.")
+        form = ActionForm(title=ui.title("Remove NPC?", "staff"), content=ui.intro("This NPC will disappear for good."))
         form.add_button("§c§lYes, remove it", on_click=lambda p: (self.remove(nid), p.send_message("§aNPC removed.")))
         form.add_button("No, keep it", on_click=lambda p: self.open_editor(p, nid))
         player.send_form(form)
