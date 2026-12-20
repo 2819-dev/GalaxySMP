@@ -1308,6 +1308,17 @@ Find it at galaxymc.us/partner.`,
 - **Same rules everywhere:** everything uses your Galaxy Business account, so changes show on biz.galaxymc.us straight away. Invoices, the store and the other bigger tools stay on the website.
 - **Needs:** a linked account and **GalaxyLink 2.114.0**.`,
   },
+  {
+    id: "2026-12-20-giant-size",
+    title: "New staff power: Giant size",
+    body: `There is a new command, **/giant**, that makes you three times bigger. Your whole body, hitbox and stride grow together.
+- **Who can use it:** nobody by default except the owner. To hand it out, add the **giant** command to a rank in the rank editor, like any other command. Taking it off the rank shrinks those players back.
+- **Pick players up:** as a giant, hit or use (RT or LT on a controller) a player to pick them up. They are held in front of you and can't walk off or use commands while you hold them.
+- **Eat them:** press RT or LT again to eat the player you are holding. They die, and chat shows who ate them.
+- **Put them down:** crouch to set them down gently. Players are also let go after 45 seconds.
+- **Fair play:** players in Bedwars, PvP or a dungeon can't be picked up, and giants shrink back if they join one. Type **/giant** again (or /giant off) to return to normal size.
+- **Needs the update:** this uses **blocks pack 1.0.46** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.115.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

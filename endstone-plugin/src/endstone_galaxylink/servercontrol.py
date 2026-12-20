@@ -56,7 +56,14 @@ class ServerControl:
     def update(self, msg):
         was_on = bool(self.maintenance.get("on"))
         if isinstance(msg.get("owners"), list):
-            self.owners = {str(x) for x in msg["owners"] if str(x).isdigit()}
+            owners = {str(x) for x in msg["owners"] if str(x).isdigit()}
+            changed, self.owners = owners != self.owners, owners
+            ranks = getattr(self.plugin, "ranks", None)
+            if changed and ranks is not None:
+                try:
+                    ranks.apply_all()   # owner-only commands (/giant) follow the owner
+                except Exception:
+                    pass
         if isinstance(msg.get("maintenance"), dict):
             m = msg["maintenance"]
             self.maintenance = {"on": bool(m.get("on")), "message": str(m.get("message") or "")[:300]}
