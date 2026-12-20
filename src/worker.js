@@ -54,6 +54,7 @@ import * as shops from "./routes/shops.js";
 import * as stocks from "./routes/stocks.js";
 import * as companies from "./routes/companies.js";
 import * as business from "./routes/business.js";
+import * as bizgame from "./routes/bizgame.js";
 import * as b2b from "./routes/b2b.js";
 import * as joinreq from "./routes/joinrequests.js";
 import * as partners from "./routes/partners.js";
@@ -113,6 +114,7 @@ const routes = [
   ["GET", "/api/plugin/ping", (req, env) => pluginPing(req, env)],
   ["POST", "/api/plugin/link", (req, env) => pluginLink(req, env)],
   ["POST", "/api/plugin/link-code", gamelink.pluginCode],
+  ["POST", "/api/plugin/biz", (req, env, ctx) => bizgame.pluginBiz(req, env, ctx, dispatchApi)],   // the in-game Business menu
   ["GET", "/api/link/game", gamelink.info],
   ["POST", "/api/link/game", gamelink.claim],
   ["GET", "/api/qr/game/:code", gamelink.qr],
@@ -556,6 +558,21 @@ function matchPath(pattern, pathname) {
     else if (a[i] !== b[i]) return null;
   }
   return params;
+}
+
+// Runs one API route for a request made inside the worker (the in-game Business menu, routes/bizgame.js).
+async function dispatchApi(request, env, ctx, url) {
+  try {
+    for (const [method, path, handler] of routes) {
+      const params = matchPath(path, url.pathname);
+      if (params && request.method === method) return await handler(request, env, ctx, url, params);
+    }
+    return error("Not found.", 404);
+  } catch (e) {
+    if (e instanceof HttpError) return error(e.message, e.status, e.extra);
+    console.error("Unhandled error (game business)", e);
+    return error("Something went wrong. Please try again.", 500);
+  }
 }
 
 // Lets you check, from a browser, that the settings reached the app.

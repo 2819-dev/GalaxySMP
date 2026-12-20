@@ -1,0 +1,410 @@
+"""/business: Galaxy Business in game (2.114).
+
+The same companies as Galaxy Business on galaxymc.us (biz.galaxymc.us): every page and action is asked from the website
+(POST /api/plugin/biz), which runs its own Business route for the player, so the rules, limits, fees and money checks are
+exactly the website's. The player must have linked their account.
+
+Pages:
+  Business          your companies (with what needs you), start one, browse the market
+  Company           price, your shares and role; buy or sell shares; jobs; the team; applications; pay wages; invite
+  Team              employees with title and wage; the Founder hires, changes a wage or title, or lets someone go
+The bigger tools (invoices, the store, gigs, analytics) stay on biz.galaxymc.us.
+"""
+import json
+import threading
+
+from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
+
+from endstone_galaxylink import money, ui
+from endstone_galaxylink.safety import alive
+
+WEB = "biz.galaxymc.us"
+INDUSTRIES = [("other", "Other"), ("mining", "Mining"), ("farming", "Farming"), ("building", "Building"), ("retail", "Retail"),
+              ("food", "Food"), ("tech", "Technology"), ("gaming", "Gaming"), ("finance", "Finance")]
+SEED_MIN, SEED_MAX = 40_000, 5_000_000          # $400 to $50,000 to start a company (public/js/stock-math.js)
+MAX_WAGE = 500_000                              # $5,000 per payday
+ROLE = {"founder": "Founder", "cofounder": "Co-Founder", "employee": "Employee", "shareholder": "Shareholder"}
+
+
+def filing_fee(seed):
+    """2% of the starting money, at least $50 and at most $2,000 (the same as the website)."""
+    return min(200_000, max(5_000, round(seed * 0.02)))
+
+
+def pct(x):
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return ""
+    colour = "§a+" if x > 0.0005 else "§c" if x < -0.0005 else "§7"
+    return f"{colour}{x * 100:.1f}%§r"
+
+
+def whole(text, low=1, high=10_000):
+    try:
+        n = int(str(text).strip().replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+    return n if low <= n <= high else None
+
+
+class Business:
+    def __init__(self, plugin):
+        self.plugin = plugin
+
+    # ---------- the website ----------
+    def ask(self, player, method, path, data, done, busy=True):
+        """Runs a Business route for this player on a background thread; done(p, answer) runs on the main thread with a
+        fresh player object (skipped if they left). answer is the website's JSON: {ok, ...} or {ok: False, error}."""
+        uid = player.unique_id
+        if busy:
+            ui.say(player, "info", "Loading...")
+
+        def work():
+            try:
+                status, answer = self.plugin._request("/api/plugin/biz", {"uuid": str(uid), "method": method, "path": path, "data": data or {}})
+                if status != 200 and not answer.get("error"):
+                    answer = {"ok": False, "error": "The website didn't answer. Try again in a moment."}
+            except Exception:
+                answer = {"ok": False, "error": "The website didn't answer. Try again in a moment."}
+
+            def back():
+                p = alive(self.plugin, uid)
+                if p is not None:
+                    done(p, answer)
+            self.plugin.server.scheduler.run_task(self.plugin, back)
+        threading.Thread(target=work, daemon=True).start()
+
+    def failed(self, player, answer):
+        """Shows the website's error. True if there was one."""
+        if answer.get("ok", True):
+            return False
+        ui.say(player, "bad", answer.get("error") or "That didn't work. Try again.")
+        return True
+
+    def act(self, player, path, data, then=None):
+        """A POST that changes something: says the result, then opens `then(p)` (usually the page it came from)."""
+        def done(p, answer):
+            if self.failed(p, answer):
+                return
+            ui.say(p, "good", answer.get("message") or "Done.")
+            if then:
+                then(p)
+        self.ask(player, "POST", path, data, done)
+
+    # ---------- /business ----------
+    def command(self, player, args):
+        self.open(player)
+
+    def open(self, player):
+        self.ask(player, "GET", "/api/stocks", None, self.home)
+
+    def home(self, player, data):
+        if self.failed(player, data):
+            return
+        me, rules = data.get("me") or {}, data.get("rules") or {}
+        companies = data.get("companies") or []
+        mine = [c for c in companies if c.get("role")]
+        invited = [c for c in companies if c.get("invited") and not c.get("role")]
+        port = data.get("portfolio") or {}
+        lines = [ui.intro("Run a company with friends: hire a team, pay wages and trade shares. More tools on " + WEB + ".")]
+        stats = [ui.kv("Balance", money.fmt(int(me.get("balance") or 0)))]
+        if port.get("positions"):
+            stats.append(ui.kv("Your shares", f"{money.fmt(int(port.get('value') or 0))}  {'§a+' if port.get('pnl', 0) >= 0 else '§c'}{money.fmt(int(port.get('pnl') or 0))}§r"))
+        lines.append("\n".join(stats))
+        form = ActionForm(title=ui.title("Business", "money"), content=ui.page(lines))
+        for c in mine:
+            form.add_button(ui.button(f"{c['name']} ({c['ticker']})", self.badge(c)), icon="textures/ui/MCoin",
+                            on_click=lambda p, cid=c["id"]: self.company(p, cid))
+        limit, have = rules.get("maxCompanies"), int(rules.get("companies") or 0)
+        if limit is None or have < int(limit):
+            room = "" if limit is None else f"{have} of {limit} slots used · "
+            form.add_button(ui.button("Start a business", f"{room}from {money.fmt(SEED_MIN)}"), icon="textures/ui/color_plus", on_click=self.found_form)
+        others = [c for c in companies if not c.get("role")]
+        form.add_button(ui.button("Browse businesses", f"{len(others)} on the market" + (f" · {len(invited)} invite{'s' if len(invited) != 1 else ''}" if invited else "")),
+                        icon="textures/ui/magnifyingGlass", on_click=lambda p: self.browse(p, others))
+        ui.close(form)
+        player.send_form(form)
+
+    @staticmethod
+    def badge(c):
+        bits = [ROLE.get(c.get("role"), "")]
+        if c.get("role") == "employee" and c.get("title"):
+            bits = [c["title"]]
+        todo = c.get("todo") or {}
+        if todo.get("applications"):
+            bits.append(f"§6{todo['applications']} applicant{'s' if todo['applications'] != 1 else ''}§8")
+        if todo.get("payday"):
+            bits.append("§6payday ready§8")
+        if not todo:
+            bits.append(f"{money.fmt(int(c.get('price') or 0))}/share")
+        return " · ".join(b for b in bits if b)
+
+    def browse(self, player, others):
+        others = sorted(others, key=lambda c: (not c.get("invited"), -float(c.get("marketCap") or 0)))
+        form = ActionForm(title=ui.title("Browse businesses", "money"),
+                          content=ui.intro("The biggest companies first. Tap one to see its jobs or buy shares." if others else "No other companies yet. Start the first one!"))
+        for c in others[:40]:
+            sub = ("§6Invited you§8 · " if c.get("invited") else "") + f"{money.fmt(int(c.get('price') or 0))} {pct(c.get('change24'))}§8 · by {c.get('owner', '?')}"
+            form.add_button(ui.button(f"{c['name']} ({c['ticker']})", sub), on_click=lambda p, cid=c["id"]: self.company(p, cid))
+        ui.back(form, self.open)
+        player.send_form(form)
+
+    # ---------- one company ----------
+    def company(self, player, cid):
+        def got_list(p, data):
+            if self.failed(p, data):
+                return
+            c = next((x for x in data.get("companies") or [] if int(x.get("id", 0)) == int(cid)), None)
+            if c is None:
+                return ui.say(p, "bad", "That company isn't on the market any more.")
+            self.ask(p, "GET", f"/api/stocks/{cid}/business", None, lambda p2, biz: self.company_page(p2, c, biz, data), busy=False)
+        self.ask(player, "GET", "/api/stocks", None, got_list)
+
+    def company_page(self, player, c, biz, market):
+        if self.failed(player, biz):
+            return
+        cid, role = int(c["id"]), c.get("role")
+        lead = role in ("founder", "cofounder")
+        held = c.get("held") or {}
+        jobs = biz.get("jobs") or []
+        apps = biz.get("applications") or []
+        team = biz.get("team") or []
+        lines = [ui.intro(c.get("description") or f"A {'shop' if c.get('kind') == 'shop' else 'company'} run by {c.get('owner', '?')}.")]
+        rows = [ui.kv("Share price", f"{money.fmt(int(c.get('price') or 0))}  {pct(c.get('change24'))}"),
+                ui.kv("Company value", money.fmt(int(c.get("marketCap") or 0))),
+                ui.kv("Team", f"{len(team) + 1} (Founder {biz.get('founder') or c.get('owner', '?')})")]
+        if role:
+            rows.insert(0, ui.kv("You are", c.get("title") if role == "employee" and c.get("title") else ROLE.get(role, role)))
+        if held.get("shares"):
+            rows.append(ui.kv("Your shares", f"{held['shares']}  worth {money.fmt(int(held.get('value') or 0))}"))
+        lines.append("\n".join(rows))
+        form = ActionForm(title=ui.title(f"{c['name']} ({c['ticker']})", "money"), content=ui.page(lines))
+        if lead:
+            form.add_button(ui.button("Team", f"{len(team)} employee{'s' if len(team) != 1 else ''} · hire, wages"), icon="textures/ui/FriendsIcon",
+                            on_click=lambda p: self.team(p, c))
+        if role == "founder" and (c.get("todo") or {}).get("payday"):
+            form.add_button(ui.button("§6Pay wages", "Payday is ready"), icon="textures/ui/MCoin", on_click=lambda p: self.payroll(p, c))
+        if apps:
+            form.add_button(ui.button(f"Applications ({len(apps)})", "Hire or decline"), icon="textures/ui/mail_icon", on_click=lambda p: self.applications(p, c, apps))
+        if jobs and biz.get("canApply"):
+            form.add_button(ui.button(f"Jobs ({len(jobs)})", "Apply to work here"), icon="textures/ui/icon_book_writable", on_click=lambda p: self.jobs(p, c, jobs))
+        form.add_button(ui.button("Buy shares", f"About {money.fmt(int(c.get('price') or 0))} each, plus 2%"), icon="textures/ui/color_plus",
+                        on_click=lambda p: self.trade_form(p, c, "buy"))
+        if held.get("shares"):
+            form.add_button(ui.button("Sell shares", f"You have {held['shares']}"), icon="textures/ui/trash", on_click=lambda p: self.trade_form(p, c, "sell"))
+        if lead and c.get("visibility") == "private":
+            form.add_button(ui.button("Invite a player", "Private: only invited people see it"), icon="textures/ui/invite_base",
+                            on_click=lambda p: self.invite_form(p, c))
+        ui.back(form, self.open)
+        player.send_form(form)
+
+    def trade_form(self, player, c, side):
+        cid = int(c["id"])
+        have = int((c.get("held") or {}).get("shares") or 0)
+        most = have if side == "sell" else int(c.get("maxBuy") or 100)
+        if most < 1:
+            return ui.say(player, "warn", "No shares can be bought right now.")
+
+        def submit(p, data):
+            try:
+                k = whole(json.loads(data)[0], 1, most)
+            except (ValueError, IndexError):
+                return
+            if k is None:
+                return ui.say(p, "bad", f"Type a number from 1 to {most}.")
+            self.act(p, f"/api/stocks/{cid}/{side}", {"shares": k}, lambda p2: self.company(p2, cid))
+        verb = "Buy" if side == "buy" else "Sell"
+        hint = (f"About {money.fmt(int(c.get('price') or 0))} a share, plus a 2% fee. The price rises as you buy." if side == "buy"
+                else f"You have {have}. The price falls a little as you sell, and there's a 2% fee.")
+        player.send_form(ModalForm(title=ui.title(f"{verb} {c['ticker']} shares", "money"),
+                                   controls=[TextInput(f"{hint}\n\nHow many shares? (1 to {most})", "e.g. 10", "")],
+                                   submit_button=verb, on_submit=submit, on_close=lambda p: self.company(p, cid)))
+
+    def jobs(self, player, c, jobs):
+        cid = int(c["id"])
+        form = ActionForm(title=ui.title(f"Jobs at {c['name']}", "money"), content=ui.intro("Tap a job to apply. The Founder decides."))
+        for j in jobs:
+            if j.get("applied"):
+                sub = f"You applied · {j['applied']}"
+            else:
+                sub = (f"{money.fmt(int(j.get('wage') or 0))} per payday" if j.get("wage") else "No wage set") + (f" · {j['description']}" if j.get("description") else "")
+            form.add_button(ui.button(j["title"], sub), on_click=lambda p, j=j: self.apply_form(p, c, j) if not j.get("applied") else ui.say(p, "info", "You already applied for this job."))
+        ui.back(form, lambda p: self.company(p, cid))
+        player.send_form(form)
+
+    def apply_form(self, player, c, job):
+        cid = int(c["id"])
+
+        def submit(p, data):
+            try:
+                msg = str(json.loads(data)[0] or "").strip()[:140]
+            except (ValueError, IndexError):
+                return
+            self.act(p, f"/api/stocks/{cid}/jobs/apply", {"id": job["id"], "message": msg}, lambda p2: self.company(p2, cid))
+        player.send_form(ModalForm(title=ui.title(f"Apply: {job['title']}", "money"),
+                                   controls=[TextInput("A short message for the Founder (optional)", "e.g. I mine every day and have a farm", "")],
+                                   submit_button="Apply", on_submit=submit))
+
+    def applications(self, player, c, apps):
+        cid = int(c["id"])
+        form = ActionForm(title=ui.title("Applications", "money"), content=ui.intro(f"{len(apps)} waiting for {c['name']}."))
+        for a in apps:
+            form.add_button(ui.button(a["name"], f"{a.get('job', '')}" + (f" · {a['message']}" if a.get("message") else "")),
+                            on_click=lambda p, a=a: self.application(p, c, a))
+        ui.back(form, lambda p: self.company(p, cid))
+        player.send_form(form)
+
+    def application(self, player, c, a):
+        cid = int(c["id"])
+        text = [ui.intro(f"{a['name']} wants to work as {a.get('job', 'an employee')}.")]
+        if a.get("message"):
+            text.append(f"§f\"{a['message']}\"")
+        form = ActionForm(title=ui.title(a["name"], "money"), content=ui.page(text))
+        form.add_button(ui.button("§aHire", f"As {a.get('job', 'an employee')}"), icon="textures/ui/check",
+                        on_click=lambda p: self.act(p, f"/api/stocks/{cid}/applications/decide", {"id": a["id"], "accept": True}, lambda p2: self.company(p2, cid)))
+        form.add_button(ui.button("§cDecline"), icon="textures/ui/cancel",
+                        on_click=lambda p: self.act(p, f"/api/stocks/{cid}/applications/decide", {"id": a["id"], "accept": False}, lambda p2: self.company(p2, cid)))
+        ui.back(form, lambda p: self.company(p, cid))
+        player.send_form(form)
+
+    def payroll(self, player, c):
+        cid = int(c["id"])
+
+        def got(p, m):
+            if self.failed(p, m):
+                return
+            staff = [e for e in m.get("employees") or [] if int(e.get("wage") or 0) > 0]
+            total = sum(int(e["wage"]) for e in staff)
+            lines = [ui.intro("Wages come out of your own balance. Payday can run once a day.")]
+            lines.append("\n".join(ui.kv(e["name"], money.fmt(int(e["wage"]))) for e in staff) or "§7Nobody has a wage yet.")
+            lines.append(ui.kv("Total", money.fmt(total)))
+            form = ActionForm(title=ui.title("Pay wages", "money"), content=ui.page(lines))
+            if total:
+                form.add_button(ui.button(f"§aPay {money.fmt(total)}", f"To {len(staff)} employee{'s' if len(staff) != 1 else ''}"), icon="textures/ui/check",
+                                on_click=lambda p2: self.act(p2, f"/api/stocks/{cid}/payroll", {}, lambda p3: self.company(p3, cid)))
+            ui.back(form, lambda p2: self.company(p2, cid))
+            p.send_form(form)
+        self.ask(player, "GET", f"/api/stocks/{cid}/manage", None, got)
+
+    def invite_form(self, player, c):
+        cid = int(c["id"])
+
+        def submit(p, data):
+            try:
+                name = str(json.loads(data)[0] or "").strip()[:32]
+            except (ValueError, IndexError):
+                return
+            if not name:
+                return
+            self.act(p, f"/api/stocks/{cid}/invites", {"name": name}, lambda p2: self.company(p2, cid))
+        player.send_form(ModalForm(title=ui.title("Invite a player", "money"),
+                                   controls=[TextInput("Their gamertag (they must have joined GalaxySMP before)", "Gamertag", "")],
+                                   submit_button="Invite", on_submit=submit))
+
+    # ---------- the team ----------
+    def team(self, player, c):
+        cid = int(c["id"])
+
+        def got(p, m):
+            if self.failed(p, m):
+                return
+            emps = m.get("employees") or []
+            founder = bool(m.get("isFounder"))
+            limits = m.get("limits") or {}
+            pay = sum(int(e.get("wage") or 0) for e in emps)
+            lines = [ui.intro("The Founder hires people and sets their wages." if not founder else "Tap someone to change their job or wage."),
+                     "\n".join([ui.kv("Employees", f"{len(emps)} of {limits.get('employees', '?')}"), ui.kv("Wages per payday", money.fmt(pay))])]
+            form = ActionForm(title=ui.title(f"{c['name']} team", "money"), content=ui.page(lines))
+            if founder:
+                form.add_button(ui.button("Hire a player", "Give them a job title and a wage"), icon="textures/ui/color_plus",
+                                on_click=lambda p2: self.employee_form(p2, c, None))
+            for e in emps:
+                sub = f"{e.get('title') or 'Employee'} · " + (f"{money.fmt(int(e['wage']))} per payday" if e.get("wage") else "no wage")
+                form.add_button(ui.button(e["name"], sub), on_click=(lambda p2, e=e: self.employee(p2, c, e)) if founder else None)
+            ui.back(form, lambda p2: self.company(p2, cid))
+            p.send_form(form)
+        self.ask(player, "GET", f"/api/stocks/{cid}/manage", None, got)
+
+    def employee(self, player, c, e):
+        form = ActionForm(title=ui.title(e["name"], "money"),
+                          content=ui.page([ui.intro(f"Works at {c['name']}."), "\n".join([ui.kv("Job", e.get("title") or "Employee"),
+                                                                                         ui.kv("Wage", money.fmt(int(e.get("wage") or 0)) + " per payday")])]))
+        form.add_button(ui.button("Change job or wage"), icon="textures/ui/book_edit_default", on_click=lambda p: self.employee_form(p, c, e))
+        form.add_button(ui.button("§cLet them go"), icon="textures/ui/trash", on_click=lambda p: self.fire_confirm(p, c, e))
+        ui.back(form, lambda p: self.team(p, c))
+        player.send_form(form)
+
+    def fire_confirm(self, player, c, e):
+        cid = int(c["id"])
+        form = ActionForm(title="§l§cLet " + e["name"] + " go?", content=ui.intro(f"They stop working at {c['name']} and get no more wages."))
+        form.add_button("§c§lYes, let them go", icon="textures/ui/trash",
+                        on_click=lambda p: self.act(p, f"/api/stocks/{cid}/employees/remove", {"name": e["name"]}, lambda p2: self.team(p2, c)))
+        ui.back(form, lambda p: self.employee(p, c, e), "No, keep them")
+        player.send_form(form)
+
+    def employee_form(self, player, c, e):
+        cid = int(c["id"])
+
+        def submit(p, data):
+            try:
+                v = json.loads(data)
+            except ValueError:
+                return
+            name = e["name"] if e else str(v[0] or "").strip()[:32]
+            title, wage_text = (v[0], v[1]) if e else (v[1], v[2])
+            wage = 0 if not str(wage_text or "").strip() or str(wage_text).strip() == "0" else money.parse(wage_text)
+            if not name:
+                return ui.say(p, "bad", "Type their gamertag.")
+            if wage is None or wage > MAX_WAGE:
+                return ui.say(p, "bad", f"A wage is a number like 250 or 1.5k, up to {money.fmt(MAX_WAGE)}.")
+            self.act(p, f"/api/stocks/{cid}/employees", {"name": name, "title": str(title or "Employee").strip()[:24] or "Employee", "wage": wage},
+                     lambda p2: self.team(p2, c))
+        controls = [] if e else [TextInput("Gamertag (they must have joined GalaxySMP before)", "Gamertag", "")]
+        controls += [TextInput("Job title", "e.g. Miner, Cashier, Builder", (e or {}).get("title") or ""),
+                     TextInput(f"Wage per payday in $ (0 to {money.fmt(MAX_WAGE)}). You pay it when you run payday.", "e.g. 250",
+                               str(int((e or {}).get("wage") or 0) // 100) if e else "")]
+        player.send_form(ModalForm(title=ui.title(f"Change {e['name']}" if e else "Hire a player", "money"), controls=controls,
+                                   submit_button="Save" if e else "Hire", on_submit=submit))
+
+    # ---------- starting a company ----------
+    def found_form(self, player):
+        def submit(p, data):
+            try:
+                v = json.loads(data)
+            except ValueError:
+                return
+            name, ticker = str(v[0] or "").strip()[:28], str(v[1] or "").strip().upper()
+            seed = money.parse(v[4])
+            if len(name) < 3:
+                return ui.say(p, "bad", "The name needs at least 3 characters.")
+            if not (3 <= len(ticker) <= 5 and ticker.isalpha() and ticker.isascii()):
+                return ui.say(p, "bad", "The ticker is 3 to 5 letters, like GLXY.")
+            if seed is None or not (SEED_MIN <= seed <= SEED_MAX):
+                return ui.say(p, "bad", f"Put in between {money.fmt(SEED_MIN)} and {money.fmt(SEED_MAX)} to start.")
+            plan = {"name": name, "ticker": ticker, "kind": "shop" if int(v[2] or 0) == 1 else "company",
+                    "industry": INDUSTRIES[max(0, min(len(INDUSTRIES) - 1, int(v[3] or 0)))][0], "seed": seed,
+                    "visibility": "private" if int(v[5] or 0) == 1 else "public", "description": str(v[6] or "").strip()[:200]}
+            self.found_confirm(p, plan)
+        player.send_form(ModalForm(title=ui.title("Start a business", "money"), controls=[
+            TextInput("Name (3 to 28 characters)", "e.g. Diamond Diggers", ""),
+            TextInput("Ticker: 3 to 5 letters for the stock market", "e.g. DIGS", ""),
+            Dropdown("What is it?", ["A company", "A shop"], 0),
+            Dropdown("Industry", [label for _, label in INDUSTRIES], 0),
+            TextInput(f"Starting money ({money.fmt(SEED_MIN)} to {money.fmt(SEED_MAX)}). It goes into the company and sets the share price.", "e.g. 2k", ""),
+            Dropdown("Who can see it?", ["Everyone (public)", "Only people I invite (private)"], 0),
+            TextInput("Short description (optional)", "What does your business do?", ""),
+        ], submit_button="Next", on_submit=submit))
+
+    def found_confirm(self, player, plan):
+        fee = filing_fee(plan["seed"])
+        lines = [ui.intro("Check the details. The money comes out of your balance."),
+                 "\n".join([ui.kv("Name", f"{plan['name']} ({plan['ticker']})"), ui.kv("Type", "Shop" if plan["kind"] == "shop" else "Company"),
+                            ui.kv("Industry", dict(INDUSTRIES)[plan["industry"]]), ui.kv("Visible to", "Everyone" if plan["visibility"] == "public" else "Invited people"),
+                            ui.kv("Starting money", money.fmt(plan["seed"])), ui.kv("Filing fee", money.fmt(fee)), ui.kv("You pay", money.fmt(plan["seed"] + fee))]),
+                 "§7You keep 600 of its 1,000 shares. The other 400 can be bought by anyone."]
+        form = ActionForm(title=ui.title("Start a business", "money"), content=ui.page(lines))
+        form.add_button(ui.button(f"§aStart it for {money.fmt(plan['seed'] + fee)}"), icon="textures/ui/check",
+                        on_click=lambda p: self.act(p, "/api/stocks", plan, self.open))
+        ui.back(form, self.found_form, "Change something")
+        player.send_form(form)

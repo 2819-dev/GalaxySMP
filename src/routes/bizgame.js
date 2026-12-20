@@ -1,0 +1,62 @@
+// The in-game Business menu (GalaxyLink /business): the plugin asks for a Galaxy Business page or action on behalf of
+// a player who is in game, and we run the website's own route for them, so the game and the website follow the same
+// rules (roles, limits, fees, the money checks with the game server).
+//
+// POST /api/plugin/biz { uuid, method: "GET" | "POST", path: "/api/stocks/12/manage", data: {...} }
+//   -> whatever that route answers ({ ok, ... } or { ok: false, error })
+//
+// Only the paths in ALLOWED can be used. The player must have linked their account. The route runs with a session
+// that lives for at most two minutes and is deleted straight after, so nothing shows up in "Signed-in devices".
+import { getDb } from "../lib/db.js";
+import { json, readJson, HttpError } from "../lib/http.js";
+import { randomToken, sha256 } from "../lib/crypto.js";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// [method, path pattern]
+export const ALLOWED = [
+  ["GET", /^\/api\/stocks$/],
+  ["POST", /^\/api\/stocks$/],                                   // start a company
+  ["GET", /^\/api\/stocks\/\d{1,12}$/],                          // company details
+  ["GET", /^\/api\/stocks\/\d{1,12}\/manage$/],                  // Founder / Co-Founder page
+  ["GET", /^\/api\/stocks\/\d{1,12}\/business$/],                // jobs, applications, team, news
+  ["POST", /^\/api\/stocks\/\d{1,12}\/(buy|sell)$/],
+  ["POST", /^\/api\/stocks\/\d{1,12}\/(employees|employees\/remove|payroll|invites)$/],
+  ["POST", /^\/api\/stocks\/\d{1,12}\/(jobs\/apply|applications\/decide)$/],
+];
+
+export function allowed(method, path) {
+  return ALLOWED.some(([m, re]) => m === method && re.test(path));
+}
+
+export async function pluginBiz(request, env, ctx, dispatch) {
+  const { checkSecret } = await import("./plugin.js");   // (loaded here so tests can import ALLOWED without it)
+  await checkSecret(request, env);
+  const body = await readJson(request, 16384);
+  const method = body.method === "POST" ? "POST" : "GET";
+  const path = String(body.path || "");
+  if (!allowed(method, path)) throw new HttpError(400, "That isn't something the game can do here.");
+  if (!UUID_RE.test(String(body.uuid || ""))) throw new HttpError(400, "Bad player.");
+  const sql = getDb(env);
+  const [u] = await sql`SELECT id, banned FROM users WHERE mc_uuid = ${body.uuid}::uuid AND NOT is_bot`;
+  if (!u) return json({ ok: false, linked: false, error: "Link your account first: open /menu and pick Link Account, then come back." });
+  if (u.banned) return json({ ok: false, error: "Your account has been banned." });
+
+  const token = randomToken(32);
+  const hash = await sha256(token);
+  await sql`INSERT INTO sessions (token_hash, user_id, expires_at, user_agent) VALUES (${hash}, ${u.id}, now() + interval '2 minutes', 'GalaxySMP game')`;
+  try {
+    const url = new URL(path, new URL(request.url).origin);
+    const inner = new Request(url, {
+      method,
+      headers: { Cookie: `gsmp_session=${token}`, "Content-Type": "application/json", "User-Agent": "GalaxySMP game" },
+      body: method === "POST" ? JSON.stringify(body.data && typeof body.data === "object" ? body.data : {}) : undefined,
+    });
+    const res = await dispatch(inner, env, ctx, url);
+    const data = await res.json().catch(() => ({}));
+    // errors come back as { ok: false, error } with an HTTP status; the plugin only needs the words
+    return json(res.ok ? data : { ok: false, error: data.error || "Something went wrong. Please try again." });
+  } finally {
+    await sql`DELETE FROM sessions WHERE token_hash = ${hash}`.catch(() => {});
+  }
+}

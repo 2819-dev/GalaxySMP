@@ -54,7 +54,7 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 
-VERSION = "2.113.0"
+VERSION = "2.114.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -153,6 +153,7 @@ class GalaxyLink(Plugin):
         "dungeon": _cmd("Co-op dungeons with your party. /dungeon leave to go back.", "/dungeon [action: message]", "galaxylink.command.dungeon", ["dungeons"]),
         "duel": _cmd("Duel a player: /duel <player> [kit], /duel accept, /duel deny.", "/duel [action: message]", "galaxylink.command.pvp"),
         "trade": _cmd("See trade offers to you (offer items at galaxymc.us/trades).", "/trade", "galaxylink.command.trade"),
+        "business": _cmd("Your businesses: start one, hire a team, pay wages, trade shares.", "/business", "galaxylink.command.business", ["biz", "company"]),
         "afk": _cmd("Mark yourself as away (AFK), or back.", "/afk", "galaxylink.command.afk"),
         "tpd": _cmd("Teleport where staff sent you (like an accepted minigame).", "/tpd", "galaxylink.command.tpd"),
         "plotaxe": _cmd("Get the Plot Axe to make plots and protected areas.", "/plotaxe", "galaxylink.command.plotaxe"),
@@ -208,6 +209,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.dungeon": _perm("Allows /dungeon (status, stop and clear need operator).", True),
         "galaxylink.command.raid": _perm("Allows /raid (setting up the raid spot and starting raids needs operator).", True),
         "galaxylink.command.trade": _perm("Allows /trade.", True),
+        "galaxylink.command.business": _perm("Allows /business (Galaxy Business in game).", True),
         "galaxylink.command.report": _perm("Allows /report.", True),
         "galaxylink.command.shift": _perm("Allows /shift (the website decides who is staff).", True),
         "galaxylink.command.whois": _perm("Allows /whois.", True),
@@ -264,6 +266,8 @@ class GalaxyLink(Plugin):
         self.market = Market(self)  # Marketplace: sell from the website, buy orders
         from endstone_galaxylink.trades import Trades
         self.trades = Trades(self)
+        from endstone_galaxylink.business import Business
+        self.business = Business(self)
         self.npcs = NpcManager(self)
         self.help = HelpMenu(self)
         self.teleports = Teleports(self)
@@ -1037,7 +1041,7 @@ class GalaxyLink(Plugin):
         player_only = {"pay", "shop", "sell", "ah", "baltop", "shopnpc", "ranks", "tpa", "tpahere", "tpaccept",
                        "tpdeny", "spawn", "setspawn", "home", "sethome", "delhome", "homes", "back", "plan", "plot", "plotaxe", "minigames", "tpd", "plate",
                        "report", "mod", "inspect", "rollback", "daily", "quests", "achievements", "stats", "leaderboard", "jobs", "crates", "elevator",
-                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call", "pet"}
+                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call", "pet", "business"}
         if name in player_only and not isinstance(sender, Player):
             sender.send_message(f"/{name} can only be used in game.")
             return True
@@ -1100,6 +1104,7 @@ class GalaxyLink(Plugin):
             "dungeon": lambda: self.dungeons.command(sender, args),
             "duel": lambda: self.pvp.duel_command(sender, args),
             "trade": lambda: self.trades.command(sender),
+            "business": lambda: self.business.command(sender, args),
             "chatfilter": lambda: self.chatfilter.command(sender, args),
             "announcement": lambda: self.announcements.command(sender, args),
             "report": lambda: self.moderation.report_command(sender, args),

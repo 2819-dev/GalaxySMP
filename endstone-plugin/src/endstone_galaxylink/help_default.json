@@ -191,6 +191,12 @@
    "staff": false
   },
   {
+   "command": "/business",
+   "description": "Galaxy Business in game: start a company, hire a team, pay wages and buy or sell shares. Link your account first.",
+   "example": "/business",
+   "staff": false
+  },
+  {
    "command": "/daily",
    "description": "Claim your daily reward: $100 on day 1 up to $700 on day 7 (plus a crate key). Don't miss a day!",
    "example": "/daily"

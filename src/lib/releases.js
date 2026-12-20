@@ -1296,6 +1296,18 @@ Find it at galaxymc.us/partner.`,
 - **Clearer commands:** shorter descriptions when you type a / command.
 - **Needs the update:** this uses **icons pack 1.43.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.113.0**. Players get the new pack the next time they join.`,
   },
+  {
+    id: "2026-12-20-business-in-game",
+    title: "Run your business from inside the game",
+    body: `Galaxy Business now has a menu in game. Type **/business** (or /biz) to open it.
+- **Your companies:** see each one at a glance, with a note when someone applied for a job or payday is ready.
+- **Start a business:** pick a name, ticker, industry and starting money. You see the filing fee and the total before you pay.
+- **Your team:** hire a player with a job title and a wage, change a wage, or let someone go. Founders pay wages from the menu once a day.
+- **Jobs and applications:** apply for a job at another company, and hire or decline people who applied to yours.
+- **Shares:** buy or sell shares of any company you can see.
+- **Same rules everywhere:** everything uses your Galaxy Business account, so changes show on biz.galaxymc.us straight away. Invoices, the store and the other bigger tools stay on the website.
+- **Needs:** a linked account and **GalaxyLink 2.114.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
