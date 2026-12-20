@@ -18,6 +18,7 @@ import time
 from endstone.form import ActionForm, ModalForm, TextInput
 
 from endstone_galaxylink import money
+from endstone_galaxylink import ui
 from endstone_galaxylink.plots import MAX_SIZE, TILE, TOP_LIMIT
 
 DEFAULT_UPGRADE = 500_000     # $5,000 for the first upgrade, then doubling
@@ -81,12 +82,12 @@ class PlotPlus:
             lines.append(f"Listed: §a{'for sale at ' + money.exact(l['price']) if l['type'] == 'sell' else 'for rent at ' + money.exact(l['price']) + '/day (up to ' + str(l['maxDays']) + ' days)'}")
         else:
             lines.append("§7Not listed. List it and players can buy or rent it in the Marketplace on galaxymc.us.")
-        form = ActionForm(title="§lSell or rent", content="\n".join(lines))
+        form = ActionForm(title=ui.title("Sell or rent", "build"), content="\n".join(lines))
         form.add_button("§lSell it§r\n§8Set a price", icon="textures/ui/MCoin", on_click=lambda p: self.price_form(p, pid, "sell"))
         form.add_button("§lRent it out§r\n§8Price per day", icon="textures/ui/timer", on_click=lambda p: self.price_form(p, pid, "rent"))
         if l:
             form.add_button("§c§lStop listing§r", icon="textures/ui/cancel", on_click=lambda p: self.unlist(p, pid))
-        form.add_button("§l< Back", on_click=lambda p: self.plots.manage(p, pid))
+        ui.back(form, lambda p: self.plots.manage(p, pid))
         player.send_form(form)
 
     def price_form(self, player, pid, kind):
@@ -108,7 +109,7 @@ class PlotPlus:
         controls = [TextInput("Price for the whole plot" if kind == "sell" else "Price per day", "e.g. 50k" if kind == "sell" else "e.g. 2k", "")]
         if kind == "rent":
             controls.append(TextInput(f"The most days someone can rent it (1 to {MAX_RENT_DAYS})", "7", "7"))
-        player.send_form(ModalForm(title="Sell your plot" if kind == "sell" else "Rent out your plot", controls=controls,
+        player.send_form(ModalForm(title=ui.title("Sell your plot" if kind == "sell" else "Rent out your plot", "build"), controls=controls,
                                    submit_button="List it", on_submit=submit))
 
     def list_plot(self, player, pid, kind, cents, days=7):
@@ -301,12 +302,12 @@ class PlotPlus:
             return player.send_message("§cOnly a plot you own can be upgraded (and not while it's being saved or reset).")
         cost = self.price(plot)
         w, l, h = plot["x2"] - plot["x1"] + 1, plot["z2"] - plot["z1"] + 1, plot["top"] - plot["y0"]
-        form = ActionForm(title="§lUpgrade plot", content=f"Now: §f{w} x {l}§r, §f{h}§r tall · {plot.get('upgrades', 0)} upgrades\n"
+        form = ActionForm(title=ui.title("Upgrade plot", "build"), content=f"Now: §f{w} x {l}§r, §f{h}§r tall · {plot.get('upgrades', 0)} upgrades\n"
                           f"Each upgrade costs §e{money.exact(cost)}§r (the price doubles after each one).\nBalance: §e{self.eco.balance_text(player)}")
         for kind, label in (("wider", f"Wider: {w} → {w + 8}"), ("longer", f"Longer: {l} → {l + 8}"), ("taller", f"Taller: {h} → {h + 16} blocks")):
             b, why = self.grown(plot, kind)
             form.add_button(f"§l{label}§r\n§8{money.fmt(cost) if b else why[:40]}", on_click=lambda p, k=kind: self.upgrade(p, pid, k))
-        form.add_button("§l< Back", on_click=lambda p: self.plots.manage(p, pid))
+        ui.back(form, lambda p: self.plots.manage(p, pid))
         player.send_form(form)
 
     def upgrade(self, player, pid, kind):

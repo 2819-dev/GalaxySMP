@@ -260,7 +260,7 @@ class Crates:
     def admin_menu(self, player):
         if not self.allowed(player):
             return player.send_message("§7Find the crates at spawn. Keys: /quests, /daily and the /shop.")
-        form = ActionForm(title="§l§dCrates", content=f"{len(self.blocks)} crate{'s' if len(self.blocks) != 1 else ''} placed. "
+        form = ActionForm(title=ui.title("Crates", "shop"), content=f"{len(self.blocks)} crate{'s' if len(self.blocks) != 1 else ''} placed. "
                                                      f"Common key price: {money.exact(self.key_price)}.")
         for kind, name, color in TYPES:
             form.add_button(f"{color}§lEdit {name}§r\n§8{len(self.rewards.get(kind) or [])} prizes", on_click=lambda p, k=kind: self.edit_menu(p, k))
@@ -268,7 +268,7 @@ class Crates:
         form.add_button("§lRemove a crate§r\n§8Then tap the crate", icon="textures/ui/trash", on_click=self.remove_mode)
         form.add_button("§lGive keys", icon="textures/ui/gift_square", on_click=self.give_form)
         form.add_button("§lCommon key price", icon="textures/ui/MCoin", on_click=self.price_form)
-        form.add_button("Close")
+        ui.close(form)
         player.send_form(form)
 
     def place_form(self, player):
@@ -279,7 +279,7 @@ class Crates:
                 return
             self.pending[str(p.unique_id)] = ("place", kind)
             p.send_message(f"§eNow tap the block that should be the {TYPE_BY_KEY[kind][1]} (a chest or ender chest looks great).")
-        player.send_form(ModalForm(title="Place a crate", controls=[Dropdown("Which crate?", [t[1] for t in TYPES], 0)],
+        player.send_form(ModalForm(title=ui.title("Place a crate", "shop"), controls=[Dropdown("Which crate?", [t[1] for t in TYPES], 0)],
                                    submit_button="Next", on_submit=submit))
 
     def remove_mode(self, player):
@@ -297,7 +297,7 @@ class Crates:
         for i, r in enumerate(rewards):
             form.add_button(f"{reward_name(r)}\n§8weight {r['weight']} ({r['weight'] * 100 / total:.1f}%)", on_click=lambda p, i=i: self.edit_reward(p, kind, i))
         form.add_button("§7Reset to the default prizes", on_click=lambda p: self.reset(p, kind))
-        form.add_button("§l< Back", on_click=self.admin_menu)
+        ui.back(form, self.admin_menu)
         player.send_form(form)
 
     def add_item(self, player, kind):
@@ -318,7 +318,7 @@ class Crates:
             self.save()
             p.send_message(f"§aAdded {reward_name(r)} §ato the {TYPE_BY_KEY[kind][1]}.")
             self.edit_menu(p, kind)
-        player.send_form(ModalForm(title="Add item prize", controls=[TextInput(f"Chance weight for {hand.amount}x {money.item_label(hand)}", "10", "10")],
+        player.send_form(ModalForm(title=ui.title("Add item prize", "shop"), controls=[TextInput(f"Chance weight for {hand.amount}x {money.item_label(hand)}", "10", "10")],
                                    submit_button="Add", on_submit=submit))
 
     def add_money(self, player, kind):
@@ -334,7 +334,7 @@ class Crates:
             self.rewards[kind].append(m(cents, w))
             self.save()
             self.edit_menu(p, kind)
-        player.send_form(ModalForm(title="Add money prize", controls=[TextInput("Amount ($)", "e.g. 250", ""), TextInput("Chance weight", "10", "10")],
+        player.send_form(ModalForm(title=ui.title("Add money prize", "shop"), controls=[TextInput("Amount ($)", "e.g. 250", ""), TextInput("Chance weight", "10", "10")],
                                    submit_button="Add", on_submit=submit))
 
     def edit_reward(self, player, kind, i):
@@ -358,7 +358,7 @@ class Crates:
                     return
             self.save()
             self.edit_menu(p, kind)
-        player.send_form(ModalForm(title=reward_name(r), controls=[TextInput("Chance weight", "10", str(r["weight"])),
+        player.send_form(ModalForm(title=ui.title(reward_name(r), "shop"), controls=[TextInput("Chance weight", "10", str(r["weight"])),
                                                                   Dropdown("Action", ["Save", "Remove this prize"], 0)],
                                    submit_button="OK", on_submit=submit))
 
@@ -379,7 +379,7 @@ class Crates:
             self.key_price = cents
             self.save()
             p.send_message(f"§aCommon keys now cost {money.exact(cents)} in the Shop.")
-        player.send_form(ModalForm(title="Common key price", controls=[TextInput("Price ($)", "500", f"{self.key_price / 100:g}")],
+        player.send_form(ModalForm(title=ui.title("Common key price", "shop"), controls=[TextInput("Price ($)", "500", f"{self.key_price / 100:g}")],
                                    submit_button="Save", on_submit=submit))
 
     def give_form(self, player):
@@ -390,7 +390,7 @@ class Crates:
             except (ValueError, IndexError, TypeError):
                 return
             self.give_keys(p, str(v[0]), TYPES[int(v[1])][0], n)
-        player.send_form(ModalForm(title="Give keys", controls=[TextInput("Player (online or not)", "Gamertag", ""),
+        player.send_form(ModalForm(title=ui.title("Give keys", "shop"), controls=[TextInput("Player (online or not)", "Gamertag", ""),
                                                                 Dropdown("Key", [t[1].replace(" Crate", "") for t in TYPES], 0),
                                                                 TextInput("How many", "1", "1")],
                                    submit_button="Give", on_submit=submit))

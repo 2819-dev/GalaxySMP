@@ -233,7 +233,7 @@ pen = pet(pets, w, PENGUIN, "Pebble", 0, 0)
 bao = pet(pets, w, DUMPLING, "Bao", 30, 0)
 pets.command(owner, [])
 menu = owner.forms[-1]
-ok(menu.title == "§l§bMy Pets" and has(menu, "Pebble") and has(menu, "Bao") and has(menu, "Bring everyone"), "/pet lists the pets")
+ok(plain(menu.title) == "My Pets" and has(menu, "Pebble") and has(menu, "Bao") and has(menu, "Bring everyone"), "/pet lists the pets")
 ok("Penguin" in plain(menu.buttons[1][0]) and "New here" in plain(menu.buttons[1][0]), "each pet shows its kind, mood and how settled in it is")
 tap(menu, "Pebble", owner)
 pg = owner.forms[-1]

@@ -20,6 +20,8 @@ import time
 
 from endstone.form import ActionForm, ModalForm, Slider, TextInput, Toggle
 
+from endstone_galaxylink import ui
+
 MARK = "§a§n§n§o§u§n§c§e"  # must match resource-pack/src/ui/hud_screen.json
 SHOW_SECONDS = 30
 GAP_SECONDS = 3            # quiet time between two announcements
@@ -205,12 +207,13 @@ class Announcements:
     def panel(self, player):
         status = f"§aon§r, every {self.minutes} min" if self.auto_on else "§coff"
         line = f"\n§7{len(self.queue)} waiting in line." if self.queue else ""
-        form = ActionForm(title="§l§6Announcements",
+        form = ActionForm(title=ui.title("Announcements", "staff"),
                           content=f"Announcements show at the top of everyone's screen for {SHOW_SECONDS} seconds, with a chime. "
                                   f"Only one shows at a time.\n\nAuto announcements: {status}{line}")
         form.add_button("§lAnnounce now§r\n§8Type a message for everyone", icon="textures/ui/chat_send", on_click=self.announce_form)
         form.add_button(f"§lAuto announcements§r\n§8{len(self.messages)} message{'s' if len(self.messages) != 1 else ''}, {('on' if self.auto_on else 'off')}",
                         icon="textures/ui/timer", on_click=self.auto_menu)
+        ui.close(form)
         player.send_form(form)
 
     def announce_form(self, player, default=""):
@@ -221,29 +224,29 @@ class Announcements:
                 return
             self._announce_and_tell(p, v[0])
         player.send_form(ModalForm(
-            title="Announce now",
+            title=ui.title("Announce now", "staff"),
             controls=[TextInput("Message (colour codes work)", "e.g. Server event at spawn in 10 minutes!", default)],
             submit_button="Announce", on_submit=submit))
 
     def auto_menu(self, player):
-        form = ActionForm(title="§l§6Auto announcements",
+        form = ActionForm(title=ui.title("Auto announcements", "staff"),
                           content=f"One of these is announced at random every {self.minutes} minutes"
                                   f" ({'§aon' if self.auto_on else '§coff'}§r). Tap one to change it.")
         form.add_button("§l+ Add a message", icon="textures/ui/color_plus", on_click=lambda p: self.edit_form(p, None))
         form.add_button("§lSettings§r\n§8On/off and how often", icon="textures/ui/settings_glyph_color_2x", on_click=self.settings_form)
         for i, m in enumerate(self.messages):
             form.add_button(m[:60] + ("…" if len(m) > 60 else ""), on_click=lambda p, i=i: self.message_menu(p, i))
-        form.add_button("§l< Back", on_click=self.panel)
+        ui.back(form, self.panel)
         player.send_form(form)
 
     def message_menu(self, player, i):
         if i >= len(self.messages):
             return self.auto_menu(player)
-        form = ActionForm(title="Auto announcement", content=self.messages[i])
+        form = ActionForm(title=ui.title("Auto announcement", "staff"), content=self.messages[i])
         form.add_button("§lAnnounce it now", on_click=lambda p: (self._announce_and_tell(p, self.messages[i]) if i < len(self.messages) else None))
         form.add_button("§lEdit", on_click=lambda p: self.edit_form(p, i))
         form.add_button("§c§lRemove", on_click=lambda p: self.remove(p, i))
-        form.add_button("§l< Back", on_click=self.auto_menu)
+        ui.back(form, self.auto_menu)
         player.send_form(form)
 
     def edit_form(self, player, i):
@@ -263,7 +266,7 @@ class Announcements:
             self.save()
             self.auto_menu(p)
         player.send_form(ModalForm(
-            title="Add a message" if i is None else "Edit message",
+            title=ui.title("Add a message" if i is None else "Edit message", "staff"),
             controls=[TextInput("Message (colour codes work)", "e.g. Use /shop to buy blocks and items!",
                                 "" if i is None else self.messages[i])],
             submit_button="Save", on_submit=submit))
@@ -288,6 +291,6 @@ class Announcements:
             p.send_message(f"§aSaved. §7Auto announcements are {'§aon' if self.auto_on else '§coff'}§7, every {self.minutes} minutes.")
             self.auto_menu(p)
         player.send_form(ModalForm(
-            title="Auto announcement settings",
+            title=ui.title("Auto announcement settings", "staff"),
             controls=[Toggle("Auto announcements on", self.auto_on), Slider("Minutes between announcements", 1, 60, 1, self.minutes)],
             submit_button="Save", on_submit=submit))

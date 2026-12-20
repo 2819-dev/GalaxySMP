@@ -22,7 +22,7 @@ ACCENT = {"home": "§b", "help": "§b", "pets": "§d", "money": "§a", "shop": "
 DIVIDER = "§8" + "-" * 26
 BACK_ICON = "textures/ui/arrow_left"
 CLOSE_ICON = "textures/ui/cancel"
-SUB_MAX = 34            # a button's grey line is clipped past about this many characters
+SUB_MAX = 46            # a button's grey line is clipped past about this many characters (2.113: the window is wider)
 
 SAY = {"good": "§a", "warn": "§e", "bad": "§c", "info": "§7"}
 

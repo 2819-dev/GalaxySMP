@@ -13,6 +13,7 @@ import time
 from endstone.form import ActionForm
 
 from endstone_galaxylink import money
+from endstone_galaxylink import ui
 
 
 class Trades:
@@ -207,12 +208,13 @@ class Trades:
         if not incoming and not outgoing:
             player.send_message("§7No trades right now. Offer an item to another player at §egalaxymc.us/trades§7 (while you're online in game).")
             return
-        form = ActionForm(title="§l§dTrades", content="Offers to you, and your offers waiting for an answer.")
+        form = ActionForm(title=ui.title("Trades", "money"), content=ui.intro("Offers to you, and your offers waiting for an answer."))
         for tid, seller, label, amount, price in incoming:
             form.add_button(f"§a{amount}x {label}§r\n§8from {seller} · {money.fmt(price)}", on_click=lambda p, t=tid: self.answer_form(p, t))
         for tid, buyer, label, amount, price in outgoing:
             form.add_button(f"§7{amount}x {label}§r\n§8to {buyer} · {money.fmt(price)} · tap to cancel",
                             on_click=lambda p, t=tid: self.give_back(t, "cancelled", via="game"))
+        ui.close(form)
         player.send_form(form)
 
     def answer_form(self, player, tid):
@@ -221,7 +223,7 @@ class Trades:
             player.send_message("§cThis trade is no longer open.")
             return
         ench = money.enchant_lines(money.rebuild(json.loads(t["item"])))
-        form = ActionForm(title=f"Trade from {t['seller_name']}",
+        form = ActionForm(title=ui.title(f"Trade from {t['seller_name']}", "money"),
                           content=f"§f{t['amount']}x {t['label']}{(' §7(' + ', '.join(ench) + ')') if ench else ''}\n§7Price: §e{money.exact(t['price'])}\n"
                                   f"§7You have {self.eco.balance_text(player)}.")
 
@@ -231,5 +233,5 @@ class Trades:
                 p.send_message("§c" + text)
         form.add_button("§a§lAccept and pay", on_click=accept)
         form.add_button("§c§lDecline", on_click=lambda p: self.give_back(tid, "declined", via="game"))
-        form.add_button("Back", on_click=self.command)
+        ui.back(form, self.command)
         player.send_form(form)

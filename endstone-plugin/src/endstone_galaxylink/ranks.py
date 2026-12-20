@@ -10,6 +10,8 @@ import threading
 
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput, Toggle
 
+from endstone_galaxylink import ui
+
 # Grouped by shade; codes g-v are Bedrock-only colors.
 COLORS = [
     ("f", "White"), ("h", "Quartz"), ("i", "Iron"), ("7", "Gray"),
@@ -396,13 +398,14 @@ class RankManager:
     # ---------- /ranks menu ----------
     def open_menu(self, player):
         form = ActionForm(
-            title="GalaxySMP Ranks",
-            content=f"{len(self.ranks)} rank(s). Changes also show on galaxymc.us (Staff Tools > Ranks).",
+            title=ui.title("GalaxySMP Ranks", "staff"),
+            content=ui.intro(f"{len(self.ranks)} rank{'s' if len(self.ranks) != 1 else ''}. Changes also show on galaxymc.us (Staff Tools > Ranks)."),
         )
-        form.add_button("Give a rank", on_click=self.menu_give)
-        form.add_button("Remove a rank", on_click=self.menu_remove)
-        form.add_button("Edit a rank", on_click=self.menu_edit)
-        form.add_button("Create a rank", on_click=lambda p: self.rank_form(p, None))
+        form.add_button(ui.button("Give a rank", "To a player who is online"), icon="textures/ui/color_plus", on_click=self.menu_give)
+        form.add_button(ui.button("Remove a rank", "From a player who is online"), icon="textures/ui/trash", on_click=self.menu_remove)
+        form.add_button(ui.button("Edit a rank", "Name, colour, tag and commands"), icon="textures/ui/book_edit_default", on_click=self.menu_edit)
+        form.add_button(ui.button("Create a rank", "Start a new one"), icon="textures/ui/icon_book_writable", on_click=lambda p: self.rank_form(p, None))
+        ui.close(form)
         player.send_form(form)
 
     def rank_names(self, xuid):
@@ -413,10 +416,11 @@ class RankManager:
         if not self.ranks:
             player.send_message("§eThere are no ranks yet. Create one first.")
             return
-        form = ActionForm(title="Give a rank", content="Choose a player. Players can have several ranks: they get the commands of all of them, and only the highest one shows.")
+        form = ActionForm(title=ui.title("Give a rank", "staff"), content=ui.intro("Choose a player. Players can have several ranks: they get the commands of all of them, and only the highest one shows."))
         for target in self.plugin.server.online_players:
             form.add_button(f"{target.name}\n§8{self.rank_names(target.xuid)}",
                             on_click=lambda p, t=(str(target.xuid), target.name): self.menu_pick_rank(p, t))
+        ui.back(form, self.open_menu)
         player.send_form(form)
 
     def menu_pick_rank(self, player, target):
@@ -426,11 +430,12 @@ class RankManager:
         if not choices:
             player.send_message(f"§e{name} already has every rank.")
             return
-        form = ActionForm(title=f"Give {name} a rank", content=f"{name} has: {self.rank_names(xuid)}")
+        form = ActionForm(title=ui.title(f"Give {name} a rank", "staff"), content=ui.intro(f"{name} has: {self.rank_names(xuid)}"))
         for rank in choices:
             form.add_button(f"{tag_text(rank)}§r {rank['name']}",
                             on_click=lambda p, r=rank: self.send(p, {"action": "give", "xuid": xuid, "rankId": r["id"]},
                                                                  f"Gave {name} the rank {r['name']}."))
+        ui.back(form, self.menu_give)
         player.send_form(form)
 
     def menu_remove(self, player):
@@ -438,16 +443,17 @@ class RankManager:
         if not holders:
             player.send_message("§eNo online players have a rank. Use the website to manage offline players.")
             return
-        form = ActionForm(title="Remove a rank", content="Choose a player.")
+        form = ActionForm(title=ui.title("Remove a rank", "staff"), content=ui.intro("Choose a player."))
         for target in holders:
             form.add_button(f"{target.name}\n§8{self.rank_names(target.xuid)}",
                             on_click=lambda p, t=(str(target.xuid), target.name): self.menu_pick_remove(p, t))
+        ui.back(form, self.open_menu)
         player.send_form(form)
 
     def menu_pick_remove(self, player, target):
         xuid, name = target
         mine = self.ranks_of(xuid)
-        form = ActionForm(title=f"Remove a rank from {name}", content="Choose the rank to take away.")
+        form = ActionForm(title=ui.title(f"Remove a rank from {name}", "staff"), content=ui.intro("Choose the rank to take away."))
         for rank in mine:
             form.add_button(f"{tag_text(rank)}§r {rank['name']}",
                             on_click=lambda p, r=rank: self.send(p, {"action": "take", "xuid": xuid, "rankId": r["id"]},
@@ -455,15 +461,17 @@ class RankManager:
         if len(mine) > 1:
             form.add_button("§cRemove all ranks", on_click=lambda p: self.send(p, {"action": "take", "xuid": xuid, "rankId": None},
                                                                                f"Removed all ranks from {name}."))
+        ui.back(form, self.menu_remove)
         player.send_form(form)
 
     def menu_edit(self, player):
         if not self.ranks:
             player.send_message("§eThere are no ranks yet. Create one first.")
             return
-        form = ActionForm(title="Edit a rank", content="Choose a rank.")
+        form = ActionForm(title=ui.title("Edit a rank", "staff"), content=ui.intro("Choose a rank."))
         for rank in self.ordered():
             form.add_button(f"{tag_text(rank)}§r {rank['name']}", on_click=lambda p, r=rank: self.rank_form(p, r))
+        ui.back(form, self.open_menu)
         player.send_form(form)
 
     def rank_form(self, player, rank):
@@ -517,7 +525,7 @@ class RankManager:
             self.send(p, body, "Rank saved." if rank else "Rank created.")
 
         player.send_form(ModalForm(
-            title=f"Edit {rank['name']}" if rank else "Create a rank",
+            title=ui.title(f"Edit {rank['name']}" if rank else "Create a rank", "staff"),
             controls=controls,
             submit_button="Save",
             on_submit=submit,

@@ -78,6 +78,19 @@ def test_money_and_countdown():
     assert ui.countdown(7500) == "2h 5m" and ui.countdown(840) == "14m" and ui.countdown(40) == "40s" and ui.countdown(-5) == "0s"
 
 
+def test_every_menu_file_imports_ui():
+    """A menu file that calls ui.title / ui.back without importing ui only breaks when a player opens that menu."""
+    import glob
+    import re
+    folder = os.path.join(os.path.dirname(__file__), "..", "src", "endstone_galaxylink")
+    for path in glob.glob(os.path.join(folder, "*.py")):
+        if path.endswith("ui.py"):
+            continue
+        text = open(path, encoding="utf-8").read()
+        if re.search(r"(^|[^\w.])ui\.\w+\(", text, re.M):
+            assert re.search(r"^\s*from endstone_galaxylink import [^\n]*\bui\b", text, re.M), os.path.basename(path) + " uses ui without importing it"
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

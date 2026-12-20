@@ -11,6 +11,8 @@ import math
 
 from endstone.form import ActionForm, Dropdown, ModalForm
 
+from endstone_galaxylink import ui
+
 TAG = "gsmp_lb"
 ENTITY = "galaxysmp:floating_text"
 PERMISSION = "galaxylink.command.leaderboard"
@@ -87,13 +89,13 @@ class Leaderboards:
     def menu(self, player):
         if not self.allowed(player):
             return player.send_message("§7See the leaderboards on §bgalaxymc.us/leaderboard§7.")
-        form = ActionForm(title="§l§bLeaderboards", content=f"{len(self.boards)} floating leaderboard{'s' if len(self.boards) != 1 else ''} placed."
+        form = ActionForm(title=ui.title("Leaderboards", "staff"), content=f"{len(self.boards)} floating leaderboard{'s' if len(self.boards) != 1 else ''} placed."
                                                              " They update every minute.")
         form.add_button("§lPlace one here§r\n§8Where you're standing", icon="textures/ui/color_plus", on_click=self.place_form)
         form.add_button("§lRemove the nearest§r\n§8Within 5 blocks", icon="textures/ui/trash", on_click=self.remove_nearest)
         for b in self.boards:
             form.add_button(f"{BOARD_BY_KEY.get(b['key'], BOARDS[0])[1]}\n§8{b['dim']} {int(b['x'])}, {int(b['y'])}, {int(b['z'])}")
-        form.add_button("Close")
+        ui.close(form)
         player.send_form(form)
 
     def place_form(self, player):
@@ -103,7 +105,7 @@ class Leaderboards:
             except (ValueError, IndexError):
                 return
             self.place(p, key)
-        player.send_form(ModalForm(title="Place a leaderboard", controls=[Dropdown("What should it rank?", [b[1] for b in BOARDS], 0)],
+        player.send_form(ModalForm(title=ui.title("Place a leaderboard", "staff"), controls=[Dropdown("What should it rank?", [b[1] for b in BOARDS], 0)],
                                    submit_button="Place here", on_submit=submit))
 
     def place(self, player, key):

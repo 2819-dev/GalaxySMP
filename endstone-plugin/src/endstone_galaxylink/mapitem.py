@@ -15,6 +15,8 @@ import time
 from endstone import Player
 from endstone.form import ActionForm
 
+from endstone_galaxylink import ui
+
 SIZE = 128                  # map pixels per side
 ZOOMS = [1, 2, 4]           # blocks per pixel (128, 256 or 512 blocks across)
 REFRESH = 90                # seconds before the picture is fetched again
@@ -101,10 +103,11 @@ class GalaxyMap:
         if not self.has_map(player):
             return self.give(player)
         z = ZOOMS[self.zoom.get(uid, 1)]
-        form = ActionForm(title="§l§bServer Map", content=f"Hold the map to see the area around you.\n\n§7Zoom: §f{SIZE * z} blocks across\n§7Full map: §bgalaxymc.us/map")
+        form = ActionForm(title=ui.title("Server Map", "info"), content=f"Hold the map to see the area around you.\n\n§7Zoom: §f{SIZE * z} blocks across\n§7Full map: §bgalaxymc.us/map")
         form.add_button("§lZoom in§r\n§8See more detail", icon="textures/ui/magnifyingGlass", on_click=lambda p: self.change_zoom(p, "in"))
         form.add_button("§lZoom out§r\n§8See a bigger area", icon="textures/items/map_filled", on_click=lambda p: self.change_zoom(p, "out"))
         form.add_button("§lGet another map§r\n§8If you lost yours", icon="textures/items/map_empty", on_click=self.give)
+        ui.close(form)
         player.send_form(form)
 
     def change_zoom(self, player, how):

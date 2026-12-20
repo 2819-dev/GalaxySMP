@@ -465,7 +465,7 @@ class Plots:
             self.points.pop(str(p.unique_id), None)
             self.create(p, d1, (x1, y1, z1), (x2, y2, z2), v)
 
-        player.send_form(ModalForm(title=f"Save {w}x{l} area", controls=controls, submit_button="Save", on_submit=submit))
+        player.send_form(ModalForm(title=ui.title(f"Save {w}x{l} area", "build"), controls=controls, submit_button="Save", on_submit=submit))
 
     def create(self, player, dim, a, b, v):
         kind = "area" if int(v[0]) == 1 else "plot"
@@ -907,7 +907,7 @@ class Plots:
                 elif v[1]:
                     p.send_message("§cStand inside your shop plot to place the sign.")
             p.send_message(f"§aSaved. §7Your shop is called §f{self.label(plot)}§7.")
-        player.send_form(ModalForm(title="Shop name and sign", controls=[
+        player.send_form(ModalForm(title=ui.title("Shop name and sign", "build"), controls=[
             TextInput("Shop name (shown to shoppers)", "e.g. Steve's Diamonds", plot.get("shop_name") or ""),
             Toggle("Put the floating sign where I'm standing", not plot.get("sign")),
         ], submit_button="Save", on_submit=submit))
@@ -956,7 +956,7 @@ class Plots:
             self.save(pid)
             p.send_message(f"§aAdded {name} as a {'Builder' if int(v[1]) == 0 else 'Visitor'}. §7Gamertags must match exactly.")
             self.members_menu(p, pid)
-        player.send_form(ModalForm(title="Add a player", controls=[
+        player.send_form(ModalForm(title=ui.title("Add a player", "build"), controls=[
             TextInput("Gamertag", "e.g. Steve", ""),
             Dropdown("Can", ["Builder: build, break and open chests", "Visitor: use doors, buttons and chests"], 0),
         ], submit_button="Add", on_submit=submit))
@@ -1053,23 +1053,24 @@ class Plots:
             info += "Allowed: " + ("; ".join(on) if on else "nothing (fully protected)")
             if plot.get("bypass_names"):
                 info += "\nBypass list: " + ", ".join(plot["bypass_names"])
-        form = ActionForm(title="Edit plot", content=info)
+        form = ActionForm(title=ui.title("Edit plot", "build"), content=info)
         form.add_button("§lSettings", on_click=lambda p: self.admin_settings(p, pid))
         if plot.get("owner"):
             form.add_button("§lUnclaim and reset", on_click=lambda p: self.unclaim(p, pid, by_admin=True))
             form.add_button("§lUnclaim and keep builds", on_click=lambda p: self.confirm_keep(p, pid))
         form.add_button("§c§lDelete this plot", on_click=lambda p: self.admin_delete(p, pid))
+        ui.close(form)
         player.send_form(form)
 
     def confirm_keep(self, player, pid):
         plot = self.plots[pid]
-        form = ActionForm(title=f"Unclaim {self.label(plot)}?",
+        form = ActionForm(title=ui.title(f"Unclaim {self.label(plot)}?", "build"),
                           content=f"{plot.get('owner_name') or 'The owner'} loses the plot, but §lnothing is deleted§r.\n\n"
                                   "The builds become this plot's new starting point: anyone can claim it with the builds "
                                   "included, and a later reset goes back to the builds as they are now."
                                   + ("\n\n§7Its shop chests close and their stock goes back to the owner." if plot.get("shop") else ""))
         form.add_button("§2§lUnclaim and keep builds", on_click=lambda p: self.unclaim(p, pid, by_admin=True, keep=True))
-        form.add_button("Back", on_click=lambda p: self.admin_menu(p, pid))
+        ui.back(form, lambda p: self.admin_menu(p, pid))
         player.send_form(form)
 
     def admin_settings(self, player, pid):
@@ -1099,11 +1100,11 @@ class Plots:
                 plot["claim"] = CLAIM_LEVELS[int(v[1])][0]
             self.save(pid)
             p.send_message("§aSaved.")
-        player.send_form(ModalForm(title=f"{self.label(plot)} settings", controls=controls, submit_button="Save", on_submit=submit))
+        player.send_form(ModalForm(title=ui.title(f"{self.label(plot)} settings", "build"), controls=controls, submit_button="Save", on_submit=submit))
 
     def admin_delete(self, player, pid):
         plot = self.plots[pid]
-        form = ActionForm(title=f"Delete {self.label(plot)}?",
+        form = ActionForm(title=ui.title(f"Delete {self.label(plot)}?", "build"),
                           content="The plot stops existing. Blocks inside are left as they are" +
                                   (f"; {plot.get('owner_name')} loses it." if plot.get("owner") else "."))
         def delete(p):

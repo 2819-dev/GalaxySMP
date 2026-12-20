@@ -11,6 +11,8 @@ Crouch + tap inside a portal with the axe to remove it. /portal list shows them 
 import time
 import uuid
 
+from endstone_galaxylink import ui
+
 AXE = "galaxysmp:portal_axe"
 PICTURES = [("Wilderness", 0), ("Copper Age", 1), ("The Sift", 2), ("Chaos Cubed", 3)]
 MAX = 32           # biggest opening (blocks)
@@ -111,7 +113,7 @@ class Portals:
             except Exception:
                 return
             self.create(pl, box, PICTURES[img][1], dests[dest])
-        p.send_form(ModalForm(title="New Portal", controls=[
+        p.send_form(ModalForm(title=ui.title("New Portal", "staff"), controls=[
             Dropdown("Picture", [n for n, _ in PICTURES], 2),
             Dropdown("Where it goes (Featured Servers)", dests, len(dests) - 1 if dests[-1] == "The Sift" else 0)],
             submit_button="Make portal", on_submit=submit))
@@ -152,7 +154,7 @@ class Portals:
 
     def ask_remove(self, p, item):
         from endstone.form import ActionForm
-        form = ActionForm(title="Remove portal?", content=f"This portal goes to §f{item['dest']}§r.")
+        form = ActionForm(title=ui.title("Remove portal?", "staff"), content=f"This portal goes to §f{item['dest']}§r.")
         form.add_button("Remove", on_click=lambda pl: self.remove(pl, item["id"]))
         form.add_button("Keep it")
         p.send_form(form)

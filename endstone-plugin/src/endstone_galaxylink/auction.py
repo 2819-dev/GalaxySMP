@@ -259,7 +259,7 @@ class AuctionHouse:
             else:
                 form.add_button(f"§6{amount}x {label}\n§8{'Expired' if status == 'expired' else 'Cancelled'} · tap to collect",
                                 on_click=lambda p, lid=lid: (self.collect(p, lid), self.open_mine(p)))
-        form.add_button("§l< Back", on_click=self.open)
+        ui.back(form, self.open)
         player.send_form(form)
 
     def search(self, player):
@@ -269,7 +269,7 @@ class AuctionHouse:
             except (ValueError, IndexError):
                 return
             self.open(p, text)
-        player.send_form(ModalForm(title="Search the Auction House",
+        player.send_form(ModalForm(title=ui.title("Search the Auction House", "money"),
                                    controls=[TextInput("Item name", "e.g. diamond sword", "")],
                                    submit_button="Search", on_submit=submit))
 
@@ -285,7 +285,7 @@ class AuctionHouse:
             except (ValueError, IndexError):
                 pass
         player.send_form(ModalForm(
-            title="Sell on the Auction House",
+            title=ui.title("Sell on the Auction House", "money"),
             controls=[TextInput(f"Price for {stack.amount}x {money.item_label(stack)} (like 500, 2.5k or 1m). "
                                 f"{FEE_PERCENT}% fee when it sells.", "e.g. 2.5k", "")],
             submit_button="List it", on_submit=submit))
@@ -321,13 +321,13 @@ class AuctionHouse:
             text = ("Get a message when someone lists an item at or below your price (each). It works on galaxymc.us too.\n\n"
                     + ("\n".join(f"§f{a['label']}§7: {money.fmt(a['maxEach'])} each or less" for a in alerts) if alerts
                        else "§7No price alerts yet.") + f"\n\n§8Up to {data.get('max', 10)} alerts. Tap one to remove it.")
-            form = ActionForm(title="§lPrice alerts", content=text)
+            form = ActionForm(title=ui.title("Price alerts", "money"), content=text)
             form.add_button("§lItem in my hand§r\n§8Add an alert for it", icon="textures/ui/color_plus", on_click=self.alert_from_hand)
             for a in alerts:
                 form.add_button(f"{a['label']} §2{money.fmt(a['maxEach'])}\n§8Tap to remove",
                                 on_click=lambda p, a=a: self._alerts(p, {"action": "remove", "id": a["id"]},
                                                                      lambda p2, d: (p2.send_message(f"§7Removed the alert for §f{a['label']}§7."), self.alerts_menu(p2))))
-            form.add_button("§l< Back", on_click=self.open)
+            ui.back(form, self.open)
             p0.send_form(form)
         self._alerts(player, {"action": "list"}, show)
 
@@ -352,7 +352,7 @@ class AuctionHouse:
                 p2.send_message(f"§aPrice alert set: §f{label}§a at §e{money.fmt(cents)}§a each or less.{extra}")
             self._alerts(p, {"action": "add", "item": item_id, "label": label, "maxEach": cents}, saved)
         player.send_form(ModalForm(
-            title="Price alert",
+            title=ui.title("Price alert", "money"),
             controls=[TextInput(f"The most you'd pay for each {label} (like 500, 2.5k or 1m). We'll tell you when one is listed at or below it.",
                                 "e.g. 500", f"{each / 100:g}" if each else "")],
             submit_button="Save alert", on_submit=submit))

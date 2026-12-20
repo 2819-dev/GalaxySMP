@@ -15,6 +15,7 @@ import time
 from endstone.form import ActionForm, ModalForm, TextInput
 
 from endstone_galaxylink import money
+from endstone_galaxylink import ui
 
 ORDER_DAYS = 7
 MAX_ORDERS = 10          # open orders per player
@@ -303,7 +304,7 @@ class Market:
     def menu(self, player):
         orders = self.payload()
         mine = [o for o in orders if o["buyerXuid"] == str(player.xuid)]
-        form = ActionForm(title="§lBuy orders",
+        form = ActionForm(title=ui.title("Buy orders", "money"),
                           content="Players who want to buy items. Tap one to sell yours to it: you're paid right away.\n"
                                   "§7Want something? Post your own order: the money is held until it's filled.")
         form.add_button("§lPost a buy order§r\n§8For the item in your hand", icon="textures/ui/color_plus", on_click=self.create_form)
@@ -313,7 +314,7 @@ class Market:
         for o in [o for o in orders if o["buyerXuid"] != str(player.xuid)][:40]:
             form.add_button(f"{o['label']} §2{money.fmt(o['each'])} each\n§8{o['buyer']} wants {o['want'] - o['filled']:,} more",
                             on_click=lambda p, o=o: self.fill_confirm(p, o))
-        form.add_button("§l< Back", on_click=self.plugin.auction.open)
+        ui.back(form, self.plugin.auction.open)
         player.send_form(form)
 
     def fill_confirm(self, player, o):
@@ -326,10 +327,10 @@ class Market:
         n = min(have, o["want"] - o["filled"])
         if not n:
             return player.send_message(f"§cYou don't have any plain {o['label']} to sell to this order.")
-        form = ActionForm(title="§lSell to buy order",
+        form = ActionForm(title=ui.title("Sell to buy order", "money"),
                           content=f"Sell §f{n}x {o['label']}§r to {o['buyer']} for §e{money.exact(n * o['each'])}§r ({money.fmt(o['each'])} each)?")
         form.add_button(f"§2§lSell {n} for {money.fmt(n * o['each'])}", on_click=lambda p: self.fill(p.xuid, o["id"], n))
-        form.add_button("§l< Back", on_click=self.menu)
+        ui.back(form, self.menu)
         player.send_form(form)
 
     def create_form(self, player):
@@ -351,7 +352,7 @@ class Market:
             ok, text = self.create(p.xuid, p.name, iid, label, want, each)
             p.send_message(("§a" if ok else "§c") + text)
         player.send_form(ModalForm(
-            title=f"Buy order: {label}",
+            title=ui.title(f"Buy order: {label}", "money"),
             controls=[TextInput("How many do you want?", "e.g. 64", "64"),
                       TextInput("Price for each one (like 90, 2.5k or 1m). The full amount is held until the order is filled.", "e.g. 90", "")],
             submit_button="Post buy order", on_submit=submit))

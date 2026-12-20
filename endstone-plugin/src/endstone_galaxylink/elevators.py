@@ -29,6 +29,7 @@ import time
 from endstone.event import PlayerInteractEvent
 from endstone.form import ActionForm, ModalForm, TextInput
 from endstone_galaxylink.announcements import show_title
+from endstone_galaxylink import ui
 
 STEP = 0.2            # blocks per move (every 2 ticks = 2 blocks a second)
 DOOR_WAIT = 20        # ticks between doors closing and moving
@@ -285,11 +286,11 @@ class Elevators:
     def panel(self, player, eid):
         e = self.list[eid]
         here = e["row"]
-        form = ActionForm(title=f"§l{e.get('name') or 'Elevator'}", content="Choose a floor.")
+        form = ActionForm(title=ui.title(f"{e.get('name') or 'Elevator'}", "build"), content=ui.intro("Choose a floor."))
         for f in reversed(e["floors"]):
             mark = " §a(here)" if f["y"] == here and eid not in self.trips else ""
             form.add_button(f"§l{f['name']}{mark}", on_click=lambda p, y=f["y"]: self.call(p, eid, y))
-        form.add_button("Close")
+        ui.close(form)
         player.send_form(form)
 
     # ---------- trips ----------
@@ -459,7 +460,7 @@ class Elevators:
         if not player.is_op and LIMITS.get(key, 0) == 0:
             return player.send_message("§eElevators are a Galaxy+ and Galaxy Pro+ perk (in your own plots). §7galaxymc.us/store")
         e = self.nearest(player)
-        form = ActionForm(title="§l§bElevator Tool", content=f"Your elevators: {len(self.mine(player))}"
+        form = ActionForm(title=ui.title("Elevator Tool", "build"), content=f"Your elevators: {len(self.mine(player))}"
                           + ("" if player.is_op else f"/{LIMITS.get(key, 0)}")
                           + (f"\nNearest: §l{e.get('name') or 'Elevator'}§r ({len(e['floors'])} floors)" if e else ""))
         form.add_button("§lCreate an elevator§r\n§8Then tap 2 corners of the cabin floor", icon="textures/ui/color_plus", on_click=self.start_create)
@@ -468,7 +469,7 @@ class Elevators:
             form.add_button("§lFloors§r\n§8Rename or remove floors", icon="textures/ui/book_edit_default", on_click=lambda p: self.floors_menu(p, e["id"]))
             form.add_button("§lCheck the shaft§r\n§8Find blocks in the way", icon="textures/ui/magnifyingGlass", on_click=lambda p: self.check_shaft(p, e["id"]))
             form.add_button("§c§lDelete this elevator", icon="textures/ui/trash", on_click=lambda p: self.delete(p, e["id"]))
-        form.add_button("Close")
+        ui.close(form)
         player.send_form(form)
 
     def nearest(self, player, within=8):
@@ -573,7 +574,7 @@ class Elevators:
                 x, by, z, t = in_way[0]
                 p.send_message(f"§eRemove the {t.replace('minecraft:', '').replace('_', ' ')} inside the shaft here (at {x}, {by}, {z}): "
                                "on this floor the shaft must be an empty hole. The cabin's floor comes up into it.")
-        player.send_form(ModalForm(title="Add a floor", controls=[TextInput("Floor name", "e.g. Floor 2, Shops, Roof", f"Floor {len(e['floors']) + 1}")],
+        player.send_form(ModalForm(title=ui.title("Add a floor", "build"), controls=[TextInput("Floor name", "e.g. Floor 2, Shops, Roof", f"Floor {len(e['floors']) + 1}")],
                                    submit_button="Add", on_submit=submit))
 
     def check_shaft(self, player, eid):
@@ -594,20 +595,20 @@ class Elevators:
         e = self.list.get(eid)
         if not e:
             return
-        form = ActionForm(title="Floors", content="Tap a floor to rename or remove it. Tap the elevator's name to rename the elevator.")
+        form = ActionForm(title=ui.title("Floors", "build"), content=ui.intro("Tap a floor to rename or remove it. Tap the elevator's name to rename the elevator."))
         form.add_button(f"§lElevator name: {e.get('name') or 'Elevator'}", on_click=lambda p: self.rename(p, eid, None))
         for f in reversed(e["floors"]):
             form.add_button(f"{f['name']}\n§8height {f['y']}", on_click=lambda p, y=f["y"]: self.floor_edit(p, eid, y))
-        form.add_button("§l< Back", on_click=self.menu)
+        ui.back(form, self.menu)
         player.send_form(form)
 
     def floor_edit(self, player, eid, y):
         e = self.list[eid]
-        form = ActionForm(title=self.floor_name(e, y))
+        form = ActionForm(title=ui.title(self.floor_name(e, y), "build"))
         form.add_button("§lRename", on_click=lambda p: self.rename(p, eid, y))
         if len(e["floors"]) > 1 and y != e["cur"]:
             form.add_button("§c§lRemove this floor", on_click=lambda p: (e["floors"].pop(self.floor_index(e, y)), self.save(), p.send_message("§7Floor removed.")))
-        form.add_button("§l< Back", on_click=lambda p: self.floors_menu(p, eid))
+        ui.back(form, lambda p: self.floors_menu(p, eid))
         player.send_form(form)
 
     def rename(self, player, eid, y):
@@ -626,7 +627,7 @@ class Elevators:
                 e["floors"][self.floor_index(e, y)]["name"] = name
             self.save()
             p.send_message("§aRenamed.")
-        player.send_form(ModalForm(title="Rename", controls=[TextInput("Name", "", e.get("name") if y is None else self.floor_name(e, y))],
+        player.send_form(ModalForm(title=ui.title("Rename", "build"), controls=[TextInput("Name", "", e.get("name") if y is None else self.floor_name(e, y))],
                                    submit_button="Save", on_submit=submit))
 
     def delete(self, player, eid):

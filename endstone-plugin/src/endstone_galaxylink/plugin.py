@@ -54,7 +54,7 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 
-VERSION = "2.112.0"
+VERSION = "2.113.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -92,17 +92,17 @@ class GalaxyLink(Plugin):
         "addmoney": _cmd("Give a player money.", "/addmoney <player: player> <amount: message>", "galaxylink.command.addmoney"),
         "takemoney": _cmd("Take money from a player.", "/takemoney <player: player> <amount: message>",
                           "galaxylink.command.takemoney"),
-        "shopnpc": _cmd("Summon a shop NPC where you stand (tap it to edit it). /shopnpc fix puts back missing NPCs near you.", "/shopnpc [action: message]", "galaxylink.command.shopnpc"),
+        "shopnpc": _cmd("Staff: place a shop NPC here. /shopnpc fix puts back missing ones.", "/shopnpc [action: message]", "galaxylink.command.shopnpc"),
         "guide": _cmd("Help: server info, rules and commands. Command blocks: guide @p", "/guide [player: player]", "galaxylink.command.guide"),
-        "party": _cmd("Your party: invite players, accept an invite, or leave. Party chat: /p <message>.", "/party [action: message]", "galaxylink.command.party"),
-        "call": _cmd("Call a friend (you talk from your DMs on galaxymc.us): /call <player>, /call accept, /call decline, /call add <player>, /call hangup.",
+        "party": _cmd("Invite players, accept an invite or leave. Chat: /p <message>.", "/party [action: message]", "galaxylink.command.party"),
+        "call": _cmd("Voice call a friend: /call <player>, accept, decline, add, hangup.",
                      "/call [action: message]", "galaxylink.command.call"),
         "p": _cmd("Party chat.", "/p <message: message>", "galaxylink.command.party", ["pc"]),
-        "sift": _cmd("Staff: go to the Sift, or build it (/sift build, /sift stop, /sift status).", "/sift [action: message]", "galaxylink.command.sift"),
-        "border": _cmd("World borders: a menu of them, teleport to one, get the Border Axe, or reset.", "/border [tp|list|axe|reset] [name: message]", "galaxylink.command.border"),
+        "sift": _cmd("Staff: go to the Sift (/sift build, stop, status).", "/sift [action: message]", "galaxylink.command.sift"),
+        "border": _cmd("Staff: world borders, the Border Axe and teleports.", "/border [tp|list|axe|reset] [name: message]", "galaxylink.command.border"),
         "portal": _cmd("Picture portals: get the Portal Axe, list or remove portals.", "/portal [action: message]", "galaxylink.command.portal"),
-        "menu": _cmd("The GalaxySMP Main Menu: Featured Servers, How to Play, Rules, What's New and Store.", "/menu", "galaxylink.command.menu", ["mainmenu", "hub"]),
-        "pet": _cmd("Your named pets (penguins, blubs, dumplings, bunnies): /pet, /pet <name> or /pet all brings them; /pet settle makes the room you stand in their home (they stay there); /pet follow <name> lets one follow you; /pet play <name> makes one do a trick.", "/pet [name: message]", "galaxylink.command.pet", ["pets", "bringpet"]),
+        "menu": _cmd("The Main Menu: servers, how to play, rules, news and the Store.", "/menu", "galaxylink.command.menu", ["mainmenu", "hub"]),
+        "pet": _cmd("Your pets: /pet, /pet all, /pet <name>, settle, follow, play.", "/pet [name: message]", "galaxylink.command.pet", ["pets", "bringpet"]),
         "tpa": _cmd("Ask to teleport to a player.", "/tpa <player: player>", "galaxylink.command.tpa"),
         "tpahere": _cmd("Ask a player to teleport to you.", "/tpahere <player: player>", "galaxylink.command.tpahere"),
         "tpaccept": _cmd("Accept a teleport request.", "/tpaccept [player: message]", "galaxylink.command.tpaccept", ["tpyes"]),
@@ -115,7 +115,7 @@ class GalaxyLink(Plugin):
         "homes": _cmd("List your homes.", "/homes", "galaxylink.command.homes"),
         "back": _cmd("Go back to where you died or last teleported from.", "/back", "galaxylink.command.back"),
         "plan": _cmd("See your subscription plan.", "/plan", "galaxylink.command.plan"),
-        "plot": _cmd("Manage your plot. /plot shovel gets a claiming shovel, /plot public shows it on the website map.", "/plot [action: message]", "galaxylink.command.plot", ["plots"]),
+        "plot": _cmd("Manage your plot. /plot shovel gets the claiming shovel.", "/plot [action: message]", "galaxylink.command.plot", ["plots"]),
         "daily": _cmd("Claim your daily reward.", "/daily", "galaxylink.command.daily", ["reward"]),
         "quests": _cmd("See today's quests.", "/quests", "galaxylink.command.quests", ["quest"]),
         "achievements": _cmd("See your achievements.", "/achievements", "galaxylink.command.achievements", ["ach"]),
@@ -127,7 +127,7 @@ class GalaxyLink(Plugin):
         "legend": _cmd("Legendary gear: make it, give it to a player, take it back (owner only).", "/legend [sword|bow|mace|spear|armor|all|revoke] [player: message]", "galaxylink.command.legend"),
         "givekey": _cmd("Give crate keys (staff).", "/givekey <player: message>", "galaxylink.command.givekey"),
         "elevator": _cmd("Get the Elevator Tool back, or open it (Galaxy+, Pro+ and staff).", "/elevator", "galaxylink.command.elevator", ["elevators"]),
-        "votecomputer": _cmd("Set up Voting Computers and open or close Player of the Month voting (staff).", "/votecomputer", "galaxylink.command.votecomputer", ["potm"]),
+        "votecomputer": _cmd("Staff: Voting Computers and Player of the Month voting.", "/votecomputer", "galaxylink.command.votecomputer", ["potm"]),
         "ranktags": _cmd("Smooth gradient rank tags (pictures) on or off.", "/ranktags [state: message]", "galaxylink.command.ranktags"),
         "dm": _cmd("Send a direct message to a community member (website and game).", "/dm <player: message>", "galaxylink.command.dm", ["msgweb"]),
         "tc": _cmd("Talk to your team (teams are made on galaxymc.us).", "/tc [message: message]", "galaxylink.command.dm", ["teamchat"]),
@@ -148,19 +148,19 @@ class GalaxyLink(Plugin):
         "minigames": _cmd("The Minigame Center: host, join or watch minigames.", "/minigames", "galaxylink.command.minigames", ["minigame", "mg"]),
         "bedwars": _cmd("Play Bedwars.", "/bedwars [action: message]", "galaxylink.command.bedwars", ["bw"]),
         "leave": _cmd("Leave Bedwars, PvP or a Build Contest and get your own items back.", "/leave", "galaxylink.command.bedwars"),
-        "pvp": _cmd("GalaxySMP PvP: free-for-all, duels, ranked, party fights and events. Staff: /pvp build|status|event.", "/pvp [action: message]", "galaxylink.command.pvp"),
-        "raid": _cmd("Boss raids: join the fight with /raid. Staff: /raid setspot, /raid start, /raid stop.", "/raid [action: message]", "galaxylink.command.raid"),
-        "dungeon": _cmd("Co-op dungeons: fight through a private dungeon with your party. /dungeon leave to go back. Staff: /dungeon status|stop|clear.", "/dungeon [action: message]", "galaxylink.command.dungeon", ["dungeons"]),
-        "duel": _cmd("Challenge a player to a PvP duel: /duel <player> [kit], /duel accept, /duel deny.", "/duel [action: message]", "galaxylink.command.pvp"),
+        "pvp": _cmd("PvP: free-for-all, duels, ranked, party fights and events.", "/pvp [action: message]", "galaxylink.command.pvp"),
+        "raid": _cmd("Join a boss raid. Staff: /raid setspot, start, stop.", "/raid [action: message]", "galaxylink.command.raid"),
+        "dungeon": _cmd("Co-op dungeons with your party. /dungeon leave to go back.", "/dungeon [action: message]", "galaxylink.command.dungeon", ["dungeons"]),
+        "duel": _cmd("Duel a player: /duel <player> [kit], /duel accept, /duel deny.", "/duel [action: message]", "galaxylink.command.pvp"),
         "trade": _cmd("See trade offers to you (offer items at galaxymc.us/trades).", "/trade", "galaxylink.command.trade"),
         "afk": _cmd("Mark yourself as away (AFK), or back.", "/afk", "galaxylink.command.afk"),
-        "tpd": _cmd("Teleport where you've been sent (e.g. to the staff member who accepted your minigame).", "/tpd", "galaxylink.command.tpd"),
+        "tpd": _cmd("Teleport where staff sent you (like an accepted minigame).", "/tpd", "galaxylink.command.tpd"),
         "plotaxe": _cmd("Get the Plot Axe to make plots and protected areas.", "/plotaxe", "galaxylink.command.plotaxe"),
         "rtp": _cmd("Random teleport: go to a random spot in the wild. Command blocks: rtp @p", "/rtp [player: player]", "galaxylink.command.rtp", ["wild"]),
         "support": _cmd("Ask staff for help: your message goes to the staff team.", "/support [message: message]", "galaxylink.command.support", ["helpme"]),
-        "parkour": _cmd("Parkour courses: best times and records. Staff: /parkour create <name> on a pressure plate.", "/parkour [action: message]", "galaxylink.command.parkour", ["pk"]),
+        "parkour": _cmd("Parkour courses and records. /parkour back, /parkour leave.", "/parkour [action: message]", "galaxylink.command.parkour", ["pk"]),
         "map": _cmd("Get the server map item (the same map as galaxymc.us/map).", "/map [zoom: message]", "galaxylink.command.map"),
-        "plate": _cmd("Make the pressure plate you're standing on run a command (e.g. /plate guide).", "/plate [command: message]", "galaxylink.command.plate"),
+        "plate": _cmd("Make the pressure plate you stand on run a command.", "/plate [command: message]", "galaxylink.command.plate"),
     }
     permissions = {
         "galaxylink.command.link": _perm("Allows players to use /link.", True),

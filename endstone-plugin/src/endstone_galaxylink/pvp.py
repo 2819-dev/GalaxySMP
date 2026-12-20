@@ -920,7 +920,7 @@ class PvP:
         player.send_message(f"§aChallenged {target.name} to a {KITS[kit]['name']} duel. §7They have 60 seconds to say yes.")
         target.send_message(f"§b⚔ {player.name}§f challenged you to a §e{KITS[kit]['name']}§f duel! §7Type §a/duel accept§7 or §c/duel deny§7.")
         self.sound(target, "note.pling", 0.8, 1.5)
-        form = ActionForm(title="§l§bDuel challenge", content=f"§f{player.name}§7 challenged you to a §e{KITS[kit]['name']}§7 duel.\n\n§8{KITS[kit]['about']}")
+        form = ActionForm(title=ui.title("Duel challenge", "play"), content=f"§f{player.name}§7 challenged you to a §e{KITS[kit]['name']}§7 duel.\n\n§8{KITS[kit]['about']}")
         from_uid = str(player.unique_id)   # not the Player object itself: it can be gone when the target answers
         form.add_button("§a§lAccept", on_click=lambda p: self.accept(p, from_uid))
         form.add_button("§c§lNo thanks", on_click=lambda p: self.deny(p))
@@ -1599,7 +1599,7 @@ class PvP:
                 if ranked else "§7Casual 1v1s. Pick a kit, or challenge someone.")
         if q:
             text += f"\n\n§aYou're in the {'ranked ' if q[1] else ''}{KITS[q[0]]['name']} queue."
-        form = ActionForm(title=title, content=text)
+        form = ActionForm(title=ui.title(title, "play"), content=text)
         if q:
             form.add_button("§c§lLeave the queue", icon="textures/ui/cancel", on_click=lambda p: (self.unqueue(uid), p.send_message("§7Left the queue.")))
         for kit, K in KITS.items():
@@ -1618,48 +1618,53 @@ class PvP:
 
     def challenge_menu(self, player):
         others = [p for p in self.plugin.server.online_players if str(p.unique_id) != str(player.unique_id)]
-        form = ActionForm(title="§l§aChallenge a player", content="§7Who do you want to duel? (They can say yes from anywhere.)" if others
+        form = ActionForm(title=ui.title("Challenge a player", "play"), content="§7Who do you want to duel? (They can say yes from anywhere.)" if others
                           else "§7Nobody else is online right now.")
         for o in others[:40]:
             where = "in PvP" if self.playing(o) else "on GalaxySMP"
-            form.add_button(f"§l{o.name}§r\n§8{where}", on_click=lambda p, t=str(o.unique_id): self.challenge_kit(p, t))
+            form.add_button(ui.button(o.name, where), on_click=lambda p, t=str(o.unique_id): self.challenge_kit(p, t))
+        ui.back(form, self.duels_menu)
         player.send_form(form)
 
     def challenge_kit(self, player, target_uid):
-        form = ActionForm(title="§l§aPick a kit", content="§7Which kit?")
+        form = ActionForm(title=ui.title("Pick a kit", "play"), content="§7Which kit?")
         for kit, K in KITS.items():
-            form.add_button(f"§l{K['name']}", icon=K["icon"], on_click=lambda p, k=kit: self.challenge(p, self.online(target_uid), k))
+            form.add_button(ui.button(K['name']), icon=K["icon"], on_click=lambda p, k=kit: self.challenge(p, self.online(target_uid), k))
+        ui.back(form, self.challenge_menu)
         player.send_form(form)
 
     def watch_menu(self, player):
-        form = ActionForm(title="§l§aWatch a match", content="§7Fights going on right now:")
+        form = ActionForm(title=ui.title("Watch a match", "play"), content="§7Fights going on right now:")
         for m in list(self.matches.values())[:20]:
             names = " vs ".join(", ".join(self.players[u]["name"] for u in us if u in self.players) for us in m["teams"].values())
             form.add_button(f"§l{names}§r\n§8{KITS[m['kit']]['name']}{' · ranked' if m['ranked'] else ''}",
                             on_click=lambda p, mid=m["id"]: self.spectate(p, mid))
+        ui.back(form, self.duels_menu)
         player.send_form(form)
 
     def party_menu(self, player):
         party = self.party(player)
         here = [u for u in party if u in self.players]
         if not party:
-            form = ActionForm(title="§l§dParty fights", content="§7You're not in a party. Invite friends with §f/party invite <name>§7 "
+            form = ActionForm(title=ui.title("Party fights", "play"), content="§7You're not in a party. Invite friends with §f/party invite <name>§7 "
                                                                 "(up to 4), then come back here.")
-            form.add_button("OK")
+            ui.close(form, "OK")
             return player.send_form(form)
         names = "\n".join(f" §7• §f{self.players[u]['name'] if u in self.players else 'Not in PvP yet'}" for u in party)
-        form = ActionForm(title="§l§dParty fights", content=f"§fYour party ({len(here)}/{len(party)} in PvP):\n{names}")
+        form = ActionForm(title=ui.title("Party fights", "play"), content=f"§fYour party ({len(here)}/{len(party)} in PvP):\n{names}")
         if party[0] == str(player.unique_id):
             for split, label in ((True, "Split into two teams"), (False, "Party free-for-all")):
                 form.add_button(f"§l{label}", on_click=lambda p, s=split: self.party_kit(p, s))
         else:
             form.content += "\n\n§7Your party leader starts the fights."
+        ui.close(form)
         player.send_form(form)
 
     def party_kit(self, player, split):
-        form = ActionForm(title="§l§dPick a kit", content="§7Which kit?")
+        form = ActionForm(title=ui.title("Pick a kit", "play"), content="§7Which kit?")
         for kit, K in KITS.items():
-            form.add_button(f"§l{K['name']}", icon=K["icon"], on_click=lambda p, k=kit: self.party_fight(p, k, split))
+            form.add_button(ui.button(K['name']), icon=K["icon"], on_click=lambda p, k=kit: self.party_fight(p, k, split))
+        ui.back(form, self.party_menu)
         player.send_form(form)
 
     def events_menu(self, player):
@@ -1670,7 +1675,7 @@ class PvP:
             text = f"§e{self.event_label()}§7 starts in {max(0, int(e['starts'] - now()))}s · {len(e['players'])} joined\n§7Prize: {money.fmt(REWARD['event_win'])}"
         else:
             text = f"§e{self.event_label()}§7: round {e['round']}, {len(e['remaining'])} players left"
-        form = ActionForm(title="§l§eEvents", content=text)
+        form = ActionForm(title=ui.title("Events", "play"), content=text)
         uid = str(player.unique_id)
         if e and e["phase"] == "signup":
             if uid in e["players"]:
@@ -1685,16 +1690,18 @@ class PvP:
                 form.add_button("§6§lStart a Knockout§r\n§8Staff: pick a kit", on_click=self.knockout_kit)
             else:
                 form.add_button("§c§lStop the event§r\n§8Staff", on_click=self.stop_event)
+        ui.close(form)
         player.send_form(form)
 
     def knockout_kit(self, player):
-        form = ActionForm(title="§l§eKnockout kit", content="§7Which kit should the tournament use?")
+        form = ActionForm(title=ui.title("Knockout kit", "play"), content="§7Which kit should the tournament use?")
         for kit in ("classic", "potion", "boxing", "sumo"):
-            form.add_button(f"§l{KITS[kit]['name']}", icon=KITS[kit]["icon"], on_click=lambda p, k=kit: self.start_event(p, "knockout", k))
+            form.add_button(ui.button(KITS[kit]['name']), icon=KITS[kit]["icon"], on_click=lambda p, k=kit: self.start_event(p, "knockout", k))
+        ui.back(form, self.events_menu)
         player.send_form(form)
 
     def kits_menu(self, player):
-        form = ActionForm(title="§l§fKit Editor", content="§7Pick a kit to move its items where you like them. Matches and free-for-all use your layout.")
+        form = ActionForm(title=ui.title("Kit Editor", "play"), content="§7Pick a kit to move its items where you like them. Matches and free-for-all use your layout.")
         d = self.data(player.xuid)
         for kit, K in KITS.items():
             if not K["items"]:
@@ -1703,6 +1710,7 @@ class PvP:
             form.add_button(f"§l{K['name']}§r\n§8{custom}", icon=K["icon"], on_click=lambda p, k=kit: self.edit_kit(p, k))
         if d["layouts"]:
             form.add_button("§c§lReset all layouts", on_click=self.reset_layouts)
+        ui.close(form)
         player.send_form(form)
 
     def reset_layouts(self, player):
@@ -1719,11 +1727,12 @@ class PvP:
             w, l = d["wins"].get(kit, 0), d["losses"].get(kit, 0)
             rated = f"{tier_text(self.rating(d, kit))}§7" if d["ranked"].get(kit) else "§8not ranked yet§7"
             lines.append(f"§f{K['name']}: {rated} · {w}W {l}L")
-        form = ActionForm(title="§l§bStats & Effects", content="\n".join(lines) + "\n\n§7More on your profile at §bgalaxymc.us")
+        form = ActionForm(title=ui.title("Stats & Effects", "play"), content="\n".join(lines) + "\n\n§7More on your profile at §bgalaxymc.us")
         form.add_button("§lTop ranked players", icon="textures/ui/icon_trophy", on_click=self.top_menu)
         cos = getattr(self.plugin, "cosmetics", None)
         if cos is not None:
             form.add_button("§lKill & victory effects", icon="textures/items/nether_star", on_click=cos.bw_menu)
+        ui.close(form)
         player.send_form(form)
 
     def top_menu(self, player):
@@ -1741,8 +1750,8 @@ class PvP:
             ranked.sort(reverse=True)
             lines.append(f"§e§l{K['name']}§r")
             lines += [f" §7{i + 1}. §f{n} {tier_text(r)}" for i, (r, n) in enumerate(ranked[:5])] or [" §8Nobody yet"]
-        form = ActionForm(title="§l§bTop ranked", content="\n".join(lines))
-        form.add_button("< Back", on_click=self.stats_menu)
+        form = ActionForm(title=ui.title("Top ranked", "play"), content="\n".join(lines))
+        ui.back(form, self.stats_menu)
         player.send_form(form)
 
     # ---------- /pvp ----------
