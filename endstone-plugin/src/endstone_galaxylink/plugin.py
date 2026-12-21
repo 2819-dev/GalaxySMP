@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.150.0"
+VERSION = "2.151.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -177,6 +177,8 @@ class GalaxyLink(Plugin):
         "police": _cmd("Police: your fines, report a crime, the Wanted Board, jail. Officers: fine, arrest. Staff: /police setup.",
                        "/police [setup: message]", "galaxylink.command.police", ["fines", "cop"]),
         "court": _cmd("The court: file a case, contest a fine, your cases and rulings. Judges: the docket.", "/court", "galaxylink.command.police", ["courts", "judge"]),
+        "school": _cmd("The school: short courses that unlock jobs (Police, Judge, Pilot, driving). Staff: /school grant|revoke <player> <course>.",
+                       "/school [args: message]", "galaxylink.command.school", ["licenses", "academy"]),
         "afk": _cmd("Mark yourself as away (AFK), or back.", "/afk", "galaxylink.command.afk"),
         "tpd": _cmd("Teleport where staff sent you (like an accepted minigame).", "/tpd", "galaxylink.command.tpd"),
         "plotaxe": _cmd("Get the Plot Axe to make plots and protected areas.", "/plotaxe", "galaxylink.command.plotaxe"),
@@ -234,6 +236,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.trade": _perm("Allows /trade.", True),
         "galaxylink.command.business": _perm("Allows /business (Galaxy Business in game).", True),
         "galaxylink.command.police": _perm("Allows /police and /court.", True),
+        "galaxylink.command.school": _perm("Allows /school (changing licenses is for operators).", True),
         "galaxylink.command.bank": _perm("Allows /bank (the bank in game).", True),
         "galaxylink.command.report": _perm("Allows /report.", True),
         "galaxylink.command.shift": _perm("Allows /shift (the website decides who is staff).", True),
@@ -304,6 +307,8 @@ class GalaxyLink(Plugin):
         self.bank = Bank(self)        # Galaxy Bank: /bank, Galaxy Card payments, company sales into company accounts
         from endstone_galaxylink.police import Police
         self.police = Police(self)    # police (fines, jail) and courts (cases, judges), and their furniture
+        from endstone_galaxylink.school import School
+        self.school = School(self)    # courses that unlock jobs: Police, Judge, Pilot, the DMV's driver's license
         self.npcs = NpcManager(self)
         self.help = HelpMenu(self)
         self.teleports = Teleports(self)
@@ -1273,6 +1278,7 @@ class GalaxyLink(Plugin):
             "car": lambda: self.cars.command(sender, args),
             "police": lambda: self.police.command(sender, args),
             "court": lambda: self.police.court_command(sender, args),
+            "school": lambda: self.school.command(sender, args),
             "dmv": lambda: self.cars.dmv_command(sender, args),
             "airport": lambda: self.airports.command(sender, args),
             "quests": lambda: self.progress.quests_menu(sender),

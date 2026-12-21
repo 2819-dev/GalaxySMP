@@ -226,6 +226,9 @@ class Cars:
         if lic is not None:
             return ui.say(player, "info", "You already have a driver's license.") if lic.get("status") == "valid" else \
                 ui.say(player, "bad", "Your license is suspended. Talk to staff to get it back.")
+        school = getattr(self.plugin, "school", None)
+        if school is not None and not player.is_op and not school.has(x, "driving"):
+            return ui.say(player, "bad", "Pass Driving School first. It's free: type /school or visit the school.")
         if not self.eco.charge(player, LICENSE_FEE):
             return ui.say(player, "bad", f"A driver's license costs {money.fmt(LICENSE_FEE)}.")
         taken = {l.get("number") for l in self.licenses.values()}
@@ -235,6 +238,12 @@ class Cars:
         player.send_message(f"§a§lYou passed!§r §fHere's your driver's license, §b{number}§f. §7Drive safe.")
         self.celebrate(player, "§bDriver's license", f"§fNo. {number}")
         return True
+
+    def driving_school_line(self, player):
+        school = getattr(self.plugin, "school", None)
+        if school is None or school.has(player.xuid, "driving"):
+            return "§aPassed"
+        return "§eNot yet §7(free, /school)"
 
     def set_license(self, sender, name, action):
         """Staff: suspend, restore or revoke a license by gamertag."""
@@ -767,7 +776,7 @@ class Cars:
         if lic is None:
             form = ActionForm(title=ui.title("Driver's license", "money"), content=ui.page([
                 ui.intro("You need a license to drive any car, even your own. Passengers don't."),
-                ui.kv("Fee", money.fmt(LICENSE_FEE)),
+                ui.kv("Fee", money.fmt(LICENSE_FEE)) + "\n" + ui.kv("Driving School", self.driving_school_line(player)),
                 "§7Drive safely: staff can suspend a license for reckless driving or running people over.",
             ]))
             form.add_button(ui.button(f"Get my license · {money.fmt(LICENSE_FEE)}", "It's yours for good"), icon=LICENSE_ICON,

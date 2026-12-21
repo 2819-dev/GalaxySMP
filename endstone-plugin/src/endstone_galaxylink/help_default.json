@@ -227,6 +227,11 @@
    "example": "/airport"
   },
   {
+   "command": "/school",
+   "description": "The school: short courses that unlock jobs. Police Academy (Police Officer), Law School (Judge), Flight School (the Pilot job) and Driving School (needed for a driver's license). Also /licenses.",
+   "example": "/school"
+  },
+  {
    "command": "/winter",
    "description": "The winter event (December to 6 January): your gift calendar (a gift every day you join in December), the Snowball Fight and the Winter Shop.",
    "example": "/winter"

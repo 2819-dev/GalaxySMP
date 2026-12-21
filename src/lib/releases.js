@@ -1768,6 +1768,19 @@ The budget shows the government's balance, money in and out over the last 8 week
 - **Roommates:** apartment owners can invite up to 3 roommates in the Plot Manager. Roommates can build, open the chests and share the fridge, and server rent is split evenly between everyone. If a roommate can't pay their share, the owner covers it.
 - **Needs the update:** this uses **icons pack 1.62.0**, **blocks pack 1.0.64** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.150.0**.`,
   },
+  {
+    id: "2026-12-21-school-and-licenses",
+    title: "The school: courses and job licenses",
+    body: `GalaxySMP now has a school. Take a short course, pass the test and get a license that unlocks a job. Type **/school** in game, or visit the school once it opens in the city.
+- **Police Academy** gives a **Police license**, needed to become a Police Officer or Police Chief.
+- **Law School** gives a **Law degree**, needed to become a Judge.
+- **Flight School** gives a **Pilot license**, which unlocks the new **Pilot** job in /jobs: Pilots earn money for every block they fly with an elytra.
+- **Driving School** is free and gives a **Driving certificate**. You need it before the DMV gives you a driver's license. If you already have a driver's license, you keep it.
+- **How it works:** read a few short lessons, then answer 5 questions. Get 4 right to pass. The fee is paid once and covers retakes, and you can try again after 10 minutes.
+- Your licenses show on your profile card. Officers and judges who already had the job got their license automatically.
+- Course fees go into the government's account in #Bank.
+- **Needs the update:** this uses **GalaxyLink 2.151.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

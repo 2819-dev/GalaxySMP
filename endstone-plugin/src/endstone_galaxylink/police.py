@@ -320,6 +320,18 @@ class Police:
             self.roles[str(xuid)] = {"name": name, "role": role, "badge": badge, "since": time.time()}
         self.eco.set_config("police_roles", self.roles)
 
+    def needs_license(self, xuid, role):
+        """None when they may take the role, else why not: officers and chiefs need a Police license, judges a Law degree (the school)."""
+        school = getattr(self.plugin, "school", None)
+        if school is None or role is None:
+            return None
+        course = "law" if role == "judge" else "police"
+        if school.has(xuid, course):
+            return None
+        from endstone_galaxylink.school import COURSES
+        return (f"They need a {COURSES[course]['license']} first: {COURSES[course]['name']} at the school (/school). "
+                f"Staff can give one with /school grant <player> {course}.")
+
     def save_rules(self):
         self.eco.set_config("police_rules", {k: self.rules[k] for k in DEFAULTS})
 
@@ -1414,6 +1426,9 @@ class Police:
                 return ui.say(p, "bad", "Pick a player, or type the name of one who has been here.")
             if not self.is_staff(p) and self.role(found[0]) in ("chief", "judge"):
                 return ui.say(p, "bad", "Only staff can change a chief or a judge.")
+            why = self.needs_license(found[0], role)
+            if why:
+                return ui.say(p, "bad", f"{found[1]} can't be a {ROLES[role]} yet. {why}")
             self.set_role(found[0], found[1], role)
             ui.say(p, "good", f"{found[1]} is now a {ROLES[role]}.")
             self.tell(found[0], found[1], f"§9[Police] §fYou're now a {ROLES[role]}§7 (badge #{self.roles[found[0]]['badge']}). "
@@ -1434,11 +1449,19 @@ class Police:
         if self.is_staff(player):
             for role in ROLES:
                 if role != r["role"]:
-                    form.add_button(ui.button(f"Make {ROLES[role]}"), icon=ICON, on_click=lambda p, role=role: (self.set_role(xuid, r["name"], role), self.person_page(p, xuid)))
+                    form.add_button(ui.button(f"Make {ROLES[role]}"), icon=ICON, on_click=lambda p, role=role: self.change_role(p, xuid, r["name"], role))
         form.add_button(ui.button("Remove from the role", "They go back to a normal player", "§c"), icon=CLOSE_ICON,
                         on_click=lambda p: (self.set_role(xuid, r["name"], None), ui.say(p, "good", f"{r['name']} is no longer {ROLES[r['role']]}."), self.people(p)))
         ui.back(form, self.people)
         player.send_form(form)
+
+    def change_role(self, player, xuid, name, role):
+        why = self.needs_license(xuid, role)
+        if why:
+            ui.say(player, "bad", f"{name} can't be a {ROLES[role]} yet. {why}")
+        else:
+            self.set_role(xuid, name, role)
+        self.person_page(player, xuid)
 
     def rules_form(self, player):
         if not self.is_staff(player):

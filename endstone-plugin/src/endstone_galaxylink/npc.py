@@ -55,6 +55,7 @@ ACTIONS = [
     ("balance", "My balance", "textures/ui/gsmp_mi_party"),
     ("dmv", "DMV", "textures/ui/gsmp_mi_car"),
     ("airport", "Airport check-in", "textures/ui/gsmp_mi_plane"),
+    ("school", "School", "textures/ui/gsmp_mi_library"),
 ]
 
 
@@ -270,6 +271,8 @@ class NpcManager:
             p.cars.dmv(player)
         elif key == "airport":
             p.airports.open(player)
+        elif key == "school":
+            p.school.open(player)
         elif key == "balance":
             player.send_message(f"§7Your balance: §e{p.economy.balance_text(player)}")
 
