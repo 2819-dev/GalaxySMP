@@ -1623,7 +1623,7 @@ Find it at galaxymc.us/partner.`,
   {
     id: "2026-12-21-space-express-wordmark",
     title: "Space Express has a new look",
-    body: `The Space Express card network has its own wordmark: a ringed planet with speed lines next to the Space Express name. It now appears on every Space Express card in #Bank and the Galaxy Bank app, in place of the plain network name. The contactless mark on cards now also shows on light designs.`,
+    body: `The Space Express card network has its own wordmark: SPACE in bold, wide letters with EXPRESS set small underneath. It now appears on every Space Express card in #Bank and the Galaxy Bank app, in place of the plain network name. The contactless mark on cards now also shows on light designs.`,
   },
 ];
 
