@@ -137,5 +137,8 @@
   },
   "galaxysmp:tuning_station": {
     "sound": "metal"
+  },
+  "galaxysmp:cooking_stove": {
+    "sound": "metal"
   }
 }

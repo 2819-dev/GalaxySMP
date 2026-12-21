@@ -175,6 +175,42 @@
   },
   "galaxysmp_fashion_spice_feet": {
    "textures": "textures/items/galaxysmp_fashion_spice_feet"
+  },
+  "galaxysmp_burger": {
+   "textures": "textures/items/galaxysmp_burger"
+  },
+  "galaxysmp_pizza_slice": {
+   "textures": "textures/items/galaxysmp_pizza_slice"
+  },
+  "galaxysmp_spaghetti": {
+   "textures": "textures/items/galaxysmp_spaghetti"
+  },
+  "galaxysmp_taco": {
+   "textures": "textures/items/galaxysmp_taco"
+  },
+  "galaxysmp_sushi": {
+   "textures": "textures/items/galaxysmp_sushi"
+  },
+  "galaxysmp_fries": {
+   "textures": "textures/items/galaxysmp_fries"
+  },
+  "galaxysmp_salad": {
+   "textures": "textures/items/galaxysmp_salad"
+  },
+  "galaxysmp_pancakes": {
+   "textures": "textures/items/galaxysmp_pancakes"
+  },
+  "galaxysmp_fried_chicken": {
+   "textures": "textures/items/galaxysmp_fried_chicken"
+  },
+  "galaxysmp_ice_cream": {
+   "textures": "textures/items/galaxysmp_ice_cream"
+  },
+  "galaxysmp_hot_cocoa": {
+   "textures": "textures/items/galaxysmp_hot_cocoa"
+  },
+  "galaxysmp_steak_dinner": {
+   "textures": "textures/items/galaxysmp_steak_dinner"
   }
  }
 }

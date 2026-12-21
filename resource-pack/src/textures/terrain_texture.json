@@ -139,6 +139,9 @@
     },
     "galaxysmp_tuning_station": {
       "textures": "textures/blocks/galaxysmp_tuning_station"
+    },
+    "galaxysmp_cooking_stove": {
+      "textures": "textures/blocks/galaxysmp_cooking_stove"
     }
   }
 }
