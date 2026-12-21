@@ -1,12 +1,12 @@
-// Galaxy Business: the standalone business app (biz.galaxymc.us). Sign in, discover companies, open full company
-// profiles, run your own businesses, and work with other companies. It uses the same accounts and the same data as GalaxySMP.
+// Galaxy Business: the standalone business app (biz.galaxymc.us), a professional network for GalaxySMP. A feed of posts,
+// a profile for every player, My Network, Jobs and Companies (run your own from one place). Same accounts and data as GalaxySMP.
 import { h, getJson, postJson, field } from "/js/dialog.js";
 import { toast } from "/js/site.js";
 import { mountStocks } from "/js/stocks.js";
 import { mountB2B } from "/js/company-b2b.js";
 import { profilePage } from "/biz/profile.js";
 import { workspacePage } from "/biz/workspace.js";
-import { homePage, businessesPage, morePage, marketMorePage, inboxPage, adminPage } from "/biz/pages.js";
+import { morePage, marketMorePage, inboxPage, adminPage } from "/biz/pages.js";
 import { safeMount, loadCss } from "/biz/kit.js";
 import { install as installDelight, prefs as delight } from "/biz/delight.js";
 installDelight();
@@ -27,18 +27,31 @@ const ICONS = {
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   plans: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+  jobs: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+  companies: '<path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 9h4a1 1 0 0 1 1 1v11M8 8h3M8 12h3M8 16h3M3 21h18"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 4.9"/>',
+  post: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
 };
 const svg = (name) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "1.8"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); s.setAttribute("class", "biz-ic"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICONS[name]; return s; };
 
-// top bar (desktop): the marketplace first. The phone bottom bar keeps five.
-const NAV = [["home", "Home"], ["showcase", "Showcase"], ["talent", "Talent"], ["projects", "Projects"], ["discover", "Discover"], ["network", "Network"], ["portfolio", "Portfolio"], ["businesses", "My companies"], ["more", "More"]];
-const TOP_NAV = ["home", "showcase", "talent", "projects", "discover", "network"];
-const PHONE_NAV = ["home", "showcase", "projects", "businesses", "more"];
-const PHONE_LABEL = { businesses: "Mine" };
+// the professional network: the same four places on every screen; the phone adds a Post button in the middle
+const NAV = [["home", "Home"], ["network", "My Network"], ["post", "Post"], ["jobs", "Jobs"], ["companies", "Companies"]];
+const TOP_NAV = ["home", "network", "jobs", "companies"];
+const PHONE_NAV = ["home", "network", "post", "jobs", "companies"];
+const PHONE_LABEL = { network: "Network" };
+const NAV_ICON = { network: "people", post: "post" };
 // pages that live in their own module: route -> [file, css, export]
-const MODULE_PAGES = { talent: ["talent", "talent", "mountTalent"], projects: ["gigs", "gigs", "mountProjects"], showcase: ["showcase", "showcase", "mountShowcase"], shop: ["commerce", "commerce", "mountStoreFeed"], collections: ["social", "social", "mountCollections"], contracts: ["social", "social", "mountMyContracts"], templates: ["social", "social", "mountTemplates"], exports: ["social", "social", "mountExports"], streaks: ["social", "social", "mountStreaks"], extras: ["monetize", "monetize", "mountExtrasShop"], affiliate: ["monetize", "monetize", "mountAffiliate"], sponsor: ["monetize", "monetize", "mountSponsoredBuy"], bookings: ["monetize", "monetize", "mountBookings"], services: ["monetize", "monetize", "mountBookingSetup"], gifts: ["monetize", "monetize", "mountShareGifts"], plans: ["plans", "plans", "mountPlans"], mentors: ["trust", "trust", "mountMentors"], cofounders: ["trust", "trust", "mountCofounders"], fair: ["trust", "trust", "mountFair"], trending: ["trust", "trust", "mountTrendingSkills"], purchases: ["commerce", "commerce", "mountMyPurchases"] };
-const TITLES = { collections: "Collections", contracts: "Contracts", templates: "Saved replies", exports: "Export my data", streaks: "Streaks", extras: "Extras", affiliate: "Referrals", sponsor: "Sponsored spots", bookings: "Bookings", services: "My hourly services", gifts: "Share gifts", mentors: "Mentors", cofounders: "Find a co-founder", fair: "Hiring fair", trending: "Trending skills", showcase: "Showcase", talent: "Talent", projects: "Projects", shop: "Shop", purchases: "My purchases", home: "Home", discover: "Discover", portfolio: "Portfolio", businesses: "Businesses", network: "Network", more: "More", plans: "Plans", c: "Company", m: "Workspace", inbox: "Notifications", admin: "Staff tools", "market-more": "Activity and rankings" };
+const MODULE_PAGES = { home: ["linked", "linked", "mountHome"], new: ["linked", "linked", "mountHome"], network: ["linked", "linked", "mountNetwork"], jobs: ["linked", "linked", "mountJobs"],
+  companies: ["linked", "linked", "mountCompanies"], in: ["linked", "linked", "mountProfile"], post: ["linked", "linked", "mountPost"], feed: ["linked", "linked", "mountPersonFeed"],
+  exports: ["social", "social", "mountExports"], plans: ["plans", "plans", "mountPlans"], purchases: ["commerce", "commerce", "mountMyPurchases"] };
+const TITLES = { home: "Home", new: "Home", network: "My Network", jobs: "Jobs", companies: "Companies", in: "Profile", post: "Post", feed: "Posts", exports: "Export my data", purchases: "My purchases",
+  portfolio: "My shares", partners: "Business partners", plans: "Plans", c: "Company", m: "Manage", inbox: "Notifications", admin: "Staff tools", "market-more": "Activity and rankings", more: "Settings", search: "Search" };
+// old addresses (links in notifications and bookmarks) and where they go now
+const MOVED = { talent: (a) => (a && a !== "shortlist" ? `#/in/${a}` : "#/network"), showcase: (a) => (/^\d+$/.test(a || "") ? `#/post/${a}` : "#/home"),
+  discover: () => "#/companies", businesses: () => "#/companies", projects: () => "#/home", gigs: () => "#/home", shop: () => "#/companies", collections: () => "#/home", contracts: () => "#/home",
+  templates: () => "#/more", streaks: () => "#/home", extras: () => "#/plans", affiliate: () => "#/home", sponsor: () => "#/home", bookings: () => "#/home", services: () => "#/home", gifts: () => "#/portfolio",
+  mentors: () => "#/network", cofounders: () => "#/network", fair: () => "#/jobs", trending: () => "#/jobs" };
 let me = null, biz = null, stop = null, deferredInstall = null;
 
 // ---- theme ----
@@ -103,7 +116,7 @@ function signIn(msg = "") {
   app.replaceChildren(h("div", { class: "biz-auth" }, h("div", { class: "biz-auth-card" },
     h("img", { class: "biz-logo", src: "/biz/icon-192.png", alt: "", width: 44, height: 44 }),
     h("h1", { text: "Galaxy Business" }),
-    h("p", { text: "Start a company, trade shares, hire a team and do business with other companies." }),
+    h("p", { text: "The professional network of GalaxySMP. Build your profile, follow people and companies, find a job and run your business." }),
     msg ? h("p", { class: "form-error", role: "alert", text: msg }) : null,
     h("a", { class: "btn btn-primary", href: `${main}/id?to=biz`, text: "Sign in with Galaxy ID" }),
     h("p", { class: "text-3 small" }, "Already signed in on galaxymc.us? Tap the button and you are in. No account yet? Create one on ", h("a", { href: "https://galaxymc.us/community", text: "galaxymc.us" }), ". Your Galaxy+ or Galaxy Pro+ plan carries over as BIZ+ or BIZ Pro+."))));
@@ -112,12 +125,12 @@ function signIn(msg = "") {
 function shell() {
   const tierCls = biz.tier === "pro" ? "pro" : biz.tier === "plus" ? "plus" : "";
   const links = NAV.filter(([k]) => TOP_NAV.includes(k)).map(([k, l]) => h("a", { class: "biz-pill", href: `#/${k}`, "data-r": k }, l));
-  const tabs = NAV.filter(([k]) => PHONE_NAV.includes(k)).map(([k, l]) => h("a", { class: "biz-tab", href: `#/${k}`, "data-r": k }, svg(k), PHONE_LABEL[k] || l));
+  const tabs = NAV.filter(([k]) => PHONE_NAV.includes(k)).map(([k, l]) => h("a", { class: "biz-tab", href: k === "post" ? "#/new" : `#/${k}`, "data-r": k }, svg(NAV_ICON[k] || k), PHONE_LABEL[k] || l));
   const initial = (biz.name || me.username || "?").trim().charAt(0).toUpperCase();
   const installBtn = h("button", { type: "button", class: "biz-menu-item biz-install", text: "Install app", onclick: install, hidden: standalone() || !(deferredInstall || isIos()) });
   const menu = h("div", { class: "biz-menu", id: "biz-menu", hidden: true },
     h("div", { class: "biz-menu-head" }, h("b", { text: biz.name || me.username }), h("span", { class: `biz-tier ${tierCls}`, text: biz.tierName })),
-    ...[["businesses", "My companies"], ["portfolio", "My portfolio"], ["talent/me", "My talent profile"], ["projects/my", "My work and projects"], ["shop", "Shop"], ["collections", "Collections"], ["contracts", "Contracts"], ["extras", "Extras"], ["purchases", "My purchases"], ["inbox", "Notifications"], ["plans", "Plans"], ["more", "Settings and more"]].map(([k, l]) => h("a", { class: "biz-menu-item", href: `#/${k}`, text: l })),
+    ...[["in/me", "View my profile"], ["companies", "My companies"], ["portfolio", "My shares"], ["partners", "Business partners"], ["purchases", "My purchases"], ["inbox", "Notifications"], ["plans", "Plans"], ["more", "Settings"]].map(([k, l]) => h("a", { class: "biz-menu-item", href: `#/${k}`, text: l })),
     installBtn,
     h("button", { type: "button", class: "biz-menu-item", id: "biz-hap", text: delight.haptics ? "Haptics: on" : "Haptics: off", onclick: (e) => { delight.haptics = !delight.haptics; e.target.textContent = delight.haptics ? "Haptics: on" : "Haptics: off"; } }),
     h("button", { type: "button", class: "biz-menu-item", text: delight.sounds ? "Sounds: on" : "Sounds: off", onclick: (e) => { delight.sounds = !delight.sounds; e.target.textContent = delight.sounds ? "Sounds: on" : "Sounds: off"; } }),
@@ -127,7 +140,7 @@ function shell() {
   addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
   addEventListener("hashchange", () => { menu.hidden = true; });
   const search = h("form", { class: "biz-search", role: "search", onsubmit: (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = `#/search/${encodeURIComponent(q)}`; } },
-    svg("search"), h("input", { name: "q", type: "search", placeholder: "Search companies, talent and projects", "aria-label": "Search", autocomplete: "off", maxlength: 60 }));
+    svg("search"), h("input", { name: "q", type: "search", placeholder: "Search people, companies and jobs", "aria-label": "Search", autocomplete: "off", maxlength: 60 }));
   app.replaceChildren(h("div", { class: "biz-shell" },
     h("header", { class: "biz-top biz-topnav" },
       h("a", { class: "biz-brand", href: "#/home" }, h("img", { class: "biz-logo", src: "/biz/icon-192.png", alt: "", width: 30, height: 30 }), h("span", { class: "biz-brand-name", text: "Galaxy Business" })),
@@ -136,7 +149,7 @@ function shell() {
       h("h1", { id: "biz-title", class: "biz-title-phone" }),
       h("span", { class: "biz-spacer" }),
       h("button", { type: "button", class: "biz-search-btn", "aria-label": "Search", onclick: () => import("/biz/social.js").then((m) => m.openQuickSwitch?.({ me, biz, toast })).catch(() => {}) }, svg("search")),
-      h("a", { class: "btn btn-primary biz-cta", href: "#/projects/new", "aria-label": "Post a project" }, svg("plus"), h("span", { text: "Post a project" })),
+      h("a", { class: "btn btn-primary biz-cta", href: "#/new", "aria-label": "Start a post" }, svg("plus"), h("span", { text: "Start a post" })),
       h("span", { id: "biz-bell-slot", class: "biz-bell-slot" }),
       h("div", { class: "biz-me" }, h("button", { type: "button", class: "biz-avatar-btn", "aria-label": "Account menu", onclick: toggle }, h("span", { class: "biz-avatar", text: initial })), menu)),
     h("div", { class: "biz-main" },
@@ -158,36 +171,39 @@ async function modulePage(page, r, arg, ctx) {
     loadCss(css);
     const m = await import(`/biz/${file}.js`);
     let f = m[fn];
-    if (r === "talent" && arg === "me" && m.mountMyTalent) f = m.mountMyTalent;
     if (!f) throw new Error("missing");
     host.replaceChildren();
-    const out = await f(host, { ...ctx, arg: arg || "", go: (hash) => { location.hash = hash; } });
+    const out = await f(host, { ...ctx, arg: arg || "", compose: r === "new", go: (hash) => { location.hash = hash; } });
     stop = typeof out === "function" ? out : null;
   } catch { host.replaceChildren(h("p", { class: "sx-empty", text: "This page isn't available right now. Try again in a little while." })); }
 }
 
-// search across the app: companies and talent (both optional)
+// search across the app: people, companies and jobs
 async function searchPage(page, q, ctx) {
   page.append(h("h2", { class: "biz-h2", text: `Results for “${q}”` }));
-  const host = h("div", {}); page.append(host);
+  const people = h("div", {}); page.append(h("h2", { class: "biz-h2", text: "People" }), people);
+  try {
+    const d = await getJson(`/api/biz/people?q=${encodeURIComponent(q)}`);
+    people.append(d.people.length ? h("div", { class: "biz-chips" }, ...d.people.slice(0, 16).map((x) => h("a", { class: "biz-chip", href: `#/in/${x.xuid}`, text: x.name }))) : h("p", { class: "text-3", text: "No people found." }));
+  } catch { people.append(h("p", { class: "text-3", text: "No people found." })); }
+  const host = h("div", {}); page.append(h("h2", { class: "biz-h2", text: "Companies" }), host);
   try { const m = await import("/biz/rep.js"); loadCss("rep"); m.mountSearchFilters(host, { ...ctx, query: q, onOpen: (id) => { location.hash = `#/c/${id}`; } }); }
-  catch { host.append(h("p", { class: "sx-empty", text: "Search isn't available right now." })); }
-  const t = h("div", {}); page.append(h("h2", { class: "biz-h2", text: "Talent" }), t);
-  try { const d = await getJson(`/api/biz/talent?q=${encodeURIComponent(q)}`); const list = d.talent || d.items || [];
-    t.append(list.length ? h("div", { class: "biz-chips" }, ...list.slice(0, 12).map((x) => h("a", { class: "biz-chip", href: `#/talent/${x.xuid}`, text: x.name || x.headline || "Member" }))) : h("p", { class: "text-3", text: "No talent found." })); }
-  catch { t.append(h("p", { class: "text-3", text: "No talent found." })); }
+  catch { host.append(h("p", { class: "sx-empty", text: "Company search isn't available right now." })); }
+  page.append(h("p", {}, h("a", { class: "btn btn-secondary", href: "#/jobs", text: "Search jobs" })));
 }
 
 // ---- routes ----
 function route() {
   stop?.(); stop = null;
   const [, r = "home", arg, arg2] = (location.hash || "#/home").split("/");
+  if (MOVED[r]) { location.replace(MOVED[r](arg)); return; }
   const page = document.getElementById("biz-page");
   if (!page) return;
-  const active = { talent: "talent", projects: "projects", showcase: "showcase", c: "discover", shop: "more", collections: "more", contracts: "more", templates: "more", exports: "more", streaks: "more", extras: "more", affiliate: "more", sponsor: "more", bookings: "more", services: "more", gifts: "more", mentors: "more", cofounders: "more", fair: "more", trending: "more", purchases: "more", search: "discover", m: "businesses", "market-more": "more", inbox: "more", admin: "more", plans: "more" }[r] || r;
+  const active = { new: "post", in: "network", feed: "network", partners: "network", post: "home", c: "companies", m: "companies", portfolio: "companies", search: "home" }[r] || r;
   document.querySelectorAll("[data-r]").forEach((a) => a.setAttribute("aria-current", a.dataset.r === active ? "page" : "false"));
   document.getElementById("biz-title").textContent = TITLES[r] || "Home";
   page.replaceChildren();
+  page.classList.toggle("biz-page-wide", ["home", "new", "network", "jobs", "companies", "in"].includes(r));
   scrollTo(0, 0);
   const opts = { toast, bare: true, onOpen: (id) => { location.hash = `#/c/${id}`; } };
   const ctx = { me, biz, toast };
@@ -195,10 +211,7 @@ function route() {
   if (r === "search") { searchPage(page, decodeURIComponent(arg || ""), ctx); return; }
   if (r === "c") { stop = profilePage(page, { id: Number(arg), toast, biz }); return; }
   if (r === "m") { stop = workspacePage(page, { id: Number(arg), tab: arg2 || "overview", toast, biz, me }); return; }
-  if (r === "home") { stop = homePage(page, ctx); return; }
-  if (r === "businesses") { stop = businessesPage(page, ctx); return; }
-  if (r === "network") { page.append(h("div", { class: "sx sx-bare" })); mountB2B(page.firstChild, { toast, openCompany: opts.onOpen }); return; }
-  if (r === "plans") { plans(page); return; }
+  if (r === "partners") { page.append(h("div", { class: "sx sx-bare" })); mountB2B(page.firstChild, { toast, openCompany: opts.onOpen }); return; }
   if (r === "inbox") { inboxPage(page, ctx); return; }
   if (r === "admin") { stop = adminPage(page, ctx); return; }
   if (r === "market-more") { stop = marketMorePage(page, opts); return; }
@@ -208,13 +221,6 @@ function route() {
     import("/biz/kit.js").then(({ mountInto }) => mountInto(top, "Portfolio insights", "insights", "mountPortfolioInsights", ctx, { wide: true, hideIfEmpty: true }).then(() => mountInto(top, "Dividends I received", "invest", "mountMyDividends", ctx, { wide: true, hideIfEmpty: true })));
     const host = h("div", {}); page.append(host);
     stop = mountStocks(host, { ...opts, tab: "portfolio" });
-    return;
-  }
-  if (r === "discover") {
-    const top = h("div", {}); page.append(top);
-    loadCss("rep");
-    import("/biz/rep.js").then((m) => m.mountSearchFilters(top, { ...ctx, onOpen: opts.onOpen }))
-      .catch(() => { stop = mountStocks(top, { ...opts, tab: "market" }); });   // the old market list if search can't load
     return;
   }
   location.hash = "#/home";

@@ -13,6 +13,7 @@
 import { h, getJson, postJson, openDialog } from "/js/dialog.js";
 import { money } from "/js/money.js";
 import { INDUSTRIES } from "/js/stock-math.js";
+import { logoInto } from "/biz/kit.js";
 
 if (!document.querySelector('link[data-rep-css]')) {
   document.head.append(h("link", { rel: "stylesheet", href: "/biz/rep.css", "data-rep-css": "1" }));
@@ -55,7 +56,7 @@ export function companyCard(c, onOpen) {
   const ind = (INDUSTRIES.find(([k]) => k === c.industry) || [0, "Other"])[1];
   return h("button", { type: "button", class: "rs-card", onclick: open, "aria-label": `${c.name}, ${c.ticker}` },
     h("div", { class: "rs-card-top" },
-      h("span", { class: "rs-logo", text: c.emoji || c.name.charAt(0).toUpperCase() }),
+      logoInto(h("span", { class: "rs-logo" }), c, c.emoji || c.name.charAt(0).toUpperCase()),
       h("span", { class: "rs-name" }, h("b", {}, h("span", { text: c.name }), c.verified ? verifiedBadge() : null), h("small", { text: `${c.ticker} · ${ind}` }))),
     c.tagline ? h("p", { class: "rs-tag", text: c.tagline }) : null,
     h("div", { class: "rs-foot" },

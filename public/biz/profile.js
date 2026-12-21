@@ -6,6 +6,7 @@ import { INDUSTRIES } from "/js/stock-math.js";
 import { shareCompany } from "/biz/share.js";
 import { mountStocks } from "/js/stocks.js";
 import { manageDialog } from "/js/company-manage.js";
+import { logoInto } from "/biz/kit.js";
 
 const COVERS = {
   slate: "linear-gradient(135deg,#1f2a44,#3a4a74)", indigo: "linear-gradient(135deg,#2a2f7a,#5b63e0)", emerald: "linear-gradient(135deg,#0f4a3c,#22a67e)", rose: "linear-gradient(135deg,#6b1f3d,#d6527f)",
@@ -87,19 +88,19 @@ export function profilePage(page, { id, toast, biz }) {
     const accent = b.accent && /^#[0-9a-f]{6}$/i.test(b.accent) ? b.accent : null;
     const mod = bz.canEdit;
     const tierCls = bz.tier === "BIZ Pro+" ? "pro" : bz.tier === "BIZ+" ? "plus" : "";
-    const tabs = [["overview", "Overview"], ["products", `Products${bz.products.length ? ` · ${bz.products.length}` : ""}`], ["team", `Team${bz.team.length ? ` · ${bz.team.length}` : ""}`], ["reviews", `Reviews${bz.rating.count ? ` · ${bz.rating.count}` : ""}`], ["careers", `Careers${bz.jobs.length ? ` · ${bz.jobs.length}` : ""}`], ...(mod ? [["analytics", "Analytics"]] : [])];
+    const tabs = [["overview", "Overview"], ["posts", "Posts"], ["products", `Products${bz.products.length ? ` · ${bz.products.length}` : ""}`], ["team", `Team${bz.team.length ? ` · ${bz.team.length}` : ""}`], ["reviews", `Reviews${bz.rating.count ? ` · ${bz.rating.count}` : ""}`], ["careers", `Careers${bz.jobs.length ? ` · ${bz.jobs.length}` : ""}`], ...(mod ? [["analytics", "Analytics"]] : [])];
     const el = h("div", { class: "bp", style: accent ? `--accent:${accent};--accent-text:${accent};--accent-tint:${accent}26` : "" },
       back(),
       h("div", { class: "bp-cover", style: `--cover:${cover}` }),
       h("div", { class: "bp-head" },
-        h("div", { class: "bp-logo", text: bz.profile.emoji || c.name.charAt(0).toUpperCase() }),
+        logoInto(h("div", { class: "bp-logo" }), c, bz.profile.emoji || c.name.charAt(0).toUpperCase()),
         h("div", { class: "bp-title" },
           h("h1", {}, c.name, h("span", { class: "bp-pill", text: c.ticker }), bz.visibility === "private" ? h("span", { class: "bp-pill", text: "🔒 Private" }) : null, h("span", { class: `biz-tier ${tierCls}`, text: bz.tier })),
           bz.profile.tagline ? h("p", { class: "bp-tag", text: bz.profile.tagline }) : null),
         h("div", { class: "bp-actions" },
           h("button", { type: "button", class: "btn btn-primary", text: "Trade shares", onclick: async () => { await helper.ready; helper.detail(id); } }),
           h("button", { type: "button", class: "btn btn-secondary", text: "Share", onclick: () => shareCompany(c, { toast, rating: bz.rating?.count ? bz.rating.avg : 0 }) }),
-          h("button", { type: "button", class: "btn btn-secondary", text: d.watched ? "★ Following" : "☆ Follow", onclick: () => act(`/api/stocks/${id}/watch`, { on: !d.watched }) }),
+          h("button", { type: "button", class: "btn btn-secondary", text: d.watched ? "✓ Following" : "+ Follow", onclick: () => { postJson("/api/biz/showcase/follow", { kind: "company", target: String(id), on: !d.watched }).catch(() => {}); act(`/api/stocks/${id}/watch`, { on: !d.watched }); } }),
           mod ? h("button", { type: "button", class: "btn btn-secondary", text: "Manage", onclick: () => manageDialog({ id, toast, onChange: load }) }) : null)),
       h("div", { class: "bp-meta" },
         h("span", { text: `${c.kind === "shop" ? "Shop" : "Company"} · ${indName(bz.industry)}` }), h("span", { text: `Founded by ${bz.founder}` }), h("span", { text: `Since ${new Date(bz.createdAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })}` }),
@@ -109,7 +110,7 @@ export function profilePage(page, { id, toast, biz }) {
         kpi("Share price", px(c.price), pct(c.change24), up), kpi("Market value", money(c.marketCap)), kpi("Traded today", money(c.volume24)),
         kpi("Dividend yield", d.stats.yield30 > 0 ? `${(d.stats.yield30 * 100).toFixed(1)}%` : "None"), kpi("Followers", String(bz.followers)), kpi("Rating", bz.rating.count ? `${bz.rating.avg.toFixed(1)} ★` : "No reviews", bz.rating.count ? `${bz.rating.count} reviews` : "")),
       h("div", { class: "bp-tabs", role: "tablist" }, ...tabs.map(([k, l]) => h("button", { type: "button", role: "tab", class: "bp-tab", "aria-selected": String(tab === k), text: l, onclick: () => { tab = k; draw(); } }))),
-      tab === "overview" ? overview(c, up) : tab === "products" ? products() : tab === "team" ? team() : tab === "reviews" ? reviews() : tab === "careers" ? careers() : analytics());
+      tab === "overview" ? overview(c, up) : tab === "posts" ? posts(mod) : tab === "products" ? products() : tab === "team" ? team() : tab === "reviews" ? reviews() : tab === "careers" ? careers() : analytics());
     root.replaceChildren(...el.childNodes);
     root.setAttribute("style", el.getAttribute("style") || "");
   }
@@ -136,6 +137,13 @@ export function profilePage(page, { id, toast, biz }) {
       bz.products.length ? h("div", { class: "bp-list" }, ...bz.products.map((x) => h("div", {}, h("span", {}, h("b", { text: x.name }), x.note ? h("small", { class: "text-3", text: `  ${x.note}` }) : null), h("b", { text: money(x.price) })))) : h("p", { class: "sx-empty", text: "Nothing listed yet." }));
   }
   const mod = () => bz.canEdit;
+
+  // the company's posts (people follow the company to see them in their feed)
+  function posts(canPost) {
+    const box = h("div", {});
+    import("/biz/linked.js").then((m) => m.mountCompanyPosts(box, { companyId: id, canPost, toast })).catch(() => box.append(h("p", { class: "text-3", text: "Posts couldn't load." })));
+    return box;
+  }
 
   function team() {
     return h("div", { class: "bp-card" }, h("h2", { text: "Team" }),

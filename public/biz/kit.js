@@ -38,3 +38,12 @@ export async function mountInto(box, title, mod, fn, ctx, opts = {}) {
   if (opts.hideIfEmpty && !body.children.length) card.remove();
   return r;
 }
+
+// the company's logo picture when it has one (only site paths), else its emoji or first letter
+export function logoInto(el, c, fallback) {
+  const src = typeof c?.logo === "string" && /^\/[\w\-./]+$/.test(c.logo) ? c.logo : "";
+  if (!src) { el.textContent = fallback; return el; }
+  el.textContent = ""; el.classList.add("has-logo");
+  const img = h("img", { src, alt: "", loading: "lazy" }); img.addEventListener("error", () => { img.remove(); el.classList.remove("has-logo"); el.textContent = fallback; });
+  el.append(img); return el;
+}

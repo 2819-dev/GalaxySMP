@@ -228,7 +228,7 @@ export function mountSimilar(el, ctx = {}) {
 // =====================================================================================================================
 // 3. QUICK SWITCH
 // =====================================================================================================================
-const DEFAULT_PAGES = [["Home", "#/"], ["Companies", "#/companies"], ["Talent", "#/talent"], ["Projects", "#/projects"], ["Showcase", "#/showcase"], ["Collections", "#/collections"], ["Contracts", "#/contracts"], ["Inbox", "#/inbox"]];
+const DEFAULT_PAGES = [["Home", "#/home"], ["My Network", "#/network"], ["Jobs", "#/jobs"], ["Companies", "#/companies"], ["My profile", "#/in/me"], ["Notifications", "#/inbox"]];
 const RECENT_KEY = "biz.quick.recent";
 const recents = () => { try { const v = JSON.parse(safeGet(RECENT_KEY) || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 6) : []; } catch { return []; } };
 const rememberQuery = (q) => { const t = String(q || "").trim(); if (t.length < 2) return; safeSet(RECENT_KEY, JSON.stringify([t, ...recents().filter((x) => x !== t)].slice(0, 6))); };

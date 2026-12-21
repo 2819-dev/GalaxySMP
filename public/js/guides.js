@@ -118,6 +118,31 @@ A plot with a mortgage can't be sold or rented out until it's paid off. See your
 - Link a **Cash Register** in your plot to the company. Cashiers bill customers from the plot's shop chests.
 - Sell to other companies with invoices and wholesale.
 - Sell shares on the **stock exchange** to raise money.` },
+  { id: "biz-app", group: "Money and business", icon: "briefcase", title: "The Galaxy Business app",
+    summary: "Your professional profile, network, jobs and companies on biz.galaxymc.us.",
+    keywords: "galaxy business biz app profile headline network follow post feed jobs apply companies linkedin open to work experience",
+    body: `**biz.galaxymc.us** is GalaxySMP's professional network. Sign in with Galaxy ID (the same account as the website).
+
+## Home
+- **Start a post** to share news, a sale or something you built, with up to 6 photos. You can post about a company you run.
+- Like, comment and share posts. Switch the feed between **Following**, **Recent** and **Top**.
+
+## Your profile
+- Tap your picture, then **View my profile**. Use **Edit profile** for your headline, About, skills, location, photo and banner.
+- Turn on **Open to work** so companies can see you're looking.
+- **Experience** fills in by itself from the companies you founded, co-founded or work at.
+
+## My Network
+- Search people by name, headline or skill, and follow them to see their posts.
+- **Following**, **Followers** and **Companies** show who you follow and who follows you. **Business partners** is for company to company deals.
+
+## Jobs
+- Every open job is listed with its wage. Tap **Apply** and answer the company's questions.
+- To hire, open your company in **Companies**, then **Team > Jobs**.
+
+## Companies
+- All your companies are in one place: **Manage** opens the workspace (Overview, Posts, Team, Money, Store, Insights, Settings, and **More tools**). **Page** opens the public company page.
+- Follow a company from its page to see its posts in your feed.` },
   { id: "industry", group: "Money and business", icon: "scroll", title: "Licenses and permits",
     summary: "Business licenses, street vendor and event permits, and how approval works.",
     keywords: "license permit vendor street event government approve deny factory warehouse wholesale franchise branch",

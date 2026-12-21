@@ -1,73 +1,9 @@
-// Galaxy Business pages: Home (what needs you today), My businesses, More, Staff tools.
+// Galaxy Business pages: Settings (More), Activity and rankings, Notifications, Staff tools. Home, Network, Jobs and Companies are in linked.js.
 import { h, getJson, postJson } from "/js/dialog.js";
 import { mountStocks } from "/js/stocks.js";
 import { mountInto, section, safeMount, loadCss } from "/biz/kit.js";
 
 const money = (c) => `$${(Number(c) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
-
-function greeting(me, biz) {
-  const hr = new Date().getHours();
-  const part = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
-  return h("div", { class: "biz-greet" }, h("h2", { text: `${part}, ${biz.name || me.username}` }), h("p", { text: "Here's what needs you today." }));
-}
-
-// ---- Home ----
-export function homePage(page, { me, biz, toast }) {
-  const ctx = { me, biz, toast, reload: () => { location.reload(); } };
-  const grid = h("div", { class: "biz-grid" });
-  const hero = h("div", { class: "biz-hero" },
-    h("h2", { text: `Hire talent, sell your work, grow your company.` }),
-    h("p", { text: `Welcome back, ${biz.name || me.username}. Find a builder for your next project, show off what you made, or open your store.` }),
-    h("div", { class: "biz-actions" },
-      h("a", { class: "btn btn-primary", href: "#/talent", text: "Find talent" }),
-      h("a", { class: "btn btn-secondary", href: "#/projects/new", text: "Post a project" }),
-      h("a", { class: "btn btn-secondary", href: "#/showcase", text: "Browse showcase" })));
-  const strips = h("div", { class: "biz-strips" });
-  page.append(hero, strips, greeting(me, biz), grid);
-  const stops = [];
-  // image-first strips from the marketplace modules; a missing one simply doesn't show
-  mountInto(strips, "Popular in the showcase", "showcase", "showcaseStrip", ctx, { wide: true, hideIfEmpty: true });
-  mountInto(strips, "Trending skills", "trust", "mountTrendingSkills", ctx, { hideIfEmpty: true });
-  mountInto(strips, "Work that needs you", "gigs", "mountGigWidget", ctx, { wide: true, hideIfEmpty: true });
-  mountInto(strips, "Companies hiring", "industry", "mountOpenings", ctx, { wide: true, hideIfEmpty: true });
-  const add = async (...a) => { const s = await mountInto(grid, ...a); if (s) stops.push(s); };
-  // all sections load side by side; a missing or failing one just doesn't show
-  add("Today", "insights", "mountBriefing", ctx, { wide: true });
-  add("Waiting on you", "money", "mountOrdersInbox", ctx, { hideIfEmpty: true });
-  add("My jobs", "team", "mountMyJobs", ctx, { hideIfEmpty: true });
-  add("Watchlist and alerts", "insights", "mountWatchlist", ctx);
-  add("Your week", "insights", "mountDigest", ctx, { hideIfEmpty: true });
-  return () => stops.forEach((s) => s());
-}
-
-// ---- My businesses ----
-export function businessesPage(page, { toast }) {
-  const host = h("div", { class: "biz-list-page" });
-  const helperHost = h("div", { hidden: true });
-  page.append(host, helperHost);
-  const helper = mountStocks(helperHost, { toast, bare: true, tab: "none", keep: true });
-  let alive = true;
-  (async () => {
-    let data;
-    try { data = await getJson("/api/stocks"); } catch (e) { host.replaceChildren(h("p", { class: "sx-empty", text: e.message })); return; }
-    if (!alive) return;
-    const mine = (data.companies || []).filter((c) => ["founder", "cofounder", "employee"].includes(c.role));
-    const r = data.rules || {};
-    const roleName = { founder: "Founder", cofounder: "Co-Founder", employee: "Employee" };
-    host.replaceChildren(
-      h("div", { class: "biz-actions" },
-        h("div", {}, h("b", { text: r.maxCompanies == null ? "Unlimited company slots" : `${r.companies} of ${r.maxCompanies} company slots used` }),
-          h("div", { class: "text-3 small", text: r.maxCompanies == null ? "Start as many as you like." : "Galaxy+ has 3 and Galaxy Pro+ has 5. Extra slots are in the Store." })),
-        h("button", { type: "button", class: "btn btn-primary", text: "Start a company", onclick: () => helper.found?.() })),
-      mine.length ? h("div", { class: "biz-cards" }, ...mine.map((c) => h("a", { class: "biz-co", href: `#/m/${c.id}` },
-        h("span", { class: "biz-co-ic", text: c.emoji || "🏢" }),
-        h("div", { class: "biz-co-main" }, h("b", { text: c.name }), h("small", { text: `${c.ticker} · ${roleName[c.role]}${c.tier ? ` · ${c.tier}` : ""}` })),
-        h("div", { class: "biz-co-side" }, h("b", { text: money(c.price) }), h("small", { class: c.change24 >= 0 ? "up" : "down", text: `${c.change24 >= 0 ? "+" : ""}${(c.change24 * 100).toFixed(1)}%` })),
-        c.todo ? h("i", { class: "biz-dot", "aria-label": "Needs attention" }) : null)))
-        : h("div", { class: "biz-empty" }, h("h2", { text: "No businesses yet" }), h("p", { text: "Start a company, or ask a Founder to hire you. Your workspace for each company lives here." })));
-  })();
-  return () => { alive = false; helper?.(); };
-}
 
 // ---- More ----
 export function morePage(page, { me, biz, toast, isStaff, signOut, install, canInstall }) {
@@ -78,22 +14,11 @@ export function morePage(page, { me, biz, toast, isStaff, signOut, install, canI
       link("Activity and rankings", "Market activity, top sellers, top investors", "#/market-more"),
       link("Plans", "BIZ, BIZ+, BIZ Pro+, Studio and Creator", "#/plans"),
       isStaff ? link("Staff tools", "Verify, disputes, freeze, activity log", "#/admin") : null)),
-    h("div", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: "Grow" })), h("div", { class: "biz-list" },
-      link("Extras", "Boosts, extra slots and proposal packs", "#/extras"),
-      link("Sponsored spots", "Get featured on Showcase, Talent and Projects", "#/sponsor"),
-      link("Referrals", "Earn when people you bring do business", "#/affiliate"),
-      link("Hourly services and bookings", "Sell your time, manage bookings", "#/services"),
-      link("Share gifts", "Gift shares to a friend", "#/gifts"),
-      link("Trending skills", "What is being hired for this week", "#/trending"),
-      link("Hiring fairs", "Fair weeks with featured roles", "#/fair"),
-      link("Mentors", "Learn from experienced members", "#/mentors"),
-      link("Find a co-founder", "Meet people to build with", "#/cofounders"))),
-    h("div", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: "Tools" })), h("div", { class: "biz-list" },
-      link("My talent profile", "Services, portfolio and availability", "#/talent/me"),
+    h("div", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: "Your account" })), h("div", { class: "biz-list" },
+      link("My profile", "Headline, about, skills and experience", "#/in/me"),
+      link("My shares", "Shares you own and dividends", "#/portfolio"),
       link("My purchases", "Orders, refunds and reorders", "#/purchases"),
-      link("Saved replies", "Templates for proposals and messages", "#/templates"),
-      link("Streaks", "Keep your habits going", "#/streaks"),
-      link("Export my data", "Download sales, gigs, invoices and more", "#/exports"))),
+      link("Export my data", "Download your sales, invoices and more", "#/exports"))),
     h("div", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: "Settings" })), h("div", { class: "biz-list" },
       canInstall() ? h("button", { type: "button", class: "biz-row", onclick: install }, h("div", {}, h("b", { text: "Install the app" }), h("small", { text: "Add Galaxy Business to your home screen" }))) : null,
       h("div", { class: "biz-row static" }, h("div", {}, h("b", { text: "Alerts on this device" }), h("small", { text: "Get invoices, applications and price alerts as notifications" })), h("div", { id: "biz-push-slot" })),

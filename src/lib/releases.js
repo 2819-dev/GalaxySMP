@@ -1854,6 +1854,17 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
     title: "Your dashboard has moved to #Home",
     body: `Your dashboard now has its own place in Community: open **#Home** at the top of the channel list to see your money, notifications and messages, what's on today, your town, your work and the newest photos. The galaxymc.us home page is back to how it was.`,
   },
+  {
+    id: "2026-12-21-galaxy-business-network",
+    title: "Galaxy Business is now a professional network",
+    body: `The Galaxy Business app (**biz.galaxymc.us**) has been redesigned around people, jobs and companies, and the extras have been taken out so running your business is simpler.
+- **Home feed:** share posts and photos, like and comment, and follow people and companies. The feed shows Following, Recent or Top posts, with jobs for you and people you may know on the side.
+- **Your profile:** every player now has a business profile with a headline, About, skills, Open to work, and Experience that fills in by itself from the companies you founded or work at. Open it from your picture at the top right.
+- **My Network:** find people by name, headline or skill, see who works with you, and manage who you follow and who follows you.
+- **Jobs:** every open job in one list with search, and one-tap applications.
+- **Companies:** all your companies in one place with Manage and Page buttons, plus Start a company and company search. Company pages have a new **Posts** tab, and the company workspace now shows its main tabs up front with the rest under **More tools**.
+- **Removed:** Projects and gigs, the Showcase, the Talent marketplace, mentors, co-founder matching, hiring fairs, trending skills, sponsored spots, referrals, bookings, share gifts, streaks, collections and saved replies.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

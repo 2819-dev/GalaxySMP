@@ -503,7 +503,7 @@ const filtersFromUrl = (u) => normFilters(Object.fromEntries(u.searchParams));
 // the same visibility rule as listStocks: public companies, plus private ones the viewer founded, holds shares in, was invited to or works at
 export async function runSearch(env, sql, xuid, f, { sinceId = 0, limit = SEARCH_LIMIT, trustMissing = 8 } = {}) {
   const rows = await sql`
-    SELECT c.id, c.name, c.ticker, c.emoji, c.tagline, c.industry, c.reserve_cents, c.pool_shares, c.shares_total, c.owner_xuid, c.visibility, c.created_at,
+    SELECT c.id, c.name, c.ticker, c.emoji, c.logo, c.tagline, c.industry, c.reserve_cents, c.pool_shares, c.shares_total, c.owner_xuid, c.visibility, c.created_at,
            r.avg, r.n, EXISTS (SELECT 1 FROM company_jobs j WHERE j.company_id = c.id AND j.open) AS hiring, (v.company_id IS NOT NULL) AS verified
       FROM companies c
       LEFT JOIN company_verifications v ON v.company_id = c.id
@@ -550,7 +550,7 @@ export async function runSearch(env, sql, xuid, f, { sinceId = 0, limit = SEARCH
   return {
     total,
     companies: list.slice(0, limit).map(({ r, tier }) => ({
-      id: Number(r.id), name: r.name, ticker: r.ticker, emoji: r.emoji || "", tagline: r.tagline || "", industry: r.industry || "other", price: spot(Number(r.reserve_cents), Number(r.pool_shares)),
+      id: Number(r.id), name: r.name, ticker: r.ticker, emoji: r.emoji || "", logo: r.logo || "", tagline: r.tagline || "", industry: r.industry || "other", price: spot(Number(r.reserve_cents), Number(r.pool_shares)),
       rating: r.n ? Math.round(r.avg * 10) / 10 : 0, reviewCount: r.n, tier, verified: r.verified, hiring: r.hiring, trust: trust.get(Number(r.id))?.score ?? null, trustLevel: trust.get(Number(r.id))?.level ?? null,
       visibility: r.visibility,
     })),
