@@ -5572,3 +5572,9 @@ body.map-picking #map-view { cursor: crosshair; }
 .dash-plan-ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); flex: none; }
 .dash-plan-ic svg { width: 15px; height: 15px; }
 .dash-plan .dash-item.urgent .dash-plan-ic { background: var(--accent-tint); color: var(--accent-text); }
+.tr-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; min-width: 0; }
+.tr-sides > div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.tr-side-k { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
+.tr-ask-h { margin: 6px 0 0; font-size: .9rem; }
+@media (max-width: 600px) { .tr-sides { grid-template-columns: 1fr; } }
+.tr-card > .tr-item { grid-column: 1 / -1; } .tr-item .tr-sides { flex: 1; }

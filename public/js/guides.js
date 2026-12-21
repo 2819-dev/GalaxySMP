@@ -56,13 +56,14 @@ The Help Center below has the full list under **All commands**.` },
   // ---------- Money and business ----------
   { id: "money", group: "Money and business", icon: "coins", title: "Money, jobs and selling",
     summary: "Earn money from jobs, quests, the shop and the Auction House.",
-    keywords: "money earn jobs sell shop auction ah pay baltop daily quests cash fisher pilot shop demand limit skills levels rest bonus teamwork bounty bounties world event merchant boom crash frenzy",
+    keywords: "money earn jobs sell shop auction ah trade trades swap gift offer pay baltop daily quests cash fisher pilot shop demand limit skills levels rest bonus teamwork bounty bounties world event merchant boom crash frenzy",
     body: `## Earning
 - **/jobs**: pick a job (Miner, Lumberjack, Farmer, Hunter, Digger, Builder, Fisher, or Pilot with a Pilot license) and get paid while you play. Each job pays up to **$300 a day**.
 - **/daily** and **/quests**: daily rewards and three quests a day ($15, $35 and $75). The three quests always come from different parts of the server, like fishing, a restaurant dish, a drive or a dungeon.
 - **/sell**: sell items to the server shop. **/shop** buys and sells by category.
 - **Shop demand:** the server shop pays full price for your first **$400** of sales each day, half price up to $1,500, then a fifth. **/sell** shows where you are. Selling to players (shop chests, the Auction House, the Farmers Market) is never limited.
 - **/ah**: the Auction House. **/ah sell <price>** lists the item in your hand for 48 hours.
+- **Trades** (Community > #Marketplace > Trades, or **Trade** on a player's profile): offer another player an item, money or both, and ask for money, an item (like 16 diamonds) or both back. Leave the ask empty to give a gift. It's held safely until they accept (website or **/trade** in game), decline, or 24 hours pass. To pay with items they must be online with them in their inventory.
 
 - **Teamwork:** work near another player with the same job for **+25%** pay.
 - **/bounty**: players post what items they need and a reward. Hand the items over and you're paid at once; the items reach them by post. Post your own bounty from the same menu.

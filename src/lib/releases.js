@@ -2265,6 +2265,11 @@ Also new: holiday greetings and decorations on the Main Menu, a notice when a se
 - **Polls for everyone**: tap **+** next to the message box and choose Poll in any channel. Everyone gets one a day; Galaxy+ and Galaxy Pro+ members can post as many as they like.
 - **#Timeline** now shows new businesses, big stock trades, new towns and mayors, new clubs, player events and league champions, with filters at the top.`,
   },
+  {
+    id: "2026-12-21-trades-money-items",
+    title: "Trades: offer money and ask for items",
+    body: `Trades in **#Marketplace** do more now. Offer an item, some money or both, and ask for money, an item (like 16 diamonds) or both back. Leave the ask empty to give a gift. Money offers work while you're offline. Everything is held safely until the other player accepts, declines, or 24 hours pass. The new options start working after the next server update.`,
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).

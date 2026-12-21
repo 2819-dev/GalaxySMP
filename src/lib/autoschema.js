@@ -1219,6 +1219,13 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS biz_designs_company ON biz_designs (company_id) WHERE company_id IS NOT NULL",
     "INSERT INTO schema_migrations (version) VALUES ('0153_biz_designs') ON CONFLICT DO NOTHING",
   ]],
+  ["0154_trade_extras", [
+    "ALTER TABLE trades ADD COLUMN IF NOT EXISTS offer_cents bigint NOT NULL DEFAULT 0",
+    "ALTER TABLE trades ADD COLUMN IF NOT EXISTS want_id text",
+    "ALTER TABLE trades ADD COLUMN IF NOT EXISTS want_amount integer NOT NULL DEFAULT 0",
+    "ALTER TABLE trades ADD COLUMN IF NOT EXISTS want_label text NOT NULL DEFAULT ''",
+    "INSERT INTO schema_migrations (version) VALUES ('0154_trade_extras') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

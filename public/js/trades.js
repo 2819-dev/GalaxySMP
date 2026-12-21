@@ -20,6 +20,23 @@ function left(iso) {
   return hrs ? `${hrs}h ${Math.floor((s % 3600) / 60)}m left` : `${Math.max(1, Math.floor(s / 60))}m left`;
 }
 
+// what each side gives: "16x Diamond + $500" / "$500 + 8x Emerald"
+function givesText(t) {
+  const parts = [];
+  if (t.amount > 0 && t.label) parts.push(`${t.amount}x ${t.label}`);
+  if (t.offer) parts.push(moneyExact(t.offer));
+  return parts.join(" + ") || "Nothing";
+}
+function wantsText(t) {
+  const parts = [];
+  if (t.price) parts.push(moneyExact(t.price));
+  if (t.want) parts.push(`${t.want.amount}x ${t.want.label}`);
+  return parts.join(" + ") || "Nothing (a gift)";
+}
+// items people often ask for (anything else can be typed)
+const COMMON = ["diamond", "emerald", "iron_ingot", "gold_ingot", "netherite_ingot", "oak_log", "cobblestone", "stone", "glass", "redstone", "lapis_lazuli",
+  "coal", "copper_ingot", "quartz", "obsidian", "ender_pearl", "experience_bottle", "golden_apple", "bread", "cooked_beef", "wheat", "sugar_cane", "white_wool", "bookshelf"];
+
 let data = null;
 const $ = (id) => els[id];
 
@@ -29,24 +46,30 @@ function tradeCard(t) {
   const actions = h("div", { class: "tr-actions" });
   if (t.status === "pending" && t.incoming) {
     actions.append(
-      h("button", { class: "btn btn-primary btn-sm", type: "button", text: `Accept and pay ${money(t.price)}`, onclick: () => openDialog({
-        title: `Buy ${t.amount}x ${t.label}?`,
-        body: h("p", { class: "text-2", style: "margin:0" }, `You pay `, h("b", { text: moneyExact(t.price) }), ` to ${t.seller}. The item goes into your inventory (if you're offline, the next time you join).`),
-        actions: [{ label: "Cancel" }, { label: "Accept and pay", kind: "primary", onClick: async () => { const r = await postJson(`/api/trades/${t.id}/accept`, {}); toast(r.message || "Trade done."); load(); } }],
+      h("button", { class: "btn btn-primary btn-sm", type: "button", text: t.price ? `Accept and pay ${money(t.price)}` : "Accept", onclick: () => openDialog({
+        title: "Accept this trade?",
+        body: h("div", { class: "stack", style: "gap:6px" },
+          h("p", { class: "text-2", style: "margin:0" }, "You get ", h("b", { text: givesText(t) }), "."),
+          h("p", { class: "text-2", style: "margin:0" }, `You give ${t.seller} `, h("b", { text: wantsText(t) }), "."),
+          t.want ? h("p", { class: "text-3 small", style: "margin:0", text: `Be online in Minecraft with ${t.want.amount}x ${t.want.label} in your inventory: they're taken when you accept.` }) : null,
+          t.amount > 0 ? h("p", { class: "text-3 small", style: "margin:0", text: "The item goes into your inventory (if you're offline, the next time you join)." }) : null),
+        actions: [{ label: "Cancel" }, { label: "Accept", kind: "primary", onClick: async () => { const r = await postJson(`/api/trades/${t.id}/accept`, {}); toast(r.message || "Trade done."); load(); } }],
       }) }),
       h("button", { class: "btn btn-secondary btn-sm", type: "button", text: "Decline", onclick: async () => {
-        try { await postJson(`/api/trades/${t.id}/decline`, {}); toast("Declined. The item goes back to the seller."); load(); } catch (e) { toast(e.message); }
+        try { await postJson(`/api/trades/${t.id}/decline`, {}); toast("Declined. It goes back to them."); load(); } catch (e) { toast(e.message); }
       } }));
   }
   if (t.status === "pending" && !t.incoming) {
     actions.append(h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "Cancel offer", onclick: async () => {
-      try { await postJson(`/api/trades/${t.id}/cancel`, {}); toast("Cancelled. The item is back in your inventory."); load(); } catch (e) { toast(e.message); }
+      try { await postJson(`/api/trades/${t.id}/cancel`, {}); toast("Cancelled. It's back with you."); load(); } catch (e) { toast(e.message); }
     } }));
   }
+  const get = t.incoming ? givesText(t) : wantsText(t), give = t.incoming ? wantsText(t) : givesText(t);
   return h("article", { class: "panel tr-card" },
-    h("div", { class: "tr-item" }, h("span", { class: "tr-amount", text: `${t.amount}x` }), h("div", {},
-      h("b", { text: t.label }), t.enchants.length ? h("div", { class: "text-3 small", text: t.enchants.join(", ") }) : null)),
-    h("div", { class: "tr-price", text: money(t.price), title: moneyExact(t.price) }),
+    h("div", { class: "tr-item" }, h("div", { class: "tr-sides" },
+      h("div", {}, h("span", { class: "tr-side-k", text: "You get" }), h("b", { text: get })),
+      h("div", {}, h("span", { class: "tr-side-k", text: "You give" }), h("b", { text: give })),
+      t.enchants.length ? h("div", { class: "text-3 small", text: t.enchants.join(", ") }) : null)),
     h("div", { class: "tr-meta" }, h("span", { class: `sg-status ${cls}`, text: label }),
       h("span", { text: `${who} · ${t.status === "pending" ? left(t.expiresAt) : new Date(t.decidedAt || t.createdAt).toLocaleDateString()}` })),
     t.note ? h("p", { class: "tr-note", text: `“${t.note}”` }) : null,
@@ -74,14 +97,23 @@ function renderNew() {
   const loadBtn = h("button", { class: "btn btn-primary", type: "button", text: "Load my inventory" });
   let chosen = null;
   const form = h("div", { class: "form" });
-  const formBox = h("section", { class: "panel", style: "padding:16px", hidden: true }, form);
+  const formBox = h("section", { class: "panel", style: "padding:16px" }, form);
   const buyer = h("input", { class: "input", id: "tr-buyer", maxlength: 32, placeholder: "Player name", autocomplete: "off", list: "tr-players" });
   const players = h("datalist", { id: "tr-players" });
-  const price = h("input", { class: "input", id: "tr-price", placeholder: "e.g. 5000, 5k or 1.5m", inputmode: "decimal", autocomplete: "off" });
+  const price = h("input", { class: "input", id: "tr-price", placeholder: "Leave empty for none, or e.g. 5000, 5k", inputmode: "decimal", autocomplete: "off" });
+  const offer = h("input", { class: "input", id: "tr-offer", placeholder: "Optional, e.g. 500 or 2k", inputmode: "decimal", autocomplete: "off" });
+  const wantId = h("input", { class: "input", id: "tr-want", maxlength: 60, placeholder: "Optional, e.g. diamond", autocomplete: "off", list: "tr-items" });
+  const wantAmount = h("input", { class: "input", id: "tr-want-n", type: "number", min: 1, max: 2304, value: 1, inputmode: "numeric", style: "max-width:110px" });
+  const items = h("datalist", { id: "tr-items" }, ...COMMON.map((c) => h("option", { value: c })));
+  const clearItem = h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "No item", hidden: true });
   const note = h("input", { class: "input", id: "tr-note", maxlength: 120, placeholder: "Optional message, e.g. \"for your castle\"" });
   const pick = h("p", { class: "tr-picked" });
   const pricePreview = h("p", { class: "hint", style: "margin:4px 0 0" });
   price.addEventListener("input", () => { const c = parsePrice(price.value); pricePreview.textContent = c ? `= ${moneyExact(c)}` : ""; });
+  const offerPreview = h("p", { class: "hint", style: "margin:4px 0 0" });
+  offer.addEventListener("input", () => { const c = parsePrice(offer.value); offerPreview.textContent = c ? `= ${moneyExact(c)}, taken from your cash in game when you send` : ""; });
+  const showPick = () => { pick.textContent = chosen ? `Offering ${chosen.amount}x ${chosen.label}` : "No item: offer money instead, or load your inventory to pick one."; clearItem.hidden = !chosen; };
+  clearItem.addEventListener("click", () => { chosen = null; grid.querySelectorAll(".tr-slot").forEach((x) => x.setAttribute("aria-pressed", "false")); showPick(); });
   let t = null;
   buyer.addEventListener("input", () => {
     clearTimeout(t);
@@ -95,21 +127,33 @@ function renderNew() {
   if (to) buyer.value = to;
   const send = h("button", { class: "btn btn-primary", type: "button", text: "Send offer" });
   send.addEventListener("click", async () => {
-    const cents = parsePrice(price.value);
-    if (!chosen) return toast("Pick an item first.");
+    const cents = price.value.trim() ? parsePrice(price.value) : 0;
+    const give = offer.value.trim() ? parsePrice(offer.value) : 0;
+    const want = wantId.value.trim();
     if (!buyer.value.trim()) return toast("Who is it for?");
-    if (!cents) return toast("Enter a price, like 5000 or 5k.");
+    if (cents === null) return toast("The price doesn't look right. Try 5000 or 5k, or leave it empty.");
+    if (give === null) return toast("The money you offer doesn't look right. Try 500 or 2k.");
+    if (!chosen && !give) return toast("Pick an item from your inventory, or offer some money.");
+    if (!chosen && !want && !cents) return toast("Ask for something back: a price or an item.");
     send.disabled = true;
     try {
-      await postJson("/api/trades", { buyer: buyer.value.trim(), slot: chosen.slot, expectId: chosen.id, expectAmount: chosen.amount, enchants: chosen.enchants, price: cents, note: note.value });
-      toast(`Offer sent to ${buyer.value.trim()}. The item is held until they answer.`);
-      chosen = null; formBox.hidden = true; grid.replaceChildren(); price.value = ""; note.value = ""; pricePreview.textContent = "";
+      await postJson("/api/trades", { buyer: buyer.value.trim(), slot: chosen ? chosen.slot : null, expectId: chosen?.id, expectAmount: chosen?.amount, enchants: chosen?.enchants || [],
+        price: cents, offer: give, wantId: want, wantAmount: want ? Number(wantAmount.value) || 1 : 0, note: note.value });
+      toast(`Offer sent to ${buyer.value.trim()}. It's held until they answer.`);
+      chosen = null; grid.replaceChildren(); price.value = ""; offer.value = ""; wantId.value = ""; wantAmount.value = 1; note.value = ""; pricePreview.textContent = ""; offerPreview.textContent = ""; showPick();
       await load();
       selectTab("outgoing");
     } catch (e) { toast(e.message); }
     send.disabled = false;
   });
-  form.append(pick, field("Offer to", buyer), players, h("div", { class: "field" }, h("label", { class: "field-label", for: "tr-price", text: "Price (in-game money)" }), price, pricePreview), field("Message", note), send);
+  form.append(h("div", { class: "cx-row" }, pick, clearItem), field("Offer to", buyer), players,
+    h("div", { class: "field" }, h("label", { class: "field-label", for: "tr-offer", text: "Add money you give (in-game cash)" }), offer, offerPreview),
+    h("h4", { class: "tr-ask-h", text: "What you ask for back" }),
+    h("div", { class: "field" }, h("label", { class: "field-label", for: "tr-price", text: "Price (in-game money)" }), price, pricePreview),
+    h("div", { class: "field" }, h("label", { class: "field-label", for: "tr-want", text: "An item, and how many" }), h("div", { class: "cx-row" }, wantId, wantAmount), items,
+      h("p", { class: "hint", style: "margin:4px 0 0", text: "They need it in their inventory and must be online to accept. Leave both empty to give it as a gift." })),
+    field("Message", note), send);
+  showPick();
   loadBtn.addEventListener("click", async () => {
     loadBtn.disabled = true;
     status.textContent = "Loading your inventory…";
@@ -123,8 +167,7 @@ function renderNew() {
         b.addEventListener("click", () => {
           chosen = it;
           grid.querySelectorAll(".tr-slot").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-          pick.textContent = `Offering ${it.amount}x ${it.label}`;
-          formBox.hidden = false;
+          showPick();
           buyer.focus();
         });
         return b;
@@ -134,7 +177,7 @@ function renderNew() {
     loadBtn.textContent = "Reload inventory";
   });
   box.replaceChildren(h("section", { class: "panel", style: "padding:16px" },
-    h("ol", { class: "tr-steps" }, h("li", { text: "Be online in Minecraft." }), h("li", { text: "Load your inventory and pick an item." }), h("li", { text: "Choose the player and the price, then send." })),
+    h("ol", { class: "tr-steps" }, h("li", { text: "To offer an item, be online in Minecraft, load your inventory and pick it." }), h("li", { text: "Or offer money: it works while you're offline." }), h("li", { text: "Ask for a price, an item, both, or nothing (a gift), then send." })),
     h("div", { class: "cx-row" }, loadBtn), status), grid, formBox);
 }
 
@@ -153,7 +196,7 @@ export function mountTrades(root, opts = {}) {
     h("button", { type: "button", "data-t": "new", "aria-pressed": "false", text: "New offer" }));
   els = { tabs, "tr-in-count": count, "tr-incoming": h("section", { class: "stack", style: "gap:10px" }),
     "tr-outgoing": h("section", { class: "stack", style: "gap:10px", hidden: true }), "tr-new": h("section", { hidden: true }) };
-  root.append(h("p", { class: "text-2 mk-lead", text: "Offer an item from your inventory to another player for in-game money. It's held safely until they accept, decline, or 24 hours pass." }),
+  root.append(h("p", { class: "text-2 mk-lead", text: "Trade with another player: offer an item, money or both, and ask for money, an item or both back. It's held safely until they accept, decline, or 24 hours pass." }),
     tabs, els["tr-incoming"], els["tr-outgoing"], els["tr-new"]);
   tabs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => selectTab(b.dataset.t)));
   renderNew();
