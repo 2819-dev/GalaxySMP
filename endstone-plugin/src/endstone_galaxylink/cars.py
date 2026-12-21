@@ -44,10 +44,12 @@ KEY_ICON = "textures/ui/gsmp_mi_key"
 
 # model index (the add-on's galaxysmp:model) -> (name, price in cents, seats, speed 1-4, one line)
 MODELS = [
-    ("Golf Cart", 500000, 2, 1, "Small and easy. Great for spawn and the Shop District."),
-    ("Sedan", 1500000, 4, 3, "The everyday car. Room for four."),
-    ("Sports Car", 4000000, 2, 4, "The fastest car on the server. Convertible."),
-    ("Pickup", 2000000, 4, 2, "Two in the cab, two in the back."),
+# Prices (Dec 2026 balance): a Golf Cart is a few days of normal play, a Sedan about a week and a half, the Sports
+# Car a goal for regulars. Cars bought before keep what was paid (selling back uses that).
+    ("Golf Cart", 300000, 2, 1, "Small and easy. Great for spawn and the Shop District."),
+    ("Sedan", 1000000, 4, 3, "The everyday car. Room for four."),
+    ("Sports Car", 3000000, 2, 4, "The fastest car on the server. Convertible."),
+    ("Pickup", 1250000, 4, 2, "Two in the cab, two in the back."),
 ]
 COLORS = ["Galaxy Blue", "Red", "Black", "White", "Silver", "Green", "Yellow", "Purple",
           # special paints: only from a tuning shop (tuning.py)
@@ -64,7 +66,7 @@ HORNS = {
     "melody": ("Melody", "note.pling", 1.0),
     "bell": ("Bell", "note.bell", 1.2),
 }
-LICENSE_FEE = 100000           # $1,000
+LICENSE_FEE = 50000            # $500
 REPAINT_FEE = 75000            # $750
 PLATE_FEE = 200000             # $2,000 for a custom plate
 SELL_BACK = 0.5                # the DMV buys a car back for half of what was paid
@@ -79,7 +81,9 @@ EMERGENCY_PCT = 10             # emergency fuel: 10% of a tank...
 EMERGENCY_FEE = 15000          # ...for $150
 WEEK = 7 * 86400
 SERVER_PLAN = "galaxy"         # Galaxy Insurance, the server's own plan (sold at the DMV)
-SERVER_WEEKLY = 40000          # $400 a week
+SERVER_WEEKLY = 40000          # $400 a week (shown when no car is picked; a car's own price is below)
+SERVER_WEEKLY_BP = 150         # Galaxy Insurance costs 1.5% of the car's price a week...
+SERVER_WEEKLY_MIN = 5000       # ...and at least $50 (a Golf Cart $50, a Sedan $150, a Sports Car $450)
 SERVER_COVER = 80              # pays 80% of a claim
 COVER_CHOICES = [25, 50, 75, 80, 90, 100]
 MAX_WEEKLY = 500000            # $5,000
@@ -166,6 +170,7 @@ class Cars:
         self.licenses = {x: json.loads(d) for x, d in self.db.execute("SELECT xuid, data FROM licenses").fetchall()}
         self.plans = {k: json.loads(d) for k, d in self.db.execute("SELECT id, data FROM car_insurers").fetchall()}   # company plans
         self.motion = {}       # car id -> (x, y, z, speed) at the last check, while someone drives it
+        self.quest_blocks = {}  # driver xuid -> blocks driven not yet counted towards quests
         self.billed = 0.0      # when insurance was last billed
         self.out = {}          # car id -> {"aid", "x", "y", "z", "at"}: cars in the world right now (runtime ids: never kept over a restart)
         self.fresh = {}        # actor id -> when it was summoned (not tagged yet: the scan leaves it alone for a moment)
@@ -1043,6 +1048,15 @@ class Cars:
             car["fuel"] = max(0.0, fuel_of(car) - burn(car["model"], dist))
             car["odometer"] = car.get("odometer", 0) + dist
             car["_dirty"] = True
+            if driver is not None:   # driving quests count whole blocks, a few at a time
+                key = str(driver.xuid)
+                owed = self.quest_blocks.get(key, 0.0) + dist
+                if owed >= 10:
+                    prog = getattr(self.plugin, "progress", None)
+                    if prog is not None:
+                        prog.did(driver, "drive", int(owed))
+                    owed -= int(owed)
+                self.quest_blocks[key] = owed
         if is_crash(pspeed, speed, self.blocked(x, y, z, x - px if dist else 0, z - pz if dist else 0) if speed < 1.0 else False):
             self.crash(cid, pspeed, driver)
             return True
@@ -1146,9 +1160,12 @@ class Cars:
         self.celebrate(player, "§aRepaired", f"§f{car_name(car)}")
 
     # ---------- insurance ----------
-    def plan(self, pid):
+    def plan(self, pid, car=None):
         if pid == SERVER_PLAN:
-            return {"id": SERVER_PLAN, "name": "Galaxy Insurance", "weekly": SERVER_WEEKLY, "cover": SERVER_COVER, "server": True}
+            weekly = SERVER_WEEKLY
+            if car is not None and 0 <= car.get("model", -1) < len(MODELS):
+                weekly = max(SERVER_WEEKLY_MIN, MODELS[car["model"]][1] * SERVER_WEEKLY_BP // 10_000)
+            return {"id": SERVER_PLAN, "name": "Galaxy Insurance", "weekly": weekly, "cover": SERVER_COVER, "server": True}
         p = self.plans.get(str(pid))
         return p if p and p.get("open", True) else None
 
@@ -1159,8 +1176,8 @@ class Cars:
             return True
         return bank.licensed(plan.get("company"), "insurance")
 
-    def all_plans(self):
-        out = [self.plan(SERVER_PLAN)]
+    def all_plans(self, car=None):
+        out = [self.plan(SERVER_PLAN, car)]
         out += sorted((p for p in self.plans.values() if p.get("open", True) and self.licensed(p)), key=lambda p: (p["weekly"], -p["cover"]))
         return out
 
@@ -1169,7 +1186,7 @@ class Cars:
         pol = car.get("insurance")
         if not pol or pol.get("paid_until", 0) < time.time():
             return None, None
-        plan = self.plan(pol["plan"])
+        plan = self.plan(pol["plan"], car)
         return (plan, pol) if plan else (None, None)
 
     def split(self, car, cost):
@@ -1222,7 +1239,7 @@ class Cars:
 
     def insure(self, player, cid, pid):
         car = self.cars.get(cid)
-        plan = self.plan(pid)
+        plan = self.plan(pid, car)
         if car is None or plan is None or car["xuid"] != str(player.xuid):
             return
         if not self.licensed(plan):
@@ -1255,7 +1272,7 @@ class Cars:
             p = self.online(car["xuid"])
             if p is None:
                 continue
-            plan = self.plan(pol["plan"])
+            plan = self.plan(pol["plan"], car)
             if plan is None:
                 car.pop("insurance", None)
                 self.save_car(cid)
@@ -1301,7 +1318,7 @@ class Cars:
             left = max(0, int((pol["paid_until"] - time.time()) // 86400))
             lines.append(ui.kv("Now", f"{cur['name']}, {cur['cover']}%") + "\n" + ui.kv("Paid for", f"{left} more day{'s' if left != 1 else ''}"))
         form = ActionForm(title=ui.title("Pick a plan", "money"), content=ui.page(lines))
-        for plan in self.all_plans():
+        for plan in self.all_plans(car):
             if cur and plan["id"] == cur["id"]:
                 continue
             rep = "" if plan.get("server") else (f" · §c{money.fmt(plan['unpaid'])} unpaid claims§8" if plan.get("unpaid") else

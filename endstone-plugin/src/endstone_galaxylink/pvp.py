@@ -36,7 +36,7 @@ COMBAT_TAG = 10          # leaving within this many seconds of a hit counts as a
 DECAY = 10               # Build free-for-all: placed blocks fade after this many seconds
 VOID_DROP = 12           # falling this far below an arena's floor is a death
 REWARD = {"ffa_kill": 500, "duel_win": 2000, "ranked_win": 4000, "party_win": 1500, "event_win": 30000, "streak": 1000}
-DAY_CAP = 40000          # most money from PvP in a day (events don't count toward it)
+DAY_CAP = 30000          # most money from PvP in a day, like a job (events don't count toward it)
 DAY_WINS = 15            # wins that count for the season pass each day
 ALLOWED = {"leave", "pvp", "duel", "msg", "tell", "w", "whisper", "r", "reply", "party", "p", "report", "support", "help",
            "guide", "cosmetics", "stats", "call", "dm", "list", "me", "afk", "ping"}

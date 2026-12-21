@@ -433,6 +433,9 @@ class School:
         if rec.get("status") != "passed" and rec.get("lesson", 0) < i + 1:
             rec["lesson"] = i + 1      # this lesson counts as read
             self.save(x, course)
+            prog = getattr(self.plugin, "progress", None)
+            if prog is not None:
+                prog.did(player, "school")
         if i + 1 < len(c["lessons"]):
             form.add_button(ui.button("Next lesson", c["lessons"][i + 1][0], "§a"), icon="textures/ui/gsmp_mi_next",
                             on_click=lambda p: self.lesson(p, course, i + 1, review))

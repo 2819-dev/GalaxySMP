@@ -195,6 +195,9 @@ class Airports:
         if not free and cost and not self.eco.charge(player, cost):
             return ui.say(player, "bad", f"The ticket is {money.fmt(cost)}.")
         self.flying[x] = now
+        prog = getattr(self.plugin, "progress", None)
+        if prog is not None:
+            prog.did(player, "flight")
         cars = getattr(self.plugin, "cars", None)
         if cars is not None:
             for cid in cars.mine(x):

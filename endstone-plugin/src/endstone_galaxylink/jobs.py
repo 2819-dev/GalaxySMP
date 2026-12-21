@@ -42,20 +42,29 @@ DIRT = {"dirt", "grass_block", "sand", "red_sand", "gravel", "coarse_dirt", "cla
         "soul_soil", "rooted_dirt", "snow", "snow_layer"}
 CROPS = {"wheat": 7, "carrots": 7, "potatoes": 7, "beetroot": 7, "nether_wart": 3}
 EASY_FARM = {"melon_block": 3, "pumpkin": 3, "cocoa": 3, "sweet_berry_bush": 2}
+# Pay per action, in cents. Balanced (Dec 2026) so every job earns about $150-200 an hour at level 1 when played
+# normally, and reaches the daily limit in roughly 1.5 to 2 hours. Past that, quests, minigames, businesses and the
+# rest of GalaxySMP pay better than grinding one job.
+LOG_PAY = 20                 # Lumberjack: $0.20 a log (logs are slower to get than stone)
+CROP_PAY = 10                # Farmer: $0.10 a fully grown crop
+EASY_FARM_PAY = 5            # Farmer: $0.05 a melon, pumpkin, cocoa pod or berry bush
+BUILD_PAY = 4                # Builder: $0.04 a block (once per spot per day)
 HOSTILE_PAY = 50
-PILOT_BLOCKS_PER_CENT = 10   # Pilots: 1 cent for every 10 blocks flown ($1 per 1,000 blocks)
+FISH_PAY = 100               # Fisher: $1 a fish caught with a rod
+PILOT_BLOCKS_PER_CENT = 5    # Pilots: 1 cent for every 5 blocks flown ($2 per 1,000 blocks)
 PILOT_XP_BLOCKS = 50         # 1 job XP for every 50 blocks
 LICENSED = {"pilot": "flight"}   # job -> school course whose license it needs
 PASSIVE_PAY = 10
 
 JOBS = [
     ("miner", "Miner", "textures/ui/gsmp_mi_pickaxe", "Stone $0.05, coal $0.50, iron $0.75, gold $1, diamond $3, emerald $4"),
-    ("lumberjack", "Lumberjack", "textures/ui/gsmp_mi_axe", "Logs $0.08 each"),
-    ("farmer", "Farmer", "textures/ui/gsmp_mi_wheat", "Fully grown crops $0.04, melons and pumpkins $0.03"),
+    ("lumberjack", "Lumberjack", "textures/ui/gsmp_mi_axe", "Logs $0.20 each"),
+    ("farmer", "Farmer", "textures/ui/gsmp_mi_wheat", "Fully grown crops $0.10, melons and pumpkins $0.05"),
     ("hunter", "Hunter", "textures/ui/gsmp_mi_sword", "Hostile mobs $0.50, other mobs $0.10"),
     ("digger", "Digger", "textures/ui/gsmp_mi_shovel", "Dirt, sand, gravel and snow $0.03"),
-    ("builder", "Builder", "textures/ui/gsmp_mi_bricks", "Placing blocks $0.02 (once per spot per day)"),
-    ("pilot", "Pilot", "textures/ui/gsmp_mi_orbit", "Flying with an elytra $1 per 1,000 blocks · needs a Pilot license"),
+    ("builder", "Builder", "textures/ui/gsmp_mi_bricks", "Placing blocks $0.04 (once per spot per day)"),
+    ("fisher", "Fisher", "textures/ui/gsmp_mi_fish", "Fish caught with a rod $1 each"),
+    ("pilot", "Pilot", "textures/ui/gsmp_mi_orbit", "Flying with an elytra $2 per 1,000 blocks · needs a Pilot license"),
 ]
 JOB_BY_KEY = {j[0]: j for j in JOBS}
 
@@ -118,17 +127,17 @@ class Jobs:
             if b == "ancient_debris":
                 return 500, 25
         elif job == "lumberjack" and b.endswith(("_log", "_stem")) and not b.startswith("stripped"):
-            return 8, 1
+            return LOG_PAY, 1
         elif job == "digger" and b in DIRT:
             return 3, 1
         elif job == "farmer":
             if b in CROPS and int((states or {}).get("growth", (states or {}).get("age", 0))) >= CROPS[b]:
-                return 4, 1
+                return CROP_PAY, 1
             if b in EASY_FARM:
                 need = {"cocoa": 2, "sweet_berry_bush": 3}.get(b)   # only ripe ones pay
                 if need is not None and int((states or {}).get("age", (states or {}).get("growth", 0))) < need:
                     return 0, 0
-                return 3, 1
+                return EASY_FARM_PAY, 1
         return 0, 0
 
     # ---------- events ----------
@@ -162,7 +171,12 @@ class Jobs:
                 if len(self.paid_spots) > PLACED_MEMORY:
                     self.paid_spots.clear()
                 self.paid_spots[key] = day
-                self.pay(player, info, 2, 1)
+                self.pay(player, info, BUILD_PAY, 1)
+
+    def on_fish(self, player):
+        info = self.info(player)
+        if info and info["job"] == "fisher":
+            self.pay(player, info, FISH_PAY, 3)
 
     def on_kill(self, player, mob_type, hostile):
         info = self.info(player)

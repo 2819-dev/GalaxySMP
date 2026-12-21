@@ -421,6 +421,9 @@ class PostOffice:
     def deliver(self, sender, kind, to, subject, body, snaps=None, label=""):
         to_xuid, to_name = to
         self.post(kind, sender.xuid, sender.name, to_xuid, to_name, subject, body, snaps, label)
+        prog = getattr(self.plugin, "progress", None)
+        if prog is not None:
+            prog.did(sender, "mail")
         what = "letter" if kind == "letter" else f"parcel ({label})"
         ui.say(sender, "good", f"Your {what} is on its way to {to_name}. It waits at the Post Office until they pick it up.")
         target = self.online(to_xuid)

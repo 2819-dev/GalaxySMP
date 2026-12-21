@@ -56,12 +56,16 @@ The Help Center below has the full list under **All commands**.` },
   // ---------- Money and business ----------
   { id: "money", group: "Money and business", icon: "coins", title: "Money, jobs and selling",
     summary: "Earn money from jobs, quests, the shop and the Auction House.",
-    keywords: "money earn jobs sell shop auction ah pay baltop daily quests cash",
+    keywords: "money earn jobs sell shop auction ah pay baltop daily quests cash fisher pilot shop demand limit",
     body: `## Earning
-- **/jobs**: pick a job (Miner, Lumberjack, Farmer, Hunter, Digger, Builder) and get paid while you play.
-- **/daily** and **/quests**: daily rewards and three quests a day.
+- **/jobs**: pick a job (Miner, Lumberjack, Farmer, Hunter, Digger, Builder, Fisher, or Pilot with a Pilot license) and get paid while you play. Each job pays up to **$300 a day**.
+- **/daily** and **/quests**: daily rewards and three quests a day ($15, $35 and $75). The three quests always come from different parts of the server, like fishing, a restaurant dish, a drive or a dungeon.
 - **/sell**: sell items to the server shop. **/shop** buys and sells by category.
+- **Shop demand:** the server shop pays full price for your first **$400** of sales each day, half price up to $1,500, then a fifth. **/sell** shows where you are. Selling to players (shop chests, the Auction House, the Farmers Market) is never limited.
 - **/ah**: the Auction House. **/ah sell <price>** lists the item in your hand for 48 hours.
+
+## Spreading your time
+No single activity is the best way to earn. Jobs, PvP and the Shop each top out every day, so a mix of a job, your quests, a minigame, fishing and your business earns the most.
 
 ## Paying people
 - **/pay <player> <amount>** sends money. You can type 2.5k for $2,500.
@@ -211,7 +215,7 @@ Plot photos you add show on the Server Map and in the **Gallery**.` },
 ## The town government
 - **Mayors** are elected. Citizens can run, then everyone votes.
 - The **treasury** pays for town levels and utilities. Higher levels unlock a town warp, discounts and announcements.
-- **Power and water** are billed daily for shared town plots. Unpaid bills cut them off.
+- **Power and water** are billed daily for shared town plots ($15 and $10 a plot, less at higher levels). Unpaid bills cut them off.
 - Citizens vote on **town laws** like No PvP, Curfew and No fire.
 
 ## Building permits
@@ -230,11 +234,12 @@ Mayors can require building permits on shared plots. A permit needs both the may
     keywords: "car drive license dmv driving school fuel gas station insurance crash tuning airport flight fare",
     body: `## Getting on the road
 - Take **Driving School** at the school (**/school**), then get your **driver's license** at the DMV desk.
-- Buy a car at the DMV. **/car** brings it to you, puts it away, locks it and gives friends a key.
+- Buy a car at the DMV: the Golf Cart is $3,000, the Sedan $10,000, the Pickup $12,500 and the Sports Car $30,000. A license is $500.
+- **/car** brings it to you, puts it away, locks it and gives friends a key.
 
 ## Fuel, crashes and insurance
 - Cars use fuel. Fill up at a gas station's Fuel Pump.
-- After a crash, the car won't start until it's fixed at the DMV. **Insurance** from a bank or company pays for repairs.
+- After a crash, the car won't start until it's fixed at the DMV. **Insurance** pays for tows and repairs. Galaxy Insurance at the DMV costs 1.5% of the car's price a week (at least $50); banks and companies can sell their own plans.
 - **Tuning Stations** add engine stages, special paints and horns.
 
 ## Airports
@@ -307,7 +312,7 @@ Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` }
 - **Calendar**: server events. Tap Remind me to get a notification before they start.
 - **Player events**: anyone can host a concert, party or show. Tickets are paid by card, and refunded if it's cancelled.
 - **Leagues**: teams play a season and report their results. Champions share the prize.
-- **Fishing**: tournaments where the heaviest catch wins.
+- **Fishing**: tournaments where the heaviest catch wins. Any day, the **Fisher** job (/jobs) pays $1 for every fish you reel in.
 - **Clubs** (in #Town Chat > Clubs): groups with their own chat and badge.
 
 Your dashboard in **#Home** shows what's on today.` },

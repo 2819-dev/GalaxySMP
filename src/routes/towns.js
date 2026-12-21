@@ -27,7 +27,9 @@ export const LEVELS = [
 ];
 const levelOf = (n) => LEVELS[Math.min(LEVELS.length, Math.max(1, Number(n) || 1)) - 1];
 // Utilities: a daily bill per shared plot (at least one), for each service that's switched on.
-export const UTILITY_RATES = { power: 4000, water: 2500 };
+// Dec 2026 balance: $25 a day for both on one plot, so a small town can keep the lights on without one citizen paying
+// for everything (it was $65).
+export const UTILITY_RATES = { power: 1500, water: 1000 };
 const CUT_AFTER_DAYS = 2;
 // Local laws a town votes on. They apply on the town's shared plots in game (towns.py, plots.py).
 export const LAWS = {
