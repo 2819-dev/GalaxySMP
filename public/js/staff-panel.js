@@ -175,7 +175,7 @@ export function setupPanel({ loaders, power, owner, selectTab, toast, setBadge }
     const mapLine = h("div", { class: "ov-mapline" }, h("p", { class: "text-3 small", style: "margin:0" }, iconEl("map"), " Server map: ",
       m.enabled ? (m.chunks ? `on · ${m.chunks.toLocaleString()} chunks mapped, last drawn ${ago(m.lastChunk)}. ` : "on · nothing mapped yet. ") : "off · galaxymc.us/map shows Coming soon. ",
       m.enabled ? h("a", { href: "/map", text: "Open the map" }) : null), h("div", { class: "ov-mapbtns" }, redrawBtn, mapToggle));
-    box.replaceChildren(...[warn, packWarn, conflicts, mapWarn].filter(Boolean), grid, mapLine, redrawLine,
+    box.replaceChildren(...[warn, packWarn, conflicts, mapWarn].filter(Boolean), grid, mapLine, ...(redrawLine ? [redrawLine] : []),
       h("div", { class: "ov-cols" }, quick, h("div", { class: "stack", style: "gap:16px" }, online, recent)),
       h("div", { class: "ov-cols", style: "margin-top:16px" }, d.economy ? economyPanel(d.economy) : null, bansPanel(d.bans)));
   };
