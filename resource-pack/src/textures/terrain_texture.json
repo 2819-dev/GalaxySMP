@@ -166,6 +166,9 @@
     },
     "galaxysmp_fridge": {
       "textures": "textures/blocks/galaxysmp_fridge"
+    },
+    "galaxysmp_cooking_stove": {
+      "textures": "textures/blocks/galaxysmp_cooking_stove"
     }
   }
 }

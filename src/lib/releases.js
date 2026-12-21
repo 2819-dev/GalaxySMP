@@ -1747,6 +1747,17 @@ The budget shows the government's balance, money in and out over the last 8 week
 - **Needs the update:** Seasonal Fashion needs **GalaxyLink 2.148.0** and the new add-on (icons pack 1.60.0, blocks pack 1.0.62).`,
   },
   {
+    id: "2026-12-21-restaurants",
+    title: "Restaurants, real dishes and the Farmers Market",
+    body: `You can now open a restaurant. Stand in your own plot and type **/restaurant** to set one up: give it a name, link it to your company if you like (its bank account then gets the takings), choose the waiter's cut and build your menu with prices.
+
+- **Cooking:** craft a **Cooking Stove** (5 iron ingots, a furnace and 3 smooth stone) and cook 12 new dishes on it: Burger, Pizza Slice, Spaghetti, Taco, Sushi, Fries, Salad, Pancakes, Fried Chicken, Ice Cream, Hot Cocoa and the Steak Dinner. The Kitchen guide in /restaurant shows what each one needs.
+- **Food that counts:** every dish fills a different amount of hunger and keeps you full for a different time. A Steak Dinner fills your whole bar; Hot Cocoa is just a snack. You see how much any food filled when you eat it, and the Food guide lists them all.
+- **Chefs and waiters:** hire staff in /business with the job title Chef or Waiter. Customers order from the menu inside the restaurant and pay up front, with an optional tip. Chefs cook and mark orders ready, and waiters bring the food to the table and earn their cut plus the tip. Orders nobody serves within 30 minutes are refunded.
+- **Farmers Market (/farmers):** restaurants and stores post the crops they want to buy and their price. Farmers sell straight from their inventory and get paid at once.
+- **Needs the update:** this uses **icons pack 1.61.0** and **blocks pack 1.0.63** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.149.0**.`,
+  },
+  {
     id: "2026-12-21-home-furniture-roommates",
     title: "Home Furniture, working appliances and roommates",
     body: `Apartments now feel like home.
@@ -1755,7 +1766,7 @@ The budget shows the government's balance, money in and out over the last 8 week
 - **Working kitchen:** hold raw meat, fish, potatoes or kelp and tap the Oven to cook the whole stack. Tap the Sink with an empty bucket or bottle to fill it with water. The Fridge is two blocks tall and keeps up to 27 stacks of food and drinks, shared by everyone who lives there.
 - **The TV works:** tap the Flat-screen TV for channels: The Galaxy Gazette, top players, the time, and music for everyone in the room.
 - **Roommates:** apartment owners can invite up to 3 roommates in the Plot Manager. Roommates can build, open the chests and share the fridge, and server rent is split evenly between everyone. If a roommate can't pay their share, the owner covers it.
-- **Needs the update:** this uses **icons pack 1.61.0**, **blocks pack 1.0.63** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.149.0**.`,
+- **Needs the update:** this uses **icons pack 1.62.0**, **blocks pack 1.0.64** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.150.0**.`,
   },
 ];
 

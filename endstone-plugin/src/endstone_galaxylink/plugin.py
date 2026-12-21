@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.149.0"
+VERSION = "2.150.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -146,6 +146,8 @@ class GalaxyLink(Plugin):
         "ranktags": _cmd("Smooth gradient rank tags (pictures) on or off.", "/ranktags [state: message]", "galaxylink.command.ranktags"),
         "dm": _cmd("Send a direct message to a community member (website and game).", "/dm <player: message>", "galaxylink.command.dm", ["msgweb"]),
         "tc": _cmd("Talk to your team (teams are made on galaxymc.us).", "/tc [message: message]", "galaxylink.command.dm", ["teamchat"]),
+        "restaurant": _cmd("Restaurants: order food, run your restaurant, the Food guide and Kitchen guide.", "/restaurant", "galaxylink.command.dm", ["restaurants", "food"]),
+        "farmers": _cmd("The Farmers Market: sell crops to restaurants and stores, or buy crops.", "/farmers", "galaxylink.command.dm", ["farmersmarket"]),
         "paper": _cmd("The Galaxy Gazette, the daily server newspaper: read today's paper or write an article.", "/paper", "galaxylink.command.dm", ["newspaper", "gazette"]),
         "town": _cmd("Your town: who's online, or talk in the town chat (towns are made on galaxymc.us).", "/town [message: message]", "galaxylink.command.dm", ["townchat"]),
         "r": _cmd("Reply to your last direct message.", "/r <message: message>", "galaxylink.command.dm", ["reply"]),
@@ -417,6 +419,8 @@ class GalaxyLink(Plugin):
         self.tuning = Tuning(self)    # tuning shops (Tuning Stations players own: engine, paint, horn)
         from endstone_galaxylink.airport import Airports
         self.airports = Airports(self)  # airports staff set up: flights across the map
+        from endstone_galaxylink.restaurants import Restaurants
+        self.restaurants = Restaurants(self)   # restaurants, dishes that fill hunger, the Farmers Market
         self.pvp = PvP(self)          # GalaxySMP PvP: space arenas over the End's void
         from endstone_galaxylink.raids import Raids
         self.raids = Raids(self)       # boss raids (scheduled on the website, or /raid start)
@@ -791,7 +795,9 @@ class GalaxyLink(Plugin):
 
     @event_handler
     def on_item_consume(self, event: PlayerItemConsumeEvent):
-        self.penguins.on_consume(event)  # potato chips powers
+        if self.penguins.on_consume(event):  # potato chips powers
+            return
+        self.restaurants.on_consume(event)  # "+10 hunger" for any food
 
     @event_handler
     def on_actor_damage(self, event: ActorDamageEvent):
@@ -909,6 +915,8 @@ class GalaxyLink(Plugin):
         if self.bank.on_interact(event):  # ATMs and Bank Counters
             return
         if self.fuel.on_interact(event):  # Fuel Pumps (gas stations)
+            return
+        if self.restaurants.on_interact(event):  # Cooking Stoves: a restaurant's Chefs may cook in its plot
             return
         if self.police.on_interact(event):  # Police Desk, Jail Bunk, Cell Door, Wanted Board, Judge's Bench, Witness Stand
             return
@@ -1255,6 +1263,8 @@ class GalaxyLink(Plugin):
             "tc": lambda: self.teams.command(sender, args),
             "town": lambda: self.towns.command(sender, args),
             "paper": lambda: self.newspaper.command(sender, args),
+            "restaurant": lambda: self.restaurants.command(sender, args),
+            "farmers": lambda: self.restaurants.market(sender) if isinstance(sender, Player) else sender.send_message("Players only."),
             "r": lambda: self.dms.reply(sender, args),
             "daily": lambda: self.progress.daily_menu(sender),
             "winter": lambda: self.winter.command(sender, args),

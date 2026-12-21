@@ -164,5 +164,8 @@
   },
   "galaxysmp:fridge": {
     "sound": "metal"
+  },
+  "galaxysmp:cooking_stove": {
+    "sound": "metal"
   }
 }

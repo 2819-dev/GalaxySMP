@@ -324,6 +324,16 @@
    "example": "/map"
   },
   {
+   "command": "/restaurant",
+   "description": "Restaurants: order food (stand inside one), run your own restaurant (menu, Chefs and Waiters), the Food guide and the Kitchen guide.",
+   "example": "/restaurant"
+  },
+  {
+   "command": "/farmers",
+   "description": "The Farmers Market: sell crops to restaurants and stores, or post what you want to buy.",
+   "example": "/farmers"
+  },
+  {
    "command": "/setspawn",
    "description": "Set the spawn point to where you're standing.",
    "example": "/setspawn",
