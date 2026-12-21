@@ -1,6 +1,6 @@
 // Your profile picture in the top right of every page. Tapping it opens a small profile card with
 // View full profile, Account (settings), quick links and Sign out. Signed out: a "Sign in" button.
-import { icon, setSkin } from "/js/site.js";
+import { icon, setSkin, setTheme, themePref } from "/js/site.js";
 import { faceSvg } from "/js/face.js";
 
 const make = (tag, cls, text) => {
@@ -123,7 +123,24 @@ export async function renderAccountButton(slot) {
     });
     links.append(out);
 
-    card.append(head, actions, links);
+    // Light / Dark / Auto, right here (also in Account settings > Looks)
+    const modes = make("div", "acct-theme");
+    modes.setAttribute("role", "group");
+    modes.setAttribute("aria-label", "Light or dark mode");
+    for (const [key, label, ic] of [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["auto", "Auto", "contrast"]]) {
+      const b = make("button", "acct-theme-b");
+      b.type = "button";
+      b.dataset.mode = key;
+      b.innerHTML = icon(ic); // fixed icon only
+      b.append(make("span", null, label));
+      b.setAttribute("aria-pressed", String(themePref() === key));
+      b.addEventListener("click", () => {
+        setTheme(key);
+        modes.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.mode === key)));
+      });
+      modes.append(b);
+    }
+    card.append(head, actions, modes, links);
     document.body.append(card);
     place();
     btn.setAttribute("aria-expanded", "true");
@@ -159,7 +176,22 @@ function actingBanner(me) {
 
 // ---------- the notification inbox (bell) ----------
 const KIND_ICON = { dms: "chat", mentions: "at", friends: "users", jobs: "briefcase", trades: "handshake", wishlist: "heart", auction: "bell",
-  community: "sparkles", events: "calendar", news: "megaphone", updates: "megaphone", announcements: "megaphone" };
+  community: "sparkles", events: "calendar", news: "megaphone", updates: "megaphone", announcements: "megaphone",
+  mail: "message", bank: "bank", permits: "scroll", court: "gavel", towns: "castle", business: "briefcase", newspaper: "book",
+  leagues: "trophy", clubs: "users", streams: "mic", calls: "phone", giveaways: "gift" };
+// The filters along the top of the bell: one place for mail, bank alerts, permits, court and mentions.
+// A filter only shows when something of that kind is in the list.
+const FILTERS = [
+  { key: "mentions", label: "Mentions", kinds: ["mentions", "dms"] },
+  { key: "mail", label: "Mail", kinds: ["mail"] },
+  { key: "bank", label: "Bank", kinds: ["bank"] },
+  { key: "permits", label: "Permits", kinds: ["permits"] },
+  { key: "court", label: "Court", kinds: ["court"] },
+  { key: "towns", label: "Towns", kinds: ["towns"] },
+  { key: "business", label: "Business", kinds: ["business", "jobs", "trades", "auction", "wishlist"] },
+  { key: "social", label: "Friends", kinds: ["friends", "calls", "clubs"] },
+  { key: "events", label: "Events", kinds: ["events", "leagues", "streams", "giveaways"] },
+];
 const agoText = (d) => {
   const m = Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 60000));
   if (m < 1) return "now";
@@ -197,7 +229,8 @@ function inboxBell(initial) {
     if (!panel) return;
     const r = bell.getBoundingClientRect();
     panel.style.top = `${r.bottom + 8}px`;
-    panel.style.right = `${Math.max(8, window.innerWidth - r.right - 46)}px`;
+    // under the bell, but never past the left edge of a phone screen
+    panel.style.right = `${Math.max(8, Math.min(window.innerWidth - r.right - 46, window.innerWidth - panel.offsetWidth - 8))}px`;
   };
   function close() {
     panel?.remove();
@@ -239,12 +272,31 @@ function inboxBell(initial) {
       list.querySelectorAll(".inbox-item.unread").forEach((x) => x.classList.remove("unread"));
       setCount(0);
       readAll.hidden = true;
+      panel?.querySelectorAll(".inbox-chip-n").forEach((x) => x.remove());
     });
     if (!d.items?.length) {
-      list.replaceChildren(make("p", "inbox-empty", "You're all caught up. Messages, friend requests, jobs and trades show up here."));
+      list.replaceChildren(make("p", "inbox-empty", "You're all caught up. Mentions, mail, bank alerts, permits, court news, friend requests and jobs show up here."));
       return;
     }
-    list.replaceChildren(...d.items.map((n) => {
+    // filters: All, Unread, then one per kind of thing in the list
+    let filter = "all";
+    const shown = FILTERS.filter((f) => d.items.some((n) => f.kinds.includes(n.kind)));
+    const chips = make("div", "inbox-filters");
+    chips.setAttribute("role", "group");
+    chips.setAttribute("aria-label", "Show");
+    const chip = (key, label, n) => {
+      const b = make("button", "inbox-chip", label);
+      b.type = "button";
+      b.dataset.key = key;
+      if (n) b.append(make("span", "inbox-chip-n", String(n)));
+      b.setAttribute("aria-pressed", String(key === filter));
+      b.addEventListener("click", () => { filter = key; chips.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.key === key))); draw(); });
+      return b;
+    };
+    const unreadOf = (kinds) => d.items.filter((n) => !n.read && (!kinds || kinds.includes(n.kind))).length;
+    chips.append(chip("all", "All"), chip("unread", "Unread", unreadOf()), ...shown.map((f) => chip(f.key, f.label, unreadOf(f.kinds))));
+    if (shown.length || d.unread) list.before(chips);
+    const rows = d.items.map((n) => {
       const a = make("a", `inbox-item${n.read ? "" : " unread"}`);
       a.href = n.url || "/";
       const ic = make("span", "inbox-ic");
@@ -254,8 +306,14 @@ function inboxBell(initial) {
       if (n.body) text.append(make("span", null, n.body));
       a.append(ic, text, make("time", "inbox-time", agoText(n.at)));
       a.addEventListener("click", () => { if (!n.read) post({ action: "read", id: n.id }); });
-      return a;
-    }));
+      return { n, a };
+    });
+    function draw() {
+      const f = FILTERS.find((x) => x.key === filter);
+      const pick = rows.filter(({ n, a }) => (filter === "all" || (filter === "unread" ? a.classList.contains("unread") : f.kinds.includes(n.kind))));
+      list.replaceChildren(...(pick.length ? pick.map((r) => r.a) : [make("p", "inbox-empty", filter === "unread" ? "No unread notifications." : "Nothing here yet.")]));
+    }
+    draw();
   });
   return bell;
 }

@@ -3,6 +3,7 @@
 import { h, getJson, postJson, openDialog, field } from "/js/dialog.js";
 import { iconEl } from "/js/site.js";
 import { renderMarkdown } from "/js/markdown.js";
+import { GUIDES, GROUPS, searchGuides, guideById } from "/js/guides.js";
 
 let cache = null;
 export async function helpData(force) {
@@ -66,17 +67,49 @@ function editArticle(a, reload) {
   });
 }
 
+// ---------- Guides (the wiki, guides.js) ----------
+export function openGuide(g, toast) {
+  if (!g) return;
+  const body = h("div", { class: "gd-body" });
+  body.append(renderMarkdown(g.body));
+  const link = `${location.origin}/community#support/guide-${g.id}`;
+  const related = GUIDES.filter((x) => x.group === g.group && x.id !== g.id).slice(0, 4);
+  let handle = null;
+  const box = h("div", { class: "gd-view" },
+    h("p", { class: "gd-summary", text: g.summary }), body,
+    related.length ? h("div", { class: "gd-related" }, h("span", { class: "gd-related-k", text: `More in ${g.group}` }),
+      ...related.map((r) => h("button", { class: "gd-pill", type: "button", onclick: () => { handle?.close(); openGuide(r, toast); } }, iconEl(r.icon), r.title))) : null);
+  handle = openDialog({
+    title: g.title, body: box,
+    actions: [{ label: "Copy link", onClick: async () => { try { await navigator.clipboard.writeText(link); toast?.("Link copied."); } catch { /* clipboard blocked */ } return false; } },
+      { label: "Close", kind: "primary" }],
+  });
+}
+function guideCard(g, toast) {
+  return h("button", { class: "gd-card", type: "button", onclick: () => openGuide(g, toast) },
+    h("span", { class: "gd-ic" }, iconEl(g.icon)), h("span", { class: "gd-text" }, h("b", { text: g.title }), h("span", { text: g.summary })));
+}
+function guidesAll(toast) {
+  return h("div", { class: "gd-all" }, ...GROUPS.map((name) => h("div", { class: "gd-group" },
+    h("h3", { class: "hc-sec-name", text: name }), h("div", { class: "gd-grid" }, ...GUIDES.filter((g) => g.group === name).map((g) => guideCard(g, toast))))));
+}
+
 // The Help Center block at the top of #Support. onAsk(quick) opens the ticket form.
 export function helpCenterBlock({ toast, onAsk }) {
-  const search = h("input", { class: "input hc-search", type: "search", placeholder: "Search for help, e.g. lost items, plots, money", "aria-label": "Search the Help Center" });
+  const search = h("input", { class: "input hc-search", type: "search", placeholder: "Search guides and answers, e.g. bank card, plots, court", "aria-label": "Search the Help Center" });
   const results = h("div", { class: "hc-list" });
   const quick = h("div", { class: "hc-quick" }, ...QUICK.map((qk) => h("button", { class: "hc-q", type: "button", onclick: () => onAsk(qk) },
     h("span", { class: "hc-q-ic" }, iconEl(qk.icon)), h("span", {}, h("b", { text: qk.title }), h("span", { text: qk.hint })))));
   const add = h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "+ Add answer", hidden: true });
+  // Guides: every feature explained. All of them when nothing is typed; the best matches first while searching.
+  const guidesBox = h("section", { class: "gd-wrap" },
+    h("div", { class: "gd-head" }, h("h3", { class: "hc-sub", style: "margin:0", text: "Guides" }),
+      h("span", { class: "text-3 small", text: `${GUIDES.length} guides to everything on GalaxySMP` })),
+    guidesAll(toast));
   const box = h("section", { class: "panel hc" },
     h("div", { class: "hc-head" }, h("span", { class: "tk-hero-icon" }, iconEl("lifebuoy")),
       h("div", {}, h("h2", { text: "Help Center" }), h("p", { class: "text-2", text: "Find a quick answer, or contact staff below. Only you and staff can see your tickets." }))),
-    search, results, add,
+    search, results, add, guidesBox,
     h("h3", { class: "hc-sub", text: "Contact staff" }), quick);
   let data = null;
   function draw() {
@@ -89,18 +122,24 @@ export function helpCenterBlock({ toast, onAsk }) {
       if (!sections.has(a.category)) sections.set(a.category, []);
       sections.get(a.category).push(a);
     }
+    const guides = q ? searchGuides(q) : [];
+    guidesBox.hidden = Boolean(q);
     results.replaceChildren(...[
+      guides.length ? h("div", { class: "hc-sec" }, h("h3", { class: "hc-sec-name", text: "Guides" }), h("div", { class: "gd-grid" }, ...guides.map((g) => guideCard(g, toast)))) : null,
       ...(q ? [h("div", { class: "hc-sec" }, ...list.map((a) => article(a, data.canEdit, reload, toast)))]
         : [...sections].map(([name, items]) => h("div", { class: "hc-sec" }, h("h3", { class: "hc-sec-name", text: name }), ...items.map((a) => article(a, data.canEdit, reload, toast))))),
       cmds.length ? h("div", { class: "hc-sec" }, h("h3", { class: "hc-sec-name", text: "Commands" }), ...cmds.map((c) => h("div", { class: "hc-cmd" }, h("code", { text: c.command }), h("span", { text: c.description })))) : null,
       !q ? h("details", { class: "hc-item" }, h("summary", {}, h("span", { text: `All commands (${data.commands.length})` }), iconEl("arrow")),
         h("div", { class: "hc-answer" }, ...data.commands.map((c) => h("div", { class: "hc-cmd" }, h("code", { text: c.command }), h("span", { text: c.description }))))) : null,
-      q && !list.length && !cmds.length ? h("p", { class: "text-3", text: "No answers match that. Contact staff below and we'll help." }) : null,
+      q && !list.length && !cmds.length && !guides.length ? h("p", { class: "text-3", text: "No answers match that. Contact staff below and we'll help." }) : null,
     ].filter(Boolean));
     add.hidden = !data.canEdit;
     add.onclick = () => editArticle(null, reload);
   }
   search.addEventListener("input", () => data && draw());
+  // a link to one guide: /community#support/guide-<id>
+  const linked = /^#support\/guide-([a-z0-9-]+)/.exec(location.hash);
+  if (linked && guideById(linked[1])) setTimeout(() => openGuide(guideById(linked[1]), toast), 50);
   helpData().then((d) => { data = d; draw(); }).catch((e) => results.replaceChildren(h("p", { class: "text-3", text: e.message })));
   return box;
 }

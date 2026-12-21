@@ -113,8 +113,8 @@ export async function photo(request, env) {
   if (img.mime !== "image/png") throw new HttpError(400, "That photo couldn't be read.");
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM message_images WHERE user_id = ${user.id} AND created_at > now() - interval '1 hour'`;
   if (n >= 20) throw new HttpError(429, "You've shared a lot of photos this hour. Try again later.");
-  const [row] = await sql`INSERT INTO message_images (user_id, mime, width, height, data)
-                          VALUES (${user.id}, ${img.mime}, ${img.w}, ${img.h}, decode(${img.b64}, 'base64')) RETURNING id`;
+  const [row] = await sql`INSERT INTO message_images (user_id, mime, width, height, data, source)
+                          VALUES (${user.id}, ${img.mime}, ${img.w}, ${img.h}, decode(${img.b64}, 'base64'), 'camera') RETURNING id`;
   const caption = String(body.caption || "").replace(/§/g, "").trim().slice(0, 300);
   try {
     await hubSend(env, user, { channelId: Number(c.id), content: caption, imageId: Number(row.id), nonce: `photo-${row.id}` });

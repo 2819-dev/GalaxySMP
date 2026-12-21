@@ -814,7 +814,7 @@ export async function adminLicense(request, env, ctx, url, params) {
   } else throw new HttpError(400, "Approve, deny or revoke.");
   await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${who.user.id}, ${`license_${body.action}`}, ${JSON.stringify({ license: lid, company: Number(l0.company_id), kind: l0.kind, note })}::jsonb)`.catch(() => {});
   const c = await sql`SELECT * FROM companies WHERE id = ${Number(l0.company_id)}`;
-  if (c[0]) { await logCo(sql, Number(l0.company_id), "Government", `license ${body.action === "approve" ? "approved" : body.action === "deny" ? "denied" : "revoked"}`, `${name}${note ? `: ${note}` : ""}`); await tell(env, sql, await leadsOf(sql, c[0]), title, text, `license-${lid}`, `/biz/#/m/${l0.company_id}/licenses`); }
+  if (c[0]) { await logCo(sql, Number(l0.company_id), "Government", `license ${body.action === "approve" ? "approved" : body.action === "deny" ? "denied" : "revoked"}`, `${name}${note ? `: ${note}` : ""}`); await tell(env, sql, await leadsOf(sql, c[0]), title, text, `license-${lid}`, `/biz/#/m/${l0.company_id}/licenses`, "permits"); }
   return json({ ok: true, message: title + "." });
 }
 // POST /api/industry/admin/permits/:pid { action: "approve" | "deny" | "revoke", note }
@@ -833,7 +833,7 @@ export async function adminPermit(request, env, ctx, url, params) {
   if (to === "denied") await givePermitFeeBack(env, sql, p, `${name} permit denied: fee back`);
   await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${who.user.id}, ${`permit_${body.action}`}, ${JSON.stringify({ permit: pid, kind: p.kind, note })}::jsonb)`.catch(() => {});
   const title = to === "approved" ? `Your ${name} permit is approved` : to === "denied" ? `Your ${name} permit was denied` : `Your ${name} permit was revoked`;
-  await tell(env, sql, [p.xuid], title, `${p.title}${note ? `. ${note}` : ""}${to === "denied" ? ". The fee is back." : ""}`, `permit-${pid}`, p.company_id ? `/biz/#/m/${p.company_id}/licenses` : "/biz/");
+  await tell(env, sql, [p.xuid], title, `${p.title}${note ? `. ${note}` : ""}${to === "denied" ? ". The fee is back." : ""}`, `permit-${pid}`, p.company_id ? `/biz/#/m/${p.company_id}/licenses` : "/biz/", "permits");
   return json({ ok: true, message: `${name} permit ${to}.` });
 }
 

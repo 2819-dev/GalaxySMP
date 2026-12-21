@@ -1,0 +1,352 @@
+// Guides: the GalaxySMP wiki. One guide per feature, written once and kept here so it stays up to date:
+// when a feature changes, change its guide in the same update. Shown in the Help Center (Community > #Support),
+// searchable together with the staff's answers, and linkable as /community#support/guide-<id>.
+// Body text uses the community formatting (markdown.js): ## headings, - lists, **bold**.
+
+export const GROUPS = ["Getting started", "Money and business", "Homes and towns", "City life", "Fun and events", "Website and community"];
+
+export const GUIDES = [
+  // ---------- Getting started ----------
+  { id: "joining", group: "Getting started", icon: "rocket", title: "Joining GalaxySMP",
+    summary: "Connect from any Bedrock device and link your account.",
+    keywords: "join connect address port ip xbox playstation switch phone link account code",
+    body: `GalaxySMP is a Minecraft **Bedrock** server: phones, tablets, Windows, Xbox, PlayStation and Switch can all play.
+
+## Connect
+- Open Minecraft, go to **Play > Servers > Add Server**.
+- Type the address and port from the **How to Join** page, then join.
+- Consoles: the How to Join page shows the extra steps for your console.
+
+## Link your account
+- Sign in on the website with your Minecraft name, then get your code in **Account**.
+- In game, type **/link** with the code. Your money, town, work and rank now show on the website.
+
+## First steps
+- **/guide** shows the rules and every command.
+- **/daily** gives you a reward each day, and **/quests** has 3 new quests every day.
+- Need help? **/support** in game, or open a ticket in #Support.` },
+  { id: "rules", group: "Getting started", icon: "shield", title: "Rules and staying safe",
+    summary: "Be kind, play fair and keep personal details private.",
+    keywords: "rules ban mute report safety grief cheat swear personal information appeal",
+    body: `The full rules are on the **Rules** page. The short version:
+
+- **Be kind.** No bullying, hate or swearing. Keep chat friendly for younger players.
+- **Play fair.** No griefing, cheating, hacked clients or scams. Report bugs instead of using them.
+- **Stay safe.** Never share your real name, age, school, address or passwords. Staff will never ask for your password.
+- **Report problems** with **/report** in game, or in #Support. Staff get an alert right away.
+
+## Bans and mutes
+If you think a ban or mute was a mistake, send an appeal from the **Ban appeals** page. Staff read every appeal.` },
+  { id: "commands", group: "Getting started", icon: "slash", title: "Everyday commands",
+    summary: "Homes, teleports, spawn and the other commands you'll use most.",
+    keywords: "commands home sethome tpa teleport spawn back homes",
+    body: `## Getting around
+- **/spawn**: back to spawn.
+- **/sethome** and **/home**: save a spot and go back to it. **/homes** lists them. More homes come with Galaxy+ and Pro+.
+- **/tpa <player>**: ask to teleport to a friend. **/tpahere** asks them to come to you. **/tpaccept** or **/tpdeny** to answer.
+- **/back**: return to where you died or last teleported from.
+
+## Handy ones
+- **/profile <player>**: anyone's profile, online or not.
+- **/stats** and **/achievements**: your progress.
+- **/map**: a map item that shows the area around you.
+
+The Help Center below has the full list under **All commands**.` },
+
+  // ---------- Money and business ----------
+  { id: "money", group: "Money and business", icon: "coins", title: "Money, jobs and selling",
+    summary: "Earn money from jobs, quests, the shop and the Auction House.",
+    keywords: "money earn jobs sell shop auction ah pay baltop daily quests cash",
+    body: `## Earning
+- **/jobs**: pick a job (Miner, Lumberjack, Farmer, Hunter, Digger, Builder) and get paid while you play.
+- **/daily** and **/quests**: daily rewards and three quests a day.
+- **/sell**: sell items to the server shop. **/shop** buys and sells by category.
+- **/ah**: the Auction House. **/ah sell <price>** lists the item in your hand for 48 hours.
+
+## Paying people
+- **/pay <player> <amount>** sends money. You can type 2.5k for $2,500.
+- **/money** shows your cash and **/baltop** the richest players.
+
+Cash is what you carry in game. Your bank account is separate: see the **Galaxy Bank** guide.` },
+  { id: "bank", group: "Money and business", icon: "bank", title: "Galaxy Bank, cards and credit",
+    summary: "Checking and savings, debit and credit cards, loans and your credit score.",
+    keywords: "bank checking savings card debit credit loan credit score atm deposit withdraw galaxy card statement interest",
+    body: `Banking lives in **#Bank** on the website, the Galaxy Bank app and **/bank** in game.
+
+## Accounts
+- **Checking** is for everyday money. **Savings** earns interest each week.
+- Move cash in and out at an **ATM** or **Bank Counter** in game, or with /bank where there are none yet.
+- Higher ranks can deposit more at once.
+
+## Cards
+- Banks offer debit, credit, prepaid and business cards. Get one in **#Bank > Cards**.
+- When you buy something in game, your cards pay before your cash.
+- Credit cards send a statement every week. Pay it on time to avoid fees and grow your score.
+
+## Credit score
+Your score goes from 300 to 850. It grows with account age, savings, active banking and paying cards and loans on time. A better score means bigger loans and better cards.
+
+You get a **Bank alert** in the bell for money in and out, statements and missed payments.` },
+  { id: "mortgages", group: "Money and business", icon: "homes", title: "Loans and mortgages",
+    summary: "Borrow to buy a plot or apartment and pay it back weekly.",
+    keywords: "loan mortgage borrow plot apartment down payment weekly repossess",
+    body: `## Loans
+Ask your bank for a loan in **#Bank > Credit**. How much you can borrow depends on your credit score.
+
+## Mortgages
+- Buy a plot or apartment with a mortgage from the for-sale menu in game (**/plot buy** or the plot's sign).
+- You pay a **down payment** first. A better credit score means a smaller one.
+- The rest is paid back **every week** from checking, then savings.
+- Missing a week costs a late fee. Missing three weeks means the bank takes the plot back and sells it.
+
+A plot with a mortgage can't be sold or rented out until it's paid off. See your mortgages in **#Bank > Credit**.` },
+  { id: "business", group: "Money and business", icon: "briefcase", title: "Running a business",
+    summary: "Start a company, hire a team, sell shares and pay wages.",
+    keywords: "business company start hire employee wages shares stock founder cofounder galaxy business biz register cashier",
+    body: `Galaxy Business is on the website (**#Business** and the Galaxy Business app) and in game with **/business**.
+
+## Start a company
+- Found a company, choose its name, industry and look.
+- Pick a **bank** for it. Companies need a bank account to sell anything.
+
+## Your team
+- Hire employees with a job title (Cashier, Stocker, Chef, Waiter and more) and a daily wage.
+- Payday is automatic every day from the company account.
+- Post openings so players can apply with **Find a job**.
+
+## Selling
+- Link a **Cash Register** in your plot to the company. Cashiers bill customers from the plot's shop chests.
+- Sell to other companies with invoices and wholesale.
+- Sell shares on the **stock exchange** to raise money.` },
+  { id: "industry", group: "Money and business", icon: "scroll", title: "Licenses and permits",
+    summary: "Business licenses, street vendor and event permits, and how approval works.",
+    keywords: "license permit vendor street event government approve deny factory warehouse wholesale franchise branch",
+    body: `Some businesses need a **license** from the government, and some activities need a **permit**.
+
+## Licenses
+- Apply from your company's **Licenses** tab. The fee is held until staff decide.
+- A license lasts for a set number of days. Renew it before it runs out.
+
+## Permits
+- A **street vendor** permit lets the Founder and Co-Founders set up a Cash Register in a public area.
+- Other permits cover events and building in public places. Pick the dates and the place when you apply.
+- If a permit is denied, you get the fee back.
+
+## Answers
+You get a **Licenses & permits** notification in the bell as soon as the government says yes or no.` },
+  { id: "exchange", group: "Money and business", icon: "activity", title: "The stock exchange",
+    summary: "Buy and sell shares of player companies.",
+    keywords: "stocks shares exchange buy sell order bid ask dividend invest trading tax",
+    body: `- Open a company in **#Business** and use its **exchange** to buy or sell shares.
+- Place a **bid** (what you'll pay) or an **ask** (what you'll sell for). A trade happens when they meet.
+- Money for bids comes from your bank checking and is held until the offer fills or ends.
+- Each trade pays a small trading tax to the government.
+- Shareholders can get **profit sharing** when a company shares its profits.` },
+
+  // ---------- Homes and towns ----------
+  { id: "plots", group: "Homes and towns", icon: "homes", title: "Plots and apartments",
+    summary: "Claim land, add builders, upgrade, sell or rent.",
+    keywords: "plot claim shovel apartment roommate builder upgrade sell rent unclaim shop plot",
+    body: `## Plots
+- **/plot shovel** gives you a Plot Claiming Shovel. Use it to claim your land.
+- **/plot** opens the Plot Manager: add builders, highlight the edges, teleport, unclaim.
+- **/plot upgrade** makes it wider, longer or taller. **/plot sell** and **/plot rent** list it for others.
+- Shop plots in the Shop District hold shop chests for selling.
+
+## Apartments
+- An apartment is your own floors inside a building. Other players can live above or below you.
+- Some apartments have daily rent from the server. Pay ahead, or it's freed after a few days unpaid.
+- Add up to 3 **roommates** who can build and share the rent.
+
+Plot photos you add show on the Server Map and in the **Gallery**.` },
+  { id: "towns", group: "Homes and towns", icon: "castle", title: "Towns",
+    summary: "Join or start a town, elect a mayor and vote on town laws.",
+    keywords: "town mayor citizen official election vote treasury level warp utilities power water law curfew building permit",
+    body: `Towns live in **#Town Chat** on the website and **/town** in game.
+
+## Joining
+- Browse towns in #Town Chat. Ask to join, or accept a mayor's invite. You can be in one town at a time.
+- Citizens and officials can post in their town's chat. Everyone can read it.
+
+## The town government
+- **Mayors** are elected. Citizens can run, then everyone votes.
+- The **treasury** pays for town levels and utilities. Higher levels unlock a town warp, discounts and announcements.
+- **Power and water** are billed daily for shared town plots. Unpaid bills cut them off.
+- Citizens vote on **town laws** like No PvP, Curfew and No fire.
+
+## Building permits
+Mayors can require building permits on shared plots. A permit needs both the mayor and staff to say yes.` },
+  { id: "map", group: "Homes and towns", icon: "map", title: "The Server Map",
+    summary: "See the world, towns, businesses and landmarks on the website.",
+    keywords: "map live world places landmarks businesses towns visit",
+    body: `- The **Map** page shows the world as it's built, updated by the server.
+- Towns, businesses and landmarks are marked. Add up to 5 of your own places.
+- Tap a place for details, and **Visit in game** to go there.
+- Hover a plot to see who owns it and whether it's for sale.` },
+
+  // ---------- City life ----------
+  { id: "cars", group: "City life", icon: "compass", title: "Cars, the DMV and airports",
+    summary: "Get a driver's license, buy a car, fuel, insurance and flights.",
+    keywords: "car drive license dmv driving school fuel gas station insurance crash tuning airport flight fare",
+    body: `## Getting on the road
+- Take **Driving School** at the school (**/school**), then get your **driver's license** at the DMV desk.
+- Buy a car at the DMV. **/car** brings it to you, puts it away, locks it and gives friends a key.
+
+## Fuel, crashes and insurance
+- Cars use fuel. Fill up at a gas station's Fuel Pump.
+- After a crash, the car won't start until it's fixed at the DMV. **Insurance** from a bank or company pays for repairs.
+- **Tuning Stations** add engine stages, special paints and horns.
+
+## Airports
+At an airport, **/airport** shows the departures board. Pick a destination, pay the fare and fly.` },
+  { id: "school", group: "City life", icon: "book", title: "School and job licenses",
+    summary: "Short courses that unlock jobs like Police Officer, Judge and Pilot.",
+    keywords: "school course test police academy law school flight school pilot driving school license",
+    body: `Use **/school** near a School desk. Each course is a short lesson and a 5-question test (pass with 4).
+
+- **Police Academy**: the Police license, needed to become a Police Officer or Chief.
+- **Law School**: the Law degree, needed to become a Judge.
+- **Flight School**: the Pilot license and the Pilot job (paid for gliding distance).
+- **Driving School**: free, needed before your driver's license at the DMV.
+
+You pay a course fee once. If you don't pass, try again after a few minutes.` },
+  { id: "police", group: "City life", icon: "gavel", title: "Police and courts",
+    summary: "Fines, jail, reporting crimes, court cases and rulings.",
+    keywords: "police fine jail bail wanted report crime court case judge ruling witness contest record",
+    body: `## Police
+- **Police Officers** can fine and jail players who break the law. Staff appoint them.
+- **/police** lets you pay or contest a fine, report a crime, see the Wanted Board and your record.
+- Unpaid fines become overdue and can be taken from your money. Jail time only counts while you're online.
+
+## Courts
+- **/court** takes a player to court for a crime or money they owe you. Follow your cases there.
+- Give your side at a **Witness Stand**. The judge calls both sides to the courthouse.
+- The judge rules and can order a payment, a fine or jail time.
+
+You get a **Police & court** notification in the bell when you're taken to court, called in, or a case is decided.` },
+  { id: "phones", group: "City life", icon: "phone", title: "Phones and the Camera",
+    summary: "Chat, bank, order delivery and take photos from your phone.",
+    keywords: "phone camera photo gallery notes delivery chat community biz bank app",
+    body: `Buy a phone with **/phone**. Its apps:
+
+- **Community**: read and write in the website's channels.
+- **Biz** and **Bank**: your business and bank account.
+- **Delivery**: order from shops that deliver.
+- **Camera**: take a photo of what you see. Keep it in your gallery, print it as a map item, or **share it to a channel**.
+- **Notes**: your own notes.
+
+Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` },
+  { id: "restaurants", group: "City life", icon: "flame", title: "Restaurants and the Farmers Market",
+    summary: "Order food, run a restaurant with Chefs and Waiters, sell crops.",
+    keywords: "restaurant food dish cook chef waiter menu tip hunger cooking stove farmers market crops",
+    body: `- **/restaurant** inside a restaurant shows the menu. Dishes fill more hunger than normal food.
+- Run your own: link it to your company, set a menu and prices, hire **Chefs** and **Waiters**.
+- Dishes are cooked on a **Cooking Stove**. Customers pay up front and can tip.
+- **/farmers** opens the Farmers Market: sell crops to restaurants and stores, or post what you want to buy.` },
+  { id: "fashion", group: "City life", icon: "sparkles", title: "Seasonal fashion",
+    summary: "Limited outfits each season, sold by clothing stores.",
+    keywords: "fashion outfit clothes season store wear hat shoes",
+    body: `- Each season has its own limited outfits: a hat, a top, bottoms and shoes.
+- **/fashion** shows this season's looks and where to buy them.
+- Any business can stock fashion at wholesale and sell it from shop chests or a register.
+- Outfits are only sold during their season, so collect them while you can.` },
+  { id: "pets", group: "City life", icon: "paw", title: "Pets",
+    summary: "Penguins, Dumplings, Blubs and Bunnies that level up.",
+    keywords: "pet penguin dumpling blub bunny level perk tame",
+    body: `- Tame a penguin with fish. It follows you, fights for you, and only you can use it.
+- **/pet** lists your pets: bring one to you, send it home, play or do tricks.
+- Pets **level up** (1 to 20) from time with you, play and tricks. Levels 5, 10, 15 and 20 unlock perks.
+- Your pets and their levels show on your website profile.` },
+
+  // ---------- Fun and events ----------
+  { id: "events", group: "Fun and events", icon: "calendar", title: "Events, leagues and clubs",
+    summary: "Server events, player events with tickets, sports leagues, clubs and fishing.",
+    keywords: "events tickets concert league team club fishing tournament reminder",
+    body: `Everything is in **#Events**.
+
+- **Calendar**: server events. Tap Remind me to get a notification before they start.
+- **Player events**: anyone can host a concert, party or show. Tickets are paid by card, and refunded if it's cancelled.
+- **Leagues**: teams play a season and report their results. Champions share the prize.
+- **Fishing**: tournaments where the heaviest catch wins.
+- **Clubs** (in #Town Chat > Clubs): groups with their own chat and badge.
+
+The home page dashboard shows what's on today.` },
+  { id: "minigames", group: "Fun and events", icon: "minigames", title: "Minigames",
+    summary: "Bedwars, parkour, races and more from the Minigame Center.",
+    keywords: "minigames bedwars parkour race pvp arena skyblock creative computer",
+    body: `- **/minigames** (or a computer at spawn) opens the Minigame Center: join, watch or host a game.
+- **Bedwars**: protect your bed and break the others. Your stats are on the Leaderboards page.
+- **/parkour**: courses with record times.
+- Skyblock and Creative have their own worlds, reached from the hub.` },
+  { id: "holidays", group: "Fun and events", icon: "gift", title: "Holidays and seasons",
+    summary: "Holiday gifts, games and limited furniture all year.",
+    keywords: "holiday winter christmas chanukah new year gifts season pass event",
+    body: `- **/holiday** shows the current holiday: a gift each day you join, a daily holiday game and the Holiday Shop.
+- **/winter** runs in December: a gift calendar, Snowball Fight and winter furniture.
+- On New Year's Eve there's a countdown and fireworks at midnight.
+- The **Season Pass** page has rewards you unlock by playing.` },
+  { id: "newspaper", group: "Fun and events", icon: "book", title: "The Galaxy Gazette",
+    summary: "The daily player newspaper, and how to write for it.",
+    keywords: "newspaper gazette article write paper news",
+    body: `- The Gazette comes out every morning in **#Updates > The Galaxy Gazette** and with **/paper** in game.
+- Anyone can write an article. Staff review it before it's printed.
+- Each paper also has an automatic "Around GalaxySMP" round-up.` },
+
+  // ---------- Website and community ----------
+  { id: "website", group: "Website and community", icon: "globe", title: "Using the website",
+    summary: "Your dashboard, notifications, light and dark mode and the app.",
+    keywords: "website dashboard notifications bell theme light dark mode app install account",
+    body: `## Your dashboard
+Signed in, the home page shows your money, inbox, today's events, your town, your work and the newest photos.
+
+## Notifications
+- The **bell** at the top holds everything in one place: mentions, mail, bank alerts, permits, court news and more. Use the filters along the top.
+- Choose what reaches your phone in **Account > Notifications**.
+
+## Light and dark
+Switch between Light, Dark and Auto from your profile menu (tap your face at the top right).
+
+## The app
+Add GalaxySMP to your home screen for the app version, with phone notifications.` },
+  { id: "status", group: "Website and community", icon: "activity", title: "Server status",
+    summary: "Is the server up, who's online and how smoothly it runs.",
+    keywords: "status online offline down lag tps health players chat uptime",
+    body: `The **Status** page shows:
+- Whether the server is **online**, and how many people are playing.
+- **Server health**: Smooth, A little slow or Laggy, from how many ticks a second the server runs (20 is perfect).
+- **Online now** and a **live chat** feed (signed in).
+- **Uptime** for the last 30 days, and the best times to play.` },
+  { id: "community", group: "Website and community", icon: "chat", title: "Community chat",
+    summary: "Channels, messages, the Gallery, voice and Stages.",
+    keywords: "community chat channel message dm friends voice stages gallery screenshots builds",
+    body: `- **#Chat** is shared with the game: messages go both ways.
+- **Messages** are private chats with friends.
+- **#Builds** has Builds, the Screenshots wall and the **Gallery** with every photo in albums.
+- **Voice Chat** works on the website and in game (proximity voice).
+- **Stages** are live shows anyone can watch.
+- **#Support** has this Help Center and your tickets with staff.` },
+  { id: "store", group: "Website and community", icon: "store", title: "The Store and ranks",
+    summary: "Galaxy+ and Pro+, ranks, crates and gift cards.",
+    keywords: "store buy rank galaxy+ pro+ plan subscription crate key gift card donate",
+    body: `- The **Store** sells ranks, crate keys, cosmetics and gift cards.
+- **Galaxy+** and **Pro+** are monthly plans with perks like more homes, hosting minigames and chat pictures. **/plan** shows yours.
+- Crate odds are listed on the **Crate Odds** page.
+- Gift cards can be sent to a friend.` },
+];
+
+export function guideById(id) {
+  return GUIDES.find((g) => g.id === id) || null;
+}
+
+const words = (t) => String(t).toLowerCase().match(/[a-z0-9+]{2,}/g) || [];
+// Guides that match a search, best first (title and keywords count more than the text).
+export function searchGuides(text, max = 6) {
+  const q = words(text).filter((w) => w.length > 2 || /\d/.test(w));
+  if (!q.length) return [];
+  return GUIDES.map((g) => {
+    const head = `${g.title} ${g.keywords} ${g.summary}`.toLowerCase();
+    const body = g.body.toLowerCase();
+    const score = q.reduce((n, w) => n + (head.includes(w) ? 3 : body.includes(w) ? 1 : 0), 0);
+    return { g, score };
+  }).filter((x) => x.score >= Math.min(3, q.length * 2)).sort((a, b) => b.score - a.score).slice(0, max).map((x) => x.g);
+}

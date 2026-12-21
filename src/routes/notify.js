@@ -31,6 +31,9 @@ export const KINDS = {
   newspaper: { name: "The Galaxy Gazette", hint: "The daily server newspaper when it comes out, and news about articles you wrote", default: true },
   leagues: { name: "Leagues", hint: "New leagues, your team's season starting, results to confirm and champions", default: true },
   clubs: { name: "Clubs", hint: "Club invites, requests to join your club, and being let in", default: true },
+  bank: { name: "Bank alerts", hint: "Money in and out, card statements, missed payments, loans and card requests", default: true },
+  permits: { name: "Licenses & permits", hint: "Answers to your business licenses, permits and town building permits", default: true },
+  court: { name: "Police & court", hint: "Court cases about you, being called to court, rulings and fines", default: true },
   towns: { name: "Towns", hint: "Requests to join your town, invites, being added, and town mayor elections", default: true },
 };
 // How long the bell keeps notifications

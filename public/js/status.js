@@ -53,6 +53,79 @@ function render(s) {
 
 startStatus(render);
 
+// ---------- Live: server health, who's online, and #Chat as it happens ----------
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+let lastChat = 0;
+async function loadLive() {
+  let d;
+  try { d = await fetch("/api/status/live", { credentials: "same-origin" }).then((r) => r.json()); } catch { return; }
+  if (!d?.ok) return;
+  const hv = $("ss-health");
+  if (d.health) {
+    hv.textContent = "";
+    hv.className = `v ss-health ${d.health.word === "Smooth" ? "good" : d.health.word === "Laggy" ? "bad" : "ok"}`;
+    hv.append(el("span", null, d.health.word), el("small", null, `${d.health.tps} TPS`));
+  } else { hv.className = "v"; hv.textContent = "–"; }
+  const box = $("ss-chat");
+  if (d.chat === null) {
+    const p = el("p", "text-3 small");
+    p.style.margin = "0";
+    const a = el("a", null, "Sign in");
+    a.href = "/community";
+    p.append(a, " to see the live chat.");
+    box.replaceChildren(p);
+    return;
+  }
+  const newest = d.chat.at(-1)?.id || 0;
+  if (newest === lastChat) return;
+  lastChat = newest;
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.replaceChildren(...(d.chat.length ? d.chat.map((m) => {
+    const row = el("div", `ss-msg${m.bot ? " bot" : ""}`);
+    const who = el("b", null, m.name);
+    const meta = el("span", "ss-msg-meta", `${m.game ? "in game · " : ""}${time(m.at)}`);
+    row.append(el("div", "ss-msg-head"), el("p", null, m.text.replace(/\*\*/g, "")));
+    row.firstChild.append(who, meta);
+    return row;
+  }) : [el("p", "text-3 small", "It's quiet right now.")]));
+  if (stick || !box.dataset.seen) box.scrollTop = box.scrollHeight;
+  box.dataset.seen = "1";
+}
+async function loadOnline() {
+  const box = $("ss-online");
+  let d;
+  try { d = await fetch("/api/online", { credentials: "same-origin" }).then((r) => r.json()); } catch { return; }
+  if (!d?.ok) return;
+  if (!d.up) { box.replaceChildren(el("p", "text-3 small", "The server is offline right now.")); return; }
+  if (!d.count) { box.replaceChildren(el("p", "text-3 small", "No one is playing right now. Be the first!")); return; }
+  const list = el("div", "ss-players");
+  if (d.signedIn) {
+    for (const p of d.players) {
+      const a = el("a", "ss-player");
+      a.href = `/player/${encodeURIComponent(p.name)}`;
+      const img = el("img");
+      img.src = p.head; img.alt = ""; img.width = 32; img.height = 32; img.loading = "lazy";
+      img.onerror = () => { img.onerror = null; img.style.visibility = "hidden"; };
+      const t = el("span", "ss-player-t");
+      t.append(el("b", null, p.name), el("span", null, p.doing || "Playing"));
+      a.append(img, t);
+      list.append(a);
+    }
+    box.replaceChildren(list);
+  } else {
+    const p = el("p", "text-3 small");
+    p.style.margin = "0";
+    const a = el("a", null, "Sign in");
+    a.href = "/community";
+    p.append(`${d.count} ${d.count === 1 ? "person is" : "people are"} playing. `, a, " to see who.");
+    box.replaceChildren(p);
+  }
+}
+loadLive();
+loadOnline();
+setInterval(() => { if (document.visibilityState === "visible") loadLive(); }, 10_000);
+setInterval(() => { if (document.visibilityState === "visible") loadOnline(); }, 30_000);
+
 // ---------- Timeline (like a Realm's): uptime, who played when, busiest hours ----------
 let tlDays = 7;
 async function loadTimeline() {

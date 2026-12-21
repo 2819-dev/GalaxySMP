@@ -83,6 +83,15 @@ export async function pluginPostNotify(request, env) {
   const sql = getDb(env);
   const [u] = await sql`SELECT u.id FROM users u JOIN players p ON p.uuid = u.mc_uuid WHERE p.xuid = ${xuid} AND NOT u.banned AND NOT u.is_bot LIMIT 1`;
   if (!u) return json({ ok: true, sent: 0 });
+  // Police and court news from the game (cases, being called to court, rulings, fines): the "Police & court" bell kind.
+  if (body.kind === "court" || body.kind === "police") {
+    const text = String(body.text || "").replace(/§./g, "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!text) throw new HttpError(400, "Say what happened.");
+    const court = body.kind === "court";
+    const title = String(body.title || "").replace(/§./g, "").trim().slice(0, 80) || (court ? "GalaxySMP Court" : "GalaxySMP Police");
+    const sent = await notify(env, [Number(u.id)], "court", { title, body: text, url: "/", tag: body.tag ? `court-${String(body.tag).slice(0, 60)}` : null }).catch(() => 0);
+    return json({ ok: true, sent });
+  }
   const sent = await notify(env, [Number(u.id)], "mail", {
     title: parcel ? "A parcel arrived for you" : "You've got mail",
     body: `${from} sent you a ${parcel ? "parcel" : "letter"}. Pick it up at any Post Office mailbox in game.`,

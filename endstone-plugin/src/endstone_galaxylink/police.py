@@ -21,6 +21,7 @@ Furniture  Police Desk, Jail Bunk, Cell Door, Wanted Board, Police Barrier, Judg
 """
 import json
 import math
+import re
 import time
 
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
@@ -353,7 +354,8 @@ class Police:
         return (str(p.xuid), p.name) if p else None
 
     def tell(self, xuid, name, text, subject="GalaxySMP Police", toast=None):
-        """A message now if they're online, a letter in their Post Office mailbox if not."""
+        """A message now if they're online, a letter in their Post Office mailbox if not. Always also in the website bell."""
+        self.notify_website(xuid, text, subject, toast)
         p = self.online(xuid)
         if p is not None:
             p.send_message(text)
@@ -369,6 +371,25 @@ class Police:
                 po.post("letter", "", subject, str(xuid), name, subject, text.replace("§l", "").replace("§r", ""))
             except Exception:
                 pass
+
+    def notify_website(self, xuid, text, subject, toast=None):
+        """The "Police & court" notification on galaxymc.us (the bell, and a phone notification if they allow it)."""
+        if not xuid or str(xuid).startswith("bank:"):
+            return
+        import threading
+        kind = "court" if "Court" in subject else "police"
+        title = re.sub(r"§.", "", toast[0]) if toast else subject
+        body = {"xuid": str(xuid), "kind": kind, "title": title, "text": re.sub(r"§.", "", text)}
+        request = getattr(self.plugin, "_request", None)
+        if request is None:
+            return
+
+        def run():
+            try:
+                request("/api/plugin/post-notify", body)
+            except Exception:
+                pass
+        threading.Thread(target=run, daemon=True).start()
 
     def near(self, a, b, r):
         try:

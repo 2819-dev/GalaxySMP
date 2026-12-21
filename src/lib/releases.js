@@ -1837,6 +1837,18 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
 - **Add details:** while your appeal is open you can add more information, and staff can ask you a question before they decide. You'll see "Staff asked you something" next to the appeal, and you can answer on the same page.
 - **For staff:** the Control Panel Overview now shows open ban appeals, everyone banned right now (in game and on the website, with the reason and who banned them), and, for staff with the Economy permission, an economy summary: money held as cash and in banks, loans owed, Auction House sales, money moved each day for the last two weeks and the richest players. In **Appeals**, staff can message the player before accepting or declining.`,
   },
+  {
+    id: "2026-12-21-dashboard-gallery-guides",
+    title: "Your dashboard, one place for notifications, live server status, the Gallery and Guides",
+    body: `The website has a set of new everyday tools.
+- **Your dashboard:** signed in, the home page now opens with your dashboard: your cash and bank balance, unread notifications and messages, what's on today, your town, your work and the newest photos.
+- **Notifications in one place:** the bell now has filters for Mentions, Mail, Bank, Permits, Court, Towns and more. New alerts: **Bank** (money in and out, statements, missed payments), **Licenses & permits** (answers to licenses, permits and town building permits) and **Police & court** (being taken to court, called to court, rulings and fines). Choose what reaches your phone in Account > Notifications.
+- **Live server status:** the Status page shows how smoothly the server is running (Smooth, A little slow or Laggy), who's online right now, and #Chat as it happens.
+- **Gallery:** **#Builds > Gallery** has every photo from around GalaxySMP in albums: Camera shots from phones in game, the Screenshots wall, Builds, plot photos and pictures shared in chat. Filter by player and tap a photo to see it large.
+- **Guides:** the Help Center in **#Support** now has a guide for every part of GalaxySMP, from joining to banking, towns, cars, courts and events. Search guides and answers together, or find them with the search button at the top of every page.
+- **Light and dark mode** can now be switched right from your profile menu (tap your picture at the top right), and phones open faster: the loading animation plays in full once a day instead of every time the app opens.
+- **Needs the update:** Police & court notifications from the game use **GalaxyLink 2.157.0**. Everything else works now.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

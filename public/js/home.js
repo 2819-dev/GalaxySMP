@@ -1,5 +1,11 @@
 import { config, icon, startStatus } from "/js/site.js";
 import { faceSvg } from "/js/face.js";
+import { renderDashboard } from "/js/dashboard.js";
+
+// Signed in: your dashboard at the top (money, inbox, today, town, work, photos)
+renderDashboard(document.getElementById("home-dash")).then(() => {
+  if (!document.getElementById("home-dash").hidden) document.body.classList.add("has-dash");
+});
 
 const worlds = document.getElementById("worlds");
 for (const m of config.gameModes) {

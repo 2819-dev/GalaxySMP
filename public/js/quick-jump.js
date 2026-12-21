@@ -1,6 +1,7 @@
 // Quick jump: press Ctrl+K (Cmd+K on a Mac), or tap the search button in the header, and type a few letters to
-// jump to any page, Community channel or player profile.
+// jump to any page, Community channel, guide or player profile.
 import { h } from "/js/dialog.js";
+import { GUIDES } from "/js/guides.js";
 
 const PAGES = [
   ["/", "Home"], ["/community", "Community"], ["/join", "How to Join"], ["/rules", "Rules"], ["/status", "Server Status"],
@@ -29,7 +30,7 @@ function score(name, q) {
 
 export function openQuickJump() {
   if (open) return;
-  const input = h("input", { class: "input qj-input", type: "search", placeholder: "Jump to a page, channel or player…", "aria-label": "Quick jump", autocomplete: "off", spellcheck: "false" });
+  const input = h("input", { class: "input qj-input", type: "search", placeholder: "Jump to a page, channel, guide or player…", "aria-label": "Quick jump", autocomplete: "off", spellcheck: "false" });
   const list = h("div", { class: "qj-list", role: "listbox" });
   const panel = h("div", { class: "qj-panel", role: "dialog", "aria-modal": "true", "aria-label": "Quick jump" },
     input, list, h("p", { class: "qj-hint", text: "↑ ↓ to move · Enter to open · Esc to close" }));
@@ -57,6 +58,8 @@ export function openQuickJump() {
     const pages = PAGES.map(([href, label]) => ({ kind: "Page", label, href, s: q ? score(label, q) : 1 })).filter((x) => x.s);
     const chans = (await loadChannels()).map((c) => ({ kind: c.kind === "voice" ? "Voice" : "Channel", label: `#${c.name}`, href: `/community#${c.slug}`,
       s: q ? Math.max(score(c.name, q), score(c.slug, q)) : 0 })).filter((x) => x.s);
+    const guides = q.length >= 2 ? GUIDES.map((g) => ({ kind: "Guide", label: g.title, href: `/community#support/guide-${g.id}`,
+      s: Math.max(score(g.title, q), g.keywords.split(" ").some((w) => w.startsWith(q)) ? 1.5 : 0) })).filter((x) => x.s) : [];
     let players = [];
     if (q.length >= 2) {
       try {
@@ -65,7 +68,7 @@ export function openQuickJump() {
       } catch { /* not signed in: pages and channels only */ }
     }
     if (mine !== token) return;   // a newer search started
-    items = [...pages, ...chans, ...players].sort((a, b) => b.s - a.s).slice(0, 12);
+    items = [...pages, ...chans, ...guides, ...players].sort((a, b) => b.s - a.s).slice(0, 12);
     sel = 0;
     draw();
   };

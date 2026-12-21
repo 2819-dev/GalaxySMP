@@ -742,7 +742,7 @@ async function govAct(env, sql, b, c) {
                                RETURNING id`;
       if (!isMayor) {
         const uid = await userIdOf(sql, t.mayor_xuid);
-        if (uid) await notify(env, [uid], "towns", { title: `Building permit: ${title}`, body: `${me.gamertag} asked for a permit in ${t.name}.`, url: townUrl(t.id, "permits"), tag: `town-permit-${row.id}` }).catch(() => {});
+        if (uid) await notify(env, [uid], "permits", { title: `Building permit: ${title}`, body: `${me.gamertag} asked for a permit in ${t.name}.`, url: townUrl(t.id, "permits"), tag: `town-permit-${row.id}` }).catch(() => {});
       }
       return done(isMayor ? "Asked. Staff approve it next." : "Asked. The mayor and staff both need to approve it.");
     }
@@ -763,9 +763,9 @@ async function govAct(env, sql, b, c) {
       const uid = await userIdOf(sql, x.xuid);
       if (status === "approved") {
         await systemLine(sql, t.id, `Building permit #${x.id} approved: ${x.title}.`);
-        if (uid) await notify(env, [uid], "towns", { title: "Building permit approved", body: `${x.title} (${t.name}). You can start building.`, url: townUrl(t.id, "permits"), tag: `town-permit-${x.id}` }).catch(() => {});
+        if (uid) await notify(env, [uid], "permits", { title: "Building permit approved", body: `${x.title} (${t.name}). You can start building.`, url: townUrl(t.id, "permits"), tag: `town-permit-${x.id}` }).catch(() => {});
       } else if (status === "declined" && uid) {
-        await notify(env, [uid], "towns", { title: "Building permit declined", body: `${x.title} (${t.name})${note ? `: ${note}` : ""}`, url: townUrl(t.id, "permits"), tag: `town-permit-${x.id}` }).catch(() => {});
+        await notify(env, [uid], "permits", { title: "Building permit declined", body: `${x.title} (${t.name})${note ? `: ${note}` : ""}`, url: townUrl(t.id, "permits"), tag: `town-permit-${x.id}` }).catch(() => {});
       }
       return done(status === "approved" ? "Approved. The permit is active." : status === "declined" ? "Declined." : as === "mayor" ? "Approved by the mayor. Staff approve it next." : "Approved by staff. The mayor approves it next.");
     }

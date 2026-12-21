@@ -26,13 +26,13 @@ async function logCo(sql, id, actor, action, detail = "") {
   await sql`DELETE FROM company_log WHERE company_id = ${id}::bigint AND id < (SELECT id FROM company_log WHERE company_id = ${id}::bigint ORDER BY id DESC OFFSET 200::int LIMIT 1)`;
 }
 // Tell players about something (the bell inbox and Web Push). Best effort: a failed notification never breaks the action.
-export async function tell(env, sql, xuids, title, body, tag, url = "/biz/") {
+export async function tell(env, sql, xuids, title, body, tag, url = "/biz/", kind = "business") {
   try {
     const list = [...new Set((Array.isArray(xuids) ? xuids : [xuids]).filter(Boolean))];
     if (!list.length) return;
     const rows = await sql`SELECT u.id FROM players p JOIN users u ON u.mc_uuid = p.uuid WHERE p.xuid = ANY(${list}::text[])`;
     const ids = rows.map((r) => Number(r.id));
-    if (ids.length) await notify(env, ids, "business", { title, body, url, tag });
+    if (ids.length) await notify(env, ids, kind, { title, body, url, tag });
   } catch (e) { console.error("business notification failed", e); }
 }
 const onlyText = async (sql, v, max, label) => (String(v || "").trim() ? clean(sql, v, max, label) : "");

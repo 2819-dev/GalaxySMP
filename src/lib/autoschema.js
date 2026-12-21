@@ -1174,6 +1174,11 @@ export const PENDING = [
     "ALTER TABLE appeals ADD COLUMN IF NOT EXISTS staff_unread boolean NOT NULL DEFAULT false",
     "INSERT INTO schema_migrations (version) VALUES ('0147_appeal_messages') ON CONFLICT DO NOTHING",
   ]],
+  ["0148_dashboard_gallery", [
+    "ALTER TABLE message_images ADD COLUMN IF NOT EXISTS source text",
+    "CREATE INDEX IF NOT EXISTS messages_image_idx ON messages (id DESC) WHERE image_id IS NOT NULL AND deleted_at IS NULL",
+    "INSERT INTO schema_migrations (version) VALUES ('0148_dashboard_gallery') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

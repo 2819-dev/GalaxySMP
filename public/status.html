@@ -42,8 +42,9 @@
       </section>
 
       <section class="panel" style="padding:0;margin-top:16px">
-        <div class="grid" style="gap:0;grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div class="grid ss-stats" style="gap:0">
           <div class="stat"><div class="k">Players</div><div class="v" id="st-players">–</div></div>
+          <div class="stat"><div class="k">Server health</div><div class="v" id="ss-health" title="How smoothly the server runs: 20 ticks a second is perfect">–</div></div>
           <div class="stat"><div class="k">Version</div><div class="v" id="st-version">–</div></div>
         </div>
       </section>
@@ -63,6 +64,24 @@
       <p class="note small" data-hosting="realm" hidden style="margin-top:16px"><strong>GalaxySMP is currently a private, invite-only Minecraft Realm</strong> while we move to our own server. Joining details will be published here when we open to everyone.</p>
 
       <p class="text-3 small" style="margin-top:20px">Last checked <span id="st-checked">–</span>. <span id="st-source"></span></p>
+
+      <div class="ss-live">
+        <section class="panel ss-online" aria-labelledby="on-title">
+          <div class="ss-live-top">
+            <h2 id="on-title">Online now</h2>
+            <span class="ss-live-tag"><span class="online-pulse"></span>Live</span>
+          </div>
+          <div id="ss-online"><p class="text-3 small" style="margin:0">Loading…</p></div>
+        </section>
+        <section class="panel ss-chat" aria-labelledby="chat-title">
+          <div class="ss-live-top">
+            <h2 id="chat-title">Live chat</h2>
+            <a class="ss-live-open" href="/community#chat">Open #Chat</a>
+          </div>
+          <p class="text-3 small" style="margin:-4px 0 8px">What people are saying in game and on the website, as it happens.</p>
+          <div class="ss-chat-list" id="ss-chat" aria-live="polite"><p class="text-3 small" style="margin:0">Loading…</p></div>
+        </section>
+      </div>
 
       <section class="panel up-panel" style="margin-top:24px" aria-labelledby="up-title">
         <div class="up-top">

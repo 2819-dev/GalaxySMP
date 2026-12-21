@@ -17,6 +17,15 @@
 
   var seen = false;
   try { seen = sessionStorage.getItem("gsmp-intro") === "1"; sessionStorage.setItem("gsmp-intro", "1"); } catch (e) { /* private mode */ }
+  // Phones and the installed app start a new session every time they're opened, so there the full intro plays
+  // once a day (it's still collected in Loading screens); after that, only when a page is slow. Data Saver: never in full.
+  try {
+    var today = new Date().toDateString();
+    var phone = matchMedia("(pointer: coarse)").matches || matchMedia("(display-mode: standalone)").matches;
+    if (phone && localStorage.getItem("gsmp-intro-day") === today) seen = true;
+    if (phone) localStorage.setItem("gsmp-intro-day", today);
+    if (navigator.connection && navigator.connection.saveData) seen = true;
+  } catch (e) { /* storage blocked */ }
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var SLOW_MS = 400;          // later pages: only show if loading takes longer than this
   var BASE = 2400;            // the normal animation (ms)

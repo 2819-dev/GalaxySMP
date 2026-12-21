@@ -185,7 +185,7 @@ async function userIdsOf(sql, xuids) {
 export async function tell(env, sql, xuids, title, body, tag = "bank", url = "/community#bank") {
   try {
     const ids = await userIdsOf(sql, Array.isArray(xuids) ? xuids : [xuids]);
-    if (ids.length) await notify(env, ids, "business", { title, body, url, tag });
+    if (ids.length) await notify(env, ids, "bank", { title, body, url, tag });
   } catch (e) { console.error("bank notify failed", e); }
 }
 async function nameOf(sql, xuid) {

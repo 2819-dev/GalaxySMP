@@ -371,9 +371,12 @@ export function pollDialog(done, toast, { channelId = null, channelName = "", ca
 // =====================================================================
 // Builds
 // =====================================================================
-export function renderBuilds(p, { toast }) {
+export function renderBuilds(p, { toast, sub }) {
   let sort = "new";
-  let kind = location.hash === "#builds-screenshots" ? "shot" : "build";  // Builds or the Screenshots wall
+  // Builds, the Screenshots wall, or the Gallery (every photo from around GalaxySMP, in albums: gallery.js)
+  let kind = sub === "gallery" || location.hash === "#builds/gallery" ? "gallery"
+    : sub === "screenshots" || location.hash === "#builds-screenshots" ? "shot" : "build";
+  const galleryBox = h("div");
   const grid = h("div", { class: "bd-grid" });
   const tabs = h("div", { class: "tabs-mini" });
   const add = h("button", { class: "btn btn-primary btn-sm", type: "button" });
@@ -381,17 +384,25 @@ export function renderBuilds(p, { toast }) {
   const intro1 = h("p", { class: "text-2", style: "margin:0" });
   const kinds = h("div", { class: "staff-tabs bd-kinds", role: "tablist" });
   const drawKind = () => {
-    kinds.replaceChildren(...[["build", "Builds"], ["shot", "Screenshots"]].map(([k, label]) => h("button", { type: "button", role: "tab", "aria-selected": String(k === kind), text: label,
-      onclick: () => { kind = k; drawKind(); load(); } })));
+    kinds.replaceChildren(...[["build", "Builds"], ["shot", "Screenshots"], ["gallery", "Gallery"]].map(([k, label]) => h("button", { type: "button", role: "tab", "aria-selected": String(k === kind), text: label,
+      onclick: () => {
+        kind = k; drawKind();
+        history.replaceState(history.state, "", k === "gallery" ? "#builds/gallery" : k === "shot" ? "#builds/screenshots" : "#builds");
+        load();
+      } })));
+    const gallery = kind === "gallery";
+    intro1.closest?.(".panel")?.toggleAttribute("hidden", gallery);
+    botw.hidden = gallery; grid.hidden = gallery; galleryBox.hidden = !gallery;
+    if (gallery) return;
     add.textContent = kind === "shot" ? "Share a screenshot" : "Share a build";
     intro1.textContent = kind === "shot"
       ? "Your best moments on GalaxySMP: sunsets, funny fails, Bedwars wins. Post up to 4 screenshots with a caption, and like your favorites."
       : "Show off what you built. Like your favorites: the most liked build each week becomes Build of the Week and its builder gets a badge.";
   };
-  drawKind();
   p.append(h("div", { class: "cp-wrap bd-wrap" }, kinds,
     h("div", { class: "panel cx-intro" }, intro1, h("div", { class: "cx-row", style: "justify-content:space-between;margin-top:10px" }, tabs, add)),
-    botw, grid));
+    botw, grid, galleryBox));
+  drawKind();
   for (const [key, label] of [["new", "New"], ["week", "This week"], ["top", "Top"]]) {
     const b = h("button", { type: "button", "aria-pressed": String(key === sort), text: label });
     b.addEventListener("click", () => { sort = key; tabs.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); load(); });
@@ -399,6 +410,10 @@ export function renderBuilds(p, { toast }) {
   }
   add.addEventListener("click", () => (kind === "shot" ? shotDialog(load, toast) : buildDialog(load, toast)));
   async function load() {
+    if (kind === "gallery") {
+      if (!galleryBox.childElementCount) import("/js/gallery.js").then((m) => m.renderGallery(galleryBox, { toast })).catch((e) => galleryBox.replaceChildren(h("p", { class: "text-3", text: e.message })));
+      return;
+    }
     let d;
     try { d = await getJson(`/api/community/builds?sort=${sort}&kind=${kind}`); } catch (e) { grid.replaceChildren(h("p", { class: "text-3", text: e.message })); return; }
     const winner = d.builds.find((b) => b.id === d.botwId);
