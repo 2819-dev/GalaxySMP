@@ -115,7 +115,7 @@ async function signOut() {
 function signIn(msg = "") {
   const main = /(^|\.)galaxymc\.us$/.test(location.hostname) ? "https://galaxymc.us" : "";
   app.replaceChildren(h("div", { class: "biz-auth" }, h("div", { class: "biz-auth-card" },
-    h("img", { class: "biz-logo", src: "/biz/icon-192.png", alt: "", width: 44, height: 44 }),
+    h("img", { class: "biz-logo", src: "/biz/icon-192.png?v=2", alt: "", width: 44, height: 44 }),
     h("h1", { text: "Galaxy Business" }),
     h("p", { text: "The professional network of GalaxySMP. Build your profile, follow people and companies, find a job and run your business." }),
     msg ? h("p", { class: "form-error", role: "alert", text: msg }) : null,
@@ -153,7 +153,7 @@ function shell() {
     svg("search"), h("input", { name: "q", type: "search", placeholder: "Search people, companies and jobs", "aria-label": "Search", autocomplete: "off", maxlength: 60 }));
   app.replaceChildren(h("div", { class: "biz-shell" },
     h("header", { class: "biz-top biz-topnav" },
-      h("a", { class: "biz-brand", href: "#/home" }, h("img", { class: "biz-logo", src: "/biz/icon-192.png", alt: "", width: 30, height: 30 }), h("span", { class: "biz-brand-name", text: "Galaxy Business" })),
+      h("a", { class: "biz-brand", href: "#/home" }, h("img", { class: "biz-logo", src: "/biz/icon-192.png?v=2", alt: "", width: 30, height: 30 }), h("span", { class: "biz-brand-name", text: "Galaxy Business" })),
       search,
       h("h1", { id: "biz-title", class: "biz-title-phone" }),
       h("span", { class: "biz-spacer" }),

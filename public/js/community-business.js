@@ -12,7 +12,7 @@ export function renderBusiness(p) {
   const installed = isInstalled();
   p.append(h("div", { class: "cb-gate" },
     h("div", { class: "cb-card" },
-      h("img", { class: "cb-icon", src: "/biz/icon-192.png", alt: "", width: 88, height: 88 }),
+      h("img", { class: "cb-icon", src: "/biz/icon-192.png?v=2", alt: "", width: 88, height: 88 }),
       installed
         ? h("h2", {}, "Business needs the ", h("b", { text: "Biz" }), " app.")
         : h("h2", { text: "Business is better in the app" }),

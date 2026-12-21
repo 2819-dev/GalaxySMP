@@ -1884,6 +1884,11 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
 - **Company HQ:** every company opens to an HQ with sales, money owed, payroll, what needs you (payday, applications, orders, bills, licenses, overdue tasks), quick actions, a setup checklist, your team and recent activity.
 - **#Business** in Community now takes you straight to the app.`,
   },
+  {
+    id: "2026-12-21-biz-new-icon",
+    title: "A new icon for Galaxy Business",
+    body: `The Galaxy Business app has a new icon: a pixel briefcase in GalaxySMP blue with the creeper face. If you added the app to your home screen before, remove it and add it again to see the new icon.`,
+  },
 
 ];
 
