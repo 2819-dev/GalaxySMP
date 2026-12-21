@@ -106,7 +106,7 @@ function shape(c, extra = {}) {
   return {
     id: Number(c.id), name: c.name, ticker: c.ticker, kind: c.kind, description: c.description, owner: c.owner_name,
     price, change24: base > 0 ? (price - base) / base : 0, marketCap: price * Number(c.shares_total), reserve, pool, total: Number(c.shares_total),
-    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, scale: Number(c.share_scale || 1), maxBuy: maxBuyAt(pool, Number(c.share_scale || 1)), visibility: c.visibility || "public", industry: c.industry || "other", emoji: c.emoji || "", logo: c.logo || "", tagline: c.tagline || "", cover: c.cover || "", accent: c.accent || "", profitShare: Number(c.profit_share_bp || 0) / 100, ...extra,
+    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, scale: Number(c.share_scale || 1), institution: c.institution || null, maxBuy: maxBuyAt(pool, Number(c.share_scale || 1)), visibility: c.visibility || "public", industry: c.industry || "other", emoji: c.emoji || "", logo: c.logo || "", tagline: c.tagline || "", cover: c.cover || "", accent: c.accent || "", profitShare: Number(c.profit_share_bp || 0) / 100, ...extra,
   };
 }
 
@@ -134,7 +134,7 @@ export async function listStocks(request, env) {
   const mine = new Map(held.map((h) => [Number(h.company_id), h]));
   const orders = who.user ? await sql`SELECT id, kind, what, status, message, created_at FROM stock_orders WHERE user_id = ${who.user.id} ORDER BY id DESC LIMIT 10`.then((r) => r.map((o) => ({ id: Number(o.id), kind: o.kind, what: o.what, status: o.status, message: o.message, at: o.created_at }))) : [];
   const slots = who.xuid ? await companySlots(env, sql, who.user.id, who.xuid) : { limit: 1, plan: "free", extra: 0 };
-  const mineCount = who.xuid ? (await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active'`)[0].n : 0;
+  const mineCount = who.xuid ? (await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active' AND institution IS DISTINCT FROM 'agency'`)[0].n : 0;
   const coRows = who.xuid ? await sql`SELECT company_id FROM company_members WHERE xuid = ${who.xuid} AND role = 'cofounder'` : [];
   const coSet = new Set(coRows.map((x) => Number(x.company_id)));
   const emRows = who.xuid ? await sql`SELECT company_id, title FROM company_employees WHERE xuid = ${who.xuid}` : [];
@@ -166,7 +166,7 @@ export async function listStocks(request, env) {
       value += sellNet; cost += Number(h.cost_cents);
     }
     s.watched = watch.has(s.id);
-    s.role = s.mine ? "founder" : coSet.has(s.id) && h ? "cofounder" : emSet.has(s.id) ? "employee" : h ? "shareholder" : null;
+    s.role = s.mine ? "founder" : coSet.has(s.id) && (h || r.institution === "agency") ? "cofounder" : emSet.has(s.id) ? "employee" : h ? "shareholder" : null;
     s.title = emSet.get(s.id) || null;
     s.invited = invSet.has(s.id);
     s.todo = todo.get(s.id) || null;
@@ -253,7 +253,7 @@ export async function foundCompany(request, env) {
 
 async function runFound(env, sql, who, { name, ticker, kind, description, seed, industry = "other", visibility = "public" }) {
   if (!(seed >= SEED_MIN && seed <= SEED_MAX)) throw new HttpError(400, `Put in between ${dollars(SEED_MIN)} and ${dollars(SEED_MAX)} to start the company.`);
-  const [{ n }] = await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active'`;
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active' AND institution IS DISTINCT FROM 'agency'`;
   const slots = await companySlots(env, sql, who.user.id, who.xuid);
   if (slots.limit != null && n >= slots.limit) throw new HttpError(403, `You're using ${slots.limit === 1 ? "your only company slot" : `all ${slots.limit} of your company slots`}. Get more in the Store (Company slots, from $1.00), or upgrade to Galaxy+ (3) or Galaxy Pro+ (5).`);
   const [dupe] = await sql`SELECT 1 AS x FROM companies WHERE ticker = ${ticker} OR lower(name) = lower(${name}) LIMIT 1`;
@@ -593,9 +593,9 @@ async function roleOf(sql, c, xuid) {
   const [h] = await sql`SELECT shares FROM stock_holdings WHERE company_id = ${Number(c.id)} AND xuid = ${xuid} AND shares > 0`;
   if (xuid === c.owner_xuid) return "founder";
   const [e] = await sql`SELECT 1 AS x FROM company_employees WHERE company_id = ${Number(c.id)} AND xuid = ${xuid}`;
-  if (!h) return e ? "employee" : null;
+  if (!h && c.institution !== "agency") return e ? "employee" : null;   // (an agency has no shares: its director runs it without any)
   const [m] = await sql`SELECT 1 AS x FROM company_members WHERE company_id = ${Number(c.id)} AND xuid = ${xuid} AND role = 'cofounder'`;
-  return m ? "cofounder" : e ? "employee" : "shareholder";
+  return m ? "cofounder" : e ? "employee" : h ? "shareholder" : null;
 }
 async function memberOnly(sql, who, id) {
   const c = await loadActive(sql, id);

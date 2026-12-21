@@ -30,6 +30,7 @@ import {
   dueByNow, LATE_FEE_BP, DEFAULT_AFTER_DAYS, BIZ_SALES_SHARE_BP, CARD_STATEMENT_DAYS, CARD_GRACE_DAYS, CARD_INTEREST_BP, CARD_LATE_FEE,
   mortgageDueByNow, MORTGAGE_DOWN_BP, MORTGAGE_LIMIT_X, MORTGAGE_WEEKS, MORTGAGE_MIN, MORTGAGE_MAX_OPEN, savingsDaily, SAVINGS_WEEKLY_BP, DEPOSIT_BASE, depositForPriority, TAX_DEFAULTS, plotTax, plotArea, TAX_DUE_DAYS, PROFIT_SHARE_MAX_BP,
 } from "../../public/js/bank-math.js";
+import { salesTax } from "../../public/js/gov-math.js";
 
 const DAY = 864e5;
 export const num = (v) => Number(v || 0);
@@ -574,6 +575,7 @@ export async function companyMove(request, env, ctx, url, params) {
   const cents = amountOf(body.amount);
   const out = body.direction === "out";
   const c = await runsCompany(sql, who, params.id, out);
+  if (out && c.institution === "agency") throw new HttpError(403, "An agency's money belongs to the government. Return it there from the Government page.");
   if (!out) await assertBanked(sql, c.id, c.name);
   const acct = await companyAccount(sql, c.id, c.name);
   const { checking } = await playerAccounts(sql, who.xuid);
@@ -616,6 +618,7 @@ export async function companyLoan(request, env, ctx, url, params) {
 export async function setProfitShare(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "pshare");
   const c = await runsCompany(sql, who, params.id, true);
+  if (c.institution === "agency") throw new HttpError(400, "A government agency doesn't share profits.");
   const pct = Number((await readJson(request)).pct);
   if (!(pct >= 0 && pct <= PROFIT_SHARE_MAX_BP / 100)) throw new HttpError(400, `Pick 0 to ${PROFIT_SHARE_MAX_BP / 100}%.`);
   const bp = Math.round(pct * 100);
@@ -632,10 +635,22 @@ export async function companyIncome(env, sql, companyId, cents, kind, memo, ref 
   const bal = await credit(sql, acct.id, cents, kind, memo, ref);
   if (bal === null) return true;   // already counted (same ref)
   // a franchise pays its brand the royalty share first (industry.js)
+  if (kind === "sale") await takeSalesTax(sql, Number(c.id), cents, acct.id).catch((e) => console.error("sales tax failed", e));
   if (kind !== "royalty") await import("./industry.js").then((m) => m.takeRoyalty(sql, Number(c.id), cents, kind, acct.id)).catch((e) => console.error("royalty failed", e));
   const [loan] = await sql`SELECT * FROM bank_loans WHERE company_id = ${Number(c.id)} AND kind = 'business' AND status <> 'paid' ORDER BY id LIMIT 1`;
   if (loan) await payLoan(env, sql, loan, acct.id, Math.floor((cents * BIZ_SALES_SHARE_BP) / 10_000), `${BIZ_SALES_SHARE_BP / 100}% of a sale to loan #${loan.id}`).catch((e) => console.error("loan share failed", e));
   return true;
+}
+
+// The government's sales tax on a sale in game (Government > Taxes; 0% until it's set). Government companies don't pay it.
+async function takeSalesTax(sql, companyId, cents, accountId) {
+  const { salesTaxRate } = await import("./government.js");
+  const { bp, gov } = await salesTaxRate(sql);
+  const tax = salesTax(cents, bp);
+  if (!(tax > 0)) return;
+  const [c] = await sql`SELECT name, institution FROM companies WHERE id = ${companyId}`;
+  if (!c || c.institution === "government" || c.institution === "agency") return;
+  await transfer(sql, accountId, (await companyAccount(sql, gov.id, gov.name)).id, tax, { kindOut: "sales tax", kindIn: "sales tax", memoOut: `${bp / 100}% sales tax`, memoIn: `Sales tax from ${c.name}` });
 }
 
 // ---------- property tax ----------
@@ -811,9 +826,14 @@ async function profitCron(env, sql) {
 }
 // A company that closed: whatever is left in its account goes to its Founder's checking.
 async function closedCron(env, sql) {
-  const rows = await sql`SELECT a.id, a.balance_cents, c.owner_xuid, c.name FROM bank_accounts a JOIN companies c ON c.id = a.company_id
+  const rows = await sql`SELECT a.id, a.balance_cents, c.owner_xuid, c.name, c.institution FROM bank_accounts a JOIN companies c ON c.id = a.company_id
                           WHERE a.kind = 'company' AND c.status <> 'active' AND a.balance_cents > 0 LIMIT 20`;
   for (const r of rows) {
+    if (r.institution === "agency") {   // a government agency's money goes back to the government, never to a person
+      const gov = await government(sql);
+      if (gov) await transfer(sql, Number(r.id), (await companyAccount(sql, gov.id, gov.name)).id, num(r.balance_cents), { kindOut: "closed", kindIn: "agency", memoOut: `Closed: returned to ${gov.name}`, memoIn: `${r.name} closed` });
+      continue;
+    }
     const to = (await playerAccounts(sql, r.owner_xuid)).checking.id;
     const ok = await transfer(sql, Number(r.id), to, num(r.balance_cents), { kindOut: "closed", kindIn: "received", memoOut: "Company closed: paid to the Founder", memoIn: `${r.name} closed: what was left in its account` });
     if (ok !== null) await tell(env, sql, r.owner_xuid, "Company account closed", `${r.name} closed, so the ${dollars(num(r.balance_cents))} in its account went to your checking.`);
@@ -841,6 +861,7 @@ export async function pluginCards(request, env) {
   const body = await readJson(request, 65536);
   const xuids = (Array.isArray(body.xuids) ? body.xuids : []).map(String).filter((x) => /^\d{1,20}$/.test(x)).slice(0, 200);
   const industry = await import("./industry.js").then((m) => m.pluginInfo(sql)).catch((e) => { console.error("license info failed", e); return {}; });
+  Object.assign(industry, await import("./government.js").then((m) => m.pluginInfo(sql)).catch((e) => { console.error("government info failed", e); return {}; }));
   if (!xuids.length) return json({ ok: true, cards: {}, lists: {}, unbanked: await unbankedCompanies(sql), ...industry });
   const cfg = await settings(sql);
   const [rows, checks] = await Promise.all([
@@ -895,9 +916,11 @@ export async function pluginDeposits(request, env) {
     if (d?.company === "government") {   // police fines, bail and court fees (GalaxyLink police.py)
       if (!(cents > 0 && cents <= MAX_AMOUNT)) { rejected.push(ref); continue; }
       try {
-        const gov = await government(sql);
-        // no government yet: the money just leaves the economy (a fine is still a fine)
-        if (gov) await credit(sql, (await companyAccount(sql, gov.id, gov.name)).id, cents, "fine", String(d.memo || "Fine").slice(0, 120), ref);
+        // to the agency it belongs to (d.agency: "dmv", "police"...), or the government. No government yet: the money just
+        // leaves the economy (a fine is still a fine)
+        const { govIncome } = await import("./government.js");
+        const agency = /^[a-z]{2,12}$/.test(String(d.agency || "")) ? String(d.agency) : null;
+        await govIncome(sql, agency, cents, !agency || agency === "police" || agency === "courts" ? "fine" : "fee", String(d.memo || "Fine").slice(0, 120), ref);
         done.push(ref);
       } catch (e) {
         if (/duplicate key/.test(String(e.message))) done.push(ref);

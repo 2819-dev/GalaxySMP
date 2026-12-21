@@ -1226,6 +1226,11 @@ export const PENDING = [
     "ALTER TABLE trades ADD COLUMN IF NOT EXISTS want_label text NOT NULL DEFAULT ''",
     "INSERT INTO schema_migrations (version) VALUES ('0154_trade_extras') ON CONFLICT DO NOTHING",
   ]],
+  // The Street Sign isn't for sale: correct the update post that said so.
+  ["0155_street_sign_note", [
+    "UPDATE news_posts SET body = replace(replace(body, ' Buy them for $150 with **/street**; they can''t be crafted.', ' Only admins can get them; they can''t be bought or crafted.'), 'GalaxyLink 2.162.0', 'GalaxyLink 2.163.0') WHERE title = 'Streets, addresses and GPS' AND tag = 'release'",
+    "INSERT INTO schema_migrations (version) VALUES ('0155_street_sign_note') ON CONFLICT DO NOTHING",
+  ]],
   // Malls (stores, leases, rent, requests, announcements) and job roles a Founder makes. Companies that already call
   // themselves a mall start as one, with their first 30-day Mall license.
   ["0156_mall", [
@@ -1249,10 +1254,27 @@ export const PENDING = [
     "INSERT INTO biz_licenses (company_id, kind, status, note, applied_by, decided_by, decided_at, expires_at) SELECT company_id, 'mall', 'active', 'Open before Mall licenses started', 'GalaxySMP', 'GalaxySMP', now(), now() + interval '30 days' FROM biz_malls ON CONFLICT DO NOTHING",
     "INSERT INTO schema_migrations (version) VALUES ('0156_mall') ON CONFLICT DO NOTHING",
   ]],
-  // The Street Sign isn't for sale: correct the update post that said so.
-  ["0155_street_sign_note", [
-    "UPDATE news_posts SET body = replace(replace(body, ' Buy them for $150 with **/street**; they can''t be crafted.', ' Only admins can get them; they can''t be bought or crafted.'), 'GalaxyLink 2.162.0', 'GalaxyLink 2.163.0') WHERE title = 'Streets, addresses and GPS' AND tag = 'release'",
-    "INSERT INTO schema_migrations (version) VALUES ('0155_street_sign_note') ON CONFLICT DO NOTHING",
+  // The government: agencies, services, officials, laws, petitions and notices (src/routes/government.js).
+  ["0157_government", [
+    "ALTER TABLE companies DROP CONSTRAINT IF EXISTS companies_institution_check",
+    "ALTER TABLE companies ADD CONSTRAINT companies_institution_check CHECK (institution IN ('bank', 'network', 'government', 'agency'))",
+    "CREATE TABLE IF NOT EXISTS gov_agencies (company_id bigint PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE, gov_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, kind text NOT NULL DEFAULT 'custom', open boolean NOT NULL DEFAULT true, hours text NOT NULL DEFAULT '', place text NOT NULL DEFAULT '', dim text, x integer, y integer, z integer, head_xuid text, head_name text NOT NULL DEFAULT '', keeps_income boolean NOT NULL DEFAULT true, funding_cents bigint NOT NULL DEFAULT 0 CHECK (funding_cents >= 0), last_funded_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE TABLE IF NOT EXISTS gov_services (id bigserial PRIMARY KEY, agency_id bigint NOT NULL REFERENCES gov_agencies(company_id) ON DELETE CASCADE, name text NOT NULL, about text NOT NULL DEFAULT '', fee_cents bigint NOT NULL DEFAULT 0 CHECK (fee_cents >= 0), valid_days integer NOT NULL DEFAULT 0, active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE INDEX IF NOT EXISTS gov_services_agency ON gov_services (agency_id) WHERE active",
+    "CREATE TABLE IF NOT EXISTS gov_requests (id bigserial PRIMARY KEY, service_id bigint REFERENCES gov_services(id) ON DELETE SET NULL, agency_id bigint NOT NULL REFERENCES gov_agencies(company_id) ON DELETE CASCADE, service_name text NOT NULL, xuid text NOT NULL, name text NOT NULL, note text NOT NULL DEFAULT '', fee_cents bigint NOT NULL DEFAULT 0, valid_days integer NOT NULL DEFAULT 0, status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'denied', 'withdrawn', 'revoked')), answer text NOT NULL DEFAULT '', decided_by text, number text, created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz, expires_at timestamptz)",
+    "CREATE INDEX IF NOT EXISTS gov_requests_agency ON gov_requests (agency_id, status, id DESC)",
+    "CREATE INDEX IF NOT EXISTS gov_requests_xuid ON gov_requests (xuid, id DESC)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS gov_requests_number ON gov_requests (number) WHERE number IS NOT NULL",
+    "CREATE TABLE IF NOT EXISTS gov_officials (gov_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, title text NOT NULL, powers jsonb NOT NULL DEFAULT '[]'::jsonb, salary_cents bigint NOT NULL DEFAULT 0 CHECK (salary_cents >= 0), last_paid_at timestamptz NOT NULL DEFAULT now(), created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (gov_id, xuid))",
+    "CREATE TABLE IF NOT EXISTS gov_laws (id bigserial PRIMARY KEY, gov_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, title text NOT NULL, body text NOT NULL, category text NOT NULL DEFAULT 'other', fine_cents bigint NOT NULL DEFAULT 0, jail_minutes integer NOT NULL DEFAULT 0, status text NOT NULL DEFAULT 'voting' CHECK (status IN ('voting', 'active', 'rejected', 'repealed', 'withdrawn')), by_name text NOT NULL DEFAULT '', yes integer NOT NULL DEFAULT 0, no integer NOT NULL DEFAULT 0, vote_ends_at timestamptz, enacted_at timestamptz, ended_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE INDEX IF NOT EXISTS gov_laws_status ON gov_laws (gov_id, status)",
+    "CREATE TABLE IF NOT EXISTS gov_votes (law_id bigint NOT NULL REFERENCES gov_laws(id) ON DELETE CASCADE, xuid text NOT NULL, yes boolean NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (law_id, xuid))",
+    "CREATE TABLE IF NOT EXISTS gov_petitions (id bigserial PRIMARY KEY, gov_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, title text NOT NULL, body text NOT NULL, xuid text NOT NULL, name text NOT NULL, status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'declined', 'closed')), answer text NOT NULL DEFAULT '', answered_by text, answered_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE UNIQUE INDEX IF NOT EXISTS gov_petitions_one_open ON gov_petitions (gov_id, xuid) WHERE status = 'open'",
+    "CREATE TABLE IF NOT EXISTS gov_petition_signs (petition_id bigint NOT NULL REFERENCES gov_petitions(id) ON DELETE CASCADE, xuid text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (petition_id, xuid))",
+    "CREATE TABLE IF NOT EXISTS gov_notices (id bigserial PRIMARY KEY, gov_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, agency_id bigint REFERENCES gov_agencies(company_id) ON DELETE CASCADE, title text NOT NULL, body text NOT NULL, by_name text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE INDEX IF NOT EXISTS gov_notices_gov ON gov_notices (gov_id, id DESC)",
+    "INSERT INTO schema_migrations (version) VALUES ('0157_government') ON CONFLICT DO NOTHING",
   ]],
 ];
 

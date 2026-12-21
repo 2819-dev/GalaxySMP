@@ -591,12 +591,8 @@ async function ledger(sql, townId, cents, kind, memo, who = null) {
 async function toGovernment(sql, cents, memo) {
   if (!(cents > 0)) return;
   try {
-    const { government } = await import("./banks.js");
-    const g = await government(sql);
-    if (!g) return;
-    const bank = await import("./bank.js");
-    const acct = await bank.companyAccount(sql, g.id, g.name);
-    await bank.credit(sql, acct.id, cents, "town", memo);
+    const { govIncome } = await import("./government.js");
+    await govIncome(sql, "utilities", cents, "town", memo);
   } catch (e) { console.error("town payment to the government failed", e); }
 }
 // Pays what the town owes for utilities from the treasury, if it has enough. Turns cut services back on.

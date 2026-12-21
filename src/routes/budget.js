@@ -9,25 +9,35 @@ import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { isOwner } from "../lib/names.js";
+import { POWER_KEYS } from "../../public/js/gov-math.js";
 import { me, linked, clean, dollars } from "./stocks.js";
 import { playerAccounts, companyAccount, transfer, tell, runsCompany, amountOf } from "./bank.js";
 import { government } from "./banks.js";
 
-export const CATEGORIES = [["projects", "Town projects"], ["works", "Public works"], ["events", "Events and prizes"], ["salaries", "Salaries"], ["grants", "Business grants"], ["other", "Other"]];
+export const CATEGORIES = [["projects", "Town projects"], ["works", "Public works"], ["events", "Events and prizes"], ["salaries", "Salaries"], ["agencies", "Agency funding"], ["grants", "Business grants"], ["other", "Other"]];
 const CAT = Object.fromEntries(CATEGORIES);
 // where the government's money comes from (bank_tx kinds on its account)
-const INCOME_NAMES = { "property tax": "Property tax", "trading tax": "Stock trading tax", "agent license": "Real estate licenses", fine: "Police fines, bail and court fees", deposit: "Added by the government", received: "Received", transfer: "Transfers" };
+const INCOME_NAMES = { "property tax": "Property tax", "trading tax": "Stock trading tax", "agent license": "Real estate licenses", fine: "Police fines, bail and court fees", fee: "Fees and licenses", town: "Town utilities and upgrades", "sales tax": "Sales tax", agency: "Returned by agencies", deposit: "Added by the government", received: "Received", transfer: "Transfers" };
 const OUT_NAMES = { budget: "Budget spending", "owner draw": "Taken out by the government's Founder", sent: "Sent", transfer: "Transfers" };
 const MAX_OPEN_PROJECTS = 3;   // per town
 const num = (v) => Number(v || 0);
 const siteOwner = (env, user) => Boolean(user) && isOwner(env, user.username, user.platform === "bedrock");
 
-async function runsGov(env, sql, who, gov) {
+async function leadsGov(env, sql, who, gov) {
   if (!gov) return false;
   if (siteOwner(env, who.user)) return true;
   if (!who.xuid) return false;
   try { await runsCompany(sql, who, gov.id); return true; } catch { return false; }
 }
+// What someone may do in the government: { leader, title, powers }. Its Founder and the server owner can do everything;
+// officials what their powers say (government.js officials).
+export async function govAccess(env, sql, who, gov) {
+  if (!gov) return { leader: false, title: "", powers: new Set() };
+  if (await leadsGov(env, sql, who, gov)) return { leader: true, title: gov.owner_xuid === who.xuid ? "President" : "", powers: new Set(POWER_KEYS) };
+  const [o] = who.xuid ? await sql`SELECT title, powers FROM gov_officials WHERE gov_id = ${gov.id} AND xuid = ${who.xuid}` : [];
+  return { leader: false, title: o?.title || "", powers: new Set((Array.isArray(o?.powers) ? o.powers : []).filter((k) => POWER_KEYS.includes(k))) };
+}
+const runsGov = async (env, sql, who, gov) => (await govAccess(env, sql, who, gov)).powers.has("budget");
 async function myTown(sql, xuid) {
   if (!xuid) return null;
   const [t] = await sql`SELECT t.id, t.name, m.role FROM town_members m JOIN towns t ON t.id = m.town_id WHERE m.xuid = ${xuid}`;
@@ -80,7 +90,7 @@ export async function budgetView(request, env) {
   });
 }
 
-async function payFromGov(env, sql, gov, { cents, category, purpose, toKind, toName, toAcct, toRef, projectId = null, byName }) {
+export async function payFromGov(env, sql, gov, { cents, category, purpose, toKind, toName, toAcct, toRef, projectId = null, byName }) {
   const acct = await companyAccount(sql, gov.id, gov.name);
   const left = await transfer(sql, Number(acct.id), Number(toAcct), cents, { kindOut: "budget", kindIn: "government", memoOut: `${CAT[category]}: ${purpose}`.slice(0, 140), memoIn: `From ${gov.name}: ${purpose}`.slice(0, 140) });
   if (left === null) throw new HttpError(409, `The government's account doesn't have ${dollars(cents)}. It has ${dollars(num(acct.balance_cents))}.`);

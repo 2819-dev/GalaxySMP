@@ -10,7 +10,7 @@ import { permsOf, recordHire, findReferral, claimReferral, undoReferral, referra
 import { MAX_QUESTIONS, MAX_QUESTION, MAX_ANSWER } from "../../public/js/industry-math.js";
 
 const optional = async (sql, v, max, label) => (String(v || "").trim() ? clean(sql, v, max, label) : "");   // empty is allowed
-const tierFor = async (env, sql, c) => BIZ_TIERS[await bizTier(env, sql, c.owner_xuid)];
+const tierFor = async (env, sql, c) => BIZ_TIERS[c.institution === "agency" ? "pro" : await bizTier(env, sql, c.owner_xuid)];
 
 async function log(sql, id, actor, action, detail = "") {
   await sql`INSERT INTO company_log (company_id, actor, action, detail) VALUES (${id}::bigint, ${actor}::text, ${action}::text, ${detail}::text)`;

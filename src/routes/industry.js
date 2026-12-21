@@ -26,7 +26,7 @@ import { can } from "../lib/perms.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { me, linked, clean, loadActive, roleOf, canSee, debit, pay, dollars } from "./stocks.js";
 import { companyAccount, companyBank, credit, take, transfer } from "./bank.js";
-import { government } from "./banks.js";
+import { govIncome } from "./government.js";
 import { tell, permsOf } from "./bizteam.js";
 import {
   LICENSES, LICENSE_KINDS, LICENSE_DAYS, RENEW_GRACE_DAYS, PERMITS, PERMIT_KINDS, REGISTER_PERMITS, PERMIT_MAX_DAYS, PERMIT_AHEAD_DAYS,
@@ -89,8 +89,7 @@ async function refundFee(sql, companyId, cents, memo) {
 }
 async function toGovernment(sql, cents, memo) {
   if (!(cents > 0)) return;
-  const gov = await government(sql);
-  if (gov) await credit(sql, (await companyAccount(sql, gov.id, gov.name)).id, cents, "fee", memo).catch((e) => console.error("fee to government failed", e));
+  await govIncome(sql, "licensing", cents, "fee", memo).catch((e) => console.error("fee to government failed", e));
 }
 
 // ---------- licenses ----------

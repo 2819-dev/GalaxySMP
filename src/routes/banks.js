@@ -42,6 +42,7 @@ const INST_DEFAULTS = {
   bank: { color: "#2457eb", slogan: "", atmFee: 0, loanRatePct: 100, savingsBp: 50, lendingOn: true, cardsOn: true, reserve: 0, maxLoan: 0 },
   network: { color: "#2457eb", slogan: "", feeBp: 0 },
   government: { color: "#2457eb", slogan: "" },
+  agency: { slogan: "" },   // a government agency (government.js)
 };
 export const instSettings = (c) => ({ ...INST_DEFAULTS[c.institution], ...(c.inst_settings && typeof c.inst_settings === "object" ? c.inst_settings : {}) });
 
@@ -64,7 +65,7 @@ export async function government(sql) {
   return g ? { ...g, id: Number(g.id) } : null;
 }
 async function activeInst(sql, id, type = null) {
-  const [c] = await sql`SELECT * FROM companies WHERE id = ${Math.floor(Number(id) || 0)}::bigint AND status = 'active' AND institution IS NOT NULL`;
+  const [c] = await sql`SELECT * FROM companies WHERE id = ${Math.floor(Number(id) || 0)}::bigint AND status = 'active' AND institution IN ('bank', 'network', 'government')`;
   if (!c || (type && c.institution !== type)) throw new HttpError(404, type === "network" ? "That card network isn't open." : type === "bank" ? "That bank isn't open." : "Not found.");
   return { ...c, id: Number(c.id), settings: instSettings(c) };
 }
@@ -80,7 +81,7 @@ export async function listInstitutions(request, env) {
   const who = await me(request, env, sql);
   const [rows, products, places, customers, mine, invites, cfg] = await Promise.all([
     sql`SELECT c.*, (SELECT count(*) FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${who.xuid || ""}::text AND m.role = 'cofounder')::int AS cof
-          FROM companies c WHERE c.institution IS NOT NULL AND c.status = 'active' ORDER BY c.institution, c.name`,
+          FROM companies c WHERE c.institution IN ('bank', 'network', 'government') AND c.status = 'active' ORDER BY c.institution, c.name`,
     sql`SELECT p.*, n.name AS network_name FROM bank_card_products p LEFT JOIN companies n ON n.id = p.network_id ORDER BY p.bank_id, p.kind, p.weekly_fee_cents, p.id`,
     sql`SELECT bank_id, kind, count(*)::int AS n FROM bank_places WHERE bank_id IS NOT NULL GROUP BY bank_id, kind`,
     sql`SELECT bank_id, count(*)::int AS n FROM bank_accounts WHERE kind = 'checking' AND bank_id IS NOT NULL GROUP BY bank_id`,
@@ -238,7 +239,7 @@ export async function instOverview(request, env) {
                                 (SELECT COALESCE(sum(balance_cents), 0) FROM bank_accounts a WHERE a.bank_id = c.id) AS held,
                                 (SELECT count(DISTINCT COALESCE(a.xuid, 'co' || a.company_id::text)) FROM bank_accounts a WHERE a.bank_id = c.id)::int AS customers,
                                 (SELECT COALESCE(sum(GREATEST(0, l.total_cents + l.fees_cents - l.paid_cents)), 0) FROM bank_loans l WHERE l.bank_id = c.id AND l.status <> 'paid') AS lent
-                           FROM companies c WHERE c.institution IS NOT NULL AND c.status = 'active'
+                           FROM companies c WHERE c.institution IN ('bank', 'network', 'government') AND c.status = 'active'
                             AND (${owner}::boolean OR c.owner_xuid = ${who.xuid} OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${who.xuid} AND m.role = 'cofounder'))
                           ORDER BY c.institution, c.name`;
   const [cfg] = await sql`SELECT value FROM economy_config WHERE key = 'bank'`;
@@ -262,6 +263,7 @@ export async function instSettingsSave(request, env, ctx, url, params) {
     next.reserve = intIn(b.reserve, 0, 1_000_000_000_00, cur.reserve || 0);
     next.maxLoan = intIn(b.maxLoan, 0, 1_000_000_000_00, cur.maxLoan || 0);
   } else if (c.institution === "network") next.feeBp = intIn(b.feeBp, 0, NETWORK_FEE_MAX_BP, cur.feeBp);
+  if (c.institution === "government" && cur.salesTaxBp) next.salesTaxBp = cur.salesTaxBp;   // set on the Government page
   await sql`UPDATE companies SET inst_settings = ${JSON.stringify(next)}::jsonb WHERE id = ${c.id}`;
   return json({ ok: true, settings: next, message: `${c.name} settings saved.` });
 }
@@ -281,6 +283,15 @@ export async function instTransfer(request, env, ctx, url, params) {
     INSERT INTO stock_holdings (company_id, xuid, name, shares, cost_cents) SELECT ${c.id}::bigint, ${p.xuid}::text, ${p.gamertag}::text, shares, cost_cents FROM old
     ON CONFLICT (company_id, xuid) DO UPDATE SET shares = stock_holdings.shares + excluded.shares, name = excluded.name`;
   await sql`DELETE FROM company_members WHERE company_id = ${c.id} AND xuid = ${p.xuid}`.catch(() => {});
+  if (c.institution === "government") {   // its agencies go with it (government.js)
+    const ags = await sql`UPDATE companies SET owner_xuid = ${p.xuid}::text, owner_user_id = ${p.user_id ? Number(p.user_id) : null}::bigint, owner_name = ${p.gamertag}::text
+                           WHERE institution = 'agency' AND status = 'active' AND id IN (SELECT company_id FROM gov_agencies WHERE gov_id = ${c.id}) RETURNING id`;
+    for (const a of ags) {
+      await sql`UPDATE stock_holdings SET xuid = ${p.xuid}::text, name = ${p.gamertag}::text WHERE company_id = ${Number(a.id)} AND xuid = ${old}::text`;
+      await sql`DELETE FROM company_members WHERE company_id = ${Number(a.id)} AND xuid = ${p.xuid}`;
+    }
+    await sql`DELETE FROM gov_officials WHERE gov_id = ${c.id} AND xuid = ${p.xuid}`;
+  }
   await tell(env, sql, p.xuid, `You now own ${c.name}`, `${who.name} handed ${c.name} (${INSTITUTIONS[c.institution]}) to you. Manage it in #Bank > Banks.`);
   return json({ ok: true, message: `${c.name} now belongs to ${p.gamertag}.` });
 }

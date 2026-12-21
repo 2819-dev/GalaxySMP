@@ -33,6 +33,15 @@ export const ALLOWED = [
   ["POST", /^\/api\/industry\/\d{1,12}\/(factories\/\d{1,12}\/(orders|close)|orders\/\d{1,12}\/cancel|wholesale\/\d{1,12}\/close|branches\/\d{1,12}\/close)$/],
   ["POST", /^\/api\/industry\/admin\/(licenses|permits)\/\d{1,12}$/],          // staff: the government (the route checks the rank)
   ["GET", /^\/api\/industry\/admin$/],                    // staff: change any company's settings (the route checks the rank)
+  // the government (/government)
+  ["GET", /^\/api\/government$/],
+  ["GET", /^\/api\/government\/agencies\/\d{1,12}$/],
+  ["GET", /^\/api\/government\/documents\/[A-Za-z]{3,5}-\d{1,12}$/],
+  ["POST", /^\/api\/government\/(agencies|laws|petitions|notices)$/],
+  ["POST", /^\/api\/government\/agencies\/\d{1,12}(\/(head|services))?$/],
+  ["POST", /^\/api\/government\/services\/\d{1,12}\/apply$/],
+  ["POST", /^\/api\/government\/(requests|petitions|laws)\/\d{1,12}$/],
+  ["POST", /^\/api\/government\/laws\/\d{1,12}\/vote$/],
   // logos and pictures for Logo Signs (logosigns.py)
   ["GET", /^\/api\/biz\/designs$/],
   ["GET", /^\/api\/biz\/designs\/[a-z0-9-]{4,48}\/game$/],

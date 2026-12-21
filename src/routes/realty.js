@@ -15,6 +15,7 @@ import { voiceStub } from "./voice.js";
 import { me, linked, clean, dollars } from "./stocks.js";
 import { playerAccounts, companyAccount, tell } from "./bank.js";
 import { government } from "./banks.js";
+import { govPayee } from "./government.js";
 
 export const LICENSE_FEE = 100_000;            // $1,000, once, to the government
 export const COMMISSION_MIN_BP = 50, COMMISSION_MAX_BP = 1000, COMMISSION_DEFAULT_BP = 300;
@@ -83,7 +84,8 @@ export async function saveAgent(request, env) {
   const gov = await government(sql);
   const { checking } = await playerAccounts(sql, who.xuid);
   if (gov) {
-    const govAcct = await companyAccount(sql, gov.id, gov.name);
+    const to = await govPayee(sql, "housing", gov);   // the housing agency, when there is one
+    const govAcct = await companyAccount(sql, to.id, to.name);
     const [r] = await sql`
       WITH d AS (UPDATE bank_accounts SET balance_cents = balance_cents - ${LICENSE_FEE}::bigint WHERE id = ${Number(checking.id)}::bigint AND balance_cents >= ${LICENSE_FEE}::bigint RETURNING id, balance_cents),
       t1 AS (INSERT INTO bank_tx (account_id, cents, balance_after, kind, memo) SELECT id, ${-LICENSE_FEE}::bigint, balance_cents, 'agent license', 'Real estate agent license' FROM d RETURNING 1),

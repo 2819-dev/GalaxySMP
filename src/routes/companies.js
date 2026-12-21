@@ -36,7 +36,7 @@ async function findPlayer(sql, name) {
 export async function manageView(request, env, ctx, url, params) {
   const { sql, who, c, role } = await leaders(request, env, params, false);
   const id = Number(c.id);
-  const tierKey = await bizTier(env, sql, c.owner_xuid), T = BIZ_TIERS[tierKey];
+  const tierKey = c.institution === "agency" ? "pro" : await bizTier(env, sql, c.owner_xuid), T = BIZ_TIERS[tierKey];
   const [[ledger], employees, invites, log] = await Promise.all([
     sql`SELECT COALESCE(sum(amount_cents - fee_cents) FILTER (WHERE from_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days'), 0)::bigint AS income,
                COALESCE(sum(amount_cents) FILTER (WHERE to_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days'), 0)::bigint AS spent,
@@ -98,7 +98,7 @@ export async function employeeSet(request, env, ctx, url, params) {
   const wage = Math.floor(Number(body.wage) || 0);
   if (!(wage >= 0 && wage <= MAX_WAGE)) throw new HttpError(400, `A wage is between $0 and ${dollars(MAX_WAGE)} per payday.`);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_employees WHERE company_id = ${Number(c.id)} AND xuid <> ${p.xuid}`;
-  const T = BIZ_TIERS[await bizTier(env, sql, c.owner_xuid)];
+  const T = BIZ_TIERS[c.institution === "agency" ? "pro" : await bizTier(env, sql, c.owner_xuid)];
   if (n >= T.employees) throw new HttpError(400, `${T.name} companies can have up to ${T.employees} employees.${T.name === "BIZ Pro+" ? "" : " Galaxy+ and Galaxy Pro+ raise this."}`);
   await sql`INSERT INTO company_employees (company_id, xuid, name, title, wage_cents) VALUES (${Number(c.id)}::bigint, ${p.xuid}::text, ${p.gamertag}::text, ${title}::text, ${wage}::bigint)
             ON CONFLICT (company_id, xuid) DO UPDATE SET title = EXCLUDED.title, wage_cents = EXCLUDED.wage_cents, name = EXCLUDED.name`;
@@ -126,6 +126,7 @@ async function payrollFor(env, sql, c, actor) {
   // wages come from the company's bank account when it has enough, otherwise from the Founder's balance
   const acct = await companyAccount(sql, id, c.name);
   const fromBank = (await take(sql, acct.id, total, "payroll", `Payroll: ${emps.length} employee${emps.length === 1 ? "" : "s"}`)) !== null;
+  if (!fromBank && c.institution === "agency") throw new HttpError(409, `${c.name}'s account doesn't have ${dollars(total)} for payroll. Ask the government for funding.`);
   if (!fromBank) await debit(env, c.owner_xuid, total, `Payroll for ${c.ticker}`);
   const claim = await sql`UPDATE companies SET last_payroll_at = now() WHERE id = ${id} AND (last_payroll_at IS NULL OR last_payroll_at < now() - interval '1 day') RETURNING id`;
   if (!claim.length) {
@@ -224,6 +225,7 @@ export async function setIndustry(request, env, ctx, url, params) {
 export async function dissolve(request, env, ctx, url, params) {
   const { sql, who, c } = await leaders(request, env, params, true);
   const body = await readJson(request);
+  if (c.institution === "agency") throw new HttpError(400, "Close a government agency from the Government page in Galaxy Bank.");
   if (String(body.confirm || "").toUpperCase() !== c.ticker) throw new HttpError(400, `Type the ticker (${c.ticker}) to confirm.`);
   if (Date.now() < new Date(c.created_at).getTime() + FOUNDER_LOCK_DAYS * 864e5) throw new HttpError(403, `A company can be dissolved after its first ${FOUNDER_LOCK_DAYS} days.`);
   const fresh = await loadActive(sql, Number(c.id));
