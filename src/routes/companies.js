@@ -59,7 +59,7 @@ export async function manageView(request, env, ctx, url, params) {
     employees: employees.map((e) => ({ name: e.name, title: e.title, wage: Number(e.wage_cents), since: e.hired_at, jobRole: e.job_role || "" })),
     invites: invites.map((i) => ({ name: i.name, at: i.created_at })),
     log: log.map((l) => ({ actor: l.actor, action: l.action, detail: l.detail, at: l.created_at })),
-    payroll: { total: payroll, next: next && next > new Date() ? next.toISOString() : null },
+    payroll: { total: payroll, next: next && next > new Date() ? next.toISOString() : null, auto: Boolean(c.auto_payroll) },
     canDissolve: role === "founder" && new Date() >= lockEnds, dissolveFrom: lockEnds.toISOString(),
   });
 }
@@ -115,25 +115,61 @@ export async function employeeRemove(request, env, ctx, url, params) {
   return json({ ok: true, message: `${done[0].name} no longer works here.` });
 }
 
-// POST /api/stocks/:id/payroll   (Founder, once a day): pays every employee their wage out of the Founder's balance
-export async function runPayroll(request, env, ctx, url, params) {
-  const { sql, who, c } = await leaders(request, env, params, true);
-  await rateLimit(env, "POLL_LIMITER", `copay:${who.user.id}`);
+// Pays every employee their wage out of the Founder's balance, once a day. Used by "Run payroll" and by automatic payday.
+async function payrollFor(env, sql, c, actor) {
   const id = Number(c.id);
   const emps = await sql`SELECT xuid, name, wage_cents FROM company_employees WHERE company_id = ${id} AND wage_cents > 0`;
   const total = emps.reduce((a, e) => a + Number(e.wage_cents), 0);
   if (!total) throw new HttpError(400, "No employee has a wage yet.");
   if (c.last_payroll_at && Date.now() < new Date(c.last_payroll_at).getTime() + 864e5) throw new HttpError(429, "Payroll can run once a day.");
-  await debit(env, who.xuid, total, `Payroll for ${c.ticker}`);
+  await debit(env, c.owner_xuid, total, `Payroll for ${c.ticker}`);
   const claim = await sql`UPDATE companies SET last_payroll_at = now() WHERE id = ${id} AND (last_payroll_at IS NULL OR last_payroll_at < now() - interval '1 day') RETURNING id`;
   if (!claim.length) {
-    await pay(env, sql, who.xuid, who.name, total, `Stock market: payroll refund for ${c.ticker}`);
+    await pay(env, sql, c.owner_xuid, c.owner_name, total, `Stock market: payroll refund for ${c.ticker}`);
     throw new HttpError(429, "Payroll already ran today. Your money is on its way back.");
   }
   for (const e of emps) await queueReward(sql, { xuid: e.xuid, name: e.name, cents: Number(e.wage_cents), reason: `Stock market: wages from ${c.name}` });
   await sendRewards(env, sql).catch(() => {});
-  await logCo(sql, id, who.name, "payroll", `${emps.length} employee${emps.length === 1 ? "" : "s"}, ${dollars(total)}`);
-  return json({ ok: true, message: `Paid ${dollars(total)} in wages to ${emps.length} ${emps.length === 1 ? "employee" : "employees"}.` });
+  await logCo(sql, id, actor, "payroll", `${emps.length} employee${emps.length === 1 ? "" : "s"}, ${dollars(total)}`);
+  return { n: emps.length, total };
+}
+
+// POST /api/stocks/:id/payroll   (Founder, once a day): pays every employee their wage out of the Founder's balance
+export async function runPayroll(request, env, ctx, url, params) {
+  const { sql, who, c } = await leaders(request, env, params, true);
+  await rateLimit(env, "POLL_LIMITER", `copay:${who.user.id}`);
+  const { n, total } = await payrollFor(env, sql, c, who.name);
+  return json({ ok: true, message: `Paid ${dollars(total)} in wages to ${n} ${n === 1 ? "employee" : "employees"}.` });
+}
+
+// POST /api/stocks/:id/autopay { on }   (Founder): wages pay themselves every day, from the Founder's balance
+export async function setAutoPay(request, env, ctx, url, params) {
+  const { sql, who, c } = await leaders(request, env, params, true);
+  const on = Boolean((await readJson(request)).on);
+  await sql`UPDATE companies SET auto_payroll = ${on}::boolean, auto_payroll_tried_at = NULL WHERE id = ${Number(c.id)}`;
+  await logCo(sql, Number(c.id), who.name, "auto payday", on ? "on" : "off");
+  return json({ ok: true, autoPay: on, message: on ? "Automatic payday is on: wages are paid from your balance once a day, while the server is online." : "Automatic payday is off. Run payroll yourself." });
+}
+
+// Every few minutes: companies with automatic payday whose day is up. A payment that fails (not enough money, or the
+// server is offline) is tried again an hour later; the Founder is told once when they're short.
+export async function autoPayroll(env) {
+  const sql = getDb(env);
+  const due = await sql`SELECT * FROM companies WHERE status = 'active' AND auto_payroll AND frozen_at IS NULL
+                          AND (last_payroll_at IS NULL OR last_payroll_at < now() - interval '1 day')
+                          AND (auto_payroll_tried_at IS NULL OR auto_payroll_tried_at < now() - interval '1 hour')
+                          AND EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = companies.id AND e.wage_cents > 0)
+                        ORDER BY id LIMIT 20`;
+  for (const c of due) {
+    try {
+      await payrollFor(env, sql, c, "Automatic payday");
+      await sql`UPDATE companies SET auto_payroll_tried_at = NULL WHERE id = ${Number(c.id)}`;
+    } catch (e) {
+      await sql`UPDATE companies SET auto_payroll_tried_at = now() WHERE id = ${Number(c.id)}`;
+      if (e.offline) break;   // the server is offline: nobody can be paid right now
+      if (e.status === 409 && !c.auto_payroll_tried_at) await logCo(sql, Number(c.id), "Automatic payday", "payroll failed", String(e.message || "").slice(0, 160)).catch(() => {});
+    }
+  }
 }
 
 // POST /api/stocks/:id/rename { name }   (Founder, filing fee)

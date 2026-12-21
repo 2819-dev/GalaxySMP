@@ -1450,6 +1450,20 @@ Find it at galaxymc.us/partner.`,
 - **Fair play:** players can't hurt each other during the hunt, and leaving the arena pulls you back in. Type **/leave** to drop out.
 - **For staff:** start one from **Minigame Center > Minigame Staff > Giant Hunt**. The arena is where you stand, and you choose the giant (or a random player), the sign-up time, the length and the prize.
 - **Needs:** **GalaxyLink 2.127.0** and the giant size add-on.`,
+  },  {
+    id: "2026-12-21-shop-jobs",
+    title: "Shop jobs, delivery, receipts and live price signs",
+    body: `Shops with a Cash Register get new jobs, delivery, receipts and price signs, and wages can now pay themselves.
+- **New shop jobs:** give an employee the job title **Stocker**, **Security** or **Delivery** in **/business > Team** (Cashier works like before). Founders and Co-Founders can do every job.
+  - **Stocker:** restocks the shop's chests from their own inventory at the register. The stock still belongs to the shop owner.
+  - **Security:** can ask a player who's causing trouble to leave, which moves them just outside the shop.
+  - **Delivery:** picks up delivery orders at the register, finds the customer and hands the order over, and earns the delivery fee.
+- **Order for delivery:** turn on Delivery in the register's settings and set a fee. Customers then order from **/business > the company > Order for delivery**. They pay up front, and if nobody delivers within 24 hours they get everything back. Customers can cancel while an order waits.
+- **Receipts:** every sale (at the till, self checkout or delivery) gives the customer a paper receipt.
+- **Sales history:** the register owner sees the last 100 sales, with who bought what, when and from whom.
+- **Live price signs:** your shop's floating sign now lists what you sell, the prices and what's sold out, and it updates by itself. You can turn it off in your plot's **Shop name and sign** settings.
+- **Automatic payday:** Founders can turn on automatic payday (in **/business > Wages**, or in Manage company on the website). Wages are then paid from the Founder's balance once a day.
+- **Needs the update:** the in-game part uses **GalaxyLink 2.128.0**.`,
   },
 ];
 

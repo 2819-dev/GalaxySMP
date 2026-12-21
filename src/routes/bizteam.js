@@ -540,6 +540,8 @@ export async function referralHired(env, sql, c, ref, bonus, a) {
 // ---------- the scheduled job (every 5 minutes) ----------
 export async function cron(env) {
   const sql = getDb(env);
+  // automatic payday (companies.js): wages pay themselves once a day
+  try { const { autoPayroll } = await import("./companies.js"); await autoPayroll(env); } catch (e) { console.error("automatic payday failed", e); }
   // forgotten clock-ins are closed
   await sql`UPDATE company_clock SET out_at = in_at + (${MAX_SESSION_HOURS}::int * interval '1 hour'), auto = true WHERE out_at IS NULL AND in_at < now() - (${MAX_SESSION_HOURS}::int * interval '1 hour')`;
   // open referrals that nobody used expire

@@ -50,6 +50,12 @@ class ShopChests:
         self.db.commit()
         self.label(sid)
         self.push()
+        plots = getattr(self.plugin, "plots", None)
+        if plots is not None and hasattr(plots, "refresh_shop_sign"):
+            try:
+                plots.refresh_shop_sign(self.shops[sid].get("plot"))
+            except Exception:
+                pass
 
     # ---------- website (galaxymc.us/shops) ----------
     def payload(self):
@@ -188,6 +194,12 @@ class ShopChests:
         if ft:
             ft.remove(f"shopchest:{sid}")
         self.push()
+        plots = getattr(self.plugin, "plots", None)
+        if plots is not None and hasattr(plots, "refresh_shop_sign"):
+            try:
+                plots.refresh_shop_sign(s.get("plot"))
+            except Exception:
+                pass
         owner_here = player if player is not None and str(player.xuid) == s["owner"] else None
         if owner_here is None:
             owner_here = next((p for p in self.plugin.server.online_players if str(p.xuid) == s["owner"]), None)
@@ -361,7 +373,8 @@ class ShopChests:
         ], submit_button="Save", on_submit=submit))
 
     # ---------- shoppers ----------
-    def trade(self, player, sid):
+    def trade(self, player, sid, after=None):
+        """after(player, shop chest, items, cost): runs after a purchase (a Cash Register's self checkout)."""
         s = self.shops.get(sid)
         if not s:
             return
@@ -375,9 +388,9 @@ class ShopChests:
             for times in (1, 4, 16):
                 if can >= times:
                     form.add_button(f"§2§lBuy {times * s['amount']}x§r\n§7{money.exact(times * s['price'])}",
-                                    on_click=lambda p, t=times: self.buy(p, sid, t))
+                                    on_click=lambda p, t=times: self.buy(p, sid, t, after))
             if can:
-                form.add_button("§lBuy a different amount", on_click=lambda p: self.amount_form(p, sid))
+                form.add_button("§lBuy a different amount", on_click=lambda p: self.amount_form(p, sid, after))
             else:
                 form.add_button("§cOut of stock")
         else:
@@ -394,7 +407,7 @@ class ShopChests:
         ui.close(form)
         player.send_form(form)
 
-    def amount_form(self, player, sid):
+    def amount_form(self, player, sid, after=None):
         s = self.shops.get(sid)
         if not s:
             return
@@ -404,7 +417,10 @@ class ShopChests:
                 times = max(1, int(float(json.loads(data)[0])))
             except (ValueError, IndexError, TypeError):
                 return
-            (self.buy if s["mode"] == "sell" else self.sell)(p, sid, times)
+            if s["mode"] == "sell":
+                self.buy(p, sid, times, after)
+            else:
+                self.sell(p, sid, times)
         player.send_form(ModalForm(title=ui.title("How many trades?", "shop"), controls=[
             TextInput(f"Number of trades ({s['amount']} items for {money.exact(s['price'])} each)", "1", "1")],
             submit_button="OK", on_submit=submit))
@@ -414,7 +430,7 @@ class ShopChests:
         if market is not None:
             market.record_sale("shop", f"{sid}-{int(__import__('time').time())}", s["owner"], s["owner_name"], buyer_xuid, buyer_name, self.item_name(s), n, cost)
 
-    def buy(self, player, sid, times):
+    def buy(self, player, sid, times, after=None):
         s = self.shops.get(sid)
         if not s:
             return
@@ -436,6 +452,11 @@ class ShopChests:
         from endstone_galaxylink import fx
         fx.purchase(self.plugin, player)
         self.tell_owner(s, f"§a{player.name} bought {n}x {self.item_name(s)} from your shop for {money.exact(cost)}.")
+        if after is not None:
+            try:
+                after(player, s, n, cost)
+            except Exception as e:
+                self.plugin.logger.error(f"After a shop chest sale: {e}")
 
     def sell(self, player, sid, times):
         s = self.shops.get(sid)

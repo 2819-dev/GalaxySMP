@@ -59,6 +59,27 @@ ok([c["id"] for c in R.register_companies(market, op=True)] == [1, 2, 4, 3], "op
 market["me"]["canStaff"] = True
 ok(len(R.register_companies(market)) == 4, "website staff see every company too")
 ok(R.register_companies({"ok": False, "error": "x"}) == [], "a website error gives no companies")
+
+# shop jobs from the job title
+ok(R.jobs_of({"role": "founder"}) == set(R.JOBS), "Founders do every shop job")
+ok(R.jobs_of({"role": "employee", "title": "Stocker"}) == {"stocker"}, "a Stocker restocks")
+ok(R.jobs_of({"role": "employee", "title": "Security Guard"}) == {"security"}, "Security by title")
+ok(R.jobs_of({"role": "employee", "title": "Delivery Driver"}, "team") == {"delivery", "cashier"}, "whole-team rule adds Cashier")
+ok("cashier" not in R.jobs_of({"role": "cofounder"}, "owner") and "stocker" in R.jobs_of({"role": "cofounder"}, "owner"),
+   "only-me rule stops cashiers, not the other jobs")
+ok(R.jobs_of({"role": "shareholder", "title": "Cashier"}) == set() and R.jobs_of(None) == set(), "no job without working there")
+
+# receipts
+lines = R.receipt_lines("Checkout · Bob's shop", "4x Bread", 1200, "Ann", fee=300, t=1766000000)
+ok(any("4x Bread" in l for l in lines) and any("$12" in l for l in lines) and any("Delivery" in l for l in lines) and any("Ann" in l for l in lines),
+   "a receipt lists what, total, delivery fee and who served")
+
+# security moves people just outside the nearest edge
+plot = {"x1": 0, "x2": 15, "z1": 0, "z2": 15}
+ok(R.outside_spot(plot, 1, 8) == (-2, 8), "west edge")
+ok(R.outside_spot(plot, 14, 8) == (18, 8), "east edge")
+ok(R.outside_spot(plot, 8, 1) == (8, -2), "north edge")
+ok(R.outside_spot(plot, 8, 15) == (8, 18), "south edge")
 ok(R.cut_of(10_000, 5) == 500 and R.cut_of(10_000, 90) == 2_500 and R.cut_of(999, 0) == 0, "the cut is a % of the sale, at most 25%")
 
 # ---------- a small world ----------
@@ -161,6 +182,59 @@ company_answer = {"companies": [{"id": 12, "role": "employee", "title": "Baker"}
 tap(cash)
 ok("Ring up" not in str(cash.forms[-1].buttons), "an employee without the Cashier title gets the customer view")
 ok(any("Bread" in t for t, _ in cash.forms[-1].buttons), "self checkout lists this plot's shop chest items")
+
+# sales history: the till sale is in it
+h = regs.regs[k].get("history") or []
+ok(h and h[0]["kind"] == "till" and h[0]["total"] == 600 and h[0]["by"] == "Cashy" and h[0]["customer"] == "Cust", "the till sale is in the sales history")
+regs.self_sale(k, cust, shop, 2, 300)
+ok(regs.regs[k]["history"][0]["kind"] == "self" and regs.regs[k]["sales"] == 2, "self checkout sales go in the history too")
+
+# delivery: turned on in settings, ordered from /business, picked up and handed over by a Delivery employee
+sc.item_name = lambda s: s.get("name") or s["item"]
+returned = []
+sc.give_back = lambda x, item, n, p=None: returned.append((x, item, n))
+r0 = dict(regs.regs[k])
+company_answer = {"companies": [{"id": 12, "name": "Bread Co", "ticker": "BRD", "role": "founder"}]}
+regs.setup(owner, k, plot)
+owner.forms[-1].on_submit(owner, json.dumps([1, "Front till", 0, "10", True, True, "2"]))
+ok(regs.regs[k]["delivery"] and regs.regs[k]["fee"] == 200 and regs.regs[k]["history"] == r0["history"], "delivery on with a $2 fee (history kept)")
+ok([sid for _, sid, _ in regs.delivery_goods(12)] == [5], "the company's goods can be ordered for delivery")
+before_stock, bal = shop["stock"], eco.get("3")
+regs.place_order(cust, k, 5, 1)
+o = next(iter(regs.orders.values()))
+ok(eco.get("3") == bal - 500 and shop["stock"] == before_stock - 2 and o["status"] == "waiting", "ordering takes the price + fee and holds the stock")
+driver = Player("Driver", "5", 40)
+plugin.server.online_players.append(driver)
+regs.checks.clear()
+company_answer = {"companies": [{"id": 12, "role": "employee", "title": "Delivery"}]}
+tap(driver)
+ok(any("Deliveries" in t for t, _ in driver.forms[-1].buttons) and not any("Ring up" in t for t, _ in driver.forms[-1].buttons),
+   "a Delivery employee gets Deliveries, not the till")
+regs.pick_up(driver, k, o["id"])
+ok(o["status"] == "out" and o["courier"] == "5", "the courier picks it up")
+regs.hand_over(driver, o["id"])
+ok(o["id"] in regs.orders and "closer" in driver.msgs[-1], "too far away: it can't be handed over yet")
+driver.location = Loc(4, 64, 0)
+owner_bal, n_given = eco.get("1"), len(given)
+regs.hand_over(driver, o["id"])
+ok(o["id"] not in regs.orders and given[-1] == ("Cust", [("minecraft:bread", 2)]), "handed over: the customer gets the bread")
+ok(eco.get("1") == owner_bal + 300 and eco.get("5") == 200, "the shop owner gets the price, the courier the fee")
+ok(regs.regs[k]["history"][0]["kind"] == "delivery" and regs.regs[k]["history"][0]["by"] == "Driver", "the delivery is in the history")
+# an order nobody delivers: money back, stock back
+regs.place_order(cust, k, 5, 1)
+o = next(iter(regs.orders.values()))
+o["t"] -= R.ORDER_TIME + 5
+stock, bal = shop["stock"], eco.get("3")
+regs.expire()
+ok(not regs.orders and eco.get("3") == bal + 500 and shop["stock"] == stock + 2, "after 24 hours the customer gets everything back")
+regs.place_order(cust, k, 5, 1)
+oid = next(iter(regs.orders))
+regs.cancel_order(cust, oid)
+ok(not regs.orders and eco.get("3") == bal + 500, "a waiting order can be cancelled")
+shop["stock"] = 100; eco.bal["3"] = 100_000
+for _ in range(R.MAX_ORDERS + 1):
+    regs.place_order(cust, k, 5, 1)
+ok(len(regs.orders) == R.MAX_ORDERS, "a customer can have only a few open orders")
 
 # breaking
 e = types.SimpleNamespace(block=block, player=cust, is_cancelled=False)

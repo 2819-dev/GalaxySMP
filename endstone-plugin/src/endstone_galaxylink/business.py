@@ -120,6 +120,13 @@ class Business:
         if limit is None or have < int(limit):
             room = "" if limit is None else f"{have} of {limit} slots used · "
             form.add_button(ui.button("Start a business", f"{room}from {money.fmt(SEED_MIN)}"), icon="textures/ui/gsmp_mi_add", on_click=self.found_form)
+        regs = getattr(self.plugin, "registers", None)
+        if regs is not None:
+            carry, orders = regs.courier_orders(player.xuid), regs.customer_orders(player.xuid)
+            if carry or orders:
+                bits = ([f"{len(carry)} to hand over"] if carry else []) + ([f"{len(orders)} on the way to you"] if orders else [])
+                form.add_button(ui.button("Deliveries", " · ".join(bits)), icon="textures/ui/gsmp_mi_send",
+                                on_click=lambda p: regs.my_orders(p, back=self.open))
         others = [c for c in companies if not c.get("role")]
         form.add_button(ui.button("Browse businesses", f"{len(others)} on the market" + (f" · {len(invited)} invite{'s' if len(invited) != 1 else ''}" if invited else "")),
                         icon="textures/ui/gsmp_mi_search", on_click=lambda p: self.browse(p, others))
@@ -183,8 +190,14 @@ class Business:
         if lead:
             form.add_button(ui.button("Team", f"{len(team)} employee{'s' if len(team) != 1 else ''} · hire, wages"), icon="textures/ui/gsmp_mi_users",
                             on_click=lambda p: self.team(p, c))
-        if role == "founder" and (c.get("todo") or {}).get("payday"):
-            form.add_button(ui.button("§6Pay wages", "Payday is ready"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.payroll(p, c))
+        if role == "founder":
+            ready = (c.get("todo") or {}).get("payday")
+            form.add_button(ui.button("§6Pay wages" if ready else "Wages", "Payday is ready" if ready else "Payday and automatic payday"),
+                            icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.payroll(p, c))
+        regs = getattr(self.plugin, "registers", None)
+        if regs is not None and regs.delivery_goods(cid):
+            form.add_button(ui.button("Order for delivery", "A courier brings it to you"), icon="textures/ui/gsmp_mi_send",
+                            on_click=lambda p: regs.order_menu(p, cid, back=lambda p2: self.company(p2, cid)))
         if apps:
             form.add_button(ui.button(f"Applications ({len(apps)})", "Hire or decline"), icon="textures/ui/gsmp_mi_mail", on_click=lambda p: self.applications(p, c, apps))
         if jobs and biz.get("canApply"):
@@ -279,13 +292,18 @@ class Business:
                 return
             staff = [e for e in m.get("employees") or [] if int(e.get("wage") or 0) > 0]
             total = sum(int(e["wage"]) for e in staff)
-            lines = [ui.intro("Wages come out of your own balance. Payday can run once a day.")]
+            auto = bool((m.get("payroll") or {}).get("auto"))
+            lines = [ui.intro("Wages come out of your own balance. Payday can run once a day"
+                              + (", and runs by itself (automatic payday is on)." if auto else ". Turn on automatic payday to pay wages by themselves every day."))]
             lines.append("\n".join(ui.kv(e["name"], money.fmt(int(e["wage"]))) for e in staff) or "§7Nobody has a wage yet.")
             lines.append(ui.kv("Total", money.fmt(total)))
             form = ActionForm(title=ui.title("Pay wages", "money"), content=ui.page(lines))
             if total:
                 form.add_button(ui.button(f"§aPay {money.fmt(total)}", f"To {len(staff)} employee{'s' if len(staff) != 1 else ''}"), icon="textures/ui/gsmp_mi_check",
                                 on_click=lambda p2: self.act(p2, f"/api/stocks/{cid}/payroll", {}, lambda p3: self.company(p3, cid)))
+            form.add_button(ui.button("Turn off automatic payday" if auto else "Turn on automatic payday",
+                                      "Wages pay by themselves every day" if not auto else "Run payday yourself"),
+                            icon="textures/ui/gsmp_mi_timer", on_click=lambda p2: self.act(p2, f"/api/stocks/{cid}/autopay", {"on": not auto}, lambda p3: self.payroll(p3, c)))
             ui.back(form, lambda p2: self.company(p2, cid))
             p.send_form(form)
         self.ask(player, "GET", f"/api/stocks/{cid}/manage", None, got)
@@ -364,7 +382,7 @@ class Business:
             self.act(p, f"/api/stocks/{cid}/employees", {"name": name, "title": str(title or "Employee").strip()[:24] or "Employee", "wage": wage},
                      lambda p2: self.team(p2, c))
         controls = [] if e else [TextInput("Gamertag (they must have joined GalaxySMP before)", "Gamertag", "")]
-        controls += [TextInput("Job title", "e.g. Miner, Cashier, Builder", (e or {}).get("title") or ""),
+        controls += [TextInput("Job title (shop jobs: Cashier, Stocker, Security, Delivery)", "e.g. Cashier", (e or {}).get("title") or ""),
                      TextInput(f"Wage per payday in $ (0 to {money.fmt(MAX_WAGE)}). You pay it when you run payday.", "e.g. 250",
                                str(int((e or {}).get("wage") or 0) // 100) if e else "")]
         player.send_form(ModalForm(title=ui.title(f"Change {e['name']}" if e else "Hire a player", "money"), controls=controls,

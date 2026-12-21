@@ -6,12 +6,19 @@ Setting one up
   give it a name, choose who may work it and what cashiers earn per sale.
 
 Who can do what
-  Owner (the plot owner who set it up)   ring up sales, settings, sales report, reset
-  Cashier                                ring up sales. Cashiers are the company's Founder and Co-Founders, plus employees whose job
-                                         title has "Cashier" in it (hire them in /business > Team). The owner can widen this to the
-                                         whole team. Checked with the website each time (cached for a few minutes).
+  Owner (the plot owner who set it up)   everything below, plus settings, the sales history and the report
+  Shop jobs                              set by the employee's job title in /business > Team (the Founder and Co-Founders can do
+                                         all of them). Checked with the website (cached for a few minutes).
+    Cashier    ring up sales (the owner can widen this to the whole team, or turn it off)
+    Stocker    restock the shop's chests from their own inventory (the stock belongs to the shop owner)
+    Security   ask a player to leave the shop: they're moved just outside the plot
+    Delivery   pick up delivery orders here and hand them to the customer, anywhere; they earn the delivery fee
   Customers                              self checkout (if on): buy anything the plot's shop chests sell, all in one place;
-                                         pay a bill a cashier rang up for them.
+                                         pay a bill a cashier rang up for them; order for delivery from /business (if on).
+
+Receipts and history
+  Every sale (till, self checkout, delivery) gives the customer a paper receipt and is kept in the register's sales history
+  (the last 100).
 
 Ringing up a sale
   The cashier picks a customer standing nearby and either an item from this shop's chests (and how many) or a custom amount
@@ -23,10 +30,18 @@ Ringing up a sale
 import json
 import math
 import time
+import uuid
 
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput, Toggle
 
 from endstone_galaxylink import money, ui
+
+try:
+    import datetime
+    from zoneinfo import ZoneInfo
+    TZ = ZoneInfo("America/New_York")
+except Exception:
+    TZ = None
 
 REGISTER = "galaxysmp:cash_register"
 BILL_TIME = 60            # seconds a customer has to pay a bill
@@ -35,22 +50,75 @@ MAX_CUSTOM = 100_000_000  # $1,000,000
 MAX_CUT = 25              # % of a sale a cashier can earn
 CHECK_TIME = 300          # seconds a cashier check stays good
 RULES = [("cashier", "Employees whose job title has \"Cashier\""), ("team", "Everyone on the company team"), ("owner", "Only me")]
+JOBS = ("cashier", "stocker", "security", "delivery")
+JOB_NAMES = {"cashier": "Cashier", "stocker": "Stocker", "security": "Security", "delivery": "Delivery"}
+HISTORY = 100             # sales kept per register
+ORDER_TIME = 24 * 3600    # seconds a delivery order can wait before the customer gets their money back
+MAX_ORDERS = 3            # open delivery orders per customer
+HAND_OVER = 6             # blocks: how close a courier must be to hand over an order
+MAX_FEE = 100_000         # $1,000 delivery fee
 
 
 def key_of(block):
     return f"{block.dimension.name}:{block.x}:{block.y}:{block.z}"
 
 
-def is_cashier(company, rule):
-    """company: this player's entry for the register's company in /api/stocks (or None)."""
-    if not company or rule == "owner":
-        return False
+def jobs_of(company, rule="cashier"):
+    """The shop jobs a player has at a register. company: their entry for the register's company in /api/stocks (or None).
+    Founders and Co-Founders do every job; employees do the jobs named in their job title ("Head Cashier", "Stocker").
+    rule (who may ring up sales): "team" makes every employee a cashier, "owner" makes nobody but the owner one."""
+    if not company:
+        return set()
     role = company.get("role")
     if role in ("founder", "cofounder"):
-        return True
-    if role != "employee":
-        return False
-    return rule == "team" or "cashier" in str(company.get("title") or "").lower()
+        out = set(JOBS)
+    elif role == "employee":
+        title = str(company.get("title") or "").lower()
+        out = {j for j in JOBS if j in title}
+        if rule == "team":
+            out.add("cashier")
+    else:
+        return set()
+    if rule == "owner":
+        out.discard("cashier")
+    return out
+
+
+def is_cashier(company, rule):
+    return "cashier" in jobs_of(company, rule)
+
+
+def when_text(t):
+    try:
+        d = datetime.datetime.fromtimestamp(t, TZ) if TZ else datetime.datetime.fromtimestamp(t)
+        return d.strftime("%b %d, %I:%M %p").replace(" 0", " ")
+    except Exception:
+        return ""
+
+
+def receipt_lines(shop, what, total, by="", fee=0, t=None):
+    """The lore of a paper receipt."""
+    lines = [f"§7{when_text(t or time.time())}", f"§f{what}", f"§7Total: §f{money.exact(total)}"]
+    if fee:
+        lines.insert(2, f"§7Delivery: §f{money.exact(fee)}")
+    if by:
+        lines.append(f"§7Served by {by}")
+    lines.append(f"§8{shop}")
+    return lines
+
+
+def outside_spot(plot, x, z):
+    """The nearest place just outside a plot's edge (2 blocks out), for Security."""
+    x1, x2, z1, z2 = plot["x1"], plot["x2"], plot["z1"], plot["z2"]
+    d = {"w": x - x1, "e": x2 - x, "n": z - z1, "s": z2 - z}
+    side = min(d, key=d.get)
+    if side == "w":
+        return x1 - 2, z
+    if side == "e":
+        return x2 + 3, z
+    if side == "n":
+        return x, z1 - 2
+    return x, z2 + 3
 
 
 def register_companies(data, op=False):
@@ -93,12 +161,16 @@ class Registers:
         self.plugin = plugin
         self.eco = plugin.economy
         self.regs = self.eco.get_config("cash_registers") or {}   # "dim:x:y:z" -> register
+        self.orders = self.eco.get_config("register_orders") or {}   # order id -> delivery order
         self.bills = {}       # customer xuid -> bill
-        self.checks = {}      # (xuid, company id) -> (time, allowed, title)
+        self.checks = {}      # (xuid, company id) -> (time, their /api/stocks entry)
         self.last_tap = {}
 
     def save(self):
         self.eco.set_config("cash_registers", self.regs)
+
+    def save_orders(self):
+        self.eco.set_config("register_orders", self.orders)
 
     def _debounce(self, p):
         now = time.time()
@@ -152,8 +224,12 @@ class Registers:
             return p.send_message("§7This Cash Register isn't set up. The owner of the plot it's in can tap it to set it up.")
         if r["owner"] == str(p.xuid):
             return self.owner_menu(p, k)
-        if r.get("company") and r.get("rule", "cashier") != "owner":
-            return self.check_cashier(p, k, lambda p2, ok: self.cashier_menu(p2, k) if ok else self.customer_menu(p2, k))
+        if r.get("company"):
+            def got(p2, entry):
+                r2 = self.regs.get(k)
+                jobs = jobs_of(entry, r2.get("rule", "cashier")) if r2 else set()
+                return self.staff_menu(p2, k, jobs) if jobs else self.customer_menu(p2, k)
+            return self.entry_for(p, r["company"], got)
         self.customer_menu(p, k)
 
     # ---------- products: the plot's shop chests ----------
@@ -164,6 +240,11 @@ class Registers:
             return []
         return [(sid, s) for sid, s in sc.shops.items()
                 if s.get("plot") == r["plot"] and s.get("mode") == "sell" and s["stock"] >= s["amount"]]
+
+    def shelves(self, r):
+        """Every Sell shop chest in the register's plot, sold out or not (for Stockers)."""
+        sc = getattr(self.plugin, "shopchests", None)
+        return [(sid, s) for sid, s in (sc.shops.items() if sc else []) if s.get("plot") == r["plot"] and s.get("mode") == "sell"]
 
     # ---------- setup and settings ----------
     def setup(self, p, k, plot):
@@ -185,19 +266,27 @@ class Registers:
             try:
                 v = json.loads(data)
                 ci, name, ri, cut, selfc = int(v[0]), str(v[1]).strip()[:24], int(v[2]), int(float(str(v[3]).strip() or 0)), bool(v[4])
+                deliver = bool(v[5]) if len(v) > 5 else False
+                fee = money.parse(str(v[6]).strip() or "0") if len(v) > 6 and str(v[6]).strip() not in ("", "0") else 0
             except (ValueError, IndexError, TypeError):
                 return ui.say(p2, "bad", "That didn't work. Check the numbers and try again.")
             if not 0 <= cut <= MAX_CUT:
                 return ui.say(p2, "bad", f"A cashier's cut is between 0% and {MAX_CUT}%.")
+            if fee is None or not 0 <= fee <= MAX_FEE:
+                return ui.say(p2, "bad", f"The delivery fee is a number like 5 or 12.50, up to {money.fmt(MAX_FEE)}.")
             dim, x, y, z = k.rsplit(":", 3)
             now_plot = self.plugin.plots.at(dim, int(x), int(y), int(z))
             if not may_own(self.plugin, p2, now_plot):
                 return ui.say(p2, "bad", "You can't set up a register here any more.")
             c = companies[ci - 1] if ci > 0 else None
+            if deliver and not c:
+                deliver = False
+                p2.send_message("§7Delivery needs a business (its Delivery employees bring the orders).")
             reg = self.regs.get(k) or {"sales": 0, "total": 0, "by": {}}
             reg.update({"dim": dim, "x": int(x), "y": int(y), "z": int(z), "plot": now_plot["id"], "owner": str(p2.xuid), "owner_name": p2.name,
                         "company": int(c["id"]) if c else None, "company_name": c["name"] if c else None, "ticker": c["ticker"] if c else None,
-                        "name": name or "Checkout", "rule": RULES[ri][0] if c else "owner", "cut": cut, "self": selfc})
+                        "name": name or "Checkout", "rule": RULES[ri][0] if c else "owner", "cut": cut, "self": selfc,
+                        "delivery": deliver, "fee": fee})
             self.regs[k] = reg
             self.save()
             who = {"cashier": "employees with \"Cashier\" in their job title", "team": "your whole team", "owner": "only you"}[reg["rule"]]
@@ -211,6 +300,8 @@ class Registers:
             Dropdown("Who can ring up sales (needs a business)", [t for _, t in RULES], rule_i),
             TextInput(f"Cashier's cut of each sale they ring up (0-{MAX_CUT}%)", "0", str(r.get("cut", 5))),
             Toggle("Self checkout: customers can buy this shop's items here themselves", bool(r.get("self", True))),
+            Toggle("Delivery: customers can order from /business, and your Delivery employees bring it", bool(r.get("delivery", False))),
+            TextInput("Delivery fee ($, goes to the courier)", "e.g. 5", f"{int(r.get('fee', 500)) / 100:g}"),
         ], submit_button="Save", on_submit=submit))
 
     def owner_menu(self, p, k):
@@ -220,7 +311,10 @@ class Registers:
                             ui.kv("Cashier's cut", f"{r.get('cut', 0)}%"), ui.kv("Items for sale", str(len(self.products(r))))])]
         form = ActionForm(title=ui.title("Cash Register", "shop"), content=ui.page(lines))
         form.add_button(ui.button("Ring up a sale", "Bill a customer standing nearby"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p2: self.ring_form(p2, k))
+        form.add_button(ui.button("Sales history", f"The last {len(r.get('history') or [])} sales, with receipts"), icon="textures/ui/gsmp_mi_library",
+                        on_click=lambda p2: self.history(p2, k))
         form.add_button(ui.button("Sales by cashier", "Who sold what"), icon="textures/ui/gsmp_mi_users", on_click=lambda p2: self.report(p2, k))
+        self.job_buttons(form, k, set(JOBS) - {"cashier"})
         form.add_button(ui.button("Settings", "Business, name, cashiers and their cut"), icon="textures/ui/gsmp_mi_settings",
                         on_click=lambda p2: self.setup(p2, k, self.plugin.plots.plots.get(r["plot"])))
         ui.close(form)
@@ -238,38 +332,395 @@ class Registers:
         ui.back(form, lambda p2: self.owner_menu(p2, k))
         p.send_form(form)
 
+    def history(self, p, k):
+        r = self.regs.get(k)
+        if not r:
+            return
+        rows = r.get("history") or []
+        how = {"till": "at the till", "self": "self checkout", "delivery": "delivered"}
+        lines = [ui.intro(f"{r['name']}: the last {len(rows)} sales, newest first." if rows else "No sales yet.")]
+        for h in rows[:40]:
+            by = f" · {h['by']}" if h.get("by") else ""
+            lines.append(f"§f{h['what']}§r §7to {h['customer']}§r  §a{money.exact(h['total'])}§r\n§8{when_text(h['t'])} · {how.get(h['kind'], h['kind'])}{by}")
+        form = ActionForm(title=ui.title("Sales history", "shop"), content=ui.page(lines))
+        ui.back(form, lambda p2: self.owner_menu(p2, k))
+        p.send_form(form)
+
+    # ---------- every sale: history and the customer's receipt ----------
+    def record(self, k, kind, customer, what, total, by="", earned=0, fee=0):
+        r = self.regs.get(k)
+        if r is None:
+            return
+        r.setdefault("history", []).insert(0, {"t": int(time.time()), "kind": kind, "customer": customer.name if hasattr(customer, "name") else str(customer),
+                                               "what": what, "total": int(total), "by": by, "earned": int(earned), "fee": int(fee)})
+        del r["history"][HISTORY:]
+        self.save()
+
+    def receipt(self, customer, k, what, total, by="", fee=0):
+        """A paper receipt in the customer's inventory."""
+        r = self.regs.get(k) or {}
+        shop = r.get("company_name") or f"{r.get('owner_name', '?')}'s shop"
+        try:
+            from endstone.inventory import ItemStack
+            stack = ItemStack("minecraft:paper", 1)
+            meta = stack.item_meta
+            meta.display_name = f"§fReceipt: {r.get('name') or 'Shop'}"
+            meta.lore = receipt_lines(f"{r.get('name') or 'Checkout'} · {shop}", what, total, by, fee)
+            stack.set_item_meta(meta)
+            money.give(customer, stack)
+        except Exception:
+            pass
+
+    def self_sale(self, k, p, s, n, cost):
+        """Self checkout at a register: shop chest sales started here get a receipt and go in the history."""
+        what = f"{n}x {s.get('name') or money.pretty_id(s['item'])}"
+        r = self.regs.get(k)
+        if r is None:
+            return
+        r["sales"] = r.get("sales", 0) + 1
+        r["total"] = r.get("total", 0) + cost
+        self.record(k, "self", p, what, cost)
+        self.receipt(p, k, what, cost)
+
+    # ---------- shop jobs ----------
+    def job_buttons(self, form, k, jobs):
+        r = self.regs.get(k) or {}
+        if "stocker" in jobs:
+            form.add_button(ui.button("Restock shelves", "Add stock from your inventory"), icon="textures/ui/gsmp_mi_items",
+                            on_click=lambda p2: self.restock_menu(p2, k))
+        if "delivery" in jobs and r.get("delivery"):
+            self.expire()
+            n = sum(1 for o in self.orders.values() if o["company"] == r.get("company") and o["status"] == "waiting")
+            form.add_button(ui.button("Deliveries", f"{n} order{'s' if n != 1 else ''} to pick up" if n else "No orders waiting"),
+                            icon="textures/ui/gsmp_mi_send", on_click=lambda p2: self.deliveries(p2, k))
+        if "security" in jobs:
+            form.add_button(ui.button("Security", "Ask someone to leave the shop"), icon="textures/ui/gsmp_mi_shield",
+                            on_click=lambda p2: self.security_menu(p2, k))
+
+    def staff_menu(self, p, k, jobs):
+        r = self.regs.get(k)
+        if not r:
+            return
+        names = ", ".join(JOB_NAMES[j] for j in JOBS if j in jobs)
+        intro = f"You work at {r['company_name']}: {names}."
+        if "cashier" in jobs and r.get("cut"):
+            intro += f" You earn {r['cut']}% of every sale you ring up."
+        form = ActionForm(title=ui.title(r["name"], "shop"), content=ui.page([ui.intro(intro)]))
+        if "cashier" in jobs:
+            form.add_button(ui.button("Ring up a sale", "Bill a customer standing nearby"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p2: self.ring_form(p2, k))
+        self.job_buttons(form, k, jobs)
+        if r.get("self", True):
+            form.add_button(ui.button("Shop as a customer", "Buy something yourself"), icon="textures/ui/gsmp_mi_store", on_click=lambda p2: self.customer_menu(p2, k))
+        ui.close(form)
+        p.send_form(form)
+
+    def back_to(self, p, k):
+        r = self.regs.get(k)
+        if r and r["owner"] == str(p.xuid):
+            return self.owner_menu(p, k)
+        self.tap_again(p, k)
+
+    def tap_again(self, p, k):
+        r = self.regs.get(k)
+        if not r:
+            return
+        if r.get("company"):
+            return self.entry_for(p, r["company"], lambda p2, e: self.staff_menu(p2, k, jobs_of(e, r.get("rule", "cashier"))))
+        self.customer_menu(p, k)
+
+    # Stocker
+    def restock_menu(self, p, k):
+        r = self.regs.get(k)
+        if not r:
+            return
+        sc = self.plugin.shopchests
+        rows = sorted(self.shelves(r), key=lambda x: x[1]["stock"] // max(1, x[1]["amount"]))
+        form = ActionForm(title=ui.title("Restock shelves", "shop"), content=ui.page([ui.intro(
+            "Tap an item to put every one you carry into its shop chest. The stock belongs to the shop owner." if rows else "This shop has no shop chests yet.")]))
+        for sid, s in rows[:40]:
+            have = self.plugin.shop.count(p, s["item"])
+            low = "§cSold out§8" if s["stock"] < s["amount"] else f"{s['stock']:,} in stock"
+            form.add_button(ui.button(sc.item_name(s), f"{low} · you have {have:,}"), on_click=lambda p2, sid=sid: self.restock(p2, k, sid))
+        ui.back(form, lambda p2: self.back_to(p2, k))
+        p.send_form(form)
+
+    def restock(self, p, k, sid):
+        sc = self.plugin.shopchests
+        s = sc.shops.get(sid)
+        if not s:
+            return
+        before = s["stock"]
+        sc.add_stock(p, sid)
+        added = s["stock"] - before
+        if added and s["owner"] != str(p.xuid):
+            self.tell(s["owner"], f"§a{p.name} restocked {added:,} {sc.item_name(s)} in your shop.")
+        self.restock_menu(p, k)
+
+    # Security
+    def security_menu(self, p, k):
+        r = self.regs.get(k)
+        if not r:
+            return
+        plot = self.plugin.plots.plots.get(r["plot"])
+        if plot is None:
+            return
+        people = []
+        for q in self.plugin.server.online_players:
+            if q.unique_id == p.unique_id or q.is_op or str(q.xuid) == r["owner"] or q.dimension.name != plot["dim"]:
+                continue
+            here = self.plugin.plots.at_player(q)
+            if here and here["id"] == plot["id"]:
+                people.append(q)
+        form = ActionForm(title=ui.title("Security", "shop"), content=ui.page([ui.intro(
+            "Pick someone to move just outside the shop. Use it for players who are causing trouble." if people else "Nobody else is in the shop right now.")]))
+        for q in people[:30]:
+            form.add_button(ui.button(q.name, "Ask to leave"), on_click=lambda p2, uid=q.unique_id: self.ask_to_leave(p2, k, uid))
+        ui.back(form, lambda p2: self.back_to(p2, k))
+        p.send_form(form)
+
+    def ask_to_leave(self, p, k, uid):
+        r = self.regs.get(k)
+        plot = self.plugin.plots.plots.get(r["plot"]) if r else None
+        q = next((x for x in self.plugin.server.online_players if x.unique_id == uid), None)
+        if plot is None or q is None:
+            return ui.say(p, "warn", "They already left.")
+        here = self.plugin.plots.at_player(q)
+        if not here or here["id"] != plot["id"]:
+            return ui.say(p, "info", f"{q.name} already left the shop.")
+        from endstone.level import Location
+        l = q.location
+        x, z = outside_spot(plot, int(math.floor(l.x)), int(math.floor(l.z)))
+        try:
+            y = q.dimension.get_highest_block_y_at(x, z) + 1
+        except Exception:
+            y = int(l.y)
+        q.teleport(Location(q.dimension, x + 0.5, y, z + 0.5, l.pitch, l.yaw))
+        shop = r.get("company_name") or f"{r['owner_name']}'s shop"
+        ui.say(q, "warn", f"Security at {shop} asked you to leave.")
+        ui.say(p, "good", f"{q.name} was moved outside the shop.")
+        if r["owner"] != str(p.xuid):
+            self.tell(r["owner"], f"§7{p.name} (Security) moved {q.name} out of your shop.")
+
+    # Delivery: customers order from /business, couriers pick up at a register and hand over anywhere
+    def expire(self):
+        """Orders nobody delivered in time: the customer gets everything back, the items go back on the shelf."""
+        now = time.time()
+        old = [oid for oid, o in self.orders.items() if now - o["t"] > ORDER_TIME]
+        for oid in old:
+            self.refund(self.orders.pop(oid), "Nobody delivered your order in time")
+        if old:
+            self.save_orders()
+
+    def refund(self, o, why):
+        self.eco.add(o["customer"], o["customer_name"], o["total"] + o["fee"])
+        sc = getattr(self.plugin, "shopchests", None)
+        s = sc.shops.get(o["sid"]) if sc else None
+        if s is not None and s["item"] == o["item"]:
+            s["stock"] += o["n"]
+            sc.save(o["sid"])
+        elif sc is not None:
+            sc.give_back(o["seller"], o["item"], o["n"])
+        self.tell(o["customer"], f"§e{why}: {o['label']}. You got {money.exact(o['total'] + o['fee'])} back.")
+        if o.get("courier"):
+            self.tell(o["courier"], f"§7The delivery of {o['label']} to {o['customer_name']} was cancelled.")
+
+    def delivery_goods(self, cid):
+        """[(register key, shop chest id, shop chest)] a company sells for delivery."""
+        out, seen = [], set()
+        for k, r in self.regs.items():
+            if str(r.get("company")) != str(cid) or not r.get("delivery"):
+                continue
+            for sid, s in self.products(r):
+                if sid not in seen:
+                    seen.add(sid)
+                    out.append((k, sid, s))
+        return out
+
+    def order_menu(self, p, cid, back=None):
+        self.expire()
+        goods = self.delivery_goods(cid)
+        name = next((r.get("company_name") for r in self.regs.values() if str(r.get("company")) == str(cid)), "this business")
+        form = ActionForm(title=ui.title("Order for delivery", "shop"), content=ui.page([ui.intro(
+            f"Pick something from {name}. You pay now; a courier brings it to you. If nobody delivers it within 24 hours, you get your money back."
+            if goods else "Nothing is for sale for delivery right now."), ui.kv("Your balance", self.eco.balance_text(p))]))
+        sc = self.plugin.shopchests
+        for k, sid, s in goods[:40]:
+            fee = int(self.regs[k].get("fee", 0))
+            form.add_button(ui.button(sc.item_name(s), f"{s['amount']} for {money.exact(s['price'])}" + (f" + {money.exact(fee)} delivery" if fee else "")),
+                            on_click=lambda p2, k=k, sid=sid: self.order_form(p2, k, sid))
+        if back:
+            ui.back(form, back)
+        else:
+            ui.close(form)
+        p.send_form(form)
+
+    def order_form(self, p, k, sid):
+        r = self.regs.get(k)
+        s = self.plugin.shopchests.shops.get(sid)
+        if not r or not s:
+            return
+
+        def submit(p2, data):
+            try:
+                times = max(1, min(64, int(float(json.loads(data)[0]))))
+            except (ValueError, IndexError, TypeError):
+                return
+            self.place_order(p2, k, sid, times)
+        p.send_form(ModalForm(title=ui.title("Order for delivery", "shop"), controls=[
+            TextInput(f"How many? ({s['amount']} {self.plugin.shopchests.item_name(s)} for {money.exact(s['price'])} each time)", "1", "1")],
+            submit_button="Order", on_submit=submit))
+
+    def place_order(self, p, k, sid, times):
+        r = self.regs.get(k)
+        sc = self.plugin.shopchests
+        s = sc.shops.get(sid)
+        if not r or not s or not r.get("delivery"):
+            return ui.say(p, "bad", "That shop doesn't deliver any more.")
+        if sum(1 for o in self.orders.values() if o["customer"] == str(p.xuid)) >= MAX_ORDERS:
+            return ui.say(p, "warn", f"You can have {MAX_ORDERS} delivery orders at a time. Wait for one to arrive first.")
+        n = times * s["amount"]
+        if s["stock"] < n:
+            return ui.say(p, "bad", f"Only {s['stock'] // s['amount']} left. Order fewer.")
+        total, fee = times * s["price"], int(r.get("fee", 0))
+        if not self.eco.charge(p, total + fee):
+            return ui.say(p, "bad", f"You need {money.exact(total + fee)} for that.")
+        s["stock"] -= n
+        sc.save(sid)
+        oid = uuid.uuid4().hex[:12]
+        label = f"{n}x {sc.item_name(s)}"
+        self.orders[oid] = {"id": oid, "reg": k, "company": r["company"], "shop": r.get("company_name") or r["name"], "customer": str(p.xuid),
+                            "customer_name": p.name, "sid": sid, "item": s["item"], "n": n, "label": label, "seller": s["owner"],
+                            "seller_name": s["owner_name"], "total": total, "fee": fee, "status": "waiting", "courier": None,
+                            "courier_name": None, "t": time.time()}
+        self.save_orders()
+        ui.say(p, "good", f"Ordered {label} for {money.exact(total + fee)}. A courier from {self.orders[oid]['shop']} will bring it to you.")
+        self.tell(r["owner"], f"§aNew delivery order: {label} for {p.name}. §7Delivery employees pick it up at {r['name']}.")
+
+    def deliveries(self, p, k):
+        r = self.regs.get(k)
+        if not r:
+            return
+        self.expire()
+        waiting = [o for o in self.orders.values() if o["company"] == r["company"] and o["status"] == "waiting"]
+        mine = [o for o in self.orders.values() if o.get("courier") == str(p.xuid) and o["status"] == "out"]
+        fee = lambda o: f" · you earn {money.exact(o['fee'])}" if o["fee"] else ""
+        form = ActionForm(title=ui.title("Deliveries", "shop"), content=ui.page([ui.intro(
+            "Pick up an order, then find the customer and hand it over (be within 6 blocks of them)." if waiting or mine else "No orders right now.")]))
+        for o in sorted(mine, key=lambda o: o["t"]):
+            form.add_button(ui.button(f"Hand over: {o['label']}", f"To {o['customer_name']}{fee(o)}"), icon="textures/ui/gsmp_mi_send",
+                            on_click=lambda p2, oid=o["id"]: self.hand_over(p2, oid))
+        for o in sorted(waiting, key=lambda o: o["t"])[:30]:
+            form.add_button(ui.button(f"Pick up: {o['label']}", f"For {o['customer_name']}{fee(o)}"), icon="textures/ui/gsmp_mi_add",
+                            on_click=lambda p2, oid=o["id"]: self.pick_up(p2, k, oid))
+        ui.back(form, lambda p2: self.back_to(p2, k))
+        p.send_form(form)
+
+    def pick_up(self, p, k, oid):
+        o = self.orders.get(oid)
+        if not o or o["status"] != "waiting":
+            return ui.say(p, "warn", "Someone else already picked that one up.")
+        o.update(status="out", courier=str(p.xuid), courier_name=p.name)
+        self.save_orders()
+        ui.say(p, "good", f"Picked up {o['label']} for {o['customer_name']}. Find them, then hand it over from /business or here.")
+        self.tell(o["customer"], f"§a{p.name} picked up your order ({o['label']}) and is on the way.")
+        self.deliveries(p, k)
+
+    def courier_orders(self, xuid):
+        self.expire()
+        return [o for o in self.orders.values() if o.get("courier") == str(xuid) and o["status"] == "out"]
+
+    def customer_orders(self, xuid):
+        self.expire()
+        return [o for o in self.orders.values() if o["customer"] == str(xuid)]
+
+    def my_orders(self, p, back=None):
+        """/business: deliveries to hand over (couriers) and your own orders (customers)."""
+        carry, mine = self.courier_orders(p.xuid), self.customer_orders(p.xuid)
+        form = ActionForm(title=ui.title("Deliveries", "shop"), content=ui.page([ui.intro(
+            "Orders you're delivering, and orders on their way to you." if carry or mine else "No deliveries right now.")]))
+        for o in carry:
+            form.add_button(ui.button(f"Hand over: {o['label']}", f"To {o['customer_name']}"), icon="textures/ui/gsmp_mi_send",
+                            on_click=lambda p2, oid=o["id"]: self.hand_over(p2, oid))
+        for o in mine:
+            state = f"{o['courier_name']} is bringing it" if o["status"] == "out" else "Waiting for a courier · tap to cancel"
+            form.add_button(ui.button(f"{o['label']} from {o['shop']}", state), icon="textures/ui/gsmp_mi_store",
+                            on_click=lambda p2, oid=o["id"]: self.cancel_order(p2, oid))
+        if back:
+            ui.back(form, back)
+        else:
+            ui.close(form)
+        p.send_form(form)
+
+    def cancel_order(self, p, oid):
+        o = self.orders.get(oid)
+        if not o or o["customer"] != str(p.xuid):
+            return
+        if o["status"] != "waiting":
+            return ui.say(p, "info", f"{o['courier_name']} already picked it up. If it doesn't arrive within a day, you get your money back.")
+        self.orders.pop(oid)
+        self.save_orders()
+        self.refund(o, "You cancelled your order")
+
+    def hand_over(self, p, oid):
+        o = self.orders.get(oid)
+        if not o or o.get("courier") != str(p.xuid) or o["status"] != "out":
+            return ui.say(p, "warn", "That order isn't yours to deliver any more.")
+        q = next((x for x in self.plugin.server.online_players if str(x.xuid) == o["customer"]), None)
+        if q is None:
+            return ui.say(p, "warn", f"{o['customer_name']} isn't online. Try again when they are.")
+        a, b = q.location, p.location
+        if q.dimension.name != p.dimension.name or math.dist((a.x, a.y, a.z), (b.x, b.y, b.z)) > HAND_OVER:
+            return ui.say(p, "warn", f"Get closer to {o['customer_name']} (within {HAND_OVER} blocks) to hand it over.")
+        self.orders.pop(oid)
+        self.save_orders()
+        dropped = money.give(q, money.make_stacks(o["item"], o["n"]))
+        self.eco.add(o["seller"], o["seller_name"], o["total"])
+        if o["fee"]:
+            self.eco.add(str(p.xuid), p.name, o["fee"])
+        sc = getattr(self.plugin, "shopchests", None)
+        if sc is not None:
+            market = getattr(self.plugin, "market", None)
+            if market is not None:
+                try:
+                    market.record_sale("shop", f"{o['sid']}-{int(time.time())}", o["seller"], o["seller_name"], q.xuid, q.name,
+                                       money.pretty_id(o["item"]), o["n"], o["total"])
+                except Exception:
+                    pass
+        r = self.regs.get(o["reg"])
+        if r is not None:
+            r["sales"] = r.get("sales", 0) + 1
+            r["total"] = r.get("total", 0) + o["total"]
+            self.record(o["reg"], "delivery", q, o["label"], o["total"], by=p.name, earned=o["fee"], fee=o["fee"])
+        self.receipt(q, o["reg"], o["label"], o["total"] + o["fee"], by=p.name, fee=o["fee"])
+        ui.say(q, "good", f"{p.name} delivered your order: {o['label']}." + (" Some items dropped at your feet." if dropped else ""))
+        ui.say(p, "good", f"Delivered {o['label']} to {q.name}." + (f" You earned {money.exact(o['fee'])}." if o["fee"] else ""))
+        if r is not None and r["owner"] != str(p.xuid):
+            self.tell(r["owner"], f"§a{p.name} delivered {o['label']} to {q.name}.")
+
     # ---------- cashiers ----------
-    def check_cashier(self, p, k, then):
-        r = self.regs[k]
-        key = (str(p.xuid), r["company"])
+    def entry_for(self, p, cid, then):
+        """then(p, entry): this player's /api/stocks entry for a company (None if they have no part in it). Cached a few minutes."""
+        key = (str(p.xuid), cid)
         hit = self.checks.get(key)
         if hit and time.time() - hit[0] < CHECK_TIME:
             return then(p, hit[1])
         biz = getattr(self.plugin, "business", None)
         if biz is None:
-            return then(p, False)
+            return then(p, None)
 
         def got(p2, data):
-            r2 = self.regs.get(k)
-            if r2 is None:
-                return
-            mine = next((c for c in (data.get("companies") or []) if str(c.get("id")) == str(r2.get("company"))), None) if data.get("ok", True) else None
-            ok = is_cashier(mine, r2.get("rule", "cashier"))
-            self.checks[key] = (time.time(), ok, (mine or {}).get("title"))
-            then(p2, ok)
+            mine = next((c for c in (data.get("companies") or []) if str(c.get("id")) == str(cid)), None) if data.get("ok", True) else None
+            entry = mine if mine and mine.get("role") else None
+            self.checks[key] = (time.time(), entry)
+            then(p2, entry)
         biz.ask(p, "GET", "/api/stocks", None, got, busy=False)
 
+    def check_cashier(self, p, k, then):
+        r = self.regs[k]
+        self.entry_for(p, r["company"], lambda p2, e: then(p2, is_cashier(e, (self.regs.get(k) or {}).get("rule", "cashier"))))
+
     def cashier_menu(self, p, k):
-        r = self.regs.get(k)
-        if not r:
-            return
-        form = ActionForm(title=ui.title(r["name"], "shop"),
-                          content=ui.page([ui.intro(f"You're on the till for {r['company_name']}." + (f" You earn {r['cut']}% of every sale you ring up." if r.get("cut") else ""))]))
-        form.add_button(ui.button("Ring up a sale", "Bill a customer standing nearby"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p2: self.ring_form(p2, k))
-        if r.get("self", True):
-            form.add_button(ui.button("Shop as a customer", "Buy something yourself"), icon="textures/ui/gsmp_mi_store", on_click=lambda p2: self.customer_menu(p2, k))
-        ui.close(form)
-        p.send_form(form)
+        self.staff_menu(p, k, {"cashier"})
 
     def nearby(self, p):
         out = []
@@ -387,7 +838,8 @@ class Registers:
         r["total"] = r.get("total", 0) + total
         b = r.setdefault("by", {}).setdefault(bill["cashier"], {"name": bill["cashier_name"], "sales": 0, "total": 0, "earned": 0})
         b.update(name=bill["cashier_name"], sales=b["sales"] + 1, total=b["total"] + total, earned=b.get("earned", 0) + earned)
-        self.save()
+        self.record(bill["reg"], "till", customer, bill["label"], total, by=bill["cashier_name"], earned=earned)
+        self.receipt(customer, bill["reg"], bill["label"], total, by=bill["cashier_name"])
         ui.say(customer, "good", f"Paid {money.exact(total)} for {bill['label']}." + (" Some items dropped at your feet." if dropped else ""))
         try:
             from endstone_galaxylink import fx
@@ -421,6 +873,6 @@ class Registers:
         sc = self.plugin.shopchests
         for sid, s in goods:
             form.add_button(ui.button(s.get("name") or money.pretty_id(s["item"]), f"{s['amount']} for {money.exact(s['price'])} · {s['stock']:,} in stock"),
-                            on_click=lambda p2, sid=sid: sc.trade(p2, sid))
+                            on_click=lambda p2, sid=sid: sc.trade(p2, sid, after=lambda p3, s3, n, cost: self.self_sale(k, p3, s3, n, cost)))
         ui.close(form)
         p.send_form(form)

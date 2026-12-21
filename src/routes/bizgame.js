@@ -21,7 +21,7 @@ export const ALLOWED = [
   ["GET", /^\/api\/stocks\/\d{1,12}\/manage$/],                  // Founder / Co-Founder page
   ["GET", /^\/api\/stocks\/\d{1,12}\/business$/],                // jobs, applications, team, news
   ["POST", /^\/api\/stocks\/\d{1,12}\/(buy|sell)$/],
-  ["POST", /^\/api\/stocks\/\d{1,12}\/(employees|employees\/remove|payroll|invites)$/],
+  ["POST", /^\/api\/stocks\/\d{1,12}\/(employees|employees\/remove|payroll|autopay|invites)$/],
   ["POST", /^\/api\/stocks\/\d{1,12}\/(jobs\/apply|applications\/decide)$/],
   ["POST", /^\/api\/biz\/admin\/company$/],                    // staff: change any company's settings (the route checks the rank)
 ];

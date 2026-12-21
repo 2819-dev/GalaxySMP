@@ -935,6 +935,11 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS push_subscriptions_app_idx ON push_subscriptions (user_id, app)",
     "INSERT INTO schema_migrations (version) VALUES ('0131_push_app') ON CONFLICT DO NOTHING",
   ]],
+  ["0132_auto_payroll", [
+    "ALTER TABLE companies ADD COLUMN IF NOT EXISTS auto_payroll boolean NOT NULL DEFAULT false",
+    "ALTER TABLE companies ADD COLUMN IF NOT EXISTS auto_payroll_tried_at timestamptz",
+    "INSERT INTO schema_migrations (version) VALUES ('0132_auto_payroll') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

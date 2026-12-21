@@ -240,6 +240,7 @@ const routes = [
   ["POST", "/api/stocks/:id/employees", companies.employeeSet],
   ["POST", "/api/stocks/:id/employees/remove", companies.employeeRemove],
   ["POST", "/api/stocks/:id/payroll", companies.runPayroll],
+  ["POST", "/api/stocks/:id/autopay", companies.setAutoPay],
   ["POST", "/api/stocks/:id/rename", companies.renameCompany],
   ["POST", "/api/stocks/:id/visibility", companies.setVisibility],
   ["POST", "/api/stocks/:id/industry", companies.setIndustry],

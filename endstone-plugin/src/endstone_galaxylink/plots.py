@@ -24,7 +24,7 @@ import time
 
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput, Toggle
 
-from endstone_galaxylink import ui
+from endstone_galaxylink import money, ui
 
 TOOL_MARK = "§8galaxysmp tool:"
 TOOLS = {
@@ -893,6 +893,7 @@ class Plots:
             if name and f and f.bad_spans(name):
                 return p.send_message("§cPlease pick a different shop name.")
             plot["shop_name"] = name or None
+            plot["sign_prices"] = bool(v[2]) if len(v) > 2 else plot.get("sign_prices", True)
             self.save(pid)
             here = self.at_player(p)
             ft = getattr(self.plugin, "floating", None)
@@ -910,10 +911,34 @@ class Plots:
         player.send_form(ModalForm(title=ui.title("Shop name and sign", "build"), controls=[
             TextInput("Shop name (shown to shoppers)", "e.g. Steve's Diamonds", plot.get("shop_name") or ""),
             Toggle("Put the floating sign where I'm standing", not plot.get("sign")),
+            Toggle("Show live prices on the sign (updates by itself)", plot.get("sign_prices", True)),
         ], submit_button="Save", on_submit=submit))
 
+    SIGN_ROWS = 6     # items listed on a shop sign
+
     def shop_sign_text(self, plot):
-        return f"§6§l{self.label(plot)}\n§r§7by {plot.get('owner_name') or '?'} · tap a chest to shop"
+        head = f"§6§l{self.label(plot)}\n§r§7by {plot.get('owner_name') or '?'} · tap a chest to shop"
+        if not plot.get("sign_prices", True):
+            return head
+        sc = getattr(self.plugin, "shopchests", None)
+        rows = sorted((s for s in (sc.shops.values() if sc else []) if s.get("plot") == plot["id"] and s.get("mode") == "sell"),
+                      key=lambda s: (s["stock"] < s["amount"], sc.item_name(s).lower()))
+        if not rows:
+            return head
+        lines = [f"§f{sc.item_name(s)} §7{s['amount']}x §a{money.exact(s['price'])}" if s["stock"] >= s["amount"]
+                 else f"§7{sc.item_name(s)} §c(sold out)" for s in rows[:self.SIGN_ROWS]]
+        if len(rows) > self.SIGN_ROWS:
+            lines.append(f"§8+{len(rows) - self.SIGN_ROWS} more")
+        return head + "\n" + "\n".join(lines)
+
+    def refresh_shop_sign(self, pid):
+        """Shop chest prices or stock changed: the plot's floating sign shows the new prices."""
+        plot = self.plots.get(pid)
+        ft = getattr(self.plugin, "floating", None)
+        if not plot or not ft or not plot.get("sign"):
+            return
+        x, y, z = plot["sign"]
+        ft.set(f"shopsign:{pid}", plot["dim"], x, y, z, self.shop_sign_text(plot))
 
     def toggle_highlight(self, player, pid):
         key = str(player.unique_id)

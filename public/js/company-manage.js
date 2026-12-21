@@ -91,7 +91,7 @@ export function manageDialog({ id, toast, onChange }) {
 
   function team() {
     const name = h("input", { class: "input", placeholder: "Gamertag", maxlength: 24, "aria-label": "Gamertag" });
-    const title = h("input", { class: "input", placeholder: "Job title, e.g. Miner", maxlength: 24, "aria-label": "Job title" });
+    const title = h("input", { class: "input", placeholder: "Job title, e.g. Cashier", maxlength: 24, "aria-label": "Job title" });
     const wage = h("input", { class: "input", type: "number", min: 0, max: v.limits.wage / 100, step: 1, value: 0, inputmode: "numeric", "aria-label": "Wage per payday in dollars" });
     const next = v.payroll.next ? `Next payday: ${when(v.payroll.next)}` : "Payday is ready.";
     return h("div", { class: "sx-pane" },
@@ -107,7 +107,10 @@ export function manageDialog({ id, toast, onChange }) {
         h("div", { class: "sx-payroll" },
           h("span", { text: `Payroll: ${money(v.payroll.total)} per payday. ${next}` }),
           h("button", { type: "button", class: "btn btn-primary", text: "Run payroll", disabled: v.payroll.total > 0 && !v.payroll.next ? null : "", onclick: () => run("payroll", {}) })),
-        h("p", { class: "text-3 small", style: "margin:0", text: `Up to ${v.limits.employees} employees. Wages come from your own balance, once every 24 hours.` })) : null);
+        h("label", { class: "sx-check", style: "display:flex;gap:8px;align-items:center" },
+          h("input", { type: "checkbox", checked: v.payroll.auto ? "" : null, onchange: (e) => run("autopay", { on: e.target.checked }) }),
+          h("span", { text: "Automatic payday: pay wages by themselves every day" })),
+        h("p", { class: "text-3 small", style: "margin:0", text: `Up to ${v.limits.employees} employees. Wages come from your own balance, once every 24 hours. Shop job titles work in game: Cashier, Stocker, Security and Delivery.` })) : null);
   }
 
   const row2 = (...kids) => h("div", { class: "sx-formrow sx-formrow2" }, ...kids);
