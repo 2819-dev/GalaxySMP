@@ -1,5 +1,6 @@
 // Community > #Home: your dashboard. Money, notifications and messages, today's events, town, work and the newest photos.
 import { icon } from "/js/site.js";
+import { quickActionsSection } from "/js/quick-actions.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const link = (href, cls, text) => { const a = el("a", cls, text); a.href = href; return a; };
@@ -40,7 +41,12 @@ export async function renderDashboard(slot) {
     const r = await fetch("/api/dashboard", { credentials: "same-origin" });
     d = await r.json();
   } catch { d = null; }
-  if (!d?.ok) { slot.replaceChildren(el("p", "text-3 dash-note", d?.error || "Your dashboard couldn't be loaded. Try again in a moment.")); return; }
+  if (!d?.ok) {
+    const w = el("div", "cp-wrap");
+    w.append(quickActionsSection(), el("p", "text-3 dash-note", d?.error || "Your dashboard couldn't be loaded. Try again in a moment."));
+    slot.replaceChildren(w);
+    return;
+  }
 
   const wrap = el("div", "cp-wrap");
   const head = el("div", "dash-head");
@@ -149,7 +155,7 @@ export async function renderDashboard(slot) {
   ph.body.append(strip);
   grid.append(ph.c);
 
-  wrap.append(head, grid);
+  wrap.append(head, quickActionsSection(), grid);
   slot.replaceChildren(wrap);
   slot.hidden = false;
 

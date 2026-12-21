@@ -5540,3 +5540,27 @@ body.map-picking #map-view { cursor: crosshair; }
 .acct-theme-b[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 /* the bell and profile menus stay readable over busy pages */
 .inbox-card, .acct-card { -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
+
+/* ---------- Quick actions (#Home and the lightning button in Community) ---------- */
+.qa { margin: 0 0 16px; }
+.qa-title { margin: 0 0 8px; font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.qa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.qa-tile { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); text-decoration: none; transition: border-color .15s, background .15s, transform .15s; }
+.qa-tile:hover, .qa-tile:focus-visible { border-color: var(--accent); background: var(--surface-2); transform: translateY(-1px); text-decoration: none; }
+.qa-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent-text); flex: none; }
+.qa-ic svg { width: 17px; height: 17px; }
+.qa-txt { display: flex; flex-direction: column; min-width: 0; }
+.qa-txt b { font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qa-txt small { font-size: .78rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qa-grid.compact { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.qa-grid.compact .qa-tile { flex-direction: column; gap: 6px; padding: 10px 6px; text-align: center; }
+.qa-grid.compact .qa-txt b { font-size: .8rem; font-weight: 600; white-space: normal; }
+.qa-pop { position: fixed; z-index: 1200; width: min(340px, calc(100vw - 16px)); padding: 12px; border-radius: 16px; border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 18px 48px rgba(0,0,0,.35); }
+.qa-pop-title { margin: 0 2px 8px; font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+@media (max-width: 600px) {
+  .qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qa-txt small { display: none; }
+}
