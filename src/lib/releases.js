@@ -1650,6 +1650,11 @@ Find it at galaxymc.us/partner.`,
     title: "Maple International wordmark refreshed",
     body: `Maple International's logo has new lettering: "Maple" in bold title case with INTERNATIONAL spelled out in orange underneath, so it has a look of its own next to the other banks.`,
   },
+  {
+    id: "2026-12-21-paymaster-wordmark",
+    title: "Paymaster has a new wordmark",
+    body: `Paymaster cards now carry the Paymaster wordmark in the bottom corner: "pay" in heavy letters and "master" in light ones, all lowercase, in place of the plain network name.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

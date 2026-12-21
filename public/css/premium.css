@@ -558,8 +558,9 @@ a.bk-link { text-decoration: none; }
 .bk-dstage { flex: none; }
 .bk-dstage .bk-cardart { width: min(300px, 78vw); height: auto; flex: none; }
 .bk-netmark { display: inline-flex; align-items: flex-end; opacity: 1; }
-.bk-netmark svg { height: 24px; width: 82px; display: block; flex: none; }
-.bk-cardart-sm .bk-netmark svg { height: 13px; width: 45px; }
+/* sized from the mark's width/height (--mr): tall marks are 24px high, wide ones stop at 100px wide */
+.bk-netmark svg { --nw: min(100px, calc(24px * var(--mr, 3.43))); width: var(--nw); height: calc(var(--nw) / var(--mr, 3.43)); display: block; flex: none; }
+.bk-cardart-sm .bk-netmark svg { --nw: min(55px, calc(13px * var(--mr, 3.43))); }
 /* bank logos (sized by height; --mr is width / height) */
 .bk-bankmark { display: inline-block; letter-spacing: 0; line-height: 0; }
 .bk-bankmark svg { display: block; height: var(--mh, 22px); width: calc(var(--mh, 22px) * var(--mr, 4)); }

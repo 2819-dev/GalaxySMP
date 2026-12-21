@@ -236,7 +236,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
   const netEl = (network, fallback) => {
     const svg = networkMark(network);
     if (!svg) return h("span", { class: "bk-net", text: network || fallback || "" });
-    const el = h("span", { class: "bk-net bk-netmark", title: network, role: "img", "aria-label": network });
+    const el = h("span", { class: "bk-net bk-netmark", title: network, role: "img", "aria-label": network, style: `--mr:${markRatio(network).toFixed(3)}` });
     el.innerHTML = svg; // our own fixed artwork
     return el;
   };
