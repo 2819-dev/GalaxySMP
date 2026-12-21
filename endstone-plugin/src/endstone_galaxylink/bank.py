@@ -653,18 +653,22 @@ class Bank:
     # ---------- loans ----------
     def loans_page(self, player, d):
         o = d["offers"]
-        loans = [l for l in d["loans"] if l["kind"] == "personal"]
+        loans = [l for l in d["loans"] if l["kind"] in ("personal", "mortgage") and not l.get("foreclosed")]
         lines = [ui.intro("Loans"), ui.kv("Credit score", f"{d['score']['score']} ({d['score']['band']})"),
                  ui.kv("You can borrow", f"{money.exact(o['loan'])} at {o['rateBp'] / 100:g}% a week")]
         for l in loans:
-            state = "paid off" if l["status"] == "paid" else "in default" if l["status"] == "defaulted" else f"{money.exact(l['daily'])} a day"
-            lines.append(f"§fLoan #{l['id']}: §l{money.exact(l['owed'])}§r§7 left · {state}")
+            mort = l["kind"] == "mortgage"
+            state = ("paid off" if l["status"] == "paid" else "in default" if l["status"] == "defaulted"
+                     else f"{money.exact(l.get('weekly') or 0)} a week" if mort else f"{money.exact(l['daily'])} a day")
+            what = f"Mortgage #{l['id']} ({l.get('plotLabel') or 'plot'})" if mort else f"Loan #{l['id']}"
+            lines.append(f"§f{what}: §l{money.exact(l['owed'])}§r§7 left · {state}")
+        lines.append("§7Mortgages: stand in a plot that's for sale (or an apartment with a price) and use §f/plot buy§7.")
         form = ActionForm(title=ui.title("Loans"), content=ui.page(lines))
         if d["settings"]["loansOn"] and o["loan"] > 0:
             form.add_button(ui.button("Take a loan", f"Up to {money.exact(o['loan'])}"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.loan_form(p, d))
         for l in loans:
             if l["status"] != "paid":
-                form.add_button(ui.button(f"Pay loan #{l['id']}", f"{money.exact(l['owed'])} from checking"), icon="textures/ui/gsmp_mi_coins",
+                form.add_button(ui.button(f"Pay {'mortgage' if l['kind'] == 'mortgage' else 'loan'} #{l['id']}", f"{money.exact(l['owed'])} from checking"), icon="textures/ui/gsmp_mi_coins",
                                 on_click=lambda p, l=l: self.act(p, f"/api/bank/loans/{l['id']}/pay", {}))
         ui.back(form, self.open)
         player.send_form(form)

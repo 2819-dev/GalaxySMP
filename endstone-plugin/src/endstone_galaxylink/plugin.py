@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.153.0"
+VERSION = "2.154.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -323,6 +323,8 @@ class GalaxyLink(Plugin):
         self.galaxymap = GalaxyMap(self)  # /map: the server map as a map item
         from endstone_galaxylink.plotplus import PlotPlus
         self.plotplus = PlotPlus(self)  # sell, rent and upgrade plots
+        from endstone_galaxylink.mortgages import Mortgages
+        self.mortgages = Mortgages(self)  # buy a plot with a bank mortgage; mortgaged plots stay locked; defaults are taken back
         from endstone_galaxylink.visits import Visits
         self.visits = Visits(self)  # Visit buttons on galaxymc.us/map, teleport requests from the Friends list
         from endstone_galaxylink.collection import Collection
@@ -466,6 +468,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("arcade.tick", self.arcade.tick), delay=40, period=5)  # Spleef and races
         self.server.scheduler.run_task(self, self._watched("item collection", self.collection.scan), delay=600, period=1200)
         self.server.scheduler.run_task(self, self._watched("plot rentals", self.plotplus.tick), delay=1200, period=1200)
+        self.server.scheduler.run_task(self, self._safe("mortgages.tick", self.mortgages.tick), delay=400, period=400)
         self.server.scheduler.run_task(self, self._safe("elevators.check_tools", self.elevators.check_tools), delay=1200, period=1200)
         self.server.scheduler.run_task(self, self._safe("jobs.tick", self.jobs.tick), delay=100, period=100)
         self.server.scheduler.run_task(self, self._safe("servercontrol.tick", self.servercontrol.tick), delay=20, period=20)

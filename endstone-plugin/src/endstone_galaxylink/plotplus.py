@@ -123,6 +123,9 @@ class PlotPlus:
         plot = self.mine(player, pid)
         if not plot or plot.get("lease"):
             return player.send_message("§cOnly a plot you own can be listed.")
+        mo = getattr(self.plugin, "mortgages", None)
+        if mo is not None and mo.refuse(player, pid, kind):
+            return
         if kind == "sell" and plot.get("rental"):
             return player.send_message("§cWait until the rental ends before selling this plot.")
         plot["listing"] = {"type": kind, "price": int(cents), "maxDays": max(1, min(MAX_RENT_DAYS, int(days))), "at": time.time()}
@@ -151,10 +154,11 @@ class PlotPlus:
         bp = max(0, min(1000, int(agent.get("bp") or 0)))
         return agent, cents * bp // 10_000
 
-    def buy(self, xuid, pid, seen=None, agent=None):
+    def buy(self, xuid, pid, seen=None, agent=None, paid=False):
         """Returns (ok, message, paid, commission). The buyer must be online (they need room for another plot).
         seen: the price the buyer saw on the website (refused if the seller changed it since).
-        agent: the plot's real estate agent ({xuid, name, bp, owner}), paid their commission out of the price."""
+        agent: the plot's real estate agent ({xuid, name, bp, owner}), paid their commission out of the price.
+        paid: the buyer already paid (a mortgage: their down payment plus the bank's loan), so nothing is charged here."""
         p = self.online(xuid)
         if p is None:
             return False, "You need to be online in Minecraft to buy a plot."
@@ -170,11 +174,15 @@ class PlotPlus:
         price = int(l["price"])
         if seen is not None and int(seen) != price:
             return False, "The seller just changed the price. Check the new price and try again."
-        if not self.eco.charge(p, price):
+        if not paid and not self.eco.charge(p, price):
             return False, f"You need {money.exact(price)} for this plot."
         old, old_name = plot["owner"], plot.get("owner_name")
         agent, cut = self.agent_cut(plot, agent, p.xuid, price)
-        self.eco.add(old, old_name, price - cut)
+        mo = getattr(self.plugin, "mortgages", None)
+        if mo is not None and mo.bank_of(old) is not None:   # a plot a bank took back: the money goes to the bank
+            mo.paid_to_bank(old, price - cut, self.plots.label(plot))
+        else:
+            self.eco.add(old, old_name, price - cut)
         if cut:
             self.eco.add(str(agent["xuid"]), str(agent.get("name") or ""), cut)
             a = self.online(agent["xuid"])
@@ -295,6 +303,9 @@ class PlotPlus:
             return {"ok": False, "gone": True, "message": "That plot has a new owner (or is gone), so the deal ended."}
         if plot.get("lease"):
             return {"ok": False, "message": "This apartment is rented from the server, so it can't be sold or rented out."}
+        mo = getattr(self.plugin, "mortgages", None)
+        if msg.get("op") != "unlist" and mo is not None and mo.locked(plot["id"]):
+            return {"ok": False, "message": "This plot has a mortgage. The owner has to pay it off in #Bank before it can be sold or rented out."}
         if msg.get("op") == "unlist":
             plot["listing"] = None
         else:

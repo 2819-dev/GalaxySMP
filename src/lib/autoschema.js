@@ -1097,6 +1097,20 @@ export const PENDING = [
     "CREATE TABLE IF NOT EXISTS town_law_ballots (vote_id bigint NOT NULL REFERENCES town_law_votes(id) ON DELETE CASCADE, xuid text NOT NULL, yes boolean NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (vote_id, xuid))",
     "INSERT INTO schema_migrations (version) VALUES ('0143_town_government') ON CONFLICT DO NOTHING",
   ]],
+  // Mortgages (src/routes/mortgages.js): bank loans that pay for a plot or an apartment, paid back weekly.
+  ["0144_mortgages", [
+    "ALTER TABLE bank_loans DROP CONSTRAINT IF EXISTS bank_loans_kind_check",
+    "ALTER TABLE bank_loans ADD CONSTRAINT bank_loans_kind_check CHECK (kind IN ('personal', 'business', 'mortgage'))",
+    "ALTER TABLE bank_loans ADD COLUMN IF NOT EXISTS plot_id text",
+    "ALTER TABLE bank_loans ADD COLUMN IF NOT EXISTS plot_label text",
+    "ALTER TABLE bank_loans ADD COLUMN IF NOT EXISTS price_cents bigint",
+    "ALTER TABLE bank_loans ADD COLUMN IF NOT EXISTS down_cents bigint",
+    "ALTER TABLE bank_loans ADD COLUMN IF NOT EXISTS ref text",
+    "ALTER TABLE bank_loans ADD COLUMN IF NOT EXISTS foreclosed_at timestamptz",
+    "CREATE UNIQUE INDEX IF NOT EXISTS bank_loans_ref ON bank_loans (ref) WHERE ref IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS bank_loans_mortgages ON bank_loans (status) WHERE kind = 'mortgage'",
+    "INSERT INTO schema_migrations (version) VALUES ('0144_mortgages') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

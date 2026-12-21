@@ -96,6 +96,33 @@ export function dueByNow(total, days, ageDays) {
   return d >= days ? total : Math.min(total, Math.ceil(total / days) * d);
 }
 
+// ---------- mortgages ----------
+// A mortgage pays for a plot or an apartment: the buyer pays a down payment, the bank pays the rest to the seller, and
+// the buyer pays the bank back every week. The plot is the bank's security: miss 3 weekly payments (or run a week past
+// the last one) and the bank takes the plot back and sells it.
+export const MORTGAGE_WEEKS = [4, 8, 12];
+export const MORTGAGE_MIN = 100_000;                // $1,000: smaller buys are paid in cash
+export const MORTGAGE_MAX_OPEN = 3;                 // mortgages a player can have at once
+export const MORTGAGE_LIMIT_X = 4;                  // all mortgages together: up to 4x the band's loan limit
+export const MORTGAGE_FORECLOSE_MISSED = 3;         // weekly payments missed before the bank takes the plot back
+// The smallest down payment for each band (basis points of the price). Poor scores can't get a mortgage.
+export const MORTGAGE_DOWN_BP = { Excellent: 1000, "Very good": 1500, Good: 2000, Fair: 3000 };
+// Interest: the bank's 7-day rate, x1 for 4 weeks, x1.5 for 8, x2 for 12 (a mortgage is secured, so cheaper than a loan).
+export const mortgageFactor = (weeks) => (weeks <= 4 ? 1 : weeks <= 8 ? 1.5 : 2);
+export function mortgageQuote(price, down, weeks, rateBp) {
+  const p = Math.max(0, Math.round(price)), d = Math.max(0, Math.min(p, Math.round(down)));
+  const principal = p - d;
+  const r = Math.round(rateBp * mortgageFactor(weeks));
+  const interest = Math.round((principal * r) / 10_000);
+  const total = principal + interest;
+  return { price: p, down: d, principal, interest, total, weeks, weekly: weeks ? Math.ceil(total / weeks) : total, rateBp: r };
+}
+// How much of a mortgage should be paid by now: one weekly payment at the end of each week.
+export function mortgageDueByNow(total, weeks, ageDays) {
+  const w = Math.max(0, Math.min(weeks, Math.floor(ageDays / 7)));
+  return w >= weeks ? total : Math.min(total, Math.ceil(total / weeks) * w);
+}
+
 // ---------- the Galaxy Card ----------
 export const CARD_STATEMENT_DAYS = 7;   // a statement every week
 export const CARD_GRACE_DAYS = 3;       // then 3 days to pay it

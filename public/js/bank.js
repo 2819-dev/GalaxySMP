@@ -725,7 +725,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     view.append(rows.length ? h("div", { class: "sx-list" }, ...rows.map((l) => {
       const pct = l.total ? Math.min(100, (l.paid / l.total) * 100) : 0;
       return h("div", { class: `bk-loan ${l.status === "defaulted" ? "bk-late" : ""}` },
-        h("div", { class: "bk-loan-top" }, h("div", {}, h("b", { text: `${l.name || "Customer"} · ${l.kind === "business" ? "business" : "personal"} loan #${l.id}` }),
+        h("div", { class: "bk-loan-top" }, h("div", {}, h("b", { text: `${l.name || "Customer"} · ${l.kind === "mortgage" ? `mortgage #${l.id}${l.plotLabel ? ` (${l.plotLabel})` : ""}` : `${l.kind === "business" ? "business" : "personal"} loan #${l.id}`}` }),
           h("span", { class: "sx-sub", text: l.status === "paid" ? `Paid off ${fmtDate(l.closedAt)}` : `${money(l.principal)} lent ${fmtDate(l.at)} · ends ${fmtDate(l.endsAt)} · ${pctOf(l.rateBp)}${l.missed ? ` · ${l.missed} missed` : ""}` })),
           h("b", { text: l.status === "paid" ? "Paid" : `${money(l.owed)} left` })),
         h("div", { class: "bk-bar" }, h("i", { style: `width:${pct.toFixed(1)}%` })));
@@ -1010,11 +1010,14 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     const pct = l.total ? Math.min(100, (l.paid / (l.total + l.fees)) * 100) : 0;
     return h("div", { class: `bk-loan ${l.status === "defaulted" ? "bk-late" : ""}` },
       h("div", { class: "bk-loan-top" },
-        h("div", {}, h("b", { text: `${l.kind === "business" ? "Business" : "Personal"} loan #${l.id}` }), h("span", { class: "sx-sub", text: l.status === "paid" ? `Paid off ${fmtDate(l.closedAt)}` : l.status === "defaulted" ? "In default" : `${money(l.daily)} a day · ends ${fmtDate(l.endsAt)}` })),
-        h("b", { text: l.status === "paid" ? "Paid" : `${money(l.owed)} left` })),
+        h("div", {}, h("b", { text: l.kind === "mortgage" ? `Mortgage #${l.id} · ${l.plotLabel || "Plot"}` : `${l.kind === "business" ? "Business" : "Personal"} loan #${l.id}` }),
+          h("span", { class: "sx-sub", text: l.foreclosed ? `Taken back by the bank ${fmtDate(l.closedAt)}` : l.status === "paid" ? `Paid off ${fmtDate(l.closedAt)}`
+            : l.status === "defaulted" ? (l.kind === "mortgage" ? "In default: the bank is taking the plot back. Pay it off to keep it." : "In default")
+            : l.kind === "mortgage" ? `${money(l.weekly)} a week${l.nextDue ? ` · next ${fmtDate(l.nextDue)}` : ""} · ends ${fmtDate(l.endsAt)}` : `${money(l.daily)} a day · ends ${fmtDate(l.endsAt)}` })),
+        h("b", { text: l.foreclosed ? "Closed" : l.status === "paid" ? "Paid" : `${money(l.owed)} left` })),
       h("div", { class: "bk-bar" }, h("i", { style: `width:${pct.toFixed(1)}%` })),
-      h("span", { class: "sx-sub", text: `Borrowed ${money(l.principal)} at ${pctOf(l.rateBp)} · ${money(l.paid)} paid${l.fees ? ` · ${money(l.fees)} late fees` : ""}${l.behind > 0 && l.status === "active" ? ` · ${money(l.behind)} behind` : ""}` }),
-      l.status !== "paid" ? h("div", { class: "sx-extra" }, btn("Pay it all", () => act(payPath, {}), "primary"), btn("Pay some", () => payLoanDialog(l, payPath))) : null);
+      h("span", { class: "sx-sub", text: `${l.kind === "mortgage" ? `Price ${money(l.price)} · ${money(l.down)} down · ` : ""}Borrowed ${money(l.principal)} at ${pctOf(l.rateBp)} · ${money(l.paid)} paid${l.fees ? ` · ${money(l.fees)} late fees` : ""}${l.behind > 0 && l.status === "active" ? ` · ${money(l.behind)} behind` : ""}` }),
+      l.status !== "paid" ? h("div", { class: "sx-extra" }, btn(l.kind === "mortgage" ? "Pay it off" : "Pay it all", () => act(payPath, {}), "primary"), btn("Pay some", () => payLoanDialog(l, payPath))) : null);
   }
   function payLoanDialog(l, path) {
     const amount = h("input", { class: "input", id: "bk-lpay", inputmode: "decimal", placeholder: "$0.00", autocomplete: "off" });
@@ -1042,6 +1045,21 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         confirmDo("Take this loan?", `You get ${money(q.principal)} now and pay back ${money(q.total)} over ${days} days. ${note}`, () => act(path, { amount: c, days }, after));
       }, "primary"));
   }
+  // Mortgages are taken out in game, when buying a plot or an apartment; here they're explained and paid.
+  function mortgageSection() {
+    const m = data.offers.mortgage, list = data.loans.filter((l) => l.kind === "mortgage");
+    const offer = !m ? null : m.downBp == null
+      ? h("p", { class: "sx-warn", text: `Mortgages need a Fair credit score or better. Yours is ${data.score.score} (${data.score.band}).` })
+      : h("div", { class: "sx-cards" },
+          card("Down payment", `${pctOf(m.downBp)}+`, `With your ${data.score.band} score`),
+          card("Interest", `${pctOf(m.rateBp)} to ${pctOf(m.rateBp * 2)}`, `From ${m.lender}: 4, 8 or 12 weeks`),
+          card("You can borrow", money(Math.max(0, m.limit - m.owed)), `For plots of ${money(m.min)} or more`));
+    return section("Mortgages",
+      h("p", { class: "sx-desc", text: "Buy a plot or an apartment now and pay for it over a few weeks. In game, when you buy a plot that's for sale or claim an apartment with a price, choose Buy with a mortgage: you pay the down payment, the bank pays the seller the rest, and you pay the bank back every week from your checking (then savings)." }),
+      offer,
+      list.length ? h("div", { class: "sx-list" }, ...list.map((l) => loanCard(l))) : h("p", { class: "sx-empty", text: "No mortgages." }),
+      h("p", { class: "sx-note", text: `The plot is the bank's security: you can't sell it, rent it out or give it up until the mortgage is paid off. Miss a weekly payment and a late fee is added. Miss 3 (or run a week past the last one) and the bank takes the plot back and sells it. You can have up to ${m?.maxOpen ?? 3} mortgages at a time.` }));
+  }
   function loansView(view) {
     const personal = data.loans.filter((l) => l.kind === "personal"), business = data.loans.filter((l) => l.kind === "business");
     const open = personal.filter((l) => l.status === "active").length, bad = personal.some((l) => l.status === "defaulted");
@@ -1055,6 +1073,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       loanForm({ max: data.offers.loan, rateBp: data.offers.rateBp, terms: data.offers.terms, min: data.offers.min, path: "/api/bank/loans", note: "The money goes into your checking, and each day's payment is taken from your checking (then savings). A missed payment adds a late fee and lowers your score." })));
     view.append(section("Your loans", personal.length ? h("div", { class: "sx-list" }, ...personal.map((l) => loanCard(l))) : h("p", { class: "sx-empty", text: "No loans. Good for you." })));
     if (business.length) view.append(section("Business loans you took", h("div", { class: "sx-list" }, ...business.map((l) => loanCard(l)))));
+    view.append(mortgageSection());
     view.append(h("p", { class: "sx-note", text: "A loan still unpaid a week after its last day goes into default: a big hit to your score, and money that comes into your accounts goes to it until it's paid. Business loans are in the Business tab." }));
   }
 

@@ -1801,6 +1801,11 @@ The budget shows the government's balance, money in and out over the last 8 week
 - **Notes:** write your own notes. Only you can see them.
 - Your photos and notes belong to you, not the phone, so a new phone has them too.
 - **Needs the update:** this uses **icons pack 1.63.0** and **blocks pack 1.0.65** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.153.0**. Community on the website side works now.`,
+    id: "2026-12-21-mortgages",
+    title: "Mortgages: buy a plot now, pay for it weekly",
+    body: `You can now buy a plot or an apartment with a mortgage. Stand in a plot that's for sale (or tap it with your Plot Claiming Shovel), or open an apartment that has a price, and choose Buy with a mortgage. You pay a down payment (from 10% with an Excellent credit score to 30% with a Fair one), your bank pays the seller the rest, and you pay the bank back over 4, 8 or 12 weeks. The weekly payment comes out of your bank checking, then savings.
+
+While a plot has a mortgage, it can't be sold, rented out or given up. Miss a weekly payment and a late fee is added and your credit score drops. Miss three and the bank takes the plot back and sells it. Your mortgages, what's left to pay and the next payment date are in #Bank > Credit and the Galaxy Bank app, where you can also pay one off early. You can also use /plot buy while standing in a plot that's for sale.`,
   },
 ];
 

@@ -1188,6 +1188,8 @@ class Plots:
             player.send_message("§eThis is already your plot. §7Use your Plot Manager (clock) to manage it.")
             return
         if plot.get("owner"):
+            if (plot.get("listing") or {}).get("type") == "sell":
+                return self.for_sale_form(player, plot)
             player.send_message("§cThis plot is already claimed.")
             return
         if plot.get("status") != "ready":
@@ -1223,6 +1225,34 @@ class Plots:
         ui.close(form, "Not now")
         player.send_form(form)
 
+    def for_sale_form(self, player, plot):
+        """A plot another player is selling (or one a bank took back): buy it outright or with a mortgage."""
+        l = plot.get("listing") or {}
+        price = int(l.get("price") or 0)
+        w, ln = plot["x2"] - plot["x1"] + 1, plot["z2"] - plot["z1"] + 1
+        mo = getattr(self.plugin, "mortgages", None)
+        bank = mo.bank_of(plot.get("owner")) is not None if mo else False
+        form = ActionForm(title=ui.title(f"{self.label(plot)} is for sale"), content=ui.page([
+            ui.intro(f"Sold by {plot.get('owner_name') or 'a player'}" + (" (the bank took it back for a mortgage)" if bank else "") + "."),
+            ui.kv("Price", money.exact(price), 8) + "\n" + ui.kv("Size", f"{w} x {ln} blocks", 8),
+            "§7The builds come with it. Members are cleared when it changes hands.",
+        ]))
+        pp = getattr(self.plugin, "plotplus", None)
+
+        def buy_now(p):
+            ok, text = (pp.buy(p.xuid, plot["id"], price) if pp else (False, "Not available."))[:2]
+            if not ok:
+                p.send_message(f"§c{text}")
+        form.add_button(ui.button("Buy it", f"For {money.exact(price)}", "§2"), icon="textures/ui/gsmp_mi_check", on_click=buy_now)
+        if mo is not None:
+            mo.offer_button(form, price, lambda p: mo.start(p, plot["id"]))
+        ui.close(form, "Not now")
+        player.send_form(form)
+
+    def try_claim_apartment(self, player, plot):
+        shop = self.slot(plot)
+        return self.claim_apartment_form(player, plot, len(self.owned(player.xuid, shop)), self.allowance(player, shop))
+
     def claim_apartment_form(self, player, plot, have, limit):
         w, l = plot["x2"] - plot["x1"] + 1, plot["z2"] - plot["z1"] + 1
         rent, price = int(plot.get("rent") or 0), int(plot.get("price") or 0)
@@ -1242,10 +1272,13 @@ class Plots:
         else:
             form.add_button(ui.button("Claim this apartment", f"For {money.exact(price)}" if price else "Make it yours", "§2"),
                             icon="textures/ui/gsmp_mi_check", on_click=lambda p: self.claim(p, plot["id"]))
+            mo = getattr(self.plugin, "mortgages", None)
+            if mo is not None and price:
+                mo.offer_button(form, price, lambda p: mo.start(p, plot["id"]))
         ui.close(form, "Not now")
         player.send_form(form)
 
-    def claim(self, player, pid, days=None, auto=True):
+    def claim(self, player, pid, days=None, auto=True, paid=False):
         plot = self.plots.get(pid)
         if not plot or plot.get("owner") or plot.get("status") != "ready":
             player.send_message("§cThis plot is already claimed.")
@@ -1259,7 +1292,7 @@ class Plots:
         rent = int(plot.get("rent") or 0) if plot.get("apt") else 0
         days = max(1, min(LEASE_DAYS, int(days or 1)))
         cost = rent * days if rent else int(plot.get("price") or 0) if plot.get("apt") else 0
-        if cost and not self.eco.charge(player, cost):
+        if cost and not paid and not self.eco.charge(player, cost):
             player.send_message(f"§cYou need {money.exact(cost)} for this {self.kind_word(plot)}.")
             return
         self.take_tool(player, "shovel")
@@ -1502,6 +1535,9 @@ class Plots:
         if not by_admin:
             if plot.get("owner") != str(player.xuid):
                 return player.send_message("§cThat isn't your plot any more.")
+            mo = getattr(self.plugin, "mortgages", None)
+            if mo is not None and mo.refuse(player, pid, "unclaim"):
+                return
             if plot.get("rental"):
                 return player.send_message("§cThis plot is rented out right now. You can unclaim it when the rental ends.")
         owner = plot.get("owner")
@@ -1750,6 +1786,14 @@ class Plots:
                 player.send_message("§aHere's your Plot Manager.")
         elif what in ("public", "private", "hidden", "nolocation", "hidelocation", "unlisted"):
             self.set_public_cmd(player, "public" if what == "public" else "hidden" if what in ("private", "hidden") else "location")
+        elif what in ("buy", "mortgage"):
+            plot = self.at_player(player)
+            if plot is None or not (plot.get("listing") or {}).get("type") == "sell" and not (plot.get("apt") and not plot.get("owner") and plot.get("price")):
+                player.send_message("§eStand in a plot that's for sale (or an apartment with a price) first. §7Plots for sale are in the Marketplace on galaxymc.us.")
+            elif plot.get("owner"):
+                self.for_sale_form(player, plot)
+            else:
+                self.try_claim_apartment(player, plot)
         elif first in ("upgrade", "sell", "rent", "unlist", "upgradeprice") and getattr(self.plugin, "plotplus", None):
             self.plugin.plotplus.command(player, first, rest)
         elif what == "list" and player.is_op:
