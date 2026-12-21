@@ -1,0 +1,487 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.galaxysmp_street_blade.layout": {
+   "loop": true,
+   "bones": {
+    "blade": {
+     "scale": [
+      "v.l / 8",
+      1,
+      1
+     ]
+    },
+    "end_a": {
+     "position": [
+      "-v.l",
+      0,
+      0
+     ]
+    },
+    "end_b": {
+     "position": [
+      "v.l",
+      0,
+      0
+     ]
+    },
+    "f0": {
+     "position": [
+      "v.x0 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b0": {
+     "position": [
+      "v.h - v.x0 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f1": {
+     "position": [
+      "v.x1 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b1": {
+     "position": [
+      "v.h - v.x1 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f2": {
+     "position": [
+      "v.x2 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b2": {
+     "position": [
+      "v.h - v.x2 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f3": {
+     "position": [
+      "v.x3 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b3": {
+     "position": [
+      "v.h - v.x3 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f4": {
+     "position": [
+      "v.x4 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b4": {
+     "position": [
+      "v.h - v.x4 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f5": {
+     "position": [
+      "v.x5 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b5": {
+     "position": [
+      "v.h - v.x5 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f6": {
+     "position": [
+      "v.x6 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b6": {
+     "position": [
+      "v.h - v.x6 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f7": {
+     "position": [
+      "v.x7 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b7": {
+     "position": [
+      "v.h - v.x7 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f8": {
+     "position": [
+      "v.x8 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b8": {
+     "position": [
+      "v.h - v.x8 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f9": {
+     "position": [
+      "v.x9 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b9": {
+     "position": [
+      "v.h - v.x9 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f10": {
+     "position": [
+      "v.x10 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b10": {
+     "position": [
+      "v.h - v.x10 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f11": {
+     "position": [
+      "v.x11 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b11": {
+     "position": [
+      "v.h - v.x11 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f12": {
+     "position": [
+      "v.x12 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b12": {
+     "position": [
+      "v.h - v.x12 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f13": {
+     "position": [
+      "v.x13 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b13": {
+     "position": [
+      "v.h - v.x13 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f14": {
+     "position": [
+      "v.x14 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b14": {
+     "position": [
+      "v.h - v.x14 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f15": {
+     "position": [
+      "v.x15 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b15": {
+     "position": [
+      "v.h - v.x15 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f16": {
+     "position": [
+      "v.x16 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b16": {
+     "position": [
+      "v.h - v.x16 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "f17": {
+     "position": [
+      "v.x17 * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "b17": {
+     "position": [
+      "v.h - v.x17 * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "fs": {
+     "position": [
+      "(v.x18 + 0.7) * v.s - v.h",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    },
+    "bs": {
+     "position": [
+      "v.h - (v.x18 + 0.7) * v.s",
+      0,
+      0
+     ],
+     "scale": [
+      "v.s",
+      1,
+      1
+     ]
+    }
+   }
+  }
+ }
+}

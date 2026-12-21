@@ -308,16 +308,37 @@ You pay a course fee once. If you don't pass, try again after a few minutes.` },
 You get a **Police & court** notification in the bell when you're taken to court, called in, or a case is decided.` },
   { id: "phones", group: "City life", icon: "phone", title: "Phones and the Camera",
     summary: "Chat, bank, order delivery and take photos from your phone.",
-    keywords: "phone camera photo gallery notes delivery chat community biz bank app",
+    keywords: "phone camera photo gallery notes delivery chat community biz bank app gps",
     body: `Buy a phone with **/phone**. Its apps:
 
 - **Community**: read and write in the website's channels.
 - **Biz** and **Bank**: your business and bank account.
 - **Delivery**: order from shops that deliver.
+- **GPS**: shows the way to an address, shop, street or your own places (see the **Streets, addresses and GPS** guide).
 - **Camera**: take a photo of what you see. Keep it in your gallery, print it as a map item, or **share it to a channel**.
 - **Notes**: your own notes.
 
 Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` },
+  { id: "streets", group: "City life", icon: "map", title: "Streets, addresses and GPS",
+    summary: "Name streets with street signs, get an address and find your way.",
+    keywords: "street sign address gps navigation directions map road avenue house number apartment",
+    body: `## Street signs
+- Buy a **Street Sign** for $150 with **/street**, or on your phone under **GPS > Street signs**. It can't be crafted.
+- Place it on the ground where you may build. Type the street's name and pick the ending: St, Ave, Rd, Way, Ct and more, or none (like Broadway). For a corner, add the cross street.
+- Signs with the same name belong to the same street. The street runs from sign to sign.
+- Tap your sign to change it or take it down.
+
+## Addresses
+- Plots next to a street get a house number by themselves. Change yours in the **Plot Manager > Address**, or make it **Unlisted** so GPS and the map won't show it.
+- Apartments in one building share a number and each has its own Apt.
+- Somewhere that isn't a plot? Stand there and use **GPS > Add or change an address**.
+
+## GPS
+- Open **GPS** on your phone and type an address, or type **/gps 123 Galaxy Ave**. An arrow above the hotbar shows the way along the streets. **/gps stop** ends the trip.
+- On the website, type the address in **Find** on the [Server Map](https://galaxymc.us/map).
+
+## Addresses in chat
+Addresses that exist in the game can be typed in chat, in game and on the website. On the website they open the map. **Never share your real-life address**: those stay blocked.` },
   { id: "restaurants", group: "City life", icon: "flame", title: "Restaurants and the Farmers Market",
     summary: "Order food, run a restaurant with Chefs and Waiters, sell crops.",
     keywords: "restaurant food dish cook chef waiter menu tip hunger cooking stove farmers market crops",

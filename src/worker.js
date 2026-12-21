@@ -50,6 +50,8 @@ import * as features from "./routes/features.js";
 import * as appeals from "./routes/appeals.js";
 import * as livemap from "./routes/map.js";
 import * as mapplaces from "./routes/mapplaces.js";
+import * as streets from "./routes/streets.js";
+import { refreshGameAddresses } from "./lib/gameaddresses.js";
 import * as emoji from "./routes/emoji.js";
 import * as trades from "./routes/trades.js";
 import * as shops from "./routes/shops.js";
@@ -338,6 +340,8 @@ const routes = [
   ["GET", "/api/staff/todos", (req, env) => staffroom.todos(req, env)],
   ["POST", "/api/staff/todos", (req, env) => staffroom.todoAction(req, env)],
   ["POST", "/api/map/visit", (req, env) => livemap.mapVisit(req, env)],
+  ["GET", "/api/map/addresses", (req, env) => streets.addressList(req, env)],
+  ["GET", "/api/map/address", streets.findAddress],
   ["GET", "/api/map/places/options", (req, env) => mapplaces.placeOptions(req, env)],
   ["POST", "/api/map/places", (req, env) => mapplaces.createPlace(req, env)],
   ["POST", "/api/map/places/:id", mapplaces.placeAction],
@@ -717,6 +721,7 @@ export default {
           && !url.pathname.startsWith("/api/plugin/") && request.headers.get("Cookie")?.includes("gsmp_session=") && await isActingRequest(request, env)) {
         return error("You're looking at the site as another member, so changes are turned off. Use \"Back to my account\" to go back.", 403);
       }
+      if (request.method !== "GET") await refreshGameAddresses(getDb(env));   // the chat filter lets addresses of the game through
       let pathFound = false;
       for (const [method, path, handler] of routes) {
         const params = matchPath(path, url.pathname);

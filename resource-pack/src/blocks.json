@@ -176,5 +176,11 @@
   },
   "galaxysmp:hanging_logo_sign": {
     "sound": "wood"
+  },
+  "galaxysmp:street_sign": {
+    "sound": "metal"
+  },
+  "galaxysmp:street_pole": {
+    "sound": "metal"
   }
 }

@@ -1352,6 +1352,10 @@ class Plots:
         form.add_button(ui.button("Teleport to plot", "Go to the middle of your plot"), icon="textures/ui/gsmp_mi_games",
                         on_click=lambda p: self.plugin.teleports.go(p, lambda: {"dim": plot["dim"], "x": center[0] + 0.5, "y": center[1], "z": center[2] + 0.5}, self.label(plot))
                         if getattr(self.plugin, "teleports", None) else None)
+        streets = getattr(self.plugin, "streets", None)
+        if streets is not None:
+            form.add_button(ui.button("Address", streets.of_plot(plot) or "Give it a house number on a street"), icon="textures/ui/gsmp_mi_home",
+                            on_click=lambda p: streets.plot_form(p, pid))
         towns = getattr(self.plugin, "towns", None)
         town = towns.town_of(player.xuid) if towns is not None else None
         if town is not None and not plot.get("shop"):

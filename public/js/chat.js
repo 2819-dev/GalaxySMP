@@ -7,7 +7,8 @@ import { icon, toast } from "/js/site.js";
 import { paint, rankTag, roleIcon, rankCss } from "/js/rank-paint.js";
 import { showPanel, hidePanel, dmEvent } from "/js/community-panels.js";
 import { ticketEvent } from "/js/tickets.js";
-import { renderMarkdown, plainText, setCustomEmoji, customEmoji, emojiNode } from "/js/markdown.js";
+import { renderMarkdown, plainText, setCustomEmoji, setAddresses, customEmoji, emojiNode } from "/js/markdown.js";
+import { addressKey } from "/js/addresses.js";
 import { linkCards } from "/js/link-cards.js";
 import { setupMentions } from "/js/mentions.js";
 import { openEmojiPicker, insertEmoji, attachEmojiSuggest } from "/js/emoji-picker.js";
@@ -1709,7 +1710,9 @@ export async function startChat({ onSignedOut }) {
   state.reactions = data.reactions;
   state.maxLength = data.maxLength || 500;  // staff can write longer messages
   $("composer-input").maxLength = state.maxLength;
-  try { setCustomEmoji((await api("/api/emoji")).emoji); } catch { /* no custom emoji */ }
+  const [emoji, places] = await Promise.all([api("/api/emoji").catch(() => null), api("/api/map/addresses").catch(() => null)]);
+  if (emoji) setCustomEmoji(emoji.emoji);
+  if (places) setAddresses(places.addresses.map(addressKey));   // addresses of the game link to the map
   state.roles = new Map(data.roles.map((r) => [r.key, r]));
   state.members = new Map(data.members.map((m) => [m.id, m]));
 

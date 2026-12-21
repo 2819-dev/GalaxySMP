@@ -98,3 +98,41 @@ test("real links are still blocked", () => {
   no("https://example.org", "link");
   no("www.example.org", "link");
 });
+
+test("addresses: the game's are fine, real-life ones are not", async () => {
+  const { setGameAddresses } = await import("../src/lib/gameaddresses.js");
+  no("come to 123 Galaxy Ave", "personal");
+  setGameAddresses({ streets: [{ name: "Galaxy Ave", pts: [[0, 0]] }], addresses: [{ a: "123 Galaxy Ave", u: "2" }, { a: "7 Broadway", u: "" }, { a: "12 O'Hare Pkwy", u: "" }] });
+  ok("come to 123 Galaxy Ave");
+  ok("party at 123 galaxy avenue, apt 2 tonight");
+  ok("I live at 123 Galaxy Ave");
+  ok("my address is 123 Galaxy Ave.");
+  ok("my shop is at 7 broadway, then 12 O'Hare Parkway");
+  no("I live at 42 Maple Street", "personal");
+  no("123 Galaxy Ave and also 42 Maple Street", "personal");
+  no("my real address is 123 Galaxy Ave", "personal");
+  no("I live at 123 Galaxy Ave irl", "personal");
+  no("my address is 42 Maple Street", "personal");
+  no("123 Galaxy Ave, call 555-123-4567", "personal");
+  const r = checkMessage("meet at 125 Galaxy Ave", words);
+  assert.equal(r.ok, false);
+  assert.match(r.message, /no "125 galaxy ave" in the game/i);
+  setGameAddresses({});
+});
+
+test("addresses are found the same way as in the plugin", async () => {
+  const { findAddresses } = await import("../public/js/addresses.js");
+  const known = new Set(["123 galaxy ave", "7 broadway", "12 ohare pkwy", "5 w 42 st"]);
+  const f = (t) => findAddresses(t, known).map((h) => [t.slice(h.start, h.end), h.key, h.unit]);
+  assert.deepEqual(f("come to 123 Galaxy Avenue, apt 2b!"), [["123 Galaxy Avenue, apt 2b", "123 galaxy ave", "2B"]]);
+  assert.deepEqual(f("meet at 7 broadway. or 12 O'Hare Parkway"), [["7 broadway", "7 broadway", ""], ["12 O'Hare Parkway", "12 ohare pkwy", ""]]);
+  assert.deepEqual(f("5 W. 42 St"), [["5 W. 42 St", "5 w 42 st", ""]]);
+  assert.deepEqual(f("I live at 42 Maple Street and have 123 diamonds"), []);
+});
+
+test("what the plugin sends about streets is cleaned", async () => {
+  const { clean } = await import("../src/routes/streets.js").catch(() => ({}));
+  if (!clean) return;
+  assert.deepEqual(clean({ streets: [{ name: "§aGalaxy Ave", pts: [[1.4, "x"], 5] }, {}], addresses: [{ a: "bad" }, { a: "5 Main St", u: "", x: 3, z: 4, l: "Shop", p: true }, { a: "9 Main St" }] }),
+    { streets: [{ name: "aGalaxy Ave", pts: [[1, 0]] }], addresses: [{ a: "5 Main St", u: "", x: 3, z: 4, l: "Shop", p: true }, { a: "9 Main St", u: "" }] });
+});

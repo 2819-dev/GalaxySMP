@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.161.0"
+VERSION = "2.162.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -190,7 +190,9 @@ class GalaxyLink(Plugin):
         "court": _cmd("The court: file a case, contest a fine, your cases and rulings. Judges: the docket.", "/court", "galaxylink.command.police", ["courts", "judge"]),
         "school": _cmd("The school: short courses that unlock jobs (Police, Judge, Pilot, driving). Staff: /school grant|revoke <player> <course>.",
                        "/school [args: message]", "galaxylink.command.school", ["licenses", "academy"]),
-        "phone": _cmd("Your phone: Community, Biz, Bank, Delivery, Camera and Notes (or buy one).", "/phone", "galaxylink.command.phone", ["cellphone"]),
+        "phone": _cmd("Your phone: Community, Biz, Bank, GPS, Delivery, Camera and Notes (or buy one).", "/phone", "galaxylink.command.phone", ["cellphone"]),
+        "gps": _cmd("GPS on your phone: shows the way to an address or place. /gps 123 Galaxy Ave, /gps stop.", "/gps [place: message]", "galaxylink.command.phone", ["directions"]),
+        "street": _cmd("Street signs: get one to name a street.", "/street", "galaxylink.command.phone", ["streets", "streetsign"]),
         "afk": _cmd("Mark yourself as away (AFK), or back.", "/afk", "galaxylink.command.afk"),
         "tpd": _cmd("Teleport where staff sent you (like an accepted minigame).", "/tpd", "galaxylink.command.tpd"),
         "plotaxe": _cmd("Get the Plot Axe to make plots and protected areas.", "/plotaxe", "galaxylink.command.plotaxe"),
@@ -425,7 +427,11 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.postoffice import PostOffice
         self.postoffice = PostOffice(self)  # Mailboxes: letters and parcels to any player, even offline
         from endstone_galaxylink.phone import Phone
-        self.phone = Phone(self)  # the Phone item: Community, Biz, Bank, Delivery, Camera and Notes
+        self.phone = Phone(self)  # the Phone item: Community, Biz, Bank, GPS, Delivery, Camera and Notes
+        from endstone_galaxylink.streets import Streets
+        self.streets = Streets(self)  # street signs, streets and addresses
+        from endstone_galaxylink.gps import Gps
+        self.gps = Gps(self)  # /gps: the way to an address or place
         from endstone_galaxylink.potm import PlayerOfTheMonth
         self.potm = PlayerOfTheMonth(self)  # Player of the Month: Voting Computers
         from endstone_galaxylink.dms import DirectMessages
@@ -501,6 +507,8 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._watched("drawing printed photos", self.phone.setup), delay=220)
         self.server.scheduler.run_task(self, self._watched("drawing logo signs", self.logosigns.setup), delay=230)
         self.server.scheduler.run_task(self, self._safe("logosigns.tick", self.logosigns.tick), delay=260, period=10)
+        self.server.scheduler.run_task(self, self._safe("streets.tick", self.streets.tick), delay=300, period=200)
+        self.server.scheduler.run_task(self, self._safe("gps.tick", self.gps.tick), delay=60, period=10)
         self.server.scheduler.run_task(self, self._safe("phone.tick", self.phone.tick), delay=40, period=1)  # photos being taken
         self.server.scheduler.run_task(self, self._safe("parkour.tick", self.parkour.tick), delay=40, period=4)
         self.server.scheduler.run_task(self, self._safe("arcade.tick", self.arcade.tick), delay=40, period=5)  # Spleef and races
@@ -739,7 +747,7 @@ class GalaxyLink(Plugin):
         except Exception:
             pass
         # each one on its own, so one problem doesn't stop the others
-        for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit",
+        for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit", "gps.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
                      "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit"):
             obj, fn = part.split(".")
@@ -904,6 +912,8 @@ class GalaxyLink(Plugin):
             return
         if self.logosigns.on_break(event):  # a Logo Sign (and the wall that holds it) comes down through its menu
             return
+        if self.streets.on_break(event):  # a street sign comes down through its menu
+            return
         self.registers.on_break(event)  # a set-up Cash Register: only its owner may remove it
         if event.cancelled:
             return
@@ -948,6 +958,7 @@ class GalaxyLink(Plugin):
         if not event.cancelled:
             self.police.on_place(event)  # police and court furniture registers itself
             self.logosigns.on_placed(event)  # a Logo Sign, Banner or Hanging Sign asks what goes on it
+            self.streets.on_placed(event)  # a Street Sign asks for its name
             self.furniture.on_placed(event)  # a Bed's head or a Fridge's top half
             self.progress.on_place(event.player)
             self.jobs.on_place(event.player, event.block)
@@ -978,6 +989,8 @@ class GalaxyLink(Plugin):
             return
         if self.logosigns.on_interact(event):  # Logo Signs: tap to change (nobody can turn or empty the frames)
             return
+        if self.streets.on_interact(event):  # street signs: tap the pole to change them
+            return
         if self.registers.on_interact(event):  # Cash Registers (shop checkout, cashiers)
             return
         if self.postoffice.on_interact(event):  # Mailboxes (Post Office)
@@ -1006,12 +1019,14 @@ class GalaxyLink(Plugin):
     def on_actor_explode(self, event: ActorExplodeEvent):
         self.buildcontest.on_explode(event)
         self.logosigns.on_explode(event)
+        self.streets.on_explode(event)
         self.plots.on_explode(event)
 
     @event_handler
     def on_block_explode(self, event: BlockExplodeEvent):
         self.buildcontest.on_explode(event)
         self.logosigns.on_explode(event)
+        self.streets.on_explode(event)
         self.plots.on_explode(event)
 
     if BlockPistonExtendEvent is not None:
@@ -1036,6 +1051,10 @@ class GalaxyLink(Plugin):
         self.afk.activity(event.player)
         raw = event.message  # before the filter scrambles anything (the website filters it again)
         self.chatfilter.on_chat(event)  # scrambles bad words with §k (when it's on)
+        try:
+            self.streets.on_chat(event)  # addresses on our streets are shown in green
+        except Exception as e:
+            self.logger.warning(f"Addresses in chat: {e}")
         pics = getattr(self, "ranktags", None)
         style = self.ranks.display_tag(event.player)
         badge = pics.glyphs_for(tag_spec(style)) if pics is not None and pics.chat_pictures and style else None
@@ -1257,7 +1276,7 @@ class GalaxyLink(Plugin):
         player_only = {"pay", "shop", "sell", "ah", "baltop", "shopnpc", "ranks", "tpa", "tpahere", "tpaccept",
                        "tpdeny", "spawn", "setspawn", "home", "sethome", "delhome", "homes", "back", "plan", "plot", "plotaxe", "minigames", "tpd", "plate",
                        "report", "mod", "inspect", "rollback", "daily", "quests", "achievements", "stats", "leaderboard", "jobs", "crates", "elevator",
-                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call", "pet", "business", "phone"}
+                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call", "pet", "business", "phone", "gps", "street"}
         if name in player_only and not isinstance(sender, Player):
             sender.send_message(f"/{name} can only be used in game.")
             return True
@@ -1323,6 +1342,8 @@ class GalaxyLink(Plugin):
             "business": lambda: self.business.command(sender, args),
             "bank": lambda: self.bank.command(sender, args),
             "phone": lambda: self.phone.command(sender, args),
+            "gps": lambda: self.gps.command(sender, args),
+            "street": lambda: self.streets.command(sender, args),
             "chatfilter": lambda: self.chatfilter.command(sender, args),
             "announcement": lambda: self.announcements.command(sender, args),
             "report": lambda: self.moderation.report_command(sender, args),

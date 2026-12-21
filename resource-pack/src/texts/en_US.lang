@@ -88,3 +88,6 @@ tile.galaxysmp:fridge.name=Fridge
 tile.galaxysmp:logo_sign.name=Logo Sign
 tile.galaxysmp:logo_banner.name=Logo Banner
 tile.galaxysmp:hanging_logo_sign.name=Hanging Logo Sign
+entity.galaxysmp:street_blade.name=Street Sign
+tile.galaxysmp:street_sign.name=Street Sign
+tile.galaxysmp:street_pole.name=Street Sign Pole

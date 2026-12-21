@@ -88,6 +88,7 @@ export async function mapInfo(request, env) {
     players: live.players || [], playersAt: live.playersAt || null,
     markers: live.markers || [], plots: await (await import("./plotshow.js")).visiblePlots(sql, user, live.plots || []),
     ...(await (await import("./mapplaces.js")).mapPlaces(sql, user)),
+    streets: await (await import("./streets.js")).mapStreets(sql),
   }, 200, { "Cache-Control": "no-store" });
 }
 

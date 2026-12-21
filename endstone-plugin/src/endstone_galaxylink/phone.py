@@ -6,6 +6,7 @@ Use the Phone (or type /phone) to open the home screen:
              mode, mutes and posting rights all apply; #Chat messages also show in game chat as usual)
   Biz        Galaxy Business (/business)
   Bank       online banking (/bank; cash in and out still needs an ATM or a branch where the world has them)
+  GPS        the way to an address, shop or place (gps.py), and street signs (streets.py)
   Delivery   order from any shop that delivers; a Delivery employee brings it (registers.py), and your orders
   Camera     take a real photo of what you're looking at (camera.py), keep up to 30 in the Gallery, print one as a map item
              (it can be framed or given away) or share it in a Community channel
@@ -30,7 +31,7 @@ NOTE_MAX = 1500
 SHOT_BUDGET = 0.006            # seconds of photo drawing per tick, for all photos together
 PHOTO_MARK = "§0§8galaxy-photo:"
 ICON = {"community": "textures/ui/gsmp_mi_chat", "biz": "textures/ui/gsmp_mi_business", "bank": "textures/ui/gsmp_mi_wallet",
-        "delivery": "textures/ui/gsmp_mi_send", "camera": "textures/ui/gsmp_mi_camera", "notes": "textures/ui/gsmp_mi_notes",
+        "gps": "textures/ui/gsmp_mi_map", "delivery": "textures/ui/gsmp_mi_send", "camera": "textures/ui/gsmp_mi_camera", "notes": "textures/ui/gsmp_mi_notes",
         "photo": "textures/ui/gsmp_mi_image", "phone": "textures/ui/gsmp_mi_phone"}
 DIM_NAMES = {"overworld": "Overworld", "nether": "Nether", "theend": "The End", "the_end": "The End"}
 
@@ -145,7 +146,7 @@ class Phone:
 
     def shop(self, player):
         form = ActionForm(title=ui.title("Phone", "money"), content=ui.page([
-            ui.intro("You don't have a phone. A phone has Community, Biz, Bank, Delivery, Camera and Notes, anywhere you are."),
+            ui.intro("You don't have a phone. A phone has Community, Biz, Bank, GPS, Delivery, Camera and Notes, anywhere you are."),
             ui.kv("Price", money.fmt(PRICE)), ui.kv("Your balance", self.eco.balance_text(player)),
             "§7Your photos and notes stay yours, so a new phone has them too."]))
         form.add_button(ui.button("Buy a phone", money.fmt(PRICE)), icon=ICON["phone"], on_click=self.buy)
@@ -176,6 +177,10 @@ class Phone:
         form.add_button(ui.button("Community", "Chat in the website's channels"), icon=ICON["community"], on_click=self.community)
         form.add_button(ui.button("Biz", "Your businesses, jobs and shares"), icon=ICON["biz"], on_click=self.biz)
         form.add_button(ui.button("Bank", "Accounts, cards, loans and transfers"), icon=ICON["bank"], on_click=self.bank)
+        gps = getattr(self.plugin, "gps", None)
+        if gps is not None:
+            trip = gps.trips.get(str(player.unique_id))
+            form.add_button(ui.button("GPS", f"Going to {trip['label']}" if trip else "Find an address, shop or place"), icon=ICON["gps"], on_click=gps.home)
         form.add_button(ui.button("Delivery", f"{orders} order{'s' if orders != 1 else ''} on the way" if orders else "Order from shops, brought to you"),
                         icon=ICON["delivery"], on_click=self.delivery)
         form.add_button(ui.button("Camera", f"{photos} photo{'s' if photos != 1 else ''} in the Gallery" if photos else "Take photos of the world"),

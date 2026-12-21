@@ -1,0 +1,190 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "galaxysmp:street_blade",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "blade": "textures/entity/street/blade",
+    "g1": "textures/entity/street/g1",
+    "g2": "textures/entity/street/g2",
+    "g3": "textures/entity/street/g3",
+    "g4": "textures/entity/street/g4",
+    "g5": "textures/entity/street/g5",
+    "g6": "textures/entity/street/g6",
+    "g7": "textures/entity/street/g7",
+    "g8": "textures/entity/street/g8",
+    "g9": "textures/entity/street/g9",
+    "g10": "textures/entity/street/g10",
+    "g11": "textures/entity/street/g11",
+    "g12": "textures/entity/street/g12",
+    "g13": "textures/entity/street/g13",
+    "g14": "textures/entity/street/g14",
+    "g15": "textures/entity/street/g15",
+    "g16": "textures/entity/street/g16",
+    "g17": "textures/entity/street/g17",
+    "g18": "textures/entity/street/g18",
+    "g19": "textures/entity/street/g19",
+    "g20": "textures/entity/street/g20",
+    "g21": "textures/entity/street/g21",
+    "g22": "textures/entity/street/g22",
+    "g23": "textures/entity/street/g23",
+    "g24": "textures/entity/street/g24",
+    "g25": "textures/entity/street/g25",
+    "g26": "textures/entity/street/g26",
+    "g27": "textures/entity/street/g27",
+    "g28": "textures/entity/street/g28",
+    "g29": "textures/entity/street/g29",
+    "g30": "textures/entity/street/g30",
+    "g31": "textures/entity/street/g31",
+    "g32": "textures/entity/street/g32",
+    "g33": "textures/entity/street/g33",
+    "g34": "textures/entity/street/g34",
+    "g35": "textures/entity/street/g35",
+    "g36": "textures/entity/street/g36",
+    "g37": "textures/entity/street/g37",
+    "g38": "textures/entity/street/g38",
+    "g39": "textures/entity/street/g39",
+    "g40": "textures/entity/street/g40",
+    "g41": "textures/entity/street/g41",
+    "s1": "textures/entity/street/s1",
+    "s2": "textures/entity/street/s2",
+    "s3": "textures/entity/street/s3",
+    "s4": "textures/entity/street/s4",
+    "s5": "textures/entity/street/s5",
+    "s6": "textures/entity/street/s6",
+    "s7": "textures/entity/street/s7",
+    "s8": "textures/entity/street/s8",
+    "s9": "textures/entity/street/s9",
+    "s10": "textures/entity/street/s10",
+    "s11": "textures/entity/street/s11",
+    "s12": "textures/entity/street/s12",
+    "s13": "textures/entity/street/s13",
+    "s14": "textures/entity/street/s14",
+    "s15": "textures/entity/street/s15",
+    "s16": "textures/entity/street/s16",
+    "s17": "textures/entity/street/s17",
+    "s18": "textures/entity/street/s18",
+    "s19": "textures/entity/street/s19",
+    "s20": "textures/entity/street/s20"
+   },
+   "geometry": {
+    "default": "geometry.galaxysmp_street_blade"
+   },
+   "animations": {
+    "layout": "animation.galaxysmp_street_blade.layout"
+   },
+   "scripts": {
+    "pre_animation": [
+     "v.x0 = 0;",
+     "v.c = q.property('galaxysmp:c0');",
+     "v.x1 = v.x0 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c1');",
+     "v.x2 = v.x1 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c2');",
+     "v.x3 = v.x2 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c3');",
+     "v.x4 = v.x3 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c4');",
+     "v.x5 = v.x4 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c5');",
+     "v.x6 = v.x5 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c6');",
+     "v.x7 = v.x6 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c7');",
+     "v.x8 = v.x7 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c8');",
+     "v.x9 = v.x8 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c9');",
+     "v.x10 = v.x9 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c10');",
+     "v.x11 = v.x10 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c11');",
+     "v.x12 = v.x11 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c12');",
+     "v.x13 = v.x12 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c13');",
+     "v.x14 = v.x13 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c14');",
+     "v.x15 = v.x14 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c15');",
+     "v.x16 = v.x15 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c16');",
+     "v.x17 = v.x16 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:c17');",
+     "v.x18 = v.x17 + (v.c <= 0 ? 0 : (v.c <= 1 ? 1.8 : (v.c <= 3 ? 2.2 : (v.c <= 4 ? 2.4 : (v.c <= 5 ? 3 : (v.c <= 6 ? 3.2 : (v.c <= 8 ? 4 : (v.c <= 10 ? 4.2 : (v.c <= 18 ? 4.4 : (v.c <= 23 ? 4.6 : (v.c <= 30 ? 4.8 : (v.c <= 39 ? 5 : (v.c <= 40 ? 5.6 : 5.8)))))))))))));",
+     "v.c = q.property('galaxysmp:sfx');",
+     "v.t = v.x18 + (v.c <= 0 ? -0.55 : 0.7 + (v.c <= 3 ? 4.8 : (v.c <= 4 ? 5.1 : (v.c <= 7 ? 5.4 : (v.c <= 8 ? 6.3 : (v.c <= 10 ? 7.2 : (v.c <= 13 ? 7.5 : (v.c <= 14 ? 8.1 : (v.c <= 16 ? 8.7 : (v.c <= 17 ? 9.6 : (v.c <= 18 ? 9.9 : (v.c <= 19 ? 10.2 : 11.1))))))))))));",
+     "v.s = v.t > 40 ? 40 / v.t : 1;",
+     "v.h = v.t * v.s / 2;",
+     "v.l = math.max(v.h + 1.7, 9.0);"
+    ],
+    "animate": [
+     "layout"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.galaxysmp_street_blade",
+    {
+     "controller.render.galaxysmp_street_c0": "q.property('galaxysmp:c0') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c1": "q.property('galaxysmp:c1') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c2": "q.property('galaxysmp:c2') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c3": "q.property('galaxysmp:c3') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c4": "q.property('galaxysmp:c4') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c5": "q.property('galaxysmp:c5') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c6": "q.property('galaxysmp:c6') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c7": "q.property('galaxysmp:c7') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c8": "q.property('galaxysmp:c8') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c9": "q.property('galaxysmp:c9') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c10": "q.property('galaxysmp:c10') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c11": "q.property('galaxysmp:c11') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c12": "q.property('galaxysmp:c12') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c13": "q.property('galaxysmp:c13') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c14": "q.property('galaxysmp:c14') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c15": "q.property('galaxysmp:c15') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c16": "q.property('galaxysmp:c16') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_c17": "q.property('galaxysmp:c17') > 0"
+    },
+    {
+     "controller.render.galaxysmp_street_sfx": "q.property('galaxysmp:sfx') > 0"
+    }
+   ]
+  }
+ }
+}

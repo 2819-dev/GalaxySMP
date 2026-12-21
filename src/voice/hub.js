@@ -545,6 +545,9 @@ export class VoiceHub extends DurableObject {
         name: String(p.name || "").slice(0, 32), xuid: String(p.xuid || "").slice(0, 20), x: Number(p.x) || 0, z: Number(p.z) || 0, yaw: Number(p.yaw) || 0 }));
       return this.ctx.storage.put("map_live", { players, at: Date.now() });
     }
+    if (msg.type === "streets") {  // the streets and addresses of the game (map, chat filter)
+      return import("../routes/streets.js").then((m) => m.fromGame(this.env, msg)).catch((e) => console.error("streets save failed", e));
+    }
     if (msg.type === "map_markers") {
       const markers = (Array.isArray(msg.markers) ? msg.markers : []).slice(0, 250).map((m) => ({
         kind: String(m.kind || "").slice(0, 12), label: String(m.label || "").slice(0, 40), owner: String(m.owner || "").slice(0, 32) || undefined,

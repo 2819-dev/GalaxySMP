@@ -1,6 +1,8 @@
 // Message safety filter. Runs on the server for every chat message.
 // A message that fails any check is NOT sent; the sender sees why.
 import config from "../../public/config.js";
+import { findAddresses } from "../../public/js/addresses.js";
+import { gameAddresses } from "./gameaddresses.js";
 
 export const MAX_LENGTH = 500;
 export const STAFF_MAX_LENGTH = 2000;  // staff (Moderators and up) can write longer messages
@@ -149,6 +151,25 @@ const PERSONAL_RES = [
   /\bmy\s+(?:password|pass|pw)\s+(?:is|=|:)/i,
 ];
 
+// Addresses that exist in the game ("123 Galaxy Ave") may be shared; real-life ones may not. They become a mark the
+// personal information checks don't trip over, unless the message says it's about real life.
+const PLACE = "\u0001";
+const REAL_LIFE_RE = /\b(?:irl|real\s*life|in\s+real|real\s+(?:home|house|address|street)|my\s+city|zip\s*code)\b/i;
+function withoutGameAddresses(scan) {
+  const { keys } = gameAddresses();
+  if (!keys.size || REAL_LIFE_RE.test(scan)) return scan;
+  let out = "", at = 0;
+  for (const h of findAddresses(scan, keys)) { out += `${scan.slice(at, h.start)}${PLACE}`; at = h.end; }
+  if (!at) return scan;
+  return (out + scan.slice(at)).replace(/\bmy\s+(?:home\s+|house\s+)?address\s*(?:is|=|:)\s*(?:at\s+)?\u0001/g, PLACE);
+}
+// "125 Galaxy Ave" when the street is ours but the number isn't: say so, instead of a confusing safety message.
+function unknownNumber(scan) {
+  const { streets } = gameAddresses();
+  const [h] = streets.size ? findAddresses(scan, (k) => streets.has(k.replace(/^\d+ /, ""))) : [];
+  return h ? scan.slice(h.start, h.end) : null;
+}
+
 function blocked(reason, message, detail) {
   return { ok: false, reason, message, detail };
 }
@@ -177,7 +198,10 @@ export function checkMessage(raw, compiledWords, opts = {}) {
   // Admins (allowLinks) may also share server IPs, ports and other numbers (e.g. setup guides).
   if (!opts.allowLinks && IP_RE.test(scan)) return blocked("link", "IP addresses aren't allowed in chat.");
   if (!opts.allowLinks && PHONE_RES.some((re) => re.test(scan))) return blocked("personal", "Phone numbers and long numbers can't be shared in chat.");
+  scan = withoutGameAddresses(scan);
   const personal = [ADDRESS_RE, ...PERSONAL_RES].map((re) => scan.match(re)).find(Boolean);
+  const wrong = personal && ADDRESS_RE.test(scan) ? unknownNumber(scan) : null;
+  if (wrong) return blocked("personal", `There's no "${wrong}" in the game. Only addresses that exist in GalaxySMP can be shared in chat.`, `Looks like personal info: "${personal[0]}"`);
   if (personal) return blocked("personal", "For your safety, personal information can't be shared in chat.", `Looks like personal info: "${personal[0]}"`);
   const bad = compiledWords ? findProfanity(text, compiledWords) : null;
   if (bad) return blocked("profanity", "Your message contains language that isn't allowed here.", `Word on the list: "${bad}"`);
