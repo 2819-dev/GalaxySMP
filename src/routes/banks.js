@@ -154,6 +154,38 @@ async function managed(request, env, id, founderOnly = false) {
   return { sql, who, c };
 }
 
+// GET /api/bank/institutions/:id/manage: the management view for a bank, card network or government (the Galaxy Bank app)
+export async function instManage(request, env, ctx, url, params) {
+  const { sql, c } = await managed(request, env, params.id);
+  const acct = await companyAccount(sql, c.id, c.name);
+  const id = c.id;
+  const [tx, [dep], [cards], loans, customers, places, products, [net], [inflow]] = await Promise.all([
+    sql`SELECT * FROM bank_tx WHERE account_id = ${Number(acct.id)}::bigint ORDER BY id DESC LIMIT 40`,
+    sql`SELECT COALESCE(sum(balance_cents), 0)::bigint AS held, count(DISTINCT COALESCE(xuid, 'co' || company_id::text))::int AS customers,
+               count(*) FILTER (WHERE kind = 'company')::int AS businesses FROM bank_accounts WHERE bank_id = ${id}`,
+    sql`SELECT count(*)::int AS n, COALESCE(sum(owed_cents), 0)::bigint AS owed, COALESCE(sum(limit_cents), 0)::bigint AS lim FROM bank_cards WHERE bank_id = ${id} AND closed_at IS NULL`,
+    sql`SELECT id, name, kind, principal_cents, total_cents, fees_cents, paid_cents, status, created_at, term_days FROM bank_loans WHERE bank_id = ${id} AND status <> 'paid' ORDER BY id DESC LIMIT 50`,
+    sql`SELECT a.xuid, p.gamertag AS name, min(a.created_at) AS since FROM bank_accounts a LEFT JOIN players p ON p.xuid = a.xuid
+         WHERE a.bank_id = ${id} AND a.xuid IS NOT NULL GROUP BY a.xuid, p.gamertag ORDER BY min(a.created_at) DESC LIMIT 100`,
+    sql`SELECT kind, count(*)::int AS n FROM bank_places WHERE bank_id = ${id} GROUP BY kind`,
+    sql`SELECT p.id, p.name, (SELECT count(*)::int FROM bank_cards k WHERE k.product_id = p.id AND k.closed_at IS NULL) AS out FROM bank_card_products p WHERE p.bank_id = ${id} ORDER BY p.id`,
+    sql`SELECT count(*)::int AS n, COALESCE(sum(cents), 0)::bigint AS volume FROM bank_card_tx t JOIN bank_cards k ON k.id = t.card_id WHERE k.network_id = ${id} AND t.kind = 'charge' AND t.created_at > now() - interval '30 days'`,
+    sql`SELECT COALESCE(sum(cents) FILTER (WHERE cents > 0), 0)::bigint AS inc, COALESCE(-sum(cents) FILTER (WHERE cents < 0), 0)::bigint AS out FROM bank_tx WHERE account_id = ${Number(acct.id)}::bigint AND created_at > now() - interval '30 days'`,
+  ]);
+  const lent = loans.reduce((a, l) => a + Math.max(0, num(l.total_cents) + num(l.fees_cents) - num(l.paid_cents)), 0);
+  return json({
+    ok: true, id, name: c.name, ticker: c.ticker, type: c.institution, owner: c.owner_name, settings: c.settings,
+    account: { id: Number(acct.id), number: acct.number, balance: num(acct.balance_cents) },
+    month: { income: num(inflow?.inc), spent: num(inflow?.out) },
+    stats: { held: num(dep?.held), customers: dep?.customers || 0, businesses: dep?.businesses || 0, cards: cards?.n || 0, cardOwed: num(cards?.owed), cardLimits: num(cards?.lim), lent, loanCount: loans.length,
+      atms: places.find((p) => p.kind === "atm")?.n || 0, branches: places.find((p) => p.kind === "branch")?.n || 0, networkCharges: net?.n || 0, networkVolume: num(net?.volume) },
+    products: products.map((p) => ({ id: Number(p.id), name: p.name, out: p.out })),
+    loans: loans.map((l) => ({ id: Number(l.id), name: l.name, kind: l.kind, principal: num(l.principal_cents), owed: Math.max(0, num(l.total_cents) + num(l.fees_cents) - num(l.paid_cents)), status: l.status, at: l.created_at })),
+    customers: customers.map((x) => ({ name: x.name || "Player", since: x.since })),
+    activity: tx.map((t) => ({ id: Number(t.id), kind: t.kind, cents: num(t.cents), memo: t.memo, at: t.created_at })),
+  });
+}
+
 // POST /api/bank/institutions/:id/settings { color, slogan, atmFee, loanRatePct, savingsBp, feeBp }
 export async function instSettingsSave(request, env, ctx, url, params) {
   const { sql, c } = await managed(request, env, params.id);
@@ -733,6 +765,7 @@ export async function bankSavingsCron(sql) {
 
 export const routes = [
   ["GET", "/api/bank/institutions", listInstitutions],
+  ["GET", "/api/bank/institutions/:id/manage", instManage],
   ["POST", "/api/bank/institutions", foundInstitution],
   ["POST", "/api/bank/institutions/:id/settings", instSettingsSave],
   ["POST", "/api/bank/institutions/:id/transfer", instTransfer],

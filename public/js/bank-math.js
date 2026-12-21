@@ -20,9 +20,9 @@ export const band = (score) => BANDS.find((b) => score >= b.min) || BANDS[BANDS.
 
 // What moves a score (points for each event; they fade to nothing over a year).
 export const EVENT_POINTS = {
-  loan_paid: 30,        // a loan paid off with no missed payments
+  loan_paid: 40,        // a loan paid off with no missed payments
   loan_paid_late: 10,   // paid off, but with missed payments on the way
-  card_paid: 6,         // a card statement paid in full by its due date
+  card_paid: 15,        // a card statement paid in full by its due date
   late: -30,            // a missed loan payment
   card_late: -35,       // a card statement whose minimum wasn't paid
   tax_late: -25,        // property tax past its due date
@@ -39,22 +39,30 @@ const fade = (daysAgo) => Math.max(0, 1 - Math.max(0, daysAgo) / 365);
 //   events       [{ kind, points, daysAgo }]
 //   cardOwed / cardLimit
 //   taxOverdue   property tax bills past due right now
-export function creditScore({ ageDays = 0, events = [], cardOwed = 0, cardLimit = 0, taxOverdue = 0 } = {}) {
+//   savings      the savings balance (cents)
+//   activeDays   days in the last 30 with money moving in the player's own accounts
+export const SAVINGS_POINTS = [[25_000_000, 30], [5_000_000, 20], [1_000_000, 10], [100_000, 5]];   // [at least, points]
+export const ACTIVE_POINTS_MAX = 20;
+export function creditScore({ ageDays = 0, events = [], cardOwed = 0, cardLimit = 0, taxOverdue = 0, savings = 0, activeDays = 0 } = {}) {
   const parts = [];
-  const age = Math.min(60, Math.floor(Math.max(0, ageDays) / 2));
+  const age = Math.min(60, Math.floor(Math.max(0, ageDays)));
   parts.push({ label: "Account age", points: age });
+  const save = (SAVINGS_POINTS.find(([min]) => savings >= min) || [0, 0])[1];
+  parts.push({ label: "Savings", points: save });
+  const active = Math.min(ACTIVE_POINTS_MAX, Math.max(0, Math.floor(activeDays)));
+  parts.push({ label: "Regular banking", points: active });
   let history = 0;
   for (const e of events) history += Math.round(Number(e.points || 0) * fade(Number(e.daysAgo || 0)));
   parts.push({ label: "Payment history", points: history });
   let util = 0;
   if (cardLimit > 0) {
     const u = cardOwed / cardLimit;
-    util = u <= 0.1 ? 20 : u <= 0.3 ? 10 : u > 0.8 ? -30 : u > 0.5 ? -10 : 0;
+    util = u <= 0.1 ? 25 : u <= 0.3 ? 15 : u > 0.8 ? -30 : u > 0.5 ? -10 : 0;
   }
   parts.push({ label: "Card use", points: util });
   const tax = taxOverdue > 0 ? -40 : 0;
   parts.push({ label: "Property tax", points: tax });
-  const score = Math.max(SCORE_MIN, Math.min(SCORE_MAX, SCORE_START + age + history + util + tax));
+  const score = Math.max(SCORE_MIN, Math.min(SCORE_MAX, SCORE_START + age + save + active + history + util + tax));
   return { score, band: band(score), parts };
 }
 

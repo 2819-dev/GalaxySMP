@@ -345,6 +345,8 @@ html[data-theme="light"] .sx-kind { color: #0b8f7b; } html[data-theme="light"] .
 .bk-hero-split span { font-size: .72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bk-link { border: 0; background: none; padding: 4px 0; color: var(--accent, #6f9bff); font: 600 .82rem var(--font); cursor: pointer; }
 .bk-link:hover { text-decoration: underline; }
+.bk-hero-links { display: inline-flex; gap: 14px; align-items: center; }
+a.bk-link { text-decoration: none; }
 .bk-qas { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
 .bk-qa { flex: 1 0 64px; display: grid; justify-items: center; gap: 6px; padding: 10px 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); color: inherit; font: 600 .74rem var(--font); cursor: pointer; }
 .bk-qa:hover { border-color: color-mix(in srgb, var(--accent, #2457eb) 60%, var(--border)); }
@@ -381,6 +383,20 @@ html[data-theme="light"] .sx-kind { color: #0b8f7b; } html[data-theme="light"] .
 @media (max-width: 420px) { .bk-hero-num { font-size: 1.8rem; } }
 .bk-needbank { display: grid; gap: 6px; justify-items: start; padding: 14px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, #f59e0b 55%, transparent); background: color-mix(in srgb, #f59e0b 12%, transparent); }
 .bk-needbank p { margin: 0; font-size: .88rem; }
+.bk-ic { display: inline-grid; place-items: center; line-height: 0; }
+.bk .sx-nav-ic .bk-ic svg { display: block; }
+.bk-qa-ic .bk-ic { color: var(--accent, #6f9bff); }
+.bk-tips { display: grid; gap: 4px; padding: 12px 0 4px; border-top: 1px solid var(--border); margin-top: 10px; }
+.bk-tips > b { font-size: .85rem; margin-bottom: 2px; }
+.bk-tip { display: flex; justify-content: space-between; gap: 10px; font-size: .84rem; }
+.bk-tip span { color: var(--muted); }
+.bk-tip b { font-weight: 600; text-align: right; }
+.bk-prodgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.bk-prodtile { display: grid; gap: 6px; justify-items: start; padding: 10px; border: 1px solid var(--border); border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bk-prodtile:hover { border-color: color-mix(in srgb, var(--accent, #2457eb) 60%, var(--border)); }
+.bk-prodtile .bk-cardart-sm { width: 100%; }
+.bk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bk-chipname { padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: .8rem; }
 .bk .sx-nav { grid-template-columns: repeat(6, 1fr); }
 .bk .sx-nav-btn { font-size: .62rem; }
 @media (min-width: 761px) { .bk .sx-nav { width: min(600px, 100%); } }

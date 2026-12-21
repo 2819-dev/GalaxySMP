@@ -1573,6 +1573,15 @@ Find it at galaxymc.us/partner.`,
 - **Pick a bank:** Founders choose their bank in **#Bank > Business > Choose a bank**, or in game with /bank > Company accounts. The account keeps its money and number, and you can switch banks at any time.
 - **Card designs come from the banks:** each bank designs its card types, and every card of a type looks the same, like real bank cards. Players no longer design their own.`,
   },
+  {
+    id: "2026-12-21-galaxy-bank-app",
+    title: "The Galaxy Bank app and an easier credit score",
+    body: `Banking now has its own app, and building a good credit score is easier.
+- **Galaxy Bank app:** open **bank.galaxymc.us** (or galaxymc.us/bank) and sign in with your Galaxy ID. Your accounts, cards, loans and business banking are all in one place. On a phone, use Add to Home Screen to keep it like an app.
+- **Manage your bank:** if you run a bank or card network, the new Manage page shows its balance, money in and out, customers, cards, loans and ATMs, and lets you add money, edit card types and send invites.
+- **Cleaner design:** new icons and a tidier layout across #Bank.
+- **Easier credit score:** your account age now counts from day one, savings raise your score, and banking regularly earns points. Paying a card bill or a loan on time counts for more than before. **#Bank** now shows tips on how to raise your score.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

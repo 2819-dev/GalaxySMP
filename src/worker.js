@@ -651,6 +651,17 @@ export default {
       }
       request = new Request(new URL(path + url.search, url), request);
     }
+    // bank.galaxymc.us is the standalone Galaxy Bank app (installable), the same site and data with its own pages from /bank.
+    // galaxymc.us/bank opens it too.
+    if (!url.pathname.startsWith("/api/") && (url.hostname === "bank.galaxymc.us" || url.pathname === "/bank" || url.pathname === "/bank/")) {
+      let path = "/bank/index.html";
+      if (url.hostname === "bank.galaxymc.us") {
+        if (url.pathname === "/manifest.webmanifest") path = "/bank/manifest.webmanifest";
+        else if (url.pathname === "/sw.js") path = "/bank/sw.js";
+        else if (/\.[a-z0-9]+$/i.test(url.pathname) && url.pathname !== "/") path = url.pathname;
+      }
+      request = new Request(new URL(path + url.search, url), request);
+    }
     // Player Shops and Trades moved into #Marketplace in Community: old links (and the in-game text) still work
     if (url.pathname === "/shops" || url.pathname === "/shops.html") return Response.redirect(`${url.origin}/community#marketplace/shops`, 302);
     if (url.pathname === "/trades" || url.pathname === "/trades.html") return Response.redirect(`${url.origin}/community${url.search}#marketplace/trades`, 302);

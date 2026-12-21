@@ -197,17 +197,19 @@ export async function addEvent(sql, xuid, kind, memo = "") {
 }
 
 export async function scoreOf(sql, xuid) {
-  const [[acc], events, [card], [tax]] = await Promise.all([
-    sql`SELECT min(created_at) AS opened FROM bank_accounts WHERE xuid = ${xuid} AND kind <> 'company'`,
+  const [[acc], events, [card], [tax], [act]] = await Promise.all([
+    sql`SELECT min(created_at) AS opened, COALESCE(sum(balance_cents) FILTER (WHERE kind = 'savings'), 0)::bigint AS savings FROM bank_accounts WHERE xuid = ${xuid} AND kind <> 'company'`,
     sql`SELECT kind, points, memo, created_at FROM bank_credit_events WHERE xuid = ${xuid} AND created_at > now() - interval '365 days' ORDER BY id DESC LIMIT 200`,
-    sql`SELECT COALESCE(sum(limit_cents) FILTER (WHERE kind IN ('combo', 'credit')), 0)::bigint AS limit_cents, COALESCE(sum(owed_cents), 0)::bigint AS owed_cents FROM bank_cards WHERE xuid = ${xuid} AND closed_at IS NULL`,
+    sql`SELECT COALESCE(sum(limit_cents) FILTER (WHERE kind IN ('combo', 'credit', 'charge')), 0)::bigint AS limit_cents, COALESCE(sum(owed_cents), 0)::bigint AS owed_cents FROM bank_cards WHERE xuid = ${xuid} AND closed_at IS NULL`,
     sql`SELECT count(*)::int AS n FROM bank_tax_bills WHERE xuid = ${xuid} AND status = 'overdue'`,
+    sql`SELECT count(DISTINCT date_trunc('day', t.created_at))::int AS days FROM bank_tx t JOIN bank_accounts a ON a.id = t.account_id
+         WHERE a.xuid = ${xuid} AND a.kind IN ('checking', 'savings') AND t.created_at > now() - interval '30 days' AND t.kind NOT IN ('interest', 'property tax', 'card fee')`,
   ]);
   const now = Date.now();
   const s = creditScore({
     ageDays: acc?.opened ? (now - new Date(acc.opened).getTime()) / DAY : 0,
     events: events.map((e) => ({ kind: e.kind, points: e.points, daysAgo: (now - new Date(e.created_at).getTime()) / DAY })),
-    cardOwed: num(card?.owed_cents), cardLimit: num(card?.limit_cents), taxOverdue: tax?.n || 0,
+    cardOwed: num(card?.owed_cents), cardLimit: num(card?.limit_cents), taxOverdue: tax?.n || 0, savings: num(acc?.savings), activeDays: act?.days || 0,
   });
   return { ...s, history: events.slice(0, 12).map((e) => ({ kind: e.kind, label: EVENT_NAMES[e.kind] || e.kind, points: e.points, memo: e.memo, at: e.created_at })) };
 }
