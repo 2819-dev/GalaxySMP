@@ -4,6 +4,7 @@ import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
 import { loanQuote, BANDS, SCORE_MIN, SCORE_MAX, CONTRACT_DAYS } from "/js/bank-math.js";
 import { icon } from "/js/bank-icons.js";
+import { networkMark } from "/js/network-marks.js";
 import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, CARD_STARTS, renderCard, cardStyle as cardStyleOf } from "/js/card-designs.js";
 
 // [view, icon, label, group]: the app's sidebar puts them under their group
@@ -231,6 +232,14 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
 
   // ---------- Cards ----------
   // A card: its bank's design for that card type (background, artwork, foil), or a plain gradient in the card's color.
+  // the network's wordmark when it has one, otherwise its name
+  const netEl = (network, fallback) => {
+    const svg = networkMark(network);
+    if (!svg) return h("span", { class: "bk-net", text: network || fallback || "" });
+    const el = h("span", { class: "bk-net bk-netmark", title: network, role: "img", "aria-label": network });
+    el.innerHTML = svg; // our own fixed artwork
+    return el;
+  };
   const cardArt = (c, small = false) => {
     const look = c.design ? renderCard(c.design, c.bank || "") : null;
     const st = look?.style || {};
@@ -254,7 +263,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         st.contactless === false ? null : h("i", { class: "bk-nfc", "aria-hidden": "true" })),
       h("span", { class: `bk-cnum${num ? "" : " bk-cnum-off"}`, text: num || "\u00a0" }),
       h("span", { class: "bk-cfoot" }, h("span", { class: "bk-cname", text: small ? c.label : `${data?.name || ""}`.toUpperCase() || c.label }),
-        h("span", { class: "bk-net", text: c.network || c.kindName || "" })));
+        netEl(c.network, c.kindName)));
     return el;
   };
   function cardView(view) {

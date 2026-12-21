@@ -1620,6 +1620,11 @@ Find it at galaxymc.us/partner.`,
 - **Layout and lettering:** full number, last 4 or numberless; modern, serif, typewriter or wide lettering; a metal edge or soft glow; and the chip and contactless mark on or off.
 - **More ready-made looks,** plus Surprise me for a random design.`,
   },
+  {
+    id: "2026-12-21-space-express-wordmark",
+    title: "Space Express has a new look",
+    body: `The Space Express card network has its own wordmark: a ringed planet with speed lines next to the Space Express name. It now appears on every Space Express card in #Bank and the Galaxy Bank app, in place of the plain network name. The contactless mark on cards now also shows on light designs.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

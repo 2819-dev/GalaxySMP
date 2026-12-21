@@ -1,7 +1,7 @@
 // Galaxy Bank app service worker: makes the app installable and keeps the app shell for when you're offline.
 // Pages and scripts are fetched fresh when you're online, so updates arrive right away. Bank data is never kept.
 const CACHE = "gbank-shell-v1";
-const SHELL = ["/", "/bank/app.js", "/bank/app.css", "/js/bank.js", "/js/bank-math.js", "/js/bank-icons.js", "/js/card-designs.js", "/js/giftcard-designs.js", "/js/dialog.js", "/js/money.js", "/css/style.css", "/css/premium.css"];
+const SHELL = ["/", "/bank/app.js", "/bank/app.css", "/js/bank.js", "/js/bank-math.js", "/js/bank-icons.js", "/js/network-marks.js", "/js/card-designs.js", "/js/giftcard-designs.js", "/js/dialog.js", "/js/money.js", "/css/style.css", "/css/premium.css"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
