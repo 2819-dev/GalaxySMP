@@ -87,10 +87,11 @@ def plank_tile(pal, seed, vertical=False):
             x0, n = r.randrange(16), r.randrange(3, 7)
             for k in range(n):
                 t[y][(x0 + k) % 16] = grain
-    for row in range(4):  # board ends
-        x = r.randrange(16)
-        for y in range(row * 4, row * 4 + 3):
-            t[y][x] = seam
+    if not vertical:
+        for row in range(4):  # board ends
+            x = r.randrange(16)
+            for y in range(row * 4, row * 4 + 3):
+                t[y][x] = seam
     if vertical:
         t = [[t[x][y] for x in range(16)] for y in range(16)]
     return t
@@ -150,8 +151,8 @@ FACES = ("north", "south", "east", "west", "up", "down")
 
 
 class Cube:
-    def __init__(self, o, s, mat, decal=None, hide=(), mats=None):
-        self.o, self.s, self.mat = list(o), list(s), mat
+    def __init__(self, o, s, mat, decal=None, hide=(), mats=None, bevel=True):
+        self.o, self.s, self.mat, self.bevel = list(o), list(s), mat, bevel
         self.decal = decal or {}          # face -> fn(face_canvas)
         self.hide = set(hide)             # faces left out of the model (never seen)
         self.mats = mats or {}            # face -> material for that face only
@@ -206,9 +207,21 @@ def paint_face(c, face):
             else:
                 tu, tv = p[0], p[2]
             f.p[v][u] = tile[int(tv // 1) % 16][int(tu // 1) % 16]
+    mat = c.mats.get(face, c.mat)
+    if c.bevel and (mat in BEVEL or mat.startswith("p")) and w >= 3 and h >= 3:
+        # vanilla-style edge definition: a lighter rim on the top and left, a darker rim on the bottom and right
+        for x in range(w):
+            f.p[0][x] = shade(f.p[0][x], 1.10)
+            f.p[h - 1][x] = shade(f.p[h - 1][x], 0.80)
+        for y in range(1, h - 1):
+            f.p[y][0] = shade(f.p[y][0], 1.06)
+            f.p[y][w - 1] = shade(f.p[y][w - 1], 0.86)
     if face in c.decal:
         c.decal[face](f)
     return f
+
+
+BEVEL = {"frame", "chrome", "steel", "quartz", "white", "wood", "black", "red", "gold", "velvet", "bread", "apple", "gem"}
 
 
 def turn_open(c):
@@ -218,7 +231,7 @@ def turn_open(c):
     nx0, nz0 = -13 - (z0 + sz), x0
     face_map = {"north": "east", "east": "south", "south": "west", "west": "north", "up": "up", "down": "down"}
     return Cube([nx0, y0, nz0], [sz, sy, sx], c.mat, {face_map[k]: v for k, v in c.decal.items()},
-                {face_map[k] for k in c.hide}, {face_map[k]: v for k, v in c.mats.items()})
+                {face_map[k] for k in c.hide}, {face_map[k]: v for k, v in c.mats.items()}, c.bevel)
 
 
 # ---------------------------------------------------------------- decals
@@ -391,8 +404,11 @@ def mesh(face):                   # basket walls: a grid of square holes with a 
                 face.px(x, y, CLEAR)
 
 
-def push_bar_front(face):
-    face.px(0, 0, "#d6dade"); face.px(face.w - 1, 0, "#b2b6bc")
+def kick_plate(face):            # brushed steel plate along the bottom of the door
+    for x in range(face.w):
+        face.px(x, 0, "#c9cdd3" if x % 3 else "#d6dade")
+        face.px(x, 1, "#a9aeb5" if x % 4 else "#b2b6bc")
+        face.px(x, 2, "#8f949b")
 
 
 # ---------------------------------------------------------------- the blocks
@@ -401,17 +417,15 @@ def door_cubes(upper):
     c = [Cube([-8, 0, -8], [2, 16, 3], "frame", hide=("up",) if not upper else ("down",)),
          Cube([6, 0, -8], [2, 16, 3], "frame", hide=("up",) if not upper else ("down",))]
     if not upper:
-        c += [Cube([-6, 0, -8], [12, 3, 3], "frame", decal={"north": lambda f: [f.px(x, 0, "#4b5057") for x in range(f.w)]}),
+        c += [Cube([-6, 0, -8], [12, 3, 3], "frame", decal={"north": kick_plate, "south": kick_plate}),
               Cube([-6, 3, -7], [12, 13, 1], "glass", hide=("east", "west", "up", "down")),
-              Cube([-5, 12, -8], [10, 1, 1], "chrome", hide=("down",)),     # push bar, room side
-              Cube([-5, 12, -6], [10, 1, 1], "chrome", hide=("down",))]     # push bar, other side
+              Cube([3, 6, -8], [1, 10, 1], "chrome", hide=("up",)),          # long pull handle, front
+              Cube([3, 6, -6], [1, 10, 1], "chrome", hide=("up",))]          # and back
     else:
         c += [Cube([-6, 13, -8], [12, 3, 3], "frame"),
-              Cube([-6, 0, -7], [12, 13, 1], "glass", hide=("east", "west", "up", "down"))]
-    for cube in c:
-        if cube.mat == "frame" and "north" not in cube.decal:
-            cube.decal["north"] = rim("#34383d")
-            cube.decal["south"] = rim("#34383d")
+              Cube([-6, 0, -7], [12, 13, 1], "glass", hide=("east", "west", "up", "down")),
+              Cube([3, 0, -8], [1, 4, 1], "chrome", hide=("down",)),         # top of the pull handle
+              Cube([3, 0, -6], [1, 4, 1], "chrome", hide=("down",))]
     return c
 
 
@@ -450,14 +464,29 @@ def register():
             Cube([-5, 8, 2], [10, 6, 1], "black", decal={"north": register_screen})]
 
 
-PRODUCTS = [  # (y, max height, [(width, height, colour, label colour)])
-    (2, 3, [(2, 3, "#c4352f", "#f1ece5"), (2, 3, "#c4352f", "#f1ece5"), (3, 2, "#e8b04a", "#8a5a1e"), (2, 3, "#3e7fc4", "#e2e4e5"),
-            (2, 3, "#3e7fc4", "#e2e4e5"), (2, 2, "#6aa84f", "#f1ece5")]),
-    (6, 4, [(3, 4, "#e8d25a", "#c4352f"), (3, 4, "#e8d25a", "#c4352f"), (2, 3, "#9b59b6", "#f1ece5"), (2, 3, "#9b59b6", "#f1ece5"),
-            (3, 4, "#f08a3c", "#2a2c30")]),
-    (11, 4, [(2, 4, "#e2e4e5", "#3e7fc4"), (2, 4, "#e2e4e5", "#3e7fc4"), (2, 4, "#e2e4e5", "#3e7fc4"), (3, 3, "#c95f8b", "#f1ece5"),
-             (3, 3, "#4bb3a8", "#f1ece5")]),
+PRODUCTS = [  # (y, [(kind, width, height, colour, label colour)]): boxes, cans and bottles on each shelf
+    (2, [("can", 2, 3, "#c4352f", "#f1ece5"), ("can", 2, 3, "#c4352f", "#f1ece5"), ("box", 3, 3, "#e8b04a", "#8a5a1e"),
+         ("can", 2, 3, "#3e7fc4", "#e2e4e5"), ("can", 2, 3, "#3e7fc4", "#e2e4e5"), ("box", 2, 2, "#6aa84f", "#f1ece5")]),
+    (6, [("box", 3, 4, "#e8d25a", "#c4352f"), ("box", 3, 4, "#e8d25a", "#c4352f"), ("bottle", 2, 4, "#9b59b6", "#f1ece5"),
+         ("bottle", 2, 4, "#9b59b6", "#f1ece5"), ("box", 3, 3, "#f08a3c", "#2a2c30")]),
+    (11, [("bottle", 2, 4, "#e2e4e5", "#3e7fc4"), ("bottle", 2, 4, "#e2e4e5", "#3e7fc4"), ("bottle", 2, 4, "#e2e4e5", "#3e7fc4"),
+          ("box", 3, 3, "#c95f8b", "#f1ece5"), ("box", 3, 3, "#4bb3a8", "#f1ece5")]),
 ]
+
+
+def product(kind, x, y, z, w, h, col, lab):
+    """One product on a shelf, w wide, h tall and 4 deep, front facing north."""
+    key = "p" + col
+    if key not in MAT:
+        MAT[key] = product_tile(col)
+    if kind == "can":     # silver lid and rim
+        return [Cube([x, y, z], [w, h, 4], key, decal={"north": lambda f: ([f.px(i, 0, "#d6dade") for i in range(f.w)], label(lab)(f)),
+                                                       "up": lambda f: f.rect(0, 0, f.w - 1, f.h - 1, "#c9cdd3")}, hide=("down", "south"), bevel=False)]
+    if kind == "bottle":  # body, then a neck with a cap
+        return [Cube([x, y, z], [w, h - 1, 4], key, decal={"north": label(lab)}, hide=("down", "south"), bevel=False),
+                Cube([x, y + h - 1, z + 1], [w, 1, 2], key, decal={f: cap(lab) for f in ("north", "east", "west")} | {"up": lambda f: f.rect(0, 0, f.w - 1, f.h - 1, lab)},
+                     hide=("down", "south"), bevel=False)]
+    return [Cube([x, y, z], [w, h, 4], key, decal={"north": label(lab)}, hide=("down", "south"))]
 
 
 def shelf():
@@ -466,13 +495,10 @@ def shelf():
          Cube([-7, 0, -1], [14, 2, 8], "steel", decal={"north": price_strip}, hide=("down",))]
     for y in (5, 10, 15):
         c.append(Cube([-7, y, -1], [14, 1, 8], "steel", decal={"north": price_strip}))
-    for y, _, items in PRODUCTS:
+    for y, items in PRODUCTS:
         x = -6
-        for w, h, col, lab in items:
-            key = "p" + col
-            if key not in MAT:
-                MAT[key] = product_tile(col)
-            c.append(Cube([x, y, 1], [w, h, 4], key, decal={"north": label(lab)}, hide=("down", "south")))
+        for kind, w, h, col, lab in items:
+            c += product(kind, x, y, 0, w, h, col, lab)
             x += w
     return c
 
@@ -523,13 +549,19 @@ def open_sign():
     return [Cube([-8, 3, 7], [16, 10, 1], "sign", decal={"north": neon_open, "south": rim("#26282c")})]
 
 
+def brass_band(face):
+    for x in range(face.w):
+        face.px(x, face.h - 1, "#d4a62c" if x % 3 else "#f2c94c")
+
+
 def pendant():
     return [Cube([-2, 15, -2], [4, 1, 4], "black"),
-            Cube([-0.5, 9, -0.5], [1, 6, 1], "black", hide=("up", "down")),
-            Cube([-2, 8, -2], [4, 1, 4], "black", hide=("down",)),
-            Cube([-3, 7, -3], [6, 1, 6], "black", hide=("down",)),
-            Cube([-4, 5, -4], [8, 2, 8], "black", decal={"down": shade_bottom}),
-            Cube([-1, 4, -1], [2, 1, 2], "bulb")]
+            Cube([-0.5, 8, -0.5], [1, 7, 1], "black", hide=("up", "down")),
+            Cube([-2, 7, -2], [4, 1, 4], "black", hide=("down",)),
+            Cube([-4, 6, -4], [8, 1, 8], "black", hide=("down",)),
+            Cube([-5, 4, -5], [10, 2, 10], "black", decal={"down": shade_bottom, "north": brass_band, "south": brass_band,
+                                                           "east": brass_band, "west": brass_band}),
+            Cube([-1, 3, -1], [2, 1, 2], "bulb")]
 
 
 def basket():
@@ -572,7 +604,7 @@ BLOCKS = {
     "open_sign": dict(name="Open Sign", parts={"": open_sign()}, box=None, select=([-8, 3, 7], [16, 10, 1]), light=10, sound="glass",
                       hardness=0.5, map="#ff5148",
                       recipe=(["GGG", "DLD"], {"G": "minecraft:glass_pane", "D": "minecraft:red_dye", "L": "minecraft:glowstone_dust"}, 1)),
-    "pendant_light": dict(name="Pendant Light", parts={"": pendant()}, box=([-4, 4, -4], [8, 12, 8]), light=15, sound="metal",
+    "pendant_light": dict(name="Pendant Light", parts={"": pendant()}, box=([-5, 3, -5], [10, 13, 10]), light=15, sound="metal",
                           hardness=0.5, map="#2a2c30",
                           recipe=([" N ", "NLN"], {"N": "minecraft:iron_nugget", "L": "minecraft:glowstone"}, 1)),
     "shopping_basket": dict(name="Shopping Basket", parts={"": basket()}, box=([-5, 0, -4], [10, 6, 8]), light=0, sound="wood",
@@ -791,6 +823,58 @@ def preview(models, path, scale=14):
     sheet.save(path)
 
 
+def scene(built, path, scale=11):
+    """A little shop made of the new blocks (for showing the set), same camera as the preview."""
+    import math
+    def moved(faces, dx, dy, dz):
+        return [(Cube([c.o[0] + dx * 16, c.o[1] + dy * 16, c.o[2] + dz * 16], c.s, c.mat), fn, pix) for c, fn, pix in faces]
+    def part(key, name, dx, dy, dz):
+        spec, img, geos = built[key]
+        return moved(faces_for_preview(spec, name, img, geos[name]), dx, dy, dz)
+    floor = Cube([-8, -1, -8], [16 * 7, 1, 16 * 5], "quartz")
+    wall = Cube([-8, 0, 16 * 4 - 8], [16 * 7, 16 * 3, 1], "white")
+    side = Cube([16 * 7 - 9, 0, -8], [1, 16 * 3, 16 * 4], "white")
+    items = []
+    for c in (floor, wall, side):
+        for fn in FACES:
+            items.append((c, fn, paint_face(c, fn).p))
+    layout = [("store_shelf", "", 0, 0, 3), ("store_shelf", "", 1, 0, 3), ("shopping_basket", "", 2, 0, 3), ("open_sign", "", 2, 1, 3),
+              ("drinks_fridge", "", 3, 0, 3), ("drinks_fridge", "", 4, 0, 3), ("clothes_rack", "", 5, 0, 3),
+              ("checkout_counter", "", 1, 0, 1), ("checkout_counter", "", 2, 0, 1), ("cash_register", "", 2, 1, 1),
+              ("display_case", "", 4, 0, 1), ("shopping_basket", "", 0, 0, 0),
+              ("glass_door", "lower_open", 6, 0, 0), ("glass_door", "upper_open", 6, 1, 0)]
+    for key, name, dx, dy, dz in layout:
+        items += part(key, name, dx, dy, dz)
+    def norm(v):
+        l = math.sqrt(sum(a * a for a in v))
+        return [a / l for a in v]
+    def cross(a, b):
+        return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    fwd = norm([0.45, -0.55, 0.9]); right = norm(cross(fwd, [0, 1, 0])); upv = cross(right, fwd)
+    dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+    light = {"up": 1.0, "north": 0.86, "south": 0.86, "west": 0.72, "east": 0.72, "down": 0.55}
+    normals = {"north": (0, 0, -1), "south": (0, 0, 1), "east": (1, 0, 0), "west": (-1, 0, 0), "up": (0, 1, 0), "down": (0, -1, 0)}
+    polys = []
+    for c, fn, pix in items:
+        if dot(normals[fn], fwd) > 0:
+            continue
+        org, ua, va, w, h = face_frame(c, fn)
+        for v in range(len(pix)):
+            for u in range(len(pix[0])):
+                col = pix[v][u]
+                if col[3] < 128:
+                    continue
+                pts = [[org[i] + ua[i] * (u + du) + va[i] * (v + dv) for i in range(3)] for du, dv in ((0, 0), (1, 0), (1, 1), (0, 1))]
+                polys.append((sum(dot(q, fwd) for q in pts) / 4, [(dot(q, right) * scale, -dot(q, upv) * scale) for q in pts], shade(col, light[fn])[:3]))
+    xs = [x for _, pts, _ in polys for x, _ in pts]; ys = [y for _, pts, _ in polys for _, y in pts]
+    W, H = int(max(xs) - min(xs)) + 40, int(max(ys) - min(ys)) + 40
+    im = Image.new("RGB", (W, H), (198, 214, 226)); d = ImageDraw.Draw(im)
+    x0, y0 = min(xs) - 20, min(ys) - 20
+    for _, pts, col in sorted(polys, key=lambda t: -t[0]):
+        d.polygon([(x - x0, y - y0) for x, y in pts], fill=col)
+    im.save(path)
+
+
 # ---------------------------------------------------------------- main
 def merge_json(path, key, entries):
     data = json.load(open(path))
@@ -803,9 +887,10 @@ def merge_json(path, key, entries):
 
 def main():
     prev_path = sys.argv[sys.argv.index("--preview") + 1] if "--preview" in sys.argv else None
-    terrain, blocks_rp, lang_lines, shown = {}, {}, [], []
+    terrain, blocks_rp, lang_lines, shown, built = {}, {}, [], [], {}
     for key, spec in BLOCKS.items():
         img, geos = build(key, spec)
+        built[key] = (spec, img, geos)
         img.save(os.path.join(RP, "textures", "blocks", f"galaxysmp_{key}.png"))
         for part, geo in geos.items():
             name = f"galaxysmp_{key}" + (f"_{part}" if part else "")
@@ -847,6 +932,8 @@ def main():
         f.write("\n".join(lang) + "\n")
     if prev_path:
         preview(shown, prev_path)
+    if "--scene" in sys.argv:
+        scene(built, sys.argv[sys.argv.index("--scene") + 1])
     print("wrote", len(BLOCKS), "blocks")
 
 

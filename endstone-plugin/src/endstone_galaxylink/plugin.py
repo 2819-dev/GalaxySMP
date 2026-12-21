@@ -54,7 +54,7 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 
-VERSION = "2.118.0"
+VERSION = "2.119.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -332,6 +332,8 @@ class GalaxyLink(Plugin):
         self.elevators = Elevators(self)
         from endstone_galaxylink.glassdoor import GlassDoors
         self.glassdoors = GlassDoors(self)
+        from endstone_galaxylink.registers import Registers
+        self.registers = Registers(self)
         from endstone_galaxylink.potm import PlayerOfTheMonth
         self.potm = PlayerOfTheMonth(self)  # Player of the Month: Voting Computers
         from endstone_galaxylink.dms import DirectMessages
@@ -758,6 +760,9 @@ class GalaxyLink(Plugin):
         self.shopchests.on_break(event)
         if event.cancelled:
             return
+        self.registers.on_break(event)  # a set-up Cash Register: only its owner may remove it
+        if event.cancelled:
+            return
         self.plots.on_break(event)
         if not event.cancelled:  # only once the break is really allowed (and only staff may break them):
             self.plates.on_break(event)  # a command plate that's broken stops being one
@@ -805,6 +810,8 @@ class GalaxyLink(Plugin):
         if self.buildcontest.on_interact(event):  # no ender chests while building
             return
         if self.crates.on_interact(event) or self.shopchests.on_interact(event):  # crates and shop chests
+            return
+        if self.registers.on_interact(event):  # Cash Registers (shop checkout, cashiers)
             return
         if self.elevators.on_interact(event):  # call buttons and the floor panel
             return

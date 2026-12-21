@@ -1364,6 +1364,19 @@ Find it at galaxymc.us/partner.`,
 - **Made to fit in:** every texture is drawn in Minecraft's own style, at the same pixel size as normal blocks.
 - **Needs the update:** this uses **blocks pack 1.0.49** and **icons pack 1.45.0** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.118.0** for the Glass Door.`,
   },
+  {
+    id: "2026-12-21-shop-checkout",
+    title: "Cash Registers now run your shop's checkout, with cashier jobs",
+    body: `The Cash Register is now a working checkout for your shop, and the Shop Furniture got a sharper look.
+- **Set it up:** place a Cash Register in a plot you own and tap it. Pick which of your businesses runs it, give it a name, and choose who can work the till.
+- **Hire cashiers:** in **/business**, hire players with the job title **Cashier**. They can tap your register to ring up sales. Founders and Co-Founders can always ring up sales, and you can open the till to your whole team instead.
+- **Ringing up a sale:** the cashier picks a customer standing nearby and an item from your shop chests (or a custom amount with a note). The customer gets a bill to pay or decline.
+- **Getting paid:** when the customer pays, the items come out of your shop chest stock and go into their inventory, and the money goes to you. Cashiers earn a cut of every sale they ring up (you set it, from 0% to 25%).
+- **Self checkout:** customers can also tap the register to buy anything your shop chests sell, all in one place. You can switch this off.
+- **Sales report:** see how many sales each cashier made and what they earned.
+- **Sharper furniture:** every piece has cleaner edges and more detail. The Glass Door has a long pull handle and a steel kick plate, the shelves hold cans, boxes and bottles, and the Pendant Light has a wider shade with a brass band.
+- **Needs the update:** this uses **blocks pack 1.0.50** and **icons pack 1.46.0** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.119.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
