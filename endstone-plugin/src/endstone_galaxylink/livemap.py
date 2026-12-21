@@ -843,6 +843,7 @@ class LiveMap:
             plots.append({"kind": kind, "label": self.plugin.plots.label(p) if kind != "plot" or p.get("name") else "",
                           "owner": p.get("owner_name") or "", "owner_xuid": p.get("owner") or None, "public": bool(p.get("public")),
                           "visibility": p.get("visibility") or ("public" if p.get("public") else "hidden"),
-                          "id": p.get("id"), "x1": p["x1"], "z1": p["z1"], "x2": p["x2"], "z2": p["z2"]})
+                          "id": p.get("id"), "x1": p["x1"], "z1": p["z1"], "x2": p["x2"], "z2": p["z2"],
+                          **({"apt": True, "floor": p["bottom"]} if p.get("apt") else {})})
         voice.send_json({"type": "map_markers", "markers": markers, "plots": plots[:2000],
                          "status": {"sent": self.sent, "error": self.last_error, "method": self.method}})

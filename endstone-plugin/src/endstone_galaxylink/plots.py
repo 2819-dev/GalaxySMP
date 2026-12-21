@@ -13,6 +13,12 @@ Players: right-click inside a plot (white concrete edge) with the Plot Claiming 
          border, teleport there or unclaim (which resets the plot to how it was when it was made).
 
 Plots go from the ground the admin clicked up to a chosen height, and all the way down.
+Apartments (the fourth Save option) are 3D plots: they only go from the lower point's block up to just under the
+higher point's block (that block is the floor of the apartment above), so many of them stack in one building, each
+with its own owner. They can sit inside a protected area (a city), are their own kind of plot (each plan has its
+own number, "apartments" in plans.json, default 1), can cost money to claim, or be rented from the server by the day
+(a lease: paid ahead, renewed from the balance each day if the renter wants, and freed 3 days after it runs out
+unpaid). Staff copy one apartment to the floors above with "Copy to the floors above" (Plot Axe, sneak + right-click).
 The original blocks are saved with Minecraft's own /structure command (fast and exact), in
 64x64 columns, and loaded back when a plot is unclaimed. A temporary ticking area keeps the
 plot loaded while that happens, so it works even when nobody is nearby.
@@ -38,6 +44,11 @@ BOTTOM = {"Overworld": -64, "Nether": 0, "TheEnd": 0}
 TOP_LIMIT = {"Overworld": 319, "Nether": 127, "TheEnd": 255}
 MAX_SIZE = 128          # blocks per side (keeps the ticking area under Minecraft's 100-chunk limit)
 TILE = 64               # /structure pieces
+TYPES = ["Plot (players can claim it)", "Protected area (like spawn)", "Shop plot (Shop District)",
+         "Apartment (only between the two points' heights)"]
+LEASE_DAYS = 30         # the most days of apartment rent paid ahead
+LEASE_GRACE = 3 * 86400 # unpaid rent: the apartment is freed this long after the lease ran out
+NO_BOTTOM = -10 ** 9
 CLAIM_LEVELS = [("all", "Everyone"), ("plus", "Galaxy+ and Pro+ only"), ("pro", "Galaxy Pro+ only")]
 PLAN_LEVEL = {"free": 0, "plus": 1, "pro": 2}
 AREA_FLAGS = [("doors", "Players can use doors, gates, buttons and levers"),
@@ -49,6 +60,18 @@ CONTAINERS = ("chest", "barrel", "shulker_box", "furnace", "smoker", "hopper", "
               "brewing_stand", "crafter", "decorated_pot", "chiseled_bookshelf", "lectern", "jukebox")
 HARMLESS = ("computer", "crafting_table", "enchanting_table", "cartography_table", "smithing_table", "stonecutter",
             "grindstone", "loom", "bell", "ender_chest")
+
+
+def amount(text):
+    """A price typed in a form: 0 (or empty) is allowed here, unlike money.parse. None if it isn't an amount."""
+    t = str(text or "").strip().lstrip("$")
+    return 0 if t in ("", "0") else money.parse(t)
+
+
+def plain(cents):
+    """Cents as dollars to put back in a text box: 50000 -> "500"."""
+    c = int(cents or 0)
+    return str(c // 100) if c % 100 == 0 else f"{c / 100:.2f}"
 
 
 def dim_cmd(name):
@@ -84,7 +107,32 @@ class Plots:
     def label(self, plot):
         if plot.get("shop"):
             return plot.get("shop_name") or f"Shop {plot['id']}"
+        if plot.get("apt"):
+            return plot.get("name") or f"Apartment {plot['id']}"
         return plot.get("name") or f"Plot {plot['id']}"
+
+    @staticmethod
+    def slot(plot):
+        """Which allowance a plot counts against: True (shop plots), "apt" (apartments) or False (plots)."""
+        return True if plot.get("shop") else "apt" if plot.get("apt") else False
+
+    @staticmethod
+    def boxes_overlap(a, b):
+        """Two plots/areas share at least one block (3D: apartments only cover their own floors)."""
+        return (a["dim"] == b["dim"] and not (a["x2"] < b["x1"] or a["x1"] > b["x2"] or a["z2"] < b["z1"] or a["z1"] > b["z2"])
+                and not (a["top"] < b.get("bottom", NO_BOTTOM) or a.get("bottom", NO_BOTTOM) > b["top"]))
+
+    def clash(self, box, skip=None):
+        """The plot or area that box would overlap, or None. Apartments may sit inside a protected area (a city
+        building), and a protected area may be drawn around apartments."""
+        for p in self.plots.values():
+            if p is skip or (skip is not None and p.get("id") == skip.get("id")):
+                continue
+            if (box.get("apt") and p.get("kind") == "area") or (box.get("kind") == "area" and p.get("apt")):
+                continue
+            if self.boxes_overlap(box, p):
+                return p
+        return None
 
     # ---------- items ----------
     def make_tool(self, kind):
@@ -154,8 +202,10 @@ class Plots:
         if self._big:
             near = near + [q for q in self._big if q[1]["dim"] == dim]
         for n, p in near:
-            if p["x1"] <= x <= p["x2"] and p["z1"] <= z <= p["z2"] and y <= p["top"] and (best is None or n < best[0]):
-                best = (n, p)
+            if p["x1"] <= x <= p["x2"] and p["z1"] <= z <= p["z2"] and p.get("bottom", NO_BOTTOM) <= y <= p["top"]:
+                rank = (0 if p.get("apt") else 1, n)   # an apartment inside a protected area (a city) wins
+                if best is None or rank < best[0]:
+                    best = (rank, p)
         return best[1] if best else None
 
     def at_block(self, block):
@@ -166,11 +216,13 @@ class Plots:
         return self.at(player.dimension.name, math.floor(l.x), math.floor(l.y), math.floor(l.z))
 
     def owned(self, xuid, shop=None):
-        """A player's plots: all of them, or only shop plots (shop=True) or only home plots (shop=False)."""
-        return [p for p in self.plots.values() if p.get("owner") == str(xuid) and (shop is None or bool(p.get("shop")) == shop)]
+        """A player's plots: all of them, or only shop plots (shop=True), apartments (shop="apt") or home plots (shop=False)."""
+        return [p for p in self.plots.values() if p.get("owner") == str(xuid) and (shop is None or self.slot(p) == shop)]
 
     def allowance(self, player, shop=False):
         plans = getattr(self.plugin, "plans", None)
+        if shop == "apt":
+            return plans.plan_for(player).get("apartments", 1) if plans else 1
         if shop:
             return (plans.plan_for(player).get("shopPlots", 1) if plans else 1) + int(self.extra_shop.get(str(player.xuid), 0))
         base = plans.plan_for(player).get("plots", 1) if plans else 1
@@ -180,7 +232,7 @@ class Plots:
         return len(self.owned(player.xuid, shop)) < self.allowance(player, shop)
 
     def kind_word(self, plot):
-        return "shop plot" if plot.get("shop") else "plot"
+        return "shop plot" if plot.get("shop") else "apartment" if plot.get("apt") else "plot"
 
     def role(self, player, plot):
         if player.is_op:
@@ -424,6 +476,10 @@ class Plots:
             self.ensure_tool(p)
 
     def on_join(self, player):
+        for plot in self.owned(player.xuid, "apt"):
+            l = plot.get("lease")
+            if l and l["until"] - time.time() < 86400:
+                self.lease_reminder(player, plot)
         row = self.db.execute("SELECT shovel_given FROM plot_players WHERE xuid = ?", (str(player.xuid),)).fetchone()
         if not row:
             self.db.execute("INSERT INTO plot_players (xuid, shovel_given) VALUES (?, 1)", (str(player.xuid),))
@@ -450,12 +506,15 @@ class Plots:
             return
         w, l = abs(x2 - x1) + 1, abs(z2 - z1) + 1
         controls = [
-            Dropdown("Type", ["Plot (players can claim it)", "Protected area (like spawn)", "Shop plot (Shop District)"], 0),
-            TextInput("Name (protected areas only; plots are numbered)", "e.g. Spawn", ""),
-            TextInput("Height: blocks above the ground (it always goes all the way down)", "64", "64"),
-            Dropdown("Who can claim it (plots only)", [n for _, n in CLAIM_LEVELS], 0),
+            Dropdown("Type", TYPES, 0),
+            TextInput("Name (protected areas and apartments; plots are numbered)", "e.g. Spawn or Galaxy Tower 3B", ""),
+            TextInput("Height: blocks above the ground (plots go all the way down). Apartments go from the lower point up to "
+                      "just under the higher one; this is only used if both points are at the same height", "64", "64"),
+            Dropdown("Who can claim it (plots and apartments)", [n for _, n in CLAIM_LEVELS], 0),
         ]
         controls += [Toggle(f"Protected area: {label}", False) for _, label in AREA_FLAGS]
+        controls += [TextInput("Apartment: price to claim it (0 = free)", "e.g. 25k", "0"),
+                     TextInput("Apartment: rent per day, paid to the server (0 = players own it instead)", "e.g. 500", "0")]
 
         def submit(p, data):
             try:
@@ -470,6 +529,7 @@ class Plots:
     def create(self, player, dim, a, b, v):
         kind = "area" if int(v[0]) == 1 else "plot"
         shop = int(v[0]) == 2
+        apt = int(v[0]) == 3
         name = str(v[1]).strip()[:32]
         try:
             height = int(str(v[2]).strip() or "64")
@@ -479,6 +539,15 @@ class Plots:
         x1, x2 = sorted((a[0], b[0]))
         z1, z2 = sorted((a[2], b[2]))
         y0 = min(a[1], b[1])
+        if apt:
+            n = len(AREA_FLAGS)
+            price = amount(v[4 + n]) if len(v) > 4 + n else 0
+            rent = amount(v[5 + n]) if len(v) > 5 + n else 0
+            if price is None or rent is None:
+                player.send_message("§cPrice and rent must be amounts, like 0, 500 or 25k.")
+                return
+            tall = abs(a[1] - b[1]) if a[1] != b[1] else height
+            return self.create_apartment(player, dim, x1, z1, x2, z2, y0, tall, name, CLAIM_LEVELS[int(v[3])][0], price, rent)
         if x2 - x1 + 1 > MAX_SIZE or z2 - z1 + 1 > MAX_SIZE:
             player.send_message(f"§cPlots can be at most {MAX_SIZE}x{MAX_SIZE} blocks.")
             return
@@ -489,10 +558,10 @@ class Plots:
             player.send_message("§cGive the protected area a name, like Spawn.")
             return
         height = max(4, min(height, TOP_LIMIT.get(dim, 319) - y0))
-        for p in self.plots.values():
-            if p["dim"] == dim and not (x2 < p["x1"] or x1 > p["x2"] or z2 < p["z1"] or z1 > p["z2"]):
-                player.send_message(f"§cThat overlaps {self.label(p)}. Sneak + right-click it with the Plot Axe to edit or delete it.")
-                return
+        other = self.clash({"kind": kind, "dim": dim, "x1": x1, "z1": z1, "x2": x2, "z2": z2, "top": y0 + height, "bottom": BOTTOM.get(dim, -64)})
+        if other is not None:
+            player.send_message(f"§cThat overlaps {self.label(other)}. Sneak + right-click it with the Plot Axe to edit or delete it.")
+            return
         plot = {
             "kind": kind, "name": name if kind == "area" else "", "dim": dim, "shop": shop,
             "x1": x1, "z1": z1, "x2": x2, "z2": z2, "y0": y0, "top": y0 + height, "bottom": BOTTOM.get(dim, -64),
@@ -509,6 +578,185 @@ class Plots:
         self.save(pid)
         player.send_message(f"§aSaving {self.label(plot)}... §7(about 5 seconds)")
         self.run(self._job_create(pid, player.unique_id))
+
+    # ---------- apartments (3D plots) ----------
+    def apartment_box(self, dim, x1, z1, x2, z2, floor, tall):
+        """An apartment's blocks: from its floor up to tall - 1 blocks above it. (None, reason) if it doesn't fit."""
+        if tall < 2:
+            return None, "An apartment must be at least 2 blocks tall (click the floor and the ceiling)."
+        top = floor + tall - 1
+        if floor < BOTTOM.get(dim, -64) or top > TOP_LIMIT.get(dim, 319):
+            return None, "That's outside the world's height."
+        if x2 - x1 + 1 > MAX_SIZE or z2 - z1 + 1 > MAX_SIZE:
+            return None, f"Apartments can be at most {MAX_SIZE}x{MAX_SIZE} blocks."
+        if x2 - x1 < 2 or z2 - z1 < 2:
+            return None, "That's too small. Make it at least 3x3."
+        box = {"kind": "plot", "apt": True, "dim": dim, "x1": x1, "z1": z1, "x2": x2, "z2": z2, "y0": floor, "bottom": floor, "top": top}
+        other = self.clash(box)
+        if other is not None:
+            return None, f"That overlaps {self.label(other)}."
+        return box, None
+
+    def new_apartment(self, box, name, claim, price, rent, by):
+        plot = dict(box, name=name, shop=False, claim=claim, flags={}, price=int(price or 0), rent=int(rent or 0),
+                    owner=None, owner_name=None, members={}, status="saving", created=time.time(), created_by=by, edges=[])
+        cur = self.db.execute("INSERT INTO plots (data) VALUES (?)", (json.dumps(plot),))
+        self.db.commit()
+        pid = cur.lastrowid
+        plot["id"] = pid
+        self.plots[pid] = plot
+        self.save(pid)
+        return plot
+
+    def create_apartment(self, player, dim, x1, z1, x2, z2, floor, tall, name, claim, price, rent):
+        box, why = self.apartment_box(dim, x1, z1, x2, z2, floor, tall)
+        if box is None:
+            return player.send_message("§c" + why)
+        plot = self.new_apartment(box, name, claim, price, rent, player.name)
+        player.send_message(f"§aSaving {self.label(plot)}§a (floor y={box['bottom']} to y={box['top']})... §7(about 5 seconds)")
+        self.run(self._job_create(plot["id"], player.unique_id))
+
+    def copy_up_form(self, player, pid):
+        """Staff: copy an apartment to the floors above (same size and settings), for a whole tower at once."""
+        plot = self.plots.get(pid)
+        if not plot or not plot.get("apt"):
+            return
+        tall = plot["top"] - plot["bottom"] + 1
+
+        def submit(p, data):
+            try:
+                v = json.loads(data)
+                count = max(1, min(50, int(str(v[0]).strip() or "1")))
+                step = max(2, int(str(v[1]).strip() or str(tall)))
+            except (ValueError, TypeError):
+                return p.send_message("§cUse numbers, like 5 floors, every 5 blocks.")
+            pattern = " ".join(str(v[2]).split())[:32]
+            made, why = [], None
+            for i in range(1, count + 1):
+                box, why = self.apartment_box(plot["dim"], plot["x1"], plot["z1"], plot["x2"], plot["z2"], plot["bottom"] + step * i, tall)
+                if box is None:
+                    break
+                floor_no = int(plot.get("floor_no") or 1) + i
+                name = pattern.replace("#", str(floor_no)) if "#" in pattern else (f"{pattern} {floor_no}" if pattern else "")
+                new = self.new_apartment(box, name, plot.get("claim", "all"), plot.get("price"), plot.get("rent"), p.name)
+                new["floor_no"] = floor_no
+                self.save(new["id"])
+                made.append(new["id"])
+            if not made:
+                return p.send_message(f"§cNo apartments were made: {why}")
+            p.send_message(f"§aMaking {len(made)} apartment{'s' if len(made) != 1 else ''} above {self.label(plot)}... §7(about 5 seconds each)"
+                           + (f" §eStopped early: {why}" if len(made) < count else ""))
+            self.run(self._job_create_many(made, p.unique_id))
+        player.send_form(ModalForm(title=ui.title("Copy to the floors above", "build"), controls=[
+            TextInput("How many floors above this one", "e.g. 5", "5"),
+            TextInput(f"Blocks from one floor to the next ({tall} = right on top of each other)", str(tall), str(tall)),
+            TextInput("Names: # becomes the floor number (this one is floor 1)", "e.g. Galaxy Tower #A", ""),
+        ], submit_button="Make them", on_submit=submit))
+
+    def _job_create_many(self, pids, admin_uid):
+        """One apartment after another (the world only has about 10 ticking areas, so never all at once)."""
+        for pid in pids:
+            if pid in self.plots:
+                yield from self._job_create(pid, None)
+        admin = self.plugin.server.get_player(admin_uid) if admin_uid else None
+        if admin:
+            admin.send_message(f"§a{len(pids)} apartment{'s are' if len(pids) != 1 else ' is'} ready to claim.")
+
+    def lease_text(self, plot):
+        l = plot.get("lease")
+        if not l:
+            return ""
+        left = l["until"] - time.time()
+        if left <= 0:
+            return f"§cRent overdue§7 · freed in {self.span(l['until'] + LEASE_GRACE - time.time())} unless paid"
+        return f"{money.exact(l['rent'])}/day · paid for {self.span(left)}" + (" · renews itself" if l.get("auto") else "")
+
+    @staticmethod
+    def span(s):
+        s = max(0, s)
+        d, h = int(s // 86400), int((s % 86400) // 3600)
+        return f"{d}d {h}h" if d else f"{h}h {int((s % 3600) // 60)}m"
+
+    def rent_form(self, player, pid, first=False):
+        """Pay apartment rent ahead (first=True when moving in)."""
+        plot = self.plots.get(pid)
+        if not plot:
+            return
+        rent = int(plot.get("rent") or 0)
+        l = plot.get("lease") or {}
+        paid = max(0.0, (l.get("until") or time.time()) - time.time()) / 86400 if not first else 0
+        most = max(0, LEASE_DAYS - math.ceil(paid))
+
+        def submit(p, data):
+            try:
+                v = json.loads(data)
+                days = int(str(v[0]).strip() or "1")
+            except (ValueError, TypeError):
+                return p.send_message("§cEnter a number of days, like 7.")
+            if days < 1:
+                return
+            if first:
+                return self.claim(p, pid, days=days, auto=bool(v[1]))
+            self.pay_rent(p, pid, days, bool(v[1]))
+        if most < 1:
+            return player.send_message(f"§eYou've already paid {LEASE_DAYS} days ahead, the most you can.")
+        player.send_form(ModalForm(title=ui.title(f"Rent {self.label(plot)}", "build"), controls=[
+            TextInput(f"Days to pay now (1 to {most}), {money.exact(rent)} a day", "7", str(min(7, most))),
+            Toggle("When it runs out, pay each day from my balance by itself", l.get("auto", True)),
+        ], submit_button="Pay rent", on_submit=submit))
+
+    def pay_rent(self, player, pid, days, auto):
+        plot = self.plots.get(pid)
+        if not plot or plot.get("owner") != str(player.xuid) or not plot.get("lease"):
+            return player.send_message("§cYou don't rent this apartment any more.")
+        l = plot["lease"]
+        start = max(time.time(), l["until"])
+        days = max(1, min(int(days), LEASE_DAYS - math.ceil(max(0, l["until"] - time.time()) / 86400)))
+        if days < 1:
+            return player.send_message(f"§eYou've already paid {LEASE_DAYS} days ahead, the most you can.")
+        cost = days * int(l["rent"])
+        if not self.eco.charge(player, cost):
+            return player.send_message(f"§cYou need {money.exact(cost)} for {days} day{'s' if days != 1 else ''} of rent.")
+        l.update({"until": start + days * 86400, "auto": auto, "warned": False})
+        self.save(pid)
+        player.send_message(f"§aPaid {money.exact(cost)} rent. §7{self.label(plot)} is paid for {self.span(l['until'] - time.time())}.")
+
+    def lease_tick(self):
+        """Every minute: apartments rented from the server. Renews from the balance, warns, and frees unpaid ones."""
+        now = time.time()
+        for pid, plot in list(self.plots.items()):
+            l = plot.get("lease")
+            if not l or not plot.get("owner") or plot.get("status") != "ready":
+                continue
+            owner = next((p for p in self.plugin.server.online_players if str(p.xuid) == plot["owner"]), None)
+            if l["until"] <= now and l.get("auto") and self.eco.take(plot["owner"], int(l["rent"])):
+                l["until"] += 86400
+                l["warned"] = False
+                self.save(pid)
+                if owner is not None:
+                    owner.send_message(f"§7Paid {money.exact(l['rent'])} rent for {self.label(plot)} (one more day).")
+                continue
+            if l["until"] <= now - LEASE_GRACE:
+                self.plugin.logger.info(f"{self.label(plot)}: rent unpaid for {LEASE_GRACE // 86400} days; freed from {plot.get('owner_name')}")
+                self.unclaim(owner, pid, by_admin=True, quiet=True)
+                if owner is not None:
+                    owner.send_message(f"§c{self.label(plot)} was freed: its rent wasn't paid for {LEASE_GRACE // 86400} days.")
+                continue
+            soon = l["until"] - now < (0 if l.get("auto") else 86400)
+            if soon and not l.get("warned"):
+                l["warned"] = True
+                self.save(pid)
+                if owner is not None:
+                    self.lease_reminder(owner, plot)
+
+    def lease_reminder(self, player, plot):
+        l = plot["lease"]
+        if l["until"] <= time.time():
+            player.send_message(f"§cThe rent for {self.label(plot)} is overdue. §7Pay it in the Plot Manager (Pay rent) within "
+                                f"{self.span(l['until'] + LEASE_GRACE - time.time())}, or the apartment is freed and reset.")
+        else:
+            player.send_message(f"§eThe rent for {self.label(plot)} runs out in {self.span(l['until'] - time.time())}. "
+                                "§7Pay more in the Plot Manager (Pay rent).")
 
     def recover(self):
         """Plots left half-done by a restart: resets and deletes run again, a paid upgrade is refunded, and a plot
@@ -778,14 +1026,17 @@ class Plots:
         if level < need and not player.is_op:
             player.send_message(f"§cOnly {'Galaxy+ and Pro+' if need == 1 else 'Galaxy Pro+'} players can claim this plot. §7galaxymc.us/store")
             return
-        shop = bool(plot.get("shop"))
+        shop = self.slot(plot)
         have, limit = len(self.owned(player.xuid, shop)), self.allowance(player, shop)
         word = self.kind_word(plot)
         if have >= limit and not player.is_op:
             player.send_message(f"§cYou already have {have} {word}{'s' if have != 1 else ''}, your limit. "
-                                + ("§7Galaxy+ and Pro+ get more shop plots (galaxymc.us/store)." if shop else
+                                + ("§7Galaxy+ and Pro+ get more shop plots (galaxymc.us/store)." if shop is True else
+                                   "§7Move out of your apartment first (Plot Manager)." if shop == "apt" else
                                    "§7Get more with an extra plot or Galaxy+/Pro+ (galaxymc.us/store)."))
             return
+        if plot.get("apt"):
+            return self.claim_apartment_form(player, plot, have, limit)
         w, l = plot["x2"] - plot["x1"] + 1, plot["z2"] - plot["z1"] + 1
         form = ActionForm(title=ui.title(f"Claim {self.label(plot)}?", "build"),
                           content=ui.page([
@@ -799,18 +1050,48 @@ class Plots:
         ui.close(form, "Not now")
         player.send_form(form)
 
-    def claim(self, player, pid):
+    def claim_apartment_form(self, player, plot, have, limit):
+        w, l = plot["x2"] - plot["x1"] + 1, plot["z2"] - plot["z1"] + 1
+        rent, price = int(plot.get("rent") or 0), int(plot.get("price") or 0)
+        facts = (ui.kv("Size", f"{w} x {l}, {plot['top'] - plot['bottom'] + 1} tall", 8) + "\n" + ui.kv("Floor", f"y={plot['bottom']}", 8)
+                 + "\n" + ui.kv("Cost", f"{money.exact(rent)} a day" if rent else money.exact(price) if price else "Free", 8)
+                 + "\n" + ui.kv("Your apartments", f"{have}/{limit}", 8))
+        form = ActionForm(title=ui.title(f"{'Rent' if rent else 'Claim'} {self.label(plot)}?", "build"), content=ui.page([
+            ui.intro("An apartment is your own space in a building: only you and the players you add can build here."),
+            facts,
+            ("§7Rent is paid to the server ahead of time, up to 30 days. If it runs out and isn't paid for 3 days, the "
+             "apartment is freed and reset." if rent else "§7It's yours to keep, sell or rent out."),
+            "§8Your shovel breaks when you move in.",
+        ]))
+        if rent:
+            form.add_button(ui.button("Rent this apartment", f"{money.exact(rent)} a day", "§2"), icon="textures/ui/gsmp_mi_check",
+                            on_click=lambda p: self.rent_form(p, plot["id"], first=True))
+        else:
+            form.add_button(ui.button("Claim this apartment", f"For {money.exact(price)}" if price else "Make it yours", "§2"),
+                            icon="textures/ui/gsmp_mi_check", on_click=lambda p: self.claim(p, plot["id"]))
+        ui.close(form, "Not now")
+        player.send_form(form)
+
+    def claim(self, player, pid, days=None, auto=True):
         plot = self.plots.get(pid)
         if not plot or plot.get("owner") or plot.get("status") != "ready":
             player.send_message("§cThis plot is already claimed.")
             return
-        if not self.room(player, bool(plot.get("shop"))) and not player.is_op:
+        if not self.room(player, self.slot(plot)) and not player.is_op:
             player.send_message(f"§cYou've reached your {self.kind_word(plot)} limit.")
             return
-        if not self.take_tool(player, "shovel"):
+        if not self.has_tool(player, "shovel"):
             player.send_message("§cYou need a Plot Claiming Shovel to claim a plot.")
             return
-        plot.update({"owner": str(player.xuid), "owner_name": player.name, "members": {}, "claimed_at": time.time(), "public": False})
+        rent = int(plot.get("rent") or 0) if plot.get("apt") else 0
+        days = max(1, min(LEASE_DAYS, int(days or 1)))
+        cost = rent * days if rent else int(plot.get("price") or 0) if plot.get("apt") else 0
+        if cost and not self.eco.charge(player, cost):
+            player.send_message(f"§cYou need {money.exact(cost)} for this {self.kind_word(plot)}.")
+            return
+        self.take_tool(player, "shovel")
+        plot.update({"owner": str(player.xuid), "owner_name": player.name, "members": {}, "claimed_at": time.time(), "public": False,
+                     "lease": {"rent": rent, "until": time.time() + days * 86400, "auto": bool(auto), "warned": False} if rent else None})
         self.save(pid)
         self.restore_edge(plot)
         player.send_message(f"§a§lYou claimed {self.label(plot)}! §r§7Your shovel broke. Use your §aPlot Manager§7 (clock) to manage it.")
@@ -819,7 +1100,7 @@ class Plots:
                                 "Name your shop and place its sign with the Plot Manager.")
         if not self.has_tool(player, "manager"):
             self.give_tool(player, "manager")
-        if self.room(player, False) or self.room(player, True):
+        if self.room(player, False) or self.room(player, True) or self.room(player, "apt"):
             self.give_tool(player, "shovel")
             player.send_message("§7You can claim another plot or shop plot, so you got a new shovel.")
 
@@ -846,10 +1127,12 @@ class Plots:
         lit = str(player.unique_id) in self.highlight
         center = ((plot["x1"] + plot["x2"]) // 2, plot["y0"] + 1, (plot["z1"] + plot["z2"]) // 2)
         names = ', '.join(m['name'] for m in members.values())
+        apt = bool(plot.get("apt"))
         content = ui.page([
-            ui.intro(f"{self.label(plot)} · {plot['dim']} {center[0]}, {center[2]}"),
-            ui.kv("Size", f"{plot['x2'] - plot['x1'] + 1} x {plot['z2'] - plot['z1'] + 1}", 8) + "\n"
-            + ui.kv("Members", ui.clip(names, 40) if names else "none", 8),
+            ui.intro(f"{self.label(plot)} · {plot['dim']} {center[0]}, {center[2]}" + (f" · floor y={plot['bottom']}" if apt else "")),
+            ui.kv("Size", f"{plot['x2'] - plot['x1'] + 1} x {plot['z2'] - plot['z1'] + 1}" + (f", {plot['top'] - plot['bottom'] + 1} tall" if apt else ""), 8) + "\n"
+            + ui.kv("Members", ui.clip(names, 40) if names else "none", 8)
+            + ("\n" + ui.kv("Rent", self.lease_text(plot), 8) if plot.get("lease") else ""),
         ])
         form = ActionForm(title=ui.title("Plot Manager", "build"), content=content)
         form.add_button(ui.button("Members", f"{len(members)} added · Builders and Visitors"), icon="textures/ui/gsmp_mi_users",
@@ -862,12 +1145,16 @@ class Plots:
         if plot.get("shop"):
             form.add_button(ui.button("Shop name and sign", "Name your shop, sign where you stand", "§6"), icon="textures/ui/gsmp_mi_store",
                             on_click=lambda p: self.shop_sign_form(p, pid))
+        if plot.get("lease"):
+            form.add_button(ui.button("Pay rent", self.lease_text(plot)[:44]), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.rent_form(p, pid))
         pp = getattr(self.plugin, "plotplus", None)
         if pp is not None:
-            form.add_button(ui.button("Upgrade plot", "Make it wider, longer or taller"), icon="textures/ui/gsmp_mi_up", on_click=lambda p: pp.upgrade_menu(p, pid))
-            form.add_button(ui.button("Sell or rent", "List it in the Marketplace"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: pp.listing_menu(p, pid))
-        form.add_button(ui.button("Unclaim plot", "Deletes everything and frees it", "§c"), icon="textures/ui/gsmp_mi_trash",
-                        on_click=lambda p: self.confirm_unclaim(p, pid))
+            if not apt:   # an apartment's size is set by its building
+                form.add_button(ui.button("Upgrade plot", "Make it wider, longer or taller"), icon="textures/ui/gsmp_mi_up", on_click=lambda p: pp.upgrade_menu(p, pid))
+            if not plot.get("lease"):   # a rented apartment isn't the renter's to sell
+                form.add_button(ui.button("Sell or rent", "List it in the Marketplace"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: pp.listing_menu(p, pid))
+        form.add_button(ui.button("Move out" if plot.get("lease") else f"Unclaim {self.kind_word(plot)}", "Deletes everything and frees it", "§c"),
+                        icon="textures/ui/gsmp_mi_trash", on_click=lambda p: self.confirm_unclaim(p, pid))
         ui.close(form)
         player.send_form(form)
 
@@ -1014,13 +1301,14 @@ class Plots:
     def confirm_unclaim(self, player, pid):
         plot = self.plots[pid]
         form = ActionForm(title=ui.title(f"Unclaim {self.label(plot)}?", "play"),
-                          content=ui.page([ui.intro("§cEverything in this plot will be deleted§7 and it goes back to how it was."),
-                                           "§7This can't be undone. Take your items out first!"]))
+                          content=ui.page([ui.intro(f"§cEverything in this {self.kind_word(plot)} will be deleted§7 and it goes back to how it was."),
+                                           "§7This can't be undone. Take your items out first!"
+                                           + (" Rent already paid isn't given back." if plot.get("lease") else "")]))
         form.add_button(ui.button("Yes, unclaim it", "Deletes everything inside", "§c"), icon="textures/ui/gsmp_mi_trash", on_click=lambda p: self.unclaim(p, pid))
         form.add_button(ui.button("No, keep my plot", "Go back"), icon=ui.BACK_ICON, on_click=lambda p: self.manage(p, pid))
         player.send_form(form)
 
-    def unclaim(self, player, pid, by_admin=False, keep=False):
+    def unclaim(self, player, pid, by_admin=False, keep=False, quiet=False):
         plot = self.plots.get(pid)
         if not plot:
             return
@@ -1043,7 +1331,7 @@ class Plots:
             plot.pop("shop_name", None)
             plot.pop("sign", None)
         # "resetting" right away, so nobody can claim it before the reset (or the new snapshot) has finished.
-        plot.update({"owner": None, "owner_name": None, "members": {}, "status": "resetting", "public": False, "listing": None, "rental": None})
+        plot.update({"owner": None, "owner_name": None, "members": {}, "status": "resetting", "public": False, "listing": None, "rental": None, "lease": None})
         self.save(pid)
         pp = getattr(self.plugin, "plotplus", None)
         if pp is not None:
@@ -1053,6 +1341,8 @@ class Plots:
             player.send_message(f"§a{self.label(plot)} unclaimed. §7The builds stay and it will be available to claim in a moment.")
             return
         self.run(self._job_reset(pid))
+        if quiet or player is None:
+            return
         if by_admin:
             player.send_message(f"§a{self.label(plot)} is being reset and will be available again.")
             return
@@ -1069,10 +1359,18 @@ class Plots:
     def admin_menu(self, player, pid):
         plot = self.plots[pid]
         owner = plot.get("owner_name") or "nobody"
-        info = (f"§l{self.label(plot)}§r ({'Protected area' if plot['kind'] == 'area' else 'Shop plot' if plot.get('shop') else 'Plot'})\n"
-                f"{plot['x2'] - plot['x1'] + 1} x {plot['z2'] - plot['z1'] + 1}, height {plot['top'] - plot['y0']}, status {plot.get('status')}\n")
+        what = 'Protected area' if plot['kind'] == 'area' else 'Shop plot' if plot.get('shop') else 'Apartment' if plot.get('apt') else 'Plot'
+        info = (f"§l{self.label(plot)}§r ({what})\n"
+                f"{plot['x2'] - plot['x1'] + 1} x {plot['z2'] - plot['z1'] + 1}, "
+                + (f"y={plot['bottom']} to y={plot['top']}" if plot.get("apt") else f"height {plot['top'] - plot['y0']}")
+                + f", status {plot.get('status')}\n")
         if plot["kind"] == "plot":
             info += f"Owner: {owner} · Claim: {dict(CLAIM_LEVELS)[plot.get('claim', 'all')]}"
+            if plot.get("apt"):
+                info += (f"\nPrice: {money.exact(plot.get('price') or 0)} · Rent: "
+                         + (f"{money.exact(plot['rent'])}/day" if plot.get("rent") else "none (owned)"))
+                if plot.get("lease"):
+                    info += f"\nLease: {self.lease_text(plot)}"
         else:
             on = [label for key, label in AREA_FLAGS if (plot.get('flags') or {}).get(key)]
             info += "Allowed: " + ("; ".join(on) if on else "nothing (fully protected)")
@@ -1080,6 +1378,8 @@ class Plots:
                 info += "\nBypass list: " + ", ".join(plot["bypass_names"])
         form = ActionForm(title=ui.title("Edit plot", "build"), content=info)
         form.add_button("§lSettings", on_click=lambda p: self.admin_settings(p, pid))
+        if plot.get("apt"):
+            form.add_button("§lCopy to the floors above§r\n§7Same size, for a whole building", on_click=lambda p: self.copy_up_form(p, pid))
         if plot.get("owner"):
             form.add_button("§lUnclaim and reset", on_click=lambda p: self.unclaim(p, pid, by_admin=True))
             form.add_button("§lUnclaim and keep builds", on_click=lambda p: self.confirm_keep(p, pid))
@@ -1100,13 +1400,17 @@ class Plots:
 
     def admin_settings(self, player, pid):
         plot = self.plots[pid]
-        controls = [TextInput("Name (protected areas only)", "e.g. Spawn", plot.get("name") or ""),
+        controls = [TextInput("Name (protected areas and apartments)", "e.g. Spawn", plot.get("name") or ""),
                     Dropdown("Who can claim it (plots only)", [n for _, n in CLAIM_LEVELS],
                              next((i for i, (k, _) in enumerate(CLAIM_LEVELS) if k == plot.get("claim")), 0))]
         controls += [Toggle(f"Protected area: {label}", bool((plot.get("flags") or {}).get(key))) for key, label in AREA_FLAGS]
         controls.append(TextInput("Bypass list (protected areas only): players who can build and use everything here, "
                                   "separated by commas", "e.g. Steve, Alex Builder",
                                   ", ".join(plot.get("bypass_names") or plot.get("bypass") or [])))
+        if plot.get("apt"):
+            controls += [TextInput("Apartment: price to claim it (0 = free)", "e.g. 25k", plain(plot.get("price") or 0)),
+                         TextInput("Apartment: rent per day to the server (0 = owned). Renters pay the new rent from their next day", "e.g. 500",
+                                   plain(plot.get("rent") or 0))]
 
         def submit(p, data):
             try:
@@ -1123,6 +1427,15 @@ class Plots:
                 plot["bypass"] = [n.lower() for n in names]  # what the protection checks
             else:
                 plot["claim"] = CLAIM_LEVELS[int(v[1])][0]
+                if plot.get("apt"):
+                    plot["name"] = " ".join(str(v[0]).split())[:32]
+                    n = 3 + len(AREA_FLAGS)
+                    price, rent = amount(v[n]), amount(v[n + 1])
+                    if price is None or rent is None:
+                        return p.send_message("§cPrice and rent must be amounts, like 0, 500 or 25k.")
+                    plot["price"], plot["rent"] = int(price), int(rent)
+                    if plot.get("lease"):
+                        plot["lease"]["rent"] = int(rent) or plot["lease"]["rent"]
             self.save(pid)
             p.send_message("§aSaved.")
         player.send_form(ModalForm(title=ui.title(f"{self.label(plot)} settings", "build"), controls=controls, submit_button="Save", on_submit=submit))
@@ -1198,9 +1511,13 @@ class Plots:
                         p.send_message(f"§6Entering §f{plot.get('owner_name')}'s§6 shop. §7Tap a shop chest to buy or sell.")
                 elif plot.get("owner"):
                     if plot["owner"] == str(p.xuid):
-                        p.send_message("§7Entering §fyour plot§7.")
+                        p.send_message(f"§7Entering §fyour {self.kind_word(plot)}§7.")
                     else:
-                        p.send_message(f"§7Entering §f{plot.get('owner_name')}'s§7 plot.")
+                        p.send_message(f"§7Entering §f{plot.get('owner_name')}'s§7 {self.kind_word(plot)}.")
+                elif plot.get("apt"):
+                    cost = (f"for rent, {money.exact(plot['rent'])} a day" if plot.get("rent") else
+                            f"for {money.exact(plot['price'])}" if plot.get("price") else "free to claim")
+                    p.send_message(f"§7Entering §f{self.label(plot)}§7: §aavailable apartment§7, {cost}")
                 else:
                     p.send_message(f"§7Entering §f{self.label(plot)}§7: §aavailable to claim")
 
@@ -1221,7 +1538,7 @@ class Plots:
         if what in ("shovel", "claim"):
             if self.has_tool(player, "shovel"):
                 player.send_message("§eYou already have a Plot Claiming Shovel.")
-            elif not self.room(player, False) and not self.room(player, True):
+            elif not self.room(player, False) and not self.room(player, True) and not self.room(player, "apt"):
                 player.send_message(f"§cYou have {len(self.owned(player.xuid, False))}/{self.allowance(player)} plots and "
                                     f"{len(self.owned(player.xuid, True))}/{self.allowance(player, True)} shop plots. "
                                     "§7Get more with an extra plot or Galaxy+/Pro+ (galaxymc.us/store).")

@@ -551,7 +551,8 @@ export class VoiceHub extends DurableObject {
         kind: String(p.kind || "plot").slice(0, 8), label: String(p.label || "").slice(0, 40), owner: String(p.owner || "").slice(0, 32),
         id: p.id != null ? String(p.id).slice(0, 20) : null, ownerXuid: p.owner_xuid ? String(p.owner_xuid).slice(0, 20) : null, public: Boolean(p.public),
         visibility: ["public", "location", "hidden"].includes(p.visibility) ? p.visibility : (p.public ? "public" : "hidden"),
-        x1: Number(p.x1) || 0, z1: Number(p.z1) || 0, x2: Number(p.x2) || 0, z2: Number(p.z2) || 0 }));
+        x1: Number(p.x1) || 0, z1: Number(p.z1) || 0, x2: Number(p.x2) || 0, z2: Number(p.z2) || 0,
+        ...(p.apt ? { apt: true, floor: Number(p.floor) || 0 } : {}) }));
       const st = msg.status && typeof msg.status === "object" ? msg.status : {};
       const status = { sent: Number(st.sent) || 0, error: st.error ? String(st.error).slice(0, 200) : null, method: st.method ? String(st.method).slice(0, 10) : null };
       return this.ctx.storage.put("map_markers", { markers, plots, status, at: Date.now() });
@@ -575,7 +576,8 @@ export class VoiceHub extends DurableObject {
       const plots = (Array.isArray(msg.plots) ? msg.plots : []).slice(0, 300).map((p) => ({
         id: Number(p.id) || 0, label: String(p.label || "").slice(0, 40), owner: String(p.owner || "").slice(0, 32), ownerXuid: String(p.ownerXuid || "").slice(0, 20),
         shop: Boolean(p.shop), dim: String(p.dim || "").slice(0, 20), x: Number(p.x) || 0, z: Number(p.z) || 0, w: Number(p.w) || 0, l: Number(p.l) || 0, h: Number(p.h) || 0,
-        type: p.type === "rent" ? "rent" : "sell", price: Number(p.price) || 0, maxDays: Number(p.maxDays) || 1, rentedUntil: Number(p.rentedUntil) || null }));
+        type: p.type === "rent" ? "rent" : "sell", price: Number(p.price) || 0, maxDays: Number(p.maxDays) || 1, rentedUntil: Number(p.rentedUntil) || null,
+        apt: Boolean(p.apt), floor: p.apt ? Number(p.floor) || 0 : null }));
       return this.ctx.storage.put("plot_listings", { plots, at: Date.now() });
     }
     if (msg.type === "pets") {  // a player's tamed pets (My Pets on profiles)

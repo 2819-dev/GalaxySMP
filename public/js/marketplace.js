@@ -495,14 +495,16 @@ export function renderMarketplace(root, helpers) {
       title: pl.label,
       body: h("div", { class: "form mk-sheet" },
         h("div", { class: "mk-sheet-top" }, tile(`plot${pl.id}`, pl.label, true), h("div", {}, h("b", { text: pl.label }),
-          h("span", { class: "text-3 small", text: `${pl.shop ? "Shop plot" : "Plot"} by ${pl.owner}` }))),
+          h("span", { class: "text-3 small", text: `${pl.shop ? "Shop plot" : pl.apt ? "Apartment" : "Plot"} by ${pl.owner}` }))),
         h("div", { class: "mk-facts" }, fact(rent ? "Per day" : "Price", money(pl.price)), fact("Size", `${pl.w} x ${pl.l}`), fact("Height", `${pl.h}`),
+          pl.apt ? fact("Floor", `y=${pl.floor}`) : null,
           fact("Where", `${pl.dim} ${pl.x}, ${pl.z}`)),
         rent ? (busy ? h("p", { class: "note small", style: "margin:0", text: `Someone is renting it until ${new Date(pl.rentedUntil * 1000).toLocaleString()}.` })
           : h("div", {}, field(`How many days? (up to ${pl.maxDays})`, days), total)) : null,
         h("p", { class: "text-3 small", style: "margin:0", text: rent
           ? "You can build there as a Builder until your days run out. Then it goes back to the owner, builds and all. You need to be online in Minecraft."
-          : "It becomes yours: you get the Plot Manager and the owner's members are removed. You need to be online in Minecraft, with room for another plot." }),
+          : pl.apt ? "It becomes yours: you get the Plot Manager and the owner's members are removed. You need to be online in Minecraft, and you can own one apartment."
+            : "It becomes yours: you get the Plot Manager and the owner's members are removed. You need to be online in Minecraft, with room for another plot." }),
         h("button", { class: "ah-hist", type: "button", text: "Visit in game", onclick: () => import("/js/map-plot.js").then((m) => m.visit("plot", pl.id)) })),
       actions: [{ label: "Close" }, ...(pl.mine || busy ? [] : [{
         label: rent ? "Rent it" : `Buy for ${money(pl.price)}`, kind: "primary",
@@ -521,7 +523,7 @@ export function renderMarketplace(root, helpers) {
       list.length ? h("div", { class: "mk-list" }, list.map((p) => {
         const busy = p.rentedUntil && p.rentedUntil * 1000 > Date.now();
         return row({ id: `plot${p.id}`, label: p.label, title: p.label,
-          sub: `${p.shop ? "Shop plot" : "Plot"} · ${p.w} x ${p.l} · ${withRating(p.owner)}`,
+          sub: `${p.shop ? "Shop plot" : p.apt ? `Apartment · floor y=${p.floor}` : "Plot"} · ${p.w} x ${p.l} · ${withRating(p.owner)}`,
           meta: h("span", { class: `mk-stock${busy ? " none" : ""}`, text: p.type === "rent" ? (busy ? "Rented right now" : `For rent · up to ${p.maxDays} days`) : "For sale" }),
           price: p.type === "rent" ? `${money(p.price)}/day` : money(p.price), buyText: p.mine ? "Yours" : p.type === "rent" ? "Rent" : "Buy",
           off: p.mine || busy, onOpen: () => plotSheet(p) });

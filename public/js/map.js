@@ -412,8 +412,10 @@ function hover(sx, sy, wx, wz) {
     : !plot ? null
       : plot.kind === "shop" ? [plot.label || "Shop", `Shop${plot.owner ? ` · ${plot.owner}` : ""}`]
         : plot.kind === "area" ? [plot.label || "Area", "Protected area"]
+          : plot.apt && plot.available ? [plot.label || "Free apartment", `Apartment, floor y=${plot.floor} · claim it with your Plot Claiming Shovel`]
           : plot.available ? ["Free plot", "Available to claim with /plot claim"]
-            : plot.public ? [plot.label || `${plot.owner}'s plot`, `By ${plot.owner} · ${plot.likes || 0} like${plot.likes === 1 ? "" : "s"} · tap to view`]
+            : plot.apt && plot.mine && !plot.public ? ["Your apartment", `Floor y=${plot.floor} · private · tap to make it public`]
+            : plot.public ? [plot.label || `${plot.owner}'s ${plot.apt ? "apartment" : "plot"}`, `By ${plot.owner} · ${plot.likes || 0} like${plot.likes === 1 ? "" : "s"} · tap to view`]
               : ["Your plot", "Private · tap to make it public"];
   if (!lines) { tip.hidden = true; return; }
   tip.replaceChildren(...lines.map((l, i) => Object.assign(document.createElement(i ? "span" : "b"), { textContent: l })));

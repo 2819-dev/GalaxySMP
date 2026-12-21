@@ -6,6 +6,9 @@ Selling and renting (listed in the Marketplace on galaxymc.us, and from the Plot
   (as a Builder) until the time runs out, and then the plot is the owner's again, builds and all.
   One renter at a time.
 
+Apartments (3D plots, see plots.py) can be sold and rented out like plots, but not upgraded (the building sets their
+size), and one rented from the server (a lease) isn't the renter's to sell.
+
 Upgrades (Plot Manager > Upgrade plot, or /plot upgrade): +8 wider, +8 longer (4 blocks on each side) or +16 taller.
 The price doubles with each upgrade of the same plot (staff set the starting price with /plot upgradeprice <amount>).
 The new land must be free (no other plot or protected area) and plots stay at most 128 x 128. Before a plot grows,
@@ -74,6 +77,8 @@ class PlotPlus:
         plot = self.mine(player, pid)
         if not plot:
             return player.send_message("§cOnly a plot you own (and that isn't a protected area) can be sold or rented.")
+        if plot.get("lease"):
+            return player.send_message("§cYou rent this apartment from the server, so you can't sell it or rent it out.")
         l, r = plot.get("listing"), plot.get("rental")
         lines = [f"§l{self.plots.label(plot)}§r"]
         if r:
@@ -114,7 +119,7 @@ class PlotPlus:
 
     def list_plot(self, player, pid, kind, cents, days=7):
         plot = self.mine(player, pid)
-        if not plot:
+        if not plot or plot.get("lease"):
             return player.send_message("§cOnly a plot you own can be listed.")
         if kind == "sell" and plot.get("rental"):
             return player.send_message("§cWait until the rental ends before selling this plot.")
@@ -146,8 +151,9 @@ class PlotPlus:
             return False, "That plot isn't for sale any more."
         if plot["owner"] == str(xuid):
             return False, "That's your own plot."
-        if not self.plots.room(p, bool(plot.get("shop"))) and not p.is_op:
-            return False, f"You've reached your {self.plots.kind_word(plot)} limit. Get more with Galaxy+ or Pro+ (galaxymc.us/store)."
+        if not self.plots.room(p, self.plots.slot(plot)) and not p.is_op:
+            return False, (f"You already have an apartment. Move out of it first." if plot.get("apt") else
+                           f"You've reached your {self.plots.kind_word(plot)} limit. Get more with Galaxy+ or Pro+ (galaxymc.us/store).")
         price = int(l["price"])
         if seen is not None and int(seen) != price:
             return False, "The seller just changed the price. Check the new price and try again."
@@ -208,7 +214,11 @@ class PlotPlus:
         return True, f"You rented {self.plots.label(plot)} for {days} days."
 
     def tick(self):
-        """Every minute: rentals that ran out."""
+        """Every minute: rentals that ran out, and apartment rent paid to the server."""
+        try:
+            self.plots.lease_tick()
+        except Exception as e:
+            self.plugin.logger.warning(f"Apartment rent check failed: {e}")
         now = time.time()
         changed = False
         for pid, plot in list(self.plots.plots.items()):
@@ -242,7 +252,9 @@ class PlotPlus:
                 continue
             out.append({"id": pid, "label": self.plots.label(p), "owner": p.get("owner_name"), "ownerXuid": p["owner"], "shop": bool(p.get("shop")),
                         "dim": p["dim"], "x": (p["x1"] + p["x2"]) // 2, "z": (p["z1"] + p["z2"]) // 2,
-                        "w": p["x2"] - p["x1"] + 1, "l": p["z2"] - p["z1"] + 1, "h": p["top"] - p["y0"],
+                        "w": p["x2"] - p["x1"] + 1, "l": p["z2"] - p["z1"] + 1,
+                        "h": p["top"] - p["bottom"] + 1 if p.get("apt") else p["top"] - p["y0"],
+                        "apt": bool(p.get("apt")), "floor": p["bottom"] if p.get("apt") else None,
                         "type": l["type"], "price": l["price"], "maxDays": l.get("maxDays", 1),
                         "rentedUntil": int(p["rental"]["until"]) if p.get("rental") else None})
         return out
@@ -280,20 +292,20 @@ class PlotPlus:
         """The plot's bounds after an upgrade, or (None, reason)."""
         axis, n = STEPS[kind]
         b = {k: plot[k] for k in ("x1", "z1", "x2", "z2", "top")}
+        if plot.get("apt"):
+            return None, "Apartments can't be upgraded."
         if axis == "y":
             b["top"] += n
             if b["top"] > TOP_LIMIT.get(plot["dim"], 319):
                 return None, "It's already as tall as the world allows."
-            return b, None
-        b[axis + "1"] -= n
-        b[axis + "2"] += n
-        if b[axis + "2"] - b[axis + "1"] + 1 > MAX_SIZE:
-            return None, f"Plots can be at most {MAX_SIZE} blocks across."
-        for other in self.plots.plots.values():
-            if other is plot or other["dim"] != plot["dim"]:
-                continue
-            if not (b["x2"] < other["x1"] or b["x1"] > other["x2"] or b["z2"] < other["z1"] or b["z1"] > other["z2"]):
-                return None, f"There's no room: it would overlap {self.plots.label(other)}."
+        else:
+            b[axis + "1"] -= n
+            b[axis + "2"] += n
+            if b[axis + "2"] - b[axis + "1"] + 1 > MAX_SIZE:
+                return None, f"Plots can be at most {MAX_SIZE} blocks across."
+        other = self.plots.clash(dict(plot, **b), skip=plot)   # (taller too: an apartment may float above it)
+        if other is not None:
+            return None, f"There's no room: it would overlap {self.plots.label(other)}."
         return b, None
 
     def upgrade_menu(self, player, pid):

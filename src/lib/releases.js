@@ -1481,6 +1481,15 @@ Find it at galaxymc.us/partner.`,
 - **Perks:** Level 5 **Quick healer** (slowly heals while you're around), Level 10 **Sturdy** (4 extra hearts, and it gets bored more slowly), Level 15 **Tough** (takes less damage) and Level 20 **Best friend** (8 extra hearts and a golden sparkle).
 - **Where to see it:** each pet's level, XP and perks are in **/pet**, and the Habitat guide there lists every perk. Pet levels also show under **My Pets** on player profiles.
 - **Needs the update:** the in-game part uses **GalaxyLink 2.130.0**.`,
+  },  {
+    id: "2026-12-21-apartments",
+    title: "Apartments: your own space in a building",
+    body: `Plots used to reach from the sky all the way down, so a building could only ever have one owner. Apartments fix that.
+- **Stacked floors:** an apartment covers only its own floors, so a whole tower can hold many apartments, each with its own owner and members. Look for the white concrete edge on the floor, and claim it with your Plot Claiming Shovel like a plot.
+- **Buy or rent:** some apartments are free, some have a price, and some are rented from the server by the day. Rent is paid up to 30 days ahead and can renew itself from your balance. If it runs out and isn't paid for 3 days, the apartment is freed.
+- **Your own allowance:** everyone can have one apartment, on top of their plots and shop plots. Manage it with the Plot Manager. Apartments you own can be sold or rented out in the Marketplace, where they show their floor.
+- **For staff:** pick **Apartment** when saving with the Plot Axe (click the floor and the ceiling), then use **Copy to the floors above** to fill a whole building at once. Apartments can sit inside a protected area like a city.
+- **Needs the update:** the in-game part uses **GalaxyLink 2.131.0**.`,
   },
 ];
 

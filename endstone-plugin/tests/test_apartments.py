@@ -1,0 +1,158 @@
+"""Apartments (3D plots): which plot a block belongs to, what may overlap, stacking floors, renting from the server
+(paying, renewing, freeing unpaid ones) and the allowance, with stand-ins for Endstone and the database.
+Run from endstone-plugin/:  PYTHONPATH=src python3 tests/test_apartments.py"""
+import json
+import os
+import sqlite3
+import sys
+import time
+import types
+
+fails = 0
+def ok(c, label):
+    global fails
+    fails += 0 if c else 1
+    print(("PASS " if c else "FAIL ") + label)
+
+src = os.path.join(os.path.dirname(__file__), "..", "src", "endstone_galaxylink")
+sys.modules.setdefault("endstone", types.ModuleType("endstone"))
+form_mod = types.ModuleType("endstone.form")
+class Form:
+    def __init__(self, title="", content="", controls=None, submit_button="", on_submit=None):
+        self.title, self.content, self.controls, self.on_submit, self.buttons = title, content, controls or [], on_submit, []
+    def add_button(self, text, icon=None, on_click=None):
+        self.buttons.append((text, on_click))
+class Control:
+    def __init__(self, *a, **k):
+        self.a = a
+for n in ("ActionForm", "ModalForm"):
+    setattr(form_mod, n, Form)
+for n in ("Dropdown", "TextInput", "Toggle"):
+    setattr(form_mod, n, Control)
+sys.modules["endstone.form"] = form_mod
+pkg = types.ModuleType("endstone_galaxylink")
+pkg.__path__ = [src]
+sys.modules["endstone_galaxylink"] = pkg
+from endstone_galaxylink import plots as P
+from endstone_galaxylink.plotplus import PlotPlus
+
+
+class Eco:
+    def __init__(self):
+        self.db = sqlite3.connect(":memory:")
+        self.bal = {}
+    def take(self, xuid, c):
+        if self.bal.get(str(xuid), 0) < c:
+            return False
+        self.bal[str(xuid)] -= c
+        return True
+    def charge(self, player, c):
+        return self.take(player.xuid, c)
+    def add(self, xuid, name, c):
+        self.bal[str(xuid)] = self.bal.get(str(xuid), 0) + c
+    def get_config(self, k):
+        return None
+
+
+class Player:
+    def __init__(self, name, xuid):
+        self.name, self.xuid, self.is_op, self.unique_id = name, xuid, False, name
+        self.msgs, self.forms, self.tools = [], [], {"shovel"}
+    def send_message(self, m):
+        self.msgs.append(m)
+    def send_form(self, f):
+        self.forms.append(f)
+
+
+class Server:
+    def __init__(self):
+        self.online_players = []
+    def get_player(self, uid):
+        return None
+
+
+plugin = types.SimpleNamespace(economy=Eco(), server=Server(), logger=types.SimpleNamespace(info=print, warning=print))
+plots = P.Plots(plugin)
+plugin.plots = plots
+plots.run = lambda gen: None                       # no world here: saving/resetting jobs don't run
+plots.has_tool = lambda p, k: k in p.tools
+plots.take_tool = lambda p, k, every=False: p.tools.discard(k) or True
+plots.give_tool = lambda p, k: p.tools.add(k)
+plots.restore_edge = lambda plot: None
+
+def make(**kw):
+    plot = dict({"kind": "plot", "dim": "Overworld", "x1": 0, "z1": 0, "x2": 15, "z2": 15, "y0": 64, "top": 128, "bottom": -64,
+                 "owner": None, "members": {}, "status": "ready"}, **kw)
+    cur = plots.db.execute("INSERT INTO plots (data) VALUES (?)", (json.dumps(plot),))
+    plot["id"] = cur.lastrowid
+    plots.plots[plot["id"]] = plot
+    return plot
+
+# ---------- where things are ----------
+city = make(kind="area", name="City", x1=-50, z1=-50, x2=50, z2=50, top=200)
+box, why = plots.apartment_box("Overworld", 0, 0, 9, 9, 70, 5)
+ok(box and box["bottom"] == 70 and box["top"] == 74, "an apartment covers its floor up to just under the next floor")
+a1 = plots.new_apartment(box, "Tower 1A", "all", 0, 0, "staff")
+a1["status"] = "ready"
+ok(plots.at("Overworld", 5, 72, 5) is a1, "inside the apartment: the apartment (it wins over the city around it)")
+ok(plots.at("Overworld", 5, 75, 5) is city, "one floor up: the city (no apartment there yet)")
+ok(plots.at("Overworld", 5, 69, 5) is city, "below the floor: the city")
+b2, why = plots.apartment_box("Overworld", 0, 0, 9, 9, 72, 5)
+ok(b2 is None and "Tower 1A" in why, "an apartment can't overlap another one's floors")
+b2, _ = plots.apartment_box("Overworld", 0, 0, 9, 9, 75, 5)
+a2 = plots.new_apartment(b2, "Tower 2A", "all", 0, 50000, "staff")
+a2["status"] = "ready"
+ok(plots.at("Overworld", 5, 75, 5) is a2 and plots.at("Overworld", 5, 74, 5) is a1, "stacked apartments: each floor has its own owner")
+ok(plots.clash({"kind": "plot", "dim": "Overworld", "x1": 0, "z1": 0, "x2": 5, "z2": 5, "top": 100, "bottom": -64}) is not None,
+   "an ordinary plot can't be drawn through a city")
+far = make(x1=200, z1=200, x2=215, z2=215, top=100)
+ok(plots.apartment_box("Overworld", 200, 200, 210, 210, 120, 5)[0] is not None, "an apartment may float above a plot's top")
+ok(plots.apartment_box("Overworld", 200, 200, 210, 210, 90, 5)[0] is None, "...but not inside its height")
+ok(plots.at("Overworld", 205, 0, 205) is far, "ordinary plots still go all the way down")
+
+# ---------- allowance ----------
+ann = Player("Ann", "100")
+ok(plots.slot(a1) == "apt" and plots.slot(far) is False and plots.slot({"shop": True}) is True, "apartments are their own kind")
+ok(plots.allowance(ann, "apt") == 1 and plots.kind_word(a1) == "apartment", "one apartment each by default")
+
+# ---------- claiming ----------
+plugin.economy.bal["100"] = 20000
+plots.claim(ann, a2["id"], days=3)
+ok(a2["owner"] is None and any("You need" in m for m in ann.msgs), "rent she can't afford: not moved in")
+plugin.economy.bal["100"] = 200000
+plots.claim(ann, a2["id"], days=3, auto=True)
+ok(a2["owner"] == "100" and plugin.economy.bal["100"] == 50000, "3 days of $500 rent paid to move in")
+ok(abs(a2["lease"]["until"] - time.time() - 3 * 86400) < 5, "paid for 3 days")
+ok(not plots.room(ann, "apt") and plots.room(ann, False), "her apartment doesn't use up her plot")
+bob = Player("Bob", "200")
+plots.claim(bob, a2["id"])
+ok(a2["owner"] == "100", "someone else can't claim a taken apartment")
+plots.claim(bob, a1["id"])
+ok(a1["owner"] == "200" and not a1.get("lease"), "a free apartment is simply his")
+
+# ---------- rent ----------
+plugin.economy.bal["100"] = 100000
+plots.pay_rent(ann, a2["id"], 2, True)
+ok(abs(a2["lease"]["until"] - time.time() - 5 * 86400) < 5 and plugin.economy.bal["100"] == 0, "paying 2 more days adds to the end")
+a2["lease"]["until"] = time.time() - 10
+plugin.economy.bal["100"] = 50000
+plots.lease_tick()
+ok(a2["owner"] == "100" and a2["lease"]["until"] > time.time() and plugin.economy.bal["100"] == 0, "ran out: a day is paid from her balance by itself")
+a2["lease"]["until"] = time.time() - 10
+plots.lease_tick()
+ok(a2["owner"] == "100", "no money: she keeps it during the grace days")
+a2["lease"]["until"] = time.time() - P.LEASE_GRACE - 10
+plots.lease_tick()
+ok(a2["owner"] is None and a2["status"] == "resetting" and a2["lease"] is None, "unpaid past the grace days: freed and reset")
+
+# ---------- selling and upgrades ----------
+plugin.plotplus = pp = PlotPlus(plugin)
+ok(pp.grown(a1, "taller")[0] is None, "apartments can't be upgraded")
+a1["lease"] = {"rent": 1, "until": time.time() + 999, "auto": False}
+pp.listing_menu(bob, a1["id"])
+ok(any("rent this apartment" in m for m in bob.msgs), "a rented apartment can't be listed for sale")
+a1["lease"] = None
+ok(P.amount("0") == 0 and P.amount("25k") == 2500000 and P.amount("abc") is None and P.plain(50000) == "500", "prices in forms")
+
+print("\n" + ("All passed." if not fails else f"{fails} FAILED"))
+sys.exit(1 if fails else 0)
