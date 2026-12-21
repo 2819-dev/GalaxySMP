@@ -1396,6 +1396,14 @@ Find it at galaxymc.us/partner.`,
 - **Softer edges:** the rest of the Shop Furniture has gentler edge shading, closer to normal blocks.
 - **Needs the update:** this uses **blocks pack 1.0.52** and **icons pack 1.47.0** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.121.0**. Doors placed before this update keep working as single doors.`,
   },
+  {
+    id: "2026-12-21-slim-register",
+    title: "A slimmer Cash Register, and registers in protected areas",
+    body: `The Cash Register has a new, slimmer design, and staff can now run registers in protected areas.
+- **Slimmer design:** a low cash drawer, a thin touch screen on a small stand and a card reader, so it sits neatly on a counter.
+- **Protected areas:** staff (and players on an area's bypass list) can set up a register inside a protected area, like a shop at spawn, and own it just like in a plot. Cashiers and customers use it the same way.
+- **Needs the update:** this uses **blocks pack 1.0.53** and **icons pack 1.48.0** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.122.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

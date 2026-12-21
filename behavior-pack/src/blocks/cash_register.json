@@ -34,26 +34,26 @@
       "minecraft:light_emission": 3,
       "minecraft:collision_box": {
         "origin": [
-          -6,
+          -5,
           0,
-          -5
+          -3
         ],
         "size": [
-          12,
-          14,
-          10
+          10,
+          11,
+          7
         ]
       },
       "minecraft:selection_box": {
         "origin": [
-          -6,
+          -5,
           0,
-          -5
+          -3
         ],
         "size": [
-          12,
-          14,
-          10
+          10,
+          11,
+          7
         ]
       },
       "minecraft:display_name": "Cash Register"

@@ -76,10 +76,13 @@ class Player:
 
 owner, cash, cust, far = Player("Owner", "1"), Player("Cashy", "2", 2), Player("Cust", "3", 3), Player("Far", "4", 50)
 plot = {"id": 7, "owner": "1", "shop": True}
+area = {"id": 9, "kind": "area", "owner": None, "bypass": []}
 class Plots:
-    plots = {7: plot}
-    def at_block(self, b): return plot if abs(b.x) < 20 else None
-    def at(self, dim, x, y, z): return plot if abs(x) < 20 else None
+    plots = {7: plot, 9: area}
+    def at_block(self, b): return plot if abs(b.x) < 20 else area if abs(b.x) < 100 else None
+    def at(self, dim, x, y, z): return plot if abs(x) < 20 else area if abs(x) < 100 else None
+    @staticmethod
+    def bypasses(p, pl): return pl.get("kind") == "area" and p.name.lower() in pl.get("bypass", [])
 shop = {"plot": 7, "mode": "sell", "item": "minecraft:bread", "name": "Bread", "amount": 2, "price": 300, "stock": 10, "owner": "1", "owner_name": "Owner"}
 saved, sales = [], []
 sc = types.SimpleNamespace(shops={5: shop}, save=lambda sid: saved.append(sid), _sale=lambda *a: sales.append(a), trade=lambda p, sid: None)
@@ -154,6 +157,22 @@ ok(e.is_cancelled and k in regs.regs, "someone else can't break a set-up registe
 e = types.SimpleNamespace(block=block, player=owner, is_cancelled=False)
 regs.on_break(e)
 ok(not e.is_cancelled and k not in regs.regs, "the owner can, and it forgets its settings")
+
+# protected areas (no owner): staff can set a register up there
+ablock = types.SimpleNamespace(type=R.REGISTER, x=50, y=64, z=1, dimension=types.SimpleNamespace(name="Overworld"))
+ak = R.key_of(ablock)
+regs.last_tap.clear()
+regs.on_interact(types.SimpleNamespace(action=Action.RIGHT_CLICK_BLOCK, has_block=True, block=ablock, player=cust, is_cancelled=False))
+ok(ak not in regs.regs and "isn't set up" in cust.msgs[-1], "a player can't set up a register in a protected area")
+staff = Player("Staff", "9"); staff.is_op = True
+regs.last_tap.clear()
+company_answer = {"companies": []}
+regs.on_interact(types.SimpleNamespace(action=Action.RIGHT_CLICK_BLOCK, has_block=True, block=ablock, player=staff, is_cancelled=False))
+staff.forms[-1].on_submit(staff, json.dumps([0, "Spawn shop", 0, "0", True]))
+ok(regs.regs.get(ak, {}).get("owner") == "9" and regs.regs[ak]["plot"] == 9, "staff can set one up in a protected area, as its owner")
+regs.last_tap.clear()
+regs.on_interact(types.SimpleNamespace(action=Action.RIGHT_CLICK_BLOCK, has_block=True, block=ablock, player=staff, is_cancelled=False))
+ok(ak in regs.regs and "Ring up" in staff.forms[-1].buttons[0][0], "...and it stays set up (the area has no owner to compare)")
 
 print("\n%d failed" % fails if fails else "\nall passed")
 raise SystemExit(1 if fails else 0)

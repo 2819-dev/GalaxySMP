@@ -267,14 +267,12 @@ def cabinet_front(face):
     face.rect(6, 3, 9, 3, "#9fa4ab")     # a slim handle
 
 
-def register_screen(face):        # facing the player: a lit till screen with a running total
+def register_screen(face):        # facing the player: a lit till screen, two item lines and the total
     face.rect(0, 0, face.w - 1, face.h - 1, "#2a2c30")
     face.rect(1, 1, face.w - 2, face.h - 2, "#173e44")
-    face.rect(2, 1, face.w - 3, 1, "#2f6f78")
-    for i, x in enumerate(range(2, 6)):
-        face.px(x, 2 + (i % 2), "#8fe3d6")
-    face.rect(2, 4, 4, 4, "#5bb8ab")
-    face.rect(face.w - 5, 3, face.w - 3, 4, "#ffd36b")   # total
+    face.rect(1, 1, 3, 1, "#8fe3d6"); face.px(face.w - 2, 1, "#5bb8ab")
+    face.rect(1, 2, 2, 2, "#5bb8ab"); face.px(face.w - 2, 2, "#5bb8ab")
+    face.rect(face.w - 3, face.h - 2, face.w - 2, face.h - 2, "#ffd36b")   # total
 
 
 def keypad(face):                 # top of the keypad: rows of keys
@@ -480,12 +478,21 @@ def display_case():
     return c
 
 
+def card_reader(face):            # top of the card reader: a small screen and keys
+    face.rect(0, 0, face.w - 1, 0, "#173e44")
+    face.px(0, 0, "#5bb8ab")
+    for y in range(2, face.h, 1):
+        for x in range(0, face.w, 2):
+            face.px(x, y, "#9fa4ab")
+
+
 def register():
-    return [Cube([-6, 0, -5], [12, 3, 10], "black", decal={"north": drawer}, hide=("down",)),
-            Cube([-6, 3, -5], [12, 1, 5], "black", decal={"up": keypad}),
-            Cube([-6, 3, 0], [12, 4, 5], "black", decal={"up": printer_slot}),
-            Cube([-1, 7, 2], [2, 1, 2], "steel"),
-            Cube([-5, 8, 2], [10, 6, 1], "black", decal={"north": register_screen})]
+    """A slim, modern till: a low cash drawer, a thin touch screen on a small stand, and a card reader."""
+    return [Cube([-5, 0, -3], [10, 2, 7], "black", decal={"north": drawer}, hide=("down",)),
+            Cube([-2, 2, 1], [4, 1, 2], "steel"),                                 # stand foot
+            Cube([-1, 3, 2], [2, 3, 1], "steel"),                                 # stand neck
+            Cube([-4, 6, 1], [8, 5, 1], "black", decal={"north": register_screen}),
+            Cube([3, 2, -2], [2, 1, 3], "black", decal={"up": card_reader})]
 
 
 PRODUCTS = [  # (y, [(kind, width, height, colour, label colour)]): boxes, cans and bottles on each shelf
@@ -611,7 +618,7 @@ BLOCKS = {
     "display_case": dict(name="Display Case", parts={"": display_case()}, box=([-8, 0, -8], [16, 16, 16]), light=0, sound="glass",
                          hardness=1.0, map="#e2e4e5",
                          recipe=(["GGG", "GDG", "QQQ"], {"G": "minecraft:glass_pane", "D": "minecraft:gold_nugget", "Q": "minecraft:quartz_slab"}, 1)),
-    "cash_register": dict(name="Cash Register", parts={"": register()}, box=([-6, 0, -5], [12, 14, 10]), light=3, sound="metal",
+    "cash_register": dict(name="Cash Register", parts={"": register()}, box=([-5, 0, -3], [10, 11, 7]), light=3, sound="metal",
                           hardness=1.0, map="#2a2c30",
                           recipe=(["BBB", "IRI", "III"], {"B": "minecraft:stone_button", "I": "minecraft:iron_ingot", "R": "minecraft:redstone"}, 1)),
     "store_shelf": dict(name="Store Shelf", parts={"": shelf()}, box=([-8, 0, -1], [16, 16, 9]), light=0, sound="metal", hardness=1.5,

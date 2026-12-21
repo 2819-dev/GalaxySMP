@@ -1,7 +1,7 @@
 """Cash Registers (Shop Furniture): the checkout of a player's shop, run by the shop's business and its cashiers.
 
 Setting one up
-  Place a Cash Register inside a plot you own and tap it. Pick which of your Galaxy Business companies runs it (or none),
+  Place a Cash Register inside a plot you own (staff: or inside a protected area) and tap it. Pick which of your Galaxy Business companies runs it (or none),
   give it a name, choose who may work it and what cashiers earn per sale.
 
 Who can do what
@@ -50,6 +50,25 @@ def is_cashier(company, rule):
     if role != "employee":
         return False
     return rule == "team" or "cashier" in str(company.get("title") or "").lower()
+
+
+def may_own(plugin, p, plot):
+    """Who can set up a register here: the owner of a player plot, or (in a protected area, which has no owner) staff
+    and players on the area's bypass list."""
+    if plot is None:
+        return False
+    if plot.get("kind") == "area":
+        return bool(p.is_op) or plugin.plots.bypasses(p, plot)
+    return plot.get("owner") == str(p.xuid)
+
+
+def still_valid(r, plot):
+    """A register keeps its settings while its plot keeps its owner (protected areas: while the area is there)."""
+    if plot is None:
+        return False
+    if plot.get("kind") == "area":
+        return r.get("plot") == plot["id"]
+    return plot.get("owner") == r["owner"]
 
 
 def cut_of(total, pct):
@@ -110,12 +129,12 @@ class Registers:
         k = key_of(block)
         plot = self.plugin.plots.at_block(block)
         r = self.regs.get(k)
-        if r is not None and (plot is None or plot.get("owner") != r["owner"]):
+        if r is not None and not still_valid(r, plot):
             del self.regs[k]      # the plot changed hands (or is gone): the register starts over
             self.save()
             r = None
         if r is None:
-            if plot is not None and plot.get("owner") == str(p.xuid):
+            if may_own(self.plugin, p, plot):
                 return self.setup(p, k, plot)
             return p.send_message("§7This Cash Register isn't set up. The owner of the plot it's in can tap it to set it up.")
         if r["owner"] == str(p.xuid):
@@ -160,8 +179,8 @@ class Registers:
                 return ui.say(p2, "bad", f"A cashier's cut is between 0% and {MAX_CUT}%.")
             dim, x, y, z = k.rsplit(":", 3)
             now_plot = self.plugin.plots.at(dim, int(x), int(y), int(z))
-            if now_plot is None or now_plot.get("owner") != str(p2.xuid):
-                return ui.say(p2, "bad", "You don't own this plot any more.")
+            if not may_own(self.plugin, p2, now_plot):
+                return ui.say(p2, "bad", "You can't set up a register here any more.")
             c = companies[ci - 1] if ci > 0 else None
             reg = self.regs.get(k) or {"sales": 0, "total": 0, "by": {}}
             reg.update({"dim": dim, "x": int(x), "y": int(y), "z": int(z), "plot": now_plot["id"], "owner": str(p2.xuid), "owner_name": p2.name,
