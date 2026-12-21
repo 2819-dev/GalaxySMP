@@ -1917,6 +1917,19 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
 
 **Needs the update:** the logo maker works now. The signs and banners need **GalaxyLink 2.159.0** and the new GalaxySMP add-on (icons 1.64.0, blocks 1.0.66).`,
   },
+  {
+    id: "2026-12-21-skills-events-bounties",
+    title: "Skills, world events, bounties, teamwork and a rest bonus",
+    body: `New ways to play together and to mix things up in game.
+- **Skills (/skills):** Mining, Farming, Cooking, Driving and Fishing level up from what you do, whatever your job. Each has a small perk: Haste for miners, extra crops, more filling food, less fuel and bonus fish. Levels go from 1 to 20.
+- **World events:** every few hours something happens for a while: a **Traveling Merchant** (**/merchant**) with rare items below Shop prices, a **market boom** or **crash** for one Shop category, a **fishing frenzy**, a **gold rush** for Miners and Diggers, or **double XP** for one skill. **/worldevent** shows what's on.
+- **Bounties (/bounty):** post the items you need and a reward, or hand over items for someone else's bounty and get paid at once. Items arrive by post, so nobody has to be online at the same time.
+- **Teamwork:** work near another player with the same job for **+25%** pay.
+- **Rest bonus:** back after 3 or more days away? Your first hour pays +50% job pay and double skill XP.
+- **/jobs** now has buttons for Bounties and Skills.
+
+All of this uses **GalaxyLink 2.160.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

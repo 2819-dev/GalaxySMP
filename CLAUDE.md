@@ -22,7 +22,7 @@
   settings, weekend boosts, treasure hunts, Bedwars Quick Buy, Bedwars tournaments, map heatmap, player-made guides,
   gifting reminders, birthdays, profile/plot guestbooks, Hall of Fame, item price guide, bug report board, advent
   calendar, "recently bought"/live tickers, vote page, Build of the Month, install-as-app, saved messages,
-  "Remind me" on messages, share to DM, bounties, Party Time, weekly bingo, daily playtime chest, Galaxy Pet,
+  "Remind me" on messages, share to DM, Party Time, weekly bingo, daily playtime chest, Galaxy Pet,
   Most Active this week, trivia nights, looking for group, weekly lottery, death chests (keep inventory is on),
   duels, weekly quests, rules quiz, top messages of the week, community achievements in the Achievements list, clips (30-second moments from podcasts/videos), /inbox in game, economy overview in the Control Panel, Spleef minigame, fishing contests, map time-lapse, team territories on the map, event servers appearing on the Main Menu automatically from the Events calendar, requiring two-step sign-in for staff, opening the website automatically at the lock-screen countdown time (the owner unlocks it by hand), Family Mode (parent accounts with play-time and spending limits), daily rotation bonus (one activity pays double each day), server-wide shared goals, meteor showers (random world events are OK, just not that), emotes/gestures, rating towns and shops, website mini games (daily trivia or prediction games). The owner wants the site to be mainly chat plus tools (Biz, Bank). Add to this list whenever the owner says no.
 
