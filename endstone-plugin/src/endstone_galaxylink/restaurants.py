@@ -278,9 +278,14 @@ class Restaurants:
 
     def on_consume(self, event):
         """Shows how much a food filled."""
-        f = FOODS.get(money.item_id(event.item))
+        item = money.item_id(event.item)
+        f = FOODS.get(item)
         if not f:
             return
+        if item in DISHES:
+            prog = getattr(self.plugin, "progress", None)
+            if prog is not None:
+                prog.did(event.player, "dish")
         try:
             event.player.send_tip(f"§a+{f[1]} hunger §7· {f[0]}")
         except Exception:

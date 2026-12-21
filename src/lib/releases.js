@@ -1890,6 +1890,20 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
     body: `The Galaxy Business app has a new icon: a pixel briefcase in GalaxySMP blue with the creeper face. If you added the app to your home screen before, remove it and add it again to see the new icon.`,
   },
 
+  {
+    id: "2026-12-21-economy-balance",
+    title: "Economy balance: more ways to earn, no single best one",
+    body: `We went through the whole economy so the best way to earn is a mix of everything GalaxySMP has, not one activity all day.
+- **Shop demand:** the server shop pays full price for your first **$400** of sales each day, half price up to $1,500, then a fifth. **/sell** shows where you are. Selling to other players (shop chests, the Auction House, the Farmers Market) has no limit.
+- **Jobs pay more evenly:** Lumberjack $0.20 a log (was $0.08), Farmer $0.10 a crop (was $0.04), Builder $0.04 a block (was $0.02) and Pilot $2 per 1,000 blocks (was $1). Every job still pays up to $300 a day.
+- **New job: Fisher.** $1 for every fish you reel in with a rod, any day.
+- **Daily quests from all over the server:** new quests for fishing, restaurant dishes, the Post Office, player shops, driving, the School, dungeons and flights. Your three quests always come from three different parts of the server, and they pay more: $15, $35 and $75.
+- **Cars cost less:** Golf Cart $3,000, Sedan $10,000, Pickup $12,500, Sports Car $30,000, and a driver's license is $500. Galaxy Insurance now costs 1.5% of your car's price a week (at least $50) instead of $400 for every car.
+- **Towns:** power is $15 and water $10 a day per shared plot (was $40 and $25).
+- **PvP** now tops out at $300 a day, like a job.
+
+**Needs the update:** everything except the town utility prices uses **GalaxyLink 2.158.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

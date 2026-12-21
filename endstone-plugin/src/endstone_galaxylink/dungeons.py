@@ -659,6 +659,7 @@ class Dungeons:
                         prog.add_keys(st["xuid"], st["name"], kind, k)
                 if prog is not None:
                     prog.bump(st["xuid"], "dungeon_clears", 1, name=st["name"])
+                    prog.did(st["xuid"], "dungeon")
                     if run["diff"] == "hard":
                         prog.bump(st["xuid"], "dungeon_hard", 1, name=st["name"])
                     if run["party"] == 4:

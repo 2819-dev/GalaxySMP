@@ -56,7 +56,10 @@ def ore(name):
 # Quest kinds: what counts towards them.
 #   mine: a broken block passing the filter; place: placed blocks; kill: killed mobs passing the filter;
 #   harvest: fully grown crops; sell: dollars earned selling; play: minutes played;
-#   bw_play / bw_win / bw_kill / bw_bed: Bedwars games played, won, kills and beds broken.
+#   bw_play / bw_win / bw_kill / bw_bed: Bedwars games played, won, kills and beds broken;
+#   fish: fish caught with a rod; dish: restaurant dishes eaten; mail: letters and parcels sent; shop_buy: buys from
+#   player shop chests; drive: blocks driven in your own car; flight: airport flights; school: School lessons read;
+#   dungeon: co-op dungeons cleared; minigame: Spleef, races and Giant Hunts played to the end.
 QUESTS = {
     "easy": [
         ("mine_stone_64", "Mine 64 stone", "mine", lambda b: short(b) in STONE, 64),
@@ -67,6 +70,10 @@ QUESTS = {
         ("harvest_32", "Harvest 32 fully grown crops", "harvest", None, 32),
         ("play_20", "Play for 20 minutes", "play", None, 20),
         ("bw_play_1", "Play a game of Bedwars", "bw_play", None, 1),
+        ("fish_5", "Catch 5 fish", "fish", None, 5),
+        ("dish_1", "Eat a dish from a restaurant", "dish", None, 1),
+        ("mail_1", "Send a letter or parcel at a Mailbox", "mail", None, 1),
+        ("shop_buy_1", "Buy something from a player's shop chest", "shop_buy", None, 1),
     ],
     "medium": [
         ("mine_stone_256", "Mine 256 stone", "mine", lambda b: short(b) in STONE, 256),
@@ -79,6 +86,10 @@ QUESTS = {
         ("play_60", "Play for 1 hour", "play", None, 60),
         ("bw_kill_5", "Get 5 kills in Bedwars", "bw_kill", None, 5),
         ("bw_bed_1", "Break a bed in Bedwars", "bw_bed", None, 1),
+        ("fish_20", "Catch 20 fish", "fish", None, 20),
+        ("drive_1000", "Drive 1,000 blocks in your car", "drive", None, 1000),
+        ("school_1", "Read a lesson at the School", "school", None, 1),
+        ("shop_buy_3", "Buy from player shop chests 3 times", "shop_buy", None, 3),
     ],
     "hard": [
         ("diamond_5", "Mine 5 diamond ore", "mine", ore("diamond"), 5),
@@ -91,9 +102,24 @@ QUESTS = {
         ("play_120", "Play for 2 hours", "play", None, 120),
         ("bw_win_1", "Win a game of Bedwars", "bw_win", None, 1),
         ("bw_bed_2", "Break 2 beds in Bedwars", "bw_bed", None, 2),
+        ("fish_50", "Catch 50 fish", "fish", None, 50),
+        ("dungeon_1", "Clear a co-op dungeon", "dungeon", None, 1),
+        ("drive_5000", "Drive 5,000 blocks in your car", "drive", None, 5000),
+        ("flight_1", "Take a flight from an airport", "flight", None, 1),
     ],
 }
-QUEST_REWARD = {"easy": 1000, "medium": 2500, "hard": 5000}  # $10, $25, $50
+# Each day's three quests come from three different parts of GalaxySMP, so nobody is sent to do the same thing all day.
+QUEST_GROUPS = {
+    "mining": ("mine_stone_64", "dig_64", "mine_stone_256", "coal_16", "iron_12", "diamond_5", "gold_16", "mine_1000"),
+    "nature": ("chop_32", "harvest_32", "chop_128", "harvest_128", "fish_5", "fish_20", "fish_50"),
+    "building": ("place_64", "place_500"),
+    "combat": ("kill_5", "kill_20", "kill_60", "endermen_10", "dungeon_1"),
+    "trade": ("sell_50", "sell_250", "shop_buy_1", "shop_buy_3"),
+    "games": ("bw_play_1", "bw_kill_5", "bw_bed_1", "bw_win_1", "bw_bed_2"),
+    "city": ("play_20", "play_60", "play_120", "dish_1", "mail_1", "drive_1000", "drive_5000", "school_1", "flight_1"),
+}
+QUEST_GROUP = {qid: g for g, ids in QUEST_GROUPS.items() for qid in ids}
+QUEST_REWARD = {"easy": 1500, "medium": 3500, "hard": 7500}  # $15, $35, $75
 QUEST_PACKS = {"hard": {"food": 1}}  # hard quests also give a Food Pack
 QUEST_BY_ID = {q[0]: (tier, q) for tier, qs in QUESTS.items() for q in qs}
 
@@ -497,9 +523,49 @@ class Progress:
         today = str(self.today())
         if not s.get("daily") or s["daily"].get("date") != today:
             rng = random.Random(f"{player.xuid}-{today}")
-            s["daily"] = {"date": today, "quests": [{"id": rng.choice(QUESTS[t])[0], "n": 0, "done": False} for t in ("easy", "medium", "hard")]}
+            picked, used = [], set()
+            for t in ("easy", "medium", "hard"):
+                ok = [q for q in QUESTS[t] if self.possible(player, q[0])]
+                fresh = [q for q in ok if QUEST_GROUP.get(q[0]) not in used] or ok or QUESTS[t]
+                q = rng.choice(fresh)
+                used.add(QUEST_GROUP.get(q[0]))
+                picked.append({"id": q[0], "n": 0, "done": False})
+            s["daily"] = {"date": today, "quests": picked}
             self.touch(player)
         return s["daily"]["quests"]
+
+    def possible(self, player, qid):
+        """Can this player do this quest today? (No car, no driving quest; every course passed, no School quest.)"""
+        try:
+            if qid.startswith("drive_"):
+                cars = getattr(self.plugin, "cars", None)
+                return bool(cars and cars.mine(str(player.xuid)))
+            if qid == "school_1":
+                school = getattr(self.plugin, "school", None)
+                from endstone_galaxylink.school import COURSES
+                return bool(school) and any(not school.has(player.xuid, c) for c in COURSES)
+            if qid == "flight_1":
+                airport = getattr(self.plugin, "airports", None)
+                return bool(airport) and len(getattr(airport, "ports", {}) or {}) >= 2
+            if qid == "dish_1":
+                rest = getattr(self.plugin, "restaurants", None)
+                return bool(rest) and bool(getattr(rest, "rests", None) or getattr(rest, "restaurants", None))
+        except Exception:
+            return False
+        return True
+
+    def did(self, who, kind, n=1):
+        """Something another part of the plugin saw a player do (a fish caught, a letter sent...) counts towards quests.
+        `who` is a Player or an xuid (only online players count)."""
+        player = who
+        if isinstance(who, (str, int)):
+            player = next((p for p in self.plugin.server.online_players if str(p.xuid) == str(who)), None)
+        if player is None:
+            return
+        try:
+            self.progress(player, kind, None, n)
+        except Exception as e:
+            self.plugin.logger.error(f"Quest progress ({kind}): {e}")
 
     def progress(self, player, kind, what, n):
         for q in self.quests_for(player):

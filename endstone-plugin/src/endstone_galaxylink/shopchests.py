@@ -464,6 +464,8 @@ class ShopChests:
         self.save(sid)
         self.pay_owner(s, cost, n)
         self.plugin.progress.add(player, "shop_buys")
+        if hasattr(self.plugin.progress, "did"):
+            self.plugin.progress.did(player, "shop_buy")
         self.plugin.progress.bump(s["owner"], "shop_earned", cost, name=s["owner_name"])
         self._sale(s, sid, player.xuid, player.name, n, cost)
         dropped = money.give(player, money.make_stacks(s["item"], n))

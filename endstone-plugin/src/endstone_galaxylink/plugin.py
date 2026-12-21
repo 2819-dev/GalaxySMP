@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.157.0"
+VERSION = "2.158.0"
 
 
 def _cmd(description, usage, perm, aliases=None):

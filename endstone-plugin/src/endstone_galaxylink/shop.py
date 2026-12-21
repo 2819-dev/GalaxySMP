@@ -3,8 +3,13 @@
 Prices come from the website (Staff Tools > Economy) and are saved on the server
 too, so the shop keeps working if the website is unreachable. The built-in price
 list (shop_default.json) is used until an Admin changes it.
+
+Shop demand: the Shop pays full price for the first $400 of items a player sells it each day (US Eastern), half price
+up to $1,500, then a fifth. Farms and long mining trips still pay, but one activity can't out-earn the rest of the
+server; selling to other players (shop chests, the Auction House, the Farmers Market) has no limit.
 """
 
+import datetime
 import json
 from importlib import resources
 
@@ -13,6 +18,40 @@ from endstone.form import ActionForm, ModalForm, TextInput
 from endstone_galaxylink import money, ui
 
 MAX_BUY = 36 * 64  # one full inventory
+# (sold today at full value up to, % paid): see "Shop demand" above. Amounts are what the items are worth at list price.
+DEMAND = [(40_000, 100), (150_000, 50), (None, 20)]
+
+try:
+    from zoneinfo import ZoneInfo
+    TZ = ZoneInfo("America/New_York")
+except Exception:
+    TZ = datetime.timezone.utc
+
+
+def demand_pay(sold_before, value):
+    """What the Shop pays for items worth `value` (list price) when the player already sold `sold_before` today."""
+    paid, at, left = 0, int(sold_before), int(value)
+    lower = 0
+    for upper, pct in DEMAND:
+        if left <= 0:
+            break
+        if upper is not None and at >= upper:
+            lower = upper
+            continue
+        room = left if upper is None else min(left, upper - max(at, lower))
+        paid += room * pct // 100
+        at += room
+        left -= room
+        lower = upper or lower
+    return paid
+
+
+def demand_rate(sold_before):
+    """The % the Shop pays right now, and how much more (list value) sells at that rate today (None: no limit)."""
+    for upper, pct in DEMAND:
+        if upper is None or sold_before < upper:
+            return pct, (None if upper is None else upper - sold_before)
+    return DEMAND[-1][1], None
 
 
 def default_shop():
@@ -188,10 +227,12 @@ class Shop:
             player.send_message("§cYou don't have any to sell.")
             return 0
         removed = self.remove(player, item, count)
-        earned = removed * price
+        value = removed * price
+        earned = self.demand_take(player, value)
         self.eco.credit(player, earned)
         self._count_sale(player, earned)
-        player.send_message(f"§aSold §f{removed}x {self.names.get(item, money.pretty_id(item))}§a for §e{money.exact(earned)}§a.")
+        player.send_message(f"§aSold §f{removed}x {self.names.get(item, money.pretty_id(item))}§a for §e{money.exact(earned)}§a."
+                            + self.demand_note(value, earned))
         return earned
 
     def sell_everything(self, player):
@@ -204,9 +245,50 @@ class Shop:
             removed = self.remove(player, item, n)
             total += removed * self.sell_prices[item]
             items += removed
+        value = total
+        total = self.demand_take(player, value)
         self.eco.credit(player, total)
         self._count_sale(player, total)
-        player.send_message(f"§aSold §f{items} items§a for §e{money.exact(total)}§a.")
+        player.send_message(f"§aSold §f{items} items§a for §e{money.exact(total)}§a." + self.demand_note(value, total))
+
+    # ---------- shop demand ----------
+    def demand(self):
+        d = getattr(self, "_demand", None)
+        if d is None:
+            d = self.eco.get_config("shop_demand") or {}
+        today = str(datetime.datetime.now(TZ).date())
+        if d.get("day") != today:
+            d = {"day": today, "sold": {}}
+        self._demand = d
+        return d
+
+    def sold_today(self, player):
+        return int(self.demand()["sold"].get(str(player.xuid), 0))
+
+    def demand_take(self, player, value):
+        """Counts items worth `value` (list price) as sold today and returns what the Shop pays for them."""
+        if value <= 0:
+            return 0
+        d = self.demand()
+        x = str(player.xuid)
+        before = int(d["sold"].get(x, 0))
+        d["sold"][x] = before + int(value)
+        self.eco.set_config("shop_demand", d)
+        return demand_pay(before, value)
+
+    @staticmethod
+    def demand_note(value, paid):
+        if paid >= value:
+            return ""
+        return f" §7(Shop demand: the Shop pays less after {money.fmt(DEMAND[0][0])} of sales a day. Players pay full price.)"
+
+    def demand_line(self, player):
+        pct, left = demand_rate(self.sold_today(player))
+        if pct == 100:
+            return f"§7Full price for the next §f{money.fmt(left)}§7 of sales today."
+        more = f" for the next {money.fmt(left)}" if left else ""
+        return (f"§eShop demand: {pct}% of the price{more} today. §7Sell to players (shop chests, /ah) for full price, "
+                "or come back tomorrow.")
 
     def _count_sale(self, player, cents):
         progress = getattr(self.plugin, "progress", None)
@@ -305,14 +387,16 @@ class Shop:
             player.send_form(form)
             return
         total = sum(n * self.sell_prices[i] for i, n in found.items())
+        before = self.sold_today(player)
         form = ActionForm(title=ui.title("Sell Items", "shop"), content=ui.page([
             ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 8),
+            self.demand_line(player),
             "§7Tap an item to sell all of it.  Shortcuts: §f/sell hand§7 and §f/sell all"]))
-        form.add_button(ui.button("Sell everything", money.fmt(total), "§6"), icon="textures/ui/gsmp_mi_coins",
+        form.add_button(ui.button("Sell everything", money.fmt(demand_pay(before, total)), "§6"), icon="textures/ui/gsmp_mi_coins",
                         on_click=self.sell_everything)
         icons = {it["id"]: it["icon"] for c in self.categories for it in c["items"]}
         for item, n in sorted(found.items(), key=lambda kv: -kv[1] * self.sell_prices[kv[0]]):
-            form.add_button(f"§l{self.names.get(item, money.pretty_id(item))}§r §7x{n}\n§6{money.fmt(n * self.sell_prices[item])}",
+            form.add_button(f"§l{self.names.get(item, money.pretty_id(item))}§r §7x{n}\n§6{money.fmt(demand_pay(before, n * self.sell_prices[item]))}",
                             icon=icons.get(item) or None,
                             on_click=lambda p, item=item: (self.sell(p, item), self.open_sell(p)))
         ui.back(form, self.open)

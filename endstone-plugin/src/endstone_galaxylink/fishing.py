@@ -8,6 +8,8 @@ connect and whenever it changes; this runs them by itself:
   - fish can't be dropped during a tournament (so nobody hands fish to a friend);
   - /fishing shows the current standings (or when the next one starts).
 The website ends it, pays the prizes and announces the winner.
+Any time (tournament or not), a fish picked up with a rod in hand counts for the Fisher job and fishing quests; fish
+somebody dropped don't.
 """
 
 import random
@@ -28,6 +30,7 @@ FISH = {  # item -> (name, min cm, max cm, grams per cm³ factor)
 }
 TROPHY_CHANCE = 0.03     # a rare monster: up to 30% bigger than the usual maximum
 MIN_GAP = 1.5            # seconds between two counted catches of one player
+LOOSE_SECONDS = 300      # a dropped fish item lasts 5 minutes in the world
 
 
 def measure(item_type, rng=random):
@@ -62,6 +65,7 @@ class Fishing:
         self.told = set()        # (id, "start" | "soon") already announced
         self.last = {}           # player xuid -> time of the last counted catch
         self.best = {}           # (tournament id, xuid) -> best weight this session (for "new best!")
+        self.loose = {}          # fish item -> times players dropped one (so picking it up again isn't a catch)
 
     # ---------- the schedule ----------
     def update(self, msg):
@@ -124,10 +128,8 @@ class Fishing:
             return False
 
     def on_pickup(self, event):
-        """A fish picked up with a rod in hand during a tournament is a catch. Never cancels the pickup."""
-        t = self.live()
-        if t is None:
-            return False
+        """A fish picked up with a rod in hand is a catch: it counts for the Fisher job and fishing quests, and during a
+        tournament it gets a length and weight. Fish someone dropped don't count. Never cancels the pickup."""
         try:
             stack = event.item.item_stack
             kind = type_of(stack)
@@ -138,9 +140,21 @@ class Fishing:
         p = event.player
         x = str(p.xuid)
         now = time.time()
+        if self.was_dropped(kind, now):
+            return False
         if now - self.last.get(x, 0) < MIN_GAP:
             return False
         self.last[x] = now
+        for part, call_it in (("jobs", lambda o: o.on_fish(p)), ("progress", lambda o: o.did(p, "fish"))):
+            obj = getattr(self.plugin, part, None)
+            if obj is not None:
+                try:
+                    call_it(obj)
+                except Exception as e:
+                    self.plugin.logger.error(f"Fishing catch ({part}): {e}")
+        t = self.live()
+        if t is None:
+            return False
         key, name, length, weight = measure(kind)
         best_key = (t["id"], x)
         before = self.best.get(best_key, 0)
@@ -155,19 +169,36 @@ class Fishing:
                                                    "length": length, "weight": weight, "ref": f"{t['id']}-{x}-{uuid.uuid4().hex[:12]}"})
         return False
 
+    def was_dropped(self, kind, now):
+        """True (and forgets one) if a player dropped this kind of fish in the last 5 minutes: picking it up again isn't a catch."""
+        times = [t for t in self.loose.get(kind, []) if now - t < LOOSE_SECONDS]
+        hit = bool(times)
+        if hit:
+            times.pop(0)
+        self.loose[kind] = times
+        return hit
+
     def on_drop(self, event):
-        """No dropping fish during a tournament (no handing fish to a friend)."""
-        if self.live() is None:
-            return False
+        """No dropping fish during a tournament (no handing fish to a friend). Other times, dropped fish are remembered so
+        picking them up again doesn't count as a catch."""
         try:
             kind = type_of(event.item)
         except Exception:
             return False
-        if kind in FISH:
-            event.is_cancelled = True
-            ui.say(event.player, "warn", "Fish can't be dropped during the fishing tournament.")
-            return True
-        return False
+        if kind not in FISH:
+            return False
+        if self.live() is None:
+            try:
+                n = max(1, int(getattr(event.item, "amount", 1) or 1))
+            except Exception:
+                n = 1
+            lst = self.loose.setdefault(kind, [])
+            lst.extend([time.time()] * min(n, 64))
+            del lst[:-500]
+            return False
+        event.is_cancelled = True
+        ui.say(event.player, "warn", "Fish can't be dropped during the fishing tournament.")
+        return True
 
     # ---------- /fishing ----------
     def command(self, sender, args=None):
