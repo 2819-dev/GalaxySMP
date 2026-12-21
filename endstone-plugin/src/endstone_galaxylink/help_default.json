@@ -208,7 +208,7 @@
   },
   {
    "command": "/car",
-   "description": "Your cars: bring one to you, put it away, lock the doors, give friends a key, fuel, insurance, and a tow truck after a crash. Cars and driver's licenses come from the DMV.",
+   "description": "Your cars: bring one to you, put it away, lock the doors, give friends a key, fuel, insurance, and a tow truck after a crash. Cars and driver's licenses come from the DMV. Tuning shops sell engine stages, special paints and horns; get the Car Horn item here.",
    "example": "/car"
   },
   {
@@ -220,6 +220,11 @@
    "command": "/court",
    "description": "The court: take a player to court for a crime or money they owe you, follow your cases and read past rulings. Give statements at a Witness Stand.",
    "example": "/court"
+  },
+  {
+   "command": "/airport",
+   "description": "At an airport: the departures board. Pick a destination, pay the fare and fly across the map.",
+   "example": "/airport"
   },
   {
    "command": "/winter",

@@ -134,5 +134,8 @@
   },
   "galaxysmp:court_bench": {
     "sound": "wood"
+  },
+  "galaxysmp:tuning_station": {
+    "sound": "metal"
   }
 }

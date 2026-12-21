@@ -7,7 +7,10 @@ Fuel Pump  a petrol pump in a white cabinet with a red header, a lit price scree
 Same texture rules as the Shop Furniture (draw_shop_furniture.py): one texel per model unit, 16 x 16 material tiles,
 small palettes, light from the top left. Front is -z (north), which turns to face the player when placed.
 
-No crafting recipe: it's sold at the DMV ("Open a gas station"), and staff have it in the Creative inventory.
+Tuning Station  a red mechanic's tool chest with drawers and a diagnostic screen on top. A player opens a tuning shop
+           the same way (GalaxyLink tuning.py): engine upgrades, special paints and horns for cars parked nearby.
+
+No crafting recipe for either: they're sold at the DMV ("Open a gas station"), and staff have it in the Creative inventory.
 
 Usage: python3 draw_fuel_pump.py [--preview out.png]
 """
@@ -45,6 +48,32 @@ def header_front(face):
     face.rect(1, 1, face.w - 2, 1, "#f4f6fb")            # a white stripe on the red header
 
 
+def drawers(face):
+    """Tool chest front (12 wide): four drawers with chrome handles."""
+    for i, y in enumerate((1, 5, 8, 11)):
+        face.rect(1, y, face.w - 2, y, "#8f241f")           # drawer seam
+        face.rect(face.w // 2 - 2, y + 1, face.w // 2 + 1, y + 1, "#d6dade")   # handle
+
+
+def scan_screen(face):
+    face.rect(1, 1, face.w - 2, face.h - 2, "#0b1020")
+    face.rect(2, 2, face.w - 3, face.h - 3, "#12305e")
+    face.rect(2, face.h - 4, 4, face.h - 3, "#5ff08a")      # a little bar graph
+    face.rect(5, face.h - 5, 6, face.h - 3, "#f2c94c")
+    face.rect(7, face.h - 6, 8, face.h - 3, "#e0574f")
+
+
+def tuning():
+    return [
+        Cube([-6, 0, -5], [12, 2, 10], "black", hide=("down",)),                                      # wheels base
+        Cube([-6, 2, -5], [12, 13, 10], "pumpred", decal={"north": drawers}, hide=("down",)),         # the chest
+        Cube([-6, 15, -5], [12, 1, 10], "steel"),                                                     # steel top
+        Cube([-4, 16, 0], [8, 7, 1], "black", decal={"north": scan_screen}, hide=("down",)),          # diagnostic screen
+        Cube([-1, 16, 1], [2, 2, 2], "black", hide=("down",)),                                        # its stand
+        Cube([2, 16, -4], [3, 1, 2], "steel", hide=("down",)),                                        # a wrench
+    ]
+
+
 def pump():
     return [
         Cube([-6, 0, -5], [12, 2, 10], "black", hide=("down",)),                                      # island base
@@ -58,6 +87,7 @@ def pump():
 
 
 BLOCKS = {
+    "tuning_station": dict(name="Tuning Station", parts={"": tuning()}, box=([-6, 0, -5], [12, 16, 10]), light=2, sound="metal", hardness=2.0, map="#c4352f"),
     "fuel_pump": dict(name="Fuel Pump", parts={"": pump()}, box=([-6, 0, -5], [12, 16, 10]), light=3, sound="metal", hardness=2.0, map="#c4352f"),
 }
 
@@ -86,7 +116,7 @@ def main():
         f.write("\n".join(lang) + "\n")
     if prev_path:
         S.preview(shown, prev_path, scale=14)
-    print("wrote the fuel pump")
+    print("wrote", len(BLOCKS), "car service blocks")
 
 
 if __name__ == "__main__":

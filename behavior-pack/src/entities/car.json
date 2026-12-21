@@ -20,7 +20,7 @@
      "type": "int",
      "range": [
       0,
-      7
+      13
      ],
      "default": 0,
      "client_sync": true
@@ -33,6 +33,14 @@
      ],
      "default": 0,
      "client_sync": true
+    },
+    "galaxysmp:tune": {
+     "type": "int",
+     "range": [
+      0,
+      3
+     ],
+     "default": 0
     },
     "galaxysmp:occupied": {
      "type": "int",
@@ -79,9 +87,24 @@
      ]
     }
    },
-   "galaxysmp:engine_golf_cart": {
+   "galaxysmp:engine_golf_cart_0": {
     "minecraft:movement": {
      "value": 0.2
+    }
+   },
+   "galaxysmp:engine_golf_cart_1": {
+    "minecraft:movement": {
+     "value": 0.22
+    }
+   },
+   "galaxysmp:engine_golf_cart_2": {
+    "minecraft:movement": {
+     "value": 0.24
+    }
+   },
+   "galaxysmp:engine_golf_cart_3": {
+    "minecraft:movement": {
+     "value": 0.26
     }
    },
    "galaxysmp:seats_sedan": {
@@ -138,9 +161,24 @@
      ]
     }
    },
-   "galaxysmp:engine_sedan": {
+   "galaxysmp:engine_sedan_0": {
     "minecraft:movement": {
      "value": 0.3
+    }
+   },
+   "galaxysmp:engine_sedan_1": {
+    "minecraft:movement": {
+     "value": 0.33
+    }
+   },
+   "galaxysmp:engine_sedan_2": {
+    "minecraft:movement": {
+     "value": 0.36
+    }
+   },
+   "galaxysmp:engine_sedan_3": {
+    "minecraft:movement": {
+     "value": 0.39
     }
    },
    "galaxysmp:seats_sports": {
@@ -177,9 +215,24 @@
      ]
     }
    },
-   "galaxysmp:engine_sports": {
+   "galaxysmp:engine_sports_0": {
     "minecraft:movement": {
      "value": 0.38
+    }
+   },
+   "galaxysmp:engine_sports_1": {
+    "minecraft:movement": {
+     "value": 0.418
+    }
+   },
+   "galaxysmp:engine_sports_2": {
+    "minecraft:movement": {
+     "value": 0.456
+    }
+   },
+   "galaxysmp:engine_sports_3": {
+    "minecraft:movement": {
+     "value": 0.494
     }
    },
    "galaxysmp:seats_pickup": {
@@ -236,9 +289,24 @@
      ]
     }
    },
-   "galaxysmp:engine_pickup": {
+   "galaxysmp:engine_pickup_0": {
     "minecraft:movement": {
      "value": 0.28
+    }
+   },
+   "galaxysmp:engine_pickup_1": {
+    "minecraft:movement": {
+     "value": 0.308
+    }
+   },
+   "galaxysmp:engine_pickup_2": {
+    "minecraft:movement": {
+     "value": 0.336
+    }
+   },
+   "galaxysmp:engine_pickup_3": {
+    "minecraft:movement": {
+     "value": 0.364
     }
    },
    "galaxysmp:engine_off": {
@@ -449,6 +517,78 @@
      ]
     }
    },
+   "galaxysmp:spawn_0_8": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 8
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_9": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 9
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_10": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 10
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_11": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 11
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_12": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 12
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_13": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 13
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
    "galaxysmp:spawn_1_0": {
     "set_property": {
      "galaxysmp:model": 1,
@@ -537,6 +677,78 @@
     "set_property": {
      "galaxysmp:model": 1,
      "galaxysmp:color": 7
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_8": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 8
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_9": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 9
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_10": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 10
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_11": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 11
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_12": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 12
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_13": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 13
     },
     "add": {
      "component_groups": [
@@ -641,6 +853,78 @@
      ]
     }
    },
+   "galaxysmp:spawn_2_8": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 8
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_9": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 9
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_10": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 10
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_11": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 11
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_12": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 12
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_13": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 13
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
    "galaxysmp:spawn_3_0": {
     "set_property": {
      "galaxysmp:model": 3,
@@ -737,6 +1021,78 @@
      ]
     }
    },
+   "galaxysmp:spawn_3_8": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 8
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_9": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 9
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_10": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 10
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_11": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 11
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_12": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 12
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_13": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 13
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
    "galaxysmp:paint_0": {
     "set_property": {
      "galaxysmp:color": 0
@@ -777,16 +1133,58 @@
      "galaxysmp:color": 7
     }
    },
+   "galaxysmp:paint_8": {
+    "set_property": {
+     "galaxysmp:color": 8
+    }
+   },
+   "galaxysmp:paint_9": {
+    "set_property": {
+     "galaxysmp:color": 9
+    }
+   },
+   "galaxysmp:paint_10": {
+    "set_property": {
+     "galaxysmp:color": 10
+    }
+   },
+   "galaxysmp:paint_11": {
+    "set_property": {
+     "galaxysmp:color": 11
+    }
+   },
+   "galaxysmp:paint_12": {
+    "set_property": {
+     "galaxysmp:color": 12
+    }
+   },
+   "galaxysmp:paint_13": {
+    "set_property": {
+     "galaxysmp:color": 13
+    }
+   },
    "galaxysmp:engine_on": {
     "sequence": [
      {
       "remove": {
        "component_groups": [
         "galaxysmp:engine_off",
-        "galaxysmp:engine_golf_cart",
-        "galaxysmp:engine_sedan",
-        "galaxysmp:engine_sports",
-        "galaxysmp:engine_pickup"
+        "galaxysmp:engine_golf_cart_0",
+        "galaxysmp:engine_golf_cart_1",
+        "galaxysmp:engine_golf_cart_2",
+        "galaxysmp:engine_golf_cart_3",
+        "galaxysmp:engine_sedan_0",
+        "galaxysmp:engine_sedan_1",
+        "galaxysmp:engine_sedan_2",
+        "galaxysmp:engine_sedan_3",
+        "galaxysmp:engine_sports_0",
+        "galaxysmp:engine_sports_1",
+        "galaxysmp:engine_sports_2",
+        "galaxysmp:engine_sports_3",
+        "galaxysmp:engine_pickup_0",
+        "galaxysmp:engine_pickup_1",
+        "galaxysmp:engine_pickup_2",
+        "galaxysmp:engine_pickup_3"
        ]
       },
       "set_property": {
@@ -795,65 +1193,413 @@
      },
      {
       "filters": {
-       "test": "int_property",
-       "domain": "galaxysmp:model",
-       "operator": "==",
-       "value": 0
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 0
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 0
+        }
+       ]
       },
       "add": {
        "component_groups": [
-        "galaxysmp:engine_golf_cart"
+        "galaxysmp:engine_golf_cart_0"
        ]
       }
      },
      {
       "filters": {
-       "test": "int_property",
-       "domain": "galaxysmp:model",
-       "operator": "==",
-       "value": 1
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 0
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 1
+        }
+       ]
       },
       "add": {
        "component_groups": [
-        "galaxysmp:engine_sedan"
+        "galaxysmp:engine_golf_cart_1"
        ]
       }
      },
      {
       "filters": {
-       "test": "int_property",
-       "domain": "galaxysmp:model",
-       "operator": "==",
-       "value": 2
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 0
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 2
+        }
+       ]
       },
       "add": {
        "component_groups": [
-        "galaxysmp:engine_sports"
+        "galaxysmp:engine_golf_cart_2"
        ]
       }
      },
      {
       "filters": {
-       "test": "int_property",
-       "domain": "galaxysmp:model",
-       "operator": "==",
-       "value": 3
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 0
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 3
+        }
+       ]
       },
       "add": {
        "component_groups": [
-        "galaxysmp:engine_pickup"
+        "galaxysmp:engine_golf_cart_3"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 1
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 0
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_sedan_0"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 1
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 1
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_sedan_1"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 1
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 2
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_sedan_2"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 1
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 3
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_sedan_3"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 2
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 0
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_sports_0"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 2
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 1
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_sports_1"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 2
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 2
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_sports_2"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 2
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 3
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_sports_3"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 3
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 0
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_pickup_0"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 3
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 1
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_pickup_1"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 3
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 2
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_pickup_2"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 3
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 3
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_pickup_3"
        ]
       }
      }
     ]
    },
+   "galaxysmp:tune_0": {
+    "set_property": {
+     "galaxysmp:tune": 0
+    }
+   },
+   "galaxysmp:tune_1": {
+    "set_property": {
+     "galaxysmp:tune": 1
+    }
+   },
+   "galaxysmp:tune_2": {
+    "set_property": {
+     "galaxysmp:tune": 2
+    }
+   },
+   "galaxysmp:tune_3": {
+    "set_property": {
+     "galaxysmp:tune": 3
+    }
+   },
    "galaxysmp:engine_off": {
     "remove": {
      "component_groups": [
-      "galaxysmp:engine_golf_cart",
-      "galaxysmp:engine_sedan",
-      "galaxysmp:engine_sports",
-      "galaxysmp:engine_pickup"
+      "galaxysmp:engine_golf_cart_0",
+      "galaxysmp:engine_golf_cart_1",
+      "galaxysmp:engine_golf_cart_2",
+      "galaxysmp:engine_golf_cart_3",
+      "galaxysmp:engine_sedan_0",
+      "galaxysmp:engine_sedan_1",
+      "galaxysmp:engine_sedan_2",
+      "galaxysmp:engine_sedan_3",
+      "galaxysmp:engine_sports_0",
+      "galaxysmp:engine_sports_1",
+      "galaxysmp:engine_sports_2",
+      "galaxysmp:engine_sports_3",
+      "galaxysmp:engine_pickup_0",
+      "galaxysmp:engine_pickup_1",
+      "galaxysmp:engine_pickup_2",
+      "galaxysmp:engine_pickup_3"
      ]
     },
     "add": {
@@ -868,10 +1614,22 @@
    "galaxysmp:now_empty": {
     "remove": {
      "component_groups": [
-      "galaxysmp:engine_golf_cart",
-      "galaxysmp:engine_sedan",
-      "galaxysmp:engine_sports",
-      "galaxysmp:engine_pickup"
+      "galaxysmp:engine_golf_cart_0",
+      "galaxysmp:engine_golf_cart_1",
+      "galaxysmp:engine_golf_cart_2",
+      "galaxysmp:engine_golf_cart_3",
+      "galaxysmp:engine_sedan_0",
+      "galaxysmp:engine_sedan_1",
+      "galaxysmp:engine_sedan_2",
+      "galaxysmp:engine_sedan_3",
+      "galaxysmp:engine_sports_0",
+      "galaxysmp:engine_sports_1",
+      "galaxysmp:engine_sports_2",
+      "galaxysmp:engine_sports_3",
+      "galaxysmp:engine_pickup_0",
+      "galaxysmp:engine_pickup_1",
+      "galaxysmp:engine_pickup_2",
+      "galaxysmp:engine_pickup_3"
      ]
     },
     "add": {

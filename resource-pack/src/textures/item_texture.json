@@ -28,6 +28,9 @@
   },
   "galaxysmp_glass_door": {
    "textures": "textures/items/galaxysmp_glass_door"
+  },
+  "galaxysmp_car_horn": {
+   "textures": "textures/items/galaxysmp_car_horn"
   }
  }
 }

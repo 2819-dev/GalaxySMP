@@ -136,6 +136,9 @@
     },
     "galaxysmp_court_bench": {
       "textures": "textures/blocks/galaxysmp_court_bench"
+    },
+    "galaxysmp_tuning_station": {
+      "textures": "textures/blocks/galaxysmp_tuning_station"
     }
   }
 }

@@ -1720,6 +1720,16 @@ Plot and apartment owners can hire an agent for any of their plots. Once the age
 
 The budget shows the government's balance, money in and out over the last 8 weeks, income by source (property tax, police fines and court fees, the stock trading tax and agent licenses) and spending by category. Every payment is listed with who received it and why. Town mayors can ask the government to fund town projects, and every request and answer is public. Whoever runs the government handles payments and project requests in the Galaxy Bank app under Manage > Budget.`,
   },
+  {
+    id: "2026-12-21-tuning-shops-airports",
+    title: "Tuning shops and airports",
+    body: `Two new ways to get around in style.
+- **Tuning shops:** buy a **Tuning Station** at the DMV, place it in your plot and tap it to open your shop. You set a markup on top of the parts, and the profit can go to your company's bank account.
+- **Upgrades:** park by a tuning shop and tap the station. Tune your engine to Stage 1, 2 or 3 (each one is 10% faster), paint your car in a special colour only tuning shops sell (Matte Black, Chrome, Gold, Hot Pink, Sunset Orange, Teal), or fit a new horn (Air Horn, Goat Horn, Melody, Bell).
+- **Car Horn:** get the Car Horn item from **/car**. Hold it while driving and press use to honk.
+- **Airports:** check in at an airport desk or type **/airport** at the airport, pick a destination on the departures board, pay the fare and fly across the map. The fare depends on how far you go.
+- **Needs the update:** this uses **icons pack 1.59.0** and **blocks pack 1.0.61** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.147.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
