@@ -64,6 +64,9 @@
     },
     "galaxysmp_snow_globe": {
       "textures": "textures/blocks/galaxysmp_snow_globe"
+    },
+    "galaxysmp_mailbox": {
+      "textures": "textures/blocks/galaxysmp_mailbox"
     }
   }
 }

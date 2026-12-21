@@ -543,6 +543,9 @@ class Welcome:
             form.add_button("§a+ Add Friend", on_click=lambda p: social.ask_name(p, "Add Friend", "Their gamertag",
                             lambda pl, name: social.act(pl, "request", then=self.after_reply(pl, lambda q: self.go(q, "social", 0)), username=name),
                             back=lambda pl: self.go(pl, "social", 0)))
+            alerts_on = not social.alerts_off(player.xuid)
+            form.add_button(f"§7Join alerts: {'§aOn' if alerts_on else '§cOff'}",
+                            on_click=lambda p: (social.set_alerts(p, not alerts_on), self.go(p, "social", 0)))
         elif tab == 1:
             data = social.state.get(uid) or {}
             inc, out = data.get("incoming") or [], data.get("outgoing") or []
@@ -617,6 +620,9 @@ class Welcome:
             form.add_button("Teleport request", on_click=lambda p: self.friend_tpa(p, friend_name))
             if str(friend_uid) not in social.party_of(str(player.unique_id)):
                 form.add_button("Invite to party", on_click=lambda p: (self.invite_uid(p, friend_uid), self.go(p, "social", 2)))
+        cards = getattr(self.plugin, "cards", None)
+        if cards is not None:   # their full profile: company, badges, bio...
+            form.add_button("View profile", on_click=lambda p: cards.command(p, [f["name"]]))
         form.add_button("Message", on_click=lambda p: social.ask_message(p, f["name"], then=lambda pl: self.go(pl, "social", 0)))
         if getattr(self.plugin, "calls", None) is not None:   # a call (you talk from your DMs on galaxymc.us)
             form.add_button("📞 Call", on_click=lambda p: (self.plugin.calls.command(p, [f["name"]]), self.go(p, "social", 0)))

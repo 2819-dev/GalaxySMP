@@ -10,6 +10,9 @@ Recent players: every 30 seconds, players within 24 blocks of each other (or in 
 (the last 20 for each player), so they can be added as friends later.
 
 Profile card: rank, playtime, money, achievements, plots, friends; "Show my card to friends" can be switched off.
+
+Friend alerts: when a friend joins or leaves, online friends get a line in chat (and the joiner sees which friends are
+on). Each player can switch these off in Social > Friends. A teleport request from a friend pops up with Accept / Not now.
 """
 
 import json
@@ -36,9 +39,11 @@ class Social:
         self.plugin = plugin
         self.state = {}       # player uuid -> website state {linked, friends, incoming, outgoing} (or {} while loading)
         self.links = {}       # player uuid -> {"code", "qr", "url"} for Link Account
+        self.greeted = set()  # player uuids whose join was already announced to their friends
         self.db = plugin.economy.db
         self.db.execute("CREATE TABLE IF NOT EXISTS recent_players (xuid TEXT, other TEXT, other_name TEXT, at REAL, PRIMARY KEY (xuid, other))")
         self.db.execute("CREATE TABLE IF NOT EXISTS card_privacy (xuid TEXT PRIMARY KEY, hidden INTEGER)")
+        self.db.execute("CREATE TABLE IF NOT EXISTS friend_alerts (xuid TEXT PRIMARY KEY, off INTEGER)")
         self.db.commit()
 
     # ---------- the website ----------
@@ -91,7 +96,8 @@ class Social:
     def on_join(self, player):
         # when the website answers, redraw the Main Menu's title screen so the friends box is right
         who = player.unique_id   # (not the player object: it can be gone by the time the website answers)
-        self.refresh([player], then=lambda: later_uid(self.plugin, who, self.redraw_title, 1))
+        self.refresh([player], then=lambda: (later_uid(self.plugin, who, self.redraw_title, 1),
+                                             later_uid(self.plugin, who, self.friends_joined, 1)))
         self.link_info(player, then=lambda: later_uid(self.plugin, who, self.redraw_title, 1))
 
     def redraw_title(self, player):
@@ -103,8 +109,42 @@ class Social:
         except Exception:
             pass
 
+    # ---------- friend join / leave alerts ----------
+    def alerts_off(self, xuid):
+        r = self.db.execute("SELECT off FROM friend_alerts WHERE xuid = ?", (str(xuid),)).fetchone()
+        return bool(r and r[0])
+
+    def set_alerts(self, player, on):
+        self.db.execute("INSERT OR REPLACE INTO friend_alerts (xuid, off) VALUES (?, ?)", (str(player.xuid), 0 if on else 1))
+        self.db.commit()
+
+    def friends_joined(self, player):
+        """When a player's friends list arrives: tell their online friends they joined, and tell them who's on."""
+        uid = str(player.unique_id)
+        if uid in self.greeted:
+            return   # the list is refreshed again later: only the first time counts
+        self.greeted.add(uid)
+        online = self.online_friends(player)
+        for f, p in online:
+            if not self.alerts_off(p.xuid):
+                p.send_message(f"§a★ Your friend §f{player.name}§a joined. §7Open Social to send a teleport request.")
+        if online and not self.alerts_off(player.xuid):
+            names = ", ".join(p.name for _, p in online[:6]) + (f" and {len(online) - 6} more" if len(online) > 6 else "")
+            player.send_message(f"§a★ Friends online: §f{names}")
+
+    def friends_left(self, player):
+        for f, p in self.online_friends(player):
+            if str(p.unique_id) != str(player.unique_id) and not self.alerts_off(p.xuid):
+                p.send_message(f"§7★ Your friend {player.name} left.")
+
     def on_quit(self, player):
         uid = str(player.unique_id)
+        if uid in self.greeted:   # only players whose join was announced get a "left" line
+            try:
+                self.friends_left(player)
+            except Exception:
+                pass
+        self.greeted.discard(uid)
         self.state.pop(uid, None)
         self.links.pop(uid, None)
         bw = getattr(self.plugin, "bedwars", None)

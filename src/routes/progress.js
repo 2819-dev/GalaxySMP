@@ -338,6 +338,8 @@ export async function profile(request, env, ctx, url, params) {
       badges: p.user_id ? (await badgesFor(env, sql, [{ id: p.user_id, username: p.user_name, platform: p.user_platform }])).get(Number(p.user_id)) : [],
       // where they work (public companies only) and their job history; a failed lookup never breaks the profile
       work: await import("./bizteam.js").then((m) => m.workFor(sql, p.xuid)).catch(() => null),
+      // public companies they founded (shown first in Work)
+      owns: await import("./postoffice.js").then(async (m) => (await m.companiesOf(sql, p.xuid)).filter((c) => c.title === "Founder")).catch(() => []),
     },
   }, 200, { "Cache-Control": "private, no-store" });
 }

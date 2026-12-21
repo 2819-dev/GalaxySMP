@@ -1491,6 +1491,15 @@ Find it at galaxymc.us/partner.`,
 - **For staff:** pick **Apartment** when saving with the Plot Axe (click the floor and the ceiling), then use **Copy to the floors above** to fill a whole building at once. Apartments can sit inside a protected area like a city.
 - **Needs the update:** the in-game part uses **GalaxyLink 2.131.0**.`,
   },
+  {
+    id: "2026-12-21-post-office-friends-profiles",
+    title: "The Post Office, friend alerts and player profiles",
+    body: `Three new ways to stay in touch with other players.
+- **The Post Office:** tap a **Mailbox** in a Post Office to send a letter or a parcel (up to 3 stacks of items) to any player, even when they're offline. Your mail waits for you at every Mailbox: read letters, keep them as a paper note, reply, and pick up parcels. If a parcel hasn't been picked up yet, you can take it back from **Sent**. You get a notification on galaxymc.us when mail arrives (switch it off in Account settings > Notifications).
+- **Friend alerts:** when a friend joins or leaves, you see it in chat, and when you join you see which friends are on. Turn them off in Main Menu > Social > Friends. A teleport request from a friend now pops up with **Accept** and **Not now** buttons.
+- **Player profiles:** type **/profile <name>** (or crouch and tap a player) to see anyone's profile, even when they're offline: their company, badges, staff role, bio, what they like to play, playtime and more. Friends have a **View profile** button in Social, and you can add someone as a friend straight from their profile. On galaxymc.us, a player's profile now also shows the companies they founded.
+- **Needs the update:** this uses **icons pack 1.53.0** and **blocks pack 1.0.55** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.132.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

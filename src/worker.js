@@ -10,6 +10,7 @@ import { linkStart, linkPoll, login, logout, me } from "./routes/auth.js";
 import { pluginPing, pluginLink } from "./routes/plugin.js";
 import * as gamemod from "./routes/gamemod.js";
 import * as progress from "./routes/progress.js";
+import * as postoffice from "./routes/postoffice.js";
 import { headImage } from "./routes/heads.js";
 import { bootstrap, history, connect, search as chatSearch, pins as chatPins, pin as chatPin } from "./routes/chat.js";
 import * as mod from "./routes/mod.js";
@@ -120,6 +121,8 @@ const routes = [
   ["GET", "/api/qr/game/:code", gamelink.qr],
   ["POST", "/api/plugin/social", friends.pluginState],
   ["POST", "/api/plugin/social/act", friends.pluginAct],
+  ["POST", "/api/plugin/profile", postoffice.pluginProfile],      // the in-game player card
+  ["POST", "/api/plugin/post-notify", postoffice.pluginPostNotify],  // Post Office mail: a website notification
   ["POST", "/api/plugin/backup/start", backups.start],
   ["PUT", "/api/plugin/backup/part", backups.part],
   ["POST", "/api/plugin/backup/complete", backups.complete],

@@ -55,7 +55,7 @@ from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 
-VERSION = "2.131.0"
+VERSION = "2.132.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -138,7 +138,7 @@ class GalaxyLink(Plugin):
         "r": _cmd("Reply to your last direct message.", "/r <message: message>", "galaxylink.command.dm", ["reply"]),
         "report": _cmd("Report a player who is breaking the rules.", "/report [player: message]", "galaxylink.command.report"),
         "shift": _cmd("Staff shifts: /shift on, break, back, off or status.", "/shift [action: message]", "galaxylink.command.shift"),
-        "whois": _cmd("See a player's card: rank, plan, playtime and more.", "/whois [player: message]", "galaxylink.command.whois"),
+        "whois": _cmd("See a player's profile: rank, company, badges, bio, playtime and more (online or not).", "/whois [player: message]", "galaxylink.command.whois", ["profile"]),
         "warp": _cmd("Visit a player's warp (Galaxy Pro+ members make them).", "/warp [name: message]", "galaxylink.command.warp"),
         "setwarp": _cmd("Galaxy Pro+: set your public warp where you stand.", "/setwarp <name: message>", "galaxylink.command.setwarp"),
         "delwarp": _cmd("Delete your warp (staff: any warp).", "/delwarp [name: message]", "galaxylink.command.delwarp"),
@@ -338,6 +338,8 @@ class GalaxyLink(Plugin):
         self.glassdoors = GlassDoors(self)
         from endstone_galaxylink.registers import Registers
         self.registers = Registers(self)
+        from endstone_galaxylink.postoffice import PostOffice
+        self.postoffice = PostOffice(self)  # Mailboxes: letters and parcels to any player, even offline
         from endstone_galaxylink.potm import PlayerOfTheMonth
         self.potm = PlayerOfTheMonth(self)  # Player of the Month: Voting Computers
         from endstone_galaxylink.dms import DirectMessages
@@ -559,7 +561,7 @@ class GalaxyLink(Plugin):
             self.logger.warning(f"Welcome screen failed: {e}")
         if welcomed:
             later(self, player, self.welcome.show, 30)  # once the game has loaded (if it hasn't yet, the menu tries again)
-            for fn in (self.support.on_join, self.market.on_join, self.visits.on_join, self.winter.on_join):
+            for fn in (self.support.on_join, self.market.on_join, self.visits.on_join, self.winter.on_join, self.postoffice.on_join):
                 self.welcome.after(player, fn)   # once they press Continue
         else:
             later(self, player, self.welcome.give_compass, 60)   # the GalaxySMP Menu compass in the last hotbar slot
@@ -567,6 +569,7 @@ class GalaxyLink(Plugin):
             later(self, player, self.market.on_join, 80)   # items from buy orders
             later(self, player, self.visits.on_join, 100)  # Visit picked on the website
             later(self, player, self.winter.on_join, 120)  # today's winter gift (December)
+            later(self, player, self.postoffice.on_join, 140)  # letters and parcels waiting at the Post Office
         pending = self._pending_ops()
         if str(player.xuid) in pending:
             try:
@@ -624,7 +627,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -818,6 +821,8 @@ class GalaxyLink(Plugin):
         if self.crates.on_interact(event) or self.shopchests.on_interact(event):  # crates and shop chests
             return
         if self.registers.on_interact(event):  # Cash Registers (shop checkout, cashiers)
+            return
+        if self.postoffice.on_interact(event):  # Mailboxes (Post Office)
             return
         if self.elevators.on_interact(event):  # call buttons and the floor panel
             return

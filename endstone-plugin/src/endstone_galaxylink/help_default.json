@@ -202,6 +202,11 @@
    "example": "/daily"
   },
   {
+   "command": "/profile",
+   "description": "See a player's profile, online or not: rank, company, badges, bio, playtime and more. Also /whois, or crouch and tap a player.",
+   "example": "/profile Steve"
+  },
+  {
    "command": "/winter",
    "description": "The winter event (December to 6 January): your gift calendar (a gift every day you join in December), the Snowball Fight and the Winter Shop.",
    "example": "/winter"

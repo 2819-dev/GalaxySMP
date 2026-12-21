@@ -250,6 +250,34 @@ class Teleports:
             target.send_message(f"§e{sender.name}§a wants to teleport to you. §7Type §a/tpaccept§7 or §c/tpdeny§7.")
         else:
             target.send_message(f"§e{sender.name}§a wants you to teleport to them. §7Type §a/tpaccept§7 or §c/tpdeny§7.")
+        self.friend_popup(target, sender, kind)
+
+    def friend_popup(self, target, sender, kind):
+        """A request from a friend also pops up with Accept / Not now buttons (not during a game)."""
+        social = getattr(self.plugin, "social", None)
+        try:
+            if social is None or str(sender.xuid) not in {f.get("xuid") for f in social.friends(target)}:
+                return
+            if self.in_minigame(target) or self.in_minigame(sender):
+                return
+            pvp = getattr(self.plugin, "pvp", None)
+            if pvp is not None and pvp.playing(target):
+                return
+        except Exception:
+            return
+        from endstone.form import ActionForm
+        from endstone_galaxylink import ui
+        name = sender.name   # only the name is kept: the sender may leave before the button is tapped
+        text = f"Your friend {name} wants to teleport to you." if kind == "to" else f"Your friend {name} wants you to teleport to them."
+        form = ActionForm(title=ui.title("Teleport request", "social"), content=ui.intro(text + f" The request lasts {REQUEST_SECONDS} seconds."))
+        form.add_button(ui.button("Accept", "Teleport now" if kind == "here" else f"{name} comes to you"), icon="textures/ui/gsmp_mi_check",
+                        on_click=lambda p: self.accept(p, [name]))
+        form.add_button(ui.button("Not now", "Say no to this request"), icon="textures/ui/gsmp_mi_close",
+                        on_click=lambda p: self.deny(p, [name]))
+        try:
+            target.send_form(form)
+        except Exception:
+            pass
 
     def _pending(self, player, args):
         reqs = self.requests.get(str(player.unique_id), {})

@@ -201,8 +201,10 @@ async function load() {
     : section("About", facts, h("p", { class: "text-3 small", style: "margin:12px 0 0" }, h("a", { href: "/community", text: "Sign in" }), " to see more about this player."));
 
   // ---- work (public companies only; the server never sends private ones) ----
-  const jobs = p.work && (p.work.current.length || p.work.past.length) ? p.work : null;
+  const owns = p.owns || [];
+  const jobs = p.work && (p.work.current.length || p.work.past.length) ? p.work : (owns.length ? { current: [], past: [] } : null);
   const work = jobs ? section("Work",
+    ...owns.map((c) => h("p", { style: "margin:0 0 8px" }, "Founder of ", h("a", { href: `/biz/#/c/${c.id}`, style: "font-weight:700" }, `${c.emoji ? `${c.emoji} ` : ""}${c.name}`))),
     ...jobs.current.map((j) => h("p", { style: "margin:0 0 8px" }, "Works at ", h("a", { href: `/biz/#/c/${j.id}`, style: "font-weight:700" }, `${j.emoji ? `${j.emoji} ` : ""}${j.company}`), " as ", h("b", { text: j.title }),
       h("span", { class: "text-3 small", text: ` · since ${date(j.from)}` }))),
     jobs.past.length ? h("div", { style: jobs.current.length ? "margin-top:12px" : "" }, h("span", { class: "pp-k", text: "Job history" }),

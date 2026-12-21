@@ -27,6 +27,7 @@ export const KINDS = {
   summary: { name: "Daily summary", hint: "Each evening: who played today, your money and streak", default: true },
   business: { name: "Galaxy Business", hint: "Invoices, job applications, deliveries, price alerts and your weekly business digest", default: true },
   calls: { name: "Calls", hint: "When a friend calls you, and calls you missed", default: true },
+  mail: { name: "Post Office mail", hint: "When a letter or parcel arrives for you at the Post Office in game", default: true },
 };
 // How long the bell keeps notifications
 export const KEEP = { day: { name: "Past day", sql: "1 day" }, week: { name: "Past week", sql: "7 days" }, month: { name: "Past month", sql: "30 days" },
