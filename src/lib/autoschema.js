@@ -1179,6 +1179,12 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS messages_image_idx ON messages (id DESC) WHERE image_id IS NOT NULL AND deleted_at IS NULL",
     "INSERT INTO schema_migrations (version) VALUES ('0148_dashboard_gallery') ON CONFLICT DO NOTHING",
   ]],
+  // Community > #Home: your dashboard, at the top of the channel list (Hillel asked for it there, not on the home page).
+  ["0149_home_channel", [
+    "DO $$ DECLARE def text; BEGIN SELECT pg_get_constraintdef(oid) INTO def FROM pg_constraint WHERE conname = 'channels_kind_check'; IF def IS NOT NULL AND position('''home''' IN def) = 0 THEN ALTER TABLE channels DROP CONSTRAINT channels_kind_check; EXECUTE 'ALTER TABLE channels ADD CONSTRAINT channels_kind_check ' || regexp_replace(def, '::text\\]\\)', '::text, ''home''::text])'); END IF; END $$",
+    "INSERT INTO channels (category_id, slug, name, topic, position, min_post_power, kind) SELECT coalesce((SELECT id FROM categories WHERE name = 'Information'), 1), 'home', 'Home', 'Your dashboard: money, notifications, today, your town, your work and the newest photos.', -1, 100, 'home' ON CONFLICT (slug) DO NOTHING",
+    "INSERT INTO schema_migrations (version) VALUES ('0149_home_channel') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

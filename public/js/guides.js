@@ -270,7 +270,7 @@ Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` }
 - **Fishing**: tournaments where the heaviest catch wins.
 - **Clubs** (in #Town Chat > Clubs): groups with their own chat and badge.
 
-The home page dashboard shows what's on today.` },
+Your dashboard in **#Home** shows what's on today.` },
   { id: "minigames", group: "Fun and events", icon: "minigames", title: "Minigames",
     summary: "Bedwars, parkour, races and more from the Minigame Center.",
     keywords: "minigames bedwars parkour race pvp arena skyblock creative computer",
@@ -297,7 +297,7 @@ The home page dashboard shows what's on today.` },
     summary: "Your dashboard, notifications, light and dark mode and the app.",
     keywords: "website dashboard notifications bell theme light dark mode app install account",
     body: `## Your dashboard
-Signed in, the home page shows your money, inbox, today's events, your town, your work and the newest photos.
+**#Home** in Community is your dashboard: your money, inbox, today's events, your town, your work and the newest photos.
 
 ## Notifications
 - The **bell** at the top holds everything in one place: mentions, mail, bank alerts, permits, court news and more. Use the filters along the top.
