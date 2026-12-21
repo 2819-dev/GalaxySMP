@@ -560,6 +560,12 @@ class Bedwars:
                 return player.send_message("§cYou're in the Build Contest. Leave it first (/leave).")
         except Exception:
             pass
+        arcade = getattr(self.plugin, "arcade", None)
+        try:
+            if arcade is not None and arcade.playing(player):
+                return player.send_message("§cYou're in a minigame. Leave it first (/leave).")
+        except Exception:
+            pass
         wl = getattr(self.plugin, "welcome", None)
         if wl is not None and wl.waiting(player) and uid not in self.queue and uid not in self.players:
             wl.done(player, greet=False)   # still on the join Main Menu (e.g. pulled in by their party): start playing first

@@ -11,6 +11,8 @@ Admins set up the list of minigames (name, backstage room, entrance). Hosts can 
 "Custom": the accepting staff member's position becomes its backstage room and entrance, which
 staff can change in Manage. "Build Contest" (buildcontest.py) is built in: it runs by itself once
 sign-ups close (plots, Creative, voting, prizes).
+Spleef, Boat Races and Elytra Races (arcade.py) need no host: players join and they start by themselves.
+Parkour opens the /parkour courses and records.
 """
 
 import json
@@ -148,6 +150,17 @@ class Minigames:
         giant = getattr(self.plugin, "giant", None)
         if giant is not None:
             giant.hunt.menu_button(form, player)   # only while a Giant Hunt is on
+        arcade = getattr(self.plugin, "arcade", None)
+        if arcade is not None:
+            arcade.menu_buttons(form, player)      # Spleef and Races: join any time, they start by themselves
+        pk = getattr(self.plugin, "parkour", None)
+        if pk is not None:
+            n = len(pk.ready())
+            form.add_button(ui.button("Parkour", f"{n} course{'s' if n != 1 else ''} · beat the records" if n else "coming soon", "§a"),
+                            icon="textures/ui/gsmp_mi_up", on_click=pk.menu)
+        if self.bc() is not None and self.bc().ready():
+            form.add_button(ui.button("Build Contest", self.contest_state(), "§d"), icon="textures/ui/gsmp_mi_build",
+                            on_click=self.contest_menu)
         locked = "" if self.plan_level(player) >= 1 or player.is_op else " §c(Galaxy+)"
         form.add_button(ui.button(f"Host a Minigame{locked}", "Ask staff to run your own game"), icon="textures/ui/gsmp_mi_crown",
                         on_click=self.host_form)
@@ -161,6 +174,31 @@ class Minigames:
             form.add_button(ui.button("Minigame Staff", f"{p} request{'s' if p != 1 else ''} waiting" if p else "Requests and running games", "§d"),
                             icon="textures/ui/gsmp_mi_crown", on_click=self.staff_menu)
         ui.close(form)
+        player.send_form(form)
+
+    def contest_state(self):
+        e = next((e for e in self.live() if e.get("contest")), None)
+        if e is None:
+            return "Theme, build, vote · host one with Galaxy+"
+        if e["signup_ends"] > time.time():
+            return f"{len(e['players'])} joined · sign-ups close in {mins_left(e['signup_ends'])}"
+        return "building now" if (e["contest"].get("phase") == "building") else "voting now"
+
+    def contest_menu(self, player):
+        """The Build Contest button: join the one taking players, or how to host one."""
+        e = next((e for e in self.open_for_signup() if e.get("contest")), None)
+        if e is not None:
+            return self.join_detail(player, e["id"])
+        live = next((e for e in self.live() if e.get("contest")), None)
+        text = ("A Build Contest is going on right now. Tap Watch a Minigame to see it." if live else
+                "Everyone builds the same theme on their own plot in Creative, then everyone votes. The best builds win "
+                "the host's prize.\n\nNo contest is taking players right now. Galaxy+ and Pro+ players can host one: "
+                "Host a Minigame > Build Contest.")
+        form = ActionForm(title=ui.title("Build Contest", "play"), content=ui.intro(text))
+        if live:
+            form.add_button(ui.button("Watch it", "Go to the contest"), icon="textures/ui/gsmp_mi_watch", on_click=lambda p: self.watch(p, live["id"]))
+        form.add_button(ui.button("Host a Build Contest", "Galaxy+ and Pro+"), icon="textures/ui/gsmp_mi_crown", on_click=self.host_form)
+        ui.back(form, self.open)
         player.send_form(form)
 
     def staff_menu(self, player):
@@ -502,6 +540,9 @@ class Minigames:
         bc = self.bc()
         if bc is not None:
             form.add_button(f"§d§lBuild Contest arena§r\n§7{'ready' if bc.ready() else 'not built yet'}", on_click=bc.setup_menu)
+        arcade = getattr(self.plugin, "arcade", None)
+        if arcade is not None:
+            arcade.setup_buttons(form)
         for t in sorted(self.types.values(), key=lambda t: t["name"].lower()):
             ready = "ready" if t.get("backstage") and t.get("entrance") else "§cneeds rooms"
             form.add_button(f"§l{t['name']}§r\n§7{ready}", on_click=lambda p, tid=t["id"]: self.type_menu(p, tid))

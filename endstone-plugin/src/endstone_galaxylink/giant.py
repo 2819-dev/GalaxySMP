@@ -87,7 +87,7 @@ class Giant:
 
     def busy(self, player):
         """In a minigame or a dungeon: no growing, picking up or being picked up."""
-        for name in ("bedwars", "pvp", "dungeons"):   # bedwars.playing also covers PvP
+        for name in ("bedwars", "pvp", "dungeons", "arcade"):   # bedwars.playing also covers PvP
             part = getattr(self.plugin, name, None)
             try:
                 if part is not None and part.playing(player):

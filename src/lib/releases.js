@@ -1500,6 +1500,19 @@ Find it at galaxymc.us/partner.`,
 - **Player profiles:** type **/profile <name>** (or crouch and tap a player) to see anyone's profile, even when they're offline: their company, badges, staff role, bio, what they like to play, playtime and more. Friends have a **View profile** button in Social, and you can add someone as a friend straight from their profile. On galaxymc.us, a player's profile now also shows the companies they founded.
 - **Needs the update:** this uses **icons pack 1.53.0** and **blocks pack 1.0.55** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.132.0**.`,
   },
+  {
+    id: "2026-12-21-spleef-races",
+    title: "New in the Minigame Center: Spleef, Boat Races and Elytra Races",
+    body: `The Minigame Center (/minigames) has three new games that need no host: join any time, and the game starts by itself.
+- **Spleef:** everyone gets a shovel on a snow floor. Dig the snow out from under the other players. Fall through both floors and you're out. The last player standing wins. It starts 30 seconds after the second player joins.
+- **Boat Races:** each racer gets their own boat on the start line. Pass every checkpoint in order, over one or more laps. Your next checkpoint sparkles, and the distance to it shows above your hotbar. If you get out of your boat, you go back to your last checkpoint.
+- **Elytra Races:** fly through every ring with an elytra and rockets. Your rockets are topped up at each checkpoint. If you land, you go back to your last checkpoint.
+- **Race alone or together:** you can race on your own against the clock. Every course keeps your best time, and the top 5 times are shown in the course's menu.
+- **Your things are safe:** your items, armour and game mode are put away when a game starts and given back afterwards, even if you disconnect. Nobody can get hurt during these games, and **/leave** takes you back.
+- **Parkour and Build Contest buttons:** Parkour courses and records, and the Build Contest, now have their own buttons in the Minigame Center.
+- **For staff:** build the Spleef arena where you stand in **Minigame Staff > Set up minigames > Spleef arena**. Build a race track, then add it in **Race courses**. Stand at the start, then add each checkpoint in order. You can also set laps, checkpoint size, rockets, a time limit and a prize for the winner (the prize is only paid when 2 or more players race).
+- **Needs the update:** this uses **GalaxyLink 2.133.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

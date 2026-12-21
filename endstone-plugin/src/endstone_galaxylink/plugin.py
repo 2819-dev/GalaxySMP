@@ -55,7 +55,7 @@ from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 
-VERSION = "2.132.0"
+VERSION = "2.133.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -151,7 +151,7 @@ class GalaxyLink(Plugin):
         "chatfilter": _cmd("Turn the chat filter on or off for everyone.", "/chatfilter [state: message]", "galaxylink.command.chatfilter"),
         "minigames": _cmd("The Minigame Center: host, join or watch minigames.", "/minigames", "galaxylink.command.minigames", ["minigame", "mg"]),
         "bedwars": _cmd("Play Bedwars.", "/bedwars [action: message]", "galaxylink.command.bedwars", ["bw"]),
-        "leave": _cmd("Leave Bedwars, PvP, a Build Contest or the Giant Hunt.", "/leave", "galaxylink.command.bedwars"),
+        "leave": _cmd("Leave Bedwars, PvP, a Build Contest, the Giant Hunt, Spleef or a race.", "/leave", "galaxylink.command.bedwars"),
         "pvp": _cmd("PvP: free-for-all, duels, ranked, party fights and events.", "/pvp [action: message]", "galaxylink.command.pvp"),
         "raid": _cmd("Join a boss raid. Staff: /raid setspot, start, stop.", "/raid [action: message]", "galaxylink.command.raid"),
         "dungeon": _cmd("Co-op dungeons with your party. /dungeon leave to go back.", "/dungeon [action: message]", "galaxylink.command.dungeon", ["dungeons"]),
@@ -299,6 +299,9 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.buildcontest import BuildContest
         self.buildcontest = BuildContest(self)  # the Build Contest minigame (hosted through the Minigame Center)
         self.buildcontest.recover()
+        from endstone_galaxylink.arcade import Arcade
+        self.arcade = Arcade(self)  # Spleef, Boat Races and Elytra Races (Minigame Center)
+        self.server.scheduler.run_task(self, self._safe("arcade.recover", self.arcade.recover), delay=200)
         self.chatfilter = ChatFilter(self)
         self.announcements = Announcements(self)
         self.moderation = Moderation(self)
@@ -400,6 +403,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("plates.tick", self.plates.tick), delay=40, period=4)
         self.server.scheduler.run_task(self, self._watched("setting up the map item", self.galaxymap.setup), delay=200)
         self.server.scheduler.run_task(self, self._safe("parkour.tick", self.parkour.tick), delay=40, period=4)
+        self.server.scheduler.run_task(self, self._safe("arcade.tick", self.arcade.tick), delay=40, period=5)  # Spleef and races
         self.server.scheduler.run_task(self, self._watched("item collection", self.collection.scan), delay=600, period=1200)
         self.server.scheduler.run_task(self, self._watched("plot rentals", self.plotplus.tick), delay=1200, period=1200)
         self.server.scheduler.run_task(self, self._safe("elevators.check_tools", self.elevators.check_tools), delay=1200, period=1200)
@@ -583,6 +587,7 @@ class GalaxyLink(Plugin):
         self.plots.on_join(player)
         self.minigames.on_join(player)
         self.buildcontest.on_join(player)  # back to your plot, or your items back after a contest
+        self.arcade.on_join(player)  # items back after Spleef or a race
         self.announcements.on_join(player)
         self.moderation.on_join(player)
         self.progress.on_join(player)
@@ -627,7 +632,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "arcade.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -655,10 +660,13 @@ class GalaxyLink(Plugin):
     def on_player_respawn(self, event: PlayerRespawnEvent):
         self.bedwars.on_respawn(event.player)
         self.pvp.on_respawn(event.player)
+        self.arcade.on_respawn(event.player)
 
     @event_handler
     def on_drop_item(self, event: PlayerDropItemEvent):
         if self.buildcontest.on_drop(event):  # nothing leaves the Build Contest
+            return
+        if self.arcade.on_drop(event):  # ...or Spleef and races
             return
         if self.pvp.on_drop(event):  # or PvP
             return
@@ -668,6 +676,7 @@ class GalaxyLink(Plugin):
     def on_player_death(self, event: PlayerDeathEvent):
         self.legend.on_death(event)  # "struck down by ... George the Sword"
         self.giant.on_death(event)  # "eaten by ... the giant"
+        self.arcade.on_death(event.player)  # out of Spleef or a race
         self.teleports.on_death(event.player)
         self.progress.on_death(event.player)
 
@@ -733,6 +742,8 @@ class GalaxyLink(Plugin):
             return
         if self.giant.on_damage(event):  # a giant picks a player up / eats them (RT); held players are safe
             return
+        if self.arcade.on_damage(event):  # nobody gets hurt in Spleef or a race
+            return
         self.sift.piles.on_damage(event)  # hitting a Blub pile knocks it over (never cancels the hit)
         if self.welcome.on_damage(event):  # nobody gets hurt on the welcome screen
             return
@@ -761,6 +772,8 @@ class GalaxyLink(Plugin):
         if self.pvp.on_break(event):  # PvP arenas (only blocks placed in a Build fight can be broken)
             return
         if self.buildcontest.on_block(event, False):  # the Build Contest arena (no job money for Creative building)
+            return
+        if self.arcade.on_block(event, False):  # the Spleef arena (only the snow floors, only during a game)
             return
         if self.crates.on_break(event):  # crates can't be broken
             return
@@ -793,6 +806,8 @@ class GalaxyLink(Plugin):
         if self.pvp.on_place(event):  # PvP Build fights keep track of placed blocks
             return
         if self.buildcontest.on_block(event, True):
+            return
+        if self.arcade.on_block(event, True):
             return
         self.plots.on_place(event)
         self.blocklog.log_place(event)
@@ -913,6 +928,8 @@ class GalaxyLink(Plugin):
         if self.pvp.on_command(event):  # ...and in PvP
             return
         if self.buildcontest.on_command(event):  # no teleporting out of the Build Contest
+            return
+        if self.arcade.on_command(event):  # ...or out of Spleef and races
             return
         self.moderation.on_command(event)  # muted players can't /msg or /me
 
@@ -1136,7 +1153,7 @@ class GalaxyLink(Plugin):
             "parkour": lambda: self.parkour.command(sender, args),
             "minigames": lambda: self.minigames.open(sender),
             "bedwars": lambda: self.bedwars.command(sender, args),
-            "leave": lambda: (isinstance(sender, Player) and self.giant.hunt.leave(sender)) or self.buildcontest.leave(sender) or self.bedwars.leave(sender) or self.pvp.leave_command(sender) or self.dungeons.leave_command(sender),
+            "leave": lambda: (isinstance(sender, Player) and (self.giant.hunt.leave(sender) or self.arcade.leave(sender))) or self.buildcontest.leave(sender) or self.bedwars.leave(sender) or self.pvp.leave_command(sender) or self.dungeons.leave_command(sender),
             "pvp": lambda: self.pvp.command(sender, args),
             "raid": lambda: self.raids.command(sender, args),
             "dungeon": lambda: self.dungeons.command(sender, args),
