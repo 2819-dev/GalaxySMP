@@ -104,6 +104,26 @@ export async function companyAccount(sql, companyId, name = "") {
   return a;
 }
 
+// A business can only take money in (sales, invoices, payments) once its account is at a bank. Banks, card
+// networks and the government are banks themselves, so they always can.
+export async function companyBank(sql, companyId) {
+  const [r] = await sql`SELECT c.id, c.name, c.institution, a.bank_id, b.name AS bank_name, b.status AS bank_status
+                          FROM companies c LEFT JOIN bank_accounts a ON a.company_id = c.id AND a.kind = 'company' LEFT JOIN companies b ON b.id = a.bank_id
+                         WHERE c.id = ${Math.floor(Number(companyId) || 0)}::bigint`;
+  if (!r) return { banked: false, bank: null };
+  if (r.institution) return { banked: true, bank: null, institution: true };
+  const ok = Boolean(r.bank_id) && r.bank_status === "active";
+  return { banked: ok, bank: ok ? { id: Number(r.bank_id), name: r.bank_name } : null };
+}
+export async function assertBanked(sql, companyId, name = "That business") {
+  if (!(await companyBank(sql, companyId)).banked) throw new HttpError(409, `${name} doesn't have a bank account, so it can't take money yet. Its Founder can open one in #Bank > Business.`);
+}
+// Businesses without a bank (the game server stops their registers and shop chests from selling).
+export async function unbankedCompanies(sql) {
+  return (await sql`SELECT c.id FROM companies c LEFT JOIN bank_accounts a ON a.company_id = c.id AND a.kind = 'company' LEFT JOIN companies b ON b.id = a.bank_id
+                     WHERE c.status = 'active' AND c.institution IS NULL AND (a.bank_id IS NULL OR b.status IS DISTINCT FROM 'active')`).map((r) => Number(r.id));
+}
+
 // Adds money to an account (and writes its history line). With a ref, the same ref never counts twice: returns null then.
 export async function credit(sql, accountId, cents, kind, memo, ref = null) {
   if (!(cents > 0)) return null;
@@ -379,6 +399,7 @@ export async function send(request, env) {
   const tick = /^\$?([A-Za-z]{2,5})$/.exec(target);
   const [co] = tick && target.startsWith("$") ? await sql`SELECT id, name, ticker FROM companies WHERE status = 'active' AND upper(ticker) = upper(${tick[1]})` : [];
   if (co) {
+    await assertBanked(sql, Number(co.id), co.name);
     toId = (await companyAccount(sql, Number(co.id), co.name)).id;
     toName = `${co.name} ($${co.ticker})`;
   } else {
@@ -505,12 +526,31 @@ export async function companyView(request, env, ctx, url, params) {
   ]);
   const cfg = await settings(sql);
   const lend = await lender(sql, c.owner_xuid, band(score));
+  const cb = await companyBank(sql, c.id);
+  const banks = (await sql`SELECT id, name, inst_settings FROM companies WHERE institution = 'bank' AND status = 'active' ORDER BY name`).map((b) => ({ id: Number(b.id), name: b.name, color: b.inst_settings?.color || "#2457eb", primary: Number(cfg.primaryBank) === Number(b.id) }));
   return json({
     ok: true, company: { id: c.id, name: c.name, ticker: c.ticker, founder: c.founder, ownerName: c.owner_name, institution: c.institution || null },
+    banked: cb.banked, bank: cb.bank, banks,
     account: shapeAccount(acct), income30: inc, activity: tx.map(shapeTx), loans: loans.map(shapeLoan),
     offer: { max: cfg.loansOn ? Math.min(bizLoanMax(score, inc), lend.available) : 0, rateBp: lend.rateBp, lender: lend.bank ? lend.bank.name : "the bank", terms: BIZ_LOAN_TERMS, min: LOAN_MIN, salesShareBp: BIZ_SALES_SHARE_BP, founderScore: score },
     profitShare: { pct: num(c.profit_share_bp) / 100, maxPct: PROFIT_SHARE_MAX_BP / 100, lastAt: c.profit_shared_at, shareholders: holders[0]?.n || 0 },
   });
+}
+// POST /api/bank/company/:id/bank { bank }: the bank that holds the business's account (Founder only). Money and
+// account number stay the same. Without one, the business can't take money in.
+export async function companySetBank(request, env, ctx, url, params) {
+  const { sql, who } = await start(request, env, "cobank");
+  const body = await readJson(request);
+  const c = await runsCompany(sql, who, params.id, true);
+  if (c.institution) throw new HttpError(400, "Banks, card networks and the government are their own bank.");
+  const [b] = await sql`SELECT id, name, owner_xuid FROM companies WHERE id = ${Math.floor(Number(body.bank) || 0)}::bigint AND institution = 'bank' AND status = 'active'`;
+  if (!b) throw new HttpError(404, "Pick one of the banks.");
+  const acct = await companyAccount(sql, c.id, c.name);
+  if (Number(acct.bank_id) === Number(b.id)) return json({ ok: true, message: `${c.name} already banks with ${b.name}.` });
+  await sql`UPDATE bank_accounts SET bank_id = ${Number(b.id)}::bigint WHERE id = ${Number(acct.id)}::bigint`;
+  await logCo(sql, Number(c.id), who.name, "bank", `Business account now at ${b.name}`).catch(() => {});
+  if (b.owner_xuid !== who.xuid) await tell(env, sql, [b.owner_xuid], "New business customer", `${c.name} ($${c.ticker}) opened its business account at ${b.name}.`).catch(() => {});
+  return json({ ok: true, message: `${c.name}'s business account is now at ${b.name}. It can take payments.` });
 }
 // POST /api/bank/company/:id/move { amount, direction: "in" | "out" }
 //   in:  from your checking into the company account (Founder or Co-Founder)
@@ -521,6 +561,7 @@ export async function companyMove(request, env, ctx, url, params) {
   const cents = amountOf(body.amount);
   const out = body.direction === "out";
   const c = await runsCompany(sql, who, params.id, out);
+  if (!out) await assertBanked(sql, c.id, c.name);
   const acct = await companyAccount(sql, c.id, c.name);
   const { checking } = await playerAccounts(sql, who.xuid);
   const left = out
@@ -539,6 +580,7 @@ export async function companyLoan(request, env, ctx, url, params) {
   const body = await readJson(request);
   if (!(await settings(sql)).loansOn) throw new HttpError(403, "The bank isn't lending right now.");
   const c = await runsCompany(sql, who, params.id, true);
+  await assertBanked(sql, c.id, c.name);
   const days = Number(body.days);
   if (!BIZ_LOAN_TERMS.includes(days)) throw new HttpError(400, `Pick ${BIZ_LOAN_TERMS.join(", ")} days.`);
   const acct = await companyAccount(sql, c.id, c.name);
@@ -783,7 +825,7 @@ export async function pluginCards(request, env) {
   const sql = await pluginOnly(request, env);
   const body = await readJson(request, 65536);
   const xuids = (Array.isArray(body.xuids) ? body.xuids : []).map(String).filter((x) => /^\d{1,20}$/.test(x)).slice(0, 200);
-  if (!xuids.length) return json({ ok: true, cards: {}, lists: {} });
+  if (!xuids.length) return json({ ok: true, cards: {}, lists: {}, unbanked: await unbankedCompanies(sql) });
   const cfg = await settings(sql);
   const [rows, checks] = await Promise.all([
     sql`SELECT c.*, b.name AS bank_name, n.name AS network_name, (SELECT balance_cents FROM bank_accounts a WHERE a.kind = 'company' AND a.company_id = c.company_id) AS company_balance,
@@ -801,7 +843,7 @@ export async function pluginCards(request, env) {
     (lists[c.xuid] ||= []).push(one);
     if (!cards[c.xuid]) cards[c.xuid] = one;
   }
-  return json({ ok: true, cards, lists });
+  return json({ ok: true, cards, lists, unbanked: await unbankedCompanies(sql) });
 }
 
 // POST /api/plugin/bank/card-charges { charges: [{ ref, xuid, last4, cents, merchant }] } -> { done: [refs] }
@@ -917,6 +959,7 @@ export const routes = [
   ["POST", "/api/bank/loans/:id/pay", loanPay],
   ["GET", "/api/bank/company/:id", companyView],
   ["POST", "/api/bank/company/:id/move", companyMove],
+  ["POST", "/api/bank/company/:id/bank", companySetBank],
   ["POST", "/api/bank/company/:id/loan", companyLoan],
   ["POST", "/api/bank/company/:id/profit-share", setProfitShare],
   ["POST", "/api/bank/taxes/:id/pay", taxPay],

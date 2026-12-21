@@ -379,6 +379,8 @@ html[data-theme="light"] .sx-kind { color: #0b8f7b; } html[data-theme="light"] .
 .bk-plook { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .bk-plook .bk-cardart-sm { width: 120px; }
 @media (max-width: 420px) { .bk-hero-num { font-size: 1.8rem; } }
+.bk-needbank { display: grid; gap: 6px; justify-items: start; padding: 14px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, #f59e0b 55%, transparent); background: color-mix(in srgb, #f59e0b 12%, transparent); }
+.bk-needbank p { margin: 0; font-size: .88rem; }
 .bk .sx-nav { grid-template-columns: repeat(6, 1fr); }
 .bk .sx-nav-btn { font-size: .62rem; }
 @media (min-width: 761px) { .bk .sx-nav { width: min(600px, 100%); } }

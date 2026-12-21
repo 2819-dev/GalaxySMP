@@ -1565,6 +1565,14 @@ Find it at galaxymc.us/partner.`,
 - **Simpler #Bank:** your total balance is at the top, with one-tap buttons to deposit, withdraw, move, send and set up repeat payments. Card tools (pay, design, freeze, settings) sit under the card, and the long explanations are tucked into "How it works".
 - **Bigger deposits for higher ranks:** how much you can deposit at a time now goes up with your rank. Galaxy+ and Pro+ members can deposit more, and so can higher ranks.`,
   },
+  {
+    id: "2026-12-21-business-banks",
+    title: "Businesses now bank with a bank",
+    body: `Every business now needs a business account at one of the server's banks.
+- **No bank, no income:** until a business opens its account at a bank, it can't take money in. That means no sales from Cash Registers or shop chests, no invoices, no payments and no business loans.
+- **Pick a bank:** Founders choose their bank in **#Bank > Business > Choose a bank**, or in game with /bank > Company accounts. The account keeps its money and number, and you can switch banks at any time.
+- **Card designs come from the banks:** each bank designs its card types, and every card of a type looks the same, like real bank cards. Players no longer design their own.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

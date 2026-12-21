@@ -75,6 +75,7 @@ class Bank:
         self.charges = list(box.get("charges") or [])
         self.deposits = list(box.get("deposits") or [])
         self.places = dict(self.eco.get_config(PLACES) or {})   # "dim:x:y:z" -> {kind, bank, bank_name}
+        self.unbanked = set()      # companies with no bank account: they can't take money (the website says which)
         self.cards = {}            # xuid -> [{id, last4, available, mode, frozen, label, kind, color, bank, network, primary}]
         self.at = {}               # player uuid -> (place, time): the ATM or counter their menu was opened at
         self.last_tap = {}
@@ -181,6 +182,13 @@ class Bank:
         money.give(player, stack)
 
     # ---------- company sales ----------
+    def banked(self, company):
+        """A business only takes money once its account is at a bank (#Bank > Business)."""
+        try:
+            return int(company) not in self.unbanked
+        except (TypeError, ValueError):
+            return True
+
     def company_sale(self, company, cents, memo, owner, owner_name):
         """A sale for a company: goes to its bank account (through the website)."""
         if cents <= 0:
@@ -294,6 +302,8 @@ class Bank:
                         if lists is None:   # (a website from before 2.138: one card each)
                             lists = {x: [{**c, "primary": True}] for x, c in (a.get("cards") or {}).items()}
                         out["cards"] = lists
+                        if a.get("unbanked") is not None:
+                            out["unbanked"] = a.get("unbanked")
                 if places is not None:
                     st, a = self.plugin._request("/api/plugin/bank/places", {"places": places})
                     out["places"] = st == 200
@@ -310,6 +320,8 @@ class Bank:
         done = set(out["charged"])
         if done:
             self.charges = [c for c in self.charges if c["ref"] not in done]
+        if out.get("unbanked") is not None:
+            self.unbanked = {int(x) for x in out["unbanked"] if str(x).isdigit()}
         rejected = set(out["rejected"])
         for d in self.deposits:
             if d["ref"] in rejected:   # the company is gone: the money goes to the owner's balance
@@ -582,7 +594,6 @@ class Bank:
         if c.get("dueAt"):
             lines.append(ui.kv("Statement due", f"{money.exact(max(0, c['statement'] - c['statementPaid']))} (minimum {money.exact(c['minimum'])})"))
         lines.append("§7Pays " + ("only when your cash runs short." if c["mode"] == "backup" else "first, before your cash."))
-        lines.append("§7Design how it looks on " + WEB + " > Cards > Design.")
         form = ActionForm(title=ui.title("Card"), content=ui.page(lines))
         back = lambda p: self.ask(p, "GET", "/api/bank", None, lambda p2, d2: self.cards_page(p2, d2))
         held = self._has_item(player, c["last4"])
@@ -700,6 +711,19 @@ class Bank:
         ui.back(form, self.open)
         player.send_form(form)
 
+    def company_bank_page(self, player, x, again):
+        co = x["company"]
+        form = ActionForm(title=ui.title("Business bank"), content=ui.page([ui.intro(f"Where {co['name']} banks"),
+                                                                        "§7The account moves there with its money and number."]))
+        for b in x.get("banks") or []:
+            sub = "Main bank" if b.get("primary") else "Bank"
+            if x.get("bank") and x["bank"]["id"] == b["id"]:
+                sub = "Its bank now"
+            form.add_button(ui.button(b["name"], sub), icon="textures/ui/gsmp_mi_coins",
+                            on_click=lambda p, b=b: self.act(p, f"/api/bank/company/{co['id']}/bank", {"bank": b["id"]}, again))
+        ui.back(form, again)
+        player.send_form(form)
+
     def company_page(self, player, x, d):
         if self.failed(player, x):
             return
@@ -710,11 +734,20 @@ class Bank:
                             ui.kv("Profit sharing", f"{x['profitShare']['pct']:g}%" if x["profitShare"]["pct"] else "Off")])]
         if loan:
             lines.append(ui.kv("Business loan", f"{money.exact(loan['owed'])} left"))
+        banked = x.get("banked", True) or co.get("institution")
+        if not banked:
+            lines.append("§cNo bank yet: this business can't take any money (sales, invoices, payments) until it opens an account at a bank.")
+        elif x.get("bank"):
+            lines.append(ui.kv("Bank", x["bank"]["name"]))
         lines.append("§7Business loans and profit sharing: galaxymc.us #Bank > Business.")
         form = ActionForm(title=ui.title(co["name"]), content=ui.page(lines))
         cid = co["id"]
         again = lambda p: self.ask(p, "GET", f"/api/bank/company/{cid}", None, lambda p2, y: self.company_page(p2, y, d))
-        form.add_button(ui.button("Add money", "From your checking"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.company_move(p, cid, "in", again))
+        if co.get("founder") and not co.get("institution") and x.get("banks"):
+            form.add_button(ui.button("Choose a bank" if not banked else "Change bank", "Where the business account is"), icon="textures/ui/gsmp_mi_coins",
+                            on_click=lambda p: self.company_bank_page(p, x, again))
+        if banked:
+            form.add_button(ui.button("Add money", "From your checking"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.company_move(p, cid, "in", again))
         if co["founder"]:
             form.add_button(ui.button("Take out", "To your checking"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.company_move(p, cid, "out", again))
         if loan:

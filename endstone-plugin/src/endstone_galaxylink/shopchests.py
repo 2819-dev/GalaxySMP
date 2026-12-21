@@ -105,6 +105,8 @@ class ShopChests:
         if s["stock"] // s["amount"] < times:
             return False, "There isn't enough in stock for that any more." if s["stock"] >= s["amount"] else "This shop is out of stock."
         cost = times * s["price"]
+        if self.no_bank(s):
+            return False, "This business doesn't have a bank account yet, so it can't take payments."
         buyer = next((p for p in self.plugin.server.online_players if str(p.xuid) == xuid), None)
         paid = self.eco.charge(buyer, cost, f"{self.item_name(s)} from {s['owner_name']}") if buyer is not None else self.eco.take(xuid, cost)
         if not paid:
@@ -425,6 +427,12 @@ class ShopChests:
             TextInput(f"Number of trades ({s['amount']} items for {money.exact(s['price'])} each)", "1", "1")],
             submit_button="OK", on_submit=submit))
 
+    def no_bank(self, s):
+        """The business this shop chest sells for, when it has no bank account (then it can't sell)."""
+        regs, bank = getattr(self.plugin, "registers", None), getattr(self.plugin, "bank", None)
+        company = regs.company_for(s.get("plot"), s["owner"]) if regs is not None else None
+        return bool(company) and bank is not None and not bank.banked(company)
+
     def pay_owner(self, s, cost, n):
         """A sale's money: into the company's bank account when the plot has a Cash Register linked to a company, else the owner's balance."""
         regs, bank = getattr(self.plugin, "registers", None), getattr(self.plugin, "bank", None)
@@ -447,6 +455,8 @@ class ShopChests:
         if times <= 0:
             return player.send_message("§cThis shop is out of stock.")
         cost = times * s["price"]
+        if self.no_bank(s):
+            return player.send_message("§cThis business doesn't have a bank account yet, so it can't take payments.")
         if not self.eco.charge(player, cost, f"{self.item_name(s)} from {s['owner_name']}"):
             return player.send_message(f"§cYou need {money.exact(cost)} for that.")
         n = times * s["amount"]

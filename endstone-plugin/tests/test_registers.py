@@ -176,6 +176,16 @@ cash.forms[-1].on_submit(cash, json.dumps([1, 1, "1", "500000", "Car"]))
 cust.forms[-1].buttons[0][1](cust)
 ok(eco.get("3") == 9_400 and "need" in cust.msgs[-1], "a customer without enough money isn't charged")
 
+# a business with no bank account can't take payments
+class NoBank:
+    def banked(self, company): return False
+regs.plugin.bank = NoBank()
+tap(cash); cash.forms[-1].buttons[0][1](cash)
+cash.forms[-1].on_submit(cash, json.dumps([1, 1, "1", "5", "Tea"]))
+cust.forms[-1].buttons[0][1](cust)
+ok(eco.get("3") == 9_400 and "bank account" in cust.msgs[-1] and any("no bank account" in m for m in cash.msgs), "no bank account: nothing charged, both are told")
+regs.plugin.bank = None
+
 # a plain employee isn't a cashier: they get the customer view
 regs.checks.clear()
 company_answer = {"companies": [{"id": 12, "role": "employee", "title": "Baker"}]}

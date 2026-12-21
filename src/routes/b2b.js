@@ -2,7 +2,7 @@
 // partnerships, and customer reviews. Invoices are paid by the paying company's Founder from their in-game
 // balance (the server must be online); the money goes to the selling company's Founder, minus a 1% platform fee.
 import { getDb } from "../lib/db.js";
-import { companyIncome } from "./bank.js";
+import { companyIncome, assertBanked } from "./bank.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { me, linked, clean, loadActive, canSee, debit, pay, dollars, bizTier } from "./stocks.js";
@@ -112,6 +112,7 @@ export async function invoiceSend(request, env) {
   const amount = Math.round(Number(body.amount));
   const T = await tierOfCompany(env, sql, from.id);
   if (!(amount >= 100 && amount <= T.invoiceMax)) throw new HttpError(400, `An invoice from a ${T.name} company is between $1 and ${dollars(T.invoiceMax)}.`);
+  await assertBanked(sql, from.id, from.name || "Your company");
   const note = String(body.note || "").trim() ? await clean(sql, body.note, 100, "Note") : "";
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_invoices WHERE from_id = ${from.id} AND status = 'pending'`;
   if (n >= MAX_PENDING_INVOICES) throw new HttpError(400, `You have ${MAX_PENDING_INVOICES} unpaid invoices out. Wait for them to be paid or cancel one.`);
@@ -127,6 +128,7 @@ export async function payInvoiceCore(env, sql, who, id) {
                             FROM company_invoices i JOIN companies t ON t.id = i.to_id AND t.status = 'active' JOIN companies f ON f.id = i.from_id AND f.status = 'active' WHERE i.id = ${id}`;
   if (!inv || inv.payer_xuid !== who.xuid) throw new HttpError(404, "That invoice isn't addressed to a company you founded.");
   await assertNotFrozen(sql, inv.to_id); await assertNotFrozen(sql, inv.from_id);
+  await assertBanked(sql, Number(inv.from_id), inv.seller_name_co);
   const claim = await sql`UPDATE company_invoices SET status = 'paying' WHERE id = ${id} AND status = 'pending' RETURNING id`;
   if (!claim.length) throw new HttpError(409, "That invoice was already handled.");
   const amount = Number(inv.amount_cents), fee = Math.round(amount * BIZ_TIERS[await bizTier(env, sql, inv.seller_xuid)].invoiceFee);

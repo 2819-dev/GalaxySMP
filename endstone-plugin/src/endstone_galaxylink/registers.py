@@ -815,6 +815,10 @@ class Registers:
                 self.tell(bill["cashier"], f"§c{customer.name} couldn't pay: that item ran out.")
                 return ui.say(customer, "bad", "That item just ran out. Nothing was charged.")
         shop = r.get("company_name") or f"{r['owner_name']}'s shop"
+        bank = getattr(self.plugin, "bank", None)
+        if r.get("company") and (s["owner"] if s is not None else r["owner"]) == r["owner"] and bank is not None and not bank.banked(r["company"]):
+            self.tell(bill["cashier"], f"§c{shop} has no bank account, so it can't take payments. The owner opens one in #Bank > Business.")
+            return ui.say(customer, "bad", "This business can't take payments yet (it has no bank account). Nothing was charged.")
         if not self.eco.charge(customer, total, f"{shop}: {bill['label']}"):
             self.tell(bill["cashier"], f"§c{customer.name} doesn't have {money.exact(total)}.")
             return ui.say(customer, "bad", f"You need {money.exact(total)} for that.")

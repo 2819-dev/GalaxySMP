@@ -34,7 +34,7 @@ export const ALLOWED = [
   ["POST", /^\/api\/bank\/institutions\/\d{1,12}\/(settings|products|invites)$/],
   ["POST", /^\/api\/bank\/loans\/\d{1,12}\/pay$/],
   ["POST", /^\/api\/bank\/taxes\/\d{1,12}\/pay$/],
-  ["POST", /^\/api\/bank\/company\/\d{1,12}\/(move|loan)$/],
+  ["POST", /^\/api\/bank\/company\/\d{1,12}\/(move|loan|bank)$/],
   ["POST", /^\/api\/bank\/contracts\/\d{1,12}\/(accept|submit|drop|review)$/],
 ];
 

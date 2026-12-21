@@ -18,10 +18,10 @@ import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { isOwner } from "../lib/names.js";
-import { cardStyle, styleColor, LABEL_MAX } from "../../public/js/card-designs.js";
+import { cardStyle, styleColor } from "../../public/js/card-designs.js";
 import { me, linked, clean, dollars } from "./stocks.js";
 import {
-  settings, playerAccounts, companyAccount, credit, transfer, tell, scoreOf, addEvent, runsCompany, amountOf, num, MAX_AMOUNT,
+  settings, playerAccounts, companyAccount, credit, transfer, tell, scoreOf, addEvent, runsCompany, amountOf, num, MAX_AMOUNT, assertBanked, companyBank,
 } from "./bank.js";
 import {
   TICKER_RE, TOTAL_SHARES, FOUNDER_SHARES, POOL_START,
@@ -224,7 +224,7 @@ export async function saveProduct(request, env, ctx, url, params) {
                      invite_only = ${row.invite}::boolean, perks = ${row.perks}::text, design = ${row.design ? JSON.stringify(row.design) : null}::jsonb WHERE id = ${pid}`;
     // cards already out follow their type's network, and its name and look unless the holder renamed or designed theirs
     await sql`UPDATE bank_cards SET label = CASE WHEN label = ${cur.name}::text THEN ${name}::text ELSE label END,
-                     color = CASE WHEN design IS NULL THEN ${row.color}::text ELSE color END, network_id = ${network}::bigint
+                     color = ${row.color}::text, network_id = ${network}::bigint
                WHERE product_id = ${pid} AND closed_at IS NULL`;
     return json({ ok: true, message: `${name} saved.` });
   }
@@ -302,7 +302,7 @@ export function shapeCard(c, checking) {
   const owed = num(c.owed_cents), limit = hasCredit(c.kind) ? num(c.limit_cents) : 0;
   return {
     id: Number(c.id), last4: c.last4, kind: c.kind, kindName: CARD_KINDS[c.kind]?.name || c.kind, from: CARD_KINDS[c.kind]?.from || "", label: c.label, color: c.color,
-    design: cardStyle(c.design) || cardStyle(c.product_design), ownDesign: Boolean(c.design), typeName: c.product_name || null,
+    design: cardStyle(c.product_design), typeName: c.product_name || null,   // the bank designs each card type; every card of it looks the same
     bank: c.bank_name || "Bank", network: c.network_name || null, perks: c.perks || "", dailyLimit: c.daily_limit_cents == null ? null : num(c.daily_limit_cents), spentToday: num(c.spent_today), company: c.company_id ? { id: Number(c.company_id), name: c.company_name } : null,
     primary: c.is_primary, limit, owed, balance: num(c.balance_cents), mode: c.mode, frozen: c.frozen,
     available: c.frozen ? 0 : spendOf(c, checking), creditLeft: Math.max(0, limit - owed), cashbackBp: c.cashback_bp || 0, weeklyFee: num(c.weekly_fee_cents),
@@ -383,20 +383,6 @@ export async function cardAction(request, env) {
       SELECT count(*)::int AS ok FROM u`;
     if (!r?.ok) throw new HttpError(409, action === "load" ? `Your checking doesn't have ${dollars(cents)}.` : `The card doesn't have ${dollars(cents)}.`);
     return json({ ok: true, message: action === "load" ? `Loaded ${dollars(cents)} onto ${named}.` : `Moved ${dollars(cents)} back to your checking.` });
-  }
-  if (action === "design") {
-    // the card's look (a design, or null to go back to the bank's) and, optionally, its name
-    const design = body.design === null ? null : cardStyle(body.design);
-    if (body.design !== null && !design) throw new HttpError(400, "Pick a background for the card.");
-    let label = c.label;
-    if (body.label !== undefined) {
-      label = String(body.label || "").trim() ? await clean(sql, body.label, LABEL_MAX, "Card name") : c.product_name || c.label;
-      if (label.length < 2) throw new HttpError(400, "The card name needs at least 2 characters.");
-    }
-    const look = design || cardStyle(c.product_design);
-    const color = (look && styleColor(look)) || (c.product_id ? (await sql`SELECT color FROM bank_card_products WHERE id = ${c.product_id}::bigint`)[0]?.color : null) || c.color;
-    await sql`UPDATE bank_cards SET design = ${design ? JSON.stringify(design) : null}::jsonb, label = ${label}::text, color = ${color}::text WHERE id = ${id}`;
-    return json({ ok: true, message: design ? `${label} has its new design. Get the updated card in game with /bank > Cards.` : `${label} is back to the bank's design.` });
   }
   if (action === "close") {
     if (num(c.owed_cents) > 0) throw new HttpError(409, `Pay off the ${dollars(num(c.owed_cents))} owed on ${named} first.`);
@@ -673,6 +659,7 @@ export async function addStanding(request, env) {
   if (tick) {
     const [co] = await sql`SELECT id, name, ticker FROM companies WHERE status = 'active' AND upper(ticker) = upper(${tick[1]})`;
     if (!co) throw new HttpError(404, "No company has that ticker.");
+    await assertBanked(sql, Number(co.id), co.name);
     toCompany = Number(co.id); toName = `${co.name} ($${co.ticker})`;
   } else {
     const [p] = await sql`SELECT xuid, gamertag FROM players WHERE lower(gamertag) = lower(${target.replace(/^@/, "")}) LIMIT 1`;
@@ -703,6 +690,7 @@ export async function standingCron(env, sql) {
     if (s.to_company) {
       const [co] = await sql`SELECT id, name, status FROM companies WHERE id = ${Number(s.to_company)}`;
       if (!co || co.status !== "active") { await sql`UPDATE bank_standing SET active = false WHERE id = ${Number(s.id)}`; continue; }
+      if (!(await companyBank(sql, Number(co.id))).banked) { await sql`UPDATE bank_standing SET fails = fails + 1 WHERE id = ${Number(s.id)}`; continue; }   // no bank: it can't take the money
       to = (await companyAccount(sql, Number(co.id), co.name)).id;
     } else to = (await playerAccounts(sql, s.to_xuid)).checking.id;
     const memo = s.memo ? `: ${s.memo}` : "";

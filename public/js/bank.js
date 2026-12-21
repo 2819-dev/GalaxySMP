@@ -4,7 +4,7 @@ import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
 import { loanQuote, BANDS, SCORE_MIN, SCORE_MAX, CONTRACT_DAYS } from "/js/bank-math.js";
 import { renderParts } from "/js/giftcard-designs.js";
-import { BACKGROUNDS, ARTWORK, FOILS, PATTERNS, CARD_STARTS, LABEL_MAX } from "/js/card-designs.js";
+import { BACKGROUNDS, ARTWORK, FOILS, PATTERNS, CARD_STARTS } from "/js/card-designs.js";
 
 const TABS = [["home", "🏦", "Accounts"], ["card", "💳", "Cards"], ["loans", "📈", "Loans"], ["business", "🏢", "Business"], ["banks", "🏛️", "Banks"], ["contracts", "📝", "Contracts"]];
 const TITLES = { home: "Bank", card: "Your cards", loans: "Loans and credit", business: "Business banking", banks: "Banks and networks", contracts: "Contracts" };
@@ -197,7 +197,7 @@ export function mountBank(body, { toast, bare = false } = {}) {
   }
 
   // ---------- Cards ----------
-  // A card: the bank's design or the holder's own (background, artwork, foil), or a plain gradient in the card's color.
+  // A card: its bank's design for that card type (background, artwork, foil), or a plain gradient in the card's color.
   const cardArt = (c, small = false) => {
     const look = c.design ? renderParts({ ...c.design, greeting: "" }) : null;
     const el = clean(h("div", { class: `bk-cardart ${small ? "bk-cardart-sm" : ""} ${c.frozen ? "bk-frozen" : ""} ${look ? "bk-designed" : ""} ${look?.foil.stops ? "bk-foil" : ""}`, style: `--cc:${c.color || "#2457eb"}` }));
@@ -222,7 +222,7 @@ export function mountBank(body, { toast, bare = false } = {}) {
     const list = data.cards || [];
     if (!list.length) {
       view.append(h("div", { class: "bk-empty-card" }, h("div", { class: "bk-cardart bk-cardart-empty", style: `--cc:${data.bank.color}` }, h("span", { class: "bk-brand", text: data.bank.name.toUpperCase() }), h("span", { class: "bk-cnum", text: "•••• •••• •••• ••••" }), h("span", { class: "bk-cname", text: data.name })),
-        h("p", { class: "sx-desc", text: "Pay anywhere in game with a card: keep it in your inventory and buy as usual. You can design how it looks." }),
+        h("p", { class: "sx-desc", text: "Pay anywhere in game with a card: keep it in your inventory and buy as usual." }),
         data.settings.cardsOn ? btn("Get a card", newCardDialog, "primary") : h("p", { class: "sx-warn", text: "The bank isn't giving out new cards right now." })));
       return;
     }
@@ -246,7 +246,6 @@ export function mountBank(body, { toast, bare = false } = {}) {
       h("div", { class: "bk-qas" },
         c.owed > 0 ? quick("✓", "Pay", () => payCardDialog(c)) : null,
         c.kind === "prepaid" ? quick("+", "Load", () => loadDialog(c, "load")) : null,
-        quick("🎨", "Design", () => designDialog(c)),
         quick(c.frozen ? "☀" : "❄", c.frozen ? "Unfreeze" : "Freeze", () => act("/api/bank/card", { action: c.frozen ? "unfreeze" : "freeze", card: c.id })),
         quick("⚙", "Settings", () => cardSettings(c))),
       h("div", { class: "sx-cards bk-two" }, ...facts),
@@ -273,15 +272,13 @@ export function mountBank(body, { toast, bare = false } = {}) {
       actions: [{ label: "Done" }],
     });
   }
-  // The card designer: like the gift card builder, for your own debit and credit cards (and a bank's card types).
-  function designDialog(c, { product = null, onSave = null } = {}) {
+  // The card designer, for a bank's card types (players don't design cards: every card of a type looks the same, like a real bank's).
+  function designDialog(c, { product, onSave }) {
     const style = { ...(c.design || CARD_STARTS[0].style) };
     let own = Boolean(c.design);
-    const name = h("input", { class: "input", id: "bk-dname", maxlength: LABEL_MAX, value: c.label || "", placeholder: c.typeName || "Card name" });
     const preview = h("div", { class: "bk-dpreview" });
     const pickers = [];
-    const paint = () => { preview.replaceChildren(cardArt({ ...c, label: name.value || c.label, design: own ? style : c.design, frozen: false, primary: false })); pickers.forEach((f) => f()); };
-    name.addEventListener("input", paint);
+    const paint = () => { preview.replaceChildren(cardArt({ ...c, design: own ? style : c.design, frozen: false, primary: false })); pickers.forEach((f) => f()); };
     const set = (patch) => { Object.assign(style, patch); own = true; paint(); };
     const row = (key, items, visual) => {
       const el = h("div", { class: "gcb-opts" });
@@ -301,18 +298,15 @@ export function mountBank(body, { toast, bare = false } = {}) {
       cardArt({ ...c, design: t.style, frozen: false, primary: false }, true), h("span", { text: t.name }))));
     drawArt(); drawPat(); paint();
     const sec = (title, ...kids) => h("section", { class: "gcb-sec" }, h("h4", { text: title }), ...kids);
-    const actions = [{ label: "Cancel" }];
-    if (!product && c.ownDesign) actions.push({ label: "Use the bank's design", onClick: () => act("/api/bank/card", { action: "design", card: c.id, design: null, label: name.value }) });
-    actions.push({ label: "Save design", kind: "primary", onClick: () => (onSave ? onSave(own ? { ...style } : c.design, name.value) : act("/api/bank/card", { action: "design", card: c.id, design: own ? { ...style } : c.design || style, label: name.value })) });
+    const actions = [{ label: "Cancel" }, { label: "Use this design", kind: "primary", onClick: () => onSave(own ? { ...style } : c.design || { ...style }) }];
     openDialog({
-      title: product ? `Design ${product}` : "Design your card",
+      title: `Design ${product}`,
       body: h("div", { class: "gcb bk-designer" }, h("div", { class: "gcb-stage" }, preview),
-        product ? null : sec("Card nickname", name),
         sec("Start from", starts),
         sec("Background", row("bg", BACKGROUNDS, swatch)),
         sec("Artwork", artRow),
         sec("Foil", row("foil", FOILS, foilChip), patRow),
-        h("p", { class: "sx-note", text: product ? "This is how new and existing cards of this type look, unless the holder designs their own." : "Free. Your card keeps its number, money and perks. Get the updated card in game with /bank > Cards." })),
+        h("p", { class: "sx-note", text: "Every card of this type looks like this, the new ones and the ones already out. Save the card type to keep it." })),
       actions,
     });
   }
@@ -550,6 +544,16 @@ export function mountBank(body, { toast, bare = false } = {}) {
   }
 
   // ---------- Business ----------
+  function companyBankDialog(co, after) {
+    if (!co.banks.length) return openDialog({ title: "No banks yet", body: h("p", { text: "No bank is open yet. Only the server owner can found one." }), actions: [{ label: "OK" }] });
+    const pickBank = h("select", { class: "input", id: "bk-cobank" }, ...co.banks.map((b) => h("option", { value: String(b.id), text: `${b.name}${b.primary ? " (main bank)" : ""}` })));
+    pickBank.value = String(co.bank?.id || co.banks.find((b) => b.primary)?.id || co.banks[0].id);
+    openDialog({
+      title: `${co.company.name}'s bank`,
+      body: h("div", { class: "bk-form" }, field("Bank", pickBank, "The business account moves there with its money and number. Then the business can take payments.")),
+      actions: [{ label: "Cancel" }, { label: "Open the account", kind: "primary", onClick: () => act(`/api/bank/company/${co.company.id}/bank`, { bank: Number(pickBank.value) }, after) }],
+    });
+  }
   function businessView(view) {
     if (!data.companies.length) {
       view.append(h("p", { class: "sx-empty", text: "You don't run a company. Start one in #Business, and its sales go into its own bank account here." }));
@@ -565,13 +569,21 @@ export function mountBank(body, { toast, bare = false } = {}) {
       return;
     }
     const co = company, acct = co.account, loan = co.loans.find((l) => l.status !== "paid");
+    const reloadCo = async () => { company = await getJson(`/api/bank/company/${companyId}`).catch(() => company); await load(); };
+    // a business needs its account at a bank before it can take any money in
+    if (!co.company.institution) view.append(co.banked
+      ? h("div", { class: "bk-bankline" }, h("span", { class: "sx-sub", text: `Business account at ${co.bank.name}` }),
+          co.company.founder ? h("button", { type: "button", class: "bk-link", text: "Change bank", onclick: () => companyBankDialog(co, reloadCo) }) : null)
+      : h("div", { class: "bk-needbank" }, h("b", { text: "This business has no bank yet" }),
+          h("p", { text: "It can't take any money until it opens a business account at a bank: no sales from Cash Registers or shop chests, no invoices, no payments." }),
+          co.company.founder ? btn("Choose a bank", () => companyBankDialog(co, reloadCo), "primary") : h("p", { class: "sx-sub", text: "Ask the Founder to choose one." })));
     view.append(
       h("div", { class: "sx-cards" },
         card("Company account", money(acct.balance), acct.number),
         card("Sales (30 days)", money(co.income30), "Into this account"),
         card("Profit sharing", co.profitShare.pct ? `${co.profitShare.pct}%` : "Off", `${co.profitShare.shareholders} shareholder${co.profitShare.shareholders === 1 ? "" : "s"}`)),
       h("div", { class: "sx-extra" },
-        btn("Add money", () => companyMoveDialog("in"), "primary"),
+        co.banked ? btn("Add money", () => companyMoveDialog("in"), "primary") : null,
         co.company.founder ? btn("Take out", () => companyMoveDialog("out")) : null,
         co.company.founder ? btn("Profit sharing", profitDialog) : null),
       h("p", { class: "sx-note", text: "Sales from your Cash Registers and shop chests, and invoices other companies pay, go into this account. Payroll is paid from it when it has enough. Only the Founder can take money out." }));
