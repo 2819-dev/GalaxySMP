@@ -239,3 +239,19 @@ body.biz .sx-role-founder { background: var(--btn-grad); color: #fff; }
 .biz-trend-wk small { font-size: .62rem; color: var(--text-3); text-align: center; white-space: nowrap; overflow: hidden; }
 .biz-trend-key { display: flex; gap: 14px; margin-top: 8px; font-size: .76rem; color: var(--text-3); }
 .biz-trend-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+/* HQ automations */
+.biz-autos { display: grid; gap: 2px; }
+.biz-auto { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--border); color: inherit; text-decoration: none; cursor: pointer; }
+.biz-auto:last-child { border-bottom: 0; }
+.biz-auto > span { display: grid; gap: 2px; min-width: 0; }
+.biz-auto small, .biz-auto-sub small { color: var(--text-3); font-size: 12.5px; }
+.biz-auto em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--accent-text); white-space: nowrap; }
+.biz-auto input[type="checkbox"] { flex: none; width: 40px; height: 22px; appearance: none; border-radius: 999px; background: rgba(127,127,127,.35); position: relative; cursor: pointer; transition: background .15s; }
+.biz-auto input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.biz-auto input[type="checkbox"]:checked { background: #16a34a; }
+.biz-auto input[type="checkbox"]:checked::after { transform: translateX(18px); }
+.biz-auto input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed; }
+.biz-auto-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 4px 10px; border-bottom: 1px solid var(--border); }
+.biz-auto-sub[hidden] { display: none; }
+.biz-auto-sub select { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; }

@@ -2014,6 +2014,13 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
 - **Money, last 8 weeks:** each company's HQ shows money in and money out week by week, with this week compared to last week.
 - **Invite to apply:** Founders and Co-Founders can invite anyone to apply for an open job straight from their profile.`,
   },
+  {
+    id: "2026-12-21-biz-automations",
+    title: "Galaxy Business: Automations in the company HQ",
+    body: `Companies can now do more by themselves. The HQ has a new **Automations** card for Founders and Co-Founders:
+- **Invoice reminders:** companies that haven't paid your invoice get a reminder every few days (you pick how often, 3 reminders at most).
+- **Automatic payday**, **bills that pay themselves** and **low stock alerts** are now switched on and checked from the same place.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

@@ -3,7 +3,8 @@
 //   GET /api/biz/manage/:id/access   what your role lets you do here, and if its industry is Mall (which tabs to show)
 //   GET /api/biz/manage/:id    one company: key numbers, a to-do list built from real data, a setup checklist,
 //                              the team (with payroll) and recent activity. Founders and Co-Founders see money; employees see their own work.
-// Read-only: every button in the HQ opens the tool that already does the job (team, money, store, licenses, tasks).
+//   GET/POST /api/biz/manage/:id/automations   (Founder and Co-Founders) automatic payday, invoice reminders and bills that pay themselves in one place; the cron sends invoice reminders
+// Otherwise read-only: every button in the HQ opens the tool that already does the job (team, money, store, licenses, tasks).
 import { getDb } from "../lib/db.js";
 import { json, HttpError, readJson } from "../lib/http.js";
 import { notify } from "./notify.js";
@@ -244,6 +245,83 @@ export async function inviteToApply(request, env, ctx, url, params) {
   return json({ ok: true, message: `Invited ${target.gamertag} to apply for ${j.title}.` });
 }
 
+// ---------- automations ----------
+async function leadOf(request, env, params) {
+  const sql = getDb(env);
+  const who = await me(request, env, sql);
+  const id = Math.floor(Number(params.id) || 0);
+  const [c] = await sql`SELECT * FROM companies WHERE id = ${id} AND status = 'active'`;
+  if (!c) throw new HttpError(404, "That company isn't here.");
+  const role = await roleOf(sql, c, who.xuid);
+  if (!["founder", "cofounder"].includes(role)) throw new HttpError(403, "Only the company's Founder or a Co-Founder can change automations.");
+  return { sql, who, c, role };
+}
+const autoShape = (a, c, role) => ({ invoiceReminders: Boolean(a?.invoice_reminders), remindDays: n(a?.remind_days) || 3,
+  autoPayroll: Boolean(c.auto_payroll), canPayroll: role === "founder" });
+
+// GET /api/biz/manage/:id/automations
+export async function automations(request, env, ctx, url, params) {
+  const { sql, c, role } = await leadOf(request, env, params);
+  const [a] = await sql`SELECT * FROM biz_automations WHERE company_id = ${Number(c.id)}`;
+  const [r] = await sql`SELECT count(*) FILTER (WHERE auto_pay AND status = 'active')::int AS bills FROM biz_recurring WHERE to_id = ${Number(c.id)}`.catch(() => [{ bills: 0 }]);
+  const [low] = await sql`SELECT count(*) FILTER (WHERE m.stock IS NOT NULL)::int AS tracked, count(*) FILTER (WHERE m.stock IS NOT NULL AND m.stock <= m.low_at)::int AS low
+     FROM biz_product_meta m JOIN company_products p ON p.id = m.product_id WHERE p.company_id = ${Number(c.id)}`.catch(() => [{ tracked: 0, low: 0 }]);
+  return json({ ok: true, ...autoShape(a, c, role), autoBills: n(r?.bills), stockTracked: n(low?.tracked), stockLow: n(low?.low) });
+}
+
+// POST /api/biz/manage/:id/automations { invoiceReminders, remindDays (1-14) }
+export async function saveAutomations(request, env, ctx, url, params) {
+  const { sql, who, c, role } = await leadOf(request, env, params);
+  const b = await readJson(request);
+  const days = Math.min(14, Math.max(1, Math.floor(Number(b.remindDays) || 3)));
+  const [a] = await sql`INSERT INTO biz_automations (company_id, invoice_reminders, remind_days, updated_by)
+     VALUES (${Number(c.id)}, ${Boolean(b.invoiceReminders)}::boolean, ${days}::int, ${who.name}::text)
+     ON CONFLICT (company_id) DO UPDATE SET invoice_reminders = EXCLUDED.invoice_reminders, remind_days = EXCLUDED.remind_days, updated_by = EXCLUDED.updated_by, updated_at = now() RETURNING *`;
+  await sql`INSERT INTO company_log (company_id, actor, action, detail) VALUES (${Number(c.id)}, ${who.name}, 'automations',
+     ${a.invoice_reminders ? `invoice reminders every ${a.remind_days} days` : "invoice reminders off"})`.catch(() => {});
+  return json({ ok: true, ...autoShape(a, c, role), message: "Automations saved." });
+}
+
+async function leaderUsers(sql, ids) {
+  if (!ids.length) return new Map();
+  const rows = await sql`SELECT c.id AS cid, u.id AS uid FROM companies c JOIN players p ON p.xuid = c.owner_xuid JOIN users u ON u.mc_uuid = p.uuid WHERE c.id = ANY(${ids}::bigint[])
+     UNION SELECT m.company_id AS cid, u.id AS uid FROM company_members m JOIN players p ON p.xuid = m.xuid JOIN users u ON u.mc_uuid = p.uuid WHERE m.company_id = ANY(${ids}::bigint[]) AND m.role = 'cofounder'`;
+  const map = new Map();
+  for (const r of rows) { const k = n(r.cid); if (!map.has(k)) map.set(k, []); map.get(k).push(n(r.uid)); }
+  return map;
+}
+const money = (cents) => `$${(n(cents) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+
+// Unpaid invoices from companies with reminders on: the paying company's leaders get a nudge every N days, at most 3 times.
+// Each invoice is claimed in one statement first, so a reminder is never sent twice.
+async function invoiceReminders(env, sql) {
+  const due = await sql`UPDATE company_invoices i SET reminders = i.reminders + 1, reminded_at = now()
+      FROM biz_automations a, companies f, companies t
+     WHERE a.company_id = i.from_id AND a.invoice_reminders AND f.id = i.from_id AND t.id = i.to_id AND f.status = 'active' AND t.status = 'active'
+       AND i.status = 'pending' AND i.reminders < 3 AND i.created_at < now() - make_interval(days => a.remind_days)
+       AND (i.reminded_at IS NULL OR i.reminded_at < now() - make_interval(days => a.remind_days))
+       AND i.id IN (SELECT id FROM company_invoices WHERE status = 'pending' AND reminders < 3 ORDER BY id LIMIT 200)
+    RETURNING i.id, i.to_id, i.amount_cents, i.note, i.reminders, f.name AS seller`;
+  if (!due.length) return 0;
+  const leads = await leaderUsers(sql, [...new Set(due.map((r) => n(r.to_id)))]);
+  for (const r of due) {
+    const ids = leads.get(n(r.to_id)) || [];
+    if (!ids.length) continue;
+    try {
+      await notify(env, ids, "business", { title: `Reminder: ${r.seller}'s invoice is unpaid`, body: `${money(r.amount_cents)}${r.note ? ` for ${String(r.note).slice(0, 60)}` : ""}. Pay it in Money.`,
+        url: `/#/m/${n(r.to_id)}/money`, tag: `invoice-remind:${n(r.id)}` });
+    } catch (e) { console.error("invoice reminder failed", e?.message || e); }
+  }
+  return due.length;
+}
+
+export async function cron(env) {
+  const sql = getDb(env);
+  for (const [name, fn] of [["invoice reminders", invoiceReminders]]) {
+    try { await fn(env, sql); } catch (e) { console.error(`business automations (${name}) failed`, e?.message || e); }
+  }
+}
+
 // GET /api/biz/manage/:id/access
 export async function access(request, env, ctx, url, params) {
   const sql = getDb(env);
@@ -260,6 +338,8 @@ export const routes = [
   ["GET", "/api/biz/manage/jobs/open", openJobs],
   ["POST", "/api/biz/jobs/:id/invite", inviteToApply],
   ["GET", "/api/biz/manage/:id/access", access],
+  ["GET", "/api/biz/manage/:id/automations", automations],
+  ["POST", "/api/biz/manage/:id/automations", saveAutomations],
   ["GET", "/api/biz/manage", list],
   ["GET", "/api/biz/manage/:id", hq],
 ];

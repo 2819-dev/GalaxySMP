@@ -189,6 +189,7 @@ Tap the sign to change its picture, size or look (whole picture or fill, backgro
 - All your companies are in one place, with a count of what needs you in each. **Open HQ** opens the company's HQ; **Page** opens the public company page.
 - **My business** at the top of Companies adds up all the companies you run (sales, money owed, payroll, team and who's online) and lists everything that needs you, in every company, in one place.
 - The **HQ** shows sales for the last 30 days, money owed to you, payroll, team and followers, then **Needs you** (payday, job applications, new orders, bills to pay, licenses running out, overdue tasks), **Quick actions**, a **setup checklist**, your team (who's online) and recent activity.
+- **Automations** in the HQ (Founders and Co-Founders) keeps the things a company does by itself in one place: automatic payday (Founder only), invoice reminders (companies that haven't paid get a reminder every few days, 3 at most), bills that pay themselves and low stock alerts.
 - **Money, last 8 weeks** in the HQ shows money in (paid invoices) and money out (bills and payroll) each week, and this week against last week.
 - The main tabs sit along the top. **All tools** (at the end of the tabs) lists every tool, grouped: Run the business, People, Money and Growth.
 - Follow a company from its page to see its posts in your feed.

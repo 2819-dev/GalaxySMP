@@ -66,6 +66,39 @@ function trendCard(weeks, card, usd, go) {
       h("div", { class: "biz-trend-key" }, h("span", { class: "in", text: "Money in" }), h("span", { class: "out", text: "Money out" }))));
 }
 
+// Automations: things the company does by itself (src/routes/bizmanage.js automations). Founders and Co-Founders only.
+function automationsCard(cid, card, go, toast) {
+  const box = h("div", { class: "biz-autos" }, h("p", { class: "biz-soft", text: "Loading…" }));
+  const sw = (label, hint, on, change, disabled) => {
+    const input = h("input", { type: "checkbox", role: "switch", checked: on ? "" : null, disabled: disabled ? "" : null });
+    input.checked = Boolean(on);
+    input.addEventListener("change", async () => {
+      input.disabled = true;
+      try { await change(input.checked); } catch (e) { input.checked = !input.checked; toast?.(e.message || "Couldn't save that."); }
+      input.disabled = Boolean(disabled);
+    });
+    return h("label", { class: "biz-auto" }, h("span", {}, h("b", { text: label }), h("small", { text: hint })), input);
+  };
+  const link = (label, hint, href, state) => h("a", { class: "biz-auto", href }, h("span", {}, h("b", { text: label }), h("small", { text: hint })), h("em", { text: state }));
+  getJson(`/api/biz/manage/${cid}/automations`).then((a) => {
+    let cur = a;
+    const save = async (patch) => { const r = await postJson(`/api/biz/manage/${cid}/automations`, { invoiceReminders: cur.invoiceReminders, remindDays: cur.remindDays, ...patch }); cur = { ...cur, ...r }; toast?.(r.message); };
+    const days = h("select", { "aria-label": "Remind every", onchange: () => save({ remindDays: Number(days.value) }).catch((e) => toast?.(e.message)) },
+      ...[1, 2, 3, 5, 7].map((d) => h("option", { value: String(d), selected: d === a.remindDays ? "" : null, text: `every ${d} ${d === 1 ? "day" : "days"}` })));
+    days.value = String(a.remindDays);
+    const daysRow = h("div", { class: "biz-auto-sub", hidden: !a.invoiceReminders }, h("small", { text: "Remind them" }), days, h("small", { text: "(3 reminders at most)" }));
+    box.replaceChildren(
+      sw("Automatic payday", a.canPayroll ? "Pay the team's wages once a day by themselves" : "Only the Founder can switch this", a.autoPayroll,
+        async (on) => { const r = await postJson(`/api/stocks/${cid}/autopay`, { on }); toast?.(r.message); }, !a.canPayroll),
+      sw("Invoice reminders", "Companies that haven't paid your invoice get a reminder", a.invoiceReminders,
+        async (on) => { await save({ invoiceReminders: on }); daysRow.hidden = !on; }),
+      daysRow,
+      link("Bills that pay themselves", "Repeat bills from other companies can pay automatically", go("money"), a.autoBills ? `${a.autoBills} on` : "Set up"),
+      link("Low stock alerts", "You get an alert when a product runs low", go("store"), a.stockLow ? `${a.stockLow} low now` : a.stockTracked ? "Watching" : "Set stock"));
+  }).catch((e) => box.replaceChildren(h("p", { class: "biz-soft", text: e.message || "Couldn't load automations." })));
+  return card("Automations", null, box);
+}
+
 export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
   let alive = true, cleanup = null;
   const root = h("div", { class: "biz-ws" });
@@ -148,6 +181,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
           : h("p", { class: "biz-soft", text: "You're all caught up. Nothing needs you right now." })));
       if (d.trend) parts.push(trendCard(d.trend, card, usd, go));
       if (d.industry) parts.push(industryCard(d.industry, card, go, ctx));
+      if (lead) parts.push(automationsCard(id, card, go, ctx.toast));
       if (lead) parts.push(card("Quick actions", null, h("div", { class: "biz-hq-actions" },
         ...[["👥", "Hire", "team"], ["💸", "Send an invoice", "money"], ["🛍️", "Add a product", "store"], ["✅", "Add a task", "tools"], ["📣", "Post an update", "posts"], ["🎨", "Logo maker", "brand"], ["📄", "Get a permit", "licenses"]]
           .map(([icon, label, tab]) => h("a", { class: "biz-hq-action", href: go(tab) }, h("span", { "aria-hidden": "true", text: icon }), h("b", { text: label }))),
