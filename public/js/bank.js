@@ -355,7 +355,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       h("div", { class: "bk-drow" }, h("b", { text: "Text" }), pills("ink", [{ id: "light", name: "Light text" }, { id: "dark", name: "Dark text" }])));
     paints.push(() => { customBox.hidden = style.finish !== "custom"; });
     const looks = h("div", { class: "bk-dlooks" }, ...CARD_STARTS.map((t) => h("button", { type: "button", class: "bk-dlook", "data-look": t.id, onclick: () => set({ ...cardStyleOf(t.style) }) },
-      cardArt({ bank: c.bank, last4: c.last4 || "0000", label: t.name, network: "", design: t.style }, true), h("span", { text: t.name }))));
+      cardArt({ bank: c.bank, last4: c.last4 || "0000", label: t.name, network: c.network || "", design: t.style }, true), h("span", { text: t.name }))));
     paints.push(() => looks.querySelectorAll("[data-look]").forEach((b) => { const t = cardStyleOf(CARD_STARTS.find((x) => x.id === b.dataset.look).style); b.setAttribute("aria-pressed", String(Object.keys(t).every((k) => t[k] === style[k]))); }));
     const random = () => { const r = (l) => l[Math.floor(Math.random() * l.length)].id; set({ finish: r(FINISHES.filter((f) => !f.custom)), texture: Math.random() < 0.5 ? "none" : r(TEXTURES), accent: r(ACCENTS), metal: r(METALS), font: r(FONTS), edge: Math.random() < 0.6 ? "none" : r(EDGES) }); };
     const custom = h("div", { class: "bk-dcustom" },
@@ -851,9 +851,10 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     let design = p?.design || null;
     const look = h("div", { class: "bk-plook" });
     const paintLook = () => look.replaceChildren(cardArt({ bank: b.name, last4: "0000", label: name.value || "Card", kindName: "", network: inst.networks.find((n) => String(n.id) === net.value)?.name || "", color: color.value, design }, true),
-      btn(design ? "Change design" : "Design it", () => designDialog({ bank: b.name, last4: "0000", label: name.value || "Card", network: "", color: color.value, design }, { product: name.value || "this card", onSave: (d) => { design = d; paintLook(); } })),
+      btn(design ? "Change design" : "Design it", () => designDialog({ bank: b.name, last4: "0000", label: name.value || "Card", network: inst.networks.find((n) => String(n.id) === net.value)?.name || "", color: color.value, design }, { product: name.value || "this card", onSave: (d) => { design = d; paintLook(); } })),
       design ? btn("Plain color", () => { design = null; paintLook(); }) : null);
     paintLook();
+    net.addEventListener("change", paintLook);
     openDialog({
       title: p ? `Edit ${p.name}` : `New card type at ${b.name}`,
       body: h("div", { class: "bk-form" }, field("Card name", name), field("Type", kind, p ? "The type can't change." : "Debit cards are only for customers of this bank."), field("Network", net), field("Colour", color, "Used when the card has no design."), field("Card design", look),
