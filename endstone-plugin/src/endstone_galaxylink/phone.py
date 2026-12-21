@@ -6,7 +6,7 @@ Use the Phone (or type /phone) to open the home screen:
              mode, mutes and posting rights all apply; #Chat messages also show in game chat as usual)
   Biz        Galaxy Business (/business)
   Bank       online banking (/bank; cash in and out still needs an ATM or a branch where the world has them)
-  GPS        the way to an address, shop or place (gps.py), and street signs (streets.py)
+  GPS        the way to an address, shop or place (gps.py)
   Delivery   order from any shop that delivers; a Delivery employee brings it (registers.py), and your orders
   Camera     take a real photo of what you're looking at (camera.py), keep up to 30 in the Gallery, print one as a map item
              (it can be framed or given away) or share it in a Community channel

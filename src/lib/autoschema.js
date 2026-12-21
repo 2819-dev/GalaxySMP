@@ -1228,7 +1228,7 @@ export const PENDING = [
   ]],
   // Malls (stores, leases, rent, requests, announcements) and job roles a Founder makes. Companies that already call
   // themselves a mall start as one, with their first 30-day Mall license.
-  ["0155_mall", [
+  ["0156_mall", [
     "CREATE TABLE IF NOT EXISTS biz_malls (company_id bigint PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE, place text NOT NULL DEFAULT '', hours text NOT NULL DEFAULT '', about text NOT NULL DEFAULT '', leasing_open boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now())",
     "CREATE TABLE IF NOT EXISTS biz_mall_units (id bigserial PRIMARY KEY, mall_id bigint NOT NULL REFERENCES biz_malls(company_id) ON DELETE CASCADE, label text NOT NULL, floor integer NOT NULL DEFAULT 0, size text NOT NULL DEFAULT 'small', category text NOT NULL DEFAULT 'other', rent_cents bigint NOT NULL DEFAULT 0 CHECK (rent_cents >= 0), use text NOT NULL DEFAULT 'lease' CHECK (use IN ('lease', 'own', 'guest', 'closed')), store_name text NOT NULL DEFAULT '', contact text NOT NULL DEFAULT '', note text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())",
     "CREATE UNIQUE INDEX IF NOT EXISTS biz_mall_units_label_idx ON biz_mall_units (mall_id, lower(label))",
@@ -1247,7 +1247,12 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS company_roles_company_idx ON company_roles (company_id)",
     "INSERT INTO biz_malls (company_id) SELECT id FROM companies WHERE status = 'active' AND institution IS NULL AND name ~* '\\mmall\\M' ON CONFLICT DO NOTHING",
     "INSERT INTO biz_licenses (company_id, kind, status, note, applied_by, decided_by, decided_at, expires_at) SELECT company_id, 'mall', 'active', 'Open before Mall licenses started', 'GalaxySMP', 'GalaxySMP', now(), now() + interval '30 days' FROM biz_malls ON CONFLICT DO NOTHING",
-    "INSERT INTO schema_migrations (version) VALUES ('0155_mall') ON CONFLICT DO NOTHING",
+    "INSERT INTO schema_migrations (version) VALUES ('0156_mall') ON CONFLICT DO NOTHING",
+  ]],
+  // The Street Sign isn't for sale: correct the update post that said so.
+  ["0155_street_sign_note", [
+    "UPDATE news_posts SET body = replace(replace(body, ' Buy them for $150 with **/street**; they can''t be crafted.', ' Only admins can get them; they can''t be bought or crafted.'), 'GalaxyLink 2.162.0', 'GalaxyLink 2.163.0') WHERE title = 'Streets, addresses and GPS' AND tag = 'release'",
+    "INSERT INTO schema_migrations (version) VALUES ('0155_street_sign_note') ON CONFLICT DO NOTHING",
   ]],
 ];
 

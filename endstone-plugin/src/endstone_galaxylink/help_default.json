@@ -243,8 +243,9 @@
   },
   {
    "command": "/street",
-   "description": "Street signs: buy one for $150, place it and type the street's name (Galaxy Ave, Main St, Ocean Way). Plots along the street get an address by themselves.",
-   "example": "/street"
+   "description": "Get a street sign. Place it and type the street's name (Galaxy Ave, Main St, Ocean Way). Plots along the street get an address by themselves.",
+   "example": "/street",
+   "staff": true
   },
   {
    "command": "/winter",

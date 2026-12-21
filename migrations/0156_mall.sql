@@ -17,4 +17,4 @@ CREATE TABLE IF NOT EXISTS company_roles (id bigserial PRIMARY KEY, company_id b
 CREATE INDEX IF NOT EXISTS company_roles_company_idx ON company_roles (company_id);
 INSERT INTO biz_malls (company_id) SELECT id FROM companies WHERE status = 'active' AND institution IS NULL AND name ~* '\mmall\M' ON CONFLICT DO NOTHING;
 INSERT INTO biz_licenses (company_id, kind, status, note, applied_by, decided_by, decided_at, expires_at) SELECT company_id, 'mall', 'active', 'Open before Mall licenses started', 'GalaxySMP', 'GalaxySMP', now(), now() + interval '30 days' FROM biz_malls ON CONFLICT DO NOTHING;
-INSERT INTO schema_migrations (version) VALUES ('0155_mall') ON CONFLICT DO NOTHING;
+INSERT INTO schema_migrations (version) VALUES ('0156_mall') ON CONFLICT DO NOTHING;
