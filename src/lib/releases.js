@@ -1904,6 +1904,19 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
 
 **Needs the update:** everything except the town utility prices uses **GalaxyLink 2.158.0**.`,
   },
+
+  {
+    id: "2026-12-21-logo-maker-and-signs",
+    title: "Logo maker, Logo Signs and Logo Banners",
+    body: `Give your business a real brand, then put it on your building.
+- **Logo maker:** make a logo in the Galaxy Business app, under **Logo and brand** in your company or **Settings > Logo maker**. Start from a ready-made idea or choose your own icon, layout, font and colors. You can also upload a picture. Founders and Co-Founders can set a design as the company's logo.
+- **Logo Sign, Logo Banner and Hanging Logo Sign:** place one where the top right corner should be, choose the size (up to 6 blocks high by 10 blocks long) and pick a logo or picture. It is scaled to fit.
+- **Hanging Logo Signs** show the picture on both sides.
+- **Change it any time:** tap your sign to change the picture, the size or the look, or to take it down. Other players can't break it.
+- Buy them in **/business > Logo signs** (Logo Banner $60, Logo Sign $75, Hanging Logo Sign $120) or craft them.
+
+**Needs the update:** the logo maker works now. The signs and banners need **GalaxyLink 2.159.0** and the new GalaxySMP add-on (icons 1.64.0, blocks 1.0.66).`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

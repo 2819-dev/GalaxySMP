@@ -33,3 +33,12 @@ test("a request from a browser is never taken for the game's (Camera photos are 
   const { fromGame } = await import("../src/routes/bizgame.js");
   assert.equal(fromGame(new Request("https://galaxymc.us/api/phone/photo", { method: "POST" })), false);
 });
+
+test("Logo Signs can read designs and their pictures, but never change or delete a design", () => {
+  assert.ok(allowed("GET", "/api/biz/designs"));
+  assert.ok(allowed("GET", "/api/biz/designs/abcdefghijklmnopqrstuvwx/game"));
+  assert.ok(allowed("GET", "/api/biz/designs/net-galaxy-bank/game"));
+  assert.ok(!allowed("POST", "/api/biz/designs"));
+  assert.ok(!allowed("POST", "/api/biz/designs/3/delete"));
+  assert.ok(!allowed("GET", "/api/biz/designs/../../admin/users/game"));
+});

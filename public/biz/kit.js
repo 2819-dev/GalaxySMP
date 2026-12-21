@@ -44,6 +44,9 @@ export function logoInto(el, c, fallback) {
   const src = typeof c?.logo === "string" && /^\/[\w\-./]+$/.test(c.logo) ? c.logo : "";
   if (!src) { el.textContent = fallback; return el; }
   el.textContent = ""; el.classList.add("has-logo");
-  const img = h("img", { src, alt: "", loading: "lazy" }); img.addEventListener("error", () => { img.remove(); el.classList.remove("has-logo"); el.textContent = fallback; });
+  const made = src.startsWith("/api/biz/logos/");   // from the logo maker: keeps its own shape and background
+  if (made) el.classList.add("made-logo");
+  const img = h("img", { src, alt: "", loading: "lazy" });
+  if (made) img.addEventListener("load", () => { el.style.aspectRatio = String(Math.max(1, Math.min(3, img.naturalWidth / img.naturalHeight || 1))); }); img.addEventListener("error", () => { img.remove(); el.classList.remove("has-logo"); el.textContent = fallback; });
   el.append(img); return el;
 }

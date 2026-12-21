@@ -134,6 +134,9 @@ class Business:
         if fashion is not None and mine:
             form.add_button(ui.button("Seasonal Fashion", f"Stock the {fashion.name()} collection"), icon="textures/ui/gsmp_mi_shirt",
                             on_click=fashion.stock_start)
+        signs = getattr(self.plugin, "logosigns", None)
+        if signs is not None:
+            form.add_button(ui.button("Logo signs", "Your logo or a picture on a wall"), icon="textures/ui/gsmp_mi_image", on_click=signs.shop)
         others = [c for c in companies if not c.get("role")]
         ind = getattr(self.plugin, "industry", None)
         if ind is not None:

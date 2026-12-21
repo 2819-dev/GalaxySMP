@@ -454,6 +454,7 @@ export const FONT_STACKS = {
   editorial: 'Georgia, "Iowan Old Style", "Times New Roman", serif',
   technical: 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
 };
+const MADE_LOGO = /^\/api\/biz\/logos\/([a-z0-9]{24})$/;
 const DEFAULT_COLORS = ["#0d0c22", "#e5457a"];
 function normKit(r) {
   const colors = (Array.isArray(r?.colors) ? r.colors : []).map((c) => String(c).toLowerCase()).filter((c) => HEX.test(c)).slice(0, 4);
@@ -466,7 +467,11 @@ function normKit(r) {
 }
 // Other Galaxy Business parts (invoices, share cards, storefront) call this. Never throws: an unset or missing kit gives the defaults.
 export async function getBrandKit(sql, companyId) {
-  try { const [r] = await sql`SELECT * FROM biz_brandkits WHERE company_id = ${Number(companyId)}`; return normKit(r); }
+  try {
+    const [[r], [c]] = await Promise.all([sql`SELECT * FROM biz_brandkits WHERE company_id = ${Number(companyId)}`, sql`SELECT logo FROM companies WHERE id = ${Number(companyId)}`]);
+    const kit = normKit(r), key = MADE_LOGO.exec(c?.logo || "")?.[1] || null;
+    return { ...kit, logoKey: key, logoUrl: kit.logoUrl || (key ? c.logo : null) };   // no logo of its own: the company's logo from the logo maker
+  }
   catch { return normKit(null); }
 }
 // GET /api/biz/brandkit/:id
@@ -510,12 +515,12 @@ async function printScriptHash() {
 }
 // The page may run only its own print button script; it is sandboxed (no cookies, no forms, no framing) and loads nothing from anywhere.
 export const printCsp = (hash) => `default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src ${hash}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox allow-scripts allow-modals`;
-async function logoData(sql, id) {
-  if (!id) return "";
-  const [r] = await sql`SELECT mime, encode(data, 'base64') AS b64 FROM biz_images WHERE id = ${Number(id)}`;
+async function logoData(sql, id, key) {
+  if (!id && !key) return "";
+  const [r] = id ? await sql`SELECT mime, encode(data, 'base64') AS b64 FROM biz_images WHERE id = ${Number(id)}` : await sql`SELECT 'image/png' AS mime, encode(data, 'base64') AS b64 FROM biz_designs WHERE key = ${key}`;
   if (!r || !/^image\/(png|jpeg|webp)$/.test(r.mime)) return "";
   const b64 = String(r.b64 || "").replace(/\s+/g, "");
-  return b64.length <= 600_000 && /^[A-Za-z0-9+/=]+$/.test(b64) ? `data:${r.mime};base64,${b64}` : "";
+  return b64.length <= 1_300_000 && /^[A-Za-z0-9+/=]+$/.test(b64) ? `data:${r.mime};base64,${b64}` : "";
 }
 // doc = { kind: "Invoice"|"Receipt", number, status, stamp, issued, paid, from: {name, lines[]}, to: {...}, rows: [{ desc, qty, unit, total }], totals: [[label, cents, strong]], note, kit, logo }
 export function renderPrint(doc) {
@@ -553,7 +558,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font:700 11px var(-
 <script>${PRINT_SCRIPT}</script></body></html>`;
 }
 async function printResponse(doc, sql) {
-  doc.logo = await logoData(sql, doc.kit.logoImage);
+  doc.logo = await logoData(sql, doc.kit.logoImage, doc.kit.logoKey);
   return new Response(renderPrint(doc), { headers: {
     "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": printCsp(await printScriptHash()), "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer", "Cache-Control": "private, no-store", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex" } });
