@@ -750,14 +750,14 @@ export async function publicView(request, env, ctx, url, params) {
 export async function openings(request, env) {
   const sql = getDb(env);
   const who = await me(request, env, sql);
-  const rows = await sql`SELECT j.id, j.title, j.wage_cents, j.description, j.questions, j.created_at, c.id AS cid, c.name, c.ticker, c.emoji, c.industry, c.owner_xuid,
+  const rows = await sql`SELECT j.id, j.title, j.wage_cents, j.description, j.questions, j.created_at, c.id AS cid, c.name, c.ticker, c.emoji, c.logo, c.industry, c.owner_xuid,
                                 ${who.xuid}::text IS NOT NULL AND EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.xuid = ${who.xuid}::text) AS on_team,
                                 (SELECT a.status FROM company_applications a WHERE a.job_id = j.id AND a.xuid = ${who.xuid}::text) AS applied
                            FROM company_jobs j JOIN companies c ON c.id = j.company_id
                           WHERE j.open AND c.status = 'active' AND c.frozen_at IS NULL AND c.visibility = 'public'
                           ORDER BY j.created_at DESC LIMIT 60`;
   return json({ ok: true, jobs: rows.map((j) => ({ id: Number(j.id), title: j.title, wage: Number(j.wage_cents), description: j.description, questions: Array.isArray(j.questions) ? j.questions : [],
-    at: j.created_at, company: { id: Number(j.cid), name: j.name, ticker: j.ticker, emoji: j.emoji || "", industry: j.industry }, applied: j.applied || null,
+    at: j.created_at, company: { id: Number(j.cid), name: j.name, ticker: j.ticker, emoji: j.emoji || "", logo: j.logo || "", industry: j.industry }, applied: j.applied || null,
     canApply: Boolean(who.xuid) && !j.on_team && j.owner_xuid !== who.xuid && !j.applied })) });
 }
 

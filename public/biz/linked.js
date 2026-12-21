@@ -9,7 +9,7 @@
 //   mountPost(el, ctx)        #/post/<id>  one post with all its comments
 //   mountCompanyPosts(el, { companyId, canPost })   the Posts tab on a company page
 import { h, getJson, postJson, field, openDialog } from "/js/dialog.js";
-import { loadCss, safeMount } from "/biz/kit.js";
+import { loadCss, safeMount, logoInto } from "/biz/kit.js";
 
 loadCss("linked");
 const money = (c) => `$${(Number(c) / 100).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
@@ -33,7 +33,7 @@ export function face(p, size = 48) {
   if (src) { const img = h("img", { src, alt: "", loading: "lazy" }); img.addEventListener("error", () => { img.remove(); el.textContent = letter; }); el.append(img); }
   return el;
 }
-const coLogo = (c, size = 48) => h("span", { class: "li-logo", style: `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.48)}px`, "aria-hidden": "true", text: c?.emoji || String(c?.name || "?").charAt(0).toUpperCase() });
+const coLogo = (c, size = 48) => logoInto(h("span", { class: "li-logo", style: `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.48)}px`, "aria-hidden": "true" }), c, c?.emoji || String(c?.name || "?").charAt(0).toUpperCase());
 
 async function follow(kind, target, on, toast) {
   try { const r = await postJson("/api/biz/showcase/follow", { kind, target: String(target), on }); return r; }

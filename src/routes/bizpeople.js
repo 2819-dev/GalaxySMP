@@ -22,7 +22,7 @@ export function headlineFor(t, jobs) {
 async function jobsOf(sql, xuids) {
   if (!xuids.length) return new Map();
   const rows = await sql`
-    SELECT x.xuid, x.title, x.since, x.rank, c.id, c.name, c.ticker, c.emoji, c.industry, c.tagline FROM (
+    SELECT x.xuid, x.title, x.since, x.rank, c.id, c.name, c.ticker, c.emoji, c.logo, c.industry, c.tagline FROM (
       SELECT owner_xuid AS xuid, 'Founder' AS title, created_at AS since, 0 AS rank, id AS cid FROM companies WHERE owner_xuid = ANY(${xuids}::text[])
       UNION ALL SELECT xuid, 'Co-Founder', created_at, 1, company_id FROM company_members WHERE role = 'cofounder' AND xuid = ANY(${xuids}::text[])
       UNION ALL SELECT xuid, COALESCE(NULLIF(title, ''), 'Employee'), hired_at, 2, company_id FROM company_employees WHERE xuid = ANY(${xuids}::text[])
@@ -32,7 +32,7 @@ async function jobsOf(sql, xuids) {
   const out = new Map();
   for (const r of rows) {
     if (!out.has(r.xuid)) out.set(r.xuid, []);
-    out.get(r.xuid).push({ title: r.title, since: r.since, company: { id: Number(r.id), name: r.name, ticker: r.ticker, emoji: r.emoji || "", industry: r.industry || "", tagline: r.tagline || "" } });
+    out.get(r.xuid).push({ title: r.title, since: r.since, company: { id: Number(r.id), name: r.name, ticker: r.ticker, emoji: r.emoji || "", logo: r.logo || "", industry: r.industry || "", tagline: r.tagline || "" } });
   }
   return out;
 }
@@ -167,10 +167,10 @@ export async function network(request, env) {
   const [fing, fers, cos] = await Promise.all([
     sql`SELECT p.xuid, p.gamertag, p.head_at, p.gamerpic_at FROM biz_follows f JOIN players p ON p.xuid = f.target WHERE f.follower_xuid = ${who.xuid} AND f.kind = 'member' ORDER BY f.created_at DESC LIMIT 200`,
     sql`SELECT p.xuid, p.gamertag, p.head_at, p.gamerpic_at FROM biz_follows f JOIN players p ON p.xuid = f.follower_xuid WHERE f.target = ${who.xuid} AND f.kind = 'member' ORDER BY f.created_at DESC LIMIT 200`,
-    sql`SELECT c.id, c.name, c.ticker, c.emoji, c.tagline, c.industry FROM biz_follows f JOIN companies c ON c.id::text = f.target WHERE f.follower_xuid = ${who.xuid} AND f.kind = 'company' AND c.status = 'active' ORDER BY f.created_at DESC LIMIT 200`,
+    sql`SELECT c.id, c.name, c.ticker, c.emoji, c.logo, c.tagline, c.industry FROM biz_follows f JOIN companies c ON c.id::text = f.target WHERE f.follower_xuid = ${who.xuid} AND f.kind = 'company' AND c.status = 'active' ORDER BY f.created_at DESC LIMIT 200`,
   ]);
   return json({ ok: true, linked: true, following: await cards(sql, fing, who.xuid), followers: await cards(sql, fers, who.xuid),
-    companies: cos.map((c) => ({ id: Number(c.id), name: c.name, ticker: c.ticker, emoji: c.emoji || "", tagline: c.tagline || "", industry: c.industry || "" })) });
+    companies: cos.map((c) => ({ id: Number(c.id), name: c.name, ticker: c.ticker, emoji: c.emoji || "", logo: c.logo || "", tagline: c.tagline || "", industry: c.industry || "" })) });
 }
 
 export const routes = [

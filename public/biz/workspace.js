@@ -2,7 +2,7 @@
 // employees see their own job. Each tab is a feature module loaded on demand.
 import { h, getJson } from "/js/dialog.js";
 import { manageDialog } from "/js/company-manage.js";
-import { safeMount, loadCss } from "/biz/kit.js";
+import { safeMount, loadCss, logoInto } from "/biz/kit.js";
 
 const TABS = [
   ["overview", "Overview", null],
@@ -52,7 +52,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
     root.replaceChildren(
       h("div", { class: "biz-ws-head" },
         h("a", { class: "bp-back", href: "#/companies" }, "← Companies"),
-        h("div", { class: "biz-ws-title" }, h("span", { class: "biz-ws-emoji", text: c.emoji || "🏢" }),
+        h("div", { class: "biz-ws-title" }, logoInto(h("span", { class: "biz-ws-emoji" }), c, c.emoji || "🏢"),
           h("div", {}, h("h2", { text: c.name }), h("small", { text: `${c.ticker} · ${c.role === "founder" ? "Founder" : c.role === "cofounder" ? "Co-Founder" : "Employee"}${c.tier ? ` · ${c.tier}` : ""}` }))),
         h("a", { class: "btn btn-secondary", href: `#/c/${id}`, text: "Public page" })),
       h("nav", { class: "biz-subtabs", role: "tablist", "aria-label": "Workspace" }, ...allowed.filter(([k]) => MAIN.includes(k) || k === tab).map(([k, l]) =>

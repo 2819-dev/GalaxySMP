@@ -1185,6 +1185,16 @@ export const PENDING = [
     "INSERT INTO channels (category_id, slug, name, topic, position, min_post_power, kind) SELECT coalesce((SELECT id FROM categories WHERE name = 'Information'), 1), 'home', 'Home', 'Your dashboard: money, notifications, today, your town, your work and the newest photos.', -1, 100, 'home' ON CONFLICT (slug) DO NOTHING",
     "INSERT INTO schema_migrations (version) VALUES ('0149_home_channel') ON CONFLICT DO NOTHING",
   ]],
+  // Company logos in Galaxy Business (Hillel's bank and card network companies use the logos designed for them).
+  ["0150_company_logos", [
+    "ALTER TABLE companies ADD COLUMN IF NOT EXISTS logo text NOT NULL DEFAULT ''",
+    "UPDATE companies SET logo = '/img/networks/galaxy-bank.svg' WHERE name = 'Galaxy Bank' AND logo = ''",
+    "UPDATE companies SET logo = '/img/networks/space-express.svg' WHERE name = 'Space Express' AND logo = ''",
+    "UPDATE companies SET logo = '/img/networks/pm-bank.svg' WHERE name = 'PM Bank' AND logo = ''",
+    "UPDATE companies SET logo = '/img/networks/maple-international.svg' WHERE name = 'Maple International' AND logo = ''",
+    "UPDATE companies SET logo = '/img/networks/paymaster.svg' WHERE name = 'Paymaster' AND logo = ''",
+    "INSERT INTO schema_migrations (version) VALUES ('0150_company_logos') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

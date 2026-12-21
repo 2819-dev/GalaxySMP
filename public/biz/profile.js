@@ -6,6 +6,7 @@ import { INDUSTRIES } from "/js/stock-math.js";
 import { shareCompany } from "/biz/share.js";
 import { mountStocks } from "/js/stocks.js";
 import { manageDialog } from "/js/company-manage.js";
+import { logoInto } from "/biz/kit.js";
 
 const COVERS = {
   slate: "linear-gradient(135deg,#1f2a44,#3a4a74)", indigo: "linear-gradient(135deg,#2a2f7a,#5b63e0)", emerald: "linear-gradient(135deg,#0f4a3c,#22a67e)", rose: "linear-gradient(135deg,#6b1f3d,#d6527f)",
@@ -92,7 +93,7 @@ export function profilePage(page, { id, toast, biz }) {
       back(),
       h("div", { class: "bp-cover", style: `--cover:${cover}` }),
       h("div", { class: "bp-head" },
-        h("div", { class: "bp-logo", text: bz.profile.emoji || c.name.charAt(0).toUpperCase() }),
+        logoInto(h("div", { class: "bp-logo" }), c, bz.profile.emoji || c.name.charAt(0).toUpperCase()),
         h("div", { class: "bp-title" },
           h("h1", {}, c.name, h("span", { class: "bp-pill", text: c.ticker }), bz.visibility === "private" ? h("span", { class: "bp-pill", text: "🔒 Private" }) : null, h("span", { class: `biz-tier ${tierCls}`, text: bz.tier })),
           bz.profile.tagline ? h("p", { class: "bp-tag", text: bz.profile.tagline }) : null),
