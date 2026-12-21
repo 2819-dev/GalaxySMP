@@ -180,7 +180,32 @@ function eventDialog(e, done, toast) {
 // =====================================================================
 const NEWS_TAGS = { update: "Update", fix: "Fix", news: "News", event: "Event", store: "Store", recap: "Weekly recap", release: "Release notes" };
 
-export function renderNews(p, { toast }) {
+// #Updates has two tabs: Updates (staff posts) and The Galaxy Gazette (the daily player newspaper, community-paper.js).
+export function renderNews(p, helpers) {
+  const tabs = h("div", { class: "fr-tabs", role: "tablist" });
+  const body = h("div");
+  let current = null;
+  const show = (which) => {
+    if (current === which) return;
+    current = which;
+    tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === which)));
+    body.replaceChildren();
+    if (which === "paper") import("/js/community-paper.js").then((m) => m.renderPaper(body, helpers));
+    else renderUpdates(body, helpers);
+  };
+  for (const [key, label, ic] of [["updates", "Updates", "megaphone"], ["paper", "The Galaxy Gazette", "scroll"]]) {
+    const b = h("button", { class: "fr-tab", type: "button", role: "tab", "data-tab": key }, iconEl(ic), label);
+    b.addEventListener("click", () => {
+      show(key);
+      history.replaceState(null, "", key === "paper" ? "#updates/paper" : "#updates");
+    });
+    tabs.append(b);
+  }
+  p.append(h("div", { class: "cp-wrap nw-tabs-wrap" }, tabs), body);
+  show(/^#updates\/paper/.test(location.hash) ? "paper" : "updates");
+}
+
+function renderUpdates(p, { toast }) {
   const list = h("div", { class: "stack", style: "gap:12px" });
   const more = h("button", { class: "btn btn-secondary", type: "button", text: "Older posts", hidden: true });
   const add = h("button", { class: "btn btn-primary btn-sm", type: "button", text: "New update", hidden: true });

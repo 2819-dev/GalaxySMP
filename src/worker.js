@@ -296,6 +296,10 @@ const routes = [
   ["GET", "/api/teams/chat", (req, env, ctx, url) => import("./routes/teams.js").then((m) => m.chat(req, env, ctx, url))],
   ["POST", "/api/teams/chat", (req, env) => import("./routes/teams.js").then((m) => m.send(req, env))],
   ["POST", "/api/teams", (req, env) => import("./routes/teams.js").then((m) => m.act(req, env))],
+  ["GET", "/api/newspaper", (req, env, ctx, url) => import("./routes/newspaper.js").then((m) => m.get(req, env, ctx, url))],
+  ["POST", "/api/newspaper", (req, env) => import("./routes/newspaper.js").then((m) => m.act(req, env))],
+  ["POST", "/api/newspaper/print", (req, env) => import("./routes/newspaper.js").then((m) => m.printNow(req, env))],
+  ["POST", "/api/plugin/newspaper", (req, env) => import("./routes/newspaper.js").then((m) => m.plugin(req, env))],   // /paper in game
   ["GET", "/api/towns", (req, env) => import("./routes/towns.js").then((m) => m.list(req, env))],
   ["POST", "/api/towns", (req, env) => import("./routes/towns.js").then((m) => m.act(req, env))],
   ["GET", "/api/towns/:id", (req, env, ctx, url, params) => import("./routes/towns.js").then((m) => m.detail(req, env, ctx, url, params))],
@@ -625,6 +629,7 @@ export default {
     if (event.cron === "*/5 * * * *") {
       ctx.waitUntil(ensureSchema(env).then(() => features.tick(env)).then(() => bizCron(env)).catch((e) => console.error("5-minute jobs failed", e)));
       ctx.waitUntil(ensureSchema(env).then(() => import("./routes/towns.js")).then((m) => m.tick(env)).catch((e) => console.error("town elections failed", e)));
+      ctx.waitUntil(ensureSchema(env).then(() => import("./routes/newspaper.js")).then((m) => m.tick(env)).catch((e) => console.error("newspaper failed", e)));
     } else ctx.waitUntil(notifyRoutes.daily(env, event.cron).catch((e) => console.error("daily notifications failed", e)));
   },
 

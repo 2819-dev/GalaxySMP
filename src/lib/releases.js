@@ -1674,6 +1674,17 @@ Find it at galaxymc.us/partner.`,
 - **Gas stations:** buy a **Fuel Pump** at the DMV, place it in your plot and tap it to open your station. You set the price, and sales can go to your company's bank account. Drivers park nearby, tap the pump and pay by cash or card.
 - **Needs the update:** this uses **icons pack 1.57.0** and **blocks pack 1.0.59** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.142.0**.`,
   },
+  {
+    id: "2026-12-21-galaxy-gazette",
+    title: "The Galaxy Gazette: a daily newspaper written by players",
+    body: `GalaxySMP now has its own newspaper, **The Galaxy Gazette**. Open **#Updates** and choose **The Galaxy Gazette** at the top.
+- **Write for the paper:** send an article with a headline and a section (News, Business, Towns, Events, Builds, Opinion or Fun & games). You can write up to 3 a day, on the website or in game.
+- **Reviewed by staff:** staff read every article before it's printed. They accept it, or send it back with a note so you can fix it.
+- **A new paper every morning:** accepted articles come out together at 8:00 AM Eastern. Each paper also has **Around GalaxySMP**: new players, new towns and mayor elections, new companies, big share price moves and today's events.
+- **In game:** type **/paper** to read today's paper, look at older ones, write an article or see where your articles are. Everyone online hears when a new paper is out.
+- **Notifications:** you'll hear when the paper is out and when your article is accepted. Turn it off in Account settings > Notifications > The Galaxy Gazette.
+- **Needs the update:** /paper uses **GalaxyLink 2.144.0**. The website part works now.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
