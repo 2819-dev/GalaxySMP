@@ -1653,7 +1653,7 @@ Find it at galaxymc.us/partner.`,
   {
     id: "2026-12-21-paymaster-wordmark",
     title: "Paymaster has a new wordmark",
-    body: `Paymaster cards now carry the Paymaster wordmark in the bottom corner: "pay" in heavy letters and "master" in light ones, all lowercase, in place of the plain network name.`,
+    body: `Paymaster cards now carry the Paymaster wordmark in the bottom corner: "Paymaster" in clean, upright bold letters, in place of the plain network name.`,
   },
 ];
 
