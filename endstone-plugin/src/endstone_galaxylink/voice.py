@@ -288,6 +288,10 @@ class VoiceLink:
             self._on_main(lambda m=msg: self.plugin.potm.result(m))
         elif msg.get("type") == "towns":
             self._on_main(lambda m=msg: self.plugin.towns.update(m))
+        elif msg.get("type") == "paper_out":   # a new Galaxy Gazette came out
+            self._on_main(lambda m=msg: self.plugin.newspaper.paper_out(m))
+        elif msg.get("type") == "paper_note":  # staff accepted or sent back a player's article
+            self._on_main(lambda m=msg: self.plugin.newspaper.note(m))
         elif msg.get("type") == "towntalk":
             self._on_main(lambda m=msg: self.plugin.towns.from_website(m))
         elif msg.get("type") == "teamchat":

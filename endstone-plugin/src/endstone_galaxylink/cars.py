@@ -12,6 +12,15 @@
     The DMV     a Shop NPC with "DMV" switched on (staff: /shopnpc, then tap it and tick "Opens: DMV"), in the DMV the
                 owner builds. Driver's licenses, buying a car, repainting, custom plates and selling a car back.
                 /dmv opens it when you're near a DMV desk. Staff: /dmv anywhere, and /dmv license <player> suspend|restore|revoke.
+    Crashes     driving into a wall fast (a sudden stop at 25 km/h or more with a block in front) breaks the car: nobody
+                gets hurt, but it won't start. Call a tow truck from /car (it goes to the DMV), then repair it at the DMV.
+                Insurance pays its share of the tow and the repair.
+    Insurance   Galaxy Insurance (the server's own, at the DMV) or a plan sold by any company or bank: its Founder or
+                Co-Founder sets the weekly price and how much of a claim it pays (/car > Insurance). Premiums go to the
+                company's bank account; claims are paid from its owner's balance (the server covers what they can't).
+                Policies renew every 7 days while the owner has the money (charged when they're online).
+    Fuel        every car has a tank (0-100%) that empties as it drives. Fill up at a gas station (fuel.py: Fuel Pumps
+                players own), or call emergency fuel from /car when you're stuck.
 
 Crash-safe like the NPCs: a car's mob is only read inside the event or scan that hands it to us; changes happen by
 command (cars are found by their tag gsmp_car_<id>) or on a mob found again by its id.
@@ -49,6 +58,18 @@ SELL_BACK = 0.5                # the DMV buys a car back for half of what was pa
 MAX_CARS = 3
 DMV_RANGE = 16                 # blocks from a DMV desk (NPC) where /dmv works
 DRIVER_RANGE = 4.0             # the driver walked further than this from the car: engine off
+TOW_FEE = 25000                # $250
+REPAIR_PCT = 10                # a repair costs 10% of the car's price
+CRASH_SPEED = 7.0              # blocks a second (25 km/h): stopping dead from this fast into a block is a crash
+BLOCKS_PER_PCT = [60, 45, 35, 40]   # how far each model goes on 1% of its tank
+EMERGENCY_PCT = 10             # emergency fuel: 10% of a tank...
+EMERGENCY_FEE = 15000          # ...for $150
+WEEK = 7 * 86400
+SERVER_PLAN = "galaxy"         # Galaxy Insurance, the server's own plan (sold at the DMV)
+SERVER_WEEKLY = 40000          # $400 a week
+SERVER_COVER = 80              # pays 80% of a claim
+COVER_CHOICES = [25, 50, 75, 80, 90, 100]
+MAX_WEEKLY = 500000            # $5,000
 LETTERS = "ABCDEFGHJKLMNPRSTUVWXYZ"   # no I, O or Q on plates (they look like 1 and 0)
 
 
@@ -78,6 +99,28 @@ def forward(yaw, dist):
     return -math.sin(r) * dist, math.cos(r) * dist
 
 
+def repair_cost(car):
+    return MODELS[car["model"]][1] * REPAIR_PCT // 100
+
+
+def burn(model, blocks):
+    """How much of the tank (percent) a model uses driving this many blocks."""
+    return blocks / BLOCKS_PER_PCT[model]
+
+
+def is_crash(prev_speed, speed, blocked):
+    """Stopping dead (from CRASH_SPEED or faster to almost nothing in half a second) with a block in front."""
+    return prev_speed >= CRASH_SPEED and speed < 1.0 and blocked
+
+
+def kmh(blocks_per_second):
+    return round(blocks_per_second * 3.6)
+
+
+def fuel_of(car):
+    return float(car.get("fuel", 100.0))
+
+
 def car_id_of(actor):
     try:
         for t in actor.scoreboard_tags:
@@ -103,10 +146,14 @@ class Cars:
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS cars (id INTEGER PRIMARY KEY AUTOINCREMENT, xuid TEXT, data TEXT);
             CREATE TABLE IF NOT EXISTS licenses (xuid TEXT PRIMARY KEY, name TEXT, data TEXT);
+            CREATE TABLE IF NOT EXISTS car_insurers (id TEXT PRIMARY KEY, data TEXT);
         """)
         self.db.commit()
         self.cars = {cid: json.loads(d) for cid, d in self.db.execute("SELECT id, data FROM cars").fetchall()}
         self.licenses = {x: json.loads(d) for x, d in self.db.execute("SELECT xuid, data FROM licenses").fetchall()}
+        self.plans = {k: json.loads(d) for k, d in self.db.execute("SELECT id, data FROM car_insurers").fetchall()}   # company plans
+        self.motion = {}       # car id -> (x, y, z, speed) at the last check, while someone drives it
+        self.billed = 0.0      # when insurance was last billed
         self.out = {}          # car id -> {"aid", "x", "y", "z", "at"}: cars in the world right now (runtime ids: never kept over a restart)
         self.fresh = {}        # actor id -> when it was summoned (not tagged yet: the scan leaves it alone for a moment)
         self.driving = {}      # car id -> xuid of the driver we started the engine for
@@ -231,6 +278,7 @@ class Cars:
         self.cmd(f"execute in overworld run event entity @e[type={CAR},tag={TAG}_{cid}] galaxysmp:engine_{'on' if on else 'off'}")
         if not on:
             self.driving.pop(cid, None)
+            self.motion.pop(cid, None)
 
     def at_dmv(self, player):
         npcs = getattr(self.plugin, "npcs", None)
@@ -258,6 +306,8 @@ class Cars:
         car = self.cars.get(cid)
         if car is None or (car["xuid"] != str(player.xuid) and not player.is_op):
             return
+        if car.get("broken"):
+            return ui.say(player, "bad", "This car is broken. " + ("Repair it at the DMV." if car.get("at_dmv") else "Call a tow truck in /car first."))
         dim = player.dimension.name.lower()
         if "nether" in dim or "end" in dim:
             return ui.say(player, "bad", "Cars only run in the overworld.")
@@ -321,6 +371,8 @@ class Cars:
             pass
 
     def put_away(self, cid, quiet=False, player=None):
+        if player is not None and (self.cars.get(cid) or {}).get("broken"):
+            return ui.say(player, "bad", "A crashed car can only be towed to the DMV.")
         out = self.out.pop(cid, None)
         self.driving.pop(cid, None)
         self.recent.pop(cid, None)
@@ -379,6 +431,14 @@ class Cars:
             event.is_cancelled = True
             ui.say(player, "warn", "Only the owner or someone with a key can drive. Get in after the driver.")
             return True
+        if car.get("broken"):
+            event.is_cancelled = True
+            ui.say(player, "bad", "This car crashed and won't start. Call a tow truck in /car to take it to the DMV.")
+            return True
+        if fuel_of(car) <= 0:
+            event.is_cancelled = True
+            ui.say(player, "bad", "The tank is empty. Fill up at a gas station, or get emergency fuel in /car.")
+            return True
         if not self.can_drive(player):
             event.is_cancelled = True
             lic = self.license(x)
@@ -432,10 +492,15 @@ class Cars:
         if strays:
             for aid in bad:
                 self.remove_later(aid)
+        if now - self.billed > 60:
+            self.billed = now
+            self.bill_insurance()
         for cid, xuid in list(self.driving.items()):
             p, o = self.online(xuid), self.out.get(cid)
             if o is None:
                 self.driving.pop(cid, None)
+                continue
+            if self.drive_step(cid, o, p):
                 continue
             try:
                 far = p is None or "overworld" not in p.dimension.name.lower() or \
@@ -487,8 +552,9 @@ class Cars:
         form = ActionForm(title=ui.title("My Cars", "home"), content=ui.page(lines))
         for cid in mine:
             car = self.cars[cid]
-            state = "Out" if cid in self.out else "In the garage"
+            state = ("§cCrashed§8" if car.get("broken") else "Out" if cid in self.out else "In the garage") + f" · fuel {fuel_of(car):.0f}%"
             form.add_button(ui.button(f"{car_name(car)}", f"{car['plate']} · {state}"), icon=ICON, on_click=lambda p, c=cid: self.car_page(p, c))
+        form.add_button(ui.button("Insurance", "Cover for crashes, or sell it as a company"), icon="textures/ui/gsmp_mi_shield", on_click=self.insurance)
         if self.at_dmv(player) or player.is_op:
             form.add_button(ui.button("DMV", "Licenses, buying and selling cars"), icon=LICENSE_ICON, on_click=self.dmv)
         ui.close(form)
@@ -501,24 +567,46 @@ class Cars:
         out = self.out.get(cid)
         where = f"Out near {round(out['x'])}, {round(out['z'])}" if out and out.get("x") is not None else "In the garage"
         keys = car.get("keys", {})
+        broken = car.get("broken")
+        if broken:
+            where = "At the DMV" if car.get("at_dmv") else f"Crashed near {broken['x']}, {broken['z']}"
+        plan, _ = self.policy(car)
         lines = [ui.intro(f"{MODELS[car['model']][2]} seats · speed {speed_dots(MODELS[car['model']][3])}"),
                  "\n".join([ui.kv("Plate", car["plate"]), ui.kv("Colour", COLOR_CODES[car["color"]] + COLORS[car["color"]]),
-                            ui.kv("Where", where), ui.kv("Doors", "Locked" if car.get("locked", True) else "§aUnlocked"),
+                            ui.kv("Where", where), ui.kv("Fuel", ui.meter(round(fuel_of(car)), 100, 10, "§a" if fuel_of(car) >= 20 else "§c") + "§7%"),
+                            ui.kv("Condition", "§cCrashed: won't start" if broken else "§aGood"),
+                            ui.kv("Insurance", f"{plan['name']} ({plan['cover']}%)" if plan else "§7None"),
+                            ui.kv("Doors", "Locked" if car.get("locked", True) else "§aUnlocked"),
                             ui.kv("Keys given", ", ".join(keys.values()) or "nobody")])]
         if car["xuid"] != str(player.xuid):
             lines.append(f"§7Staff view: this is {car.get('name', '?')}'s car.")
         lines.append("§8Locked: only you and people with a key can get in. Unlocked: anyone can ride, only key holders can drive.")
         form = ActionForm(title=ui.title(car_name(car), "home"), content=ui.page(lines))
-        if car["xuid"] == str(player.xuid):
-            form.add_button(ui.button("Bring it here", "It appears in front of you"), icon=ICON, on_click=lambda p: self.bring(p, cid))
-        if out:
-            form.add_button(ui.button("Put it away", "Back to your garage"), icon="textures/ui/gsmp_mi_home",
-                            on_click=lambda p: (self.put_away(cid, player=p), None)[1])
+        mine = car["xuid"] == str(player.xuid)
+        if broken and not car.get("at_dmv") and mine:
+            share, ins = self.split(car, TOW_FEE)
+            form.add_button(ui.button(f"Call a tow truck · {money.fmt(share)}", "Takes it to the DMV for repair" + (" (insured)" if ins else "")),
+                            icon="textures/ui/gsmp_mi_warning", on_click=lambda p: self.tow(p, cid))
+        elif broken and mine:
+            form.add_button(ui.button("Repair it at the DMV", f"{money.fmt(self.split(car, repair_cost(car))[0])} for you"), icon=LICENSE_ICON,
+                            on_click=lambda p: self.dmv_command(p, []))
+        else:
+            if mine:
+                form.add_button(ui.button("Bring it here", "It appears in front of you"), icon=ICON, on_click=lambda p: self.bring(p, cid))
+            if out:
+                form.add_button(ui.button("Put it away", "Back to your garage"), icon="textures/ui/gsmp_mi_home",
+                                on_click=lambda p: (self.put_away(cid, player=p), None)[1])
+            if fuel_of(car) < 100 - EMERGENCY_PCT:
+                form.add_button(ui.button(f"Emergency fuel · {money.fmt(EMERGENCY_FEE)}", f"+{EMERGENCY_PCT}% by fuel truck (stations are cheaper)"),
+                                icon="textures/ui/gsmp_mi_fuel", on_click=lambda p: self.emergency_fuel(p, cid))
         locked = car.get("locked", True)
         form.add_button(ui.button("Unlock the doors" if locked else "Lock the doors", "Anyone can ride, key holders drive" if locked
                                   else "Only you and key holders get in"),
                         icon="textures/ui/gsmp_mi_unlock" if locked else "textures/ui/gsmp_mi_lock", on_click=lambda p: self.toggle_lock(p, cid))
         form.add_button(ui.button("Keys", "Let a friend drive your car"), icon=KEY_ICON, on_click=lambda p: self.keys_page(p, cid))
+        if mine:
+            form.add_button(ui.button("Insurance", f"{plan['name']}, {plan['cover']}%" if plan else "Not insured"),
+                            icon="textures/ui/gsmp_mi_shield", on_click=lambda p: self.plans_for(p, cid))
         ui.back(form, self.menu)
         player.send_form(form)
 
@@ -597,8 +685,17 @@ class Cars:
         form.add_button(ui.button("Driver's license", "Needed to drive any car" if not self.license(player.xuid) else "See your license"),
                         icon=LICENSE_ICON, on_click=self.license_page)
         form.add_button(ui.button("Buy a car", "Golf Cart, Sedan, Sports Car, Pickup"), icon=ICON, on_click=self.showroom)
+        fix = [c for c in mine if self.cars[c].get("broken") and self.cars[c].get("at_dmv")]
+        if fix:
+            form.add_button(ui.button("Repairs", f"{len(fix)} car{'s' if len(fix) != 1 else ''} waiting to be fixed", "§e"),
+                            icon="textures/ui/gsmp_mi_build", on_click=self.repairs)
         if mine:
             form.add_button(ui.button("Registration", "Repaint, custom plate, sell back"), icon=KEY_ICON, on_click=self.registration)
+        form.add_button(ui.button("Insurance", "Galaxy Insurance and company plans"), icon="textures/ui/gsmp_mi_shield", on_click=self.insurance)
+        stations = getattr(self.plugin, "fuel", None)
+        if stations is not None:
+            form.add_button(ui.button("Open a gas station", f"Buy a Fuel Pump · {money.fmt(stations.PUMP_PRICE)}"), icon="textures/ui/gsmp_mi_fuel",
+                            on_click=stations.buy_pump)
         if player.is_op:
             form.add_button(ui.button("Licenses (staff)", f"{len(self.licenses)} issued"), icon="textures/ui/gsmp_mi_shield", on_click=self.staff_list)
         ui.close(form)
@@ -663,7 +760,7 @@ class Cars:
         if not self.eco.charge(player, price):
             return ui.say(player, "bad", f"You need {money.fmt(price)} for a {name}.")
         car = {"xuid": str(player.xuid), "name": player.name, "model": m, "color": c, "plate": self.new_plate(),
-               "bought": time.time(), "paid": 0 if player.is_op else price, "locked": True, "keys": {}}
+               "bought": time.time(), "paid": 0 if player.is_op else price, "locked": True, "keys": {}, "fuel": 100.0}
         cur = self.db.execute("INSERT INTO cars (xuid, data) VALUES (?, ?)", (car["xuid"], json.dumps(car)))
         self.db.commit()
         cid = cur.lastrowid
@@ -827,3 +924,379 @@ class Cars:
         out = [f"§l§fMy Cars§r §7({len(mine)})"] + [f"§b• §f{car_name(self.cars[c])} §7{self.cars[c]['plate']}" for c in mine]
         out.append(f"§7Driver's license: {self.license_line(xuid)}")
         return out
+
+    # ---------- fuel and crashes (every half second while someone drives) ----------
+    def overworld(self):
+        for d in self.plugin.server.level.dimensions:
+            if "overworld" in d.name.lower():
+                return d
+        return None
+
+    def blocked(self, x, y, z, dx, dz):
+        """Is there a block just in front of the car (the way it was going)?"""
+        n = math.hypot(dx, dz)
+        if n < 1e-6:
+            return False
+        d = self.overworld()
+        if d is None:
+            return False
+        fx, fz = dx / n, dz / n
+        for ahead in (1.3, 1.9):
+            for up in (0.5, 1.2):
+                try:
+                    t = str(d.get_block_at(math.floor(x + fx * ahead), math.floor(y + up), math.floor(z + fz * ahead)).type)
+                except Exception:
+                    continue
+                if not t.endswith("air") and "water" not in t:
+                    return True
+        return False
+
+    def drive_step(self, cid, o, driver):
+        """Fuel used since the last check, and crashes. True when the drive ended (crash or empty tank)."""
+        car = self.cars.get(cid)
+        if car is None:
+            return False
+        x, y, z = o.get("x"), o.get("y"), o.get("z")
+        if x is None:
+            return False
+        prev = self.motion.get(cid)
+        if prev is None:
+            self.motion[cid] = (x, y, z, 0.0)
+            return False
+        px, py, pz, pspeed = prev
+        dist = math.dist((x, z), (px, pz))
+        speed = dist / 0.5
+        if dist > 20:      # a teleport, not driving
+            dist, speed = 0.0, 0.0
+        self.motion[cid] = (x, y, z, speed)
+        if dist > 0:
+            car["fuel"] = max(0.0, fuel_of(car) - burn(car["model"], dist))
+            car["odometer"] = car.get("odometer", 0) + dist
+            car["_dirty"] = True
+        if is_crash(pspeed, speed, self.blocked(x, y, z, x - px if dist else 0, z - pz if dist else 0) if speed < 1.0 else False):
+            self.crash(cid, pspeed, driver)
+            return True
+        if fuel_of(car) <= 0:
+            self.engine(cid, False)
+            car.pop("_dirty", None)
+            self.save_car(cid)
+            if driver is not None:
+                ui.say(driver, "bad", "Out of gas! The engine stopped. Fill up at a gas station, or get emergency fuel in /car.")
+            return True
+        if fuel_of(car) < 10 and not car.get("_warned"):
+            car["_warned"] = True
+            if driver is not None:
+                ui.say(driver, "warn", f"Low fuel: {fuel_of(car):.0f}% left. Find a gas station soon.")
+        if car.get("_dirty") and self.ticks % 20 == 0:
+            car.pop("_dirty", None)
+            self.save_car(cid)
+        return False
+
+    def crash(self, cid, speed, driver):
+        car = self.cars[cid]
+        o = self.out.get(cid) or {}
+        car["broken"] = {"at": time.time(), "kmh": kmh(speed), "x": round(o.get("x") or 0), "z": round(o.get("z") or 0)}
+        car.pop("_dirty", None)
+        car.pop("_warned", None)
+        self.save_car(cid)
+        self.engine(cid, False)
+        if o.get("x") is not None:
+            at = f"{o['x']:.1f} {o['y'] + 1:.1f} {o['z']:.1f}"
+            self.cmd(f"execute in overworld run particle minecraft:large_explosion {at}")
+            self.cmd(f"execute in overworld run playsound random.explode @a {at} 0.6 1.4")
+        text = f"§c§lCrash!§r §fYou hit something at {kmh(speed)} km/h. Nobody's hurt, but the car won't start. §7Call a tow truck in §f/car§7 to take it to the DMV."
+        if driver is not None:
+            driver.send_message(text)
+            try:
+                from endstone_galaxylink.announcements import show_title
+                show_title(self.plugin, driver, "§cCrash!", "§fThe car won't start", 5, 40, 10)
+            except Exception:
+                pass
+        owner = self.online(car["xuid"])
+        if owner is not None and (driver is None or str(owner.xuid) != str(driver.xuid)):
+            owner.send_message(f"§c{driver.name if driver else 'Someone'} crashed your {car_name(car)}. §7It needs a tow to the DMV (/car).")
+
+    def emergency_fuel(self, player, cid):
+        car = self.cars.get(cid)
+        if car is None or not self.may_use(player, car):
+            return
+        if fuel_of(car) >= 100 - EMERGENCY_PCT:
+            return ui.say(player, "info", "The tank is nearly full already.")
+        if not self.eco.charge(player, EMERGENCY_FEE):
+            return ui.say(player, "bad", f"Emergency fuel costs {money.fmt(EMERGENCY_FEE)}.")
+        self.add_fuel(cid, EMERGENCY_PCT)
+        ui.say(player, "good", f"A fuel truck topped you up: {fuel_of(car):.0f}% in the tank. §7Gas stations are cheaper.")
+        if car["xuid"] == str(player.xuid):
+            self.car_page(player, cid)
+
+    def add_fuel(self, cid, pct):
+        car = self.cars[cid]
+        car["fuel"] = min(100.0, fuel_of(car) + pct)
+        car.pop("_warned", None)
+        car.pop("_dirty", None)
+        self.save_car(cid)
+
+    def may_use(self, player, car):
+        x = str(player.xuid)
+        return car["xuid"] == x or x in car.get("keys", {}) or player.is_op
+
+    # ---------- towing and repairs ----------
+    def tow(self, player, cid):
+        car = self.cars.get(cid)
+        if car is None or car["xuid"] != str(player.xuid) or not car.get("broken") or car.get("at_dmv"):
+            return
+        share, insurer = self.split(car, TOW_FEE)
+        if share and not self.eco.charge(player, share):
+            return ui.say(player, "bad", f"The tow costs you {money.fmt(share)}.")
+        self.pay_claim(car, TOW_FEE - share, insurer, "tow")
+        if cid in self.out:
+            self.put_away(cid, quiet=True)
+        car["at_dmv"] = True
+        self.save_car(cid)
+        paid = f" Your insurance paid {money.fmt(TOW_FEE - share)}." if insurer else ""
+        ui.say(player, "good", f"A tow truck took your {car_name(car)} to the DMV for {money.fmt(share)}.{paid} §7Repair it there.")
+
+    def repair(self, player, cid):
+        car = self.cars.get(cid)
+        if car is None or car["xuid"] != str(player.xuid) or not car.get("broken"):
+            return
+        if not car.get("at_dmv"):
+            return ui.say(player, "bad", "Tow it to the DMV first (in /car).")
+        cost = repair_cost(car)
+        share, insurer = self.split(car, cost)
+        if share and not self.eco.charge(player, share):
+            return ui.say(player, "bad", f"The repair costs you {money.fmt(share)}.")
+        self.pay_claim(car, cost - share, insurer, "repair")
+        car.pop("broken", None)
+        car.pop("at_dmv", None)
+        car["repairs"] = car.get("repairs", 0) + 1
+        self.save_car(cid)
+        paid = f" Insurance paid {money.fmt(cost - share)}." if insurer else ""
+        ui.say(player, "good", f"Your {car_name(car)} is fixed and back in your garage. You paid {money.fmt(share)}.{paid}")
+        self.celebrate(player, "§aRepaired", f"§f{car_name(car)}")
+
+    # ---------- insurance ----------
+    def plan(self, pid):
+        if pid == SERVER_PLAN:
+            return {"id": SERVER_PLAN, "name": "Galaxy Insurance", "weekly": SERVER_WEEKLY, "cover": SERVER_COVER, "server": True}
+        p = self.plans.get(str(pid))
+        return p if p and p.get("open", True) else None
+
+    def all_plans(self):
+        out = [self.plan(SERVER_PLAN)]
+        out += sorted((p for p in self.plans.values() if p.get("open", True)), key=lambda p: (p["weekly"], -p["cover"]))
+        return out
+
+    def policy(self, car):
+        """The car's insurance if it's paid up: (plan, policy) or (None, None)."""
+        pol = car.get("insurance")
+        if not pol or pol.get("paid_until", 0) < time.time():
+            return None, None
+        plan = self.plan(pol["plan"])
+        return (plan, pol) if plan else (None, None)
+
+    def split(self, car, cost):
+        """(what the owner pays, the plan that pays the rest or None)."""
+        plan, _ = self.policy(car)
+        if plan is None:
+            return cost, None
+        return cost - cost * plan["cover"] // 100, plan
+
+    def pay_claim(self, car, cents, plan, what):
+        """The insurer's part of a claim: a company plan pays from its owner's balance; the server covers the rest."""
+        if not plan or cents <= 0:
+            return
+        if plan.get("server"):
+            return
+        rec = self.plans.get(str(plan["id"]))
+        if rec is None:
+            return
+        if self.eco.take(rec["owner"], cents):
+            rec["paid"] = rec.get("paid", 0) + cents
+        else:
+            rec["unpaid"] = rec.get("unpaid", 0) + cents
+            o = self.online(rec["owner"])
+            if o is not None:
+                o.send_message(f"§c{rec['name']} couldn't pay a {money.fmt(cents)} {what} claim. §7The server covered it, and customers can see it.")
+        rec["claims"] = rec.get("claims", 0) + 1
+        self.save_plan(rec)
+
+    def save_plan(self, rec):
+        self.plans[str(rec["id"])] = rec
+        self.db.execute("INSERT OR REPLACE INTO car_insurers (id, data) VALUES (?, ?)", (str(rec["id"]), json.dumps(rec)))
+        self.db.commit()
+
+    def premium_to(self, plan, cents, car):
+        """A premium goes to the insurer: a company plan's bank account (or its owner's balance)."""
+        if plan.get("server") or cents <= 0:
+            return
+        rec = self.plans.get(str(plan["id"]))
+        if rec is None:
+            return
+        bank = getattr(self.plugin, "bank", None)
+        memo = f"Car insurance: {car_name(car)} {car['plate']}"
+        try:
+            if bank is not None and bank.banked(rec["company"]):
+                bank.company_sale(rec["company"], cents, memo, rec["owner"], rec.get("owner_name", ""))
+                return
+        except Exception:
+            pass
+        self.eco.add(rec["owner"], rec.get("owner_name"), cents)
+
+    def insure(self, player, cid, pid):
+        car = self.cars.get(cid)
+        plan = self.plan(pid)
+        if car is None or plan is None or car["xuid"] != str(player.xuid):
+            return
+        if not self.eco.charge(player, plan["weekly"]):
+            return ui.say(player, "bad", f"The first week costs {money.fmt(plan['weekly'])}.")
+        self.premium_to(plan, plan["weekly"], car)
+        car["insurance"] = {"plan": plan["id"], "since": time.time(), "paid_until": time.time() + WEEK}
+        self.save_car(cid)
+        ui.say(player, "good", f"Your {car_name(car)} is insured with {plan['name']}: {plan['cover']}% of tows and repairs, "
+                               f"{money.fmt(plan['weekly'])} a week.")
+        self.insurance(player)
+
+    def cancel_insurance(self, player, cid):
+        car = self.cars.get(cid)
+        if car is None or car["xuid"] != str(player.xuid):
+            return
+        car.pop("insurance", None)
+        self.save_car(cid)
+        ui.say(player, "good", "Insurance cancelled. §7(No refunds for the rest of the week.)")
+        self.insurance(player)
+
+    def bill_insurance(self):
+        """Every minute: renew the week for online owners whose policy is due (one week at a time, no back pay)."""
+        now = time.time()
+        for cid, car in list(self.cars.items()):
+            pol = car.get("insurance")
+            if not pol or pol.get("paid_until", 0) > now:
+                continue
+            p = self.online(car["xuid"])
+            if p is None:
+                continue
+            plan = self.plan(pol["plan"])
+            if plan is None:
+                car.pop("insurance", None)
+                self.save_car(cid)
+                ui.say(p, "warn", f"Your car insurance for the {car_name(car)} ended: that plan isn't sold any more.")
+                continue
+            if self.eco.charge(p, plan["weekly"]):
+                self.premium_to(plan, plan["weekly"], car)
+                pol["paid_until"] = now + WEEK
+                ui.say(p, "info", f"Car insurance renewed for your {car_name(car)}: {money.fmt(plan['weekly'])} ({plan['name']}).")
+            else:
+                car.pop("insurance", None)
+                ui.say(p, "bad", f"Your car insurance for the {car_name(car)} ended: not enough money for this week.")
+            self.save_car(cid)
+
+    def insurance(self, player):
+        """/car > Insurance: your cars' policies, the plans on sale, and selling insurance as a company."""
+        mine = self.mine(player.xuid)
+        lines = [ui.intro("Insurance pays its share of tows and repairs after a crash. Plans renew every week.")]
+        rows = []
+        for cid in mine:
+            car = self.cars[cid]
+            plan, pol = self.policy(car)
+            rows.append(f"§f{car_name(car)} §7{car['plate']}: " + (f"§a{plan['name']} ({plan['cover']}%)" if plan else "§8not insured"))
+        if rows:
+            lines.append("\n".join(rows))
+        form = ActionForm(title=ui.title("Car insurance", "money"), content=ui.page(lines))
+        for cid in mine:
+            car = self.cars[cid]
+            plan, _ = self.policy(car)
+            form.add_button(ui.button(car_name(car), f"Change or cancel · {plan['name']}" if plan else "Pick a plan"), icon=ICON,
+                            on_click=lambda p, c=cid: self.plans_for(p, c))
+        form.add_button(ui.button("Sell car insurance", "For your company or bank"), icon="textures/ui/gsmp_mi_business", on_click=self.sell_insurance)
+        ui.back(form, self.menu)
+        player.send_form(form)
+
+    def plans_for(self, player, cid):
+        car = self.cars.get(cid)
+        if car is None:
+            return
+        cur, pol = self.policy(car)
+        lines = [ui.intro(f"Insurance for your {car_name(car)}. A tow is {money.fmt(TOW_FEE)}, a repair {money.fmt(repair_cost(car))}.")]
+        if cur:
+            left = max(0, int((pol["paid_until"] - time.time()) // 86400))
+            lines.append(ui.kv("Now", f"{cur['name']}, {cur['cover']}%") + "\n" + ui.kv("Paid for", f"{left} more day{'s' if left != 1 else ''}"))
+        form = ActionForm(title=ui.title("Pick a plan", "money"), content=ui.page(lines))
+        for plan in self.all_plans():
+            if cur and plan["id"] == cur["id"]:
+                continue
+            rep = "" if plan.get("server") else (f" · §c{money.fmt(plan['unpaid'])} unpaid claims§8" if plan.get("unpaid") else
+                                                 f" · {plan.get('claims', 0)} claims paid")
+            form.add_button(ui.button(f"{plan['name']} · {money.fmt(plan['weekly'])}/week", f"Pays {plan['cover']}%{rep}"),
+                            icon="textures/ui/gsmp_mi_shield", on_click=lambda p, pid=plan["id"]: self.insure(p, cid, pid))
+        if cur:
+            form.add_button(ui.button("Cancel insurance", "Stops at once, no refund", "§c"), icon="textures/ui/gsmp_mi_trash",
+                            on_click=lambda p: self.cancel_insurance(p, cid))
+        ui.back(form, self.insurance)
+        player.send_form(form)
+
+    def sell_insurance(self, player):
+        biz = getattr(self.plugin, "business", None)
+        if biz is None:
+            return ui.say(player, "bad", "Companies aren't available right now.")
+        from endstone_galaxylink.registers import register_companies
+
+        def got(p, data):
+            companies = register_companies(data or {}, False)
+            if not companies:
+                return ui.say(p, "info", "You need to be the Founder or Co-Founder of a company (or bank) to sell insurance. See /business.")
+            form = ActionForm(title=ui.title("Sell car insurance", "money"), content=ui.intro(
+                "Pick your company. Premiums go to its bank account; claims are paid from your balance, so keep some money ready."))
+            for c in companies:
+                rec = self.plans.get(str(c["id"]))
+                sub = (f"Selling: {money.fmt(rec['weekly'])}/week, pays {rec['cover']}%" if rec and rec.get("open", True) else "Not selling yet")
+                form.add_button(ui.button(f"{c['name']} ({c.get('ticker', '')})", sub), icon="textures/ui/gsmp_mi_business",
+                                on_click=lambda p2, c=c: self.plan_form(p2, c))
+            ui.back(form, self.insurance)
+            p.send_form(form)
+        biz.ask(player, "GET", "/api/stocks", None, got)
+
+    def plan_form(self, player, company):
+        rec = self.plans.get(str(company["id"])) or {}
+
+        def submit(p, data):
+            try:
+                v = json.loads(data)
+                weekly = money.parse(str(v[0]))
+                cover = COVER_CHOICES[int(v[1])]
+                stop = int(v[2]) == 1
+            except (ValueError, TypeError, IndexError):
+                return
+            if weekly is None or weekly <= 0 or weekly > MAX_WEEKLY:
+                return ui.say(p, "bad", f"The weekly price is a number like 300, up to {money.fmt(MAX_WEEKLY)}.")
+            new = dict(rec, id=str(company["id"]), company=int(company["id"]), name=f"{company['name']} Insurance", ticker=company.get("ticker", ""),
+                       owner=str(p.xuid), owner_name=p.name, weekly=int(weekly), cover=cover, open=not stop)
+            self.save_plan(new)
+            if stop:
+                for cid, car in self.cars.items():
+                    if (car.get("insurance") or {}).get("plan") == new["id"]:
+                        car.pop("insurance", None)
+                        self.save_car(cid)
+                return ui.say(p, "good", f"{new['name']} stopped selling. Its policies have ended.")
+            ui.say(p, "good", f"{new['name']} is on sale: {money.fmt(weekly)} a week, pays {cover}% of tows and repairs.")
+            self.insurance(p)
+        weekly = rec.get("weekly", 30000)
+        cover = COVER_CHOICES.index(rec["cover"]) if rec.get("cover") in COVER_CHOICES else 2
+        player.send_form(ModalForm(title=ui.title(f"{company['name']} Insurance", "money"), controls=[
+            TextInput("Weekly price per car", "e.g. 300", f"{weekly / 100:g}"),
+            Dropdown("Pays this much of each tow and repair", [f"{c}%" for c in COVER_CHOICES], cover),
+            Dropdown("Selling", ["Yes", "Stop selling"], 0 if rec.get("open", True) else 1)],
+            submit_button="Save", on_submit=submit))
+
+    def repairs(self, player):
+        fix = [c for c in self.mine(player.xuid) if self.cars[c].get("broken") and self.cars[c].get("at_dmv")]
+        form = ActionForm(title=ui.title("Repairs", "money"), content=ui.intro(
+            "Cars towed here after a crash. A repair costs 10% of the car's price; insurance pays its share."))
+        for cid in fix:
+            car = self.cars[cid]
+            cost = repair_cost(car)
+            share, ins = self.split(car, cost)
+            sub = f"You pay {money.fmt(share)}" + (f", {ins['name']} pays {money.fmt(cost - share)}" if ins else f" (not insured)")
+            form.add_button(ui.button(f"Repair {car_name(car)}", sub), icon="textures/ui/gsmp_mi_build", on_click=lambda p, c=cid: (self.repair(p, c), self.dmv(p)))
+        ui.back(form, self.dmv)
+        player.send_form(form)

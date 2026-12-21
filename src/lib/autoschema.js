@@ -1040,6 +1040,23 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS bank_card_requests_open ON bank_card_requests (product_id) WHERE status = 'pending'",
     "INSERT INTO schema_migrations (version) VALUES ('0139_card_requests') ON CONFLICT DO NOTHING",
   ]],
+  // Server map places (src/routes/mapplaces.js): landmarks (staff), business pins and player places.
+  ["0140_map_places", [
+    "CREATE TABLE IF NOT EXISTS map_places (id bigserial PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('landmark', 'business', 'place')), name text NOT NULL, about text NOT NULL DEFAULT '', x integer NOT NULL, z integer NOT NULL, user_id bigint REFERENCES users(id) ON DELETE SET NULL, maker_name text NOT NULL DEFAULT '', company_id bigint REFERENCES companies(id) ON DELETE CASCADE, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), removed_at timestamptz, removed_by bigint)",
+    "CREATE INDEX IF NOT EXISTS map_places_live ON map_places (kind) WHERE removed_at IS NULL",
+    "CREATE INDEX IF NOT EXISTS map_places_user ON map_places (user_id) WHERE removed_at IS NULL",
+    "INSERT INTO schema_migrations (version) VALUES ('0140_map_places') ON CONFLICT DO NOTHING",
+  ]],
+  // The Galaxy Gazette, the daily newspaper (src/routes/newspaper.js).
+  ["0141_newspaper", [
+    "CREATE TABLE IF NOT EXISTS newspaper_editions (id bigserial PRIMARY KEY, day date NOT NULL UNIQUE, number integer NOT NULL, headline text NOT NULL DEFAULT '', digest jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE TABLE IF NOT EXISTS newspaper_articles (id bigserial PRIMARY KEY, user_id bigint REFERENCES users(id) ON DELETE SET NULL, xuid text, author text NOT NULL, title text NOT NULL, section text NOT NULL DEFAULT 'news', body text NOT NULL, status text NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted', 'approved', 'rejected', 'published')), front boolean NOT NULL DEFAULT false, note text NOT NULL DEFAULT '', from_game boolean NOT NULL DEFAULT false, edition_id bigint REFERENCES newspaper_editions(id) ON DELETE SET NULL, reviewed_by bigint, reviewed_at timestamptz, published_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz)",
+    "CREATE INDEX IF NOT EXISTS newspaper_articles_status_idx ON newspaper_articles (status, id) WHERE deleted_at IS NULL",
+    "CREATE INDEX IF NOT EXISTS newspaper_articles_edition_idx ON newspaper_articles (edition_id)",
+    "CREATE INDEX IF NOT EXISTS newspaper_articles_user_idx ON newspaper_articles (user_id, id DESC)",
+    "CREATE INDEX IF NOT EXISTS newspaper_articles_xuid_idx ON newspaper_articles (xuid, id DESC)",
+    "INSERT INTO schema_migrations (version) VALUES ('0141_newspaper') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

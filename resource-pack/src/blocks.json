@@ -108,6 +108,9 @@
   "galaxysmp:bank_counter": {
     "sound": "stone"
   },
+  "galaxysmp:fuel_pump": {
+    "sound": "metal"
+  },
   "galaxysmp:police_desk": {
     "sound": "stone"
   },

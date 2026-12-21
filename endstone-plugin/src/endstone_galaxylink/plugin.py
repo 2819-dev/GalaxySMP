@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.142.0"
+VERSION = "2.145.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -142,6 +142,7 @@ class GalaxyLink(Plugin):
         "ranktags": _cmd("Smooth gradient rank tags (pictures) on or off.", "/ranktags [state: message]", "galaxylink.command.ranktags"),
         "dm": _cmd("Send a direct message to a community member (website and game).", "/dm <player: message>", "galaxylink.command.dm", ["msgweb"]),
         "tc": _cmd("Talk to your team (teams are made on galaxymc.us).", "/tc [message: message]", "galaxylink.command.dm", ["teamchat"]),
+        "paper": _cmd("The Galaxy Gazette, the daily server newspaper: read today's paper or write an article.", "/paper", "galaxylink.command.dm", ["newspaper", "gazette"]),
         "town": _cmd("Your town: who's online, or talk in the town chat (towns are made on galaxymc.us).", "/town [message: message]", "galaxylink.command.dm", ["townchat"]),
         "r": _cmd("Reply to your last direct message.", "/r <message: message>", "galaxylink.command.dm", ["reply"]),
         "report": _cmd("Report a player who is breaking the rules.", "/report [player: message]", "galaxylink.command.report"),
@@ -319,6 +320,8 @@ class GalaxyLink(Plugin):
         self.teams = Teams(self)  # teams from the website: gray [TAG] in chat, /tc, shared plots
         from endstone_galaxylink.towns import Towns
         self.towns = Towns(self)  # player towns from the website: /town, the town chat, plots shared with a town
+        from endstone_galaxylink.newspaper import Newspaper
+        self.newspaper = Newspaper(self)  # The Galaxy Gazette: /paper (the daily newspaper from the website)
         from endstone_galaxylink.buildcontest import BuildContest
         self.buildcontest = BuildContest(self)  # the Build Contest minigame (hosted through the Minigame Center)
         self.buildcontest.recover()
@@ -397,7 +400,9 @@ class GalaxyLink(Plugin):
         self.winter = Winter(self)    # the winter event: daily gifts, Snowball Fight, Winter Shop
         self.holidays = Holidays(self)  # holiday events all year: gifts, a holiday game, the Holiday Shop
         from endstone_galaxylink.cars import Cars
-        self.cars = Cars(self)        # cars and the DMV (licenses, buying, keys)
+        self.cars = Cars(self)        # cars and the DMV (licenses, buying, keys, crashes, insurance, fuel)
+        from endstone_galaxylink.fuel import Fuel
+        self.fuel = Fuel(self)        # gas stations (Fuel Pumps players own)
         self.pvp = PvP(self)          # GalaxySMP PvP: space arenas over the End's void
         from endstone_galaxylink.raids import Raids
         self.raids = Raids(self)       # boss raids (scheduled on the website, or /raid start)
@@ -823,6 +828,9 @@ class GalaxyLink(Plugin):
         self.registers.on_break(event)  # a set-up Cash Register: only its owner may remove it
         if event.cancelled:
             return
+        self.fuel.on_break(event)  # a gas station's pump: only its owner may remove it
+        if event.cancelled:
+            return
         self.plots.on_break(event)
         if not event.cancelled:  # only once the break is really allowed (and only staff may break them):
             self.plates.on_break(event)  # a command plate that's broken stops being one
@@ -880,6 +888,8 @@ class GalaxyLink(Plugin):
         if self.postoffice.on_interact(event):  # Mailboxes (Post Office)
             return
         if self.bank.on_interact(event):  # ATMs and Bank Counters
+            return
+        if self.fuel.on_interact(event):  # Fuel Pumps (gas stations)
             return
         if self.police.on_interact(event):  # Police Desk, Jail Bunk, Cell Door, Wanted Board, Judge's Bench, Witness Stand
             return
@@ -1222,6 +1232,7 @@ class GalaxyLink(Plugin):
             "dm": lambda: self.dms.command(sender, args),
             "tc": lambda: self.teams.command(sender, args),
             "town": lambda: self.towns.command(sender, args),
+            "paper": lambda: self.newspaper.command(sender, args),
             "r": lambda: self.dms.reply(sender, args),
             "daily": lambda: self.progress.daily_menu(sender),
             "winter": lambda: self.winter.command(sender, args),

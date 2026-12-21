@@ -110,6 +110,9 @@
     "galaxysmp_bank_counter": {
       "textures": "textures/blocks/galaxysmp_bank_counter"
     },
+    "galaxysmp_fuel_pump": {
+      "textures": "textures/blocks/galaxysmp_fuel_pump"
+    },
     "galaxysmp_police_desk": {
       "textures": "textures/blocks/galaxysmp_police_desk"
     },

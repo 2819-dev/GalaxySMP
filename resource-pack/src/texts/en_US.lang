@@ -52,6 +52,7 @@ entity.galaxysmp:car.name=Car
 action.interact.ride.galaxysmp_car=Get in
 tile.galaxysmp:atm.name=ATM
 tile.galaxysmp:bank_counter.name=Bank Counter
+tile.galaxysmp:fuel_pump.name=Fuel Pump
 tile.galaxysmp:police_desk.name=Police Desk
 tile.galaxysmp:jail_bunk.name=Jail Bunk
 tile.galaxysmp:cell_door.name=Cell Door

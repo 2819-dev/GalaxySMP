@@ -87,6 +87,7 @@ export async function mapInfo(request, env) {
     regions: regions.map((r) => ({ rx: r.rx, rz: r.rz, chunks: r.n, v: Number(r.at) })),
     players: live.players || [], playersAt: live.playersAt || null,
     markers: live.markers || [], plots: await (await import("./plotshow.js")).visiblePlots(sql, user, live.plots || []),
+    ...(await (await import("./mapplaces.js")).mapPlaces(sql, user)),
   }, 200, { "Cache-Control": "no-store" });
 }
 
@@ -189,7 +190,15 @@ export async function mapVisit(request, env) {
   if (user.banned) throw new HttpError(403, "Your account has been banned.");
   await limit(env, "AUTH_LIMITER", `visit:${user.id}`);
   const b = await readJson(request);
-  if (!["plot", "warp"].includes(b.kind) || !String(b.ref ?? "").trim()) throw new HttpError(400, "Pick a place to visit.");
+  if (!["plot", "warp", "spot"].includes(b.kind) || !String(b.ref ?? "").trim()) throw new HttpError(400, "Pick a place to visit.");
+  if (b.kind === "spot") {   // a town, business, landmark or player place on the map (never any other spot: that would be a free teleport)
+    const [x, z] = String(b.ref).split(",").map(Number);
+    const sql = getDb(env);
+    const [ok] = await sql`SELECT 1 FROM map_places WHERE removed_at IS NULL AND x = ${Math.round(x) || 0} AND z = ${Math.round(z) || 0}
+                           UNION ALL SELECT 1 FROM towns t JOIN town_plots tp ON tp.town_id = t.id GROUP BY t.id HAVING round(avg(tp.x)) = ${Math.round(x) || 0} AND round(avg(tp.z)) = ${Math.round(z) || 0} LIMIT 1`;
+    if (!ok) throw new HttpError(404, "That place isn't on the map any more.");
+    b.ref = `${Math.round(x)},${Math.round(z)}`;
+  }
   const [p] = await getDb(env)`SELECT p.xuid FROM users u JOIN players p ON p.uuid = u.mc_uuid WHERE u.id = ${user.id}`;
   if (!p) throw new HttpError(400, "Link your Minecraft account first (Account > Link), so we know which player to teleport.");
   const a = await voiceStub(env).fetch("https://voice/internal/ask", { method: "POST",
