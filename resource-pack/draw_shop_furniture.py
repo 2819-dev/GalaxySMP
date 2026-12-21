@@ -117,6 +117,7 @@ def solid(c):
 
 MAT = {
     "frame": speckle_tile(["#3e4349", "#393d43", "#454a51", "#34383d"], "frame"),     # dark aluminium (doors, fridge)
+    "alu": speckle_tile(["#b8bdc4", "#b2b7be", "#bec3ca"], "alu", (84, 9, 7)),   # slim door frame
     "chrome": speckle_tile(["#c9cdd3", "#bec2c8", "#d6dade", "#b2b6bc"], "chrome"),
     "steel": speckle_tile(["#9fa4ab", "#979ca3", "#a9aeb5", "#8f949b"], "steel"),
     "quartz": speckle_tile(["#ebe5dc", "#e5dfd5", "#f1ece5", "#ded7cb"], "quartz", (78, 10, 8, 4)),
@@ -211,11 +212,11 @@ def paint_face(c, face):
     if c.bevel and (mat in BEVEL or mat.startswith("p")) and w >= 3 and h >= 3:
         # vanilla-style edge definition: a lighter rim on the top and left, a darker rim on the bottom and right
         for x in range(w):
-            f.p[0][x] = shade(f.p[0][x], 1.10)
-            f.p[h - 1][x] = shade(f.p[h - 1][x], 0.80)
+            f.p[0][x] = shade(f.p[0][x], 1.05)
+            f.p[h - 1][x] = shade(f.p[h - 1][x], 0.90)
         for y in range(1, h - 1):
-            f.p[y][0] = shade(f.p[y][0], 1.06)
-            f.p[y][w - 1] = shade(f.p[y][w - 1], 0.86)
+            f.p[y][0] = shade(f.p[y][0], 1.03)
+            f.p[y][w - 1] = shade(f.p[y][w - 1], 0.93)
     if face in c.decal:
         c.decal[face](f)
     return f
@@ -227,7 +228,7 @@ BEVEL = {"frame", "chrome", "steel", "quartz", "white", "wood", "black", "red", 
 def turn_open(c):
     """The same cube, swung open: the door hinge is the north-west corner, the panel ends up along the west edge."""
     (x0, y0, z0), (sx, sy, sz) = c.o, c.s
-    # rotate about (-6.5, -6.5): (dx, dz) -> (-dz, dx)
+    # rotate about (-6.5, -6.5) (the middle of the 3 px thick panel at the hinge): (dx, dz) -> (-dz, dx)
     nx0, nz0 = -13 - (z0 + sz), x0
     face_map = {"north": "east", "east": "south", "south": "west", "west": "north", "up": "up", "down": "down"}
     return Cube([nx0, y0, nz0], [sz, sy, sx], c.mat, {face_map[k]: v for k, v in c.decal.items()},
@@ -413,20 +414,43 @@ def kick_plate(face):            # brushed steel plate along the bottom of the d
 
 # ---------------------------------------------------------------- the blocks
 def door_cubes(upper):
-    H = "north", "south"
-    c = [Cube([-8, 0, -8], [2, 16, 3], "frame", hide=("up",) if not upper else ("down",)),
-         Cube([6, 0, -8], [2, 16, 3], "frame", hide=("up",) if not upper else ("down",))]
+    """A plain glass door: a slim 1 px aluminium frame on the sides (and across the top), glass right down to the floor,
+    and a slim pull handle on the latch side.  The hinge is on the west side (-x); mirror() makes the other hand."""
+    c = [Cube([-8, 0, -8], [1, 16, 3], "alu", hide=("up",) if not upper else ()),
+         Cube([7, 0, -8], [1, 16, 3], "alu", hide=("up",) if not upper else ())]
     if not upper:
-        c += [Cube([-6, 0, -8], [12, 3, 3], "frame", decal={"north": kick_plate, "south": kick_plate}),
-              Cube([-6, 3, -7], [12, 13, 1], "glass", hide=("east", "west", "up", "down")),
-              Cube([3, 6, -8], [1, 10, 1], "chrome", hide=("up",)),          # long pull handle, front
-              Cube([3, 6, -6], [1, 10, 1], "chrome", hide=("up",))]          # and back
+        c += [Cube([-7, 0, -7], [14, 16, 1], "glass", hide=("east", "west", "up", "down")),
+              Cube([5, 5, -8], [1, 11, 1], "chrome", hide=("up",)),       # pull handle, front
+              Cube([5, 5, -6], [1, 11, 1], "chrome", hide=("up",))]     # and back
     else:
-        c += [Cube([-6, 13, -8], [12, 3, 3], "frame"),
-              Cube([-6, 0, -7], [12, 13, 1], "glass", hide=("east", "west", "up", "down")),
-              Cube([3, 0, -8], [1, 4, 1], "chrome", hide=("down",)),         # top of the pull handle
-              Cube([3, 0, -6], [1, 4, 1], "chrome", hide=("down",))]
+        c += [Cube([-7, 15, -8], [14, 1, 3], "alu"),
+              Cube([-7, 0, -7], [14, 15, 1], "glass", hide=("east", "west", "up", "down")),
+              Cube([5, 0, -8], [1, 3, 1], "chrome", hide=("down",)),
+              Cube([5, 0, -6], [1, 3, 1], "chrome", hide=("down",))]
+    for cube in c:
+        cube.bevel = False
     return c
+
+
+def mirror(c):
+    """The same cube for a door hinged on the other side (x flipped)."""
+    (x0, y0, z0), (sx, sy, sz) = c.o, c.s
+    fm = {"east": "west", "west": "east"}
+    return Cube([-x0 - sx, y0, z0], [sx, sy, sz], c.mat, {fm.get(k, k): v for k, v in c.decal.items()},
+                {fm.get(k, k) for k in c.hide}, {fm.get(k, k): v for k, v in c.mats.items()}, c.bevel)
+
+
+def door_parts():
+    """Every door model: bottom/top, closed/open, hinge on the left (default) or right (_r, the mirror image)."""
+    parts = {}
+    for upper in (False, True):
+        base = door_cubes(upper)
+        name = "upper" if upper else "lower"
+        parts[name] = base
+        parts[name + "_open"] = [turn_open(c) for c in base]
+        parts[name + "_r"] = [mirror(c) for c in base]
+        parts[name + "_open_r"] = [mirror(turn_open(c)) for c in base]
+    return parts
 
 
 def counter():
@@ -578,9 +602,7 @@ def basket():
 
 # key: (display name, model parts {part: cubes}, collision box per part {part: (origin, size) or None}, extra components, recipe, sound)
 BLOCKS = {
-    "glass_door": dict(name="Glass Door", parts={"lower": door_cubes(False), "upper": door_cubes(True),
-                                                 "lower_open": [turn_open(c) for c in door_cubes(False)],
-                                                 "upper_open": [turn_open(c) for c in door_cubes(True)]},
+    "glass_door": dict(name="Glass Door", parts=door_parts(),
                        light=0, sound="glass", hardness=1.5, map="#9ac7d0",
                        recipe=(["IG", "IG", "IG"], {"I": "minecraft:iron_ingot", "G": "minecraft:glass"}, 2)),
     "checkout_counter": dict(name="Checkout Counter", parts={"": counter()}, box=([-8, 0, -8], [16, 16, 16]), light=0, sound="wood",
@@ -611,7 +633,8 @@ BLOCKS = {
                             hardness=0.5, map="#c4352f",
                             recipe=(["N N", "NDN"], {"N": "minecraft:iron_nugget", "D": "minecraft:red_dye"}, 1)),
 }
-DOOR_BOX = {False: ([-8, 0, -8], [16, 16, 3]), True: ([-8, 0, -8], [3, 16, 16])}
+DOOR_BOX = {(False, False): ([-8, 0, -8], [16, 16, 3]), (True, False): ([-8, 0, -8], [3, 16, 16]),   # (open, hinge on the right)
+            (False, True): ([-8, 0, -8], [16, 16, 3]), (True, True): ([5, 0, -8], [3, 16, 16])}
 
 
 # ---------------------------------------------------------------- atlas packing and geometry
@@ -699,8 +722,8 @@ def block_json(key, spec):
     if spec["light"]:
         comps["minecraft:light_emission"] = spec["light"]
     if key == "glass_door":
-        comps["minecraft:collision_box"] = box_comp(DOOR_BOX[False])
-        comps["minecraft:selection_box"] = box_comp(DOOR_BOX[False])
+        comps["minecraft:collision_box"] = box_comp(DOOR_BOX[(False, False)])
+        comps["minecraft:selection_box"] = box_comp(DOOR_BOX[(False, False)])
         comps["minecraft:loot"] = "loot_tables/blocks/glass_door.json"
         comps["minecraft:display_name"] = "Glass Door"
     else:
@@ -715,19 +738,21 @@ def block_json(key, spec):
             "traits": {"minecraft:placement_direction": {"enabled_states": ["minecraft:cardinal_direction"], "y_rotation_offset": 180}}}
     perms = []
     if key == "glass_door":
-        desc["states"] = {"galaxysmp:upper": [False, True], "galaxysmp:open": [False, True]}
+        desc["states"] = {"galaxysmp:upper": [False, True], "galaxysmp:open": [False, True], "galaxysmp:hinge_right": [False, True]}
         for d, rot in DIRS:
             for upper in (False, True):
                 for open_ in (False, True):
-                    part = ("upper" if upper else "lower") + ("_open" if open_ else "")
-                    perms.append({"condition": f"q.block_state('minecraft:cardinal_direction') == '{d}' && "
-                                               f"q.block_state('galaxysmp:upper') == {str(upper).lower()} && "
-                                               f"q.block_state('galaxysmp:open') == {str(open_).lower()}",
-                                  "components": {"minecraft:transformation": {"rotation": [0, rot, 0]},
-                                                 "minecraft:geometry": f"geometry.galaxysmp_glass_door_{part}",
-                                                 "minecraft:material_instances": {"*": {"texture": "galaxysmp_glass_door", "render_method": "alpha_test"}},
-                                                 "minecraft:collision_box": box_comp(DOOR_BOX[open_]),
-                                                 "minecraft:selection_box": box_comp(DOOR_BOX[open_])}})
+                    for right in (False, True):
+                        part = ("upper" if upper else "lower") + ("_open" if open_ else "") + ("_r" if right else "")
+                        perms.append({"condition": f"q.block_state('minecraft:cardinal_direction') == '{d}' && "
+                                                   f"q.block_state('galaxysmp:upper') == {str(upper).lower()} && "
+                                                   f"q.block_state('galaxysmp:open') == {str(open_).lower()} && "
+                                                   f"q.block_state('galaxysmp:hinge_right') == {str(right).lower()}",
+                                      "components": {"minecraft:transformation": {"rotation": [0, rot, 0]},
+                                                     "minecraft:geometry": f"geometry.galaxysmp_glass_door_{part}",
+                                                     "minecraft:material_instances": {"*": {"texture": "galaxysmp_glass_door", "render_method": "alpha_test"}},
+                                                     "minecraft:collision_box": box_comp(DOOR_BOX[(open_, right)]),
+                                                     "minecraft:selection_box": box_comp(DOOR_BOX[(open_, right)])}})
     else:
         for d, rot in DIRS:
             perms.append({"condition": f"q.block_state('minecraft:cardinal_direction') == '{d}'",
@@ -753,26 +778,22 @@ DOOR_LOOT = {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "galaxy
 
 
 def door_icon():
-    """The inventory icon, drawn like vanilla door items: the whole two-block door squeezed to 16 x 16 the vanilla way
-    (each half 8 px tall), dark frame, glass with a streak, chrome push bar."""
+    """The inventory icon, drawn like vanilla door items: the whole two-block door in 16 x 16, a slim light frame,
+    clear glass with a streak, and the pull handle."""
     im = Image.new("RGBA", (16, 16), CLEAR)
-    F, Fd, G, Gh, C = hx("#3e4349"), hx("#2f3338"), hx("#a9d4dc"), hx("#e9f6f8"), hx("#c9cdd3")
+    F, Fd, G, Gh, C = hx("#bec3ca"), hx("#9da2a9"), hx("#cfe8ee"), hx("#f2fafc"), hx("#8f949b")
     for y in range(16):
-        for x in range(3, 13):
-            im.putpixel((x, y), F)
-    for y in range(2, 14):
+        im.putpixel((4, y), F); im.putpixel((11, y), Fd)
+    for x in range(4, 12):
+        im.putpixel((x, 0), F)
+    for y in range(1, 16):
         for x in range(5, 11):
             im.putpixel((x, y), G)
-    for y in range(16):
-        im.putpixel((12, y), Fd)
-    for x in range(3, 13):
-        im.putpixel((x, 15), Fd)
     for k in range(3):
-        im.putpixel((9 - k, 3 + k), Gh)
-    im.putpixel((8, 9), Gh); im.putpixel((7, 10), Gh)
-    for x in range(5, 11):
-        im.putpixel((x, 8), C)
-    im.putpixel((10, 8), hx("#b2b6bc"))
+        im.putpixel((8 - k, 3 + k), Gh)
+    im.putpixel((7, 10), Gh); im.putpixel((6, 11), Gh)
+    for y in range(6, 11):
+        im.putpixel((9, y), C)
     return im
 
 
@@ -842,7 +863,8 @@ def scene(built, path, scale=11):
               ("drinks_fridge", "", 3, 0, 3), ("drinks_fridge", "", 4, 0, 3), ("clothes_rack", "", 5, 0, 3),
               ("checkout_counter", "", 1, 0, 1), ("checkout_counter", "", 2, 0, 1), ("cash_register", "", 2, 1, 1),
               ("display_case", "", 4, 0, 1), ("shopping_basket", "", 0, 0, 0),
-              ("glass_door", "lower_open", 6, 0, 0), ("glass_door", "upper_open", 6, 1, 0)]
+              ("glass_door", "lower", 5, 0, 0), ("glass_door", "upper", 5, 1, 0),
+              ("glass_door", "lower_r", 6, 0, 0), ("glass_door", "upper_r", 6, 1, 0)]
     for key, name, dx, dy, dz in layout:
         items += part(key, name, dx, dy, dz)
     def norm(v):
@@ -905,12 +927,15 @@ def main():
         with open(os.path.join(BP, "recipes", f"{key}.json"), "w") as f:
             json.dump(recipe_json(key, spec), f, indent=2)
         if key == "glass_door":
-            shown.append(("Glass Door (closed)", faces_for_preview(spec, "lower", img, geos["lower"])
-                          + [(Cube([c.o[0], c.o[1] + 16, c.o[2]], c.s, c.mat), fn, pix)
-                             for c, fn, pix in faces_for_preview(spec, "upper", img, geos["upper"])]))
-            shown.append(("Glass Door (open)", faces_for_preview(spec, "lower_open", img, geos["lower_open"])
-                          + [(Cube([c.o[0], c.o[1] + 16, c.o[2]], c.s, c.mat), fn, pix)
-                             for c, fn, pix in faces_for_preview(spec, "upper_open", img, geos["upper_open"])]))
+            def pair(open_):
+                out = []
+                for part, dx, dy in (("lower", -8, 0), ("upper", -8, 16), ("lower_r", 8, 0), ("upper_r", 8, 16)):
+                    name = part.replace("_r", "_open_r") if open_ and part.endswith("_r") else (part + "_open" if open_ else part)
+                    out += [(Cube([c.o[0] + dx, c.o[1] + dy, c.o[2]], c.s, c.mat), fn, pix)
+                            for c, fn, pix in faces_for_preview(spec, name, img, geos[name])]
+                return out
+            shown.append(("Glass Doors, side by side", pair(False)))
+            shown.append(("Glass Doors, open", pair(True)))
         else:
             shown.append((spec["name"], faces_for_preview(spec, "", img, geos[""])))
     # the door's item, icon and loot

@@ -4,6 +4,8 @@ The door item (galaxysmp:glass_door) places the bottom half (galaxysmp:glass_doo
 second block by themselves, so this module:
   - adds the top half right after a player places the door (and stops the placing when there's no room above),
   - opens / closes both halves when a player uses either one (plot rules for doors still apply: they run first),
+  - joins two doors placed side by side into a double door, like vanilla doors: the new one is hinged on the far side
+    (a mirror image of its neighbour), and opening one half of the pair opens the other too,
   - removes the other half when one half is broken (only the broken half drops the door).
 """
 
@@ -11,7 +13,9 @@ import time
 
 DOOR = "galaxysmp:glass_door_block"
 ITEM = "galaxysmp:glass_door"
-UPPER, OPEN, FACING = "galaxysmp:upper", "galaxysmp:open", "minecraft:cardinal_direction"
+UPPER, OPEN, FACING, HINGE = "galaxysmp:upper", "galaxysmp:open", "minecraft:cardinal_direction", "galaxysmp:hinge_right"
+# the model's left (-x, the default hinge side) in the world, for each way a door can face
+LEFT = {"north": (-1, 0), "west": (0, 1), "south": (1, 0), "east": (0, -1)}
 # blocks that a placed block replaces instead of going next to them
 REPLACEABLE = ("minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern", "minecraft:large_fern", "minecraft:snow_layer",
                "minecraft:deadbush", "minecraft:dead_bush", "minecraft:seagrass", "minecraft:vine")
@@ -23,6 +27,24 @@ def states(block):
         return dict(block.data.block_states)
     except Exception:
         return {}
+
+
+def neighbour(block, side):
+    """The block beside this one on its left (side=-1) or right (side=1), as the door sees it."""
+    dx, dz = LEFT.get(states(block).get(FACING), (-1, 0))
+    return block.dimension.get_block_at(block.x + dx * -side, block.y, block.z + dz * -side)
+
+
+def partner(block):
+    """The other door of a double door: beside the latch side, facing the same way, hinged on the other side."""
+    st = states(block)
+    b = neighbour(block, 1 if not st.get(HINGE) else -1)
+    if str(b.type) != DOOR:
+        return None
+    o = states(b)
+    if o.get(FACING) != st.get(FACING) or bool(o.get(HINGE)) == bool(st.get(HINGE)) or bool(o.get(UPPER)) != bool(st.get(UPPER)):
+        return None
+    return b
 
 
 def other_half(block):
@@ -77,6 +99,12 @@ class GlassDoors:
                 if str(top.type) not in EMPTY:
                     return
                 st = states(lower)
+                # a door already on our left that's hinged on its left: we become its mirror (hinged on the right)
+                left = neighbour(lower, -1)
+                if str(left.type) == DOOR and states(left).get(FACING) == st.get(FACING) and not states(left).get(HINGE) \
+                        and not states(left).get(UPPER):
+                    st[HINGE] = True
+                    lower.set_data(self.plugin.server.create_block_data(DOOR, dict(st)))
                 st[UPPER], st[OPEN] = True, False
                 top.set_data(self.plugin.server.create_block_data(DOOR, st))
             except Exception as e:
@@ -88,14 +116,15 @@ class GlassDoors:
         st = states(block)
         open_ = not bool(st.get(OPEN))
         server = self.plugin.server
-        x, y, z = other_half(block)
-        pair = block.dimension.get_block_at(x, y, z)
-        for b in (block, pair):
+        doors = [block, block.dimension.get_block_at(*other_half(block))]
+        mate = partner(block)
+        if mate is not None:    # a double door opens and closes as one
+            doors += [mate, mate.dimension.get_block_at(*other_half(mate))]
+        for b in doors:
             if str(b.type) != DOOR:
                 continue
             s = states(b)
             s[OPEN] = open_
-            s[FACING] = st.get(FACING, s.get(FACING))
             b.set_data(server.create_block_data(DOOR, s), False)
         try:
             player.play_sound(player.location, "random.door_open" if open_ else "random.door_close", 0.9, 1.15)

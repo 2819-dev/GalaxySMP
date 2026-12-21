@@ -83,7 +83,7 @@ for other in os.listdir(os.path.join(bp, "recipes")):
 ok(len(set(patterns.values())) == len(patterns), "no two recipes share a pattern")
 
 door_block = json.load(open(os.path.join(bp, "blocks", "glass_door.json")))["minecraft:block"]
-ok(len(door_block["permutations"]) == 16, "Glass Door: 4 directions x top/bottom x open/closed")
+ok(len(door_block["permutations"]) == 32, "Glass Door: 4 directions x top/bottom x open/closed x hinge side")
 item = json.load(open(os.path.join(bp, "items", "glass_door.json")))["minecraft:item"]
 ok(item["components"]["minecraft:block_placer"]["block"] == "galaxysmp:glass_door_block", "Glass Door item places the door block")
 ok(item["components"]["minecraft:icon"]["textures"]["default"] in items_tex and "item.galaxysmp:glass_door.name=Glass Door" in lang, "Glass Door item icon and name")
@@ -183,6 +183,20 @@ ok(world.blocks[(0, 65, 0)].block_states["galaxysmp:open"] and world.blocks[(0, 
 e = tap(world.get_block_at(0, 65, 0))
 ok(not world.blocks[(0, 65, 0)].block_states["galaxysmp:open"] and not world.blocks[(0, 66, 0)].block_states["galaxysmp:open"] and e.is_cancelled,
    "using the bottom half closes both (and doesn't place a held block)")
+# a second door to the left of it (facing east, "left" is north: z - 1 is the first door's left... so place at z + 1)
+world.blocks[(0, 64, 1)] = Data("minecraft:stone", {})
+tap(world.get_block_at(0, 64, 1), "galaxysmp:glass_door")
+world.blocks[(0, 65, 1)] = Data(DOOR, {"minecraft:cardinal_direction": "east", "galaxysmp:upper": False, "galaxysmp:open": False, "galaxysmp:hinge_right": False})
+run()
+ok(world.blocks[(0, 65, 1)].block_states["galaxysmp:hinge_right"] and world.blocks[(0, 66, 1)].block_states["galaxysmp:hinge_right"],
+   "a door placed beside another one becomes its mirror image (a double door)")
+tap(world.get_block_at(0, 66, 1))
+ok(all(world.blocks[(0, y, z)].block_states["galaxysmp:open"] for y in (65, 66) for z in (0, 1)), "opening one half of a double door opens the other")
+tap(world.get_block_at(0, 65, 0))
+ok(not any(world.blocks[(0, y, z)].block_states["galaxysmp:open"] for y in (65, 66) for z in (0, 1)), "...and closing it closes both")
+for z in (1,):
+    for y in (64, 65, 66):
+        world.blocks.pop((0, y, z), None)
 blocked = types.SimpleNamespace(action=Action.RIGHT_CLICK_BLOCK, has_block=True, block=world.get_block_at(0, 65, 0), block_face=1,
                                 player=player(), has_item=False, item=None, is_cancelled=True)
 doors.on_interact(blocked)

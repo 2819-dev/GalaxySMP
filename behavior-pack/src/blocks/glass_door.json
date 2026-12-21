@@ -22,6 +22,10 @@
         "galaxysmp:open": [
           false,
           true
+        ],
+        "galaxysmp:hinge_right": [
+          false,
+          true
         ]
       }
     },
@@ -70,7 +74,7 @@
     },
     "permutations": [
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -113,7 +117,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_lower_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -156,7 +203,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_lower_open_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -199,7 +289,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_upper_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -242,7 +375,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_upper_open_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -285,7 +461,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              90,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_lower_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -328,7 +547,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              90,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_lower_open_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -371,7 +633,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              90,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_upper_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -414,7 +719,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              90,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_upper_open_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -457,7 +805,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              180,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_lower_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -500,7 +891,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              180,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_lower_open_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -543,7 +977,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              180,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_upper_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -586,7 +1063,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              180,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_upper_open_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -629,7 +1149,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              -90,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_lower_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -672,7 +1235,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == false && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              -90,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_lower_open_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -715,7 +1321,50 @@
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == false && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              -90,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_upper_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              -8,
+              0,
+              -8
+            ],
+            "size": [
+              16,
+              16,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == false",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -746,6 +1395,49 @@
           "minecraft:selection_box": {
             "origin": [
               -8,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:upper') == true && q.block_state('galaxysmp:open') == true && q.block_state('galaxysmp:hinge_right') == true",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              -90,
+              0
+            ]
+          },
+          "minecraft:geometry": "geometry.galaxysmp_glass_door_upper_open_r",
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "galaxysmp_glass_door",
+              "render_method": "alpha_test"
+            }
+          },
+          "minecraft:collision_box": {
+            "origin": [
+              5,
+              0,
+              -8
+            ],
+            "size": [
+              3,
+              16,
+              16
+            ]
+          },
+          "minecraft:selection_box": {
+            "origin": [
+              5,
               0,
               -8
             ],
