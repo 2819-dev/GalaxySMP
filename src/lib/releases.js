@@ -1377,6 +1377,16 @@ Find it at galaxymc.us/partner.`,
 - **Sharper furniture:** every piece has cleaner edges and more detail. The Glass Door has a long pull handle and a steel kick plate, the shelves hold cans, boxes and bottles, and the Pendant Light has a wider shade with a brass band.
 - **Needs the update:** this uses **blocks pack 1.0.50** and **icons pack 1.46.0** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.119.0**.`,
   },
+  {
+    id: "2026-12-21-giant-views",
+    title: "Giant size: better camera and third person",
+    body: `Being a giant looks and feels right now.
+- **No more seeing inside yourself:** the giant's camera now sits just above your head, so you see the world from the top of your body.
+- **Third person:** type **/giant view third** to see your giant from behind. Swing the camera all the way round to see yourself from the front.
+- **Your choice:** **/giant view top** (from the top of your head), **third**, or **normal** (the game's own camera, where F5 works). Just **/giant view** switches to the next one, and your choice is remembered.
+- **Right-sized:** a giant's hitbox and name tag now match the giant body exactly, instead of being far too tall.
+- **Needs the update:** this uses **blocks pack 1.0.51** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.120.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

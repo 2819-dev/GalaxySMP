@@ -3,9 +3,14 @@
 Who may: nobody by default. The owner always may (the account the website lists as owner); everyone else needs a rank with
 the "giant" command (galaxylink.command.giant), given in the rank editor like any other command. Losing it shrinks you back.
 
-The camera: Bedrock keeps a player's eyes at normal height whatever their size, so a giant gets the "galaxy:giant_view"
-camera (an orbit camera 0.1 block from the head, raised by EYE_UP) and the "locked_player_relative_strafe" control scheme,
-so they still face and walk where they look. The owner can fine-tune the height with /giant eye <blocks>.
+The camera: Bedrock keeps a player's eyes at normal height whatever their size, so a giant picks a view with /giant view:
+  top     (default) the "galaxy:giant_view" camera: an orbit camera 0.1 block from a point just ABOVE the giant's head
+          (EYE_UP over normal eye height; inside the head you'd see the inside of your own model), with the
+          "locked_player_relative_strafe" control scheme so you face and walk where you look.
+  third   the "galaxy:giant_third" camera: third person around the giant's head. Swing the camera all the way round to see
+          yourself from the front; you walk the way the camera faces (camera_relative).
+  normal  the game's own camera (normal eye height, F5 works as usual).
+The owner can fine-tune the top view's height with /giant eye <blocks>.
 
 How the size works: the GalaxySMP behavior pack (behavior-pack/src/entities/player.json) adds a "galaxy:giant" component
 group with minecraft:scale to the player, switched with `event entity <player> galaxy:giant` / `galaxy:normal`. The body,
@@ -28,12 +33,17 @@ HOLD_UP = 3.2            # blocks above the giant's feet where the held player's
 HOLD_OUT = 1.9           # blocks in front of the giant
 GRACE = 0.5              # seconds after a pick-up before another click counts as "eat" (one press can send two events)
 CONFIG = "giants"
-EYE_CONFIG = "giant_eye"
-EYE_UP = 3.24            # the giant's camera: this many blocks above a normal player's eyes (1.62 x 3 - 1.62)
-VIEW = "galaxy:giant_view"   # camera preset in the behavior pack (behavior-pack/src/cameras/presets/giant_view.json)
+EYE_CONFIG = "giant_eye_v2"   # (v1 sat inside the head)
+EYE_UP = 3.9             # the top view: this many blocks above a normal player's eyes (just above a 3x head: 5.4 - 1.62 + 0.1)
+HEAD_UP = 3.24           # the giant's head centre over normal eye height (1.62 x 3 - 1.62): the third-person view orbits it
+VIEW = "galaxy:giant_view"     # camera presets in the behavior pack (behavior-pack/src/cameras/presets/)
+THIRD = "galaxy:giant_third"
+VIEWS = ("top", "third", "normal")
+VIEW_CONFIG = "giant_views"    # xuid -> view
 
 HELP = ("§6/giant§f  grow to giant size (again to shrink)\n"
         "§6/giant off§f  back to normal size\n"
+        "§6/giant view §f[top|third|normal]  how you see as a giant (no word: the next one)\n"
         "§7As a giant: §fRT/LT§7 (hit or use) a player to pick them up, §fRT/LT§7 again to eat them, §fcrouch§7 to put them down.")
 
 
@@ -49,6 +59,7 @@ class Giant:
             self.eye_up = float(plugin.economy.get_config(EYE_CONFIG) or EYE_UP)
         except (TypeError, ValueError):
             self.eye_up = EYE_UP
+        self.views = dict(plugin.economy.get_config(VIEW_CONFIG) or {})   # xuid -> "top" / "third" / "normal"
         self.held = {}      # giant's unique id -> {"victim": unique id, "since": time, "name": victim name}
         self.eaten = {}     # victim's unique id -> giant's name (for the death message)
         self.eating = set() # victims being killed right now (their damage isn't cancelled)
@@ -105,12 +116,39 @@ class Giant:
             self.plugin.logger.warning(f"[Giant] {cmd} failed: {e}")
             return False
 
+    def view_of(self, player):
+        v = self.views.get(str(player.xuid))
+        return v if v in VIEWS else "top"
+
     def camera_on(self, player):
-        """See from the top of the giant: the giant camera at eye height, facing where you look."""
+        """The giant's chosen view (see the top of this file)."""
         who = quoted(player.name)
-        if self._run(f"camera {who} set {VIEW} entity_offset 0 {self.eye_up:.2f} 0") is False:
-            self._run(f"camera {who} set {VIEW}")   # the preset's own height
-        self._run(f"controlscheme {who} set locked_player_relative_strafe")
+        view = self.view_of(player)
+        if view == "normal":
+            self.camera_off(player)
+            return
+        preset, up, scheme = (VIEW, self.eye_up, "locked_player_relative_strafe") if view == "top" else (THIRD, HEAD_UP, "camera_relative")
+        if self._run(f"camera {who} set {preset} entity_offset 0 {up:.2f} 0") is False:
+            self._run(f"camera {who} set {preset}")   # the preset's own height
+        self._run(f"controlscheme {who} set {scheme}")
+
+    def view_command(self, sender, args):
+        word = (args[0] if args else "").strip().lower()
+        word = {"first": "top", "eyes": "top", "1": "top", "back": "third", "front": "third", "3": "third", "third_person": "third",
+                "off": "normal", "vanilla": "normal"}.get(word, word)
+        if not word:
+            word = VIEWS[(VIEWS.index(self.view_of(sender)) + 1) % len(VIEWS)]
+        if word not in VIEWS:
+            sender.send_message("§7Views: §ftop§7 (from the top of your head), §fthird§7 (third person, swing the camera round to see "
+                                "your front), §fnormal§7 (the game's own camera, F5 works). §f/giant view <name>")
+            return
+        self.views[str(sender.xuid)] = word
+        self.plugin.economy.set_config(VIEW_CONFIG, self.views)
+        if self.is_giant(sender):
+            self.camera_on(sender)
+        sender.send_message({"top": "§aView: from the top of your head.",
+                             "third": "§aView: third person. Move the camera all the way round to see yourself from the front.",
+                             "normal": "§aView: the game's own camera (F5 to change perspective)."}[word])
 
     def camera_off(self, player):
         who = quoted(player.name)
@@ -123,7 +161,7 @@ class Giant:
         self._event(player, "galaxy:giant")
         self.camera_on(player)
         player.send_message("§6§lYou're a giant! §r§7RT/LT a player to pick them up, RT/LT again to eat them, crouch to put them down. "
-                            "§f/giant§7 again to shrink.")
+                            "§f/giant view§7 to change how you see (top, third person, normal). §f/giant§7 again to shrink.")
         try:
             player.play_sound(player.location, "mob.ravager.roar", 1.0, 0.7)
         except Exception:
@@ -152,6 +190,8 @@ class Giant:
             return
         if word == "eye":
             return self.eye_command(sender, args[1:])
+        if word in ("view", "camera", "cam"):
+            return self.view_command(sender, args[1:])
         if word in ("off", "normal", "small", "shrink") or (not word and self.is_giant(sender)):
             self.shrink(sender)
             return
@@ -174,7 +214,7 @@ class Giant:
         self.eye_up = max(0.0, min(20.0, value))
         self.plugin.economy.set_config(EYE_CONFIG, self.eye_up)
         for p in list(self.plugin.server.online_players):
-            if self.is_giant(p):
+            if self.is_giant(p) and self.view_of(p) == "top":
                 self.camera_on(p)
         sender.send_message(f"§aGiant camera set to §f{self.eye_up:.2f}§a blocks above normal eye height.")
 

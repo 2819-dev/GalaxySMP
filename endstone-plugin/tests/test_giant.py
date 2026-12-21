@@ -135,13 +135,23 @@ g.on_join(owner)
 ok(plugin.server.cmds[-3] == 'event entity "Owner" galaxy:giant', "join: giants grow again")
 
 # the camera: giant view on grow / join, cleared on shrink
-ok(any(c.startswith('camera "Owner" set galaxy:giant_view entity_offset 0 3.24 0') for c in plugin.server.cmds), "giants see from the top (camera)")
+ok(any(c.startswith('camera "Owner" set galaxy:giant_view entity_offset 0 3.90 0') for c in plugin.server.cmds), "giants see from the top (camera)")
 ok('controlscheme "Owner" set locked_player_relative_strafe' in plugin.server.cmds, "...and still face where they look")
 ok('camera "Ranked" clear' in plugin.server.cmds and 'controlscheme "Ranked" clear' in plugin.server.cmds, "shrinking puts the normal camera back")
 g.command(steve, ["eye", "4"])
-ok(g.eye_up == 3.24, "only the owner can change the camera height")
+ok(g.eye_up == 3.9, "only the owner can change the camera height")
 g.command(owner, ["eye", "4"])
 ok(g.eye_up == 4.0 and plugin.server.cmds[-2].startswith('camera "Owner" set galaxy:giant_view entity_offset 0 4.00 0'), "/giant eye moves the camera of giants online")
+
+# views
+g.command(owner, ["view", "third"])
+ok(plugin.server.cmds[-2] == 'camera "Owner" set galaxy:giant_third entity_offset 0 3.24 0' and plugin.server.cmds[-1] == 'controlscheme "Owner" set camera_relative', "/giant view third: third person around the head")
+g.command(owner, ["view"])
+ok(g.view_of(owner) == "normal" and plugin.server.cmds[-1] == 'controlscheme "Owner" clear', "/giant view cycles to the game's own camera")
+g.on_join(owner)
+ok('camera "Owner" clear' == plugin.server.cmds[-2], "the chosen view is kept on join")
+g.command(owner, ["view", "top"])
+ok(plugin.economy.cfg[G.VIEW_CONFIG]["1"] == "top", "views are saved")
 
 # /giant again shrinks
 g.command(owner, [])

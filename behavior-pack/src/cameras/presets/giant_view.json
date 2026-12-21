@@ -4,8 +4,15 @@
     "identifier": "galaxy:giant_view",
     "inherit_from": "minecraft:follow_orbit",
     "radius": 0.1,
-    "view_offset": [0.0, 0.0],
-    "entity_offset": [0.0, 3.24, 0.0],
+    "view_offset": [
+      0.0,
+      0.0
+    ],
+    "entity_offset": [
+      0.0,
+      3.9,
+      0.0
+    ],
     "player_effects": true
   }
 }
