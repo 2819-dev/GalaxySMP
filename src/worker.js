@@ -49,6 +49,7 @@ import * as account from "./routes/account.js";
 import * as features from "./routes/features.js";
 import * as appeals from "./routes/appeals.js";
 import * as livemap from "./routes/map.js";
+import * as mapplaces from "./routes/mapplaces.js";
 import * as emoji from "./routes/emoji.js";
 import * as trades from "./routes/trades.js";
 import * as shops from "./routes/shops.js";
@@ -311,6 +312,9 @@ const routes = [
   ["GET", "/api/staff/todos", (req, env) => staffroom.todos(req, env)],
   ["POST", "/api/staff/todos", (req, env) => staffroom.todoAction(req, env)],
   ["POST", "/api/map/visit", (req, env) => livemap.mapVisit(req, env)],
+  ["GET", "/api/map/places/options", (req, env) => mapplaces.placeOptions(req, env)],
+  ["POST", "/api/map/places", (req, env) => mapplaces.createPlace(req, env)],
+  ["POST", "/api/map/places/:id", mapplaces.placeAction],
   ["GET", "/api/store/merch", (req, env) => merch.list(req, env)],
   ["POST", "/api/store/cart/quote", (req, env) => cart.quote(req, env)],
   ["POST", "/api/chat/messages/:id/thank", engage.thank],

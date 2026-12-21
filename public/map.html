@@ -44,9 +44,10 @@
         <h2 class="map-h">Online <span class="text-3" id="map-online-n"></span></h2>
         <div id="map-players" class="map-list"></div>
         <h2 class="map-h">Places</h2>
+        <div id="map-chips" class="map-chips" role="group" aria-label="Show"></div>
         <div id="map-places" class="map-list"></div>
         <div class="map-legend" aria-label="Legend">
-          <span><i class="lg-plot"></i>Free plot</span><span><i class="lg-public"></i>Player plot</span><span><i class="lg-shop"></i>Shop</span><span><i class="lg-area"></i>Area</span>
+          <span><i class="lg-plot"></i>Free plot</span><span><i class="lg-public"></i>Player plot</span><span><i class="lg-shop"></i>Shop</span><span><i class="lg-area"></i>Area</span><span><i class="lg-pin lg-town"></i>Town</span><span><i class="lg-pin lg-business"></i>Business</span><span><i class="lg-pin lg-landmark"></i>Landmark</span><span><i class="lg-pin lg-place"></i>Player place</span>
         </div>
       </aside>
       <div class="map-stage">
@@ -56,11 +57,13 @@
           <button class="btn btn-secondary btn-sm" type="button" id="map-zoom-out" aria-label="Zoom out">−</button>
           <button class="btn btn-secondary btn-sm map-3d-btn" type="button" id="map-3d" aria-pressed="false">3D</button>
           <button class="btn btn-secondary btn-sm map-showcase-btn" type="button" id="map-showcase"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Showcase</span></button>
+          <button class="btn btn-secondary btn-sm" type="button" id="map-add">Add a place</button>
           <button class="btn btn-secondary btn-sm" type="button" id="map-home">Spawn</button>
           <button class="btn btn-secondary btn-sm map-side-toggle" type="button" id="map-toggle" aria-expanded="false" aria-controls="map-side">Players</button>
         </div>
         <div class="map-coords" id="map-coords" aria-live="off"></div>
         <div class="map-tip" id="map-tip" hidden></div>
+        <div class="map-pick" id="map-pick" hidden role="status"><span>Tap the spot on the map for your place</span><button class="btn btn-secondary btn-sm" type="button" id="map-pick-cancel">Cancel</button></div>
         <div class="map-empty" id="map-empty" hidden>
           <b>The map is still empty</b>
           <span>It draws itself around players while they play. Check back after someone has been online.</span>

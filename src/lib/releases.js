@@ -1659,6 +1659,10 @@ Find it at galaxymc.us/partner.`,
     id: "2026-12-21-pm-bank-logo-interlock",
     title: "PM Bank has a new logo",
     body: `PM Bank's logo has been redesigned: a bold P set in front of an M so the two letters interlock, in two shades of green, next to the name PM Bank. It appears on every PM Bank card and on your balance in #Bank and the Galaxy Bank app when PM Bank is your bank.`,
+  },  {
+    id: "2026-12-21-map-places",
+    title: "The Server Map now shows towns, businesses, landmarks and player places",
+    body: `The Server Map has new places to find and visit. Towns appear around their shared plots in the town's colour, businesses can pin where they are, staff mark official landmarks with a gold star, and every player can add up to 5 places worth a visit: a build, a farm or a view. Use "Add a place" on the map and tap the spot. Filter the Places list by Towns, Businesses, Landmarks or Player places, and tap any place to read about it or visit it in game. The map legend colours are fixed too.`,
   },
   {
     id: "2026-12-21-car-crashes-insurance-fuel",

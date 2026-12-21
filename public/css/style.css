@@ -5184,3 +5184,26 @@ html[data-theme="light"] .mk-balance { color: rgb(160,110,8); }
   .tw-tabs { grid-template-columns: repeat(2, 1fr); }
   .tw-chat .tm-msg time { margin-left: auto; }
 }
+
+/* Server map: legend colours (they were all white: ".map-legend i" set the border colour back), place chips, pins and "Add a place" */
+.map-legend i.lg-plot { border-color: rgb(109, 220, 140); background: rgba(109, 220, 140, .15); }
+.map-legend i.lg-public { border-color: rgb(190, 140, 255); background: rgba(190, 140, 255, .2); }
+.map-legend i.lg-shop { border-color: rgb(255, 196, 60); background: rgba(255, 196, 60, .15); }
+.map-legend i.lg-area { border-color: rgb(111, 170, 255); background: rgba(111, 170, 255, .15); }
+.map-legend i.lg-pin { border-radius: 50%; border: 2px solid rgba(5, 7, 18, .85); }
+.map-legend i.lg-town { background: #2457eb; }
+.map-legend i.lg-business { background: #22c3e6; border-radius: 3px; }
+.map-legend i.lg-landmark { background: #f5b524; }
+.map-legend i.lg-place { background: #ec5fa8; }
+.map-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.map-chips:empty { display: none; }
+.map-chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; font-size: .76rem; cursor: pointer; }
+.map-chip:hover { color: var(--text); }
+.map-chip.on { background: #2457eb; border-color: #2457eb; color: #fff; }
+.map-pick { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 12px; background: rgba(8, 10, 24, .9); border: 1px solid var(--border); color: var(--text); font-size: .9rem; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
+body.map-picking #map-view { cursor: crosshair; }
+.mpl-kind { align-self: flex-start; justify-self: start; width: fit-content; padding: 3px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; background: rgba(36, 87, 235, .15); color: var(--text); }
+.mpl-landmark { background: rgba(245, 181, 36, .18); }
+.mpl-business { background: rgba(34, 195, 230, .16); }
+.mpl-place { background: rgba(236, 95, 168, .16); }
+@media (max-width: 760px) { .map-tools { flex-wrap: wrap; justify-content: flex-end; left: 12px; } }

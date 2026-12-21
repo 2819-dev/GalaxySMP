@@ -1,4 +1,5 @@
-"""Visit from the website: the Visit button on a public plot or a warp on galaxymc.us/map.
+"""Visit from the website: the Visit button on a public plot, a warp or a map place (town, business, landmark, player place)
+on galaxymc.us/map. Map places are "spot" visits (ref "x,z"): you land on the ground there, in the Overworld.
 
 If you're online, you're teleported (with the usual 3-second "don't move" wait). If you're offline, it waits
 for you and happens the next time you join. Plots: you land on the ground in front of the plot (Minecraft's
@@ -7,6 +8,15 @@ own /spreadplayers finds a safe spot, like /rtp). Warps: the warp's exact spot.
 
 from endstone_galaxylink.safety import later
 from endstone_galaxylink.teleport import where
+
+
+def parse_spot(ref):
+    """'x,z' from the website map -> (x, z), or None."""
+    try:
+        x, z = (int(round(float(v))) for v in str(ref).split(",")[:2])
+    except (TypeError, ValueError):
+        return None
+    return (x, z) if abs(x) < 29_000_000 and abs(z) < 29_000_000 else None
 
 
 class Visits:
@@ -19,6 +29,9 @@ class Visits:
 
     def target(self, kind, ref):
         """(label, spot or None, plot or None) for a visit, or None if it's gone / not public."""
+        if kind == "spot":
+            spot = parse_spot(ref)
+            return ("that place", None, {"x1": spot[0], "x2": spot[0], "z1": spot[1] + 2, "dim": "Overworld", "_spot": True}) if spot else None
         if kind == "warp":
             w = self.plugin.warps.find(str(ref))
             return (f"{w['ownerName']}'s warp {w['name']}", w["spot"], None) if w else None
@@ -49,7 +62,7 @@ class Visits:
         """Land on the ground just in front of the plot (its north edge, in the middle)."""
         server = self.plugin.server
         x = int((plot["x1"] + plot["x2"]) / 2)
-        z = int(plot["z1"]) - 2
+        z = int(plot["z1"]) - 2   # (a map place's spot is stored 2 further south, so this lands right on it)
         name = player.name.replace('"', "")
         if str(player.dimension.name).lower() != str(plot.get("dim", "Overworld")).lower():
             from endstone.level import Location
@@ -63,7 +76,7 @@ class Visits:
     def from_website(self, msg):
         xuid, kind, ref = str(msg.get("xuid")), msg.get("kind"), msg.get("ref")
         try:
-            if kind not in ("plot", "warp") or self.target(kind, ref) is None:
+            if kind not in ("plot", "warp", "spot") or self.target(kind, ref) is None:
                 ans = {"ok": False, "message": "That place isn't public any more."}
             else:
                 p = self.online(xuid)
