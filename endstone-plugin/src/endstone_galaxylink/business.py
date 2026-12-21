@@ -196,6 +196,9 @@ class Business:
         if lead and c.get("visibility") == "private":
             form.add_button(ui.button("Invite a player", "Private: only invited people see it"), icon="textures/ui/gsmp_mi_invite",
                             on_click=lambda p: self.invite_form(p, c))
+        if (market.get("me") or {}).get("canStaff"):
+            form.add_button(ui.button("Settings (staff)", f"{'Shop' if c.get('kind') == 'shop' else 'Company'} · {'private' if c.get('visibility') == 'private' else 'public'} · no fees"),
+                            icon="textures/ui/gsmp_mi_settings", on_click=lambda p: self.staff_settings(p, c))
         ui.back(form, self.open)
         player.send_form(form)
 
@@ -366,6 +369,34 @@ class Business:
                                str(int((e or {}).get("wage") or 0) // 100) if e else "")]
         player.send_form(ModalForm(title=ui.title(f"Change {e['name']}" if e else "Hire a player", "money"), controls=controls,
                                    submit_button="Save" if e else "Hire", on_submit=submit))
+
+    # ---------- staff: any company's settings ----------
+    KINDS = [("company", "Company"), ("shop", "Shop")]
+    VISIBILITY = [("public", "Public: anyone can see it and buy shares"), ("private", "Private: only members and invited people")]
+
+    def staff_settings(self, player, c):
+        """Staff (and the owner) change any company's name, type, visibility, industry and description, with no filing fees.
+        The website checks the rank; the owners see "Staff" in their company log."""
+        def at(pairs, key, default):
+            keys = [k for k, _ in pairs]
+            return keys.index(key) if key in keys else keys.index(default)
+
+        def submit(p, data):
+            try:
+                v = json.loads(data)
+            except ValueError:
+                return
+            pick = lambda pairs, i: pairs[int(i or 0)][0] if 0 <= int(i or 0) < len(pairs) else pairs[0][0]
+            body = {"ticker": c["ticker"], "name": str(v[0] or "").strip() or c["name"], "kind": pick(self.KINDS, v[1]),
+                    "visibility": pick(self.VISIBILITY, v[2]), "industry": pick(INDUSTRIES, v[3]), "description": str(v[4] or "").strip()}
+            self.act(p, "/api/biz/admin/company", body, lambda p2: self.company(p2, c["id"]))
+        player.send_form(ModalForm(title=ui.title(f"{c['name']} settings", "money"), controls=[
+            TextInput("Name", "3 to 28 characters", c.get("name") or ""),
+            Dropdown("Type", [l for _, l in self.KINDS], at(self.KINDS, c.get("kind"), "company")),
+            Dropdown("Visibility", [l for _, l in self.VISIBILITY], at(self.VISIBILITY, c.get("visibility"), "public")),
+            Dropdown("Industry", [l for _, l in INDUSTRIES], at(INDUSTRIES, c.get("industry"), "other")),
+            TextInput("Description", "Up to 200 characters", c.get("description") or ""),
+        ], submit_button="Save", on_submit=submit))
 
     # ---------- starting a company ----------
     def found_form(self, player):

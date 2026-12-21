@@ -1,7 +1,8 @@
 """Cash Registers (Shop Furniture): the checkout of a player's shop, run by the shop's business and its cashiers.
 
 Setting one up
-  Place a Cash Register inside a plot you own (staff: or inside a protected area) and tap it. Pick which of your Galaxy Business companies runs it (or none),
+  Place a Cash Register inside a plot you own (staff: or inside a protected area) and tap it. Pick which of your Galaxy Business companies runs it
+  (any company, not only shops; staff can pick any company on the server) or none,
   give it a name, choose who may work it and what cashiers earn per sale.
 
 Who can do what
@@ -50,6 +51,18 @@ def is_cashier(company, rule):
     if role != "employee":
         return False
     return rule == "team" or "cashier" in str(company.get("title") or "").lower()
+
+
+def register_companies(data, op=False):
+    """The companies a player can link a register to: any kind (a company or a shop) that they run as Founder or
+    Co-Founder. Staff (and ops) can pick any company on the server; theirs come first."""
+    if not data.get("ok", True):
+        return []
+    every = data.get("companies") or []
+    mine = [c for c in every if c.get("role") in ("founder", "cofounder")]
+    if not (op or (data.get("me") or {}).get("canStaff")):
+        return mine
+    return mine + sorted((c for c in every if c not in mine), key=lambda c: str(c.get("name") or "").lower())
 
 
 def may_own(plugin, p, plot):
@@ -157,15 +170,14 @@ class Registers:
         biz = getattr(self.plugin, "business", None)
 
         def got(p2, data):
-            companies = [c for c in (data.get("companies") or []) if c.get("role") in ("founder", "cofounder")] if data.get("ok", True) else []
-            self.settings_form(p2, k, plot, companies, new=True)
+            self.settings_form(p2, k, plot, register_companies(data, p2.is_op), new=True)
         if biz is None:
             return self.settings_form(p, k, plot, [], new=True)
         biz.ask(p, "GET", "/api/stocks", None, got)
 
     def settings_form(self, p, k, plot, companies, new=False):
         r = self.regs.get(k) or {}
-        names = ["None: it's just my shop"] + [f"{c['name']} ({c['ticker']})" for c in companies]
+        names = ["None: just me"] + [f"{c['name']} ({c['ticker']})" for c in companies]
         current = next((i + 1 for i, c in enumerate(companies) if str(c["id"]) == str(r.get("company"))), 0)
         rule_i = next((i for i, (v, _) in enumerate(RULES) if v == r.get("rule", "cashier")), 0)
 

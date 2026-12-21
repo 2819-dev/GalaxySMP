@@ -5,6 +5,7 @@ import { json, readJson, HttpError } from "../lib/http.js";
 import { requireUser } from "../lib/auth.js";
 import { can } from "../lib/perms.js";
 import { isOwner } from "../lib/names.js";
+import { INDUSTRIES } from "../../public/js/stock-math.js";
 
 async function staff(request, env) {
   const user = await requireUser(request, env);
@@ -66,7 +67,58 @@ export async function log(request, env, ctx, url) {
   return json({ ok: true, items: rows.map((r) => ({ actor: r.actor, action: r.action, detail: r.detail, at: r.created_at, company: r.name, ticker: r.ticker })) });
 }
 
+const companyOut = (c) => ({ id: Number(c.id), name: c.name, ticker: c.ticker, kind: c.kind, visibility: c.visibility || "public", industry: c.industry || "other",
+  description: c.description || "", owner: c.owner_name, frozen: Boolean(c.frozen_at) });
+
+// GET /api/biz/admin/company?ticker=   One company's settings, private or not.
+export async function companyGet(request, env, ctx, url) {
+  await staff(request, env);
+  const sql = getDb(env);
+  const ticker = String(url.searchParams.get("ticker") || "").trim().toUpperCase();
+  const [c] = await sql`SELECT * FROM companies WHERE ticker = ${ticker} AND status = 'active'`;
+  if (!c) throw new HttpError(404, "No active company has that ticker.");
+  return json({ ok: true, company: companyOut(c), industries: INDUSTRIES });
+}
+
+// POST /api/biz/admin/company { ticker, name?, kind?, visibility?, industry?, description? }
+// Staff change any company's settings, with no filing fees. The owners see "Staff" in their management log.
+export async function companySet(request, env) {
+  const user = await staff(request, env);
+  const body = await readJson(request);
+  const sql = getDb(env);
+  const ticker = String(body.ticker || "").trim().toUpperCase();
+  const [c] = await sql`SELECT * FROM companies WHERE ticker = ${ticker} AND status = 'active'`;
+  if (!c) throw new HttpError(404, "No active company has that ticker.");
+  const next = { name: c.name, kind: c.kind, visibility: c.visibility || "public", industry: c.industry || "other", description: c.description || "" };
+  if (body.name != null) {
+    const name = String(body.name).replace(/\s+/g, " ").trim().slice(0, 28);
+    if (name.length < 3) throw new HttpError(400, "The name needs at least 3 characters.");
+    if (name.toLowerCase() !== String(c.name).toLowerCase()) {
+      const [dupe] = await sql`SELECT 1 AS x FROM companies WHERE lower(name) = lower(${name}) AND id <> ${Number(c.id)} LIMIT 1`;
+      if (dupe) throw new HttpError(409, "A company already uses that name.");
+    }
+    next.name = name;
+  }
+  if (body.kind != null) next.kind = body.kind === "shop" ? "shop" : "company";
+  if (body.visibility != null) next.visibility = body.visibility === "private" ? "private" : "public";
+  if (body.industry != null) {
+    if (!INDUSTRIES.some(([k]) => k === body.industry)) throw new HttpError(400, "Choose an industry from the list.");
+    next.industry = body.industry;
+  }
+  if (body.description != null) next.description = String(body.description).trim().slice(0, 200);
+  const changed = Object.keys(next).filter((k) => next[k] !== ((k === "visibility" ? c.visibility || "public" : k === "industry" ? c.industry || "other" : c[k]) ?? ""));
+  if (!changed.length) return json({ ok: true, message: "Nothing changed.", company: companyOut(c) });
+  const [row] = await sql`UPDATE companies SET name = ${next.name}::text, kind = ${next.kind}::text, visibility = ${next.visibility}::text,
+      industry = ${next.industry}::text, description = ${next.description}::text WHERE id = ${Number(c.id)} RETURNING *`;
+  const what = changed.map((k) => (k === "description" ? "description" : `${k}: ${next[k]}`)).join(", ");
+  await sql`INSERT INTO company_log (company_id, actor, action, detail) VALUES (${c.id}::bigint, 'Staff', 'settings', ${what}::text)`;
+  await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, 'biz.settings', ${JSON.stringify({ ticker, ...Object.fromEntries(changed.map((k) => [k, next[k]])) })}::jsonb)`;
+  return json({ ok: true, message: `Saved ${next.name}: ${what}.`, company: companyOut(row) });
+}
+
 export const routes = [
+  ["GET", "/api/biz/admin/company", companyGet],
+  ["POST", "/api/biz/admin/company", companySet],
   ["GET", "/api/biz/admin/overview", overview],
   ["POST", "/api/biz/admin/freeze", freeze],
   ["GET", "/api/biz/admin/log", log],

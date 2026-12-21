@@ -114,12 +114,13 @@ function shape(c, extra = {}) {
 export async function listStocks(request, env) {
   const sql = getDb(env);
   const who = await me(request, env, sql);
+  const staffView = can(who.user, "manage_economy");   // staff (and the owner) see private companies too
   const rows = await sql`
     SELECT c.*,
       (SELECT price_after FROM stock_trades t WHERE t.company_id = c.id AND t.created_at < now() - interval '24 hours' ORDER BY t.id DESC LIMIT 1) AS p24,
       (SELECT price_after FROM stock_trades t WHERE t.company_id = c.id AND t.side = 'found' LIMIT 1) AS p0,
       (SELECT COALESCE(sum(cents), 0) FROM stock_trades t WHERE t.company_id = c.id AND t.side IN ('buy', 'sell') AND t.created_at > now() - interval '24 hours') AS vol24
-      FROM companies c WHERE c.status = 'active' AND (c.visibility = 'public' OR (${who.xuid}::text IS NOT NULL AND (c.owner_xuid = ${who.xuid}::text
+      FROM companies c WHERE c.status = 'active' AND (c.visibility = 'public' OR ${staffView}::boolean OR (${who.xuid}::text IS NOT NULL AND (c.owner_xuid = ${who.xuid}::text
         OR EXISTS (SELECT 1 FROM stock_holdings h WHERE h.company_id = c.id AND h.xuid = ${who.xuid}::text AND h.shares > 0)
         OR EXISTS (SELECT 1 FROM company_invites i WHERE i.company_id = c.id AND i.xuid = ${who.xuid}::text)
         OR EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.xuid = ${who.xuid}::text))))
@@ -185,7 +186,7 @@ export async function listStocks(request, env) {
   for (const x of hold) { const w = worth.get(x.xuid) || { name: x.name, value: 0, positions: 0 }; w.value += Math.round(Number(x.shares) * (price.get(Number(x.company_id)) || 0)); w.positions += 1; worth.set(x.xuid, w); }
   const leaders = [...worth.values()].sort((a, b) => b.value - a.value).slice(0, 10);
   return json({
-    ok: true, me: { linked: Boolean(who.xuid), name: who.name, balance: who.balance, canStaff: can(who.user, "manage_economy") },
+    ok: true, me: { linked: Boolean(who.xuid), name: who.name, balance: who.balance, canStaff: staffView },
     portfolio: { value, cost, pnl: value - cost, positions: held.length }, companies,
     orders, market, leaders,
     rules: { total: TOTAL_SHARES, founder: FOUNDER_SHARES, pool: POOL_START, seedMin: SEED_MIN, seedMax: SEED_MAX, founderMinKeep: FOUNDER_MIN_KEEP, lockDays: FOUNDER_LOCK_DAYS, maxPerTrade: MAX_PER_TRADE, maxCompanies: slots.limit, companies: mineCount, plan: slots.plan, extraSlots: slots.extra },
@@ -201,7 +202,7 @@ export async function stockDetail(request, env, ctx, url, params) {
   const who = await me(request, env, sql);
   const id = Number(params.id);
   const [c] = await sql`SELECT c.*, (SELECT COALESCE(sum(cents), 0) FROM stock_trades t WHERE t.company_id = c.id AND t.side IN ('buy', 'sell') AND t.created_at > now() - interval '24 hours') AS vol24 FROM companies c WHERE c.id = ${id}`;
-  if (!c || !(await canSee(sql, c, who.xuid))) throw new HttpError(404, "That company doesn't exist.");
+  if (!c || !(await canSee(sql, c, who.xuid, who.user))) throw new HttpError(404, "That company doesn't exist.");
   const [chart, holders, recent, mineRow, ath, divs, wrow, splits] = await Promise.all([
     sql`SELECT price_after, created_at FROM stock_trades WHERE company_id = ${id} AND side <> 'dividend' AND created_at > now() - ${RANGES[range]}::interval ORDER BY id DESC LIMIT 1500`,
     sql`SELECT name, xuid, shares FROM stock_holdings WHERE company_id = ${id} AND shares > 0 ORDER BY shares DESC LIMIT 8`,
@@ -566,9 +567,11 @@ const MAX_COFOUNDERS = 3;
 const POST_MAX = 280;
 const KEEP_POSTS = 300;
 
-// Who may see a private company: its founder, shareholders, employees and people the Founder invited.
-async function canSee(sql, c, xuid) {
+// Who may see a private company: its founder, shareholders, employees and people the Founder invited (and staff,
+// when the signed-in user is passed).
+async function canSee(sql, c, xuid, user = null) {
   if (c.visibility !== "private") return true;
+  if (user && can(user, "manage_economy")) return true;
   if (!xuid) return false;
   if (xuid === c.owner_xuid) return true;
   const [r] = await sql`SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM stock_holdings WHERE company_id = ${Number(c.id)} AND xuid = ${xuid} AND shares > 0)

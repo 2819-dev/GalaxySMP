@@ -23,6 +23,7 @@ export const ALLOWED = [
   ["POST", /^\/api\/stocks\/\d{1,12}\/(buy|sell)$/],
   ["POST", /^\/api\/stocks\/\d{1,12}\/(employees|employees\/remove|payroll|invites)$/],
   ["POST", /^\/api\/stocks\/\d{1,12}\/(jobs\/apply|applications\/decide)$/],
+  ["POST", /^\/api\/biz\/admin\/company$/],                    // staff: change any company's settings (the route checks the rank)
 ];
 
 export function allowed(method, path) {

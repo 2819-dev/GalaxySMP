@@ -47,6 +47,18 @@ ok(R.is_cashier({"role": "employee", "title": "Miner"}, "team"), "...but are wit
 ok(R.is_cashier({"role": "founder"}, "cashier") and R.is_cashier({"role": "cofounder"}, "cashier"), "Founders and Co-Founders always are")
 ok(not R.is_cashier({"role": "shareholder"}, "team") and not R.is_cashier(None, "team"), "shareholders and strangers aren't")
 ok(not R.is_cashier({"role": "founder"}, "owner"), "only-me rule: nobody else")
+
+# which companies a register can be linked to: any kind; staff see every company
+market = {"ok": True, "me": {"canStaff": False}, "companies": [
+    {"id": 1, "name": "Zed Mining", "kind": "company", "role": "founder"},
+    {"id": 2, "name": "Apple Shop", "kind": "shop", "role": "cofounder"},
+    {"id": 3, "name": "Bee Co", "kind": "company", "role": "employee"},
+    {"id": 4, "name": "Alpha Corp", "kind": "company", "role": None}]}
+ok([c["id"] for c in R.register_companies(market)] == [1, 2], "players: companies and shops they run")
+ok([c["id"] for c in R.register_companies(market, op=True)] == [1, 2, 4, 3], "ops: theirs first, then every other company")
+market["me"]["canStaff"] = True
+ok(len(R.register_companies(market)) == 4, "website staff see every company too")
+ok(R.register_companies({"ok": False, "error": "x"}) == [], "a website error gives no companies")
 ok(R.cut_of(10_000, 5) == 500 and R.cut_of(10_000, 90) == 2_500 and R.cut_of(999, 0) == 0, "the cut is a % of the sale, at most 25%")
 
 # ---------- a small world ----------

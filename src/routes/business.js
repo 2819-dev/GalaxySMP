@@ -36,7 +36,7 @@ export async function businessView(request, env, ctx, url, params) {
   const sql = getDb(env);
   const who = await me(request, env, sql);
   const c = await loadActive(sql, Number(params.id));
-  if (!(await canSee(sql, c, who.xuid))) throw new HttpError(404, "That company isn't on the market.");
+  if (!(await canSee(sql, c, who.xuid, who.user))) throw new HttpError(404, "That company isn't on the market.");
   const id = Number(c.id);
   const T = await tierFor(env, sql, c);
   const role = who.xuid ? await roleOf(sql, c, who.xuid) : null;

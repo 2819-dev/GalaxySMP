@@ -1404,6 +1404,15 @@ Find it at galaxymc.us/partner.`,
 - **Protected areas:** staff (and players on an area's bypass list) can set up a register inside a protected area, like a shop at spawn, and own it just like in a plot. Cashiers and customers use it the same way.
 - **Needs the update:** this uses **blocks pack 1.0.53** and **icons pack 1.48.0** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.122.0**.`,
   },
+  {
+    id: "2026-12-21-staff-company-settings",
+    title: "Staff can edit any company, and registers work for any business",
+    body: `Staff can now change any Galaxy Business company's settings, and Cash Registers work with every kind of business.
+- **Staff company settings:** on the website, open a company and pick **Settings (staff)**. In game, open **/business**, pick the company and tap **Settings (staff)**. Staff can change the name, whether it's a company or a shop, public or private, the industry and the description, with no filing fees. The owners see "Staff" in their company log.
+- **Private companies:** staff can now see and open private companies too, so they can help or switch them back.
+- **Cash Registers for any business:** a register can be linked to any company you run, not only shops. Staff can link a register to any company on the server.
+- **Needs the update:** the in-game part uses **GalaxyLink 2.123.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

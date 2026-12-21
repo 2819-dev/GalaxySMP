@@ -291,7 +291,8 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
     if (c.mine) {
       extra.push(h("button", { type: "button", class: "btn btn-secondary", text: "Pay a dividend", onclick: () => dividendDialog(c, id) }));
     }
-    if (data.me?.canStaff) extra.push(h("button", { type: "button", class: "btn btn-secondary sx-danger", text: "Delist (staff)", onclick: () => delist(c) }));
+    if (data.me?.canStaff) extra.push(h("button", { type: "button", class: "btn btn-secondary", text: "Settings (staff)", onclick: () => staffSettings(c) }),
+      h("button", { type: "button", class: "btn btn-secondary sx-danger", text: "Delist (staff)", onclick: () => delist(c) }));
 
     openDialog({
       title: `${c.visibility === "private" ? "🔒 " : ""}${c.name} (${c.ticker})`,
@@ -459,6 +460,27 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
       actions: [{ label: "Cancel" }, { label: "Pay", kind: "primary", onClick: async () => {
         const r = await postJson(`/api/stocks/${id}/dividend`, { perShare: Math.round(Number(per.value) * 100) });
         toast(r.message || "Paid."); load();
+      } }],
+    });
+  }
+
+  // Staff change any company's settings, with no filing fees (the owners see "Staff" in their log).
+  function staffSettings(c) {
+    const id = (k) => `sxs-${k}-${c.id}`;
+    const opt = (pairs, cur) => pairs.map(([k, l]) => h("option", { value: k, text: l, selected: k === cur }));
+    const name = h("input", { class: "input", id: id("name"), value: c.name, maxlength: 28 });
+    const kind = h("select", { class: "input", id: id("kind") }, ...opt([["company", "Company"], ["shop", "Shop"]], c.kind === "shop" ? "shop" : "company"));
+    const vis = h("select", { class: "input", id: id("vis") }, ...opt([["public", "Public: anyone can see it and buy shares"], ["private", "Private: only members and invited people"]], c.visibility || "public"));
+    const ind = h("select", { class: "input", id: id("ind") }, ...opt(INDUSTRIES, c.industry || "other"));
+    const desc = h("textarea", { class: "input", id: id("desc"), maxlength: 200, rows: 3 });
+    desc.value = c.description || "";
+    openDialog({
+      title: `${c.name} settings (staff)`,
+      body: h("div", { class: "form" }, field("Name", name), field("Type", kind), field("Visibility", vis), field("Industry", ind), field("Description", desc),
+        h("p", { class: "hint", text: "No filing fees. The owners see \"Staff\" in their company log." })),
+      actions: [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: async () => {
+        const r = await postJson("/api/biz/admin/company", { ticker: c.ticker, name: name.value, kind: kind.value, visibility: vis.value, industry: ind.value, description: desc.value });
+        toast(r.message || "Saved."); load();
       } }],
     });
   }

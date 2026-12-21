@@ -15,4 +15,6 @@ test("the game can only reach the Business routes it needs", () => {
   assert.ok(!allowed("POST", "/api/stocks/12/payroll/../dissolve"));
   assert.ok(!allowed("GET", "/api/admin/users"));
   assert.ok(!allowed("DELETE", "/api/stocks/12"));
+  assert.ok(allowed("POST", "/api/biz/admin/company"));        // staff settings (the route checks the rank)
+  assert.ok(!allowed("POST", "/api/biz/admin/freeze"));
 });
