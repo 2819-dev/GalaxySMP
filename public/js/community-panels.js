@@ -136,11 +136,8 @@ export function showPanel(channel, context) {
       { key: "clubs", label: "Clubs", icon: "users", render: f.renderClubs },
     ], { current: /^#town-chat\/clubs/.test(location.hash) || helpers.sub === "clubs" ? "clubs" : "towns", hashFor: (k) => (k === "clubs" ? "#town-chat/clubs" : "#town-chat") })),
     marketplace: (el) => import("/js/marketplace.js").then((m) => m.renderMarketplace(el, helpers)),
-    companies: (el) => import("/js/stocks.js").then((m) => {
-      const body = h("div", { class: "sx-app" });
-      el.append(body);
-      helpers.setCleanup?.(m.mountStocks(body, { toast: helpers.toast, channel: true }));
-    }),
+    // #Business: the Galaxy Business network (Feed, People, Jobs, Companies, Market), the same as the Biz app
+    companies: (el) => import("/js/community-business.js").then((m) => m.renderBusiness(el, helpers)),
     auction: (el) => import("/js/marketplace.js").then((m) => m.renderMarketplace(el, helpers)),
     bank: (el) => import("/js/bank.js").then((m) => {
       const body = h("div", { class: "sx-app" });

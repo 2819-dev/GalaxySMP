@@ -1864,7 +1864,15 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
 - **Jobs:** every open job in one list with search, and one-tap applications.
 - **Companies:** all your companies in one place with Manage and Page buttons, plus Start a company and company search. Company pages have a new **Posts** tab, and the company workspace now shows its main tabs up front with the rest under **More tools**.
 - **Removed:** Projects and gigs, the Showcase, the Talent marketplace, mentors, co-founder matching, hiring fairs, trending skills, sponsored spots, referrals, bookings, share gifts, streaks, collections and saved replies.`,
+  },  {
+    id: "2026-12-21-business-plans-store",
+    title: "Business plans in the Store, company logos and a new #Business",
+    body: `More updates for Galaxy Business.
+- **Business plans in the Store:** BIZ Studio and BIZ Creator are now in the Store under **Shop > Business plans**, for 30 days or a year. BIZ+ and BIZ Pro+ still come with Galaxy+ and Galaxy Pro+. Extra company slots (add-ons) are in **Shop > Company slots**.
+- **#Business** in Community is now the same professional network as the Galaxy Business app: Feed, People, Jobs, Companies and the Market.
+- **Company logos:** companies can now show a logo, and the GalaxySMP banks and card networks show theirs.`,
   },
+
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

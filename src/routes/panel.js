@@ -481,6 +481,9 @@ export async function giveShopItem(env, sql, p, body, user, source = "staff") {
     await sql`UPDATE players SET balance_cents = coalesce(balance_cents, 0) + ${item.cents}, balance_at = now() WHERE xuid = ${p.xuid}`;
   } else if (item.id === "extra_plot") {
     await sql`UPDATE players SET extra_plots = extra_plots + 1 WHERE xuid = ${p.xuid}`;
+  } else if (item.bizPass) {  // Galaxy Business pass (BIZ Studio / BIZ Creator): adds the days
+    const { grantPass } = await import("./bizplans.js");
+    await grantPass(sql, p.xuid, item.bizPass, option.days, option.price);
   } else if (item.companies) {  // Stock Market company slots (kept forever)
     await sql`UPDATE players SET extra_companies = extra_companies + ${item.companies}::int WHERE xuid = ${p.xuid}`;
   } else if (item.id === "extra_shop_plot") {

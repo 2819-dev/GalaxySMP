@@ -363,7 +363,7 @@ const CAT_LINES = {
   effects: "Handy boosts that last while you play.",
   cosmetics: "Stand out wherever you go.",
 };
-const CAT_ICON = { devices: "cube", money: "coins", packs: "gift", bundles: "bag", plots: "homes", companies: "bag", effects: "moon", cosmetics: "sparkles" };
+const CAT_ICON = { devices: "cube", money: "coins", packs: "gift", bundles: "bag", plots: "homes", companies: "bag", business: "bag", effects: "moon", cosmetics: "sparkles" };
 // Pixel-art graphics (the same set as the rank badges) for every plan, category and item.
 const PIX = {
   free: "tree", plus: "star", pro: "wingeddiamond",

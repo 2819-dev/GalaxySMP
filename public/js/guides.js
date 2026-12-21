@@ -142,7 +142,15 @@ A plot with a mortgage can't be sold or rented out until it's paid off. See your
 
 ## Companies
 - All your companies are in one place: **Manage** opens the workspace (Overview, Posts, Team, Money, Store, Insights, Settings, and **More tools**). **Page** opens the public company page.
-- Follow a company from its page to see its posts in your feed.` },
+- Follow a company from its page to see its posts in your feed.
+
+## On the website
+- **Community > #Business** has the same Feed, People, Jobs and Companies, plus the **Market** (the stock market).
+
+## Plans and add-ons
+- **BIZ+** and **BIZ Pro+** come with Galaxy+ and Galaxy Pro+.
+- **BIZ Studio** and **BIZ Creator** are bought in the **Store** (Shop > Business plans), for 30 days or a year. Buying again adds time.
+- Add-ons: extra **company slots** are in the Store (Shop > Company slots) and are yours to keep.` },
   { id: "industry", group: "Money and business", icon: "scroll", title: "Licenses and permits",
     summary: "Business licenses, street vendor and event permits, and how approval works.",
     keywords: "license permit vendor street event government approve deny factory warehouse wholesale franchise branch",

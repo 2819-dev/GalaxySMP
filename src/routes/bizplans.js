@@ -14,12 +14,31 @@ import { isOwner } from "../lib/names.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { me, linked, debit, pay, dollars } from "./stocks.js";
 import { notify } from "./notify.js";
+import { SHOP_ITEMS } from "../store/shop.js";
 import {
   PLAN_DEFS, PASS, FOUNDER, SPEC, ENT_KEYS, BADGE_NAMES, SUPPORT_NAMES, loadOverrides, resolveCatalog, sanitizeOverrides, passPrice, passDays, getEntitlements, usageOf,
 } from "../lib/bizplans.js";
 
 export { getEntitlements };
 const STORE_URL = "https://galaxymc.us/store";
+// BIZ Studio and BIZ Creator are real-money Store items now (Hillel, 2026-12-21), like Galaxy+ and Galaxy Pro+. Their Store prices:
+const STORE_ITEM = { studio: "biz_studio", creator: "biz_creator" };
+function storePrice(plan) {
+  const it = SHOP_ITEMS[STORE_ITEM[plan]];
+  if (!it) return null;
+  const o = (id) => it.options.find((x) => x.id === id)?.price ?? null;
+  return { month: o("month"), year: o("year"), item: it.id, url: `${STORE_URL}#shop` };
+}
+// Adds days to a pass (called when the Store delivers a BIZ Studio or BIZ Creator purchase). Never charges anything.
+export async function grantPass(sql, xuid, plan, days, usdCents = 0) {
+  if (!PLAN_DEFS[plan] || PLAN_DEFS[plan].via !== "pass") throw new HttpError(400, "That isn't a Galaxy Business pass.");
+  const d = Math.max(1, Math.floor(Number(days) || 30));
+  await sql`INSERT INTO biz_plan_passes (xuid, plan, term, expires_at, last_paid_cents, auto_renew)
+    VALUES (${xuid}::text, ${plan}::text, ${d >= 365 ? "year" : "month"}::text, now() + make_interval(days => ${d}::int), 0, false)
+    ON CONFLICT (xuid, plan) DO UPDATE SET expires_at = GREATEST(biz_plan_passes.expires_at, now()) + make_interval(days => ${d}::int), auto_renew = false,
+      reminded_for = NULL, ended_notified = NULL, renew_try_at = NULL, updated_at = now()`;
+  await sql`INSERT INTO biz_plan_orders (xuid, plan, term, kind, cents, status, message) VALUES (${xuid}::text, ${plan}::text, ${d >= 365 ? "year" : "month"}::text, 'buy', 0, 'done', ${`Store purchase ($${(Number(usdCents) / 100).toFixed(2)})`}::text)`.catch(() => {});
+}
 const SHOWN = ["free", "plus", "creator", "pro", "studio"];
 const STAFF_PLANS = ["plus", "pro", "studio", "creator"];
 
@@ -49,7 +68,7 @@ function catalogView(cat) {
   return SHOWN.map((key) => {
     const c = cat[key];
     return { key, name: c.name, tagline: c.tagline, via: c.via, galaxyName: c.galaxyName || null, popular: Boolean(c.popular), limits: c.limits, buyable: c.buyable,
-      price: c.via === "pass" ? { month: c.price, year: passPrice(key, "year", cat), yearSaves: c.price * 12 - passPrice(key, "year", cat) } : null };
+      store: c.via === "pass" ? storePrice(key) : null };
   });
 }
 const passState = (r, cat) => ({ plan: r.plan, name: cat[r.plan]?.name || r.plan, term: r.term, expiresAt: r.expires_at, daysLeft: daysLeft(r.expires_at), autoRenew: Boolean(r.auto_renew),
@@ -87,49 +106,10 @@ async function myEntitlements(request, env) {
 // ---------------------------------------------------------------------------------------------------------------------
 // POST /api/biz/plans/pass { plan: "studio"|"creator", term: "month"|"year", expectCents? }
 export async function buyPass(request, env) {
+  // Passes are real-money Store items now: in-game money can't buy them any more.
   const sql = getDb(env);
-  const who = linked(await me(request, env, sql));
-  await rateLimit(env, "POLL_LIMITER", `bizplans:buy:${who.user.id}`);
-  const body = await readJson(request);
-  const plan = String(body.plan || ""), term = body.term === "year" ? "year" : "month";
-  const cat = resolveCatalog(await loadOverrides(sql));
-  const def = cat[plan];
-  if (!def || def.via !== "pass") throw new HttpError(400, "That plan can't be bought here. BIZ+ and BIZ Pro+ come with Galaxy+ and Galaxy Pro+.");
-  if (!def.buyable) throw new HttpError(409, `${def.name} isn't on sale right now.`);
-  const cents = passPrice(plan, term, cat), days = passDays(term);
-  if (body.expectCents !== undefined && Number(body.expectCents) !== cents) throw new HttpError(409, `The price changed to ${dollars(cents)}. Look at it again and confirm.`);
-  const [cur] = await sql`SELECT expires_at, expires_at > now() + make_interval(days => ${PASS.maxStackDays}::int) AS full FROM biz_plan_passes WHERE xuid = ${who.xuid} AND plan = ${plan}`;
-  if (cur?.full) throw new HttpError(400, `You already have ${def.name} for more than a year. Come back closer to the end date.`);
-  if (who.balance != null && who.balance < cents) throw new HttpError(409, `${def.name} costs ${dollars(cents)} and you have ${dollars(who.balance)}. Nothing was taken.`);
-
-  // 1. claim: one purchase at a time per member
-  const [order] = await sql`INSERT INTO biz_plan_orders (xuid, plan, term, kind, cents)
-    SELECT ${who.xuid}::text, ${plan}::text, ${term}::text, 'buy', ${cents}::bigint
-     WHERE NOT EXISTS (SELECT 1 FROM biz_plan_orders WHERE xuid = ${who.xuid}::text AND status = 'pending' AND created_at > now() - interval '2 minutes') RETURNING id`;
-  if (!order) throw new HttpError(409, "Your last purchase is still being processed. Wait a moment and look again before you try once more.");
-  // 2. take the money (the game server decides). If it fails nothing happened.
-  try { await debit(env, who.xuid, cents, `${def.name} pass (${term === "year" ? "1 year" : "30 days"})`); }
-  catch (e) {
-    await sql`UPDATE biz_plan_orders SET status = 'failed', message = ${String(e.message || "").slice(0, 200)}::text WHERE id = ${order.id}`;
-    throw e;
-  }
-  // 3. add the days in one statement; any failure here pays the money back
-  let row;
-  try {
-    [row] = await sql`INSERT INTO biz_plan_passes (xuid, plan, term, expires_at, last_paid_cents)
-      VALUES (${who.xuid}::text, ${plan}::text, ${term}::text, now() + make_interval(days => ${days}::int), ${cents}::bigint)
-      ON CONFLICT (xuid, plan) DO UPDATE SET expires_at = GREATEST(biz_plan_passes.expires_at, now()) + make_interval(days => ${days}::int), term = EXCLUDED.term,
-        last_paid_cents = EXCLUDED.last_paid_cents, reminded_for = NULL, ended_notified = NULL, renew_try_at = NULL, updated_at = now() RETURNING expires_at`;
-    if (!row) throw new Error("no row");
-  } catch (e) {
-    console.error("plan pass activation failed, refunding", e?.message || e);
-    try { await pay(env, sql, who.xuid, who.name, cents, `${def.name} pass refund`); await sql`UPDATE biz_plan_orders SET status = 'refunded', message = 'Could not activate' WHERE id = ${order.id}`; }
-    catch (e2) { console.error("PLAN REFUND FAILED", who.xuid, cents, e2?.message || e2); await sql`UPDATE biz_plan_orders SET status = 'refund_failed' WHERE id = ${order.id}`.catch(() => {}); }
-    throw new HttpError(500, `We couldn't switch on ${def.name}, so your ${dollars(cents)} is being paid back to your in-game balance.`);
-  }
-  await sql`UPDATE biz_plan_orders SET status = 'done' WHERE id = ${order.id}`;
-  const ent = await getEntitlements(sql, { xuid: who.xuid, userId: who.user.id, env });
-  return json({ ok: true, message: `${def.name} is on until ${niceDate(row.expires_at)}. ${dollars(cents)} was taken from your balance.`, expiresAt: row.expires_at, entitlements: publicEnt(ent) });
+  linked(await me(request, env, sql));
+  throw new HttpError(410, "BIZ Studio and BIZ Creator are bought in the Galaxy Store now (galaxymc.us/store, Shop > Business plans). Nothing was taken.");
 }
 
 // POST /api/biz/plans/trial: 7 days of Pro-level features, once per member, ever
@@ -153,6 +133,7 @@ export async function setAutoRenew(request, env) {
   await rateLimit(env, "POLL_LIMITER", `bizplans:auto:${who.user.id}`);
   const body = await readJson(request);
   const on = body.on === true, plan = String(body.plan || "");
+  if (on) throw new HttpError(410, "Passes don't renew with in-game money any more. Add time in the Galaxy Store when you want it.");
   const [r] = await sql`UPDATE biz_plan_passes SET auto_renew = ${on}::boolean, updated_at = now() WHERE xuid = ${who.xuid} AND plan = ${plan} AND expires_at > now() RETURNING plan, term, expires_at`;
   if (!r) throw new HttpError(404, "You don't have that pass right now.");
   const cat = resolveCatalog(await loadOverrides(sql));
@@ -261,33 +242,8 @@ export async function adminOverridesSet(request, env) {
 // ---------------------------------------------------------------------------------------------------------------------
 // cron (every 5 minutes; every step is guarded by the state in the database, so running twice is harmless)
 async function renewals(env, sql) {
-  const cat = resolveCatalog(await loadOverrides(sql));
-  // The wait for an offline server is over: stop trying and let the pass end.
-  const lapsed = await sql`UPDATE biz_plan_passes SET auto_renew = false, updated_at = now()
-                            WHERE auto_renew AND expires_at < now() - make_interval(hours => ${PASS.renewGiveUpHours}::int) RETURNING xuid, plan`;
-  for (const l of lapsed) await tell(env, sql, l.xuid, "Your pass wasn't renewed", `${cat[l.plan]?.name || "Your pass"} couldn't be renewed because the game server was offline. Nothing was taken.`);
-  const due = await sql`SELECT xuid, plan, term, expires_at::text AS exp FROM biz_plan_passes
-                         WHERE auto_renew AND expires_at <= now() + make_interval(hours => ${PASS.renewWindowHours}::int) AND (renew_try_at IS NULL OR renew_try_at < now() - interval '10 minutes') ORDER BY expires_at LIMIT 40`;
-  for (const r of due) {
-    const def = cat[r.plan];
-    const [claim] = await sql`UPDATE biz_plan_passes SET renew_try_at = now() WHERE xuid = ${r.xuid} AND plan = ${r.plan} AND expires_at = ${r.exp}::timestamptz AND auto_renew
-                                AND (renew_try_at IS NULL OR renew_try_at < now() - interval '10 minutes') RETURNING xuid`;
-    if (!claim) continue;
-    if (!def || def.via !== "pass" || !def.buyable) { await sql`UPDATE biz_plan_passes SET auto_renew = false WHERE xuid = ${r.xuid} AND plan = ${r.plan}`; continue; }
-    const cents = passPrice(r.plan, r.term, cat), days = passDays(r.term);
-    try { await debit(env, r.xuid, cents, `${def.name} pass renewal`); }
-    catch (e) {
-      if (e?.offline) continue;   // the server is offline: nothing was taken, try again soon
-      await sql`UPDATE biz_plan_passes SET auto_renew = false, updated_at = now() WHERE xuid = ${r.xuid} AND plan = ${r.plan}`;
-      await tell(env, sql, r.xuid, "Your pass wasn't renewed", `${def.name} needs ${dollars(cents)} to renew and the payment didn't go through, so nothing was taken. It ends on ${niceDate(r.exp)}.`);
-      continue;
-    }
-    const [ok] = await sql`UPDATE biz_plan_passes SET expires_at = expires_at + make_interval(days => ${days}::int), last_paid_cents = ${cents}::bigint, reminded_for = NULL, ended_notified = NULL, renew_try_at = NULL, updated_at = now()
-                             WHERE xuid = ${r.xuid} AND plan = ${r.plan} AND expires_at = ${r.exp}::timestamptz RETURNING expires_at`;
-    if (!ok) { await pay(env, sql, r.xuid, "", cents, `${def.name} pass refund`).catch((e) => console.error("PLAN RENEW REFUND FAILED", r.xuid, cents, e?.message)); continue; }
-    await sql`INSERT INTO biz_plan_orders (xuid, plan, term, kind, cents, status) VALUES (${r.xuid}::text, ${r.plan}::text, ${r.term}::text, 'renew', ${cents}::bigint, 'done')`;
-    await tell(env, sql, r.xuid, "Your pass renewed", `${def.name} renewed for ${dollars(cents)} and now runs until ${niceDate(ok.expires_at)}. You can switch off auto-renew on the Plans page.`);
-  }
+  // Passes are bought with real money in the Store now, so nothing renews with in-game money: switch any old auto-renew off.
+  await sql`UPDATE biz_plan_passes SET auto_renew = false, updated_at = now() WHERE auto_renew`;
 }
 async function reminders(env, sql) {
   const cat = resolveCatalog(await loadOverrides(sql));
@@ -296,9 +252,7 @@ async function reminders(env, sql) {
                           RETURNING xuid, plan, term, expires_at, auto_renew`;
   for (const p of soon) {
     const name = cat[p.plan]?.name || "Your pass", price = passPrice(p.plan, p.term, cat);
-    await tell(env, sql, p.xuid, `${name} ends soon`, p.auto_renew
-      ? `It renews on ${niceDate(p.expires_at)} for ${dollars(price)} if you have it. You can switch auto-renew off on the Plans page.`
-      : `It ends on ${niceDate(p.expires_at)}. Renew for ${dollars(price)} on the Plans page to keep it.`);
+    await tell(env, sql, p.xuid, `${name} ends soon`, `It ends on ${niceDate(p.expires_at)}. Add more time in the Galaxy Store (Shop > Business plans) to keep it.`);
   }
   const over = await sql`UPDATE biz_plan_passes SET ended_notified = expires_at WHERE expires_at <= now() AND ended_notified IS DISTINCT FROM expires_at RETURNING xuid, plan`;
   for (const p of over) await tell(env, sql, p.xuid, `${cat[p.plan]?.name || "Your pass"} ended`, "You are back on your Galaxy plan. You can renew any time on the Plans page.");

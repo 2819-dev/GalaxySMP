@@ -64,6 +64,19 @@ export const SHOP = [
     ],
   },
   {
+    // Galaxy Business passes (biz.galaxymc.us). BIZ+ and BIZ Pro+ come with Galaxy+ and Galaxy Pro+; these two are bought here.
+    // Buying again adds the days to the end. Delivered by giveShopItem (panel.js) through grantPass (bizplans.js).
+    id: "business", name: "Business plans", blurb: "Galaxy Business plans for your companies. BIZ+ and BIZ Pro+ come with Galaxy+ and Galaxy Pro+.",
+    items: [
+      { id: "biz_studio", name: "BIZ Studio", icon: "bank", badge: "For teams", bizPass: "studio",
+        description: "Up to 10 companies, 60 employees each, shared brand kit, roles and approvals, the verified-company check and 25 team seats.",
+        options: [{ id: "month", name: "30 days", days: 30, price: 800 }, { id: "year", name: "1 year", days: 365, price: 8000 }] },
+      { id: "biz_creator", name: "BIZ Creator", icon: "sparkles", bizPass: "creator",
+        description: "2 companies, profile themes, an accent colour, lower Store fees, higher search placement and a Creator badge.",
+        options: [{ id: "month", name: "30 days", days: 30, price: 200 }, { id: "year", name: "1 year", days: 365, price: 2000 }] },
+    ],
+  },
+  {
     id: "streak", name: "Streak", blurb: "Keep your daily streak safe. A freeze is used up by itself if you miss a day of /daily.",
     items: [
       { id: "streak_freeze_1", name: "Streak Freeze", price: 50, freezes: 1, icon: "snowflake", description: "Saves your daily streak once if you miss a day." },

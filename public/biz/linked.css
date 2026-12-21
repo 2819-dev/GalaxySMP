@@ -43,7 +43,7 @@
 .li-me-stats b { color: var(--accent-text); }
 .li-strength { display: grid; gap: 5px; margin: 10px 14px 0; padding-top: 10px; border-top: 1px solid var(--border); text-align: left; font-size: .8rem; color: var(--text); text-decoration: none; }
 .li-strength i { height: 6px; border-radius: 99px; background: var(--surface-3); position: relative; overflow: hidden; }
-.li-strength i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--btn-grad); border-radius: inherit; }
+.li-strength i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--btn-grad, var(--accent)); border-radius: inherit; }
 .li-strength small { color: var(--text-3); }
 .li-mini-list { display: grid; gap: 4px; }
 .li-mini { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 10px; color: var(--text); text-decoration: none; min-width: 0; }

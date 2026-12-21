@@ -1,0 +1,8 @@
+/* Community > #Business (public/js/community-business.js): the Biz network pages inside the website. */
+.cb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.cb-head h2 { margin: 0; font-size: 1.2rem; }
+.cb-head p { margin: 2px 0 0; }
+.cb-page { padding: 0 16px 24px; }
+.cb-page .li-3col, .cb-page .li-2col { max-width: none; }
+.cb-page .li-left, .cb-page .li-right { top: 12px; }
+@media (max-width: 1100px) { .cb-page .li-3col { grid-template-columns: minmax(0, 1fr); } .cb-page .li-3col > .li-left { display: none; } }

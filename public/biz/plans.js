@@ -43,18 +43,20 @@ function show(key, v, spec) {
   if (key === "supportLevel") return ["Standard", "Priority", "Dedicated"][v] || "Standard";
   return num(v, spec[key].fee);
 }
+const usd = (c) => `$${(Number(c) / 100).toFixed(2)}`;
 const ROWS = [
-  ["Your business", ["companies", "employees", "seats", "rolesApprovals", "brandKit", "verifiedCheck", "companyReport"]],
-  ["Work and talent", ["services", "portfolio", "proposalsPerDay", "openProjects", "profileThemes", "accentColour", "searchPriority"]],
-  ["Fees", ["gigFeePct", "tipFeePct", "storeFeePct"]],
-  ["Growth and tools", ["sponsoredCredits", "analytics", "teamChat", "exports", "supportLevel"]],
+  ["Your business", ["companies", "employees", "products", "seats", "rolesApprovals", "brandKit", "verifiedCheck", "companyReport"]],
+  ["Your profile", ["profileThemes", "accentColour", "searchPriority"]],
+  ["Fees", ["storeFeePct"]],
+  ["Tools", ["analytics", "teamChat", "exports", "supportLevel"]],
 ];
-const priceOf = (c, term) => (c.price ? (term === "year" ? c.price.year : c.price.month) : null);
+// real-money price (US cents) of a pass in the Galaxy Store
+const priceOf = (c, term) => (c.store ? (term === "year" ? c.store.year : c.store.month) : null);
 const highlights = (c) => {
   const L = c.limits;
-  return [`${num(L.companies)} ${L.companies === 1 ? "company" : "companies"}`, `${num(L.services)} services`, `${L.portfolio === -1 ? "Unlimited" : L.portfolio} portfolio items`, `${L.gigFeePct}% fee on gigs`, `${L.proposalsPerDay} proposals a day`,
-    L.badge ? `${BADGES[L.badge]} badge` : null, L.analytics ? "Analytics and exports" : null, L.sponsoredCredits ? `${L.sponsoredCredits} sponsored credits a month` : null, L.seats > 1 ? `${L.seats} team seats, roles and approvals` : null, L.verifiedCheck ? "Verified-company check" : null]
-    .filter(Boolean).slice(0, 7);
+  return [`${num(L.companies)} ${L.companies === 1 ? "company" : "companies"}`, `${L.employees} employees per company`, `${L.products} products per company`, `${L.storeFeePct}% fee on company Store sales`,
+    L.badge ? `${BADGES[L.badge]} badge on your profile` : null, L.accentColour ? "Company accent colour" : null, L.analytics ? "Analytics and exports" : null, L.teamChat ? "Team chat" : null,
+    L.seats > 1 ? `${L.seats} team seats, roles and approvals` : null, L.brandKit ? "Shared brand kit" : null, L.verifiedCheck ? "Verified-company check" : null].filter(Boolean);
 };
 
 // =====================================================================================================================
@@ -74,30 +76,9 @@ export function mountPlans(el, ctx = {}) {
 
   function startTrial() {
     openDialog({ title: "Try BIZ Pro+ free for 7 days",
-      body: h("div", { class: "pl-dlg" }, h("p", { text: "You get the BIZ Pro+ features for 7 days: 0% fees, analytics, exports, team chat, profile themes and sponsored credits." }), h("p", { text: "It is free, nothing is charged and it never renews. You can only use it once." })),
+      body: h("div", { class: "pl-dlg" }, h("p", { text: "You get the BIZ Pro+ features for 7 days: unlimited companies, analytics, exports, team chat, profile themes and lower fees." }), h("p", { text: "It is free, nothing is charged and it never renews. You can only use it once." })),
       actions: [{ label: "Not now" }, { label: "Start my free trial", kind: "primary", onClick: async () => { const r = await postJson("/api/biz/plans/trial", {}); toast(r.message); await load(); ctx.reload?.(); } }] });
   }
-  function buy(c) {
-    const cents = priceOf(c, term), days = term === "year" ? 365 : 30;
-    const after = data.balance == null ? null : data.balance - cents;
-    const mine = data.passes.find((p) => p.plan === c.key);
-    openDialog({ title: `Get ${c.name}`,
-      body: h("div", { class: "pl-dlg" },
-        h("dl", { class: "pl-sum" },
-          h("div", {}, h("dt", { text: "Plan" }), h("dd", { text: `${c.name}, ${term === "year" ? "1 year" : "30 days"}` })),
-          h("div", {}, h("dt", { text: "Price" }), h("dd", { text: moneyExact(cents) })),
-          h("div", {}, h("dt", { text: mine ? "Extends to" : "Runs until" }), h("dd", { text: niceDate(new Date((mine ? new Date(mine.expiresAt).getTime() : Date.now()) + days * 864e5)) })),
-          after != null ? h("div", {}, h("dt", { text: "Your balance after" }), h("dd", { class: after < 0 ? "bad" : "", text: moneyExact(Math.max(after, 0)) })) : null),
-        h("p", { class: "pl-soft", text: "The money is taken from your in-game balance. It does not renew by itself unless you switch auto-renew on later, and we remind you before." }),
-        after != null && after < 0 ? h("p", { class: "form-error", text: `You need ${moneyExact(-after)} more.` }) : null),
-      actions: [{ label: "Cancel" }, { label: `Pay ${moneyExact(cents)}`, kind: "primary", onClick: async () => {
-        if (after != null && after < 0) throw new Error(`You need ${moneyExact(-after)} more.`);
-        const r = await postJson("/api/biz/plans/pass", { plan: c.key, term, expectCents: cents }); toast(r.message); await load(); ctx.reload?.(); } }] });
-  }
-  async function autorenew(p, on) {
-    try { const r = await postJson("/api/biz/plans/autorenew", { plan: p.plan, on }); toast(r.message); await load(); } catch (e) { toast(e.message); await load(); }
-  }
-
   function draw() {
     const ent = data.entitlements, held = new Set((ent.activePlans || []).map((p) => p.key));
     const unlinked = !data.linked;
@@ -106,16 +87,16 @@ export function mountPlans(el, ctx = {}) {
       let cta;
       if (c.key === "free") cta = h("button", { type: "button", class: "btn btn-secondary", disabled: true, text: isCurrent ? "Your plan" : "Included for everyone" });
       else if (c.via === "galaxy") cta = active ? h("button", { type: "button", class: "btn btn-secondary", disabled: true, text: isCurrent ? "Your plan" : "Active" }) : h("a", { class: "btn btn-primary", href: data.storeUrl, target: "_blank", rel: "noopener", text: `Get ${c.galaxyName}` });
-      else cta = !c.buyable ? h("button", { type: "button", class: "btn btn-secondary", disabled: true, text: "Not on sale right now" })
-        : h("button", { type: "button", class: "btn btn-primary", disabled: unlinked, onclick: () => buy(c), text: `${held.has(c.key) ? "Add" : "Get"} ${term === "year" ? "1 year" : "30 days"}` });
-      const price = c.price ? priceOf(c, term) : null;
+      else cta = !c.store ? h("button", { type: "button", class: "btn btn-secondary", disabled: true, text: "Not on sale right now" })
+        : h("a", { class: "btn btn-primary", href: c.store.url, target: "_blank", rel: "noopener", text: `${held.has(c.key) ? "Add time" : "Get it"} in the Store` });
+      const price = c.store ? priceOf(c, term) : null;
       return h("article", { class: `pl-card${isCurrent ? " current" : ""}${c.popular ? " popular" : ""}`, "aria-label": c.name },
         c.popular ? h("span", { class: "pl-flag", text: "Most popular" }) : isCurrent ? h("span", { class: "pl-flag now", text: "Your plan" }) : null,
         h("h3", { text: c.name }), h("p", { class: "pl-blurb", text: c.tagline }),
         h("div", { class: "pl-price" },
-          price != null ? [h("b", { text: moneyExact(price) }), h("span", { text: term === "year" ? " / year" : " / 30 days" })]
+          price != null ? [h("b", { text: usd(price) }), h("span", { text: term === "year" ? " / year" : " / 30 days" })]
             : c.via === "galaxy" ? [h("b", { text: "Included" }), h("span", { text: ` with ${c.galaxyName}` })] : [h("b", { text: "Free" })],
-          term === "year" && c.price ? h("small", { text: `Pay 10 months, get 12. You save ${moneyExact(c.price.yearSaves)}.` }) : null),
+          term === "year" && c.store ? h("small", { text: `You save ${usd(c.store.month * 12 - c.store.year)} compared with paying every 30 days.` }) : null),
         cta,
         h("ul", {}, ...highlights(c).map((t) => h("li", {}, icon("check"), h("span", { text: t })))));
     };
@@ -124,15 +105,14 @@ export function mountPlans(el, ctx = {}) {
     const banner = trial.active
       ? h("div", { class: "pl-banner on" }, h("div", {}, h("b", { text: `Your free trial is on: ${daysLeft(trial.endsAt)} day${daysLeft(trial.endsAt) === 1 ? "" : "s"} left` }), h("span", { text: `You have the BIZ Pro+ features until ${niceDate(trial.endsAt)}. Nothing is charged.` })))
       : trial.available
-        ? h("div", { class: "pl-banner" }, h("div", {}, h("b", { text: `Try BIZ Pro+ free for ${trial.days} days` }), h("span", { text: "0% fees, analytics, exports, team chat and more. Free, once per member, never renews." })),
+        ? h("div", { class: "pl-banner" }, h("div", {}, h("b", { text: `Try BIZ Pro+ free for ${trial.days} days` }), h("span", { text: "Unlimited companies, analytics, exports, team chat and more. Free, once per member, never renews." })),
           h("button", { type: "button", class: "btn btn-primary", onclick: startTrial, text: "Start free trial" }))
         : null;
 
     const passes = data.passes.length ? h("section", { class: "pl-box", "aria-label": "Your passes" }, h("h2", { text: "Your passes" }),
       ...data.passes.map((p) => h("div", { class: "pl-pass" },
         h("div", {}, h("b", { text: p.name }), h("span", { class: "pl-soft", text: ` on until ${niceDate(p.expiresAt)} (${p.daysLeft} day${p.daysLeft === 1 ? "" : "s"})` })),
-        h("label", { class: "pl-switch" }, h("input", { type: "checkbox", checked: p.autoRenew, onchange: (e) => autorenew(p, e.target.checked), "aria-label": `Auto-renew ${p.name}` }), h("span", { class: "pl-knob" }), h("span", { text: `Auto-renew (${moneyExact(p.renewCents)})` })),
-        h("p", { class: "pl-soft pl-sm", text: p.autoRenew ? "We remind you 3 days before and only take the money if you have it." : "Off. It ends on its date and nothing is taken." })))) : null;
+        h("a", { class: "btn btn-secondary", href: `${data.storeUrl}#shop`, target: "_blank", rel: "noopener", text: "Add time in the Store" })))) : null;
 
     const table = h("div", { class: "pl-tablewrap", role: "region", "aria-label": "Compare plans", tabindex: "0" },
       h("table", { class: "pl-table" },
@@ -144,8 +124,9 @@ export function mountPlans(el, ctx = {}) {
 
     const faq = [
       ["Do BIZ+ and BIZ Pro+ cost extra?", "No. They follow your Galaxy plan: Galaxy+ is BIZ+ and Galaxy Pro+ is BIZ Pro+. You get them in the Store."],
-      ["How do BIZ Studio and BIZ Creator work?", "You pay with your in-game money. A pass lasts 30 days, or a year if you choose yearly. Buying again adds days to the end."],
-      ["Will it renew by itself?", "Only if you switch auto-renew on. We remind you 3 days before, only take money you have, and tell you after. If it can't be paid, the pass simply ends."],
+      ["How do BIZ Studio and BIZ Creator work?", "They are real-money plans in the Galaxy Store (Shop > Business plans), paid with Galaxy Credits or a card. A pass lasts 30 days, or a year. Buying again adds the days to the end."],
+      ["Will it renew by itself?", "No. We remind you 3 days before it ends, and you can add more time in the Store whenever you like."],
+      ["What are add-ons?", "Extra company slots, bought in the Galaxy Store (Shop > Company slots). They add on top of any plan and are yours to keep."],
       ["How does the free trial work?", "You get the BIZ Pro+ features for 7 days, once per member. It costs nothing and never turns into a payment."],
       ["What is the Founder badge?", `A thank-you badge for early members, with one extra company slot. Staff can give it, and members who keep Galaxy+ or Galaxy Pro+ without a break for ${data.founder.heldDays} days get it automatically while it lasts.${data.founder.has ? " You have it." : ""}`],
       ["What if I have two plans?", "You get the best of each. Limits never add up between plans, but extras you bought add on top."],
@@ -158,7 +139,7 @@ export function mountPlans(el, ctx = {}) {
       unlinked ? h("div", { class: "pl-note" }, h("span", { text: "Link your Minecraft account first so we know whose plan this is. You can still look around." })) : null,
       banner, passes,
       h("div", { class: "pl-grid" }, ...data.catalog.map(cardFor)),
-      h("section", { class: "pl-box soft" }, h("h2", { text: "Need just a bit more?" }), h("p", { class: "pl-soft", text: "You don't need a new plan for one more company slot or a few more proposals. Extras add to whatever plan you have." }), h("a", { class: "btn btn-secondary", href: "#/more", text: "See extras" })),
+      h("section", { class: "pl-box soft" }, h("h2", { text: "Add-ons" }), h("p", { class: "pl-soft", text: "Need just one more company? Extra company slots are in the Galaxy Store. They add on top of any plan and are yours to keep." }), h("a", { class: "btn btn-secondary", href: `${data.storeUrl}#shop`, target: "_blank", rel: "noopener", text: "Company slots in the Store" })),
       h("section", { "aria-label": "Compare plans" }, h("h2", { class: "pl-h2", text: "Compare plans" }), table),
       h("section", { "aria-label": "Questions" }, h("h2", { class: "pl-h2", text: "Questions" }), h("div", { class: "pl-faq" }, ...faq.map(([q, a]) => h("details", {}, h("summary", { text: q }), h("p", { text: a })))))].filter(Boolean));
   }

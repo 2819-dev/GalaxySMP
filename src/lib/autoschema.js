@@ -1195,6 +1195,11 @@ export const PENDING = [
     "UPDATE companies SET logo = '/img/networks/paymaster.svg' WHERE name = 'Paymaster' AND logo = ''",
     "INSERT INTO schema_migrations (version) VALUES ('0150_company_logos') ON CONFLICT DO NOTHING",
   ]],
+  // #Business became the Galaxy Business network (same pages as the Biz app).
+  ["0151_business_channel", [
+    "UPDATE channels SET topic = 'The GalaxySMP professional network: posts, people, jobs, companies and the stock market.' WHERE slug = 'business' AND kind = 'companies'",
+    "INSERT INTO schema_migrations (version) VALUES ('0151_business_channel') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

@@ -1093,6 +1093,8 @@ export async function extrasView(request, env) {
 // POST /api/biz/extras/buy { kind, count }
 export async function extrasBuy(request, env) {
   const { sql, who } = await start(request, env, { write: true, key: "extras" });
+  // Add-ons are real-money items in the Galaxy Store now (company slots are in Shop > Company slots).
+  throw new HttpError(410, "Add-ons are in the Galaxy Store now (galaxymc.us/store, Shop). Nothing was taken.");
   const b = await readJson(request);
   const kind = String(b.kind || "");
   const e = EXTRAS[kind];
