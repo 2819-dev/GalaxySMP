@@ -41,13 +41,18 @@
           <h1>Server Map</h1>
           <p class="text-3 small" id="map-sub">The world fills in as players explore.</p>
         </div>
+        <form id="map-find" class="map-find" role="search">
+          <input class="input" id="map-find-q" type="search" maxlength="80" placeholder="123 Galaxy Ave" aria-label="Find an address" autocomplete="off">
+          <button class="btn btn-secondary btn-sm" type="submit">Find</button>
+          <p class="text-3 small" id="map-find-note" role="status"></p>
+        </form>
         <h2 class="map-h">Online <span class="text-3" id="map-online-n"></span></h2>
         <div id="map-players" class="map-list"></div>
         <h2 class="map-h">Places</h2>
         <div id="map-chips" class="map-chips" role="group" aria-label="Show"></div>
         <div id="map-places" class="map-list"></div>
         <div class="map-legend" aria-label="Legend">
-          <span><i class="lg-plot"></i>Free plot</span><span><i class="lg-public"></i>Player plot</span><span><i class="lg-shop"></i>Shop</span><span><i class="lg-area"></i>Area</span><span><i class="lg-pin lg-town"></i>Town</span><span><i class="lg-pin lg-business"></i>Business</span><span><i class="lg-pin lg-landmark"></i>Landmark</span><span><i class="lg-pin lg-place"></i>Player place</span>
+          <span><i class="lg-plot"></i>Free plot</span><span><i class="lg-public"></i>Player plot</span><span><i class="lg-shop"></i>Shop</span><span><i class="lg-area"></i>Area</span><span><i class="lg-pin lg-town"></i>Town</span><span><i class="lg-pin lg-business"></i>Business</span><span><i class="lg-pin lg-landmark"></i>Landmark</span><span><i class="lg-pin lg-place"></i>Player place</span><span><i class="lg-street"></i>Street</span>
         </div>
       </aside>
       <div class="map-stage">

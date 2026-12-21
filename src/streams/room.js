@@ -9,6 +9,7 @@ import { flooding, closeFlooder } from "../lib/flood.js";
 import { DurableObject } from "cloudflare:workers";
 import { getDb } from "../lib/db.js";
 import { checkMessage, compileWordList, findProfanity } from "../lib/filter.js";
+import { refreshGameAddresses } from "../lib/gameaddresses.js";
 
 const RTC_BASE = "https://rtc.live.cloudflare.com/v1/apps";
 const CHAT_KEEP = 80;
@@ -113,6 +114,7 @@ export class StreamRoom extends DurableObject {
 
   async captionWords() {   // bad words in captions are shown as •••
     if (this.capWords && Date.now() - this.capWordsAt < 60_000) return this.capWords;
+    await refreshGameAddresses(getDb(this.env));   // game addresses may be shared (lib/filter.js)
     this.capWords = compileWordList(await getDb(this.env)`SELECT word, match FROM filter_words WHERE NOT EXISTS (SELECT 1 FROM economy_config WHERE key = 'chatfilter_off')`);
     this.capWordsAt = Date.now();
     return this.capWords;

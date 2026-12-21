@@ -1,0 +1,1343 @@
+{
+ "format_version": "1.8.0",
+ "render_controllers": {
+  "controller.render.galaxysmp_street_blade": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "textures": [
+    "Texture.blade"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "blade": true
+    },
+    {
+     "clamp": true
+    },
+    {
+     "end_a": true
+    },
+    {
+     "end_b": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c0": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c0') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f0": true
+    },
+    {
+     "b0": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c1": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c1') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f1": true
+    },
+    {
+     "b1": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c2": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c2') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f2": true
+    },
+    {
+     "b2": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c3": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c3') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f3": true
+    },
+    {
+     "b3": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c4": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c4') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f4": true
+    },
+    {
+     "b4": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c5": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c5') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f5": true
+    },
+    {
+     "b5": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c6": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c6') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f6": true
+    },
+    {
+     "b6": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c7": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c7') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f7": true
+    },
+    {
+     "b7": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c8": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c8') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f8": true
+    },
+    {
+     "b8": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c9": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c9') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f9": true
+    },
+    {
+     "b9": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c10": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c10') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f10": true
+    },
+    {
+     "b10": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c11": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c11') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f11": true
+    },
+    {
+     "b11": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c12": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c12') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f12": true
+    },
+    {
+     "b12": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c13": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c13') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f13": true
+    },
+    {
+     "b13": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c14": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c14') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f14": true
+    },
+    {
+     "b14": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c15": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c15') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f15": true
+    },
+    {
+     "b15": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c16": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c16') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f16": true
+    },
+    {
+     "b16": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_c17": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.glyphs": [
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4",
+      "Texture.g5",
+      "Texture.g6",
+      "Texture.g7",
+      "Texture.g8",
+      "Texture.g9",
+      "Texture.g10",
+      "Texture.g11",
+      "Texture.g12",
+      "Texture.g13",
+      "Texture.g14",
+      "Texture.g15",
+      "Texture.g16",
+      "Texture.g17",
+      "Texture.g18",
+      "Texture.g19",
+      "Texture.g20",
+      "Texture.g21",
+      "Texture.g22",
+      "Texture.g23",
+      "Texture.g24",
+      "Texture.g25",
+      "Texture.g26",
+      "Texture.g27",
+      "Texture.g28",
+      "Texture.g29",
+      "Texture.g30",
+      "Texture.g31",
+      "Texture.g32",
+      "Texture.g33",
+      "Texture.g34",
+      "Texture.g35",
+      "Texture.g36",
+      "Texture.g37",
+      "Texture.g38",
+      "Texture.g39",
+      "Texture.g40",
+      "Texture.g41"
+     ]
+    }
+   },
+   "textures": [
+    "Array.glyphs[math.max(q.property('galaxysmp:c17') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "f17": true
+    },
+    {
+     "b17": true
+    }
+   ]
+  },
+  "controller.render.galaxysmp_street_sfx": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "ignore_lighting": true,
+   "arrays": {
+    "textures": {
+     "Array.sfx": [
+      "Texture.s1",
+      "Texture.s2",
+      "Texture.s3",
+      "Texture.s4",
+      "Texture.s5",
+      "Texture.s6",
+      "Texture.s7",
+      "Texture.s8",
+      "Texture.s9",
+      "Texture.s10",
+      "Texture.s11",
+      "Texture.s12",
+      "Texture.s13",
+      "Texture.s14",
+      "Texture.s15",
+      "Texture.s16",
+      "Texture.s17",
+      "Texture.s18",
+      "Texture.s19",
+      "Texture.s20"
+     ]
+    }
+   },
+   "textures": [
+    "Array.sfx[math.max(q.property('galaxysmp:sfx') - 1, 0)]"
+   ],
+   "part_visibility": [
+    {
+     "*": false
+    },
+    {
+     "fs": true
+    },
+    {
+     "bs": true
+    }
+   ]
+  }
+ }
+}

@@ -5,6 +5,8 @@
 //   `code`  ```code block```  # Heading  ## Heading  ### Heading  -# small text  > quote
 //   - list / * list / 1. list   [text](https://link)   links   @mentions  @everyone  @here  #channel
 
+import { findAddresses } from "/js/addresses.js";
+
 const el = (tag, cls) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -139,6 +141,25 @@ const RULES = [
   { re: /@/, make: null }, // mentions: handled below (they need the member list)
 ];
 
+// Addresses of the game ("123 Galaxy Ave") open on the map. The chat page loads the list; without it they're plain text.
+let ADDRESSES = new Set();
+export function setAddresses(keys) { ADDRESSES = new Set(keys); }
+function appendText(frag, text) {
+  let at = 0;
+  if (ADDRESSES.size && /\d/.test(text)) {
+    for (const hit of findAddresses(text, ADDRESSES)) {
+      const a = el("a", "address-link");
+      a.textContent = text.slice(hit.start, hit.end);
+      a.href = `/map#address=${encodeURIComponent(a.textContent)}`;
+      a.title = "Show on the map";
+      a.addEventListener("click", (e) => e.stopPropagation());
+      frag.append(text.slice(at, hit.start), a);
+      at = hit.end;
+    }
+  }
+  frag.append(text.slice(at));
+}
+
 // Custom server emoji (:creeper:, :diamond:...), added by Admins. The chat page loads the list.
 const CUSTOM_EMOJI = new Map();  // name -> image url
 export function setCustomEmoji(list) {
@@ -223,9 +244,9 @@ export function inline(text, ctx = {}) {
       const m = rule.re.exec(rest);
       if (m && (!best || m.index < best.m.index)) best = { m, rule };
     }
-    if (!best) { frag.append(rest); break; }
+    if (!best) { appendText(frag, rest); break; }
     const { m, rule } = best;
-    if (m.index) frag.append(rest.slice(0, m.index));
+    if (m.index) appendText(frag, rest.slice(0, m.index));
     if (!rule.make) { // "@"
       const hit = mentionAt(rest, m.index, ctx);
       if (!hit) { frag.append("@"); rest = rest.slice(m.index + 1); continue; }

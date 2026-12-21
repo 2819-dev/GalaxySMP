@@ -233,8 +233,18 @@
   },
   {
    "command": "/phone",
-   "description": "Your phone: Community (chat in the website's channels), Biz, Bank, Delivery (order from shops), Camera (photos you can print and share) and Notes. Use the Phone item, or buy one here for $250.",
+   "description": "Your phone: Community (chat in the website's channels), Biz, Bank, Delivery (order from shops), Camera (photos you can print and share), GPS (the way to any address) and Notes. Use the Phone item, or buy one here for $250.",
    "example": "/phone"
+  },
+  {
+   "command": "/gps",
+   "description": "Shows the way to an address, shop, street, warp or one of your own places, with an arrow above the hotbar. /gps stop ends the trip. GPS is an app on the Phone.",
+   "example": "/gps 123 Galaxy Ave"
+  },
+  {
+   "command": "/street",
+   "description": "Street signs: buy one for $150, place it and type the street's name (Galaxy Ave, Main St, Ocean Way). Plots along the street get an address by themselves.",
+   "example": "/street"
   },
   {
    "command": "/winter",

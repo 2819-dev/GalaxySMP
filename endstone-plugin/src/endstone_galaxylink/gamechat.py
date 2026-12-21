@@ -103,6 +103,9 @@ class GameChat:
         text = re.sub("§.?", "", str(msg.get("text") or "")).strip()[:500]  # no color codes from the website
         if not name or not text:
             return
+        streets, found = getattr(self.plugin, "streets", None), False
+        if streets is not None:
+            text, found = streets.mark(text, name)    # addresses in green
         lines = self.lines(name, msg.get("xuid"), text)
         for p in self.plugin.server.online_players:
             for line in lines:
@@ -110,4 +113,6 @@ class GameChat:
                     p.send_message(line)
                 except Exception:
                     pass
+        if found:
+            streets.hint()
         self.plugin.logger.info(f"<{name}> {text}")

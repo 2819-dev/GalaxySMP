@@ -5236,6 +5236,14 @@ html[data-theme="light"] .mk-balance { color: rgb(160,110,8); }
 .map-legend i.lg-business { background: #22c3e6; border-radius: 3px; }
 .map-legend i.lg-landmark { background: #f5b524; }
 .map-legend i.lg-place { background: #ec5fa8; }
+.map-legend i.lg-street { height: 6px; border: 1px solid #fff; border-radius: 2px; background: #006a4d; }
+.map-find { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.map-find .input { flex: 1 1 0; min-width: 0; }
+.map-find p { flex-basis: 100%; margin: 0; }
+.map-find p:empty { display: none; }
+.address-link { background: rgba(0, 106, 77, .3); color: #9ff0cf; border-radius: 4px; padding: 0 4px; font-weight: 600; text-decoration: none; }
+.address-link:hover { background: rgba(0, 106, 77, .55); color: #fff; }
+html[data-theme="light"] .address-link { background: rgba(0, 106, 77, .12); color: #00573f; }
 .map-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .map-chips:empty { display: none; }
 .map-chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; font-size: .76rem; cursor: pointer; }

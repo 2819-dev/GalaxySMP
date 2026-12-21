@@ -7,6 +7,7 @@ const hubCan = (u, key) => Boolean(u && (u.owner || (Array.isArray(u.perms) && u
 import { DurableObject } from "cloudflare:workers";
 import { getDb } from "../lib/db.js";
 import { checkMessage, compileWordList, normalize, maxLengthFor } from "../lib/filter.js";
+import { refreshGameAddresses } from "../lib/gameaddresses.js";
 import { SpamTracker, LIMITS } from "../lib/spam.js";
 import { REACTIONS, loadMessage, loadReactions } from "./messages.js";
 import { notify } from "../routes/notify.js";
@@ -287,6 +288,7 @@ export class CommunityHub extends DurableObject {
   }
 
   async wordList() {
+    await refreshGameAddresses(getDb(this.env));   // game addresses may be shared (lib/filter.js)
     if (this.words && Date.now() - this.wordsAt < WORDS_TTL_MS) return this.words;
     const sql = getDb(this.env);
     const rows = await sql`SELECT word, match FROM filter_words WHERE NOT EXISTS (SELECT 1 FROM economy_config WHERE key = 'chatfilter_off')`;

@@ -8,7 +8,7 @@ const canvas = $("map-view");
 const g = canvas.getContext("2d");
 const view = { x: 0, z: 0, scale: 2 };  // centre (blocks) and pixels per block
 const MIN = 0.25, MAX = 12;
-let info = { regions: [], players: [], markers: [], plots: [], places: [], towns: [], regionSize: 256 };
+let info = { regions: [], players: [], markers: [], plots: [], places: [], towns: [], streets: [], regionSize: 256 };
 const regions = new Map();      // "rx,rz" -> { v, img (canvas) | null, loading }
 const heads = new Map();        // xuid -> Image
 let follow = null;
@@ -128,6 +128,7 @@ function draw() {
     const text = p.kind === "plot" ? (p.public ? p.label || `${p.owner}'s plot` : p.mine ? "Your plot (private)" : "") : p.label;
     if (text && view.scale >= 1.5 && bx - ax > 60 * dpr) label(text, (ax + bx) / 2, az + 14 * dpr, 11);
   }
+  drawStreets();
   // towns: a soft circle in the town's colour around its shared plots, with the name
   for (const t of info.towns || []) {
     if (!shown("town")) break;
@@ -169,6 +170,42 @@ function draw() {
     label(p.name, x, y + s / 2 + 14 * dpr, 12);
   }
   $("map-empty").hidden = info.regions.length > 0;
+}
+
+// Streets: a soft line through a street's signs, with its name on a small green street sign.
+function drawStreets() {
+  const dpr = window.devicePixelRatio || 1;
+  for (const s of info.streets || []) {
+    const pts = s.pts.map(([x, z]) => toScreen(x + 0.5, z + 0.5));
+    if (pts.length > 1) {
+      g.lineJoin = g.lineCap = "round";
+      for (const [w, c] of [[5, "rgba(255, 255, 255, .75)"], [3, "rgba(0, 106, 77, .95)"]]) {
+        g.strokeStyle = c; g.lineWidth = w * dpr;
+        g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+      }
+      g.lineCap = "butt";
+    }
+    if (view.scale < 0.7) continue;
+    // the name sits in the middle of the street's longest part
+    let at = pts[0], best = -1;
+    for (let i = 1; i < pts.length; i++) {
+      const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (d > best) { best = d; at = [(pts[i][0] + pts[i - 1][0]) / 2, (pts[i][1] + pts[i - 1][1]) / 2]; }
+    }
+    const [x, y] = at;
+    if (x < -200 || y < -40 || x > canvas.width + 200 || y > canvas.height + 40) continue;
+    g.font = `700 ${11 * dpr}px Inter, system-ui, sans-serif`;
+    const w = g.measureText(s.name).width + 12 * dpr, h = 18 * dpr;
+    g.fillStyle = "#006a4d"; g.strokeStyle = "#fff"; g.lineWidth = 1.5 * dpr;
+    g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, 3 * dpr); g.fill(); g.stroke();
+    g.fillStyle = "#fff"; g.textAlign = "center";
+    g.fillText(s.name, x, y + 4 * dpr);
+  }
+  if (found) {
+    const [x, y] = toScreen(found.x, found.z);
+    pin(x, y, "address", "#e5484d");
+    label(found.address, x, y - 16 * dpr, 13);
+  }
 }
 
 // Map pins: one shape per kind, so they read at a glance.
@@ -288,6 +325,33 @@ function zoom(f, sx, sy) {
   dirty = true;
 }
 
+// ---------- find an address ----------
+let found = null;   // { address, x, z }: the red pin
+async function findAddress(q) {
+  const note = $("map-find-note");
+  note.textContent = "";
+  if (!q.trim()) { found = null; dirty = true; return; }
+  try {
+    const res = await fetch(`/api/map/address?q=${encodeURIComponent(q)}`);
+    const d = await res.json();
+    if (!d.ok) { note.textContent = d.error || "The map doesn't know that address."; return; }
+    found = d;
+    note.textContent = d.label ? `${d.address} · ${d.label}` : d.address;
+    setFollow(null);
+    goTo(d.x, d.z, Math.max(view.scale, 3));
+    closeSide();
+  } catch { note.textContent = "That didn't work. Please try again."; }
+}
+$("map-find").addEventListener("submit", (e) => { e.preventDefault(); findAddress($("map-find-q").value); });
+// galaxymc.us/map#address=123 Galaxy Ave (links in chat)
+function fromHash() {
+  const q = new URLSearchParams(location.hash.slice(1)).get("address");
+  if (!q) return;
+  $("map-find-q").value = q;
+  findAddress(q);
+}
+window.addEventListener("hashchange", fromHash);
+
 // ---------- side lists ----------
 function sideButton(text, sub, onClick, img) {
   const b = document.createElement("button");
@@ -367,6 +431,7 @@ async function refresh() {
         const r = d.regions.reduce((a, b) => (b.chunks > a.chunks ? b : a));
         goTo((r.rx + 0.5) * d.regionSize, (r.rz + 0.5) * d.regionSize, 1);
       }
+      fromHash();
     }
     renderSide();
     dirty = true;
