@@ -1655,6 +1655,11 @@ Find it at galaxymc.us/partner.`,
     title: "Paymaster has a new wordmark",
     body: `Paymaster cards now carry the Paymaster wordmark in the bottom corner: "Paymaster" in clean, upright bold letters, in place of the plain network name.`,
   },
+  {
+    id: "2026-12-21-pm-bank-logo-interlock",
+    title: "PM Bank has a new logo",
+    body: `PM Bank's logo has been redesigned: a bold P set in front of an M so the two letters interlock, in two shades of green, next to the name PM Bank. It appears on every PM Bank card and on your balance in #Bank and the Galaxy Bank app when PM Bank is your bank.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
