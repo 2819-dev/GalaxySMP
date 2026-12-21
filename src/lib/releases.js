@@ -1582,6 +1582,15 @@ Find it at galaxymc.us/partner.`,
 - **Cleaner design:** new icons and a tidier layout across #Bank.
 - **Easier credit score:** your account age now counts from day one, savings raise your score, and banking regularly earns points. Paying a card bill or a loan on time counts for more than before. **#Bank** now shows tips on how to raise your score.`,
   },
+  {
+    id: "2026-12-21-get-a-card-organized-bank",
+    title: "Getting a card, step by step, and a tidier bank",
+    body: `Getting a card is now its own page, and the bank is easier to find your way around.
+- **Get a card:** choose a card, check the details, then use it in game. Filter by Debit, Credit, Charge or Prepaid, and see each card's design, fee, cashback and spending at a glance.
+- **Know what you need:** cards you can't get yet show why, such as the credit score they need or the bank your accounts must be at, with a button to fix it.
+- **Organized app:** the Galaxy Bank app now groups its pages under Personal, Business and Banks. On phones, the main pages are in the tab bar and the rest are under More.
+- **Home at a glance:** your credit score, main card and what's due soon now sit right under your balance. The full credit score and tips are on the Credit page.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

@@ -7,8 +7,10 @@ import { renderParts } from "/js/giftcard-designs.js";
 import { icon } from "/js/bank-icons.js";
 import { BACKGROUNDS, ARTWORK, FOILS, PATTERNS, CARD_STARTS } from "/js/card-designs.js";
 
-export const TABS = [["home", "bank", "Accounts"], ["card", "card", "Cards"], ["loans", "loans", "Loans"], ["business", "business", "Business"], ["banks", "banks", "Banks"], ["contracts", "contracts", "Contracts"]];
-const TITLES = { home: "Bank", card: "Your cards", loans: "Loans and credit", business: "Business banking", banks: "Banks and networks", contracts: "Contracts" };
+// [view, icon, label, group]: the app's sidebar puts them under their group
+export const TABS = [["home", "bank", "Home", "Personal"], ["card", "card", "Cards", "Personal"], ["loans", "loans", "Credit", "Personal"],
+  ["business", "business", "Business", "Business"], ["contracts", "contracts", "Contracts", "Business"], ["banks", "banks", "Banks", "Banks"]];
+const TITLES = { home: "Bank", card: "Your cards", loans: "Credit and loans", business: "Business banking", banks: "Banks and networks", contracts: "Contracts", getcard: "Get a card", manage: "Manage" };
 const KIND_NAMES = {
   deposit: "Deposit", withdraw: "Withdrawal", transfer: "Move", sent: "Sent", received: "Received", card: "Card purchase", "card payment": "Card payment",
   loan: "Loan", "loan payment": "Loan payment", interest: "Interest", "property tax": "Property tax", sale: "Sale", invoice: "Invoice", payroll: "Payroll",
@@ -32,7 +34,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     try { data = await getJson("/api/bank"); }
     catch (e) { root.replaceChildren(h("p", { class: "sx-empty", text: e.message || "Couldn't load the bank." })); return; }
     if (tab === "contracts") contracts = await getJson("/api/bank/contracts").catch(() => null);
-    if (tab === "banks" || tab === "manage" || (tab === "card" && inst)) inst = await getJson("/api/bank/institutions").catch(() => inst);
+    if (tab === "banks" || tab === "manage" || tab === "getcard" || (tab === "card" && inst)) inst = await getJson("/api/bank/institutions").catch(() => inst);
     if (tab === "business" && companyId) company = await getJson(`/api/bank/company/${companyId}`).catch(() => null);
     draw();
   }
@@ -53,7 +55,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     const view = clean(h("div", { class: "sx-view" }));
     parts.push(view);
     if (!bare) parts.push(h("nav", { class: "sx-nav", "aria-label": "Bank" }, ...TABS.map(([k, ic, l]) => h("button", {
-      type: "button", class: "sx-nav-btn", "aria-current": String(tab === k),
+      type: "button", class: "sx-nav-btn", "aria-current": String(tab === k || (tab === "getcard" && k === "card")),
       onclick: () => go(k),
     }, h("span", { class: "sx-nav-ic" }, icon(ic, 20)), h("span", { text: l })))));
     root.replaceChildren(...parts);
@@ -61,7 +63,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       view.append(h("p", { class: "sx-warn", text: "Link your Minecraft account first (Account > Link) to open your bank accounts." }));
       if (tab !== "contracts") return;
     }
-    ({ home: homeView, card: cardView, loans: loansView, business: businessView, banks: banksView, contracts: contractsView, manage: manageView })[tab](view);
+    ({ home: homeView, card: cardView, loans: loansView, business: businessView, banks: banksView, contracts: contractsView, manage: manageView, getcard: getCardView })[tab](view);
   }
   // append() that skips empty parts (null, undefined, false), like h() does
   function clean(el) { const add = el.append.bind(el); el.append = (...kids) => add(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false)); return el; }
@@ -70,7 +72,8 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     tab = k;
     onTab?.(k);
     if (k === "contracts" && !contracts) contracts = await getJson("/api/bank/contracts").catch(() => null);
-    if (k === "banks" || k === "manage") inst = await getJson("/api/bank/institutions").catch(() => inst);
+    if (k !== "getcard") shopPick = null;
+    if (k === "banks" || k === "manage" || k === "getcard") inst = await getJson("/api/bank/institutions").catch(() => inst);
     if (data) draw();
     root.closest("#channel-panel")?.scrollTo?.(0, 0);
     if (bare) window.scrollTo?.(0, 0);
@@ -87,6 +90,20 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
   const goBanks = () => go("banks");
   const quick = (ic, label, onclick) => h("button", { type: "button", class: "bk-qa", onclick }, h("span", { class: "bk-qa-ic" }, icon(ic, 18)), h("span", { text: label }));
   const howItWorks = (...lines) => h("details", { class: "bk-how" }, h("summary", { text: "How it works" }), ...lines.filter(Boolean).map((t) => h("p", { text: t })));
+  // three tiles under the balance: credit score, cards, and what's due. Each opens its page.
+  function glance() {
+    const s = data.score, list = data.cards || [], main = list[0];
+    const due = [];
+    for (const c of list) if (c.dueAt && c.statement - c.statementPaid > 0) due.push([c.statement - c.statementPaid, `${c.label} · ${fmtDate(c.dueAt)}`]);
+    for (const b of data.taxes?.bills || []) if (b.status === "due" || b.status === "overdue") due.push([b.cents - b.paid, `Property tax · ${fmtDate(b.dueAt)}`]);
+    const loanDaily = (data.loans || []).filter((l) => l.status === "active").reduce((n, l) => n + l.daily, 0);
+    const tile = (ic, k, v, sub, to) => h("button", { type: "button", class: "bk-glance", onclick: () => go(to) }, h("span", { class: "bk-glance-ic" }, icon(ic, 18)),
+      h("span", { class: "bk-glance-txt" }, h("span", { class: "sx-k", text: k }), h("b", { text: v }), h("span", { class: "sx-sub", text: sub })));
+    return h("div", { class: "bk-glances" },
+      tile("shield", "Credit score", String(s.score), `${s.band} · borrow up to ${money(data.offers.loan)}`, "loans"),
+      tile("card", main ? "Main card" : "Cards", main ? `•••• ${main.last4}` : "No card yet", main ? `${main.label}${list.length > 1 ? ` · ${list.length} cards` : ""}` : "Get one: pay anywhere in game", main ? "card" : "getcard"),
+      tile("check", "Due soon", due.length ? money(due.reduce((n, [c]) => n + c, 0)) : loanDaily ? `${money(loanDaily)}/day` : "Nothing due", due.length ? due.map(([, t]) => t).join(" · ") : loanDaily ? "Loan payments" : "You're all paid up", due.length && due[0][1].startsWith("Property") ? "home" : loanDaily && !due.length ? "loans" : "card"));
+  }
   function homeView(view) {
     const a = data.accounts;
     const cash = data.settings.cashHere;
@@ -108,9 +125,9 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         quick("move", "Move", () => moneyDialog("move")),
         quick("send", "Send", sendDialog),
         quick("repeat", "Repeat", standingDialog),
-        quick("card", main ? "Cards" : "Get a card", () => go("card"))),
+        quick("card", main ? "Cards" : "Get a card", () => go(main ? "card" : "getcard"))),
+      glance(),
       standingBox(),
-      scoreBox(),
       taxBox(),
       section("Recent activity", txList(data.activity, true)),
       howItWorks(
@@ -240,13 +257,13 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     if (!list.length) {
       view.append(h("div", { class: "bk-empty-card" }, h("div", { class: "bk-cardart bk-cardart-empty", style: `--cc:${data.bank.color}` }, h("span", { class: "bk-brand", text: data.bank.name.toUpperCase() }), h("span", { class: "bk-cnum", text: "•••• •••• •••• ••••" }), h("span", { class: "bk-cname", text: data.name })),
         h("p", { class: "sx-desc", text: "Pay anywhere in game with a card: keep it in your inventory and buy as usual." }),
-        data.settings.cardsOn ? btn("Get a card", newCardDialog, "primary") : h("p", { class: "sx-warn", text: "The bank isn't giving out new cards right now." })));
+        data.settings.cardsOn ? btn("Get a card", () => go("getcard"), "primary") : h("p", { class: "sx-warn", text: "The bank isn't giving out new cards right now." })));
       return;
     }
     if (!cardId || !list.some((c) => c.id === cardId)) cardId = list[0].id;
     const c = list.find((x) => x.id === cardId);
     if (list.length > 1 || data.settings.cardsOn) view.append(h("div", { class: "bk-wallet" }, ...list.map((x) => h("button", { type: "button", class: "bk-walletbtn", "aria-pressed": String(x.id === cardId), "aria-label": `${x.label} ending ${x.last4}`, onclick: () => { cardId = x.id; draw(); } }, cardArt(x, true))),
-      list.length < 6 && data.settings.cardsOn ? h("button", { type: "button", class: "bk-walletadd", onclick: newCardDialog }, h("span", { "aria-hidden": "true", text: "+" }), h("span", { text: "Get a card" })) : null));
+      list.length < 6 && data.settings.cardsOn ? h("button", { type: "button", class: "bk-walletadd", onclick: () => go("getcard") }, h("span", { "aria-hidden": "true", text: "+" }), h("span", { text: "Get a card" })) : null));
     // one line under the card: what it is, and what it gives
     const about = [c.label, c.kindName, c.cashbackBp ? `${pctOf(c.cashbackBp)} back` : "", c.weeklyFee ? `${money(c.weeklyFee)}/wk` : ""].filter(Boolean).join(" · ");
     const credit = c.kind === "combo" || c.kind === "credit" || c.kind === "charge";
@@ -352,37 +369,98 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       actions: [{ label: "Cancel" }, { label: action === "load" ? "Load" : "Move", kind: "primary", onClick: () => act("/api/bank/card", { action, card: c.id, amount: dollarsIn(amount.value) }) }],
     });
   }
-  async function newCardDialog() {
-    inst = await getJson("/api/bank/institutions").catch(() => inst);
-    const options = [];
-    const has = (pred) => (data.cards || []).some(pred);
-    if (!data.bank.id && !has((c) => c.kind === "combo")) options.push({ value: "galaxy", name: "Bank Card", bank: "Basic", kind: "Checking first, then a credit line", fee: 0, color: "#2457eb", note: `Credit line ${money(data.offers.card)}` });
+  // ---------- Get a card: a page of its own. 1 choose (filter by type), 2 check the details, 3 get it ----------
+  let shopKind = "all", shopPick = null;
+  const KIND_HELP = {
+    all: "Every card the banks offer. Tap one to see the details before you get it.",
+    debit: "Spends the money in your checking. No bills and no debt. Needs your accounts at the same bank.",
+    credit: "A credit line from the bank. Pay the weekly statement in full and it costs nothing extra.",
+    charge: "A big spending line with no preset limit, paid in full every week.",
+    prepaid: "Spend only what you load onto it from your checking. Good for a budget.",
+    business: "Pays from the account of a company you run.",
+    combo: "Spends your checking first, then a small credit line.",
+  };
+  // every card on offer, with whether you can get it and, if not, what to do about it
+  function cardOffers() {
+    const out = [];
+    const held = data.cards || [];
+    if (!data.bank.id && !held.some((c) => c.kind === "combo")) out.push({ value: "galaxy", name: "Bank Card", bank: data.bank.name, kind: "combo", kindName: "Bank Card", network: "", fee: 0, cashback: 0, color: "#2457eb", design: null,
+      spend: `Credit line ${money(data.offers.card)}`, perks: "", minScore: 0 });
     for (const b of inst?.banks || []) for (const p of b.products.filter((x) => x.active)) {
       if (p.inviteOnly && !p.invited && !(b.runs || inst.owner)) continue;
-      const blocked = p.inviteOnly && !p.invited ? "Invite only" : p.kind === "debit" && data.bank.id !== b.id ? `Needs your accounts at ${b.name}` : data.score.score < p.minScore ? `Needs a score of ${p.minScore}` : "";
-      options.push({ value: String(p.id), name: p.name, bank: b.name, kind: `${p.kindName}${p.network ? ` · ${p.network.name}` : ""}`, fee: p.weeklyFee, cashback: p.cashbackBp, color: p.color, blocked, business: p.kind === "business",
-        note: [p.inviteOnly && p.invited ? "You're invited" : "", p.kind === "credit" ? `Credit line ${money(Math.round((data.offers.card * p.limitPct) / 100))}` : p.kind === "charge" ? "No preset limit · pay in full weekly" : "", p.perks].filter(Boolean).join(" · ") });
+      const mine = p.kind !== "business" && held.some((c) => c.productId === p.id);
+      const o = { value: String(p.id), name: p.name, bank: b.name, bankId: b.id, kind: p.kind, kindName: p.kindName, network: p.network?.name || "", fee: p.weeklyFee, cashback: p.cashbackBp, color: p.color, design: p.design,
+        perks: p.perks, minScore: p.minScore, invited: p.inviteOnly && p.invited, inviteOnly: p.inviteOnly,
+        spend: p.kind === "credit" ? `Credit line ${money(Math.round((data.offers.card * p.limitPct) / 100))}` : p.kind === "charge" ? "No preset limit" : p.kind === "debit" ? "Spends your checking" : p.kind === "prepaid" ? "Spends what you load" : "Spends the company account" };
+      if (mine) { o.blocked = "You have this card"; o.fix = "have"; }
+      else if (p.inviteOnly && !p.invited) { o.blocked = `Invite only: ${b.name} chooses who gets one`; o.fix = "invite"; }
+      else if (p.kind === "debit" && data.bank.id !== b.id) { o.blocked = `Needs your accounts at ${b.name}`; o.fix = "move"; }
+      else if (!p.inviteOnly && data.score.score < p.minScore) { o.blocked = `Needs a credit score of ${p.minScore} (yours is ${data.score.score})`; o.fix = "score"; }
+      else if (p.kind === "business" && !(data.companies || []).length) { o.blocked = "For Founders of a company"; o.fix = "company"; }
+      out.push(o);
     }
-    let picked = options.find((o) => !o.blocked)?.value || null;
+    return out;
+  }
+  const previewCard = (o) => ({ design: o.design, color: o.color, bank: o.bank, label: o.name, last4: "0000", network: o.network, kindName: o.kindName });
+  const offerFacts = (o) => [o.fee ? `${money(o.fee)}/wk` : "No fee", o.cashback ? `${pctOf(o.cashback)} back` : "", o.spend].filter(Boolean);
+  function offerTile(o) {
+    return h("button", { type: "button", class: `bk-shoptile${o.blocked ? " bk-shoptile-off" : ""}`, onclick: () => { shopPick = o.value; draw(); window.scrollTo?.(0, 0); } },
+      cardArt(previewCard(o), true),
+      h("span", { class: "bk-shopname" }, h("b", { text: o.name }), o.invited ? h("span", { class: "bk-flag bk-flag-in", text: "Invited" }) : null),
+      h("span", { class: "sx-sub", text: [o.bank, o.kindName, o.network].filter(Boolean).join(" · ") }),
+      o.blocked ? h("span", { class: "bk-shopwhy", text: o.blocked }) : h("span", { class: "bk-shopfacts" }, ...offerFacts(o).map((t) => h("span", { text: t }))));
+  }
+  function getCardView(view) {
+    if (!inst) { view.append(h("p", { class: "sx-empty", text: "Loading the cards…" })); getJson("/api/bank/institutions").then((r) => { inst = r; draw(); }).catch(() => { inst = { banks: [] }; draw(); }); return; }
+    const held = (data.cards || []).length;
+    const back = h("button", { type: "button", class: "bk-link bk-backlink", onclick: () => { if (shopPick) { shopPick = null; draw(); } else go("card"); } }, h("span", { "aria-hidden": "true", text: "← " }), shopPick ? "All cards" : "Your cards");
+    const steps = h("ol", { class: "bk-steps" }, ...["Choose a card", "Check the details", "Use it in game"].map((t, i) => h("li", { "aria-current": String(i === (shopPick ? 1 : 0)) }, h("span", { text: String(i + 1) }), h("b", { text: t }))));
+    view.append(back, steps);
+    if (!data.settings.cardsOn) { view.append(h("p", { class: "sx-warn", text: "The bank isn't giving out new cards right now." })); return; }
+    if (held >= 6) { view.append(h("p", { class: "sx-warn", text: "You carry 6 cards, the most you can have. Close one in its Settings to get another." })); return; }
+    const offers = cardOffers();
+    const o = shopPick && offers.find((x) => x.value === shopPick);
+    if (o) return reviewCard(view, o);
+    shopPick = null;
+    const kinds = ["all", ...["debit", "credit", "charge", "prepaid", "business", "combo"].filter((k) => offers.some((x) => x.kind === k))];
+    if (!kinds.includes(shopKind)) shopKind = "all";
+    const shown = offers.filter((x) => shopKind === "all" || x.kind === shopKind);
+    const ok = shown.filter((x) => !x.blocked), later = shown.filter((x) => x.blocked && x.fix !== "have"), mine = shown.filter((x) => x.fix === "have");
+    view.append(
+      h("div", { class: "sx-filters", role: "tablist" }, ...kinds.map((k) => h("button", { type: "button", class: "sx-chip", role: "tab", "aria-pressed": String(k === shopKind), text: k === "all" ? "All cards" : (k === "combo" ? "Bank Card" : `${k[0].toUpperCase()}${k.slice(1)}`),
+        onclick: () => { shopKind = k; draw(); } }))),
+      h("p", { class: "sx-desc", text: KIND_HELP[shopKind] }),
+      section(`You can get${ok.length ? ` (${ok.length})` : ""}`, ok.length ? h("div", { class: "bk-shopgrid" }, ...ok.map(offerTile)) : h("p", { class: "sx-empty", text: "None of these yet. See below for what they need." })),
+      later.length ? section("Not yet", h("div", { class: "bk-shopgrid" }, ...later.map(offerTile))) : null,
+      mine.length ? section("Cards you already have", h("div", { class: "bk-shopgrid" }, ...mine.map(offerTile))) : null,
+      h("p", { class: "sx-note", text: `You carry ${held} of 6 cards. Banks set each card's fee, cashback and design; a better credit score unlocks more of them.` }));
+  }
+  function reviewCard(view, o) {
+    const row = (k, v) => h("div", {}, h("span", { text: k }), h("b", { text: v }));
     const company = h("select", { class: "input", id: "bk-cco" }, ...(data.companies || []).map((c) => h("option", { value: String(c.id), text: c.name })));
-    const coField = field("Company it pays from", company);
-    const paintCo = () => { coField.hidden = !options.find((o) => o.value === picked)?.business; };
-    const list = h("div", { class: "bk-offers", role: "radiogroup" }, ...options.map((o) => h("button", { type: "button", class: "bk-offer-row", role: "radio", disabled: Boolean(o.blocked), "aria-checked": String(o.value === picked), style: `--cc:${o.color}`,
-      onclick: (e) => { picked = o.value; list.querySelectorAll(".bk-offer-row").forEach((r) => r.setAttribute("aria-checked", String(r === e.currentTarget))); paintCo(); } },
-      h("i", { "aria-hidden": "true" }),
-      h("span", { class: "bk-offer-main" }, h("b", { text: o.name }), h("span", { class: "sx-sub", text: [o.bank, o.kind, o.note, o.blocked].filter(Boolean).join(" · ") })),
-      h("span", { class: "bk-offer-side", text: [o.cashback ? `${pctOf(o.cashback)} back` : "", o.fee ? `${money(o.fee)}/wk` : "Free"].filter(Boolean).join(" · ") }))));
-    paintCo();
-    openDialog({
-      title: "Get a card",
-      body: h("div", { class: "bk-form" }, options.length ? list : h("p", { class: "sx-empty", text: "There's no card you can get right now." }), coField,
-        h("p", { class: "sx-note", text: "A weekly fee is taken from your checking (the first week now). Cashback comes from the bank that made the card." })),
-      actions: [{ label: "Cancel" }, { label: "Get it", kind: "primary", onClick: async () => {
-        if (!picked) throw new Error("Pick a card.");
-        const r = await act("/api/bank/card", { action: "open", product: picked, company: Number(company.value) || undefined });
-        if (r.card) { cardId = r.card; draw(); }
-      } }],
-    });
+    const fix = { score: ["See how to raise your score", () => go("loans")], move: [`Move your accounts to ${o.bank}`, () => go("banks")], company: ["Start a company in #Business", null], invite: ["", null], have: ["Open it in Your cards", () => go("card")] }[o.fix];
+    view.append(h("div", { class: "bk-review" },
+      h("div", { class: "bk-review-art" }, cardArt(previewCard(o))),
+      h("div", { class: "bk-review-main" },
+        h("h2", { text: o.name }), h("p", { class: "sx-sub", text: [o.bank, o.kindName, o.network].filter(Boolean).join(" · ") }),
+        h("p", { class: "sx-desc", text: KIND_HELP[o.kind] || "" }),
+        h("div", { class: "bk-parts bk-review-facts" },
+          row("Weekly fee", o.fee ? `${money(o.fee)} (first week today)` : "Free"),
+          row("Cashback", o.cashback ? `${pctOf(o.cashback)} on purchases` : "None"),
+          row("Spending", o.spend),
+          o.inviteOnly ? row("Who can get it", o.invited ? "Invite only: you're invited" : "Invite only") : o.minScore ? row("Needs a score of", `${o.minScore} (yours: ${data.score.score})`) : null,
+          o.network ? row("Card network", o.network) : null),
+        o.perks ? h("p", { class: "bk-perks", text: o.perks }) : null,
+        o.kind === "business" && !o.blocked ? field("Company it pays from", company) : null,
+        o.blocked ? h("div", { class: "bk-needbank" }, h("b", { text: o.blocked }), fix?.[1] ? btn(fix[0], fix[1], "primary") : fix?.[0] ? h("p", { class: "sx-sub", text: fix[0] }) : null)
+          : h("div", { class: "sx-extra" }, btn("Get this card", async () => {
+            const r = await act("/api/bank/card", { action: "open", product: o.value, company: Number(company.value) || undefined });
+            if (r.card) { cardId = r.card; shopPick = null; go("card"); }
+          }, "primary"), btn("Back", () => { shopPick = null; draw(); })))),
+      section("What happens next", h("ol", { class: "bk-next" },
+        h("li", { text: o.fee ? `${money(o.fee)} comes out of your checking now, then every week.` : "No fee: nothing comes out of your checking." }),
+        h("li", { text: (data.cards || []).length ? "The card goes into your wallet. You choose your main card in its Settings." : "It becomes your main card, the one that pays first." }),
+        h("li", { text: "In game, get it with /bank > Cards (or at an ATM) and keep it in your inventory. Shops, shop chests and Cash Registers take it." }))));
   }
 
   // ---------- Manage (the Galaxy Bank app): the banks, card networks and government you run ----------

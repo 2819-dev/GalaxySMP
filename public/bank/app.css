@@ -60,3 +60,15 @@ body.gb { margin: 0; min-height: 100vh; background: radial-gradient(1200px 600px
 .bk-kpi span { color: #8d98bd; font-size: .78rem; }
 .bk-kpi b { font-size: 1.3rem; }
 .bk-kpi small { color: #8d98bd; }
+
+/* sidebar groups: Personal, Business, Banks */
+.gb-links { gap: 14px; }
+.gb-group { display: grid; gap: 2px; }
+.gb-group-name { padding: 0 12px 4px; color: #6f7aa0; font: 700 .68rem var(--font, inherit); letter-spacing: .1em; text-transform: uppercase; }
+button.gb-link, button.gb-tab { border: 0; background: none; font: inherit; cursor: pointer; text-align: left; width: 100%; }
+/* phones: More sheet */
+.gb-sheet { position: fixed; inset: 0; z-index: 30; background: rgba(3, 6, 20, .55); display: flex; align-items: flex-end; }
+.gb-sheet[hidden] { display: none; }
+.gb-sheet-card { width: 100%; display: grid; gap: 2px; padding: 12px 12px calc(84px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #0d1330; border-top: 1px solid rgba(255, 255, 255, .08); }
+@media (max-width: 860px) { button.gb-tab { font: 600 .68rem var(--font, inherit); text-align: center; width: auto; } }
+@media (min-width: 861px) { .gb-sheet { display: none !important; } }

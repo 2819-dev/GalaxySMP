@@ -9,8 +9,8 @@ import { icon } from "/js/bank-icons.js";
 const app = document.getElementById("app");
 const MAIN = /(^|\.)galaxymc\.us$/.test(location.hostname) ? "https://galaxymc.us" : "";
 const TITLES = {
-  home: ["Accounts", "Your money, your score and what's due"], card: ["Cards", "Pay in game with the cards in your wallet"],
-  loans: ["Loans and credit", "Borrow, pay back and build your credit score"], business: ["Business banking", "The accounts of the companies you run"],
+  home: ["Home", "Your money and what's due"], card: ["Cards", "Pay in game with the cards in your wallet"], getcard: ["Get a card", "Choose a card, check the details, then get it"],
+  loans: ["Credit and loans", "Your credit score, and loans to borrow and pay back"], business: ["Business banking", "The accounts of the companies you run"],
   banks: ["Banks", "Choose where you bank"], contracts: ["Contracts", "Paid jobs from companies"], manage: ["Manage", "The banks, networks and government you run"],
 };
 let me = null, runs = false, bank = null, current = "home";
@@ -33,25 +33,39 @@ async function signOut() {
 }
 
 function navItems() {
-  const items = TABS.map(([k, ic, l]) => [k, ic, l]);
-  if (runs) items.push(["manage", "manage", "Manage"]);
+  const items = TABS.map(([k, ic, l, g]) => [k, ic, l, g]);
+  if (runs) items.push(["manage", "manage", "Manage", "Banks"]);
   return items;
 }
+// pages that aren't in the menu, and the menu item they belong to
+const SUBPAGES = { getcard: "card" };
+const PHONE_TABS = ["home", "card", "loans", "business"];
+const known = (k) => navItems().some(([x]) => x === k) || k in SUBPAGES;
 
 function shell() {
   const side = h("nav", { class: "gb-side", "aria-label": "Galaxy Bank" },
     h("a", { class: "gb-brand", href: "#/home" }, h("img", { src: "/bank/icon-192.png", alt: "", width: 34, height: 34 }), h("span", {}, h("b", { text: "Galaxy Bank" }), h("small", { text: "GalaxySMP" }))),
-    h("div", { class: "gb-links" }, ...navItems().map(([k, ic, l]) => h("a", { class: "gb-link", href: `#/${k}`, "data-r": k }, icon(ic, 19), h("span", { text: l })))),
+    h("div", { class: "gb-links" }, ...[...new Set(navItems().map((x) => x[3]))].map((g) => h("div", { class: "gb-group" }, h("span", { class: "gb-group-name", text: g }),
+      ...navItems().filter((x) => x[3] === g).map(([k, ic, l]) => h("a", { class: "gb-link", href: `#/${k}`, "data-r": k }, icon(ic, 19), h("span", { text: l })))))),
     h("div", { class: "gb-me" },
       h("div", { class: "gb-me-who" }, h("span", { class: "gb-avatar", text: (me.username || "?").slice(0, 1).toUpperCase() }), h("span", {}, h("b", { text: me.username }), h("small", { text: "Signed in" }))),
       h("a", { class: "gb-sidebtn", href: "https://galaxymc.us/community#bank" }, icon("external", 16), h("span", { text: "Open galaxymc.us" })),
       h("button", { type: "button", class: "gb-sidebtn", onclick: signOut }, icon("logout", 16), h("span", { text: "Sign out" }))));
-  const tabs = h("nav", { class: "gb-tabs", "aria-label": "Galaxy Bank" }, ...navItems().map(([k, ic, l]) => h("a", { class: "gb-tab", href: `#/${k}`, "data-r": k }, icon(ic, 21), h("span", { text: l === "Loans and credit" ? "Loans" : l }))));
+  // phones: the four main pages in the tab bar, the rest under More
+  const more = navItems().filter(([k]) => !PHONE_TABS.includes(k));
+  const sheet = h("div", { class: "gb-sheet", hidden: true, onclick: (e) => { if (e.target === sheet || e.target.closest("a")) sheet.hidden = true; } },
+    h("div", { class: "gb-sheet-card", role: "dialog", "aria-label": "More" },
+      ...more.map(([k, ic, l]) => h("a", { class: "gb-link", href: `#/${k}`, "data-r": k }, icon(ic, 19), h("span", { text: l }))),
+      h("a", { class: "gb-link", href: "https://galaxymc.us/community#bank" }, icon("external", 19), h("span", { text: "Open galaxymc.us" })),
+      h("button", { type: "button", class: "gb-link", onclick: signOut }, icon("logout", 19), h("span", { text: `Sign out (${me.username})` }))));
+  const tabs = h("nav", { class: "gb-tabs", "aria-label": "Galaxy Bank" },
+    ...navItems().filter(([k]) => PHONE_TABS.includes(k)).map(([k, ic, l]) => h("a", { class: "gb-tab", href: `#/${k}`, "data-r": k }, icon(ic, 21), h("span", { text: l }))),
+    h("button", { type: "button", class: "gb-tab", "data-more": "1", onclick: () => { sheet.hidden = !sheet.hidden; } }, icon("settings", 21), h("span", { text: "More" })));
   const head = h("header", { class: "gb-head" }, h("div", {}, h("h1", { id: "gb-title" }), h("p", { id: "gb-sub" })),
-    h("button", { type: "button", class: "gb-phone-out", "aria-label": "Sign out", onclick: signOut }, icon("logout", 18)));
+    h("span"));
   const body = h("div", { class: "gb-body" });
   const main = h("main", { class: "gb-main", id: "main" }, head, body);
-  app.replaceChildren(h("div", { class: "gb-shell" }, side, main, tabs));
+  app.replaceChildren(h("div", { class: "gb-shell" }, side, main, tabs, sheet));
   bank = mountBank(body, { toast, bare: true, tab: current, onTab: (k) => { if (k !== current) { current = k; if (location.hash !== `#/${k}`) history.replaceState(null, "", `#/${k}`); } mark(); } });
   mark();
 }
@@ -61,12 +75,14 @@ function mark() {
   document.getElementById("gb-title").textContent = t;
   document.getElementById("gb-sub").textContent = s;
   document.title = `${t} · Galaxy Bank`;
-  document.querySelectorAll("[data-r]").forEach((a) => a.setAttribute("aria-current", a.dataset.r === current ? "page" : "false"));
+  const on = SUBPAGES[current] || current;
+  document.querySelectorAll("[data-r]").forEach((a) => a.setAttribute("aria-current", a.dataset.r === on ? "page" : "false"));
+  document.querySelector("[data-more]")?.setAttribute("aria-current", PHONE_TABS.includes(on) ? "false" : "page");
 }
 
 function route() {
   const k = (/^#\/(\w+)/.exec(location.hash) || [])[1] || "home";
-  const valid = navItems().some(([x]) => x === k) ? k : "home";
+  const valid = known(k) ? k : "home";
   if (valid === current && bank) return mark();
   current = valid;
   if (bank) bank.show(valid);
@@ -90,7 +106,7 @@ async function boot() {
     runs = Boolean(inst.owner) || [...(inst.banks || []), ...(inst.networks || []), ...(inst.governments || [])].some((x) => x.runs);
   } catch { runs = false; }
   current = (/^#\/(\w+)/.exec(location.hash) || [])[1] || "home";
-  if (!navItems().some(([x]) => x === current)) current = "home";
+  if (!known(current)) current = "home";
   shell();
   window.addEventListener("hashchange", route);
 }

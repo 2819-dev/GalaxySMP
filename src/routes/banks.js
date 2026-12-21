@@ -334,7 +334,7 @@ export function shapeCard(c, checking) {
   const owed = num(c.owed_cents), limit = hasCredit(c.kind) ? num(c.limit_cents) : 0;
   return {
     id: Number(c.id), last4: c.last4, kind: c.kind, kindName: CARD_KINDS[c.kind]?.name || c.kind, from: CARD_KINDS[c.kind]?.from || "", label: c.label, color: c.color,
-    design: cardStyle(c.product_design), typeName: c.product_name || null,   // the bank designs each card type; every card of it looks the same
+    design: cardStyle(c.product_design), typeName: c.product_name || null, productId: c.product_id ? Number(c.product_id) : null,   // the bank designs each card type; every card of it looks the same
     bank: c.bank_name || "Bank", network: c.network_name || null, perks: c.perks || "", dailyLimit: c.daily_limit_cents == null ? null : num(c.daily_limit_cents), spentToday: num(c.spent_today), company: c.company_id ? { id: Number(c.company_id), name: c.company_name } : null,
     primary: c.is_primary, limit, owed, balance: num(c.balance_cents), mode: c.mode, frozen: c.frozen,
     available: c.frozen ? 0 : spendOf(c, checking), creditLeft: Math.max(0, limit - owed), cashbackBp: c.cashback_bp || 0, weeklyFee: num(c.weekly_fee_cents),
