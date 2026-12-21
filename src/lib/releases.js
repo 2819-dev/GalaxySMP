@@ -1601,6 +1601,14 @@ Find it at galaxymc.us/partner.`,
 - **Request a card:** invite-only cards now show in **Get a card** with a Request button. Tell the bank why you want it, and it can ask you questions before it approves or declines.
 - **The bank speaks as the bank:** messages from a bank always show the bank's name, never the person who wrote them.`,
   },
+  {
+    id: "2026-12-21-cleaner-card-designs",
+    title: "Cleaner bank card designs",
+    body: `Bank cards now look like real bank cards: clean, simple and easy to design.
+- **Ready-made looks:** banks pick from ten looks, such as Classic, Midnight, Black, Platinum, Gold, Pearl and Reserve.
+- **Or customize in three steps:** a finish (navy, matte black, brushed silver, champagne gold, pearl white and more), one quiet accent (sheen, fine lines, rings, a side band or a soft wave, or none) and a metal for the chip and lines.
+- **Existing cards updated:** cards made with the old designs switch to the closest new look automatically.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
