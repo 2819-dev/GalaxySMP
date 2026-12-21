@@ -237,6 +237,11 @@
    "example": "/holiday"
   },
   {
+   "command": "/fashion",
+   "description": "Seasonal Fashion: limited outfits for each season (a hat, a top, bottoms and shoes), sold in clothing stores run by players and at the Galaxy Fashion outlet. Run a business? Stock your store at wholesale and sell at your own price.",
+   "example": "/fashion"
+  },
+  {
    "command": "/quests",
    "description": "See today's 3 quests (easy, medium, hard) and your progress. New quests every day.",
    "example": "/quests"

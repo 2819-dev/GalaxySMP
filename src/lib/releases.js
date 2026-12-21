@@ -1730,6 +1730,22 @@ The budget shows the government's balance, money in and out over the last 8 week
 - **Airports:** check in at an airport desk or type **/airport** at the airport, pick a destination on the departures board, pay the fare and fly across the map. The fare depends on how far you go.
 - **Needs the update:** this uses **icons pack 1.59.0** and **blocks pack 1.0.61** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.147.0**.`,
   },
+  {
+    id: "2026-12-21-seasonal-fashion",
+    title: "Seasonal Fashion and clothing stores",
+    body: `Every season now has its own limited fashion collection: three outfits, each with a hat, a top, bottoms and shoes. You wear them in your armor slots. They're cosmetic only and give no protection. Type **/fashion** in game to see this season's lookbook.
+
+- **Winter (December to February):** Northern Lights, Cozy Cabin and Midnight Gala.
+- **Spring (March to May):** Cherry Blossom, Rainy Day and Garden Party.
+- **Summer (June to August):** Beach Day, Festival and Ocean Sailor.
+- **Fall (September to November):** Harvest, Varsity and Pumpkin Spice.
+
+**Clothing stores:** if you're the Founder or Co-Founder of a business, open **/fashion > Stock my store** (or **/business > Seasonal Fashion**) to buy the season's pieces at wholesale. Then sell them at your own price in shop chests, at a Cash Register or by trade. Every store that stocks the collection is listed in /fashion. The Galaxy Fashion outlet sells each piece at twice the wholesale price, so stores can always offer a better deal.
+
+**Limited:** when the season ends, its collection leaves the shelves until the same season next year. Pieces you already own are yours to keep or resell.
+
+- **Needs the update:** Seasonal Fashion needs **GalaxyLink 2.148.0** and the new add-on (icons pack 1.60.0, blocks pack 1.0.62).`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
