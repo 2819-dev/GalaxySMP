@@ -28,7 +28,7 @@ import {
 import {
   creditScore, band, BANDS, EVENT_POINTS, EVENT_NAMES, LOAN_TERMS, BIZ_LOAN_TERMS, LOAN_MIN, MAX_PERSONAL_LOANS, loanQuote, bizLoanMax,
   dueByNow, LATE_FEE_BP, DEFAULT_AFTER_DAYS, BIZ_SALES_SHARE_BP, CARD_STATEMENT_DAYS, CARD_GRACE_DAYS, CARD_INTEREST_BP, CARD_LATE_FEE,
-  savingsDaily, SAVINGS_WEEKLY_BP, TAX_DEFAULTS, plotTax, plotArea, TAX_DUE_DAYS, PROFIT_SHARE_MAX_BP,
+  savingsDaily, SAVINGS_WEEKLY_BP, DEPOSIT_BASE, depositForPriority, TAX_DEFAULTS, plotTax, plotArea, TAX_DUE_DAYS, PROFIT_SHARE_MAX_BP,
 } from "../../public/js/bank-math.js";
 
 const DAY = 864e5;
@@ -43,6 +43,21 @@ export const amountOf = (v, label = "Amount", min = 1) => {
 // ---------- settings (Control Panel > Economy > Bank) ----------
 // cashAtAtm: once there is at least one ATM or bank branch in the world, cash goes in and out of the bank only there.
 export const DEFAULT_SETTINGS = { taxOn: TAX_DEFAULTS.on, taxFreeArea: TAX_DEFAULTS.freeArea, taxRate: TAX_DEFAULTS.ratePerBlock, savingsBp: SAVINGS_WEEKLY_BP, loansOn: true, cardsOn: true, cashAtAtm: true };
+// How much this player can deposit at a time, and the rank that gives it.
+export async function depositLimit(sql, xuid, cfg) {
+  const over = cfg.depositLimits || {};
+  const [ranks, plans, planPri] = await Promise.all([
+    sql`SELECT r.id, r.name, r.priority FROM player_ranks pr JOIN ranks r ON r.id = pr.rank_id WHERE pr.xuid = ${xuid}`,
+    sql`SELECT plan FROM subscriptions WHERE xuid = ${xuid} AND plan IN ('plus', 'pro') AND (expires_at IS NULL OR expires_at > now())`,
+    sql`SELECT value FROM economy_config WHERE key = 'plan_priority'`,
+  ]);
+  const pri = { pro: 50, plus: 60, ...(planPri[0]?.value || {}) };
+  let best = { cents: over.base > 0 ? Number(over.base) : DEPOSIT_BASE, by: "" };
+  const consider = (cents, by) => { if (cents > best.cents) best = { cents, by }; };
+  for (const r of ranks) consider(over[`rank:${r.id}`] > 0 ? Number(over[`rank:${r.id}`]) : depositForPriority(r.priority ?? 100), r.name);
+  for (const p of plans) consider(over[p.plan] > 0 ? Number(over[p.plan]) : depositForPriority(pri[p.plan]), p.plan === "pro" ? "Galaxy Pro+" : "Galaxy+");
+  return { cents: Math.min(MAX_AMOUNT, best.cents), by: best.by };
+}
 export async function settings(sql) {
   const [r] = await sql`SELECT value FROM economy_config WHERE key = 'bank'`;
   return { ...DEFAULT_SETTINGS, ...(r?.value && typeof r.value === "object" ? r.value : {}) };
@@ -229,6 +244,9 @@ export async function overview(request, env) {
   const base = { ok: true, linked: Boolean(who.xuid), name: who.name, wallet: who.balance, place,
     settings: { taxOn: cfg.taxOn, taxFreeArea: cfg.taxFreeArea, taxRate: cfg.taxRate, savingsBp: cfg.savingsBp, loansOn: cfg.loansOn, cardsOn: cfg.cardsOn, cashHere, atms: places } };
   if (!who.xuid) return json(base);
+  const dl = await depositLimit(sql, who.xuid, cfg);
+  base.settings.depositMax = dl.cents;
+  base.settings.depositBy = dl.by;
   const { checking, savings } = await playerAccounts(sql, who.xuid);
   const [score, cards, loans, taxes, companies, tx, cardTx, [taxStart], standing, bank] = await Promise.all([
     scoreOf(sql, who.xuid),
@@ -296,6 +314,8 @@ export async function deposit(request, env) {
   const { sql, who } = await start(request, env, "dep");
   const body = await readJson(request);
   const cents = amountOf(body.amount);
+  const lim = await depositLimit(sql, who.xuid, await settings(sql));
+  if (cents > lim.cents) throw new HttpError(400, `You can deposit up to ${dollars(lim.cents)} at a time${lim.by ? ` (${lim.by})` : ""}. Higher ranks can deposit more.`);
   const acc = pickOwn(await playerAccounts(sql, who.xuid), body.to || "checking");
   await cashRule(sql, gamePlace.get(request) || null);
   await debit(env, who.xuid, cents, `Bank deposit to ${acc.name}`);
@@ -848,6 +868,8 @@ export async function adminView(request, env) {
   ]);
   return json({
     ok: true, settings: cfg, taxStartsAt: start?.value || null,
+    ranks: (await sql`SELECT id, name, priority FROM ranks ORDER BY priority, id`).map((r) => ({ id: r.id, name: r.name, priority: r.priority ?? 100, deposit: depositForPriority(r.priority ?? 100) })),
+    depositDefaults: { base: DEPOSIT_BASE, plus: depositForPriority(60), pro: depositForPriority(50) },
     totals: { players: num(totals.players), companies: num(totals.companies), loans: num(totals.loans), cards: num(totals.cards), cardCount: totals.card_count, places: totals.places },
     taxes: taxes.map((t) => ({ id: Number(t.id), name: t.name, week: t.week, area: t.area, cents: num(t.cents), paid: num(t.paid_cents), status: t.status, dueAt: t.due_at })),
     loans: loans.map((l) => ({ ...shapeLoan(l), name: l.name })),
@@ -869,6 +891,8 @@ export async function adminSettings(request, env) {
     cardsOn: b.cardsOn === undefined ? cur.cardsOn : Boolean(b.cardsOn),
     cashAtAtm: b.cashAtAtm === undefined ? cur.cashAtAtm : Boolean(b.cashAtAtm),
     primaryBank: cur.primaryBank || null,
+    depositLimits: b.depositLimits === undefined ? cur.depositLimits || {} : Object.fromEntries(Object.entries(b.depositLimits || {})
+      .filter(([k, v]) => /^(base|plus|pro|rank:\d+)$/.test(k) && Number(v) > 0).map(([k, v]) => [k, Math.min(MAX_AMOUNT, Math.round(Number(v)))])),
   };
   await sql`INSERT INTO economy_config (key, value, updated_by) VALUES ('bank', ${JSON.stringify(next)}::jsonb, ${who.user.username}::text)
             ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`;

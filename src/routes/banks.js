@@ -18,6 +18,7 @@ import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { isOwner } from "../lib/names.js";
+import { cardStyle, styleColor, LABEL_MAX } from "../../public/js/card-designs.js";
 import { me, linked, clean, dollars } from "./stocks.js";
 import {
   settings, playerAccounts, companyAccount, credit, transfer, tell, scoreOf, addEvent, runsCompany, amountOf, num, MAX_AMOUNT,
@@ -69,7 +70,7 @@ async function activeInst(sql, id, type = null) {
 }
 const shapeProduct = (p) => ({
   id: Number(p.id), bankId: Number(p.bank_id), name: p.name, kind: p.kind, kindName: CARD_KINDS[p.kind]?.name || p.kind, color: p.color,
-  weeklyFee: num(p.weekly_fee_cents), cashbackBp: p.cashback_bp, limitPct: p.limit_pct, minScore: p.min_score, active: p.active, inviteOnly: Boolean(p.invite_only), perks: p.perks || "",
+  weeklyFee: num(p.weekly_fee_cents), cashbackBp: p.cashback_bp, limitPct: p.limit_pct, minScore: p.min_score, active: p.active, inviteOnly: Boolean(p.invite_only), perks: p.perks || "", design: cardStyle(p.design),
   network: p.network_id ? { id: Number(p.network_id), name: p.network_name || "" } : null,
 });
 
@@ -100,9 +101,9 @@ export async function listInstitutions(request, env) {
         atms: places.find((x) => Number(x.bank_id) === id && x.kind === "atm")?.n || 0,
         branches: places.find((x) => Number(x.bank_id) === id && x.kind === "branch")?.n || 0,
         primary: Number(cfg.primaryBank) === id,
-        products: products.filter((p) => Number(p.bank_id) === id && (p.active || runs) && (!p.invite_only || runs || invites.some((i) => i.me && Number(i.product_id) === Number(p.id))))
+        products: products.filter((p) => Number(p.bank_id) === id && (p.active || runs || owner) && (!p.invite_only || runs || owner || invites.some((i) => i.me && Number(i.product_id) === Number(p.id))))
           .map((p) => ({ ...shapeProduct(p), invited: invites.some((i) => i.me && !i.used_at && Number(i.product_id) === Number(p.id)),
-            invites: runs ? invites.filter((i) => Number(i.product_id) === Number(p.id)).map((i) => ({ name: i.name, used: Boolean(i.used_at) })) : undefined })),
+            invites: runs || owner ? invites.filter((i) => Number(i.product_id) === Number(p.id)).map((i) => ({ name: i.name, used: Boolean(i.used_at) })) : undefined })),
       });
     } else if (c.institution === "network") out.networks.push({ ...base, feeBp: s.feeBp });
     else out.governments.push(base);
@@ -214,17 +215,21 @@ export async function saveProduct(request, env, ctx, url, params) {
     active: b.active === undefined ? (cur ? cur.active : true) : Boolean(b.active),
     invite: b.inviteOnly === undefined ? Boolean(cur?.invite_only) : Boolean(b.inviteOnly),
     perks: b.perks === undefined ? cur?.perks || "" : String(b.perks || "").trim() ? await clean(sql, b.perks, 120, "Perks") : "",
+    design: b.design === undefined ? cur?.design || null : cardStyle(b.design),
   };
+  if (row.design && b.design !== undefined) row.color = styleColor(row.design) || row.color;
   if (cur) {
     await sql`UPDATE bank_card_products SET name = ${name}, network_id = ${network}::bigint, color = ${row.color}, weekly_fee_cents = ${row.fee}::bigint, cashback_bp = ${row.cashback}::int,
                      limit_pct = ${row.limitPct}::int, min_score = ${row.minScore}::int, active = ${row.active}::boolean,
-                     invite_only = ${row.invite}::boolean, perks = ${row.perks}::text WHERE id = ${pid}`;
-    // cards already out follow their type's look and network
-    await sql`UPDATE bank_cards SET label = ${name}, color = ${row.color}, network_id = ${network}::bigint WHERE product_id = ${pid} AND closed_at IS NULL`;
+                     invite_only = ${row.invite}::boolean, perks = ${row.perks}::text, design = ${row.design ? JSON.stringify(row.design) : null}::jsonb WHERE id = ${pid}`;
+    // cards already out follow their type's network, and its name and look unless the holder renamed or designed theirs
+    await sql`UPDATE bank_cards SET label = CASE WHEN label = ${cur.name}::text THEN ${name}::text ELSE label END,
+                     color = CASE WHEN design IS NULL THEN ${row.color}::text ELSE color END, network_id = ${network}::bigint
+               WHERE product_id = ${pid} AND closed_at IS NULL`;
     return json({ ok: true, message: `${name} saved.` });
   }
-  await sql`INSERT INTO bank_card_products (bank_id, network_id, name, kind, color, weekly_fee_cents, cashback_bp, limit_pct, min_score, active, invite_only, perks)
-            VALUES (${c.id}::bigint, ${network}::bigint, ${name}::text, ${kind}::text, ${row.color}::text, ${row.fee}::bigint, ${row.cashback}::int, ${row.limitPct}::int, ${row.minScore}::int, ${row.active}::boolean, ${row.invite}::boolean, ${row.perks}::text)`;
+  await sql`INSERT INTO bank_card_products (bank_id, network_id, name, kind, color, weekly_fee_cents, cashback_bp, limit_pct, min_score, active, invite_only, perks, design)
+            VALUES (${c.id}::bigint, ${network}::bigint, ${name}::text, ${kind}::text, ${row.color}::text, ${row.fee}::bigint, ${row.cashback}::int, ${row.limitPct}::int, ${row.minScore}::int, ${row.active}::boolean, ${row.invite}::boolean, ${row.perks}::text, ${row.design ? JSON.stringify(row.design) : null}::jsonb)`;
   return json({ ok: true, message: `${name} (${CARD_KINDS[kind].name.toLowerCase()}) is now offered by ${c.name}.` });
 }
 
@@ -281,7 +286,7 @@ export async function switchBank(request, env) {
 
 // ---------- cards ----------
 export async function cardsOf(sql, xuid) {
-  return sql`SELECT c.*, b.name AS bank_name, n.name AS network_name, co.name AS company_name, p.cashback_bp, p.weekly_fee_cents, p.limit_pct, p.perks,
+  return sql`SELECT c.*, b.name AS bank_name, n.name AS network_name, co.name AS company_name, p.cashback_bp, p.weekly_fee_cents, p.limit_pct, p.perks, p.design AS product_design, p.name AS product_name,
                     (SELECT COALESCE(sum(t.cents), 0) FROM bank_card_tx t WHERE t.card_id = c.id AND t.kind = 'charge' AND t.created_at >= date_trunc('day', now())) AS spent_today,
                     (SELECT balance_cents FROM bank_accounts a WHERE a.kind = 'company' AND a.company_id = c.company_id) AS company_balance
                FROM bank_cards c LEFT JOIN companies b ON b.id = c.bank_id LEFT JOIN companies n ON n.id = c.network_id
@@ -297,6 +302,7 @@ export function shapeCard(c, checking) {
   const owed = num(c.owed_cents), limit = hasCredit(c.kind) ? num(c.limit_cents) : 0;
   return {
     id: Number(c.id), last4: c.last4, kind: c.kind, kindName: CARD_KINDS[c.kind]?.name || c.kind, from: CARD_KINDS[c.kind]?.from || "", label: c.label, color: c.color,
+    design: cardStyle(c.design) || cardStyle(c.product_design), ownDesign: Boolean(c.design), typeName: c.product_name || null,
     bank: c.bank_name || "Bank", network: c.network_name || null, perks: c.perks || "", dailyLimit: c.daily_limit_cents == null ? null : num(c.daily_limit_cents), spentToday: num(c.spent_today), company: c.company_id ? { id: Number(c.company_id), name: c.company_name } : null,
     primary: c.is_primary, limit, owed, balance: num(c.balance_cents), mode: c.mode, frozen: c.frozen,
     available: c.frozen ? 0 : spendOf(c, checking), creditLeft: Math.max(0, limit - owed), cashbackBp: c.cashback_bp || 0, weeklyFee: num(c.weekly_fee_cents),
@@ -377,6 +383,20 @@ export async function cardAction(request, env) {
       SELECT count(*)::int AS ok FROM u`;
     if (!r?.ok) throw new HttpError(409, action === "load" ? `Your checking doesn't have ${dollars(cents)}.` : `The card doesn't have ${dollars(cents)}.`);
     return json({ ok: true, message: action === "load" ? `Loaded ${dollars(cents)} onto ${named}.` : `Moved ${dollars(cents)} back to your checking.` });
+  }
+  if (action === "design") {
+    // the card's look (a design, or null to go back to the bank's) and, optionally, its name
+    const design = body.design === null ? null : cardStyle(body.design);
+    if (body.design !== null && !design) throw new HttpError(400, "Pick a background for the card.");
+    let label = c.label;
+    if (body.label !== undefined) {
+      label = String(body.label || "").trim() ? await clean(sql, body.label, LABEL_MAX, "Card name") : c.product_name || c.label;
+      if (label.length < 2) throw new HttpError(400, "The card name needs at least 2 characters.");
+    }
+    const look = design || cardStyle(c.product_design);
+    const color = (look && styleColor(look)) || (c.product_id ? (await sql`SELECT color FROM bank_card_products WHERE id = ${c.product_id}::bigint`)[0]?.color : null) || c.color;
+    await sql`UPDATE bank_cards SET design = ${design ? JSON.stringify(design) : null}::jsonb, label = ${label}::text, color = ${color}::text WHERE id = ${id}`;
+    return json({ ok: true, message: design ? `${label} has its new design. Get the updated card in game with /bank > Cards.` : `${label} is back to the bank's design.` });
   }
   if (action === "close") {
     if (num(c.owed_cents) > 0) throw new HttpError(409, `Pay off the ${dollars(num(c.owed_cents))} owed on ${named} first.`);

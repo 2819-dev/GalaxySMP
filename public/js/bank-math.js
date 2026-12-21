@@ -168,3 +168,16 @@ export const DAILY_LIMIT_MAX = 100_000_000;
 export const STANDING_DAYS = [1, 7, 14, 30];
 export const MAX_STANDING = 10;
 export const STANDING_FAILS = 3;              // stops after 3 payments in a row that couldn't be made
+
+// ---------- deposit limits by rank ----------
+// How much a player can deposit at a time goes up with their rank. Ranks and Galaxy+ / Pro+ share one priority
+// scale (lower = higher rank); the Control Panel can set an exact amount per rank, Galaxy+, Pro+ and everyone else.
+export const DEPOSIT_BASE = 10_000_000;            // $100,000 at a time for everyone
+export const DEPOSIT_LADDER = [                    // [highest priority number, cents]
+  [5, 1_000_000_000],                              // owner ranks: $10,000,000
+  [15, 500_000_000],                               // staff: $5,000,000
+  [25, 100_000_000],                               // trusted ranks: $1,000,000
+  [50, 50_000_000],                                // Pro+ and ranks like it: $500,000
+  [60, 25_000_000],                                // Galaxy+: $250,000
+];
+export const depositForPriority = (priority) => (DEPOSIT_LADDER.find(([p]) => Number(priority) <= p) || [0, DEPOSIT_BASE])[1];

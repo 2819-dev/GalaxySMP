@@ -582,11 +582,13 @@ class Bank:
         if c.get("dueAt"):
             lines.append(ui.kv("Statement due", f"{money.exact(max(0, c['statement'] - c['statementPaid']))} (minimum {money.exact(c['minimum'])})"))
         lines.append("§7Pays " + ("only when your cash runs short." if c["mode"] == "backup" else "first, before your cash."))
+        lines.append("§7Design how it looks on " + WEB + " > Cards > Design.")
         form = ActionForm(title=ui.title("Card"), content=ui.page(lines))
         back = lambda p: self.ask(p, "GET", "/api/bank", None, lambda p2, d2: self.cards_page(p2, d2))
-        if not self._has_item(player, c["last4"]):
-            form.add_button(ui.button("Get this card", "Put it in your inventory"), icon="textures/ui/gsmp_mi_tag",
-                            on_click=lambda p: (self.give_card(p, c), self.refresh_soon(), ui.say(p, "good", f"Your {c.get('label', 'card')} is in your inventory.")))
+        held = self._has_item(player, c["last4"])
+        form.add_button(ui.button("Get the updated card" if held else "Get this card", "Swap it for one with its latest name and look" if held else "Put it in your inventory"),
+                        icon="textures/ui/gsmp_mi_tag",
+                        on_click=lambda p: (self.give_card(p, c), self.refresh_soon(), ui.say(p, "good", f"Your {c.get('label', 'card')} is in your inventory.")))
         if c.get("owed", 0) > 0:
             form.add_button(ui.button("Pay card", f"{money.exact(c['owed'])} owed"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.pay_card_form(p, c))
         if c.get("kind") == "prepaid":

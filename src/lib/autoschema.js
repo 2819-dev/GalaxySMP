@@ -1028,6 +1028,11 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS bank_card_invites_xuid ON bank_card_invites (xuid)",
     "INSERT INTO schema_migrations (version) VALUES ('0137_bank_cards_more') ON CONFLICT DO NOTHING",
   ]],
+  ["0138_card_designs", [
+    "ALTER TABLE bank_cards ADD COLUMN IF NOT EXISTS design jsonb",
+    "ALTER TABLE bank_card_products ADD COLUMN IF NOT EXISTS design jsonb",
+    "INSERT INTO schema_migrations (version) VALUES ('0138_card_designs') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

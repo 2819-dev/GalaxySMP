@@ -1556,6 +1556,15 @@ Find it at galaxymc.us/partner.`,
 - **Daily limits:** set the most each card can spend in a day.
 - **Card benefits:** cards can list their perks, shown on the card in #Bank.`,
   },
+  {
+    id: "2026-12-21-card-designer-cleaner-bank",
+    title: "Design your own bank card, and a simpler #Bank",
+    body: `Your bank cards can now look the way you want, and #Bank is easier to use.
+- **Card designer:** open **#Bank > Cards > Design** to pick a background, artwork, foil and foil pattern, or start from a ready-made look like Black, Gold or Platinum. You can give the card a nickname too. Designing is free, and your card keeps its number, money and perks. In game, pick **Get the updated card** in /bank > Cards.
+- **Banks design their cards:** banks can set the default look of each card type. Your own design always wins.
+- **Simpler #Bank:** your total balance is at the top, with one-tap buttons to deposit, withdraw, move, send and set up repeat payments. Card tools (pay, design, freeze, settings) sit under the card, and the long explanations are tucked into "How it works".
+- **Bigger deposits for higher ranks:** how much you can deposit at a time now goes up with your rank. Galaxy+ and Pro+ members can deposit more, and so can higher ranks.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

@@ -1,4 +1,4 @@
-// Control Panel > Economy > Bank: Galaxy Bank settings (property tax, savings interest, loans, cards), the totals,
+// Control Panel > Economy > Bank: bank settings (property tax, savings interest, loans, cards), the totals,
 // overdue property tax (waive a bill), loans that are behind, and contracts waiting for staff to decide.
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money } from "/js/money.js";
@@ -13,8 +13,13 @@ export async function loadBankPanel(box, toast) {
   const num = (id, v, step = 1) => h("input", { class: "input", id, type: "number", min: 0, step, value: String(v) });
   const taxOn = check("bk-a-tax", s.taxOn), loansOn = check("bk-a-loans", s.loansOn), cardsOn = check("bk-a-cards", s.cardsOn), cashAtm = check("bk-a-atm", s.cashAtAtm !== false);
   const free = num("bk-a-free", s.taxFreeArea), rate = num("bk-a-rate", s.taxRate / 100, 0.01), sav = num("bk-a-sav", s.savingsBp / 100, 0.1);
+  // deposit limits: one amount per rank, Galaxy+, Pro+ and everyone else (empty = the default for its rank)
+  const lim = s.depositLimits || {};
+  const dep = (key, label, def) => { const i = h("input", { class: "input", id: `bk-a-dep-${key.replace(":", "-")}`, type: "number", min: 0, step: 1000, placeholder: String(def / 100), value: lim[key] ? String(lim[key] / 100) : "" }); i.dataset.key = key; return field(`${label} ($)`, i); };
+  const depFields = [dep("base", "Everyone", d.depositDefaults.base), dep("plus", "Galaxy+", d.depositDefaults.plus), dep("pro", "Galaxy Pro+", d.depositDefaults.pro), ...d.ranks.map((r) => dep(`rank:${r.id}`, r.name, r.deposit))];
+  const depositLimits = () => Object.fromEntries(depFields.map((f) => f.querySelector("input")).filter((i) => i.value.trim() && Number(i.value) > 0).map((i) => [i.dataset.key, Math.round(Number(i.value) * 100)]));
   const save = h("button", { type: "button", class: "btn btn-primary btn-sm", text: "Save bank settings", onclick: async () => {
-    const r = await postJson("/api/bank/admin/settings", { taxOn: taxOn.checked, loansOn: loansOn.checked, cardsOn: cardsOn.checked, cashAtAtm: cashAtm.checked, taxFreeArea: Number(free.value), taxRate: Math.round(Number(rate.value) * 100), savingsBp: Math.round(Number(sav.value) * 100) });
+    const r = await postJson("/api/bank/admin/settings", { taxOn: taxOn.checked, loansOn: loansOn.checked, cardsOn: cardsOn.checked, cashAtAtm: cashAtm.checked, taxFreeArea: Number(free.value), taxRate: Math.round(Number(rate.value) * 100), savingsBp: Math.round(Number(sav.value) * 100), depositLimits: depositLimits() });
     toast(r.message); loadBankPanel(box, toast);
   } });
   const t = d.totals;
@@ -28,6 +33,9 @@ export async function loadBankPanel(box, toast) {
       field("Tax per block over that, each week ($)", rate),
       field("Savings interest per week (%)", sav),
       h("label", { class: "check" }, loansOn, " Loans"), h("label", { class: "check" }, cardsOn, " New cards"), h("label", { class: "check" }, cashAtm, " Cash only at ATMs and branches (once there is one)")),
+    h("h3", { class: "sx-h", text: "Most a player can deposit at a time" }),
+    h("p", { class: "small text-3", style: "margin:0 0 8px", text: "Players get the highest amount of any rank they have (or Galaxy+ / Pro+). Leave a box empty for its default, shown greyed out." }),
+    h("div", { class: "bk-admin-grid" }, ...depFields),
     h("div", { class: "row-actions", style: "margin:10px 0" }, save),
     d.taxStartsAt ? h("p", { class: "small text-3", text: `Property tax bills started (or start) the week of ${fmtDate(d.taxStartsAt)}. Operators never pay.` }) : null,
     h("h3", { class: "sx-h", text: "Contracts waiting for staff" }),
