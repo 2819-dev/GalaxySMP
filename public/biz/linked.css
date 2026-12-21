@@ -269,3 +269,28 @@
 .li-qs { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 .li-jobs-more { display: grid; gap: 14px; margin-top: 14px; }
 @media (min-width: 861px) { .li-jobs-more { grid-template-columns: 1fr 1fr; } }
+
+/* ---- phones: everything fits ---- */
+.li-post, .li-card, .li-mid, .li-left, .li-right { min-width: 0; }
+.li-post-text, .li-about, .li-embed p, .li-rec p, .li-bubble p { overflow-wrap: anywhere; }
+.li-person-main b, .li-tile b { overflow-wrap: anywhere; }
+.li-card-head { flex-wrap: wrap; row-gap: 6px; }
+.li-card-head h2 { flex: 1 1 auto; }
+.li-actions .li-act { min-width: 0; }
+.li-act-ic { font-size: 1em; }
+@media (max-width: 860px) {
+  .li-actions { justify-content: space-between; }
+  .li-actions .li-act, .li-like-box .li-like { flex-direction: column; gap: 1px; padding: 6px 2px; font-size: .72rem; }
+  .li-act-ic { font-size: 1.15rem; line-height: 1.1; }
+  .li-react-more { display: none; }   /* press and hold Like for the other reactions */
+  .li-react-bar small { display: none; }
+  .li-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .li-tile .li-follow { padding: 6px 12px; font-size: .82rem; }
+  .li-jobdetail.is-empty { display: none; }
+  .li-head-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .li-head-btns .btn { padding: 6px 12px; min-height: 36px; font-size: .84rem; }
+  .li-profile-btns .btn { flex: 1 1 auto; }
+  .li-co-btns .btn { flex: 1 1 0; min-width: 0; }
+  .li-analytics { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .li-post { padding: 12px 12px 4px; }
+}

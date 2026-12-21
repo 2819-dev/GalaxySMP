@@ -23,6 +23,8 @@ const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString()} ${n 
 const card = (...children) => h("section", { class: "li-card" }, ...children.flat().filter(Boolean));
 const cardHead = (title, aside) => h("header", { class: "li-card-head" }, h("h2", { text: title }), aside || null);
 const empty = (text) => h("p", { class: "li-soft", text });
+// a post action: the icon sits beside the label on a computer and above it on a phone (so all four always fit)
+const act = (icon, label, onclick) => h("button", { type: "button", class: "li-act", onclick }, h("span", { class: "li-act-ic", "aria-hidden": "true", text: icon }), h("span", { text: label }));
 const btn = (text, onclick, kind = "secondary", extra = {}) => h("button", { type: "button", class: `btn btn-${kind}`, text, onclick, ...extra });
 
 // a round picture: their GalaxySMP profile picture (the same one as on galaxymc.us), else their first letter
@@ -116,7 +118,7 @@ export function postCard(p, ctx, { full = false } = {}) {
   const countLine = h("div", { class: "li-counts" });
   const drawCounts = () => {
     const mine = p.mine.hearted ? R[p.mine.reaction || "like"] || R.like : null;
-    likeBtn.replaceChildren(h("span", { "aria-hidden": "true", text: mine ? mine.e : "👍" }), h("span", { text: mine ? mine.l : "Like" }));
+    likeBtn.replaceChildren(h("span", { class: "li-act-ic", "aria-hidden": "true", text: mine ? mine.e : "👍" }), h("span", { text: mine ? mine.l : "Like" }));
     likeBtn.dataset.r = p.mine.hearted ? p.mine.reaction || "like" : "";
     likeBtn.setAttribute("aria-pressed", String(Boolean(p.mine.hearted)));
     const tops = (p.reactions && p.reactions.length ? p.reactions : p.hearts ? ["like"] : []).map((k) => R[k]?.e).filter(Boolean);
@@ -204,12 +206,12 @@ export function postCard(p, ctx, { full = false } = {}) {
     embedded,
     countLine,
     h("div", { class: "li-actions" }, likeBox,
-      h("button", { type: "button", class: "li-act", text: "💬 Comment", onclick: openComments }),
-      ctx.linked === false ? null : h("button", { type: "button", class: "li-act", text: "🔁 Repost", onclick: () => repostDialog(p, toast) }),
-      h("button", { type: "button", class: "li-act", text: "↗ Share", onclick: async () => {
+      act("💬", "Comment", openComments),
+      ctx.linked === false ? null : act("🔁", "Repost", () => repostDialog(p, toast)),
+      act("↗", "Share", async () => {
         const url = `${location.origin}${location.pathname}#/post/${p.id}`;
         try { if (navigator.share) await navigator.share({ title: p.title, url }); else { await navigator.clipboard.writeText(url); toast?.("Link copied."); } } catch { /* cancelled */ }
-      } })),
+      })),
     comments);
   drawCounts();
   return art;
@@ -382,7 +384,7 @@ export function mountNetwork(el, ctx) {
   card(cardHead("Business partners"), h("p", { class: "li-soft", text: "Company to company: suppliers, partners and deals between businesses." }), h("a", { class: "btn btn-secondary", href: "#/partners", text: "Open partners" })));
   async function draw() {
     if (tab === "grow") {
-      const q = h("input", { class: "input", type: "search", placeholder: "Search people by name, headline or skill", "aria-label": "Search people", maxlength: 40 });
+      const q = h("input", { class: "input", type: "search", placeholder: "Search people or skills", "aria-label": "Search people", maxlength: 40 });
       const results = h("div", {});
       const sugg = h("div", { class: "li-tiles" }, empty("Loading…"));
       let t = null;
@@ -418,7 +420,7 @@ export function mountNetwork(el, ctx) {
 export function mountJobs(el, ctx) {
   const { toast } = ctx;
   // the search bar, then the list on the left and the chosen job on the right (on a phone the job opens under the list)
-  const q = h("input", { class: "input", type: "search", placeholder: "Search by title, company or industry", "aria-label": "Search jobs", maxlength: 40 });
+  const q = h("input", { class: "input", type: "search", placeholder: "Search jobs", "aria-label": "Search jobs by title, company or industry", maxlength: 40 });
   const easy = h("input", { type: "checkbox" });
   const list = h("div", { class: "li-joblist", role: "list" }, empty("Loading jobs…"));
   const detail = h("section", { class: "li-card li-jobdetail", "aria-live": "polite" }, empty("Pick a job to see it here."));
@@ -437,6 +439,7 @@ export function mountJobs(el, ctx) {
     : j.canApply ? btn(j.questions.length ? "Apply" : "⚡ Easy apply", async () => { const { applyDialog } = await import("/biz/industry.js"); applyDialog(j, j.company.id, async (r) => { toast?.(r.message || "Application sent."); j.applied = "pending"; draw(); }); }, "primary") : null;
   const show = (j) => {
     picked = j?.id ?? null;
+    detail.classList.toggle("is-empty", !j);
     list.querySelectorAll(".li-jobrow").forEach((r) => r.setAttribute("aria-current", String(Number(r.dataset.id) === picked)));
     if (!j) { detail.replaceChildren(empty("Pick a job to see it here.")); return; }
     detail.replaceChildren(
