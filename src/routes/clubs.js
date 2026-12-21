@@ -180,6 +180,7 @@ export async function act(request, env) {
     const [row] = await sql`INSERT INTO clubs (name, about, badge, color, join_mode, owner_xuid) VALUES (${v.name}, ${v.about}, ${v.badge}, ${v.color}, ${v.joinMode}, ${me.xuid}) RETURNING *`;
     await sql`INSERT INTO club_members (club_id, xuid, role) VALUES (${row.id}, ${me.xuid}, 'owner')`;
     await systemLine(env, sql, row, `${me.name} started the club.`);
+    { const { postTimeline } = await import("./feed.js"); await postTimeline(sql, { kind: "club", xuid: me.xuid, name: me.name, title: `started the club ${v.name}`, detail: v.about || "", icon: "users", dedupe: `club:${row.id}` }); }
     return ok(`${v.name} is ready. Invite people, and set a hangout in game with /club.`, { clubId: Number(row.id) });
   }
   if (action === "edit") {

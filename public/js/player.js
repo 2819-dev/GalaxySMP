@@ -269,6 +269,8 @@ async function load() {
   const petsBox = section("My Pets", h("p", { class: "text-3 small", style: "margin:0", text: "Loading…" }));
   loadCollection(p.name, collection, social?.isMe);
   loadPets(p.name, petsBox, social?.isMe);
+  const milestones = h("section", { class: "panel pp-sec" });
+  if (social) loadMilestones(p.name, milestones); else milestones.remove();
   const screens = section("Loading screens", h("p", { class: "text-3 small", style: "margin:0", text: "Loading…" }));
   loadScreens(p.name, screens, social?.isMe);
 
@@ -332,11 +334,29 @@ async function load() {
       social.isMe ? h("p", { class: "text-3 small", style: "margin:10px 0 0", text: social.wishlistHidden ? "Only you can see your wishlist. Change this in Account settings." : "Everyone signed in can see this. You can hide it in Account settings." }) : null);
   }
 
-  box.replaceChildren(...[hero, showcase].filter(Boolean), h("div", { class: "pp-cols" }, h("div", { class: "pp-col" }, about, work, streakBox, stats, bedwars, pvp, pve, charts), h("div", { class: "pp-col" }, wishlist, achievements, petsBox, collection, screens)));
+  box.replaceChildren(...[hero, showcase].filter(Boolean), h("div", { class: "pp-cols" }, h("div", { class: "pp-col" }, about, work, streakBox, stats, bedwars, pvp, pve, charts), h("div", { class: "pp-col" }, wishlist, achievements, milestones, petsBox, collection, screens)));
 }
 
 // The Dumplings, Blubs, Bunnies and Penguins they've tamed in game (named in the popup when they tame them)
 const PET_LOOK = { dumpling: ["🥟", "Dumpling"], blub: ["🫧", "Blub"], bunny: ["🐰", "Bunny"], penguin: ["🐧", "Penguin"] };
+// Milestones: Biz, Bank, towns, clubs, events, trades and Community (worked out by the website)
+async function loadMilestones(name, box) {
+  let d;
+  try { d = await (await fetch(`/api/players/${encodeURIComponent(name)}/milestones`)).json(); } catch { d = null; }
+  if (!d?.ok) { box.remove(); return; }
+  const groups = [...new Set(d.milestones.map((m) => m.group))];
+  const pct = Math.round((d.unlocked / Math.max(1, d.total)) * 100);
+  box.replaceChildren(h("h2", { class: "pp-h2", text: "Milestones" }),
+    h("p", { class: "text-3 small", style: "margin:0 0 10px", text: "Achievements for everything outside the game's own list: Biz, Bank, towns, clubs, events, trades and Community." }),
+    h("div", { class: "pp-progress" }, h("div", { class: "pp-progress-bar" }, h("span", { style: `width:${pct}%` })), h("span", { class: "text-3 small", text: `${d.unlocked} of ${d.total} unlocked` })),
+    ...groups.map((g) => h("div", { class: "ms-group" }, h("h4", { class: "ach-next-h", text: g }),
+      h("div", { class: "badges" }, ...d.milestones.filter((m) => m.group === g).map((m) =>
+        h("div", { class: `badge${m.unlocked ? "" : " locked"}${!m.unlocked && m.target > 1 ? " has-prog" : ""}`, title: m.desc },
+          h("span", { class: "e" }, iconEl(m.unlocked ? m.icon : "lock")),
+          h("div", {}, h("b", { text: m.name }), h("span", { text: m.desc }),
+            !m.unlocked && m.target > 1 ? progressBar(m.money ? { value: Math.floor(m.value / 100), target: m.target / 100, unit: "$" } : { value: m.value, target: m.target }) : null)))))));
+}
+
 async function loadPets(name, box, isMe) {
   let d;
   try { d = await (await fetch(`/api/players/${encodeURIComponent(name)}/pets`)).json(); } catch { d = null; }

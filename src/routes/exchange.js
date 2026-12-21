@@ -163,8 +163,16 @@ export async function match(env, sql, c, offerId) {
       ? `You bought ${plural(k, "share")} of ${c.ticker} from ${me0.name} at ${dollars(r.price)} each (${dollars(r.gross)}).`
       : `You sold ${plural(k, "share")} of ${c.ticker} to ${me0.name} at ${dollars(r.price)} each. ${dollars(r.gross - r.fee)} went to your checking.`, `exchange-${other.id}`, "/community#companies");
   }
+  if (cents >= BIG_TRADE) {
+    const [o] = await sql`SELECT xuid, name, side FROM stock_offers WHERE id = ${offerId}`;
+    if (o) {
+      const { postTimeline } = await import("./feed.js");
+      await postTimeline(sql, { kind: "sale", xuid: o.xuid, name: o.name, title: `${o.side === "ask" ? "sold" : "bought"} ${dollars(cents)} of ${c.ticker} shares`, detail: `${plural(filled, "share")} of ${c.name} on the stock exchange.`, icon: "coins", dedupe: `xtrade:${offerId}:${filled}` });
+    }
+  }
   return { filled, cents, fee };
 }
+const BIG_TRADE = 1_000_000; // $10,000 or more on the exchange shows on the Timeline
 
 // One trade between a buy offer and a sell offer, in one statement. Returns null if either offer changed.
 async function fill(sql, c, bid, sell, k, price, govAcct) {

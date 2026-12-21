@@ -142,6 +142,11 @@ export async function foundInstitution(request, env) {
     SELECT id FROM c`;
   if (!c) throw new HttpError(409, "A company already uses that name or code.");
   await companyAccount(sql, Number(c.id), name);
+  {
+    const { postTimeline } = await import("./feed.js");
+    const label = { bank: "opened a bank", network: "started a card network", government: "set up the government" }[type] || "started a company";
+    await postTimeline(sql, { kind: "business", xuid: who.xuid, name: who.name, title: `${label}: ${name}`, detail: description || "", icon: "bank", dedupe: `biz:${c.id}` });
+  }
   const what = { bank: "Your bank is open. Design its cards and put money in its account so it can lend.", network: "Your card network is open. Banks can now put their cards on it.", government: "The government is set up. Property tax now goes into its account." }[type];
   return json({ ok: true, id: Number(c.id), message: `${name} is founded. ${what}` });
 }

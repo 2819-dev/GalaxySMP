@@ -233,7 +233,7 @@ const usdShort = (n) => (Number(n) % 1 ? usd(n) : `$${Number(n)}`);
 // The 4 perks each plan card shows (the full list is in "Compare all plans"). Keep in step with plans.json.
 const HIGHLIGHTS = {
   free: ["1 plot, 1 shop plot and 1 home", "Daily rewards, quests and achievements", "Voice chat and community chat", "Season Pass free track"],
-  plus: ["GALAXY+ badge in chat and above your head", "3 plots, 2 shop plots and 5 homes", "+25% daily rewards", "Pictures and polls in community chat"],
+  plus: ["GALAXY+ badge in chat and above your head", "3 plots, 2 shop plots and 5 homes", "+25% daily rewards", "Pictures and unlimited polls in community chat"],
   pro: ["PRO+ badge in chat and above your head", "Your own profile picture and custom status", "5 plots, 10 homes and your own public warp", "+50% daily rewards and the Pro+ Season Pass track"],
 };
 // Everything side by side: [feature, Free, Galaxy+, Pro+]. true = included, false = not included.
@@ -260,7 +260,7 @@ const COMPARE = [
     ["Season Pass", "Free track", "Free track", "Free + Pro+ tracks"],
   ]],
   ["Community", [
-    ["Pictures and polls in community chat", false, true, true],
+    ["Pictures and unlimited polls in community chat", false, true, true],
     ["Pictures in direct messages", false, false, true],
     ["Host your own events", false, true, true],
     ["Event access", "Standard", "Level 2", "Priority"],

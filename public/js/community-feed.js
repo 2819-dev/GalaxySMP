@@ -5,7 +5,10 @@ import { iconEl, serverAddress } from "/js/site.js";
 import config from "/config.js";
 import { faceSvg } from "/js/face.js";
 
-const KIND_LABEL = { first_join: "New player", achievement: "Achievement", potw: "Player of the Week", botw: "Build of the Week", rank: "Rank-up", plan: "Supporter", contest: "Build Contest", anniversary: "Anniversary", friend_streak: "Friend Streak" };
+const KIND_LABEL = { first_join: "New player", achievement: "Achievement", potw: "Player of the Week", botw: "Build of the Week", rank: "Rank-up", plan: "Supporter", contest: "Build Contest", anniversary: "Anniversary", friend_streak: "Friend Streak",
+  business: "New business", sale: "Big trade", town: "New town", election: "Town election", club: "New club", event: "Player event", league: "League champions",
+  streak: "Daily streak", wrapped: "Wrapped", bw_champion: "Bedwars" };
+const FILTERS = [["", "Everything"], ["players", "Players"], ["business", "Business"], ["towns", "Towns & clubs"], ["events", "Events"]];
 
 function ago(d) {
   const s = Math.max(0, (Date.now() - new Date(d)) / 1000);
@@ -20,9 +23,16 @@ export function renderTimeline(root, { toast, setTimer }) {
   const nowBox = h("div", { class: "tl-now-wrap", "aria-live": "polite" });
   const list = h("div", { class: "tl-feed" });
   const more = h("button", { class: "btn btn-secondary btn-sm", type: "button", text: "Load more", hidden: true });
+  let show = "";
+  const chips = h("div", { class: "inbox-filters tl-filters", role: "group", "aria-label": "Show" });
+  const drawChips = () => chips.replaceChildren(...FILTERS.map(([k, label]) => h("button", {
+    class: "inbox-chip", type: "button", "aria-pressed": String(k === show), text: label,
+    onclick: () => { if (show === k) return; show = k; drawChips(); oldest = null; newest = null; list.replaceChildren(); load(false); },
+  })));
+  drawChips();
   root.append(h("div", { class: "cp-wrap tl-wrap" },
-    h("div", { class: "tl-intro" }, h("h2", { text: "Timeline" }), h("p", { class: "text-3", text: "What's happening on GalaxySMP: new players, achievements, weekly winners and more." })),
-    nowBox, list, h("div", { class: "tl-more" }, more)));
+    h("div", { class: "tl-intro" }, h("h2", { text: "Timeline" }), h("p", { class: "text-3", text: "Everything happening on GalaxySMP: new players and achievements, new businesses and big trades, towns and elections, events and champions." })),
+    nowBox, chips, list, h("div", { class: "tl-more" }, more)));
   let oldest = null;
   let newest = null;
 
@@ -89,9 +99,12 @@ export function renderTimeline(root, { toast, setTimer }) {
 
   async function load(older) {
     let d;
-    try { d = await getJson(`/api/feed${older && oldest ? `?before=${oldest}` : ""}`); } catch (e) { list.replaceChildren(h("p", { class: "text-3", text: e.message })); return; }
+    const q = new URLSearchParams();
+    if (older && oldest) q.set("before", oldest);
+    if (show) q.set("show", show);
+    try { d = await getJson(`/api/feed${q.toString() ? `?${q}` : ""}`); } catch (e) { list.replaceChildren(h("p", { class: "text-3", text: e.message })); return; }
     if (!older) {
-      if (!d.posts.length) { list.replaceChildren(h("div", { class: "panel empty", text: "Nothing here yet. New players, achievements and weekly winners show up here." })); return; }
+      if (!d.posts.length) { list.replaceChildren(h("div", { class: "panel empty", text: show ? "Nothing here yet." : "Nothing here yet. New players, achievements and weekly winners show up here." })); more.hidden = true; return; }
       if (newest && d.posts[0]?.id === newest) return;  // nothing new
       list.replaceChildren(...d.posts.map(card));
     } else {

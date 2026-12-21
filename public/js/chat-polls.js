@@ -1,18 +1,12 @@
 // Polls inside chat channels. Galaxy+ and Galaxy Pro+ members (and staff) get a Poll button next to the
 // message box; the poll is posted as a message, and everyone votes right there. Counts update live.
 import { toast } from "/js/site.js";
-import { h, openDialog, getJson } from "/js/dialog.js";
+import { h, getJson } from "/js/dialog.js";
 import { chatState as state, messageBodyHooks, composerHooks, eventHooks } from "/js/chat.js";
 import { pollCard, pollDialog } from "/js/community-extra.js";
 
 const cache = new Map();  // poll id -> latest poll data, so re-drawn messages show it at once
 
-function canPoll() {
-  if (!state.me) return false;
-  if (state.me.owner || (state.me.perms || []).includes("chat_polls")) return true;
-  const plan = state.members.get(state.me.id)?.plan;
-  return plan === "plus" || plan === "pro";
-}
 
 async function refresh(id) {
   try {
@@ -58,13 +52,5 @@ composerHooks.push((ch, open) => {
 
 document.getElementById("composer-poll")?.addEventListener("click", () => {
   if (!channel) return;
-  if (!canPoll()) {
-    openDialog({
-      title: "Polls are a Galaxy+ perk",
-      body: h("p", { class: "text-2", text: "Galaxy+ and Galaxy Pro+ members can post polls in any chat. Everyone can vote." }),
-      actions: [{ label: "Close" }, { label: "See Galaxy+", kind: "primary", onClick: () => { location.href = "/store"; } }],
-    });
-    return;
-  }
   pollDialog(() => {}, toast, { channelId: channel.id, channelName: channel.name, canPrivate: Boolean(state.me?.owner) });
 });

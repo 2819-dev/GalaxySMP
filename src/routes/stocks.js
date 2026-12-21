@@ -280,6 +280,10 @@ async function runFound(env, sql, who, { name, ticker, kind, description, seed, 
     await pay(env, sql, who.xuid, who.name, seed + fee, `Stock market: refund for starting ${ticker}`);
     throw new HttpError(409, "A company already uses that name or ticker. You weren't charged.");
   }
+  if (visibility !== "private") {
+    const { postTimeline } = await import("./feed.js");
+    await postTimeline(sql, { kind: "business", xuid: who.xuid, name: who.name, title: `started a company: ${name} (${ticker})`, detail: description || "", icon: "briefcase", dedupe: `biz:${created[0].id}` });
+  }
   return { ok: true, id: Number(created[0].id), message: `${name} (${ticker}) is now ${visibility === "private" ? "registered as a private company" : "listed"}. You own ${FOUNDER_SHARES} of its ${TOTAL_SHARES} shares. Filing fee paid: ${dollars(fee)}.` };
 }
 

@@ -59,6 +59,24 @@ export async function renderDashboard(slot) {
 
   const grid = el("div", "dash-grid");
 
+  // Plan your day: bills, offers and votes waiting, today's tickets, the daily reward and the next milestone
+  if (d.plan?.length) {
+    const pl = card("Plan your day", "sunrise", null, null, "dash-plan");
+    const list = el("div", "dash-list");
+    for (const x of d.plan) {
+      const a = x.url ? link(x.url, `dash-item${x.urgent ? " urgent" : ""}`) : el("div", "dash-item");
+      const ic = el("span", "dash-plan-ic");
+      ic.innerHTML = icon(x.icon || "check"); // fixed icon names from the server
+      const txt = el("span", "dash-item-t");
+      txt.append(el("b", null, x.text));
+      if (x.sub) txt.append(el("span", null, x.sub));
+      a.append(ic, txt);
+      list.append(a);
+    }
+    pl.body.append(list);
+    grid.append(pl.c);
+  }
+
   // Money
   const m = card("Money", "wallet", "/community#bank", "Bank");
   if (!d.linked) {

@@ -340,9 +340,15 @@ Your dashboard in **#Home** shows what's on today.` },
   // ---------- Website and community ----------
   { id: "website", group: "Website and community", icon: "globe", title: "Using the website",
     summary: "Your dashboard, notifications, light and dark mode and the app.",
-    keywords: "website dashboard quick actions shortcuts notifications bell theme light dark mode app install account",
+    keywords: "website dashboard plan your day milestones achievements quick actions shortcuts notifications bell theme light dark mode app install account",
     body: `## Your dashboard
 **#Home** in Community is your dashboard: your money, inbox, today's events, your town, your work and the newest photos.
+
+## Plan your day
+The top card in **#Home** lists what's worth doing today, most urgent first: bills and loan payments, trade offers and town votes waiting for you, your event tickets, the daily reward and your next milestone.
+
+## Milestones
+Every player profile has **Milestones** next to the in-game achievements: goals for Biz, the Bank, towns, clubs, events, trades and Community, like starting a company, paying off a loan or becoming a mayor. They unlock by themselves.
 
 ## Quick actions
 At the top of **#Home** are quick actions: one tap to the Live Map, Wrapped, Bank, Biz, Store, Season Pass, Leaderboards, Events, Gallery, Voice Chat, Server Status and Help. In any channel, the **lightning button** in the top bar opens the same list.
@@ -366,9 +372,11 @@ Add GalaxySMP to your home screen for the app version, with phone notifications.
 - **Uptime** for the last 30 days, and the best times to play.` },
   { id: "community", group: "Website and community", icon: "chat", title: "Community chat",
     summary: "Channels, messages, the Gallery, voice and Stages.",
-    keywords: "community chat channel message dm friends voice stages gallery screenshots builds",
+    keywords: "community chat channel message dm friends polls vote timeline activity feed voice stages gallery screenshots builds",
     body: `- **#Chat** is shared with the game: messages go both ways.
 - **Messages** are private chats with friends.
+- **Polls**: tap **+** next to the message box and choose Poll to ask a quick question in any channel. Everyone gets one poll a day; Galaxy+ and Galaxy Pro+ members can post as many as they like.
+- **#Timeline** shows what's happening: new players and achievements, new businesses and big stock trades, new towns, mayors and clubs, player events and league champions. Use the filters at the top.
 - **#Builds** has Builds, the Screenshots wall and the **Gallery** with every photo in albums.
 - **Voice Chat** works on the website and in game (proximity voice).
 - **Stages** are live shows anyone can watch.

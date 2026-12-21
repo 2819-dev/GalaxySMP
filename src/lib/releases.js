@@ -2231,6 +2231,14 @@ Also new: holiday greetings and decorations on the Main Menu, a notice when a se
     title: "Quick actions in Community",
     body: `Getting around is now one tap away. **#Home** opens with quick actions for the Live Map, Wrapped, Bank, Biz, Store, Season Pass, Leaderboards, Events, Gallery, Voice Chat, Server Status and Help. In any channel, tap the **lightning button** in the top bar to open the same list.`,
   },
+  {
+    id: "2026-12-21-plan-milestones-polls",
+    title: "Plan your day, Milestones, polls for everyone and a busier Timeline",
+    body: `- **Plan your day** opens **#Home**: bills and loan payments due, trade offers and town votes waiting, your event tickets, the daily reward and your next milestone, most urgent first.
+- **Milestones** on every profile: goals for Biz, the Bank, towns, clubs, events, trades and Community, like starting a company, paying off a loan or becoming a mayor. They unlock by themselves.
+- **Polls for everyone**: tap **+** next to the message box and choose Poll in any channel. Everyone gets one a day; Galaxy+ and Galaxy Pro+ members can post as many as they like.
+- **#Timeline** now shows new businesses, big stock trades, new towns and mayors, new clubs, player events and league champions, with filters at the top.`,
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).

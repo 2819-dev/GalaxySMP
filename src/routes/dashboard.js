@@ -58,6 +58,7 @@ export async function dashboard(request, env) {
     ...playerEvents.map((e) => ({ title: e.title, where: e.place || "", startsAt: e.starts_at, endsAt: e.ends_at, by: e.host_name,
       price: num(e.price_cents), ticket: mine.has(Number(e.id)), url: "/community#events/player" })),
   ].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)).slice(0, 6);
+  const plan = await planDay(sql, user, p, { hasBank: bank.length > 0, town: t, working: work.length + owned.length > 0, today, jobs: board }).catch((e) => { console.error("plan", e); return []; });
   return json({
     ok: true,
     name: p?.gamertag || user.username,
@@ -76,7 +77,55 @@ export async function dashboard(request, env) {
     inbox: { unread: inbox, latest: latest.map((n) => ({ id: Number(n.id), kind: n.kind, title: n.title, body: n.body, url: n.url, at: n.created_at })) },
     messages: dms[0]?.n || 0,
     today,
+    plan,
   }, 200, { "Cache-Control": "no-store" });
+}
+
+// ---------- Plan your day: what's worth doing today, most urgent first ----------
+// Each item: { icon, text, sub, url, urgent }. Bills and offers waiting come first, then today's tickets and
+// the daily reward, then the next milestone, then a few starter ideas for anyone who hasn't tried Biz, Bank or towns.
+async function planDay(sql, user, p, { hasBank, town, working, today, jobs }) {
+  const xuid = p?.xuid || null;
+  const items = [];
+  const at = (d) => new Date(d).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }) + " Eastern";
+  const none = Promise.resolve([]);
+  const [bills, loans, trades, vote] = await Promise.all([
+    xuid ? sql`SELECT cents - paid_cents AS owed, due_at, status FROM bank_tax_bills WHERE xuid = ${xuid} AND status IN ('due', 'overdue') ORDER BY due_at LIMIT 3`.catch(() => []) : none,
+    xuid ? sql`SELECT kind, missed, plot_label FROM bank_loans WHERE xuid = ${xuid} AND status = 'active' AND missed > 0 LIMIT 3`.catch(() => []) : none,
+    xuid ? sql`SELECT count(*)::int AS n FROM trades WHERE buyer_xuid = ${xuid} AND status = 'pending'`.catch(() => []) : none,
+    xuid && town ? sql`SELECT e.id, e.status, e.vote_until FROM town_elections e WHERE e.town_id = ${town.id} AND e.status = 'voting'
+                         AND NOT EXISTS (SELECT 1 FROM town_votes v WHERE v.election_id = e.id AND v.voter_xuid = ${xuid}) LIMIT 1`.catch(() => []) : none,
+  ]);
+  for (const b of bills) {
+    items.push({ icon: "bank", urgent: true, text: `${b.status === "overdue" ? "Overdue: pay" : "Pay"} your property tax ($${Math.ceil(num(b.owed) / 100).toLocaleString("en-US")})`,
+      sub: b.status === "overdue" ? "It's past due" : `Due ${at(b.due_at)}`, url: "/community#bank" });
+  }
+  for (const l of loans) {
+    items.push({ icon: "alert", urgent: true, text: `Your ${l.kind === "mortgage" ? `mortgage${l.plot_label ? ` on ${l.plot_label}` : ""}` : "loan"} missed ${l.missed === 1 ? "a payment" : `${l.missed} payments`}`,
+      sub: "Put money in checking before the next weekly payment", url: "/community#bank" });
+  }
+  const offers = trades[0]?.n || 0;
+  if (offers) items.push({ icon: "handshake", urgent: true, text: `${offers === 1 ? "A trade offer is" : `${offers} trade offers are`} waiting for you`, sub: "Accept or decline before they expire", url: "/community#marketplace/trades" });
+  if (vote[0]) items.push({ icon: "crown", urgent: true, text: `Vote for mayor of ${town.name}`, sub: `Voting closes ${at(vote[0].vote_until)}`, url: `/community#town-chat/${town.id}` });
+  for (const j of jobs.filter((j) => !j.mine && j.status === "taken").slice(0, 2)) {
+    items.push({ icon: "briefcase", text: `Finish your job: ${j.title}`, sub: `$${(num(j.reward_cents) / 100).toLocaleString("en-US")} when it's approved`, url: "/community#marketplace/jobs" });
+  }
+  for (const e of today.filter((e) => e.ticket)) items.push({ icon: "calendar", text: `You have a ticket: ${e.title}`, sub: at(e.startsAt), url: e.url });
+  if (p && !(p.last_daily && new Date(p.last_daily).toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10))) {
+    items.push({ icon: "gift", text: "Claim your daily reward in game", sub: num(p.streak) ? `Type /daily to keep your ${num(p.streak)}-day streak` : "Type /daily to start a streak", url: null });
+  }
+  if (xuid) {
+    const { milestonesFor } = await import("./milestones.js");
+    const next = (await milestonesFor(sql, xuid, user.id)).filter((m) => !m.unlocked)
+      .sort((a, b) => b.value / b.target - a.value / a.target)[0];
+    if (next) items.push({ icon: next.icon, text: `Next milestone: ${next.name}`, sub: next.target > 1 ? `${next.desc} (${next.money ? `$${Math.floor(next.value / 100).toLocaleString("en-US")} of $${(next.target / 100).toLocaleString("en-US")}` : `${next.value} of ${next.target}`})` : next.desc, url: `/player/${encodeURIComponent(p.gamertag)}` });
+    if (!hasBank) items.push({ icon: "bank", text: "Open a bank account", sub: "Earn interest, get a card and borrow money", url: "/community#bank" });
+    if (!working) items.push({ icon: "briefcase", text: "Get a job or start a company", sub: "Find work on the jobs board or in Biz", url: "/biz/" });
+    if (!town) items.push({ icon: "homes", text: "Join a town", sub: "Find neighbours and shared plots in #Town Chat", url: "/community#town-chat" });
+  } else {
+    items.push({ icon: "link", text: "Link your Minecraft account", sub: "So your money, work and town show up here", url: "/account" });
+  }
+  return items.slice(0, 7);
 }
 
 // ---------- Server Status: health and live chat ----------

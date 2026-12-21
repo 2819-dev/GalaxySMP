@@ -287,6 +287,10 @@ export async function act(request, env) {
     const [row] = await sql`INSERT INTO player_events (host_xuid, host_name, company_id, company_name, title, about, kind, place, starts_at, ends_at, capacity, price_cents)
                              VALUES (${me.xuid}, ${me.name}, ${company?.id || null}, ${company?.name || null}, ${v.title}, ${v.about}, ${v.kind}, ${v.place},
                                      ${v.starts.toISOString()}, ${v.ends.toISOString()}, ${v.capacity}, ${v.price}::bigint) RETURNING id`;
+    {
+      const { postTimeline } = await import("./feed.js");
+      await postTimeline(sql, { kind: "event", xuid: me.xuid, name: company?.name || me.name, title: `is hosting ${v.title}`, detail: `${new Date(v.starts).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} Eastern${v.price > 0 ? ` · tickets $${(v.price / 100).toLocaleString("en-US")}` : " · free"}`, icon: "calendar", dedupe: `pev:${row.id}` });
+    }
     if (b.notify && staff) await notify(env, "all", "events", { title: `New event: ${v.title}`, body: `${company?.name || me.name} is hosting it. Get a ticket in #Events.`, url: URL(row.id), tag: `pev-${row.id}` }).catch(() => {});
     return json({ ok: true, id: Number(row.id), message: `${v.title} is on the calendar. Set the venue in game: stand there and open /events.` });
   }
