@@ -61,6 +61,7 @@ function tab(el, ctx, draw) {
 }
 
 // ======================= Goods =======================
+const goodsOk = (d) => d.lead || d.can.goods;   // leads, and job roles that run the goods
 export function mountGoods(el, ctx) {
   return tab(el, ctx, (api) => {
     const d = api.data, R = d.rules, base = `/api/industry/${api.cid}`;
@@ -71,7 +72,7 @@ export function mountGoods(el, ctx) {
     if (ends.length) api.tick(Math.min(Math.max(2000, Math.min(...ends) - Date.now() + 1500), 60_000));
 
     out.push(card("Warehouse", chip(`${d.stock.length} item${d.stock.length === 1 ? "" : "s"}`),
-      d.stock.length ? list(d.stock.map((s) => row(s.name, `${s.count.toLocaleString()} in stock`, d.lead ? btn("Sell wholesale", () => listDialog(api, s)) : null)))
+      d.stock.length ? list(d.stock.map((s) => row(s.name, `${s.count.toLocaleString()} in stock`, goodsOk(d) ? btn("Sell wholesale", () => listDialog(api, s)) : null)))
         : empty("The warehouse is empty."),
       fine("Items go in and out in game: /business > your company > Goods. The team can put items in; the Founder and Co-Founders can take them out (for example to stock your shop chests). Factories use what's here and put what they make here.")));
 
@@ -84,7 +85,7 @@ export function mountGoods(el, ctx) {
         busy ? list(f.orders.map((o) => h("div", { class: "tm-row col" },
           h("div", { class: "tm-who" }, h("div", {}, h("b", { text: `${o.out.toLocaleString()} ${pretty(o.item)}` }), h("small", { text: `${o.batches} × ${o.name} · ${o.running ? `ready in ${left(o.endsAt)}` : `starts in ${left(o.startsAt)}`} · by ${o.by}` }))),
           o.running ? h("div", { class: "ind-bar", role: "progressbar", "aria-valuenow": String(Math.round(o.progress * 100)), "aria-valuemin": "0", "aria-valuemax": "100" }, h("i", { style: `width:${Math.round(o.progress * 100)}%` })) : null,
-          d.lead ? h("div", { class: "tm-btns" }, btn("Cancel", () => api.act(`${base}/orders/${o.id}/cancel`))) : null))) : null);
+          goodsOk(d) ? h("div", { class: "tm-btns" }, btn("Cancel", () => api.act(`${base}/orders/${o.id}/cancel`))) : null))) : null);
     });
     out.push(card("Factories", d.lead && factoryOk && d.factories.length < R.maxFactories ? btn(`Build a factory (${money(R.factoryPrice)})`, () => buildDialog(api), "primary") : null,
       !factoryOk ? h("div", { class: "tm-note" }, h("b", { text: "You need a Factory license" }), h("span", { text: "The government issues it. Apply in the Licenses tab, then build your first factory here." }), h("a", { class: "btn btn-primary", href: `#/m/${api.cid}/licenses`, text: "Open Licenses" })) : null,
@@ -99,7 +100,7 @@ export function mountGoods(el, ctx) {
     // wholesale
     const mine = d.listings.filter((l) => l.open);
     out.push(card("Your wholesale listings", d.lead ? btn("Shop wholesale", () => marketDialog(api), "primary") : null,
-      mine.length ? list(mine.map((l) => row(`${l.left.toLocaleString()} ${l.itemName}`, `${moneyExact(l.unit)} each${l.minBuy > 1 ? ` · at least ${l.minBuy}` : ""} · ${l.sold.toLocaleString()} sold`, d.lead ? btn("Close", () => api.act(`${base}/wholesale/${l.id}/close`)) : null)))
+      mine.length ? list(mine.map((l) => row(`${l.left.toLocaleString()} ${l.itemName}`, `${moneyExact(l.unit)} each${l.minBuy > 1 ? ` · at least ${l.minBuy}` : ""} · ${l.sold.toLocaleString()} sold`, goodsOk(d) ? btn("Close", () => api.act(`${base}/wholesale/${l.id}/close`)) : null)))
         : empty("Nothing listed. Sell goods from your warehouse to shops: tap Sell wholesale next to an item."),
       fine("Shops buy with their company's bank account. The money goes into yours and the goods go into their warehouse.")));
     if (d.sales.length) out.push(card("Wholesale history", null, list(d.sales.map((s) => row(`${s.sold ? "Sold" : "Bought"} ${s.count.toLocaleString()} ${s.item}`, `${s.sold ? "to" : "from"} ${s.other || "a company"} · ${date(s.at)}`, chip(money(s.total), s.sold ? "ok" : ""))))));
@@ -171,9 +172,9 @@ export function mountLocations(el, ctx) {
     const d = api.data, base = `/api/industry/${api.cid}`, out = [];
     if (d.brand) out.push(h("div", { class: "tm-note" }, h("b", { text: `A ${d.brand.name} franchise` }), h("span", { text: `Since ${date(d.brand.since)}. ${d.brand.royalty}% of what this company earns goes to ${d.brand.name}.` }),
       h("div", { class: "tm-btns" }, h("a", { class: "btn btn-secondary", href: `#/c/${d.brand.id}`, text: `Open ${d.brand.name}` }), d.isFounder ? btn("Stop being a franchise", () => openDialog({ title: "Stop being a franchise?", body: h("p", { class: "text-2", text: `You stop paying royalties and can't use the ${d.brand.name} name any more. You don't get the franchise fee back.` }), actions: [{ label: "Cancel" }, { label: "Stop", kind: "danger", onClick: () => api.act(`${base}/franchise/end`, {}, true) }] })) : null)));
-    out.push(card("Branches", d.lead && d.branches.length < d.rules.maxBranches ? btn("Open a branch", () => branchDialog(api), "primary") : null,
+    out.push(card("Branches", (d.lead || d.can.locations) && d.branches.length < d.rules.maxBranches ? btn("Open a branch", () => branchDialog(api), "primary") : null,
       d.branches.length ? list(d.branches.map((b) => row(b.name, [b.place, b.where ? `${b.where.x}, ${b.where.y}, ${b.where.z}` : "", b.manager ? `Manager: ${b.manager}` : "No manager"].filter(Boolean).join(" · "),
-        d.lead ? btn("Edit", () => branchDialog(api, b)) : null, d.lead ? btn("Close", () => api.act(`${base}/branches/${b.id}/close`)) : null)))
+        d.lead || d.can.locations ? btn("Edit", () => branchDialog(api, b)) : null, d.lead || d.can.locations ? btn("Close", () => api.act(`${base}/branches/${b.id}/close`)) : null)))
         : empty("No branches yet. A branch is another place your company runs itself, like a second shop."),
       fine("Give each branch a manager from your team. In game you can open a branch where you stand.")));
     if (!d.brand) {
@@ -227,10 +228,13 @@ export function mountLicenses(el, ctx) {
             d.lead && soon ? btn(`Renew (${money(L.fee)})`, () => api.act(`${base}/licenses/renew`, { kind: k }), "primary") : null));
       })),
       fine("The government (staff) reviews every application. The fee comes from the company's bank account and is held until they decide: you get it back if they say no. A license is renewed without a new review in its last 10 days, or up to 7 days after it runs out.")));
-    out.push(card("Permits", d.lead ? btn("Apply for a permit", () => permitDialog(api, api.cid, () => api.load()), "primary") : null,
+    out.push(card("Your permits", null,
       d.permits.length ? list(d.permits.map((p) => h("div", { class: "tm-row" }, h("div", { class: "tm-who" }, h("div", {}, h("b", { text: `${p.kindName}: ${p.title}` }), h("small", { text: [p.startsOn === p.endsOn ? day(p.startsOn) : `${day(p.startsOn)} to ${day(p.endsOn)}`, p.place, p.where ? `${p.where.x}, ${p.where.y}, ${p.where.z}` : "", p.staffNote].filter(Boolean).join(" · ") }))),
         h("div", { class: "tm-btns" }, status(p.status), p.status === "pending" ? btn("Withdraw", () => api.act(`/api/industry/permits/${p.id}/withdraw`)) : null)))) : empty("No permits yet."),
-      fine(Object.values(R.permits).map((P) => `${P.name} (${money(P.fee)}): ${P.blurb}`).join(" "))));
+      h("h3", { class: "biz-h3", text: d.lead ? "Apply for a permit" : "Kinds of permits" }),
+      h("div", { class: "ind-kinds" }, ...Object.entries(R.permits).map(([k, P]) => h(d.lead ? "button" : "div", { class: "ind-kind", type: d.lead ? "button" : null, onclick: d.lead ? () => permitDialog(api, api.cid, () => api.load(), k) : null },
+        h("b", { text: P.name }), h("small", { text: P.blurb }), h("small", { text: money(P.fee) })))),
+      fine(`A permit is for the days you choose, up to ${R.permitMaxDays}. The fee is held until staff decide, and you get it back if they say no.`)));
     return out;
   });
 }
@@ -240,9 +244,9 @@ function applyLicense(api, kind, L) {
     actions: [{ label: "Cancel" }, { label: "Apply", kind: "primary", onClick: () => api.act(`/api/industry/${api.cid}/licenses`, { kind, note: note.value }, true) }] });
 }
 // also used without a company (a player's own permit)
-export function permitDialog(api, companyId, done) {
+export function permitDialog(api, companyId, done, first = "event") {
   const kinds = api.data?.rules?.permits || {};
-  const kind = select("ind-permit-kind", Object.entries(kinds).map(([k, P]) => [k, `${P.name} · ${money(P.fee)}`]), "event");
+  const kind = select("ind-permit-kind", Object.entries(kinds).map(([k, P]) => [k, `${P.name} · ${money(P.fee)}`]), first);
   const title = input({ maxlength: 60, placeholder: "e.g. Grand opening party" });
   const details = h("textarea", { class: "input", rows: 3, maxlength: 500, placeholder: "What happens, how big, anything the government should know" });
   const place = input({ maxlength: 80, placeholder: "e.g. Town square at spawn" });
@@ -321,7 +325,7 @@ export function mountLicenseAdmin(el, ctx) {
       p.status === "pending" ? btn("Deny", () => decide(`/api/industry/admin/permits/${p.id}`, "deny", "Deny permit")) : btn("Revoke", () => decide(`/api/industry/admin/permits/${p.id}`, "revoke", "Revoke permit")));
     const req = h("input", { type: "checkbox", checked: d.settings.licensesRequired, onchange: async (e) => { try { const r = await postJson("/api/industry/admin/settings", { licensesRequired: e.target.checked }); toast(r.message); } catch (x) { toast(x.message); e.target.checked = !e.target.checked; } } });
     el.replaceChildren(h("div", { class: "tm ind" },
-      h("label", { class: "ind-switch" }, req, h("span", { text: "Require licenses (gas stations, insurance, factories and franchising need one)" })),
+      h("label", { class: "ind-switch" }, req, h("span", { text: "Require licenses (gas stations, insurance, factories, franchising and signing new mall stores need one)" })),
       h("h3", { class: "biz-h3", text: `Waiting for a decision · ${pendL.length + pendP.length}` }),
       pendL.length || pendP.length ? list([...pendL.map(lrow), ...pendP.map(prow)]) : empty("Nothing is waiting."),
       h("h3", { class: "biz-h3", text: "Active licenses" }), actL.length ? list(actL.map(lrow)) : empty("No active licenses."),

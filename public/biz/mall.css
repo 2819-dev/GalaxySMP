@@ -1,0 +1,19 @@
+/* Galaxy Business malls (public/biz/mall.js). Builds on team.css. */
+.mall [hidden], .form [hidden] { display: none; }
+.mall-floor { display: grid; gap: 8px; margin-top: 12px; }
+.mall-floor h3 { margin: 0; font-size: .84rem; font-weight: 600; color: var(--text-3); }
+.mall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+.mall-tile { display: grid; gap: 4px; align-content: start; justify-items: start; min-width: 0; min-height: 96px; padding: 12px; border-radius: 12px; text-align: left; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; }
+.mall-tile.free { background: none; border-style: dashed; border-color: var(--border-strong); }
+.mall-tile.closed { opacity: .65; }
+.mall-tile.static { cursor: default; }
+.mall-tile:not(.static):hover { border-color: var(--accent); }
+.mall-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mall-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
+.mall-no { font-weight: 700; font-size: .82rem; color: var(--text-2); overflow-wrap: anywhere; }
+.mall-tile b, .mall-tile a:not(.btn) { font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.mall-tile small { color: var(--text-3); font-size: .8rem; }
+.mall-filter { display: flex; gap: 8px; flex-wrap: wrap; }
+.mall-text { margin: 4px 0; color: var(--text-2); font-size: .9rem; overflow-wrap: anywhere; }
+.mall-face { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--surface-2); font-weight: 700; overflow: hidden; }
+.mall-face img { width: 100%; height: 100%; object-fit: contain; }

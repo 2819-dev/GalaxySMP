@@ -67,6 +67,9 @@ export function profilePage(page, { id, toast, biz }) {
       const ibox = h("div", { class: "bp-industry" });
       root.append(ibox);
       import("/biz/industry.js").then((m) => m.mountCompanyExtras(ibox, { id, toast })).catch(() => ibox.remove());
+      const mbox = h("div", {});
+      ibox.before(mbox);
+      import("/biz/mall.js").then((m) => m.mountMallDirectory(mbox, { id, toast })).catch(() => mbox.remove());
     }
     if (!rep) return;
     try {

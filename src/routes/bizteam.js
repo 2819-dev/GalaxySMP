@@ -13,7 +13,7 @@ import { queueReward, sendRewards } from "./rewards.js";
 import { notify } from "./notify.js";
 import { me, linked, clean, loadActive, roleOf, canSee, debit, pay, dollars, bizTier } from "./stocks.js";
 import { MAX_WAGE, BIZ_TIERS } from "../../public/js/stock-math.js";
-import { JOB_ROLES, permsFor, ACCOUNTANT_INVOICE_CAP, MAX_BONUS, MAX_REFERRAL_BONUS, REFERRAL_HOLD_DAYS, MAX_SHIFTS, MAX_TIMEOFF_DAYS } from "../../public/js/biz-roles.js";
+import { JOB_ROLES, PERMS, CUSTOM_PERMS, MAX_CUSTOM_ROLES, permsFor, ACCOUNTANT_INVOICE_CAP, MAX_BONUS, MAX_REFERRAL_BONUS, REFERRAL_HOLD_DAYS, MAX_SHIFTS, MAX_TIMEOFF_DAYS } from "../../public/js/biz-roles.js";
 
 const DAY = 864e5;
 const MAX_SESSION_HOURS = 12;          // a forgotten clock-in stops counting (and is closed) after this long
@@ -38,16 +38,26 @@ export async function tell(env, sql, xuids, title, body, tag, url = "/biz/", kin
 const onlyText = async (sql, v, max, label) => (String(v || "").trim() ? clean(sql, v, max, label) : "");
 
 // Everything about who someone is inside one company.
+// Job roles are the built-in ones (JOB_ROLES) and the ones the Founder made (company_roles, stored on the employee as "c<id>").
+async function customRoles(sql, companyId) {
+  return (await sql`SELECT id, name, perms FROM company_roles WHERE company_id = ${Number(companyId)}::bigint ORDER BY id`)
+    .map((r) => ({ key: `c${r.id}`, id: Number(r.id), name: r.name, perms: (Array.isArray(r.perms) ? r.perms : []).filter((p) => CUSTOM_PERMS.includes(p)) }));
+}
+const isRole = (key, custom) => Object.hasOwn(JOB_ROLES, key) || custom.some((r) => r.key === key);
+const roleNameOf = (key, custom) => (Object.hasOwn(JOB_ROLES, key) ? JOB_ROLES[key].name : custom.find((r) => r.key === key)?.name || "");
 async function jobRoleOf(sql, companyId, xuid) {
-  if (!xuid) return "";
+  const none = { key: "", name: "", perms: null };
+  if (!xuid) return none;
   const [e] = await sql`SELECT job_role FROM company_employees WHERE company_id = ${Number(companyId)}::bigint AND xuid = ${xuid}::text`;
-  return e && JOB_ROLES[e.job_role] ? e.job_role : "";
+  if (!e?.job_role) return none;
+  if (Object.hasOwn(JOB_ROLES, e.job_role)) return { key: e.job_role, name: JOB_ROLES[e.job_role].name, perms: null };
+  return (await customRoles(sql, companyId)).find((r) => r.key === e.job_role) || none;
 }
 export async function permsOf(sql, c, xuid) {
   const role = await roleOf(sql, c, xuid);
-  if (!role) return { role: null, jobRole: "", perms: new Set() };
-  const jobRole = role === "founder" ? "" : await jobRoleOf(sql, c.id, xuid);
-  return { role, jobRole, perms: permsFor(role, jobRole) };
+  if (!role) return { role: null, jobRole: "", jobRoleName: "", perms: new Set() };
+  const j = role === "founder" ? { key: "", name: "", perms: null } : await jobRoleOf(sql, c.id, xuid);
+  return { role, jobRole: j.key, jobRoleName: j.name, perms: permsFor(role, j.key, j.perms) };
 }
 // Signed in, linked, and part of the company. perm: the permission this call needs (or null for any member).
 async function gate(request, env, params, perm = null) {
@@ -158,8 +168,9 @@ async function mineFor(sql, c, xuid, now = new Date()) {
     sql`SELECT in_at FROM company_clock WHERE company_id = ${id}::bigint AND xuid = ${xuid}::text AND out_at IS NULL`,
   ]);
   const hrs = hoursThisWeek(sessions, now).get(xuid) || 0;
+  const j = await jobRoleOf(sql, id, xuid);
   return {
-    title: e.title, jobRole: JOB_ROLES[e.job_role] ? e.job_role : "", wage: Number(e.wage_cents), since: e.hired_at,
+    title: e.title, jobRole: j.key, jobRoleName: j.name, wage: Number(e.wage_cents), since: e.hired_at,
     onClock: clock[0] ? clock[0].in_at : null, hoursWeek: hrs,
     shifts: shifts.map((s) => ({ day: s.day, start: hhmm(s.start_min), end: hhmm(s.end_min) })),
     timeoff: timeoff.map((t) => ({ id: Number(t.id), from: isoDay(t.from_day), to: isoDay(t.to_day), note: t.note, status: t.status, by: t.decided_by || "" })),
@@ -172,11 +183,13 @@ export async function teamView(request, env, ctx, url, params) {
   const x = await gate(request, env, params);
   const { sql, c, who, perms } = x, id = Number(c.id);
   const lead = ["schedule", "timeoff", "roles", "reviews"].some((p) => perms.has(p));
+  const custom = await customRoles(sql, id);
   const out = {
     ok: true,
-    me: { role: x.role, jobRole: x.jobRole, jobRoleName: JOB_ROLES[x.jobRole]?.name || "", perms: [...perms], isFounder: x.isFounder },
+    me: { role: x.role, jobRole: x.jobRole, jobRoleName: x.jobRoleName, perms: [...perms], isFounder: x.isFounder },
     company: { id, name: c.name, ticker: c.ticker, emoji: c.emoji || "" },
-    roles: Object.fromEntries(Object.entries(JOB_ROLES).map(([k, v]) => [k, v.name])),
+    roles: Object.fromEntries([...Object.entries(JOB_ROLES).map(([k, v]) => [k, v.name]), ...custom.map((r) => [r.key, r.name])]),
+    customRoles: custom, maxCustomRoles: MAX_CUSTOM_ROLES,
     limits: { maxShifts: MAX_SHIFTS, maxBonus: MAX_BONUS, maxWage: MAX_WAGE, maxReferral: MAX_REFERRAL_BONUS, holdDays: REFERRAL_HOLD_DAYS, maxTimeoffDays: MAX_TIMEOFF_DAYS },
     week: weekStart().toISOString().slice(0, 10), today: today(),
     mine: await mineFor(sql, c, who.xuid),
@@ -195,7 +208,7 @@ export async function teamView(request, env, ctx, url, params) {
   const hrs = hoursThisWeek(sessions);
   const seeWage = x.isFounder || x.role === "cofounder";
   out.people = emps.map((e) => ({
-    name: e.name, title: e.title, jobRole: JOB_ROLES[e.job_role] ? e.job_role : "", since: e.hired_at, wage: seeWage ? Number(e.wage_cents) : null,
+    name: e.name, title: e.title, jobRole: isRole(e.job_role, custom) ? e.job_role : "", since: e.hired_at, wage: seeWage ? Number(e.wage_cents) : null,
     onClock: sessions.find((s) => s.xuid === e.xuid && !s.out_at)?.in_at || null, hoursWeek: hrs.get(e.xuid) || 0,
     shifts: shifts.filter((s) => s.xuid === e.xuid).map((s) => ({ day: s.day, start: hhmm(s.start_min), end: hhmm(s.end_min) })),
   }));
@@ -222,14 +235,51 @@ export async function setRole(request, env, ctx, url, params) {
   await rateLimit(env, "POLL_LIMITER", `bzrole:${who.user.id}`);
   const body = await readJson(request);
   const role = String(body.role || "");
-  if (role && !JOB_ROLES[role]) throw new HttpError(400, "Pick Manager, Accountant, Recruiter or Marketing.");
+  const custom = await customRoles(sql, c.id);
+  if (role && !isRole(role, custom)) throw new HttpError(400, "Pick a role from the list.");
+  const roleName = roleNameOf(role, custom);
   const e = await employee(sql, c, body.name);
   if (e.xuid === c.owner_xuid) throw new HttpError(400, "The Founder's role can't be changed.");
   const done = await sql`UPDATE company_employees SET job_role = ${role}::text WHERE company_id = ${Number(c.id)}::bigint AND xuid = ${e.xuid}::text AND xuid <> ${c.owner_xuid}::text RETURNING xuid`;
   if (!done.length) throw new HttpError(404, "That person isn't an employee here.");
-  await logCo(sql, Number(c.id), who.name, "job role", `${e.name}: ${role ? JOB_ROLES[role].name : "none"}`);
-  await tell(env, sql, e.xuid, `${c.name}: your role changed`, role ? `You are now ${JOB_ROLES[role].name} at ${c.name}.` : `You no longer have a job role at ${c.name}.`, `bz-role-${c.id}`, `/biz/#/c/${c.id}`);
-  return json({ ok: true, message: role ? `${e.name} is now ${JOB_ROLES[role].name}.` : `${e.name} no longer has a job role.` });
+  await logCo(sql, Number(c.id), who.name, "job role", `${e.name}: ${role ? roleName : "none"}`);
+  await tell(env, sql, e.xuid, `${c.name}: your role changed`, role ? `You are now ${roleName} at ${c.name}.` : `You no longer have a job role at ${c.name}.`, `bz-role-${c.id}`, `/biz/#/c/${c.id}`);
+  return json({ ok: true, message: role ? `${e.name} is now ${roleName}.` : `${e.name} no longer has a job role.` });
+}
+
+// POST /api/biz/team/:id/roles { id?, name, perms: [...] }   (Founder): make or change a role of your own
+export async function saveCustomRole(request, env, ctx, url, params) {
+  const { sql, who, c, isFounder } = await gate(request, env, params);
+  if (!isFounder) throw new HttpError(403, "Only the Founder can make roles.");
+  await rateLimit(env, "POLL_LIMITER", `bzrole:${who.user.id}`);
+  const body = await readJson(request), id = Number(c.id);
+  const name = await clean(sql, body.name, 24, "Role name");
+  if (name.length < 2) throw new HttpError(400, "Give the role a name.");
+  const perms = CUSTOM_PERMS.filter((p) => Array.isArray(body.perms) && body.perms.includes(p));
+  if (!perms.length) throw new HttpError(400, "Pick at least one thing this role can do.");
+  const custom = await customRoles(sql, id), rid = Math.floor(Number(body.id) || 0);
+  if ([...Object.values(JOB_ROLES).map((r) => ({ name: r.name })), ...custom.filter((r) => r.id !== rid)].some((r) => r.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, "There's already a role with that name.");
+  if (rid) {
+    const done = await sql`UPDATE company_roles SET name = ${name}::text, perms = ${JSON.stringify(perms)}::jsonb WHERE id = ${rid}::bigint AND company_id = ${id}::bigint RETURNING id`;
+    if (!done.length) throw new HttpError(404, "That role isn't here any more.");
+  } else {
+    if (custom.length >= MAX_CUSTOM_ROLES) throw new HttpError(400, `A company can have ${MAX_CUSTOM_ROLES} roles of its own.`);
+    await sql`INSERT INTO company_roles (company_id, name, perms) VALUES (${id}::bigint, ${name}::text, ${JSON.stringify(perms)}::jsonb)`;
+  }
+  await logCo(sql, id, who.name, rid ? "role changed" : "role made", `${name}: ${perms.map((p) => PERMS[p]).join(", ")}`.slice(0, 200));
+  return json({ ok: true, message: rid ? `${name} is saved.` : `${name} is ready. Give it to someone under People.` });
+}
+// POST /api/biz/team/:id/roles/remove { id }   (Founder): people with this role keep their job but lose the role
+export async function removeCustomRole(request, env, ctx, url, params) {
+  const { sql, who, c, isFounder } = await gate(request, env, params);
+  if (!isFounder) throw new HttpError(403, "Only the Founder can remove roles.");
+  const id = Number(c.id), rid = Math.floor(Number((await readJson(request)).id) || 0);
+  const [r] = await sql`WITH d AS (DELETE FROM company_roles WHERE id = ${rid}::bigint AND company_id = ${id}::bigint RETURNING id, name),
+                             u AS (UPDATE company_employees SET job_role = '' WHERE company_id = ${id}::bigint AND job_role = (SELECT 'c' || id FROM d) RETURNING 1)
+                        SELECT name FROM d`;
+  if (!r) throw new HttpError(404, "That role isn't here any more.");
+  await logCo(sql, id, who.name, "role removed", r.name);
+  return json({ ok: true, message: `${r.name} is removed.` });
 }
 
 // ---------- the clock ----------
@@ -430,7 +480,7 @@ export async function ledger(request, env, ctx, url, params) {
 }
 // POST /api/biz/team/:id/invoices { toTicker, amount (cents), note }   (Accountant up to the cap, Founder and Co-Founder up to their plan limit)
 export async function sendInvoice(request, env, ctx, url, params) {
-  const { sql, who, c, role, jobRole } = await gate(request, env, params, "invoices");
+  const { sql, who, c, role, jobRoleName } = await gate(request, env, params, "invoices");
   await rateLimit(env, "POLL_LIMITER", `bzinv:${who.user.id}`);
   const body = await readJson(request);
   const [to] = await sql`SELECT id, name, ticker, owner_xuid FROM companies WHERE ticker = ${String(body.toTicker || "").trim().toUpperCase()}::text AND status = 'active' AND visibility = 'public'`;
@@ -442,7 +492,7 @@ export async function sendInvoice(request, env, ctx, url, params) {
   const amount = Math.round(Number(body.amount));
   if (!(amount >= 100 && amount <= cap)) throw new HttpError(400, `Your invoices can be between $1 and ${dollars(cap)}.`);
   const note = await onlyText(sql, body.note, 100, "Note");
-  const by = jobRole ? `${who.name} (${JOB_ROLES[jobRole].name})` : who.name;
+  const by = jobRoleName ? `${who.name} (${jobRoleName})` : who.name;
   const r = await sql`INSERT INTO company_invoices (from_id, to_id, amount_cents, note, created_by)
                       SELECT ${Number(c.id)}::bigint, ${Number(to.id)}::bigint, ${amount}::bigint, ${note}::text, ${by}::text
                        WHERE (SELECT count(*) FROM company_invoices WHERE from_id = ${Number(c.id)}::bigint AND status = 'pending') < 5 RETURNING id`;
@@ -577,6 +627,8 @@ export const routes = [
   ["GET", "/api/biz/my-jobs", myJobs],
   ["GET", "/api/biz/team/:id", teamView],
   ["POST", "/api/biz/team/:id/role", setRole],
+  ["POST", "/api/biz/team/:id/roles", saveCustomRole],
+  ["POST", "/api/biz/team/:id/roles/remove", removeCustomRole],
   ["POST", "/api/biz/team/:id/clock", clock],
   ["POST", "/api/biz/team/:id/schedule", setSchedule],
   ["POST", "/api/biz/team/:id/timeoff", timeoffAsk],

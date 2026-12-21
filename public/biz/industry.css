@@ -19,3 +19,8 @@
 .ind-job-emoji { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); font-size: .9rem; }
 .ind-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text-2); }
 .ind-switch input { width: 20px; height: 20px; }
+.ind-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.ind-kind { display: grid; gap: 2px; align-content: start; padding: 12px; border-radius: 12px; text-align: left; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); }
+button.ind-kind { cursor: pointer; }
+button.ind-kind:hover { border-color: var(--accent); }
+.ind-kind small { color: var(--text-3); font-size: .8rem; }

@@ -7,7 +7,7 @@
 //               on (the default), the game won't sell fuel or insurance for a company without the license, and factories
 //               need a Factory license.
 //   Permits     one-off approvals for chosen dates (event, street vendor, advertising, other), for a company or a player.
-//               A street vendor permit lets the company's Founder and Co-Founders set up a Cash Register in a public area.
+//               A street vendor, pop-up store or market day permit lets the company's Founder and Co-Founders set up a Cash Register in a public area.
 //   Warehouse   a company's goods (real items). Items go in and out only in game (POST /api/plugin/goods, plugin secret):
 //               the plugin takes the items first and gives them back if the website says no.
 //   Factories   turn raw materials from the warehouse into goods (public/js/industry-math.js RECIPES). Orders queue up in a
@@ -27,9 +27,9 @@ import { limit as rateLimit } from "../lib/ratelimit.js";
 import { me, linked, clean, loadActive, roleOf, canSee, debit, pay, dollars } from "./stocks.js";
 import { companyAccount, companyBank, credit, take, transfer } from "./bank.js";
 import { government } from "./banks.js";
-import { tell } from "./bizteam.js";
+import { tell, permsOf } from "./bizteam.js";
 import {
-  LICENSES, LICENSE_KINDS, LICENSE_DAYS, RENEW_GRACE_DAYS, PERMITS, PERMIT_KINDS, PERMIT_MAX_DAYS, PERMIT_AHEAD_DAYS,
+  LICENSES, LICENSE_KINDS, LICENSE_DAYS, RENEW_GRACE_DAYS, PERMITS, PERMIT_KINDS, REGISTER_PERMITS, PERMIT_MAX_DAYS, PERMIT_AHEAD_DAYS,
   FACTORY_PRICE, MAX_FACTORIES, MAX_QUEUE, MAX_BATCHES, WORKER_TITLES, MAX_WORKERS, MAX_ITEM_STOCK, MAX_ITEM_KINDS, ITEM_RE,
   RECIPES, RECIPE, orderSecs, prettyItem, MAX_LISTINGS, MIN_UNIT, MAX_UNIT, MAX_BRANCHES, MAX_FRANCHISES, MAX_ROYALTY_BP,
   MAX_FRANCHISE_FEE, workersBoost,
@@ -48,12 +48,13 @@ async function start(request, env, write = "") {
   return { sql, who };
 }
 // The company and this player's part in it. `need`: "lead" (Founder or Co-Founder), "founder", or "team" (also employees).
-async function company(sql, who, id, need = "lead") {
+// `perm`: a job role permission (public/js/biz-roles.js) that is enough instead of being a lead.
+async function company(sql, who, id, need = "lead", perm = "") {
   const c = await loadActive(sql, int(id));
   const role = await roleOf(sql, c, who.xuid);
   const lead = role === "founder" || role === "cofounder";
   if (need === "founder" && role !== "founder") throw new HttpError(403, "Only the Founder can do that.");
-  if (need === "lead" && !lead) throw new HttpError(403, "Only the Founder and Co-Founders can do that.");
+  if (need === "lead" && !lead && !(perm && (await permsOf(sql, c, who.xuid)).perms.has(perm))) throw new HttpError(403, perm ? "Only the Founder, Co-Founders and the right job roles can do that." : "Only the Founder and Co-Founders can do that.");
   if (need === "team" && !(lead || role === "employee")) throw new HttpError(403, "Only this company's team can do that.");
   return { c, id: Number(c.id), role, lead };
 }
@@ -348,7 +349,7 @@ export async function orderStart(request, env, ctx, url, params) {
   const { c, id, lead } = await company(sql, who, params.id, "team");
   if (!lead) {
     const [e] = await sql`SELECT title FROM company_employees WHERE company_id = ${id} AND xuid = ${who.xuid}`;
-    if (!WORKER_TITLES.test(e?.title || "")) throw new HttpError(403, "Only the Founder, Co-Founders and factory workers can start orders.");
+    if (!WORKER_TITLES.test(e?.title || "") && !(await permsOf(sql, c, who.xuid)).perms.has("goods")) throw new HttpError(403, "Only the Founder, Co-Founders and factory workers can start orders.");
   }
   await needLicense(sql, c, "factory");
   const body = await readJson(request);
@@ -378,7 +379,7 @@ export async function orderStart(request, env, ctx, url, params) {
 // POST /api/industry/:id/orders/:oid/cancel   (Founder or Co-Founder): the raw materials go back to the warehouse
 export async function orderCancel(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "order");
-  const { id } = await company(sql, who, params.id);
+  const { id } = await company(sql, who, params.id, "lead", "goods");
   await settle(sql, id);
   const [o] = await sql`UPDATE biz_factory_orders SET status = 'cancelled' WHERE id = ${int(params.oid)}::bigint AND company_id = ${id} AND status = 'queued' RETURNING *`;
   if (!o) throw new HttpError(404, "That order is already finished.");
@@ -392,7 +393,7 @@ export async function orderCancel(request, env, ctx, url, params) {
 // POST /api/industry/:id/wholesale { item, count, unit, minBuy }   (Founder or Co-Founder): moves goods from the warehouse into a listing
 export async function listingAdd(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "wholesale");
-  const { c, id } = await company(sql, who, params.id);
+  const { c, id } = await company(sql, who, params.id, "lead", "goods");
   if (!(await companyBank(sql, id)).banked) throw new HttpError(409, `${c.name} needs a bank account to sell. Open one in #Bank > Business.`);
   const body = await readJson(request);
   const item = String(body.item || "");
@@ -412,7 +413,7 @@ export async function listingAdd(request, env, ctx, url, params) {
 // POST /api/industry/:id/wholesale/:lid/close   (Founder or Co-Founder): what's left goes back to the warehouse
 export async function listingClose(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "wholesale");
-  const { id } = await company(sql, who, params.id);
+  const { id } = await company(sql, who, params.id, "lead", "goods");
   const [l] = await sql`WITH old AS (SELECT id, left_count FROM biz_wholesale WHERE id = ${int(params.lid)}::bigint AND company_id = ${id} AND open FOR UPDATE)
                         UPDATE biz_wholesale w SET open = false, left_count = 0 FROM old WHERE w.id = old.id AND w.open RETURNING w.item, old.left_count AS was`;
   if (!l) throw new HttpError(404, "That listing is already closed.");
@@ -506,7 +507,7 @@ export async function pluginGoods(request, env) {
 // POST /api/industry/:id/branches { id?, name, place, manager, where? }   (Founder or Co-Founder): add or edit
 export async function branchSave(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "branch");
-  const { c, id } = await company(sql, who, params.id);
+  const { c, id } = await company(sql, who, params.id, "lead", "locations");
   const body = await readJson(request);
   const name = await clean(sql, body.name, 40, "Branch name");
   if (name.length < 2) throw new HttpError(400, "Give the branch a name, like \"Spawn\" or \"Downtown\".");
@@ -536,7 +537,7 @@ export async function branchSave(request, env, ctx, url, params) {
 // POST /api/industry/:id/branches/:bid/close
 export async function branchClose(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "branch");
-  const { id } = await company(sql, who, params.id);
+  const { id } = await company(sql, who, params.id, "lead", "locations");
   const done = await sql`DELETE FROM biz_branches WHERE id = ${int(params.bid)}::bigint AND company_id = ${id} RETURNING name`;
   if (!done.length) throw new HttpError(404, "That branch isn't yours.");
   await logCo(sql, id, who.name, "branch closed", done[0].name);
@@ -695,9 +696,10 @@ export async function view(request, env, ctx, url, params) {
          WHERE s.seller_id = ${id} OR s.buyer_id = ${id} ORDER BY s.id DESC LIMIT 20`,
   ]);
   const held = (await licensesOf(sql, [id])).get(id) || new Set();
+  const { perms } = await permsOf(sql, c, who.xuid);
   const now = Date.now();
   return json({
-    ok: true, role, lead, isFounder: role === "founder", institution: Boolean(c.institution), required: cfg.licensesRequired,
+    ok: true, role, lead, can: { goods: perms.has("goods"), locations: perms.has("locations") }, isFounder: role === "founder", institution: Boolean(c.institution), required: cfg.licensesRequired,
     licenses: lic.map(shapeLicense), held: [...held], permits: permits.map(shapePermit),
     factories: factories.map((f) => ({ id: Number(f.id), name: f.name, made: Number(f.made),
       orders: orders.filter((o) => Number(o.factory_id) === Number(f.id)).map((o) => {
@@ -846,7 +848,7 @@ export async function pluginInfo(sql) {
     sql`SELECT p.company_id, p.xuid, p.dim, p.x, p.z, p.ends_on, c.owner_xuid,
                (SELECT COALESCE(array_agg(m.xuid), '{}') FROM company_members m WHERE m.company_id = p.company_id AND m.role = 'cofounder') AS cofounders
           FROM biz_permits p LEFT JOIN companies c ON c.id = p.company_id
-         WHERE p.kind = 'vendor' AND p.status = 'approved' AND p.starts_on <= current_date AND p.ends_on >= current_date`,
+         WHERE p.kind = ANY(${REGISTER_PERMITS}::text[]) AND p.status = 'approved' AND p.starts_on <= current_date AND p.ends_on >= current_date`,
   ]);
   const licenses = {};
   for (const [k, v] of lic) licenses[k] = [...v];

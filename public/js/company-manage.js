@@ -7,12 +7,19 @@ import { INDUSTRIES } from "/js/stock-math.js";
 const when = (iso) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const industryName = (k) => (INDUSTRIES.find(([key]) => key === k) || [0, "Other"])[1];
 
-export function manageDialog({ id, toast, onChange }) {
+export function manageDialog(opts) {
+  const host = h("div", { class: "form" });
+  const dlg = openDialog({ title: "Manage company", body: host, actions: [{ label: "Close" }] });
+  mountManage(host, { ...opts, close: () => dlg.close() });
+}
+
+// The same page inside another page (the Settings tab of the Biz workspace). `first` is the tab to open.
+export function mountManage(host, { id, toast, onChange, close = () => {}, first = "overview" }) {
   let v = null, bz = null;
-  let tab = "overview";
+  let tab = first;
   const box = h("div", { class: "form sx-manage" }, h("p", { class: "sx-empty", text: "Loading…" }));
   const nav = h("div", { class: "sx-filters sx-subtabs" });
-  const dlg = openDialog({ title: "Manage company", body: h("div", { class: "form" }, nav, box), actions: [{ label: "Close" }] });
+  host.append(nav, box);
 
   const run = async (path, body, after) => {
     try { const r = await postJson(`/api/stocks/${id}/${path}`, body); if (r.message) toast(r.message); await load(); if (after) after(r); onChange?.(); } catch (e) { toast(e.message || "That didn't work."); }
@@ -36,7 +43,7 @@ export function manageDialog({ id, toast, onChange }) {
     const c = v.company, t = v.treasury;
     const todo = [];
     if (bz.applications.length) todo.push(["📨", `${bz.applications.length} job ${bz.applications.length === 1 ? "application is" : "applications are"} waiting`, "Review", () => { tab = "team"; draw(); }]);
-    if (v.ledger.due) todo.push(["🧾", `${v.ledger.due} ${v.ledger.due === 1 ? "invoice is" : "invoices are"} waiting to be paid`, "Open B2B", () => { dlg.close?.(); toast("Open the B2B tab to pay or decline."); }]);
+    if (v.ledger.due) todo.push(["🧾", `${v.ledger.due} ${v.ledger.due === 1 ? "invoice is" : "invoices are"} waiting to be paid`, "Open B2B", () => { close(); toast("Open the B2B tab to pay or decline."); }]);
     if (ready()) todo.push(["💵", `Payday is ready (${money(v.payroll.total)})`, "Run payroll", () => run("payroll", {})]);
     if (!bz.profile.tagline && !bz.profile.emoji) todo.push(["✨", "Add an icon and tagline so people can find you", "Set up", () => { tab = "store"; draw(); }]);
     if (!bz.products.length) todo.push(["🛒", "List what you sell", "Add products", () => { tab = "store"; draw(); }]);
@@ -187,7 +194,7 @@ export function manageDialog({ id, toast, onChange }) {
     return h("div", { class: "sx-pane sx-dangerzone" },
       h("b", { text: "Close this company" }),
       h("p", { class: "text-2", style: "margin:0", text: "Trading stops and every shareholder is paid their share of the company's cash. This can't be undone." }),
-      v.canDissolve ? h("div", { class: "sx-formrow" }, t, h("button", { type: "button", class: "btn btn-secondary sx-danger", text: "Close company", onclick: () => run("dissolve", { confirm: t.value }, () => dlg.close?.()) }))
+      v.canDissolve ? h("div", { class: "sx-formrow" }, t, h("button", { type: "button", class: "btn btn-secondary sx-danger", text: "Close company", onclick: () => run("dissolve", { confirm: t.value }, () => close()) }))
         : h("p", { class: "sx-prev bad", text: `You can close a company after its first days. Available from ${when(v.dissolveFrom)}.` }));
   }
 

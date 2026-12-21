@@ -1,5 +1,6 @@
 // Galaxy Business company HQ: everything a company's team needs to run it, on one screen.
 //   GET /api/biz/manage        every company you run or work at, with how many things need you in each
+//   GET /api/biz/manage/:id/access   what your role lets you do here, and if the company is a mall (which tabs to show)
 //   GET /api/biz/manage/:id    one company: key numbers, a to-do list built from real data, a setup checklist,
 //                              the team (with payroll) and recent activity. Founders and Co-Founders see money; employees see their own work.
 // Read-only: every button in the HQ opens the tool that already does the job (team, money, store, licenses, tasks).
@@ -7,13 +8,14 @@ import { getDb } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { me, roleOf } from "./stocks.js";
 import { headUrlFor } from "./heads.js";
+import { permsOf } from "./bizteam.js";
 
 const n = (v) => Number(v || 0);
 
 // the things that need someone, per company (leads see everything, employees only their own tasks)
 async function needsFor(sql, ids, xuid, leadIds) {
   if (!ids.length) return new Map();
-  const [apps, pay, orders, bills, lic, tasks] = await Promise.all([
+  const [apps, pay, orders, bills, lic, tasks, mall, rent] = await Promise.all([
     sql`SELECT company_id AS id, count(*)::int AS n FROM company_applications WHERE company_id = ANY(${leadIds}::bigint[]) AND status = 'pending' GROUP BY company_id`,
     sql`SELECT c.id FROM companies c WHERE c.id = ANY(${leadIds}::bigint[]) AND EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.wage_cents > 0)
           AND NOT c.auto_payroll AND (c.last_payroll_at IS NULL OR c.last_payroll_at < now() - interval '24 hours')`,
@@ -23,6 +25,13 @@ async function needsFor(sql, ids, xuid, leadIds) {
           AND ((status = 'active' AND expires_at < now() + interval '7 days') OR (status = 'expired' AND decided_at > now() - interval '30 days'))`,
     sql`SELECT company_id AS id, count(*) FILTER (WHERE due < current_date)::int AS overdue, count(*)::int AS mine FROM biz_tasks
          WHERE company_id = ANY(${ids}::bigint[]) AND status <> 'done' AND assignee_xuid = ${xuid}::text GROUP BY company_id`,
+    // a mall: applications for a store, stores that owe rent, open requests
+    sql`SELECT l.mall_id AS id, count(*) FILTER (WHERE l.status = 'applied')::int AS apps, count(*) FILTER (WHERE l.status = 'active' AND l.owed_cents > 0)::int AS late,
+               (SELECT count(*) FROM biz_mall_requests r JOIN biz_mall_leases x ON x.id = r.lease_id WHERE x.mall_id = l.mall_id AND x.status = 'active' AND r.status = 'open')::int AS reqs
+          FROM biz_mall_leases l WHERE l.mall_id = ANY(${leadIds}::bigint[]) AND l.status IN ('applied', 'active') GROUP BY l.mall_id`,
+    // a store in a mall: offers to answer, rent owed
+    sql`SELECT tenant_id AS id, count(*) FILTER (WHERE status = 'offered')::int AS offers, COALESCE(sum(owed_cents) FILTER (WHERE status = 'active'), 0)::bigint AS owed
+          FROM biz_mall_leases WHERE tenant_id = ANY(${leadIds}::bigint[]) AND status IN ('offered', 'active') GROUP BY tenant_id`,
   ]);
   const out = new Map(ids.map((id) => [id, []]));
   const add = (id, item) => out.get(Number(id))?.push(item);
@@ -30,6 +39,15 @@ async function needsFor(sql, ids, xuid, leadIds) {
   for (const r of pay) add(r.id, { kind: "payday", text: "Payday is ready: pay your team", tab: "team", urgent: true });
   for (const r of orders) add(r.id, { kind: "orders", text: `${r.n} new ${r.n === 1 ? "order" : "orders"} to deliver`, tab: "money", urgent: true });
   for (const r of bills) add(r.id, { kind: "bills", text: `${r.n} ${r.n === 1 ? "invoice" : "invoices"} to pay ($${(n(r.cents) / 100).toLocaleString("en-US")})`, tab: "money", urgent: false });
+  for (const r of mall) {
+    if (r.apps) add(r.id, { kind: "mall", text: `${r.apps} ${r.apps === 1 ? "company wants" : "companies want"} to rent a store`, tab: "mall", urgent: true });
+    if (r.late) add(r.id, { kind: "mall", text: `${r.late} ${r.late === 1 ? "store owes" : "stores owe"} rent`, tab: "mall", urgent: true });
+    if (r.reqs) add(r.id, { kind: "mall", text: `${r.reqs} store ${r.reqs === 1 ? "request" : "requests"} to answer`, tab: "mall", urgent: false });
+  }
+  for (const r of rent) {
+    if (n(r.owed) > 0) add(r.id, { kind: "rent", text: `Mall rent to pay ($${(n(r.owed) / 100).toLocaleString("en-US")})`, tab: "locations", urgent: true });
+    if (r.offers) add(r.id, { kind: "rent", text: `${r.offers} mall ${r.offers === 1 ? "store is" : "stores are"} offered to you`, tab: "locations", urgent: false });
+  }
   for (const r of lic) {
     const name = `${String(r.kind).replace(/_/g, " ")} license`;
     add(r.id, r.status === "expired" ? { kind: "license", text: `Your ${name} expired: renew it`, tab: "licenses", urgent: true }
@@ -119,7 +137,21 @@ export async function hq(request, env, ctx, url, params) {
   });
 }
 
+// GET /api/biz/manage/:id/access
+export async function access(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = await me(request, env, sql);
+  const id = Math.floor(Number(params.id) || 0);
+  const [c] = await sql`SELECT * FROM companies WHERE id = ${id} AND status = 'active'`;
+  if (!c) throw new HttpError(404, "That company isn't here.");
+  const p = await permsOf(sql, c, who.xuid);
+  if (!["founder", "cofounder", "employee"].includes(p.role)) throw new HttpError(403, "Only the company's team can open its HQ.");
+  const [m] = await sql`SELECT 1 AS x FROM biz_malls WHERE company_id = ${id}`;
+  return json({ ok: true, role: p.role, jobRole: p.jobRoleName, perms: [...p.perms], mall: Boolean(m) });
+}
+
 export const routes = [
+  ["GET", "/api/biz/manage/:id/access", access],
   ["GET", "/api/biz/manage", list],
   ["GET", "/api/biz/manage/:id", hq],
 ];

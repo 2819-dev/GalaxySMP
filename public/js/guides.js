@@ -128,6 +128,8 @@ A plot with a mortgage can't be sold or rented out until it's paid off. See your
 
 ## Your team
 - Hire employees with a job title (Cashier, Stocker, Chef, Waiter and more) and a daily wage.
+- Give people a **role** in the **Team** tab of Galaxy Business so they can help run the company: Assistant Manager, Human Resources, Customer Service, Warehouse Manager, Mall Manager and more.
+- Need something else? The Founder can **Make a role**: name it and tick what it can do. Payroll and paying bills always stay with the Founder.
 - Payday is automatic every day from the company account.
 - Post openings so players can apply with **Find a job**.
 
@@ -201,20 +203,45 @@ Tap the sign to change its picture, size or look (whole picture or fill, backgro
 - Add-ons: extra **company slots** are in the Store (Shop > Company slots) and are yours to keep.` },
   { id: "industry", group: "Money and business", icon: "scroll", title: "Licenses and permits",
     summary: "Business licenses, street vendor and event permits, and how approval works.",
-    keywords: "license permit vendor street event government approve deny factory warehouse wholesale franchise branch",
+    keywords: "license permit vendor popup market fireworks filming construction demolition show hotel mall street event government approve deny factory warehouse wholesale franchise branch",
     body: `Some businesses need a **license** from the government, and some activities need a **permit**.
 
 ## Licenses
 - Apply from your company's **Licenses** tab. The fee is held until staff decide.
 - A license lasts for a set number of days. Renew it before it runs out.
+- A mall needs a **Mall** license to sign new stores. There are also licenses for hotels and entertainment, such as arcades and theaters.
 
 ## Permits
-- A **street vendor** permit lets the Founder and Co-Founders set up a Cash Register in a public area.
-- Other permits cover events and building in public places. Pick the dates and the place when you apply.
+- **Street vendor**, **Pop-up store** and **Market day** permits let the Founder and Co-Founders set up a Cash Register in a public area.
+- There are also permits for events, live shows, fireworks, filming, construction, demolition, street closures and advertising. Pick the dates and the place when you apply.
 - If a permit is denied, you get the fee back.
 
 ## Answers
 You get a **Licenses & permits** notification in the bell as soon as the government says yes or no.` },
+  { id: "malls", group: "Money and business", icon: "briefcase", title: "Running a mall",
+    summary: "Stores, weekly rent, applications, requests and announcements for malls.",
+    keywords: "mall store unit rent lease tenant landlord application announcement repair request floor directory shopping",
+    body: `Any company can be a mall. Open it on **biz.galaxymc.us**, then **Companies**, your company, **Mall**.
+
+## Set up your stores
+- **Add stores** adds one store or a whole row at once (A1, A2, A3 and so on). Pick the floor, size, kind and weekly rent.
+- A store can be for rent, run by the mall itself, given to a player without a company, or closed.
+- Your company page shows a **store directory** with every floor.
+
+## Rent stores out
+- Companies can **apply** on your company page, or you can **offer** a store to one. A private company isn't listed, so use offers or make it public in **Settings**.
+- You need a **Mall** license to sign new stores, and a **bank account** for the rent.
+- The first week is paid when the store is signed. After that, rent is taken from the store's bank account every week.
+- If an account is short, the rent stays owed and is tried again. You can also collect it, send a reminder or forgive it.
+- A new rent starts after at least 7 days of notice. If you end a lease early, the unused days are paid back.
+
+## Every day
+- Stores send **requests**, such as a repair or cleaning. Answer them in the Mall tab.
+- **Announcements** notify everyone who runs a store in your mall.
+- Give your team the **Mall Manager**, **Leasing Agent** or **Mall Operations** role to share the work.
+
+## If you rent a store
+Find your stores, rent and requests in your own company's **Locations** tab.` },
   { id: "exchange", group: "Money and business", icon: "activity", title: "The stock exchange",
     summary: "Buy and sell shares of player companies.",
     keywords: "stocks shares exchange buy sell order bid ask dividend invest trading tax",

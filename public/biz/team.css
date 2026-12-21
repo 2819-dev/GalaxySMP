@@ -76,3 +76,6 @@
 .tm-answers dt { color: var(--text-3); }
 .tm-answers dd { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
 @media (max-width: 560px) { .tm-answers { grid-template-columns: 1fr; } .tm-answers dd { margin-bottom: 6px; } }
+.tm-perms { display: grid; gap: 2px; border: 0; margin: 0; padding: 0; }
+.tm-perms label { display: flex; align-items: center; gap: 10px; min-height: 40px; color: var(--text-2); }
+.tm-perms input { width: 20px; height: 20px; flex: none; }

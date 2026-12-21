@@ -4,7 +4,7 @@
 //   mountMyJobs(el, { me, biz, toast })                  -> stop function
 import { h, getJson, postJson, field, select, openDialog } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
-import { JOB_ROLES, ROLE_PERMS, PERMS, COFOUNDER_PERMS, FOUNDER_ONLY, DAYS, MAX_SHIFTS, MAX_BONUS, MAX_REFERRAL_BONUS, REFERRAL_HOLD_DAYS, ACCOUNTANT_INVOICE_CAP } from "/js/biz-roles.js";
+import { JOB_ROLES, ROLE_PERMS, PERMS, CUSTOM_PERMS, COFOUNDER_PERMS, FOUNDER_ONLY, DAYS, MAX_SHIFTS, MAX_BONUS, MAX_REFERRAL_BONUS, REFERRAL_HOLD_DAYS, ACCOUNTANT_INVOICE_CAP } from "/js/biz-roles.js";
 
 function ensureCss() {
   if (document.querySelector('link[data-tm]')) return;
@@ -84,10 +84,24 @@ export function mountTeam(el, ctx) {
         s.classList.add("tm-select"); s.setAttribute("aria-label", `Job role for ${p.name}`);
         s.addEventListener("change", () => act(`/api/biz/team/${cid}/role`, { name: p.name, role: s.value }));
         return s;
-      })() : chip(roleName(p.jobRole) || "No role")));
+      })() : chip(data.roles[p.jobRole] || "No role")));
     body.append(
       card("People", h("small", { text: `${data.people.length} on the team` }), data.people.length ? list(rows) : empty("Nobody works here yet. Post a job under Referrals, or hire from the company's Careers tab.")),
+      card("Your own roles", data.me.isFounder && data.customRoles.length < data.maxCustomRoles ? h("button", { type: "button", class: "btn btn-primary", text: "Make a role", onclick: () => roleDialog() }) : null,
+        data.customRoles.length ? list(data.customRoles.map((r) => h("div", { class: "tm-row" },
+          h("div", { class: "tm-who" }, h("div", {}, h("b", { text: r.name }), h("small", { text: r.perms.map((p) => PERMS[p]).join(" · ") }))),
+          data.me.isFounder ? h("div", { class: "tm-btns" }, h("button", { type: "button", class: "btn btn-secondary", text: "Edit", onclick: () => roleDialog(r) }),
+            h("button", { type: "button", class: "btn btn-secondary", text: "Remove", onclick: () => confirmDialog({ title: `Remove ${r.name}?`, lines: ["Anyone with this role keeps their job but can't do these things any more."], confirm: "Remove", kind: "danger", onConfirm: () => act(`/api/biz/team/${cid}/roles/remove`, { id: r.id }, null, true) }) })) : null)))
+          : empty(data.me.isFounder ? "Need something the built-in roles don't cover? Name a role and tick what it can do." : "The Founder hasn't made any.")),
       card("What each role can do", null, rolesLegend()));
+  }
+  function roleDialog(r = null) {
+    const name = h("input", { class: "input", id: "tm-role-name", maxlength: 24, placeholder: "e.g. Night Manager", value: r?.name || "" });
+    const boxes = CUSTOM_PERMS.map((p) => h("input", { type: "checkbox", value: p, checked: r?.perms.includes(p) }));
+    openDialog({ title: r ? `Edit ${r.name}` : "Make a role", body: h("div", { class: "form" }, field("Role name", name),
+      h("fieldset", { class: "tm-perms" }, h("legend", { class: "field-label", text: "What this role can do" }), ...boxes.map((b) => h("label", {}, b, PERMS[b.value]))),
+      h("p", { class: "tm-fine", text: "No role can pay money out of the company or give roles to people." })),
+      actions: [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: () => act(`/api/biz/team/${cid}/roles`, { id: r?.id, name: name.value, perms: boxes.filter((b) => b.checked).map((b) => b.value) }, null, true) }] });
   }
   function rolesLegend() {
     const lines = [];
@@ -310,7 +324,7 @@ function jobCards(j, { cid, name, today, week, act, toast, reload }) {
   const leave = h("button", { type: "button", class: "btn tm-link-danger", text: "Leave this job", onclick: () => confirmDialog({ title: `Leave ${name}?`, lines: ["You stop working here and lose your schedule.", "Your pay history stays with the company. This can't be undone, but you can apply again."], confirm: "Leave job", kind: "danger",
     onConfirm: async () => { return act(`/api/biz/team/${cid}/leave`, {}, () => reload?.(), true); } }) });
   return [
-    card("Clock", h("small", { text: `${j.title}${j.jobRole ? ` · ${roleName(j.jobRole)}` : ""}` }), status),
+    card("Clock", h("small", { text: `${j.title}${j.jobRole ? ` · ${j.jobRoleName || roleName(j.jobRole)}` : ""}` }), status),
     card("Your shifts", null, shiftRows.length ? list(shiftRows) : empty("No set shifts. Your manager can add some.")),
     card("Time off", askOff, offRows.length ? list(offRows) : empty("No requests yet.")),
     card("Pay and wage", h("small", { text: `${money(j.wage)} per payday` }), pay.length ? list(pay) : empty("Bonuses and raises will show up here.")),
