@@ -1347,6 +1347,23 @@ Find it at galaxymc.us/partner.`,
 - **Back to normal:** /giant off puts your camera back too.
 - **Needs the update:** this uses **blocks pack 1.0.48** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.117.0**.`,
   },
+  {
+    id: "2026-12-21-shop-furniture",
+    title: "New craftable Shop Furniture",
+    body: `Ten new modern furniture blocks to make your shop look the part. Craft them at a crafting table (they're in the recipe book), and each one turns to face you when placed.
+- **Glass Door:** a two-block-tall door with a dark frame and a push bar. Tap it to open and close it, like any door. Plot visitors can use it the same way they use other doors. Recipe: 3 iron ingots and 3 glass (makes 2).
+- **Checkout Counter:** a slatted wood counter with a quartz top and cubbies on the staff side. Recipe: 3 quartz slabs and 5 birch planks.
+- **Cash Register:** a till with a keypad, drawer and lit screen. Put it on your counter. Recipe: 3 stone buttons, 5 iron ingots and 1 redstone.
+- **Display Case:** a white cabinet with a glass case full of gold, gems and a watch. Recipe: 5 glass panes, 1 gold nugget and 3 quartz slabs.
+- **Store Shelf:** steel shelving stocked with products and price strips. Recipe: 4 iron ingots and 3 birch slabs.
+- **Drinks Fridge:** a softly lit, glass-door cooler full of bottles and cans. Recipe: 5 iron ingots, 2 glass, 1 glass bottle and 1 redstone.
+- **Clothes Rack:** a chrome rail with five shirts. Recipe: 5 iron ingots and 3 white wool.
+- **Open Sign:** a glowing neon OPEN sign for your window or wall. Recipe: 3 glass panes, 2 red dye and 1 glowstone dust.
+- **Pendant Light:** a black lamp that hangs from the ceiling and gives full light. Recipe: 3 iron nuggets and 1 glowstone.
+- **Shopping Basket:** a red basket with a little shopping inside. Recipe: 4 iron nuggets and 1 red dye.
+- **Made to fit in:** every texture is drawn in Minecraft's own style, at the same pixel size as normal blocks.
+- **Needs the update:** this uses **blocks pack 1.0.49** and **icons pack 1.45.0** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.118.0** for the Glass Door.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

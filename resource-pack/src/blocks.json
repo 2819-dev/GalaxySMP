@@ -20,5 +20,35 @@
   },
   "galaxysmp:speaker": {
     "sound": "metal"
+  },
+  "galaxysmp:glass_door_block": {
+    "sound": "glass"
+  },
+  "galaxysmp:checkout_counter": {
+    "sound": "wood"
+  },
+  "galaxysmp:display_case": {
+    "sound": "glass"
+  },
+  "galaxysmp:cash_register": {
+    "sound": "metal"
+  },
+  "galaxysmp:store_shelf": {
+    "sound": "metal"
+  },
+  "galaxysmp:drinks_fridge": {
+    "sound": "metal"
+  },
+  "galaxysmp:clothes_rack": {
+    "sound": "metal"
+  },
+  "galaxysmp:open_sign": {
+    "sound": "glass"
+  },
+  "galaxysmp:pendant_light": {
+    "sound": "metal"
+  },
+  "galaxysmp:shopping_basket": {
+    "sound": "wood"
   }
 }

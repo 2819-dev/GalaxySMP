@@ -330,6 +330,8 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.mail import Mail
         self.mail = Mail(self)  # Main Menu > Mail: website messages and notifications
         self.elevators = Elevators(self)
+        from endstone_galaxylink.glassdoor import GlassDoors
+        self.glassdoors = GlassDoors(self)
         from endstone_galaxylink.potm import PlayerOfTheMonth
         self.potm = PlayerOfTheMonth(self)  # Player of the Month: Voting Computers
         from endstone_galaxylink.dms import DirectMessages
@@ -764,6 +766,7 @@ class GalaxyLink(Plugin):
         if not event.cancelled:
             self.progress.on_break(event.player, event.block.type, states_of(event.block))
             self.jobs.on_break(event.player, event.block)
+            self.glassdoors.on_break(event)  # the other half of a Glass Door goes too
 
     @event_handler
     def on_block_place(self, event: BlockPlaceEvent):
@@ -810,6 +813,7 @@ class GalaxyLink(Plugin):
         if self.minigames.on_interact(event):  # Minigame Computer
             return
         self.plots.on_interact(event)
+        self.glassdoors.on_interact(event)  # Glass Door: open/close and its top half (after the plot rules)
 
     @event_handler
     def on_actor_explode(self, event: ActorExplodeEvent):

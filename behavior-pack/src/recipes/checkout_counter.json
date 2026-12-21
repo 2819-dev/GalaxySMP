@@ -1,0 +1,31 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "galaxysmp:checkout_counter"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "QQQ",
+      "P P",
+      "PPP"
+    ],
+    "key": {
+      "Q": {
+        "item": "minecraft:quartz_slab"
+      },
+      "P": {
+        "item": "minecraft:birch_planks"
+      }
+    },
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
+    "result": {
+      "item": "galaxysmp:checkout_counter",
+      "count": 1
+    }
+  }
+}

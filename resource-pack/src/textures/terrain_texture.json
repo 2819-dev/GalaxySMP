@@ -22,6 +22,36 @@
     },
     "galaxysmp_speaker": {
       "textures": "textures/blocks/galaxysmp_speaker"
+    },
+    "galaxysmp_glass_door": {
+      "textures": "textures/blocks/galaxysmp_glass_door"
+    },
+    "galaxysmp_checkout_counter": {
+      "textures": "textures/blocks/galaxysmp_checkout_counter"
+    },
+    "galaxysmp_display_case": {
+      "textures": "textures/blocks/galaxysmp_display_case"
+    },
+    "galaxysmp_cash_register": {
+      "textures": "textures/blocks/galaxysmp_cash_register"
+    },
+    "galaxysmp_store_shelf": {
+      "textures": "textures/blocks/galaxysmp_store_shelf"
+    },
+    "galaxysmp_drinks_fridge": {
+      "textures": "textures/blocks/galaxysmp_drinks_fridge"
+    },
+    "galaxysmp_clothes_rack": {
+      "textures": "textures/blocks/galaxysmp_clothes_rack"
+    },
+    "galaxysmp_open_sign": {
+      "textures": "textures/blocks/galaxysmp_open_sign"
+    },
+    "galaxysmp_pendant_light": {
+      "textures": "textures/blocks/galaxysmp_pendant_light"
+    },
+    "galaxysmp_shopping_basket": {
+      "textures": "textures/blocks/galaxysmp_shopping_basket"
     }
   }
 }

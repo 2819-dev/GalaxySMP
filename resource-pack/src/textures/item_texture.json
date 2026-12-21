@@ -25,6 +25,9 @@
   },
   "galaxysmp_border_axe": {
    "textures": "textures/items/galaxysmp_border_axe"
+  },
+  "galaxysmp_glass_door": {
+   "textures": "textures/items/galaxysmp_glass_door"
   }
  }
 }
