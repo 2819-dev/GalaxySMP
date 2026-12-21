@@ -56,7 +56,7 @@ The Help Center below has the full list under **All commands**.` },
   // ---------- Money and business ----------
   { id: "money", group: "Money and business", icon: "coins", title: "Money, jobs and selling",
     summary: "Earn money from jobs, quests, the shop and the Auction House.",
-    keywords: "money earn jobs sell shop auction ah pay baltop daily quests cash fisher pilot shop demand limit",
+    keywords: "money earn jobs sell shop auction ah pay baltop daily quests cash fisher pilot shop demand limit skills levels rest bonus teamwork bounty bounties world event merchant boom crash frenzy",
     body: `## Earning
 - **/jobs**: pick a job (Miner, Lumberjack, Farmer, Hunter, Digger, Builder, Fisher, or Pilot with a Pilot license) and get paid while you play. Each job pays up to **$300 a day**.
 - **/daily** and **/quests**: daily rewards and three quests a day ($15, $35 and $75). The three quests always come from different parts of the server, like fishing, a restaurant dish, a drive or a dungeon.
@@ -64,8 +64,20 @@ The Help Center below has the full list under **All commands**.` },
 - **Shop demand:** the server shop pays full price for your first **$400** of sales each day, half price up to $1,500, then a fifth. **/sell** shows where you are. Selling to players (shop chests, the Auction House, the Farmers Market) is never limited.
 - **/ah**: the Auction House. **/ah sell <price>** lists the item in your hand for 48 hours.
 
+- **Teamwork:** work near another player with the same job for **+25%** pay.
+- **/bounty**: players post what items they need and a reward. Hand the items over and you're paid at once; the items reach them by post. Post your own bounty from the same menu.
+
 ## Spreading your time
 No single activity is the best way to earn. Jobs, PvP and the Shop each top out every day, so a mix of a job, your quests, a minigame, fishing and your business earns the most.
+
+## Skills
+**/skills** shows five skills that grow from what you do, whatever your job: **Mining** (Haste from level 10), **Farming** (a chance of an extra crop), **Cooking** (food fills more), **Driving** (less fuel) and **Fishing** (a chance of a bonus fish). Levels go from 1 to 20.
+
+## Rest bonus
+Back after 3 or more days away? Your first hour pays **+50%** job pay (on top of the daily limit) and **double skill XP**.
+
+## World events
+Every few hours something happens for a while: a **Traveling Merchant** (**/merchant**) with rare items below Shop prices, a **market boom** or **crash** for one Shop category, a **fishing frenzy**, a **gold rush** for Miners and Diggers, or **double XP** for one skill. **/worldevent** shows what's on.
 
 ## Paying people
 - **/pay <player> <amount>** sends money. You can type 2.5k for $2,500.

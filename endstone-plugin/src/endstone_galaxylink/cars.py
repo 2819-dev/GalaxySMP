@@ -1045,7 +1045,11 @@ class Cars:
             dist, speed = 0.0, 0.0
         self.motion[cid] = (x, y, z, speed)
         if dist > 0:
-            car["fuel"] = max(0.0, fuel_of(car) - burn(car["model"], dist))
+            skills = getattr(self.plugin, "skills", None)
+            factor = skills.fuel_factor(driver) if skills is not None and driver is not None else 1.0
+            car["fuel"] = max(0.0, fuel_of(car) - burn(car["model"], dist) * factor)
+            if skills is not None and driver is not None:
+                skills.on_drive(driver, dist)
             car["odometer"] = car.get("odometer", 0) + dist
             car["_dirty"] = True
             if driver is not None:   # driving quests count whole blocks, a few at a time

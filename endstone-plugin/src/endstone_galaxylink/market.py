@@ -113,7 +113,7 @@ class Market:
             return False, "That item moved in your inventory (or it's named or enchanted, which the Shop doesn't buy)."
         n = s.amount
         p.inventory.set_item(int(slot), None)
-        earned = shop.demand_take(p, n * each)
+        earned = shop.demand_take(p, n * each, shop.event_value({expect_id: n}))
         self.eco.credit(p, earned)
         try:
             shop._count_sale(p, earned)

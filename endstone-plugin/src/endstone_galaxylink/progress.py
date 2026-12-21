@@ -274,6 +274,14 @@ class Progress:
     def on_join(self, player):
         new = self.load(player.xuid) is None
         s = self.stats(player)
+        last_seen = float(s.get("last_seen") or 0)
+        s["last_seen"] = time.time()
+        skills = getattr(self.plugin, "skills", None)
+        if skills is not None and not new:
+            try:
+                skills.on_join(player, last_seen)
+            except Exception as e:
+                self.plugin.logger.error(f"Rest bonus: {e}")
         self.touch(player)
         self.check_achievements(player)
         if not new and s.get("last_daily") != str(self.today()):
@@ -283,6 +291,10 @@ class Progress:
         self.quests_for(player)
 
     def on_quit(self, player):
+        s = self.cache.get(str(player.xuid))
+        if s is not None:
+            s["last_seen"] = time.time()
+            self.dirty.add(str(player.xuid))
         self.save()
         self.cache.pop(str(player.xuid), None)
 
@@ -373,6 +385,7 @@ class Progress:
         for p in self.plugin.server.online_players:
             if afk is not None and afk.is_afk(p):
                 continue  # AFK time doesn't count as playtime
+            self.stats(p)["last_seen"] = time.time()
             self.add(p, "playtime", 60)
             self.progress(p, "play", None, 1)
             self.check_achievements(p)

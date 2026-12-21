@@ -55,6 +55,9 @@ PILOT_BLOCKS_PER_CENT = 5    # Pilots: 1 cent for every 5 blocks flown ($2 per 1
 PILOT_XP_BLOCKS = 50         # 1 job XP for every 50 blocks
 LICENSED = {"pilot": "flight"}   # job -> school course whose license it needs
 PASSIVE_PAY = 10
+TEAM_RANGE = 24              # co-op: another player with the same job this close...
+TEAM_BONUS = 0.25            # ...adds 25% to your pay (still inside the daily limit)
+TEAM_CHECK = 5               # seconds a teammate check is reused
 
 JOBS = [
     ("miner", "Miner", "textures/ui/gsmp_mi_pickaxe", "Stone $0.05, coal $0.50, iron $0.75, gold $1, diamond $3, emerald $4"),
@@ -103,6 +106,8 @@ class Jobs:
         self.placed = {}      # (dim, x, y, z) -> time a player placed a block there
         self.paid_spots = {}  # (dim, x, y, z) -> day a Builder was paid there
         self.flights = {}     # xuid -> (dim, x, y, z, blocks not yet paid) at the last check, for Pilots
+        self.team_cache = {}  # xuid -> (when checked, name of a teammate nearby or None)
+        self.team_tip = {}    # xuid -> teammate name, for the next pay tip
 
     def save(self):
         self.eco.set_config("jobs", self.data)
@@ -172,6 +177,34 @@ class Jobs:
                     self.paid_spots.clear()
                 self.paid_spots[key] = day
                 self.pay(player, info, BUILD_PAY, 1)
+
+    def teammate(self, player, job):
+        """Is another player with the same job working near this one? (Co-op jobs: +25%.) Cached a few seconds."""
+        x = str(player.xuid)
+        now = time.time()
+        hit = self.team_cache.get(x)
+        if hit and now - hit[0] < TEAM_CHECK:
+            return hit[1]
+        found = None
+        try:
+            here = player.location
+            for q in self.plugin.server.online_players:
+                if q.unique_id == player.unique_id:
+                    continue
+                qi = self.data.get(str(q.xuid))
+                if not qi or qi.get("job") != job:
+                    continue
+                at = q.location
+                if at.dimension.name == here.dimension.name and (at.x - here.x) ** 2 + (at.z - here.z) ** 2 <= TEAM_RANGE ** 2 \
+                        and abs(at.y - here.y) <= TEAM_RANGE:
+                    found = q.name
+                    break
+        except Exception:
+            found = None
+        if len(self.team_cache) > 500:
+            self.team_cache.clear()
+        self.team_cache[x] = (now, found)
+        return found
 
     def on_fish(self, player):
         info = self.info(player)
@@ -249,7 +282,14 @@ class Jobs:
         if info.get("day") != day:
             info["day"], info["earned_today"] = day, 0
         level = level_of(info["xp"])
-        cents = int(round(cents * multiplier(level)))
+        mult = multiplier(level)
+        team = self.teammate(player, info["job"])
+        if team:
+            mult += TEAM_BONUS
+        events = getattr(self.plugin, "worldevents", None)
+        if events is not None:
+            mult *= events.job_mult(info["job"])
+        cents = int(round(cents * mult))
         room = DAILY_CAP - info["earned_today"]
         if room <= 0:
             if not info.get("capped_told") == day:
@@ -258,6 +298,13 @@ class Jobs:
             return
         cents = min(cents, room)
         info["earned_today"] += cents
+        skills = getattr(self.plugin, "skills", None)
+        if skills is not None:
+            rest = skills.rest_bonus(player, cents)   # the rest bonus is paid on top of the daily limit
+            if rest:
+                cents += rest
+        if team:
+            self.team_tip[str(player.xuid)] = team
         info["xp"] += xp
         new_level = level_of(info["xp"])
         if new_level > level:
@@ -292,10 +339,13 @@ class Jobs:
             if player is None:
                 continue
             try:
-                player.send_tip(f"§a+{dollars(cents)} §7({JOB_BY_KEY[info['job']][1]})" if info else f"§a+{dollars(cents)}")
+                team = self.team_tip.get(x)
+                extra = f" §b· teamwork with {team}" if team else ""
+                player.send_tip((f"§a+{dollars(cents)} §7({JOB_BY_KEY[info['job']][1]}){extra}") if info else f"§a+{dollars(cents)}")
             except Exception:
                 pass
         self.pending.clear()
+        self.team_tip.clear()
         if time.time() - getattr(self, "saved_at", 0) >= SAVE_EVERY:
             self.saved_at = time.time()
             self.save()
@@ -317,6 +367,7 @@ class Jobs:
                 ui.intro("Earn money while you play."),
                 f"{ui.kv('Your job', name, 14)}\n{ui.kv('Level', f'{level} ({multiplier(level):.2f}x pay)', 14)}\n§7{prog}",
                 f"{ui.kv('Earned today', f'{dollars(earned)} of {dollars(DAILY_CAP)}', 14)}\n{ui.meter(min(earned, DAILY_CAP), DAILY_CAP, 14, '§2')}",
+                "§bTeamwork:§7 work near another player with the same job for +25% pay.",
                 f"§7Switching jobs costs {dollars(SWITCH_CENTS)} and starts at level 1."])
         else:
             head = ui.intro("Pick a job to earn money while you play. Your first job is free!" if str(player.xuid) not in self.data
@@ -325,6 +376,12 @@ class Jobs:
         for key, name, icon, pay in JOBS:
             mark = " §a(yours)" if info and info["job"] == key else ""
             form.add_button(ui.button(f"{name}{mark}", pay), icon=icon, on_click=lambda p, k=key: self.job_detail(p, k))
+        if getattr(self.plugin, "bounties", None) is not None:
+            form.add_button(ui.button("Bounties", "Bring players the items they need, get paid"), icon="textures/ui/gsmp_mi_target",
+                            on_click=self.plugin.bounties.board)
+        if getattr(self.plugin, "skills", None) is not None:
+            form.add_button(ui.button("Skills", "Mining, Farming, Cooking, Driving, Fishing"), icon="textures/ui/gsmp_mi_star",
+                            on_click=self.plugin.skills.menu)
         if getattr(self.plugin, "school", None) is not None:
             form.add_button(ui.button("School", "Courses that unlock jobs like Pilot and Police"), icon="textures/ui/gsmp_mi_library",
                             on_click=self.plugin.school.open)

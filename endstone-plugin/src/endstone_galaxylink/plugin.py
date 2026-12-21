@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.158.0"
+VERSION = "2.160.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -153,6 +153,13 @@ class GalaxyLink(Plugin):
         "events": _cmd("Player events: concerts, parties and shows. Get tickets (paid by card) and go to the venue.", "/events", "galaxylink.command.dm", ["tickets", "concerts"]),
         "league": _cmd("Your team's sports leagues: standings, next matches, report a score.", "/league", "galaxylink.command.dm", ["leagues"]),
         "club": _cmd("Your clubs: the hangout, who's online, or talk in the club chat.", "/club [message: message]", "galaxylink.command.dm", ["clubs", "cc"]),
+        "skills": _cmd("Your skills (Mining, Farming, Cooking, Driving, Fishing) and their perks.", "/skills",
+                       "galaxylink.command.skills", ["skill", "levels"]),
+        "worldevent": _cmd("The world event happening now. Staff: /worldevent start <kind>, stop, list.", "/worldevent [args: message]",
+                           "galaxylink.command.worldevent", ["worldevents"]),
+        "merchant": _cmd("The Traveling Merchant (only while it's in town).", "/merchant", "galaxylink.command.merchant"),
+        "bounty": _cmd("Bounties: ask players to bring you items for a reward, or fill someone's bounty.", "/bounty",
+                       "galaxylink.command.bounty", ["bounties"]),
         "fishing": _cmd("The fishing tournament: standings, or when the next one starts.", "/fishing", "galaxylink.command.dm", ["fish"]),
         "r": _cmd("Reply to your last direct message.", "/r <message: message>", "galaxylink.command.dm", ["reply"]),
         "report": _cmd("Report a player who is breaking the rules.", "/report [player: message]", "galaxylink.command.report"),
@@ -241,6 +248,10 @@ class GalaxyLink(Plugin):
         "galaxylink.command.trade": _perm("Allows /trade.", True),
         "galaxylink.command.business": _perm("Allows /business (Galaxy Business in game).", True),
         "galaxylink.command.police": _perm("Allows /police and /court.", True),
+        "galaxylink.command.skills": _perm("Allows /skills.", True),
+        "galaxylink.command.worldevent": _perm("Allows /worldevent (starting and stopping events is for operators).", True),
+        "galaxylink.command.merchant": _perm("Allows /merchant.", True),
+        "galaxylink.command.bounty": _perm("Allows /bounty.", True),
         "galaxylink.command.school": _perm("Allows /school (changing licenses is for operators).", True),
         "galaxylink.command.bank": _perm("Allows /bank (the bank in game).", True),
         "galaxylink.command.phone": _perm("Allows /phone (the phone and its apps).", True),
@@ -368,6 +379,15 @@ class GalaxyLink(Plugin):
         self.leaderboards = Leaderboards(self)
         self.floating = FloatingTexts(self)
         self.jobs = Jobs(self)
+        from endstone_galaxylink.skills import Skills
+        self.skills = Skills(self)    # Mining, Farming, Cooking, Driving, Fishing levels with small perks, and the rest bonus
+        self.server.scheduler.run_task(self, self._safe("skills.tick", self.skills.tick), delay=200, period=40)
+        from endstone_galaxylink.worldevents import WorldEvents
+        self.worldevents = WorldEvents(self)   # Traveling Merchant, market boom/crash, fishing frenzy, gold rush, double XP
+        self.server.scheduler.run_task(self, self._safe("worldevents.tick", self.worldevents.tick), delay=1200, period=1200)
+        from endstone_galaxylink.bounties import Bounties
+        self.bounties = Bounties(self)   # /bounty: players pay for items other players bring (rewards held, items sent by post)
+        self.server.scheduler.run_task(self, self._safe("bounties.tick", self.bounties.tick), delay=1300, period=6000)
         self.shopchests = ShopChests(self)
         self.servercontrol = ServerControl(self)  # maintenance mode, scheduled restart, welcome kit (website)
         from endstone_galaxylink.legend import Legend
@@ -892,6 +912,12 @@ class GalaxyLink(Plugin):
         self.blocklog.log_break(event)
         if not event.cancelled:
             self.progress.on_break(event.player, event.block.type, states_of(event.block))
+            try:   # skills (not for blocks a player placed: no placing and breaking stone for Mining XP)
+                b = event.block
+                placed = (b.dimension.name, b.x, b.y, b.z) in self.jobs.placed
+                self.skills.on_break(event.player, b.type, states_of(b), placed)
+            except Exception as e:
+                self.logger.error(f"Skills on break: {e}")
             self.jobs.on_break(event.player, event.block)
             self.glassdoors.on_break(event)  # the other half of a Glass Door goes too
             self.police.on_break(event)  # a removed Jail Bunk, desk or bench is forgotten
@@ -1305,6 +1331,10 @@ class GalaxyLink(Plugin):
             "league": lambda: self.leagues.command(sender, args),
             "club": lambda: self.clubs.command(sender, args),
             "fishing": lambda: self.fishing.command(sender, args),
+            "skills": lambda: self.skills.menu(sender) if isinstance(sender, Player) else sender.send_message("Players only."),
+            "worldevent": lambda: self.worldevents.command(sender, args),
+            "merchant": lambda: self.worldevents.merchant(sender) if isinstance(sender, Player) else sender.send_message("Players only."),
+            "bounty": lambda: self.bounties.command(sender, args),
             "r": lambda: self.dms.reply(sender, args),
             "daily": lambda: self.progress.daily_menu(sender),
             "winter": lambda: self.winter.command(sender, args),

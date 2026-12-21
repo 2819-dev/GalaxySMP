@@ -145,7 +145,8 @@ class Fishing:
         if now - self.last.get(x, 0) < MIN_GAP:
             return False
         self.last[x] = now
-        for part, call_it in (("jobs", lambda o: o.on_fish(p)), ("progress", lambda o: o.did(p, "fish"))):
+        for part, call_it in (("jobs", lambda o: o.on_fish(p)), ("progress", lambda o: o.did(p, "fish")),
+                              ("skills", lambda o: o.on_fish(p, kind))):
             obj = getattr(self.plugin, part, None)
             if obj is not None:
                 try:

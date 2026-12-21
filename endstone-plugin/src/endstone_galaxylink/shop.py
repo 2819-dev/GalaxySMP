@@ -228,7 +228,7 @@ class Shop:
             return 0
         removed = self.remove(player, item, count)
         value = removed * price
-        earned = self.demand_take(player, value)
+        earned = self.demand_take(player, value, self.event_value({item: removed}))
         self.eco.credit(player, earned)
         self._count_sale(player, earned)
         player.send_message(f"§aSold §f{removed}x {self.names.get(item, money.pretty_id(item))}§a for §e{money.exact(earned)}§a."
@@ -240,13 +240,14 @@ class Shop:
         if not found:
             player.send_message("§cYou have nothing the shop buys. §7Named and enchanted items are never sold.")
             return
-        total, items = 0, 0
+        total, items, sold = 0, 0, {}
         for item, n in found.items():
             removed = self.remove(player, item, n)
             total += removed * self.sell_prices[item]
             items += removed
+            sold[item] = removed
         value = total
-        total = self.demand_take(player, value)
+        total = self.demand_take(player, value, self.event_value(sold))
         self.eco.credit(player, total)
         self._count_sale(player, total)
         player.send_message(f"§aSold §f{items} items§a for §e{money.exact(total)}§a." + self.demand_note(value, total))
@@ -265,8 +266,26 @@ class Shop:
     def sold_today(self, player):
         return int(self.demand()["sold"].get(str(player.xuid), 0))
 
-    def demand_take(self, player, value):
-        """Counts items worth `value` (list price) as sold today and returns what the Shop pays for them."""
+    def category_of(self, item):
+        for c in self.categories:
+            if any(it["id"] == item for it in c["items"]):
+                return c["id"]
+        return None
+
+    def event_value(self, found):
+        """{item: count} -> their value with a world event's market boom or crash applied (shop.py prices otherwise)."""
+        events = getattr(self.plugin, "worldevents", None)
+        total = 0
+        for item, n in found.items():
+            v = n * self.sell_prices.get(item, 0)
+            if events is not None:
+                v = int(v * events.sell_mult(self.category_of(item)))
+            total += v
+        return total
+
+    def demand_take(self, player, value, adjusted=None):
+        """Counts items worth `value` (list price) as sold today and returns what the Shop pays for them.
+        `adjusted`: their value during a market boom or crash (the same demand share of it is paid)."""
         if value <= 0:
             return 0
         d = self.demand()
@@ -274,13 +293,21 @@ class Shop:
         before = int(d["sold"].get(x, 0))
         d["sold"][x] = before + int(value)
         self.eco.set_config("shop_demand", d)
-        return demand_pay(before, value)
+        paid = demand_pay(before, value)
+        if adjusted is not None and adjusted != value:
+            paid = paid * int(adjusted) // int(value)
+        return paid
 
     @staticmethod
     def demand_note(value, paid):
         if paid >= value:
             return ""
         return f" §7(Shop demand: the Shop pays less after {money.fmt(DEMAND[0][0])} of sales a day. Players pay full price.)"
+
+    def event_line(self):
+        events = getattr(self.plugin, "worldevents", None)
+        ev = events.active() if events is not None else None
+        return events.line() if ev and ev["kind"] in ("boom", "crash") else ""
 
     def demand_line(self, player):
         pct, left = demand_rate(self.sold_today(player))
@@ -391,6 +418,7 @@ class Shop:
         form = ActionForm(title=ui.title("Sell Items", "shop"), content=ui.page([
             ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 8),
             self.demand_line(player),
+            *([ev] if (ev := self.event_line()) else []),
             "§7Tap an item to sell all of it.  Shortcuts: §f/sell hand§7 and §f/sell all"]))
         form.add_button(ui.button("Sell everything", money.fmt(demand_pay(before, total)), "§6"), icon="textures/ui/gsmp_mi_coins",
                         on_click=self.sell_everything)

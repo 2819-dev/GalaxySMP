@@ -282,6 +282,9 @@ class Restaurants:
         f = FOODS.get(item)
         if not f:
             return
+        skills = getattr(self.plugin, "skills", None)
+        if skills is not None:
+            skills.on_eat(event.player)
         if item in DISHES:
             prog = getattr(self.plugin, "progress", None)
             if prog is not None:
@@ -578,6 +581,9 @@ class Restaurants:
         o["status"] = "ready"
         o["chef"] = p.name
         self.save_orders()
+        skills = getattr(self.plugin, "skills", None)
+        if skills is not None:
+            skills.on_cooked(p, sum(int(l.get("n", 1)) for l in o["lines"]))
         for q in self.staff_online(o["plot"]):
             if q.unique_id != p.unique_id and str(q.xuid) != o["customer"]:
                 q.send_message(f"§aOrder up: {order_label(o['lines'])} for {o['customer_name']}. §7(/restaurant > Orders)")
@@ -602,6 +608,9 @@ class Restaurants:
             shop.remove(p, l["item"], l["n"])
         self.orders.pop(oid)
         self.save_orders()
+        skills = getattr(self.plugin, "skills", None)
+        if skills is not None:
+            skills.on_served(p)
         dropped = 0
         for l in o["lines"]:
             dropped += money.give(q, money.make_stacks(l["item"], l["n"]))
