@@ -67,6 +67,42 @@
     },
     "galaxysmp_mailbox": {
       "textures": "textures/blocks/galaxysmp_mailbox"
+    },
+    "galaxysmp_firework_crate": {
+      "textures": "textures/blocks/galaxysmp_firework_crate"
+    },
+    "galaxysmp_rose_vase": {
+      "textures": "textures/blocks/galaxysmp_rose_vase"
+    },
+    "galaxysmp_easter_basket": {
+      "textures": "textures/blocks/galaxysmp_easter_basket"
+    },
+    "galaxysmp_painted_egg": {
+      "textures": "textures/blocks/galaxysmp_painted_egg"
+    },
+    "galaxysmp_apples_honey": {
+      "textures": "textures/blocks/galaxysmp_apples_honey"
+    },
+    "galaxysmp_sukkah_lantern": {
+      "textures": "textures/blocks/galaxysmp_sukkah_lantern"
+    },
+    "galaxysmp_menorah": {
+      "textures": "textures/blocks/galaxysmp_menorah"
+    },
+    "galaxysmp_dreidel": {
+      "textures": "textures/blocks/galaxysmp_dreidel"
+    },
+    "galaxysmp_fruit_bowl": {
+      "textures": "textures/blocks/galaxysmp_fruit_bowl"
+    },
+    "galaxysmp_purim_basket": {
+      "textures": "textures/blocks/galaxysmp_purim_basket"
+    },
+    "galaxysmp_seder_plate": {
+      "textures": "textures/blocks/galaxysmp_seder_plate"
+    },
+    "galaxysmp_cheesecake": {
+      "textures": "textures/blocks/galaxysmp_cheesecake"
     }
   }
 }

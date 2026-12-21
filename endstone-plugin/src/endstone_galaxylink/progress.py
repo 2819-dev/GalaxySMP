@@ -480,6 +480,13 @@ class Progress:
         if winter is not None and winter.active():
             form.add_button(ui.button("Winter event", "Gift calendar, Snowball Fight, Winter Shop"), icon="textures/ui/gsmp_mi_snowflake",
                             on_click=winter.menu)
+        hol = getattr(self.plugin, "holidays", None)
+        run = hol.running() if hol is not None else []
+        if run:
+            from endstone_galaxylink.holidays import HOLIDAYS
+            names = " & ".join(HOLIDAYS[c[0]]["name"] for c in run)
+            form.add_button(ui.button(names, "Holiday gifts, " + HOLIDAYS[run[0][0]]["game"]["name"] + ", Holiday Shop"),
+                            icon=HOLIDAYS[run[0][0]]["icon"], on_click=hol.menu)
         ui.close(form)
         player.send_form(form)
 

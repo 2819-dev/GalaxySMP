@@ -54,8 +54,9 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
+from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.134.0"
+VERSION = "2.135.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -120,6 +121,8 @@ class GalaxyLink(Plugin):
         "daily": _cmd("Claim your daily reward.", "/daily", "galaxylink.command.daily", ["reward"]),
         "winter": _cmd("The winter event: daily gifts, the Snowball Fight and the Winter Shop.", "/winter [on|off|auto: message]",
                        "galaxylink.command.winter", ["advent"]),
+        "holiday": _cmd("Holiday events: daily gifts, the holiday game and the Holiday Shop.", "/holiday [auto|off|holiday: message]",
+                        "galaxylink.command.holiday", ["holidays"]),
         "quests": _cmd("See today's quests.", "/quests", "galaxylink.command.quests", ["quest"]),
         "achievements": _cmd("See your achievements.", "/achievements", "galaxylink.command.achievements", ["ach"]),
         "stats": _cmd("See your stats, or another player's.", "/stats [player: message]", "galaxylink.command.stats"),
@@ -235,6 +238,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.leaderboard": _perm("Allows /leaderboard (operators, or give it with a rank).", "op"),
         "galaxylink.command.daily": _perm("Allows /daily.", True),
         "galaxylink.command.winter": _perm("Allows /winter (turning the event on or off is for operators).", True),
+        "galaxylink.command.holiday": _perm("Allows /holiday (starting or stopping a holiday is for operators).", True),
         "galaxylink.command.quests": _perm("Allows /quests.", True),
         "galaxylink.command.achievements": _perm("Allows /achievements.", True),
         "galaxylink.command.stats": _perm("Allows /stats.", True),
@@ -375,6 +379,7 @@ class GalaxyLink(Plugin):
         self.bedwars = Bedwars(self)
         from endstone_galaxylink.pvp import PvP
         self.winter = Winter(self)    # the winter event: daily gifts, Snowball Fight, Winter Shop
+        self.holidays = Holidays(self)  # holiday events all year: gifts, a holiday game, the Holiday Shop
         self.pvp = PvP(self)          # GalaxySMP PvP: space arenas over the End's void
         from endstone_galaxylink.raids import Raids
         self.raids = Raids(self)       # boss raids (scheduled on the website, or /raid start)
@@ -412,6 +417,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("elevators.check_tools", self.elevators.check_tools), delay=1200, period=1200)
         self.server.scheduler.run_task(self, self._safe("jobs.tick", self.jobs.tick), delay=100, period=100)
         self.server.scheduler.run_task(self, self._safe("servercontrol.tick", self.servercontrol.tick), delay=20, period=20)
+        self.server.scheduler.run_task(self, self._safe("holidays.tick", self.holidays.tick), delay=20, period=20)  # midnight gifts, New Year
         self.server.scheduler.run_task(self, self._safe("legend.tick", self.legend.tick), delay=10, period=10)  # Beluga arrows, George's Armor
         self.server.scheduler.run_task(self, self._safe("giant.tick", self.giant.tick), delay=20, period=1)  # players held by a giant
         self.server.scheduler.run_task(self, self._safe("giant.check_permissions", self.giant.check_permissions), delay=40, period=20)
@@ -568,7 +574,8 @@ class GalaxyLink(Plugin):
             self.logger.warning(f"Welcome screen failed: {e}")
         if welcomed:
             later(self, player, self.welcome.show, 30)  # once the game has loaded (if it hasn't yet, the menu tries again)
-            for fn in (self.support.on_join, self.market.on_join, self.visits.on_join, self.winter.on_join, self.postoffice.on_join):
+            for fn in (self.support.on_join, self.market.on_join, self.visits.on_join, self.winter.on_join, self.postoffice.on_join,
+                       self.holidays.on_join):
                 self.welcome.after(player, fn)   # once they press Continue
         else:
             later(self, player, self.welcome.give_compass, 60)   # the GalaxySMP Menu compass in the last hotbar slot
@@ -576,6 +583,7 @@ class GalaxyLink(Plugin):
             later(self, player, self.market.on_join, 80)   # items from buy orders
             later(self, player, self.visits.on_join, 100)  # Visit picked on the website
             later(self, player, self.winter.on_join, 120)  # today's winter gift (December)
+            later(self, player, self.holidays.on_join, 140)  # today's holiday gift
             later(self, player, self.postoffice.on_join, 140)  # letters and parcels waiting at the Post Office
         pending = self._pending_ops()
         if str(player.xuid) in pending:
@@ -1178,6 +1186,7 @@ class GalaxyLink(Plugin):
             "r": lambda: self.dms.reply(sender, args),
             "daily": lambda: self.progress.daily_menu(sender),
             "winter": lambda: self.winter.command(sender, args),
+            "holiday": lambda: self.holidays.command(sender, args),
             "quests": lambda: self.progress.quests_menu(sender),
             "achievements": lambda: self.progress.achievements_menu(sender),
             "stats": lambda: self.progress.stats_command(sender, args),

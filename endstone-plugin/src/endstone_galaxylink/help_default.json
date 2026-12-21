@@ -212,6 +212,11 @@
    "example": "/winter"
   },
   {
+   "command": "/holiday",
+   "description": "Holiday events all year (New Year's, Valentine's Day, Easter, Rosh Hashanah, Sukkot, Chanukah, Tu BiShvat, Purim, Pesach, Lag BaOmer, Shavuot): a gift every day of the holiday, the holiday game, the Holiday Shop and what's coming up.",
+   "example": "/holiday"
+  },
+  {
    "command": "/quests",
    "description": "See today's 3 quests (easy, medium, hard) and your progress. New quests every day.",
    "example": "/quests"

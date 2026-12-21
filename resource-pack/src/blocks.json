@@ -65,5 +65,41 @@
   },
   "galaxysmp:mailbox": {
     "sound": "metal"
+  },
+  "galaxysmp:firework_crate": {
+    "sound": "wood"
+  },
+  "galaxysmp:rose_vase": {
+    "sound": "glass"
+  },
+  "galaxysmp:easter_basket": {
+    "sound": "grass"
+  },
+  "galaxysmp:painted_egg": {
+    "sound": "stone"
+  },
+  "galaxysmp:apples_honey": {
+    "sound": "stone"
+  },
+  "galaxysmp:sukkah_lantern": {
+    "sound": "stone"
+  },
+  "galaxysmp:menorah": {
+    "sound": "stone"
+  },
+  "galaxysmp:dreidel": {
+    "sound": "wood"
+  },
+  "galaxysmp:fruit_bowl": {
+    "sound": "wood"
+  },
+  "galaxysmp:purim_basket": {
+    "sound": "grass"
+  },
+  "galaxysmp:seder_plate": {
+    "sound": "stone"
+  },
+  "galaxysmp:cheesecake": {
+    "sound": "wood"
   }
 }

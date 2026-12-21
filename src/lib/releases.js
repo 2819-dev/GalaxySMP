@@ -1524,6 +1524,16 @@ Find it at galaxymc.us/partner.`,
 - **Mayor elections:** an election starts when the mayor calls one, when a third of the town asks for one, when the mayor leaves, or after 30 days in office. Candidates sign up for a day, then the town votes for two days. Results are posted in the town chat.
 - **Needs the update:** /town and shared plots use **GalaxyLink 2.134.0**. The website part works now.`,
   },
+  {
+    id: "2026-12-21-holiday-events",
+    title: "Holiday events all year round",
+    body: `Every holiday on the calendar now comes with its own event in game: New Year's, Valentine's Day, Easter, Rosh Hashanah, Sukkot, Chanukah, Tu BiShvat, Purim, Pesach, Lag BaOmer and Shavuot. Type **/holiday** to see what's on now and what's coming up. The first one is New Year's, from 31 December to 2 January.
+- **A gift every day of the holiday:** the first time you join on each day of a holiday, that day's gift is opened for you. On longer holidays like Chanukah and Pesach, the last day is the biggest.
+- **A holiday game every day:** Spin the Dreidel on Chanukah, Crack an Egg at Easter, Find the Afikoman on Pesach, the Party Popper at New Year's and more. On Valentine's Day, Purim and Rosh Hashanah you send a gift to another player instead (a Valentine, Mishloach Manot or a Shana Tova card), and you both get something.
+- **Limited holiday furniture:** a Menorah with all nine candles lit, a Dreidel, a Seder Plate, an Easter Basket, a Painted Egg, Apples & Honey, a Sukkah Lantern, a Fruit Bowl, a Purim Basket, a Cheesecake, a Rose Vase and a Firework Crate. They can't be crafted: they come from the holiday gifts and the Holiday Shop, only while that holiday runs. Anything you place stays for good.
+- **New Year's countdown:** the last ten seconds of the year count down on screen, then fireworks go up over everyone online.
+- **Needs the update:** this uses **icons pack 1.54.0** and **blocks pack 1.0.56** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.135.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
