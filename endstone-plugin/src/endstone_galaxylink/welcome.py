@@ -386,11 +386,12 @@ class Welcome:
         form.add_button("§j§c§f§lProfile", on_click=lambda p: self.go(p, "profile"))
         form.add_button("§j§r" + self.restart_line(), on_click=lambda p: self.show(p))
         # Play goes straight in (one tap); everything else about where to go is one button under it
-        form.add_button("§p§f§lPlay", on_click=lambda p: self.join(p, self.main_server()))
-        form.add_button("Servers, Homes & Warps", on_click=lambda p: self.go(p, "play", st.get("ptab", 2)))
-        form.add_button("Settings", on_click=lambda p: self.go(p, "settings"))
-        form.add_button("Tutorial & Commands", on_click=lambda p: self.go(p, "guide"))
-        form.add_button("Help", on_click=lambda p: self.ask_help(p))
+        g = lambda n: f"textures/ui/gsmp_mg_{n}"
+        form.add_button("§p§f§lPlay", icon=g("play"), on_click=lambda p: self.join(p, self.main_server()))
+        form.add_button("Servers, Homes & Warps", icon=g("servers"), on_click=lambda p: self.go(p, "play", st.get("ptab", 2)))
+        form.add_button("Settings", icon=g("settings"), on_click=lambda p: self.go(p, "settings"))
+        form.add_button("Tutorial & Commands", icon=g("guide"), on_click=lambda p: self.go(p, "guide"))
+        form.add_button("Help", icon=g("help"), on_click=lambda p: self.ask_help(p))
         # after the main buttons: the live info tiles under them (friends online, daily reward, next event, players)
         for text, icon, click in self.live_tiles(player):
             form.add_button(text, icon=icon, on_click=click)

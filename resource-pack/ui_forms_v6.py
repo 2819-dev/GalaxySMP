@@ -119,5 +119,56 @@ for k, v in SPEED.items():
 d["gsmp_in_logo"]["easing"] = "out_cubic"   # no overshoot bounce
 d["gsmp_join_flip"]["fps"] = 20             # 24 frames in 1.2 seconds (the plugin waits 24 ticks)
 
+# 2.125: the Main Menu's front page as a launcher: a navy sidebar on the left (logo, a calm tagline, a big Play button,
+# then rows with icons and left-aligned text, then the live tiles), your character on the right, a navy tint over the world
+TEXB = [{"binding_name": "#form_button_texture", "binding_name_override": "#texture", "binding_type": "collection", "binding_collection_name": "form_buttons"},
+        {"binding_name": "#form_button_texture_file_system", "binding_name_override": "#texture_file_system", "binding_type": "collection",
+         "binding_collection_name": "form_buttons"}]
+ctl = d["gsmp_title_screen"]["controls"]
+names = [list(c.keys())[0] for c in ctl]
+if "sidebar" not in names:
+    i = names.index("middle")
+    middle = ctl[i]["middle"]
+    ctl[i] = {"sidebar": {"type": "panel", "size": [236, "100% - 42px"], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [12, 12],
+                          "layer": 10, "controls": [
+        {"card": {"type": "image", "texture": "textures/ui/gsmp_dialog", "size": ["100%", "100%"], "alpha": 0.92, "layer": 0}},
+        {"middle": middle}]}}
+    ctl.insert(0, {"tint": {"type": "image", "texture": "textures/ui/White", "color": [0.04, 0.05, 0.11], "alpha": 0.35, "size": ["100%", "100%"], "layer": 0}})
+middle = next(c for c in ctl if "sidebar" in c)["sidebar"]["controls"][1]["middle"]
+middle.update({"size": ["100% - 24px", "100%c"], "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [12, 0], "layer": 2})
+next(c for c in ctl if "sidebar" in c)["sidebar"]["size"] = [236, "100% - 42px"]
+kids = {list(c.keys())[0]: list(c.values())[0] for c in middle["controls"]}
+logo = kids["logo_row"]["controls"][0]["logo"]
+logo.update({"anchor_from": "left_middle", "anchor_to": "left_middle", "size": ["100%", "100%"]})
+kids["logo_row"]["size"] = ["100%", 22]
+sp = kids["splash_box"]
+sp["size"] = ["100%", 14]
+for c in sp["controls"]:
+    if "splash" in c:
+        c["splash"].update({"color": [0.71, 0.72, 0.84], "font_scale_factor": 1.0, "text_alignment": "left", "offset": [0, 0],
+                            "anchor_from": "left_middle", "anchor_to": "left_middle"})
+    if "accent" in c:
+        c["accent"].update({"anchor_from": "bottom_left", "anchor_to": "bottom_left", "size": [60, 1], "offset": [0, 0]})
+kids["gap"]["size"] = ["100%", 6]
+kids["buttons_box"]["size"] = ["100%", "100%c"]
+kids["tiles_gap"]["size"] = ["100%", 6]
+kids["tiles_box"]["size"] = ["100%", 28]
+
+# the buttons: 22 tall with a 4 gap, an icon on the left and the text next to it
+d["gsmp_mc_button"]["size"] = ["100%", 26]
+for c in d["gsmp_mc_button"]["controls"]:
+    for v in c.values():
+        v["size"] = ["100%", 22]
+        for st in v["controls"]:
+            for sv in st.values():
+                sv["$face_offset"] = [0, 0] if sv["$face_texture"].endswith(("button", "primary")) else [1, 0]
+d["gsmp_main_face"] = {"type": "image", "texture": "$face_texture", "size": ["100%", "100%"], "offset": "$face_offset", "controls": [
+    {"icon": {"type": "image", "size": [14, 14], "bilinear": True, "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [9, 0],
+              "layer": 2, "bindings": TEXB}},
+    {"label": {"type": "label", "text": "#form_button_text", "shadow": False, "color": [1, 1, 1], "text_alignment": "left", "font_type": "smooth",
+               "size": ["100% - 36px", "default"], "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [30, 0], "layer": 2,
+               "bindings": [{"binding_name": "#form_button_text", "binding_type": "collection", "binding_collection_name": "form_buttons"}]}}]}
+d["gsmp_in_buttons"].update({"from": [-12, 0], "to": [0, 0]})
+
 open(P, "w").write(head + json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 print("app-style forms written")

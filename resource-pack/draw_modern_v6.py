@@ -130,6 +130,10 @@ def main():
         g = glyph(icon, 17 * X, ink + (255,), 2.0)
         tile.alpha_composite(g, ((32 * X - g.width) // 2, (32 * X - g.height) // 2))
         save("gsmp_mi_" + name, tile, (32, 32))
+    # plain white glyphs for the Main Menu's own buttons (gsmp_mg_<name>)
+    for name, icon in GLYPHS.items():
+        g = glyph(icon, 16 * X, (233, 235, 248, 255), 2.0)
+        save("gsmp_mg_" + name, g, (16, 16))
     print(f"modern textures written ({len(ICONS)} icons)")
 
 
@@ -160,6 +164,8 @@ ICONS = {
     "blocks": ("blocks", SKY), "gem": ("gem", SKY), "castle": ("castle", SLATE), "apple": ("apple", RED),
     "library": ("library", INDIGO), "door": ("door-open", ORANGE), "trees": ("trees", EMERALD),
 }
+
+GLYPHS = {"play": "play", "servers": "map", "settings": "settings", "guide": "book-open", "help": "circle-question-mark"}
 
 if __name__ == "__main__":
     main()

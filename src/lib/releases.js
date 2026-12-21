@@ -1422,6 +1422,15 @@ Find it at galaxymc.us/partner.`,
 - **Less waiting:** the Main Menu shows up sooner after you join, its animations are quicker, and the joining screen takes about a second instead of two and a half.
 - **Needs the update:** this uses **icons pack 1.49.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.124.0**.`,
   },
+  {
+    id: "2026-12-21-new-main-menu",
+    title: "A redesigned Main Menu",
+    body: `The Main Menu you see when you join has a new layout.
+- **Everything in one panel:** the GalaxySMP logo, the big **Play** button and the other options sit together in a clean panel on the left, with your character on the right.
+- **Clearer buttons:** each button has an icon and its name, so you can find Servers, Settings, the Tutorial and Help at a glance.
+- **Live info:** friends online, your daily reward, the next event and players online are right under the buttons.
+- **Needs the update:** this uses **icons pack 1.50.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.125.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
