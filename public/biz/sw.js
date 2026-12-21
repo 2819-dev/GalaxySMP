@@ -2,7 +2,7 @@
 // available offline, and shows notifications. Pages and scripts are fetched fresh when you're online (so updates arrive
 // right away) and fall back to the last copy offline. A short list of read-only data (your companies, portfolio, today's
 // briefing) is also kept on this device so the app still opens without internet. It is wiped when you sign out.
-const CACHE = "biz-shell-v11";
+const CACHE = "biz-shell-v15";
 const DATA = "biz-data-v1";
 const SHELL = ["/", "/biz/theme.js", "/biz/app.js", "/biz/profile.js", "/biz/pages.js", "/biz/workspace.js", "/biz/kit.js", "/biz/biz.css", "/biz/look.css", "/biz/delight.js", "/biz/linked.js", "/biz/linked.css", "/biz/tools.js", "/biz/mall.js", "/biz/mall.css", "/biz/commerce.js", "/biz/monetize.js", "/biz/plans.js", "/biz/trust.js", "/biz/social.js", "/biz/images.js", "/biz/logos.js", "/biz/logo-render.js", "/biz/logo-editor.js", "/biz/logo-ideas.js", "/biz/logo-pixels.js", "/biz/logo-upload.js", "/biz/logo-icons.js", "/biz/logos.css", "/css/style.css", "/css/premium.css"];
 const READABLE = [/^\/api\/me$/, /^\/api\/biz\/me$/, /^\/api\/stocks$/, /^\/api\/stocks\/\d+$/, /^\/api\/stocks\/\d+\/business$/, /^\/api\/b2b$/,
