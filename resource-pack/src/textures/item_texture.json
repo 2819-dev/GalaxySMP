@@ -8,6 +8,9 @@
   "galaxysmp_menu": {
    "textures": "textures/items/galaxysmp_menu"
   },
+  "galaxysmp_phone": {
+   "textures": "textures/items/galaxysmp_phone"
+  },
   "galaxysmp_chips_spicy": {
    "textures": "textures/items/galaxysmp_chips_spicy"
   },

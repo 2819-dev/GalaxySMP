@@ -232,6 +232,11 @@
    "example": "/school"
   },
   {
+   "command": "/phone",
+   "description": "Your phone: Community (chat in the website's channels), Biz, Bank, Delivery (order from shops), Camera (photos you can print and share) and Notes. Use the Phone item, or buy one here for $250.",
+   "example": "/phone"
+  },
+  {
    "command": "/winter",
    "description": "The winter event (December to 6 January): your gift calendar (a gift every day you join in December), the Snowball Fight and the Winter Shop.",
    "example": "/winter"

@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.152.0"
+VERSION = "2.153.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -179,6 +179,7 @@ class GalaxyLink(Plugin):
         "court": _cmd("The court: file a case, contest a fine, your cases and rulings. Judges: the docket.", "/court", "galaxylink.command.police", ["courts", "judge"]),
         "school": _cmd("The school: short courses that unlock jobs (Police, Judge, Pilot, driving). Staff: /school grant|revoke <player> <course>.",
                        "/school [args: message]", "galaxylink.command.school", ["licenses", "academy"]),
+        "phone": _cmd("Your phone: Community, Biz, Bank, Delivery, Camera and Notes (or buy one).", "/phone", "galaxylink.command.phone", ["cellphone"]),
         "afk": _cmd("Mark yourself as away (AFK), or back.", "/afk", "galaxylink.command.afk"),
         "tpd": _cmd("Teleport where staff sent you (like an accepted minigame).", "/tpd", "galaxylink.command.tpd"),
         "plotaxe": _cmd("Get the Plot Axe to make plots and protected areas.", "/plotaxe", "galaxylink.command.plotaxe"),
@@ -238,6 +239,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.police": _perm("Allows /police and /court.", True),
         "galaxylink.command.school": _perm("Allows /school (changing licenses is for operators).", True),
         "galaxylink.command.bank": _perm("Allows /bank (the bank in game).", True),
+        "galaxylink.command.phone": _perm("Allows /phone (the phone and its apps).", True),
         "galaxylink.command.report": _perm("Allows /report.", True),
         "galaxylink.command.shift": _perm("Allows /shift (the website decides who is staff).", True),
         "galaxylink.command.whois": _perm("Allows /whois.", True),
@@ -384,6 +386,8 @@ class GalaxyLink(Plugin):
         self.registers = Registers(self)
         from endstone_galaxylink.postoffice import PostOffice
         self.postoffice = PostOffice(self)  # Mailboxes: letters and parcels to any player, even offline
+        from endstone_galaxylink.phone import Phone
+        self.phone = Phone(self)  # the Phone item: Community, Biz, Bank, Delivery, Camera and Notes
         from endstone_galaxylink.potm import PlayerOfTheMonth
         self.potm = PlayerOfTheMonth(self)  # Player of the Month: Voting Computers
         from endstone_galaxylink.dms import DirectMessages
@@ -456,6 +460,8 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._watched("checking AFK players", self.afk.tick), delay=100, period=100)
         self.server.scheduler.run_task(self, self._safe("plates.tick", self.plates.tick), delay=40, period=4)
         self.server.scheduler.run_task(self, self._watched("setting up the map item", self.galaxymap.setup), delay=200)
+        self.server.scheduler.run_task(self, self._watched("drawing printed photos", self.phone.setup), delay=220)
+        self.server.scheduler.run_task(self, self._safe("phone.tick", self.phone.tick), delay=40, period=1)  # photos being taken
         self.server.scheduler.run_task(self, self._safe("parkour.tick", self.parkour.tick), delay=40, period=4)
         self.server.scheduler.run_task(self, self._safe("arcade.tick", self.arcade.tick), delay=40, period=5)  # Spleef and races
         self.server.scheduler.run_task(self, self._watched("item collection", self.collection.scan), delay=600, period=1200)
@@ -693,7 +699,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -902,6 +908,8 @@ class GalaxyLink(Plugin):
         if event.has_item and self.pvp.on_use(event):  # the PvP hotbar and the pearl cooldown
             return
         if event.has_item and self.welcome.on_use(event):  # the GalaxySMP Menu compass
+            return
+        if event.has_item and self.phone.on_use(event):  # the Phone
             return
         if event.has_item and self.portals.on_interact(event):  # the Portal Axe
             return
@@ -1190,7 +1198,7 @@ class GalaxyLink(Plugin):
         player_only = {"pay", "shop", "sell", "ah", "baltop", "shopnpc", "ranks", "tpa", "tpahere", "tpaccept",
                        "tpdeny", "spawn", "setspawn", "home", "sethome", "delhome", "homes", "back", "plan", "plot", "plotaxe", "minigames", "tpd", "plate",
                        "report", "mod", "inspect", "rollback", "daily", "quests", "achievements", "stats", "leaderboard", "jobs", "crates", "elevator",
-                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call", "pet", "business"}
+                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call", "pet", "business", "phone"}
         if name in player_only and not isinstance(sender, Player):
             sender.send_message(f"/{name} can only be used in game.")
             return True
@@ -1255,6 +1263,7 @@ class GalaxyLink(Plugin):
             "trade": lambda: self.trades.command(sender),
             "business": lambda: self.business.command(sender, args),
             "bank": lambda: self.bank.command(sender, args),
+            "phone": lambda: self.phone.command(sender, args),
             "chatfilter": lambda: self.chatfilter.command(sender, args),
             "announcement": lambda: self.announcements.command(sender, args),
             "report": lambda: self.moderation.report_command(sender, args),

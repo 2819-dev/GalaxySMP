@@ -117,6 +117,11 @@ const routes = [
   ["POST", "/api/plugin/link", (req, env) => pluginLink(req, env)],
   ["POST", "/api/plugin/link-code", gamelink.pluginCode],
   ["POST", "/api/plugin/biz", (req, env, ctx) => bizgame.pluginBiz(req, env, ctx, dispatchApi)],   // the in-game Business menu
+  // the phone in game (Community and Camera apps); reached through /api/plugin/biz
+  ["GET", "/api/phone/community", (req, env) => import("./routes/phone.js").then((m) => m.channels(req, env))],
+  ["GET", "/api/phone/community/:id", (req, env, ctx, url, params) => import("./routes/phone.js").then((m) => m.channel(req, env, ctx, url, params))],
+  ["POST", "/api/phone/community/:id/send", (req, env, ctx, url, params) => import("./routes/phone.js").then((m) => m.send(req, env, ctx, url, params))],
+  ["POST", "/api/phone/photo", (req, env) => import("./routes/phone.js").then((m) => m.photo(req, env))],
   ["GET", "/api/link/game", gamelink.info],
   ["POST", "/api/link/game", gamelink.claim],
   ["GET", "/api/qr/game/:code", gamelink.qr],

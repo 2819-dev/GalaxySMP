@@ -1791,6 +1791,16 @@ The budget shows the government's balance, money in and out over the last 8 week
 - **Building permits:** big builds need a permit approved by both the mayor and staff (the government). The mayor can require permits on the town's shared plots. Then only the plot's owner, its members and people with an approved permit can build there.
 - **Local laws:** towns vote on laws for their shared plots: **No PvP**, **Curfew** (10 PM to 6 AM Eastern, people from outside the town can't come on) and **No fire**. A vote lasts 2 days.
 - **Needs the update:** the in-game part uses **GalaxyLink 2.152.0**. The website part works now.`,
+    id: "2026-12-21-phones",
+    title: "Phones: Community, Biz, Bank, Delivery, Camera and Notes in your pocket",
+    body: `You can now carry a **Phone** in game. Type **/phone** to buy one for $250, then use it (or type /phone) to open it anywhere.
+- **Community:** read the website's channels with unread counts, and write in them from the game. The same chat rules apply as on the website.
+- **Biz** and **Bank:** your businesses and your bank accounts, one tap away. Cash in and out still happens at an ATM or a bank branch.
+- **Delivery:** order from any shop that delivers, and a Delivery worker brings it to you wherever you are. Your orders are listed here too.
+- **Camera:** take a real photo of what you're looking at. Keep up to 30 in your Gallery, **print** one to hold it, hang it in an item frame or give it away, or **share** it in a Community channel.
+- **Notes:** write your own notes. Only you can see them.
+- Your photos and notes belong to you, not the phone, so a new phone has them too.
+- **Needs the update:** this uses **icons pack 1.63.0** and **blocks pack 1.0.65** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.153.0**. Community on the website side works now.`,
   },
 ];
 

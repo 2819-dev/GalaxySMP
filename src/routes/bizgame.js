@@ -36,7 +36,18 @@ export const ALLOWED = [
   ["POST", /^\/api\/bank\/taxes\/\d{1,12}\/pay$/],
   ["POST", /^\/api\/bank\/company\/\d{1,12}\/(move|loan|bank)$/],
   ["POST", /^\/api\/bank\/contracts\/\d{1,12}\/(accept|submit|drop|review)$/],
+  // the phone (Phone item in game): Community and Camera apps (phone.js)
+  ["GET", /^\/api\/phone\/community$/],
+  ["GET", /^\/api\/phone\/community\/\d{1,12}$/],
+  ["POST", /^\/api\/phone\/community\/\d{1,12}\/send$/],
+  ["POST", /^\/api\/phone\/photo$/],
 ];
+
+// Requests the game made for a player (only this file adds to it). Routes that only the game may use check it.
+const gameRequests = new WeakSet();
+export function fromGame(request) {
+  return gameRequests.has(request);
+}
 
 // Where in the world the player is using the bank from (an ATM or a bank branch's counter), set only by the game server
 // (the plugin sends it with the request). bank.js reads it for cash in and out. A website request never has one.
@@ -54,7 +65,7 @@ export function allowed(method, path) {
 export async function pluginBiz(request, env, ctx, dispatch) {
   const { checkSecret } = await import("./plugin.js");   // (loaded here so tests can import ALLOWED without it)
   await checkSecret(request, env);
-  const body = await readJson(request, 16384);
+  const body = await readJson(request, 400_000);   // (a Camera photo is the largest thing sent)
   const method = body.method === "POST" ? "POST" : "GET";
   const path = String(body.path || "");
   if (!allowed(method, path)) throw new HttpError(400, "That isn't something the game can do here.");
@@ -74,6 +85,7 @@ export async function pluginBiz(request, env, ctx, dispatch) {
       headers: { Cookie: `gsmp_session=${token}`, "Content-Type": "application/json", "User-Agent": "GalaxySMP game" },
       body: method === "POST" ? JSON.stringify(body.data && typeof body.data === "object" ? body.data : {}) : undefined,
     });
+    gameRequests.add(inner);
     const place = parsePlace(body.place);
     if (place) gamePlace.set(inner, place);
     const res = await dispatch(inner, env, ctx, url);

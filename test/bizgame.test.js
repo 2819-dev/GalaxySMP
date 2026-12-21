@@ -18,3 +18,18 @@ test("the game can only reach the Business routes it needs", () => {
   assert.ok(allowed("POST", "/api/biz/admin/company"));        // staff settings (the route checks the rank)
   assert.ok(!allowed("POST", "/api/biz/admin/freeze"));
 });
+
+test("the phone's Community and Camera apps can be reached from the game, nothing else of the chat", () => {
+  assert.ok(allowed("GET", "/api/phone/community"));
+  assert.ok(allowed("GET", "/api/phone/community/3"));
+  assert.ok(allowed("POST", "/api/phone/community/3/send"));
+  assert.ok(allowed("POST", "/api/phone/photo"));
+  assert.ok(!allowed("POST", "/api/phone/community/3"));
+  assert.ok(!allowed("POST", "/api/messages/3/delete"));
+  assert.ok(!allowed("GET", "/api/chat/bootstrap"));
+});
+
+test("a request from a browser is never taken for the game's (Camera photos are game-only)", async () => {
+  const { fromGame } = await import("../src/routes/bizgame.js");
+  assert.equal(fromGame(new Request("https://galaxymc.us/api/phone/photo", { method: "POST" })), false);
+});
