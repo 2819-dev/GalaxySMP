@@ -1329,12 +1329,12 @@ Find it at galaxymc.us/partner.`,
   },
   {
     id: "2026-12-21-app-style-menus",
-    title: "A new, modern look for every in-game menu",
-    body: `Every menu in the game has a fresh, app-style design, from the Main Menu to shops, plots, pets and confirmations.
+    title: "A cleaner, modern look for every in-game menu",
+    body: `Every menu in the game has a new design in the GalaxySMP colours, from the Main Menu to shops, plots, pets and confirmations.
 - **Clean text:** menus use a smooth, modern font instead of the blocky one.
-- **New windows and buttons:** dark rounded windows, and each option is a rounded row with a coloured icon on the left and an arrow on the right.
-- **New icons:** simple, colourful icons replace the old pixel pictures (shop items still show the real item).
-- **Main Menu:** the GalaxySMP logo, buttons, server cards and tiles have the same new look.
+- **New windows and buttons:** dark navy windows with rounded corners, and each option is a row with an icon on the left and an arrow on the right.
+- **New icons:** simple line icons replace the old pixel pictures (shop items still show the real item).
+- **Main Menu:** buttons, server cards and tiles have the same look.
 - **Needs the update:** this uses **icons pack 1.44.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.116.0**. Players get the new look the next time they join.`,
   },
 ];

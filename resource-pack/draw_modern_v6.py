@@ -68,88 +68,69 @@ def glyph(name, px, colour=(255, 255, 255, 255), stroke=2.0):
     return g
 
 
+# the GalaxySMP website's colours (public/css/style.css): navy surfaces, one brand blue
+BG = (16, 19, 42)            # --bg-raised #10132a
+SURFACE = (21, 25, 51)       # --surface #151933
+SURFACE2 = (27, 32, 64)      # --surface-2 #1b2040
+BORDER = (37, 43, 77)        # --border #252b4d
+BORDER2 = (51, 58, 102)      # --border-strong #333a66
+ACCENT = (36, 87, 235)       # --accent #2457eb
+ACCENT_HOVER = (53, 103, 242)
+ACCENT_PRESS = (29, 70, 204)
+TEXT3 = (129, 134, 173)      # --text-3
+ICON_INK = (196, 208, 255)   # the icon lines: a soft blue-white
+DANGER_INK = (240, 86, 111)  # --bad
+
+
 def row(state):
-    w, h = 48, 24
-    fill = {"": (255, 255, 255, 14), "hover": (99, 102, 241, 46), "pressed": (99, 102, 241, 72)}[state]
-    edge = {"": (255, 255, 255, 14), "hover": (129, 140, 248, 140), "pressed": (129, 140, 248, 170)}[state]
-    img = rounded(w, h, 8, fill, edge)
-    chev = glyph("chevron-right", 9 * X, (165, 172, 196, 255) if state else (110, 118, 142, 255), 2.2)
+    w, h = 48, 37   # as tall as a menu row, so the chevron is never stretched
+    fill = {"": SURFACE + (240,), "hover": (30, 40, 92, 245), "pressed": (26, 34, 80, 250)}[state]
+    edge = {"": BORDER + (255,), "hover": ACCENT_HOVER + (255,), "pressed": ACCENT + (255,)}[state]
+    img = rounded(w, h, 6, fill, edge)
+    chev = glyph("chevron-right", 9 * X, TEXT3 + (255,) if not state else (170, 185, 240, 255), 2.2)
     img.alpha_composite(chev, ((w - 15) * X, (h * X - chev.height) // 2))
     # left, top, right, bottom: the chevron stays in the right part, which never stretches
-    save("gsmp_m_row" + (f"_{state}" if state else ""), img, (w, h), [10, 10, 20, 10])
+    save("gsmp_m_row" + (f"_{state}" if state else ""), img, (w, h), [8, 8, 20, 8])
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    save("gsmp_m_window", rounded(32, 32, 10, (14, 16, 26, 244), (255, 255, 255, 22)), (32, 32), 11)
+    save("gsmp_m_window", rounded(32, 32, 8, BG + (246,), BORDER2 + (255,)), (32, 32), 9)
     save("gsmp_m_fill", Image.new("RGBA", (4, 4), (0, 0, 0, 0)), (1, 1))
     for s in ("", "hover", "pressed"):
         row(s)
-    grads = {"": ((99, 102, 241, 255), (168, 85, 247, 255)), "hover": ((118, 121, 250, 255), (184, 108, 250, 255)),
-             "pressed": ((79, 82, 214, 255), (142, 63, 222, 255))}
-    for s, g in grads.items():
-        save("gsmp_m_primary" + (f"_{s}" if s else ""), rounded(32, 24, 9, None, grad=g), (32, 24), 10)
-    # the close button, everywhere (these replace Minecraft's own close button textures): a round slate button with an X
-    for state, fill in (("default", (51, 65, 85, 235)), ("hover", (99, 102, 241, 255)), ("pressed", (79, 70, 229, 255))):
-        close = rounded(15, 15, 7.5, fill)
-        x = glyph("x", 8 * X, (255, 255, 255, 255), 2.6)
+    solid = {"": ACCENT, "hover": ACCENT_HOVER, "pressed": ACCENT_PRESS}
+    for s, c in solid.items():
+        save("gsmp_m_primary" + (f"_{s}" if s else ""), rounded(32, 24, 6, c + (255,)), (32, 24), 8)
+    # the close button, everywhere (these replace Minecraft's own close button textures): a quiet round button with an X
+    for state, fill in (("default", SURFACE2 + (240,)), ("hover", ACCENT_HOVER + (255,)), ("pressed", ACCENT_PRESS + (255,))):
+        close = rounded(15, 15, 7.5, fill, None if state != "default" else BORDER2 + (255,))
+        x = glyph("x", 8 * X, (233, 235, 248, 255), 2.4)
         close.alpha_composite(x, ((15 * X - x.width) // 2, (15 * X - x.height) // 2))
         save("close_button_" + state, close, (15, 15))
-    # the join screens' own buttons, cards and tiles: same sizes and slices as before, now smooth and flat
-    glass = {"": ((255, 255, 255, 20), (255, 255, 255, 34)), "_hover": ((99, 102, 241, 80), (129, 140, 248, 210)),
-             "_pressed": ((79, 70, 229, 120), (129, 140, 248, 170)), "_on": ((99, 102, 241, 130), (165, 180, 252, 230))}
+    # the join screens' own buttons, cards and tiles: same sizes and slices as before, in the website's colours
+    glass = {"": (SURFACE + (225,), BORDER2 + (255,)), "_hover": ((30, 40, 92, 240), ACCENT_HOVER + (255,)),
+             "_pressed": ((26, 34, 80, 245), ACCENT + (255,)), "_on": (ACCENT + (235,), ACCENT_HOVER + (255,))}
     for suf, (fill, edge) in glass.items():
         save("gsmp_button" + suf, rounded(32, 16, 4, fill, edge), (32, 16), 4)
-    for name, g in (("gsmp_button_green", ((16, 185, 129, 255), (5, 150, 105, 255))),
-                    ("gsmp_button_green_hover", ((52, 211, 153, 255), (16, 185, 129, 255))),
-                    ("gsmp_button_green_pressed", ((5, 150, 105, 255), (4, 120, 87, 255))),
-                    ("gsmp_button_primary", grads[""]), ("gsmp_button_primary_hover", grads["hover"]),
-                    ("gsmp_button_primary_pressed", grads["pressed"])):
-        save(name, rounded(32, 16, 4, None, grad=g), (32, 16), 4)
-    cards = {"": ((18, 21, 34, 225), (255, 255, 255, 26)), "_hover": ((40, 42, 90, 235), (129, 140, 248, 210)),
-             "_pressed": ((30, 30, 70, 245), (129, 140, 248, 170))}
+    for name, c in (("gsmp_button_green", ACCENT), ("gsmp_button_green_hover", ACCENT_HOVER), ("gsmp_button_green_pressed", ACCENT_PRESS),
+                    ("gsmp_button_primary", ACCENT), ("gsmp_button_primary_hover", ACCENT_HOVER), ("gsmp_button_primary_pressed", ACCENT_PRESS)):
+        save(name, rounded(32, 16, 4, c + (255,)), (32, 16), 4)
+    cards = {"": (SURFACE + (230,), BORDER + (255,)), "_hover": ((30, 40, 92, 240), ACCENT_HOVER + (255,)),
+             "_pressed": ((26, 34, 80, 245), ACCENT + (255,))}
     for suf, (fill, edge) in cards.items():
-        save("gsmp_card" + suf, rounded(24, 24, 6, fill, edge), (24, 24), 6)
-        save("gsmp_tile" + suf, rounded(24, 24, 5, fill, edge), (24, 24), 5)
-    save("gsmp_m_tile", rounded(32, 32, 9, (51, 65, 85, 255)), (32, 32))   # behind a Minecraft item picture in a row
-    save("gsmp_dialog", rounded(32, 32, 7, (14, 16, 26, 244), (255, 255, 255, 22)), (32, 32), 7)
-    wordmark()
-    for name, (icon, colour) in ICONS.items():
-        tile = rounded(32, 32, 9, colour + (255,))
-        g = glyph(icon, 18 * X, (255, 255, 255, 255), 2.1)
+        save("gsmp_card" + suf, rounded(24, 24, 5, fill, edge), (24, 24), 6)
+        save("gsmp_tile" + suf, rounded(24, 24, 4, fill, edge), (24, 24), 5)
+    save("gsmp_m_tile", rounded(32, 32, 7, SURFACE2 + (255,), BORDER + (255,)), (32, 32))   # behind a Minecraft item picture in a row
+    save("gsmp_dialog", rounded(32, 32, 7, BG + (246,), BORDER2 + (255,)), (32, 32), 7)
+    # icons: one calm style (a navy tile with a soft blue-white line icon); only destructive ones are red
+    for name, (icon, _colour) in ICONS.items():
+        tile = rounded(32, 32, 7, SURFACE2 + (255,), BORDER + (255,))
+        ink = DANGER_INK if name in ("trash", "warning") else ICON_INK
+        g = glyph(icon, 17 * X, ink + (255,), 2.0)
         tile.alpha_composite(g, ((32 * X - g.width) // 2, (32 * X - g.height) // 2))
         save("gsmp_mi_" + name, tile, (32, 32))
     print(f"modern textures written ({len(ICONS)} icons)")
-
-
-def wordmark():
-    """textures/ui/galaxysmp_logo.png: "GalaxySMP" in a clean bold sans with the indigo-violet-pink gradient (was pixel art)."""
-    from PIL import ImageFont
-    font = ImageFont.truetype(os.path.join(HERE, "fonts", "Inter-Bold.otf"), 200)
-    text = "GalaxySMP"
-    l, t, r, b = font.getbbox(text)
-    pad = 24
-    w, h = r - l + pad * 2, b - t + pad * 2
-    mask = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(mask).text((pad - l, pad - t), text, font=font, fill=255)
-    band = Image.new("RGBA", (w, 1))
-    stops = [(0, (129, 140, 248)), (0.55, (168, 85, 247)), (1, (236, 72, 153))]
-    for x in range(w):
-        u = x / (w - 1)
-        for (a, ca), (b2, cb) in zip(stops, stops[1:]):
-            if a <= u <= b2:
-                k = (u - a) / (b2 - a)
-                band.putpixel((x, 0), tuple(round(ca[i] + (cb[i] - ca[i]) * k) for i in range(3)) + (255,))
-                break
-    body = band.resize((w, h))
-    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    shadow.paste(Image.new("RGBA", (w, h), (8, 6, 24, 150)), (0, 6), mask)
-    from PIL import ImageFilter
-    out.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(8)))
-    out.paste(body, (0, 0), mask)
-    out = out.resize((w // 2, h // 2), Image.LANCZOS)
-    out.save(os.path.join(OUT, "galaxysmp_logo.png"))
 
 
 VIOLET, AMBER, INDIGO, SKY, EMERALD, RED, PINK, SLATE, TEAL, ORANGE = (
