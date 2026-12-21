@@ -1319,6 +1319,14 @@ Find it at galaxymc.us/partner.`,
 - **Fair play:** players in Bedwars, PvP or a dungeon can't be picked up, and giants shrink back if they join one. Type **/giant** again (or /giant off) to return to normal size.
 - **Needs the update:** this uses **blocks pack 1.0.46** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.115.0**.`,
   },
+  {
+    id: "2026-12-21-giant-hitbox",
+    title: "Giants now have a giant hitbox",
+    body: `Giant size now changes your hitbox too, not just how you look.
+- **Bigger hitbox:** a giant's hitbox is three times taller and wider, so other players hit the whole body and giants no longer fit through one-block gaps.
+- **Back to normal:** /giant off returns the hitbox to normal size as well.
+- **Needs the update:** this uses **blocks pack 1.0.47** (in the new GalaxySMP.mcaddon).`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
