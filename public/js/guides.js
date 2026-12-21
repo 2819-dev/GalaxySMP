@@ -208,9 +208,10 @@ Tap the sign to change its picture, size or look (whole picture or fill, backgro
     body: `Some businesses need a **license** from the government, and some activities need a **permit**.
 
 ## Licenses
-- Apply from your company's **Licenses** tab. The fee is held until staff decide.
-- A license lasts for a set number of days. Renew it before it runs out.
-- A mall needs a **Mall** license to sign new stores. There are also licenses for hotels and entertainment, such as arcades and theaters.
+- Apply from your company's **Licenses** tab. The fee is held until the owner approves it, and you get it back if the answer is no.
+- A license lasts 30 days. Ask to renew it in the last 10 days: renewals need approval too.
+- Your company's **HQ** has a management card for its **industry** (mall, restaurant, hotel, factory and more). If that industry needs a license, the card stays locked until it's approved.
+- A mall needs a **Mall** license. There are also licenses for hotels and entertainment, such as arcades and theaters.
 
 ## Permits
 - **Street vendor**, **Pop-up store** and **Market day** permits let the Founder and Co-Founders set up a Cash Register in a public area.
@@ -222,16 +223,21 @@ You get a **Licenses & permits** notification in the bell as soon as the governm
   { id: "malls", group: "Money and business", icon: "briefcase", title: "Running a mall",
     summary: "Stores, weekly rent, applications, requests and announcements for malls.",
     keywords: "mall store unit rent lease tenant landlord application announcement repair request floor directory shopping",
-    body: `Any company can be a mall. Open it on **biz.galaxymc.us**, then **Companies**, your company, **Mall**.
+    body: `Set your company's industry to **Mall** in **Settings**, then apply for a **Mall license**. The **Mall** tab stays locked until the owner approves it.
+
+## Buildings and levels
+- Add each **building** (B1, B2 and so on) and how many levels it has. Pick a building to see its stores, level by level.
+- Tap a level to fold it up, or use the search box to find a store or a company in any building.
 
 ## Set up your stores
-- **Add stores** adds one store or a whole row at once (A1, A2, A3 and so on). Pick the floor, size, kind and weekly rent.
+- **Add stores** adds one store, a whole row, or the same number on **every level** at once. Stores get numbers by themselves: B2-301 is the first store on level 3 of B2.
+- **Change free stores** sets the rent, size or kind for every free store on a level, or in the whole building.
 - A store can be for rent, run by the mall itself, given to a player without a company, or closed.
-- Your company page shows a **store directory** with every floor.
+- Your company page shows a **store directory** with every building and level.
 
 ## Rent stores out
 - Companies can **apply** on your company page, or you can **offer** a store to one. A private company isn't listed, so use offers or make it public in **Settings**.
-- You need a **Mall** license to sign new stores, and a **bank account** for the rent.
+- You need a **bank account** for the rent. If your license runs out, stores you already have carry on, but you can't change stores or sign new ones until it's renewed.
 - The first week is paid when the store is signed. After that, rent is taken from the store's bank account every week.
 - If an account is short, the rent stays owed and is tried again. You can also collect it, send a reminder or forgive it.
 - A new rent starts after at least 7 days of notice. If you end a lease early, the unused days are paid back.

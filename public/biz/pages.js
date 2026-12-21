@@ -45,6 +45,9 @@ export function inboxPage(page, ctx) {
 export function adminPage(page, { toast }) {
   const ctx = { toast };
   const stops = [];
+  // what waits for a decision comes first
+  const first = h("div", {}); page.append(first);
+  mountInto(first, "Licenses and permits (government)", "industry", "mountLicenseAdmin", ctx, { wide: true });
   const { card, body } = section("Overview");
   page.append(card);
   (async () => {
@@ -78,7 +81,6 @@ export function adminPage(page, { toast }) {
   loadCss("rep");
   safeMount(rep.body, "rep", "mountRepAdmin", ctx);
   const more = h("div", {}); page.append(more);
-  mountInto(more, "Licenses and permits (government)", "industry", "mountLicenseAdmin", ctx, { wide: true });
   mountInto(more, "Gig disputes", "gigs", "mountGigsAdmin", ctx, { wide: true });
   mountInto(more, "Showcase reports", "showcase", "mountShowcaseAdmin", ctx, { wide: true });
   mountInto(more, "Plans and passes", "plans", "mountPlansAdmin", ctx, { wide: true });

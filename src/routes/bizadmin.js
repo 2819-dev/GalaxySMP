@@ -5,6 +5,7 @@ import { json, readJson, HttpError } from "../lib/http.js";
 import { requireUser } from "../lib/auth.js";
 import { can } from "../lib/perms.js";
 import { isOwner } from "../lib/names.js";
+import { keepMall } from "./companies.js";
 import { INDUSTRIES } from "../../public/js/stock-math.js";
 
 async function staff(request, env) {
@@ -103,6 +104,7 @@ export async function companySet(request, env) {
   if (body.visibility != null) next.visibility = body.visibility === "private" ? "private" : "public";
   if (body.industry != null) {
     if (!INDUSTRIES.some(([k]) => k === body.industry)) throw new HttpError(400, "Choose an industry from the list.");
+    await keepMall(sql, c, body.industry);
     next.industry = body.industry;
   }
   if (body.description != null) next.description = String(body.description).trim().slice(0, 200);

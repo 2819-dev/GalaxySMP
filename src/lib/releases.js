@@ -1985,6 +1985,18 @@ Logos you already made stay as they are, and you can open them in the new editor
 
 If you rent a store in a mall, you find it in your company's **Locations** tab.`,
   },
+  {
+    id: "2026-12-21-mall-buildings-industries",
+    title: "Mall buildings, and tools for every industry",
+    body: `Running a mall is better organized, and every industry has its own management card.
+- **Buildings and levels:** a mall now has buildings, each with its own levels. Pick a building and see its stores level by level.
+- **Faster setup:** add stores to every level at once, with numbers like B2-301 given for you, and change the rent of a whole level in one go.
+- **Find any store:** search by store number or company name.
+- **Made for your industry:** your company's HQ shows the tools for what it does, such as **Mall management**, **Restaurant management** or **Hotel management**. New industries: Mall, Manufacturing, Hotels, Entertainment, Gas stations and Insurance.
+- **Licenses need approval:** paying isn't enough. The owner approves every license and every renewal, and the fee comes back if the answer is no. Tools that need a license stay locked until then.
+
+Set your industry in your company's **Settings**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

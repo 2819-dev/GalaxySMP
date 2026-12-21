@@ -210,11 +210,18 @@ export async function setVisibility(request, env, ctx, url, params) {
   return json({ ok: true, message: value === "private" ? `${c.name} is private now: only shareholders, employees and invited people can see it. Filing fee: ${dollars(VISIBILITY_FEE)}.` : `${c.name} is public now. Filing fee: ${dollars(VISIBILITY_FEE)}.` });
 }
 
+// A mall that has companies renting from it stays a mall.
+export async function keepMall(sql, c, industry) {
+  if (c.industry !== "mall" || industry === "mall") return;
+  const [r] = await sql`SELECT 1 AS x FROM biz_mall_leases WHERE mall_id = ${Number(c.id)} AND status = 'active' LIMIT 1`;
+  if (r) throw new HttpError(409, "Companies rent stores in this mall. End their leases before you change the industry.");
+}
 // POST /api/stocks/:id/industry { value }   (Founder, free)
 export async function setIndustry(request, env, ctx, url, params) {
   const { sql, who, c } = await leaders(request, env, params, true);
   const body = await readJson(request);
   if (!INDUSTRIES.some(([k]) => k === body.value)) throw new HttpError(400, "Choose an industry from the list.");
+  await keepMall(sql, c, body.value);
   await sql`UPDATE companies SET industry = ${body.value}::text WHERE id = ${Number(c.id)}`;
   await logCo(sql, Number(c.id), who.name, "industry", body.value);
   return json({ ok: true, message: "Industry saved." });

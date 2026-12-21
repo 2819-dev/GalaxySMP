@@ -3,7 +3,7 @@
 //   Licenses    the government (staff who manage the economy) issues business licenses for some kinds of business
 //               (factory, gas station, insurance, restaurant, franchising). A company applies and pays the fee from its bank
 //               account; the fee is held until staff decide (denied: given back; approved: it goes to the government's account).
-//               A license lasts 30 days and is renewed without a new review. Staff can revoke one. With "Require licenses"
+//               A license lasts 30 days. The owner approves every license and every renewal. Staff can revoke one. With "Require licenses"
 //               on (the default), the game won't sell fuel or insurance for a company without the license, and factories
 //               need a Factory license.
 //   Permits     one-off approvals for chosen dates (event, street vendor, advertising, other), for a company or a player.
@@ -23,13 +23,15 @@
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { can } from "../lib/perms.js";
+import { isOwner } from "../lib/names.js";
+import { notify } from "./notify.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { me, linked, clean, loadActive, roleOf, canSee, debit, pay, dollars } from "./stocks.js";
 import { companyAccount, companyBank, credit, take, transfer } from "./bank.js";
 import { government } from "./banks.js";
 import { tell, permsOf } from "./bizteam.js";
 import {
-  LICENSES, LICENSE_KINDS, LICENSE_DAYS, RENEW_GRACE_DAYS, PERMITS, PERMIT_KINDS, REGISTER_PERMITS, PERMIT_MAX_DAYS, PERMIT_AHEAD_DAYS,
+  LICENSES, LICENSE_KINDS, LICENSE_DAYS, RENEW_GRACE_DAYS, RENEW_DAYS, PERMITS, PERMIT_KINDS, REGISTER_PERMITS, PERMIT_MAX_DAYS, PERMIT_AHEAD_DAYS,
   FACTORY_PRICE, MAX_FACTORIES, MAX_QUEUE, MAX_BATCHES, WORKER_TITLES, MAX_WORKERS, MAX_ITEM_STOCK, MAX_ITEM_KINDS, ITEM_RE,
   RECIPES, RECIPE, orderSecs, prettyItem, MAX_LISTINGS, MIN_UNIT, MAX_UNIT, MAX_BRANCHES, MAX_FRANCHISES, MAX_ROYALTY_BP,
   MAX_FRANCHISE_FEE, workersBoost,
@@ -94,8 +96,16 @@ async function toGovernment(sql, cents, memo) {
 }
 
 // ---------- licenses ----------
+// Tells the server owner's accounts that something waits for them.
+async function tellOwner(env, sql, title, body, tag) {
+  try {
+    const users = await sql`SELECT id, username, platform FROM users WHERE NOT banned AND username_lower = ANY(${String(env.OWNER_USERNAMES || "").split(",").map((x) => x.trim().replace(/^\./, "").toLowerCase()).filter(Boolean)}::text[])`;
+    const ids = users.filter((u) => isOwner(env, u.username, u.platform === "bedrock")).map((u) => Number(u.id));
+    if (ids.length) await notify(env, ids, "permits", { title, body, url: "/biz/#/admin", tag });
+  } catch (e) { console.error("owner notification failed", e); }
+}
 async function expireLicenses(sql) {
-  await sql`UPDATE biz_licenses SET status = 'expired' WHERE status = 'active' AND expires_at < now() - make_interval(days => ${RENEW_GRACE_DAYS}::int)`;
+  await sql`UPDATE biz_licenses SET status = 'expired' WHERE status = 'active' AND renew_at IS NULL AND expires_at < now() - make_interval(days => ${RENEW_GRACE_DAYS}::int)`;
 }
 // { companyId: Set(kinds) } of licenses in force. Institutions (banks, card networks, the government) hold every license.
 export async function licensesOf(sql, ids = null) {
@@ -124,7 +134,7 @@ async function needLicense(sql, c, kind) {
 
 const shapeLicense = (l) => ({
   id: Number(l.id), kind: l.kind, name: LICENSES[l.kind]?.name || l.kind, status: l.status === "active" && l.expires_at && new Date(l.expires_at) < new Date() ? "lapsed" : l.status,
-  note: l.note, staffNote: l.staff_note, fee: Number(l.fee_cents), appliedBy: l.applied_by, decidedBy: l.decided_by, decidedAt: l.decided_at, expiresAt: l.expires_at, at: l.created_at,
+  renewing: Boolean(l.renew_at) && l.status === "active", renewAt: l.renew_at, note: l.note, staffNote: l.staff_note, fee: Number(l.renew_at ? l.renew_fee_cents : l.fee_cents), appliedBy: l.applied_by, decidedBy: l.decided_by, decidedAt: l.decided_at, expiresAt: l.expires_at, at: l.created_at,
   company: l.company_name ? { id: Number(l.company_id), name: l.company_name, ticker: l.ticker } : undefined,
 });
 const shapePermit = (p) => ({
@@ -159,10 +169,11 @@ export async function licenseApply(request, env, ctx, url, params) {
     throw e;
   }
   await logCo(sql, id, who.name, "license applied", LICENSES[kind].name);
-  return json({ ok: true, message: `Applied for a ${LICENSES[kind].name} license. ${dollars(fee)} is held until the government decides (you get it back if they say no).` });
+  await tellOwner(env, sql, `${c.name} applied for a ${LICENSES[kind].name} license`, `${dollars(fee)} is held until you approve or deny it.`, `license-ask-${id}-${kind}`);
+  return json({ ok: true, message: `Applied for a ${LICENSES[kind].name} license. ${dollars(fee)} is held until the owner approves it (you get it back if the answer is no).` });
 }
 
-// POST /api/industry/:id/licenses/renew { kind }   (Founder or Co-Founder): 30 more days, no new review
+// POST /api/industry/:id/licenses/renew { kind }   (Founder or Co-Founder): ask for 30 more days; the fee is held until the owner approves
 export async function licenseRenew(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "license");
   const { c, id } = await company(sql, who, params.id);
@@ -171,14 +182,15 @@ export async function licenseRenew(request, env, ctx, url, params) {
   await expireLicenses(sql);
   const [l] = await sql`SELECT * FROM biz_licenses WHERE company_id = ${id} AND kind = ${kind} AND status = 'active'`;
   if (!l) throw new HttpError(404, `${c.name} has no ${LICENSES[kind].name} license to renew. Apply for a new one.`);
-  if (new Date(l.expires_at).getTime() - Date.now() > 10 * DAY) throw new HttpError(400, "You can renew in the last 10 days before it runs out.");
+  if (new Date(l.expires_at).getTime() - Date.now() > RENEW_DAYS * DAY) throw new HttpError(400, `You can renew in the last ${RENEW_DAYS} days before it runs out.`);
+  if (l.renew_at) throw new HttpError(409, "That renewal is already waiting for approval.");
   const fee = LICENSES[kind].fee;
   await payFee(sql, c, fee, `${LICENSES[kind].name} license renewal`);
-  const done = await sql`UPDATE biz_licenses SET expires_at = GREATEST(expires_at, now()) + make_interval(days => ${LICENSE_DAYS}::int) WHERE id = ${Number(l.id)} AND status = 'active' RETURNING expires_at`;
+  const done = await sql`UPDATE biz_licenses SET renew_at = now(), renew_fee_cents = ${fee}::bigint WHERE id = ${Number(l.id)} AND status = 'active' AND renew_at IS NULL RETURNING id`;
   if (!done.length) { await refundFee(sql, id, fee, "License renewal refunded"); throw new HttpError(409, "That license changed. Try again."); }
-  await toGovernment(sql, fee, `${LICENSES[kind].name} license renewal: ${c.name}`);
-  await logCo(sql, id, who.name, "license renewed", LICENSES[kind].name);
-  return json({ ok: true, message: `Renewed until ${new Date(done[0].expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.` });
+  await logCo(sql, id, who.name, "license renewal asked", LICENSES[kind].name);
+  await tellOwner(env, sql, `${c.name} wants to renew its ${LICENSES[kind].name} license`, `${dollars(fee)} is held until you approve or deny it.`, `license-renew-${l.id}`);
+  return json({ ok: true, message: `Asked to renew. ${dollars(fee)} is held until the owner approves it.` });
 }
 
 // POST /api/industry/:id/licenses/withdraw { id }   (Founder or Co-Founder): a pending application, fee back
@@ -186,6 +198,9 @@ export async function licenseWithdraw(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "license");
   const { id } = await company(sql, who, params.id);
   const lid = int((await readJson(request)).id);
+  const [w] = await sql`WITH x AS (SELECT id, renew_fee_cents FROM biz_licenses WHERE id = ${lid}::bigint AND company_id = ${id} AND status = 'active' AND renew_at IS NOT NULL FOR UPDATE)
+    UPDATE biz_licenses l SET renew_at = NULL, renew_fee_cents = NULL FROM x WHERE l.id = x.id RETURNING x.renew_fee_cents AS fee`;
+  if (w) { await refundFee(sql, id, Number(w.fee), "License renewal withdrawn"); return json({ ok: true, message: "Renewal withdrawn. The fee is back in the company's account." }); }
   const [l] = await sql`UPDATE biz_licenses SET status = 'denied', staff_note = 'Withdrawn by the company', decided_at = now() WHERE id = ${lid}::bigint AND company_id = ${id} AND status = 'pending' RETURNING *`;
   if (!l) throw new HttpError(404, "That application was already decided.");
   await refundFee(sql, id, Number(l.fee_cents), `${LICENSES[l.kind]?.name || "License"} application withdrawn`);
@@ -772,18 +787,19 @@ async function staffStart(request, env) {
 }
 // GET /api/industry/admin
 export async function adminView(request, env) {
-  const { sql } = await staffStart(request, env);
+  const { sql, who } = await staffStart(request, env);
   await expireLicenses(sql);
   const [cfg, lic, permits] = await Promise.all([
     settings(sql),
-    sql`SELECT l.*, c.name AS company_name, c.ticker FROM biz_licenses l JOIN companies c ON c.id = l.company_id WHERE l.status IN ('pending', 'active') ORDER BY (l.status = 'pending') DESC, l.id DESC LIMIT 200`,
+    sql`SELECT l.*, c.name AS company_name, c.ticker FROM biz_licenses l JOIN companies c ON c.id = l.company_id WHERE l.status IN ('pending', 'active') ORDER BY (l.status = 'pending' OR l.renew_at IS NOT NULL) DESC, l.id DESC LIMIT 200`,
     sql`SELECT p.*, c.name AS company_name, c.ticker FROM biz_permits p LEFT JOIN companies c ON c.id = p.company_id WHERE p.status = 'pending' OR (p.status = 'approved' AND p.ends_on >= current_date) ORDER BY (p.status = 'pending') DESC, p.starts_on LIMIT 200`,
   ]);
-  return json({ ok: true, settings: cfg, licenses: lic.map(shapeLicense), permits: permits.map(shapePermit), kinds: { licenses: LICENSES, permits: PERMITS } });
+  return json({ ok: true, owner: Boolean(who.user.owner), settings: cfg, licenses: lic.map(shapeLicense), permits: permits.map(shapePermit), kinds: { licenses: LICENSES, permits: PERMITS } });
 }
 // POST /api/industry/admin/settings { licensesRequired }
 export async function adminSettings(request, env) {
   const { sql, who } = await staffStart(request, env);
+  if (!who.user.owner) throw new HttpError(403, "Only the owner can switch licenses off.");
   const body = await readJson(request);
   const next = { ...(await settings(sql)), licensesRequired: Boolean(body.licensesRequired) };
   await sql`INSERT INTO economy_config (key, value, updated_by) VALUES ('industry', ${JSON.stringify(next)}::jsonb, ${who.name}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by`;
@@ -792,6 +808,7 @@ export async function adminSettings(request, env) {
 // POST /api/industry/admin/licenses/:lid { action: "approve" | "deny" | "revoke", note }
 export async function adminLicense(request, env, ctx, url, params) {
   const { sql, who } = await staffStart(request, env);
+  if (!who.user.owner) throw new HttpError(403, "Only the owner can approve, deny or revoke licenses.");
   const body = await readJson(request);
   const note = String(body.note || "").trim().slice(0, 300);
   const lid = int(params.lid);
@@ -799,7 +816,19 @@ export async function adminLicense(request, env, ctx, url, params) {
   if (!l0) throw new HttpError(404, "No such license.");
   const name = LICENSES[l0.kind]?.name || l0.kind;
   let title, text;
-  if (body.action === "approve") {
+  // the held renewal fee is claimed together with the change, so it can only be used or given back once
+  const renewal = l0.status === "active" && l0.renew_at;
+  if (renewal && ["approve", "deny"].includes(body.action)) {
+    const yes = body.action === "approve";
+    const [r] = await sql`WITH x AS (SELECT id, renew_fee_cents FROM biz_licenses WHERE id = ${lid}::bigint AND status = 'active' AND renew_at IS NOT NULL FOR UPDATE)
+      UPDATE biz_licenses l SET renew_at = NULL, renew_fee_cents = NULL, staff_note = ${note}, decided_by = ${who.name}, decided_at = now(),
+             expires_at = CASE WHEN ${yes}::boolean THEN GREATEST(l.expires_at, now()) + make_interval(days => ${LICENSE_DAYS}::int) ELSE l.expires_at END
+        FROM x WHERE l.id = x.id RETURNING l.expires_at, x.renew_fee_cents AS fee`;
+    if (!r) throw new HttpError(409, "That renewal was already decided.");
+    const until = new Date(r.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    if (yes) { await toGovernment(sql, Number(r.fee), `${name} license renewal: ${l0.company_name}`); title = `${l0.company_name}'s ${name} license was renewed`; text = `It now runs until ${until}.${note ? ` Note: ${note}` : ""}`; }
+    else { await refundFee(sql, Number(l0.company_id), Number(r.fee), `${name} license renewal denied: fee back`); title = `${l0.company_name}'s ${name} license won't be renewed`; text = `${note || "The answer was no."} It runs until ${until}, and the fee is back in the company's account.`; }
+  } else if (body.action === "approve") {
     const r = await sql`UPDATE biz_licenses SET status = 'active', staff_note = ${note}, decided_by = ${who.name}, decided_at = now(), expires_at = now() + make_interval(days => ${LICENSE_DAYS}::int) WHERE id = ${lid}::bigint AND status = 'pending' RETURNING id`;
     if (!r.length) throw new HttpError(409, "That application was already decided.");
     await toGovernment(sql, Number(l0.fee_cents), `${name} license: ${l0.company_name}`);
@@ -810,8 +839,10 @@ export async function adminLicense(request, env, ctx, url, params) {
     await refundFee(sql, Number(l0.company_id), Number(l0.fee_cents), `${name} license denied: fee back`);
     title = `${l0.company_name}'s ${name} license was denied`; text = `${note || "The government said no."} The fee is back in the company's account.`;
   } else if (body.action === "revoke") {
-    const r = await sql`UPDATE biz_licenses SET status = 'revoked', staff_note = ${note}, decided_by = ${who.name}, decided_at = now() WHERE id = ${lid}::bigint AND status = 'active' RETURNING id`;
-    if (!r.length) throw new HttpError(409, "That license isn't active.");
+    const [r] = await sql`WITH x AS (SELECT id, renew_fee_cents FROM biz_licenses WHERE id = ${lid}::bigint AND status = 'active' FOR UPDATE)
+      UPDATE biz_licenses l SET status = 'revoked', renew_at = NULL, renew_fee_cents = NULL, staff_note = ${note}, decided_by = ${who.name}, decided_at = now() FROM x WHERE l.id = x.id RETURNING x.renew_fee_cents AS fee`;
+    if (!r) throw new HttpError(409, "That license isn't active.");
+    await refundFee(sql, Number(l0.company_id), Number(r.fee || 0), `${name} license renewal: fee back`);
     title = `${l0.company_name}'s ${name} license was revoked`; text = note || "The government took it back.";
   } else throw new HttpError(400, "Approve, deny or revoke.");
   await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${who.user.id}, ${`license_${body.action}`}, ${JSON.stringify({ license: lid, company: Number(l0.company_id), kind: l0.kind, note })}::jsonb)`.catch(() => {});

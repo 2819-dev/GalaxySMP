@@ -20,7 +20,9 @@ from endstone_galaxylink.safety import alive
 
 WEB = "biz.galaxymc.us"
 INDUSTRIES = [("other", "Other"), ("mining", "Mining"), ("farming", "Farming"), ("building", "Building"), ("retail", "Retail"),
-              ("food", "Food"), ("tech", "Technology"), ("gaming", "Gaming"), ("finance", "Finance")]
+              ("food", "Food and restaurants"), ("tech", "Technology"), ("gaming", "Gaming"), ("finance", "Finance"),
+              ("mall", "Mall"), ("factory", "Manufacturing"), ("hotel", "Hotels"), ("entertainment", "Entertainment"),
+              ("fuel", "Gas stations"), ("insurance", "Insurance")]
 SEED_MIN, SEED_MAX = 40_000, 5_000_000          # $400 to $50,000 to start a company (public/js/stock-math.js)
 MAX_WAGE = 500_000                              # $5,000 per payday
 ROLE = {"founder": "Founder", "cofounder": "Co-Founder", "employee": "Employee", "shareholder": "Shareholder"}

@@ -24,3 +24,7 @@
 button.ind-kind { cursor: pointer; }
 button.ind-kind:hover { border-color: var(--accent); }
 .ind-kind small { color: var(--text-3); font-size: .8rem; }
+/* tools locked behind a license */
+.ind-gate { display: grid; justify-items: center; gap: 10px; padding: 28px 18px; text-align: center; border: 1px dashed var(--border-strong); border-radius: 14px; }
+.ind-gate svg { color: var(--text-3); }
+.ind-gate p { margin: 0; max-width: 46ch; color: var(--text-2); font-size: .92rem; }

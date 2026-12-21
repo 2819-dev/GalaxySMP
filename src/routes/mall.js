@@ -1,6 +1,7 @@
 // Galaxy Business malls (biz.galaxymc.us workspace tab "Mall", and "Mall stores" for the companies that rent).
 //
-//   A mall is a company with a row in biz_malls. It has stores (units) on floors. Each store is for rent, run by the mall
+//   A mall is a company whose industry is Mall and that holds a Mall license (approved by the owner). It has buildings, each
+//   with its own levels, and stores (units) on those levels. Each store is for rent, run by the mall
 //   itself, given to a player without a company (the mall collects that rent itself), or closed.
 //   Leases   a company applies for a free store and the mall accepts, or the mall offers a store and the company's Founder
 //            accepts. So both sides always agree, and the rent they agreed to is saved on the lease.
@@ -9,7 +10,8 @@
 //            A new rent starts after RENT_NOTICE_DAYS. If the mall ends a lease early, the unused paid days go back.
 //   Who      Founder and Co-Founders do everything. Job roles with "leasing" handle stores, applications and offers; with
 //            "mallops" they handle requests and announcements. Ending a lease or forgiving rent is for the leads only.
-//   License  signing a new lease needs a Mall license (unless staff turned licenses off). Running leases carry on without one.
+//   License  everything is locked until the Mall license is approved. If it runs out while companies rent here, their leases and
+//            rent carry on, but the mall can't add stores, change its details or sign anyone new until it is renewed.
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
@@ -18,8 +20,8 @@ import { companyAccount, companyBank, assertBanked, transfer } from "./bank.js";
 import { permsOf, tell } from "./bizteam.js";
 import { hasLicense } from "./industry.js";
 import {
-  RENT_DAYS, MAX_RENT, RENT_NOTICE_DAYS, MAX_UNITS, MAX_BULK, MIN_FLOOR, MAX_FLOOR, MAX_ANNOUNCE_DAY, MAX_OPEN_REQUESTS, MAX_OPEN_APPS,
-  SIZES, CATEGORIES, USES, REQUEST_KINDS, floorName, unusedRent, nextLabels,
+  RENT_DAYS, MAX_RENT, RENT_NOTICE_DAYS, MAX_UNITS, MAX_BULK, MAX_BUILDINGS, MAX_LEVELS, MAX_BASEMENTS, MAX_ANNOUNCE_DAY, MAX_OPEN_REQUESTS, MAX_OPEN_APPS,
+  SIZES, CATEGORIES, USES, REQUEST_KINDS, floorName, levelsOf, storeNumbers, unusedRent,
 } from "../../public/js/mall-math.js";
 
 const int = (v) => Math.floor(Number(v) || 0);
@@ -53,10 +55,17 @@ async function mallGate(request, env, params, perm = "", write = true) {
   const lead = p.role === "founder" || p.role === "cofounder";
   const can = { lead, leasing: lead || p.perms.has("leasing"), mallops: lead || p.perms.has("mallops") };
   if (!(perm ? can[perm] : can.leasing || can.mallops)) throw new HttpError(403, perm === "lead" ? "Only the Founder and Co-Founders can do that." : "Your job role can't do that. Ask the Founder for a mall role.");
-  const [mall] = await sql`SELECT * FROM biz_malls WHERE company_id = ${id}`;
-  return { sql, who, c, id, can, mall };
+  const licensed = c.industry === "mall" && !c.institution && await hasLicense(sql, id, "mall");
+  if (licensed) await sql`INSERT INTO biz_malls (company_id) VALUES (${id}::bigint) ON CONFLICT DO NOTHING`;
+  const [mall] = c.industry === "mall" ? await sql`SELECT m.*, EXISTS (SELECT 1 FROM biz_mall_leases l WHERE l.mall_id = m.company_id AND l.status = 'active') AS rented FROM biz_malls m WHERE company_id = ${id}` : [];
+  return { sql, who, c, id, can, mall: licensed || mall?.rented ? mall : null, licensed };
 }
-const needMall = (x) => { if (!x.mall) throw new HttpError(404, "Turn on the mall first."); return x; };
+// `signed`: also needs the license to be in force right now (adding stores, new leases, details)
+const needMall = (x, signed = false) => {
+  if (x.c.industry !== "mall") throw new HttpError(403, `${x.c.name}'s industry isn't Mall. Change it in Settings first.`);
+  if (!x.mall || (signed && !x.licensed)) throw new HttpError(403, `${x.c.name} needs an approved Mall license first. Apply in Licenses.`);
+  return x;
+};
 // The company that rents. Agreeing to pay rent is for its Founder; the rest is for its leads.
 async function renterGate(request, env, params, founder = false, write = true) {
   const sql = getDb(env);
@@ -74,7 +83,9 @@ const shapeLease = (l) => ({
   newRent: l.new_rent_cents == null ? null : num(l.new_rent_cents), newRentFrom: l.new_rent_from, message: l.message, by: l.by_name, paidUntil: l.paid_until,
   tenant: { id: Number(l.tenant_id), name: l.tenant_name, ticker: l.tenant_ticker, emoji: l.tenant_emoji || "", logo: l.tenant_logo || "", owner: l.tenant_owner },
 });
-const shapeUnit = (u) => ({ id: Number(u.id), label: u.label, floor: u.floor, size: u.size, category: u.category, rent: num(u.rent_cents), use: u.use, store: u.store_name, contact: u.contact, note: u.note });
+const shapeUnit = (u) => ({ id: Number(u.id), label: u.label, building: Number(u.building_id), floor: u.floor, size: u.size, category: u.category, rent: num(u.rent_cents), use: u.use, store: u.store_name, contact: u.contact, note: u.note });
+
+const shapeBuilding = (b) => ({ id: Number(b.id), name: b.name, levels: b.levels, basements: b.basements, note: b.note });
 
 // ---------- rent ----------
 // Takes what a lease owes from the store's account. The debt is claimed first, so it can never be charged twice.
@@ -137,7 +148,7 @@ async function activate(env, sql, leaseId, from) {
   const mallId = Number(l.mall_id), tenantId = Number(l.tenant_id), rent = num(l.rent_cents);
   await loadActive(sql, mallId); await loadActive(sql, tenantId);
   if (l.use !== "lease") throw new HttpError(409, `${l.label} isn't for rent any more.`);
-  if (!(await hasLicense(sql, mallId, "mall"))) throw new HttpError(403, `${l.mall} needs a Mall license before it can sign new stores. Apply in the Licenses tab.`);
+  if (!(await hasLicense(sql, mallId, "mall"))) throw new HttpError(403, `${l.mall} needs an approved Mall license before it can sign new stores.`);
   if (rent > 0) await assertBanked(sql, mallId, l.mall);
   const undo = () => sql`UPDATE biz_mall_leases SET status = ${from}, started_at = NULL, next_due_at = NULL, owed_cents = 0 WHERE id = ${leaseId}::bigint AND status = 'active'`;
   let claimed;
@@ -163,23 +174,27 @@ const LEASE_COLS = `l.*, t.name AS tenant_name, t.ticker AS tenant_ticker, t.emo
 
 // GET /api/biz/mall/:id   (the team members with a mall permission)
 export async function view(request, env, ctx, url, params) {
-  const { sql, c, id, can, mall } = await mallGate(request, env, params, "", false);
-  const rules = { sizes: SIZES, categories: CATEGORIES, uses: USES, requests: REQUEST_KINDS, maxRent: MAX_RENT, maxUnits: MAX_UNITS, maxBulk: MAX_BULK, minFloor: MIN_FLOOR, maxFloor: MAX_FLOOR, noticeDays: RENT_NOTICE_DAYS };
-  if (!mall) return json({ ok: true, on: false, can, rules, institution: Boolean(c.institution) });
-  const [units, leases, requests, posts, [sum], licensed, bank] = await Promise.all([
-    sql`SELECT * FROM biz_mall_units WHERE mall_id = ${id} ORDER BY floor, length(label), label`,
+  const { sql, c, id, can, mall, licensed } = await mallGate(request, env, params, "", false);
+  const rules = { sizes: SIZES, categories: CATEGORIES, uses: USES, requests: REQUEST_KINDS, maxRent: MAX_RENT, maxUnits: MAX_UNITS, maxBulk: MAX_BULK, maxBuildings: MAX_BUILDINGS, maxLevels: MAX_LEVELS, maxBasements: MAX_BASEMENTS, noticeDays: RENT_NOTICE_DAYS };
+  if (!mall) {
+    const [l] = await sql`SELECT status, expires_at FROM biz_licenses WHERE company_id = ${id} AND kind = 'mall' ORDER BY id DESC LIMIT 1`;
+    return json({ ok: true, on: false, can, rules, industry: c.industry, license: l ? l.status : "none" });
+  }
+  const [units, leases, requests, posts, [sum], bank, buildings] = await Promise.all([
+    sql`SELECT * FROM biz_mall_units WHERE mall_id = ${id} ORDER BY building_id, floor, length(label), label`,
     sql.query(`SELECT ${LEASE_COLS}, l.unit_id FROM biz_mall_leases l JOIN companies t ON t.id = l.tenant_id WHERE l.mall_id = $1 AND l.status IN ('active', 'applied', 'offered') ORDER BY l.id`, [id]),
     sql`SELECT r.*, u.label, t.name AS tenant FROM biz_mall_requests r JOIN biz_mall_leases l ON l.id = r.lease_id JOIN biz_mall_units u ON u.id = l.unit_id JOIN companies t ON t.id = l.tenant_id
          WHERE l.mall_id = ${id} ORDER BY (r.status = 'done'), r.id DESC LIMIT 40`,
     sql`SELECT id, title, body, by_name, created_at FROM biz_mall_posts WHERE mall_id = ${id} ORDER BY id DESC LIMIT 10`,
     sql`SELECT COALESCE(sum(cents), 0)::bigint AS cents FROM biz_mall_rent WHERE mall_id = ${id} AND created_at > now() - interval '30 days'`,
-    hasLicense(sql, id, "mall"),
     companyBank(sql, id),
+    sql`SELECT * FROM biz_mall_buildings WHERE mall_id = ${id} ORDER BY id`,
   ]);
   const active = leases.filter((l) => l.status === "active");
   return json({
     ok: true, on: true, can, rules, licensed, banked: bank.banked, visibility: c.visibility,
     details: { place: mall.place, hours: mall.hours, about: mall.about, leasing: mall.leasing_open },
+    buildings: buildings.map(shapeBuilding),
     units: units.map((u) => {
       const mine = leases.filter((l) => Number(l.unit_id) === Number(u.id)).map(shapeLease);
       return { ...shapeUnit(u), lease: mine.find((l) => l.status === "active") || null, offers: mine.filter((l) => l.status === "offered"), applications: mine.filter((l) => l.status === "applied") };
@@ -191,50 +206,105 @@ export async function view(request, env, ctx, url, params) {
   });
 }
 
-// POST /api/biz/mall/:id/setup { place, hours, about, leasing }   turns the mall on the first time (leads), then edits it
+// POST /api/biz/mall/:id/setup { place, hours, about, leasing }   the mall's details (leads)
 export async function setup(request, env, ctx, url, params) {
-  const { sql, who, c, id, mall } = await mallGate(request, env, params, "lead");
-  if (c.institution) throw new HttpError(400, "Banks, card networks and the government can't be malls.");
+  const { sql, id } = needMall(await mallGate(request, env, params, "lead"), true);
   const body = await readJson(request);
   const place = await opt(sql, body.place, 80, "Where"), hours = await opt(sql, body.hours, 80, "Hours"), about = await opt(sql, body.about, 300, "About");
   const leasing = body.leasing !== false;
-  await sql`INSERT INTO biz_malls (company_id, place, hours, about, leasing_open) VALUES (${id}::bigint, ${place}::text, ${hours}::text, ${about}::text, ${leasing}::boolean)
-            ON CONFLICT (company_id) DO UPDATE SET place = EXCLUDED.place, hours = EXCLUDED.hours, about = EXCLUDED.about, leasing_open = EXCLUDED.leasing_open`;
-  if (!mall) await logCo(sql, id, who.name, "mall opened", place);
-  return json({ ok: true, message: mall ? "Mall details saved." : `${c.name} is now a mall. Add your stores next.` });
+  await sql`UPDATE biz_malls SET place = ${place}::text, hours = ${hours}::text, about = ${about}::text, leasing_open = ${leasing}::boolean WHERE company_id = ${id}`;
+  return json({ ok: true, message: "Mall details saved." });
 }
 
-// POST /api/biz/mall/:id/units { id?, label, floor, size, category, rent, use, store, contact, note, count? }   count adds several in a row (A1, A2, A3...)
-export async function unitSave(request, env, ctx, url, params) {
-  const { sql, who, id } = needMall(await mallGate(request, env, params, "leasing"));
+// POST /api/biz/mall/:id/buildings { id?, name, levels, basements, note }   (leads)
+export async function buildingSave(request, env, ctx, url, params) {
+  const { sql, who, id } = needMall(await mallGate(request, env, params, "lead"), true);
   const body = await readJson(request);
-  const label = await clean(sql, body.label, 24, "Store number");
-  const floor = int(body.floor);
-  if (!(floor >= MIN_FLOOR && floor <= MAX_FLOOR)) throw new HttpError(400, "Pick a floor.");
+  const name = await clean(sql, body.name, 16, "Building name"), note = await opt(sql, body.note, 120, "Note");
+  const levels = int(body.levels), basements = int(body.basements);
+  if (!(levels >= 1 && levels <= MAX_LEVELS)) throw new HttpError(400, `A building has 1 to ${MAX_LEVELS} levels.`);
+  if (!(basements >= 0 && basements <= MAX_BASEMENTS)) throw new HttpError(400, `A building has up to ${MAX_BASEMENTS} basements.`);
+  const dup = (e) => { if (/duplicate key/.test(String(e.message))) throw new HttpError(409, "You already have a building with that name."); throw e; };
+  if (body.id) {
+    const bid = int(body.id);
+    const [out] = await sql`SELECT label FROM biz_mall_units WHERE building_id = ${bid}::bigint AND mall_id = ${id} AND (floor > ${levels}::int OR floor < ${-basements}::int) LIMIT 1`;
+    if (out) throw new HttpError(409, `${out.label} is on a level you're taking away. Move or remove its stores first.`);
+    const done = await sql`UPDATE biz_mall_buildings SET name = ${name}, levels = ${levels}::int, basements = ${basements}::int, note = ${note} WHERE id = ${bid}::bigint AND mall_id = ${id} RETURNING id`.catch(dup);
+    if (!done.length) throw new HttpError(404, "That building isn't in your mall.");
+    return json({ ok: true, message: `${name} is saved.` });
+  }
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM biz_mall_buildings WHERE mall_id = ${id}`;
+  if (n >= MAX_BUILDINGS) throw new HttpError(400, `A mall can have ${MAX_BUILDINGS} buildings.`);
+  await sql`INSERT INTO biz_mall_buildings (mall_id, name, levels, basements, note) VALUES (${id}::bigint, ${name}, ${levels}::int, ${basements}::int, ${note})`.catch(dup);
+  await logCo(sql, id, who.name, "building added", name);
+  return json({ ok: true, message: `${name} is added. Now add its stores.` });
+}
+// POST /api/biz/mall/:id/buildings/:bid/remove   (leads; only an empty building)
+export async function buildingRemove(request, env, ctx, url, params) {
+  const { sql, who, id } = needMall(await mallGate(request, env, params, "lead"));
+  const bid = int(params.bid);
+  const [b] = await sql`SELECT name, (SELECT count(*) FROM biz_mall_units WHERE building_id = ${bid}::bigint)::int AS n FROM biz_mall_buildings WHERE id = ${bid}::bigint AND mall_id = ${id}`;
+  if (!b) throw new HttpError(404, "That building isn't in your mall.");
+  if (b.n) throw new HttpError(409, `${b.name} still has ${b.n} ${b.n === 1 ? "store" : "stores"}. Move or remove them first.`);
+  await sql`DELETE FROM biz_mall_buildings WHERE id = ${bid}::bigint AND mall_id = ${id}`;
+  await logCo(sql, id, who.name, "building removed", b.name);
+  return json({ ok: true, message: `${b.name} is removed.` });
+}
+
+// POST /api/biz/mall/:id/units { id?, building, floor, label?, size, category, rent, use, store, contact, note, count? }
+// Adding: floor may be "all" (count stores on every level). Without a label, stores get numbers like B2-301.
+export async function unitSave(request, env, ctx, url, params) {
+  const { sql, who, id } = needMall(await mallGate(request, env, params, "leasing"), true);
+  const body = await readJson(request);
+  const [b] = await sql`SELECT * FROM biz_mall_buildings WHERE id = ${int(body.building)}::bigint AND mall_id = ${id}`;
+  if (!b) throw new HttpError(400, "Pick a building.");
+  const all = !body.id && body.floor === "all", floor = all ? 0 : int(body.floor);
+  const floors = all ? levelsOf(b) : [floor];
+  if (!all && !levelsOf(b).includes(floor)) throw new HttpError(400, `${b.name} doesn't have that level.`);
   const size = pick(SIZES, body.size, "small"), category = pick(CATEGORIES, body.category, "other"), use = pick(USES, body.use, "lease"), rent = rentOf(body.rent || 0);
   const named = use === "own" || use === "guest";
   const store = named ? await opt(sql, body.store, 40, "Store name") : "", contact = named ? await opt(sql, body.contact, 32, "Who runs it") : "", note = await opt(sql, body.note, 200, "Note");
   if (named && !store) throw new HttpError(400, "Give this store a name.");
+  const own = await opt(sql, body.label, 24, "Store number");
   const dup = (e) => { if (/duplicate key/.test(String(e.message))) throw new HttpError(409, "You already have a store with that number."); throw e; };
   if (body.id) {
     const uid = int(body.id);
+    if (!own) throw new HttpError(400, "Give this store a number.");
     const [busy] = await sql`SELECT 1 AS x FROM biz_mall_leases WHERE unit_id = ${uid}::bigint AND status = 'active'`;
     if (busy && use !== "lease") throw new HttpError(409, "A company rents this store. End its lease first.");
-    const done = await sql`UPDATE biz_mall_units SET label = ${label}, floor = ${floor}::int, size = ${size}, category = ${category}, rent_cents = ${rent}::bigint, use = ${use}, store_name = ${store}, contact = ${contact}, note = ${note}
+    const done = await sql`UPDATE biz_mall_units SET building_id = ${b.id}::bigint, label = ${own}, floor = ${floor}::int, size = ${size}, category = ${category}, rent_cents = ${rent}::bigint, use = ${use}, store_name = ${store}, contact = ${contact}, note = ${note}
                             WHERE id = ${uid}::bigint AND mall_id = ${id} RETURNING id`.catch(dup);
     if (!done.length) throw new HttpError(404, "That store isn't in your mall.");
-    return json({ ok: true, message: `${label} is saved.` });
+    return json({ ok: true, message: `${own} is saved.` });
   }
   const count = named ? 1 : Math.max(1, int(body.count) || 1);
-  if (count > MAX_BULK) throw new HttpError(400, `Add up to ${MAX_BULK} stores at a time.`);
-  const labels = nextLabels(label, count);
-  if (labels.some((l) => l.length > 24)) throw new HttpError(400, "Those store numbers are too long.");
-  const [{ n }] = await sql`SELECT count(*)::int AS n FROM biz_mall_units WHERE mall_id = ${id}`;
-  if (n + count > MAX_UNITS) throw new HttpError(400, `A mall can have ${MAX_UNITS} stores.`);
-  await sql`INSERT INTO biz_mall_units (mall_id, label, floor, size, category, rent_cents, use, store_name, contact, note)
-            SELECT ${id}::bigint, x, ${floor}::int, ${size}::text, ${category}::text, ${rent}::bigint, ${use}::text, ${store}::text, ${contact}::text, ${note}::text FROM unnest(${labels}::text[]) x`.catch(dup);
-  await logCo(sql, id, who.name, "stores added", labels.length > 1 ? `${labels[0]} to ${labels.at(-1)}` : labels[0]);
-  return json({ ok: true, message: count > 1 ? `Added ${count} stores: ${labels[0]} to ${labels.at(-1)}.` : `${labels[0]} is added.` });
+  if (named && all) throw new HttpError(400, "Pick one level for this store.");
+  if (count > MAX_BULK) throw new HttpError(400, `Add up to ${MAX_BULK} stores to a level at a time.`);
+  const used = (await sql`SELECT label FROM biz_mall_units WHERE mall_id = ${id}`).map((r) => r.label), total = count * floors.length;
+  if (used.length + total > MAX_UNITS) throw new HttpError(400, `A mall can have ${MAX_UNITS} stores.`);
+  const rows = own && total === 1 ? [{ label: own, floor }] : floors.flatMap((f) => storeNumbers(b.name, f, count, used).map((label) => ({ label, floor: f })));
+  await sql`INSERT INTO biz_mall_units (mall_id, building_id, label, floor, size, category, rent_cents, use, store_name, contact, note)
+            SELECT ${id}::bigint, ${b.id}::bigint, x.label, x.floor, ${size}::text, ${category}::text, ${rent}::bigint, ${use}::text, ${store}::text, ${contact}::text, ${note}::text
+              FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) x(label text, floor int)`.catch(dup);
+  await logCo(sql, id, who.name, "stores added", total > 1 ? `${total} in ${b.name}` : rows[0].label);
+  return json({ ok: true, message: total > 1 ? `Added ${total} stores to ${b.name}: ${rows[0].label} to ${rows.at(-1).label}.` : `${rows[0].label} is added.` });
+}
+
+// POST /api/biz/mall/:id/units/bulk { building, floor (or "all"), rent?, size?, category?, use? ("lease" | "closed") }
+// Changes the free and closed stores of a level or a building at once. Rented stores and stores run by the mall stay as they are.
+export async function unitsBulk(request, env, ctx, url, params) {
+  const { sql, who, id } = needMall(await mallGate(request, env, params, "leasing"), true);
+  const body = await readJson(request);
+  const all = body.floor === "all", floor = all ? 0 : int(body.floor);
+  const rent = body.rent == null ? null : rentOf(body.rent), size = body.size ? pick(SIZES, body.size, null) : null, category = body.category ? pick(CATEGORIES, body.category, null) : null;
+  const use = ["lease", "closed"].includes(body.use) ? body.use : null;
+  if (rent == null && !size && !category && !use) throw new HttpError(400, "Pick something to change.");
+  const done = await sql`UPDATE biz_mall_units u SET rent_cents = COALESCE(${rent}::bigint, u.rent_cents), size = COALESCE(${size}::text, u.size), category = COALESCE(${category}::text, u.category), use = COALESCE(${use}::text, u.use)
+     WHERE u.mall_id = ${id} AND u.building_id = ${int(body.building)}::bigint AND (${all}::boolean OR u.floor = ${floor}::int) AND u.use IN ('lease', 'closed')
+       AND NOT EXISTS (SELECT 1 FROM biz_mall_leases l WHERE l.unit_id = u.id AND l.status = 'active') RETURNING u.id`;
+  if (!done.length) throw new HttpError(404, "There are no free stores there to change.");
+  await logCo(sql, id, who.name, "stores changed", `${done.length} at once`);
+  return json({ ok: true, message: `Changed ${done.length} ${done.length === 1 ? "store" : "stores"}.` });
 }
 
 // POST /api/biz/mall/:id/units/:uid/remove
@@ -250,7 +320,7 @@ export async function unitRemove(request, env, ctx, url, params) {
 
 // POST /api/biz/mall/:id/units/:uid/offer { company (name or ticker), rent, message }
 export async function offer(request, env, ctx, url, params) {
-  const { sql, who, c, id } = needMall(await mallGate(request, env, params, "leasing"));
+  const { sql, who, c, id } = needMall(await mallGate(request, env, params, "leasing"), true);
   const body = await readJson(request);
   const [u] = await sql`SELECT * FROM biz_mall_units WHERE id = ${int(params.uid)}::bigint AND mall_id = ${id} AND use = 'lease'`;
   if (!u) throw new HttpError(404, "That store isn't for rent.");
@@ -384,18 +454,18 @@ export async function requestUpdate(request, env, ctx, url, params) {
 export async function renting(request, env, ctx, url, params) {
   const { sql, who, id, isFounder } = await renterGate(request, env, params, false, false);
   const [leases, malls, requests, posts] = await Promise.all([
-    sql`SELECT l.*, u.label, u.floor, u.size, m.name AS mall, m.emoji AS mall_emoji, m.logo AS mall_logo, b.place, b.hours FROM biz_mall_leases l JOIN biz_mall_units u ON u.id = l.unit_id JOIN companies m ON m.id = l.mall_id
+    sql`SELECT l.*, u.label, u.floor, u.size, g.name AS building, m.name AS mall, m.emoji AS mall_emoji, m.logo AS mall_logo, b.place, b.hours FROM biz_mall_leases l JOIN biz_mall_units u ON u.id = l.unit_id LEFT JOIN biz_mall_buildings g ON g.id = u.building_id JOIN companies m ON m.id = l.mall_id
           JOIN biz_malls b ON b.company_id = l.mall_id WHERE l.tenant_id = ${id} AND l.status IN ('active', 'applied', 'offered') ORDER BY l.id`,
     sql`SELECT c.*, count(*)::int AS free, min(u.rent_cents)::bigint AS low FROM biz_malls b JOIN companies c ON c.id = b.company_id JOIN biz_mall_units u ON u.mall_id = c.id AND u.use = 'lease'
-         WHERE b.leasing_open AND c.status = 'active' AND c.frozen_at IS NULL AND c.id <> ${id} AND NOT EXISTS (SELECT 1 FROM biz_mall_leases l WHERE l.unit_id = u.id AND l.status = 'active')
+         WHERE b.leasing_open AND c.industry = 'mall' AND c.status = 'active' AND c.frozen_at IS NULL AND c.id <> ${id} AND NOT EXISTS (SELECT 1 FROM biz_mall_leases l WHERE l.unit_id = u.id AND l.status = 'active')
          GROUP BY c.id ORDER BY free DESC LIMIT 20`,
     sql`SELECT r.* FROM biz_mall_requests r JOIN biz_mall_leases l ON l.id = r.lease_id WHERE l.tenant_id = ${id} AND l.status = 'active' ORDER BY r.id DESC LIMIT 20`,
     sql`SELECT p.*, c.name AS mall FROM biz_mall_posts p JOIN companies c ON c.id = p.mall_id WHERE p.created_at > now() - interval '30 days' AND EXISTS (SELECT 1 FROM biz_mall_leases l WHERE l.mall_id = p.mall_id AND l.tenant_id = ${id} AND l.status = 'active') ORDER BY p.id DESC LIMIT 5`,
   ]);
   const seen = [];
-  for (const m of malls) if (await canSee(sql, m, who.xuid, who.user)) seen.push({ id: Number(m.id), name: m.name, emoji: m.emoji || "", logo: m.logo || "", free: m.free, from: num(m.low) });
+  for (const m of malls) if (await canSee(sql, m, who.xuid, who.user) && await hasLicense(sql, m.id, "mall")) seen.push({ id: Number(m.id), name: m.name, emoji: m.emoji || "", logo: m.logo || "", free: m.free, from: num(m.low) });
   return json({ ok: true, isFounder, kinds: REQUEST_KINDS, malls: seen,
-    leases: leases.map((l) => ({ id: Number(l.id), status: l.status, label: l.label, floor: floorName(l.floor), size: SIZES[l.size], rent: num(l.rent_cents), owed: num(l.owed_cents), nextDue: l.next_due_at, message: l.message,
+    leases: leases.map((l) => ({ id: Number(l.id), status: l.status, label: l.label, floor: [l.building, floorName(l.floor)].filter(Boolean).join(", "), size: SIZES[l.size], rent: num(l.rent_cents), owed: num(l.owed_cents), nextDue: l.next_due_at, message: l.message,
       newRent: l.new_rent_cents == null ? null : num(l.new_rent_cents), newRentFrom: l.new_rent_from, mall: { id: Number(l.mall_id), name: l.mall, emoji: l.mall_emoji || "", logo: l.mall_logo || "", place: l.place, hours: l.hours },
       requests: requests.filter((r) => Number(r.lease_id) === Number(l.id)).map((r) => ({ id: Number(r.id), kind: REQUEST_KINDS[r.kind] || r.kind, body: r.body, status: r.status, reply: r.reply, at: r.created_at })) })),
     posts: posts.map((p) => ({ mall: p.mall, title: p.title, body: p.body, at: p.created_at })) });
@@ -411,6 +481,7 @@ export async function apply(request, env, ctx, url, params) {
   const mallId = Number(u.mall_id), mall = await loadActive(sql, mallId);
   if (!(await canSee(sql, mall, who.xuid, who.user))) throw new HttpError(404, "That store isn't for rent.");
   if (mallId === id) throw new HttpError(400, "That's your own mall.");
+  if (!(await hasLicense(sql, mallId, "mall"))) throw new HttpError(409, `${mall.name} can't take new stores until its Mall license is approved.`);
   if (!u.leasing_open) throw new HttpError(409, `${mall.name} isn't taking new stores right now.`);
   if (body.rent != null && Number(body.rent) !== num(u.rent_cents)) throw new HttpError(409, `The rent changed to ${dollars(num(u.rent_cents))} a week. Look again before you apply.`);
   const message = await opt(sql, body.message, 200, "Message");
@@ -485,12 +556,15 @@ export async function publicView(request, env, ctx, url, params) {
   const c = await loadActive(sql, int(params.id)), id = Number(c.id);
   if (!(await canSee(sql, c, who.xuid, who.user))) throw new HttpError(404, "That company isn't on the market.");
   const [mall] = await sql`SELECT * FROM biz_malls WHERE company_id = ${id}`;
-  if (!mall) return json({ ok: true, on: false });
+  const licensed = Boolean(mall) && c.industry === "mall" && await hasLicense(sql, id, "mall");
+  const [rented] = mall && !licensed ? await sql`SELECT 1 AS x FROM biz_mall_leases WHERE mall_id = ${id} AND status = 'active' LIMIT 1` : [];
+  if (!licensed && !rented) return json({ ok: true, on: false });
+  const buildings = await sql`SELECT * FROM biz_mall_buildings WHERE mall_id = ${id} ORDER BY id`;
   const units = await sql`SELECT u.*, t.id AS tid, t.name AS tname, t.emoji AS temoji, t.logo AS tlogo, t.visibility AS tvis FROM biz_mall_units u LEFT JOIN biz_mall_leases l ON l.unit_id = u.id AND l.status = 'active' LEFT JOIN companies t ON t.id = l.tenant_id
-                           WHERE u.mall_id = ${id} AND u.use <> 'closed' ORDER BY u.floor, length(u.label), u.label`;
-  const mine = who.xuid && mall.leasing_open ? await sql`SELECT id, name, ticker FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active' AND institution IS NULL AND id <> ${id} ORDER BY id` : [];
-  return json({ ok: true, on: true, place: mall.place, hours: mall.hours, about: mall.about, leasing: mall.leasing_open, mine: mine.map((m) => ({ id: Number(m.id), name: m.name, ticker: m.ticker })),
-    units: units.map((u) => ({ id: Number(u.id), label: u.label, floor: u.floor, size: SIZES[u.size], category: CATEGORIES[u.category], free: u.use === "lease" && !u.tid, rent: u.use === "lease" && !u.tid ? num(u.rent_cents) : null,
+                           WHERE u.mall_id = ${id} AND u.use <> 'closed' ORDER BY u.building_id, u.floor, length(u.label), u.label`;
+  const mine = who.xuid && licensed && mall.leasing_open ? await sql`SELECT id, name, ticker FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active' AND institution IS NULL AND id <> ${id} ORDER BY id` : [];
+  return json({ ok: true, on: true, place: mall.place, hours: mall.hours, about: mall.about, leasing: licensed && mall.leasing_open, buildings: buildings.map((b) => ({ ...shapeBuilding(b), note: undefined })), mine: mine.map((m) => ({ id: Number(m.id), name: m.name, ticker: m.ticker })),
+    units: units.map((u) => ({ id: Number(u.id), label: u.label, building: Number(u.building_id), floor: u.floor, size: SIZES[u.size], category: CATEGORIES[u.category], free: u.use === "lease" && !u.tid, rent: u.use === "lease" && !u.tid ? num(u.rent_cents) : null,
       store: u.tid ? { id: u.tvis === "public" ? Number(u.tid) : null, name: u.tname, emoji: u.temoji || "", logo: u.tlogo || "" } : u.use === "lease" ? null : { id: null, name: u.store_name, emoji: "", logo: "" } })) });
 }
 
@@ -504,7 +578,10 @@ export const routes = [
   ["GET", "/api/biz/mall/:id", view],
   ["GET", "/api/biz/mall/:id/public", publicView],
   ["POST", "/api/biz/mall/:id/setup", setup],
+  ["POST", "/api/biz/mall/:id/buildings", buildingSave],
+  ["POST", "/api/biz/mall/:id/buildings/:bid/remove", buildingRemove],
   ["POST", "/api/biz/mall/:id/units", unitSave],
+  ["POST", "/api/biz/mall/:id/units/bulk", unitsBulk],
   ["POST", "/api/biz/mall/:id/units/:uid/remove", unitRemove],
   ["POST", "/api/biz/mall/:id/units/:uid/offer", offer],
   ["POST", "/api/biz/mall/:id/leases/:lid/decide", decide],
