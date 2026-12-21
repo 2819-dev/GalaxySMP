@@ -31,7 +31,7 @@ export const METALS = [
 // Accents: one quiet detail, drawn on an 856 by 540 card. m = the metal colour.
 export const ACCENTS = [
   { id: "none", name: "None", svg: () => "" },
-  { id: "sheen", name: "Sheen", svg: () => `<defs><linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><polygon points="380,0 600,0 300,540 80,540" fill="url(#sh)"/>` },
+  { id: "sheen", name: "Sheen", svg: (m, uid) => `<defs><linearGradient id="${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><polygon points="380,0 600,0 300,540 80,540" fill="url(#${uid})"/>` },
   { id: "lines", name: "Fine lines", svg: (m) => [0, 1, 2, 3].map((i) => `<path d="M ${500 + i * 34} 540 C ${560 + i * 34} 360, ${700 + i * 30} 260, 856 ${170 - i * 26}" fill="none" stroke="${m}" stroke-opacity=".32" stroke-width="2"/>`).join("") },
   { id: "rings", name: "Rings", svg: (m) => `<circle cx="760" cy="430" r="250" fill="none" stroke="${m}" stroke-opacity=".22" stroke-width="2"/><circle cx="760" cy="430" r="170" fill="none" stroke="${m}" stroke-opacity=".16" stroke-width="2"/>` },
   { id: "band", name: "Side band", svg: (m) => `<rect x="676" y="0" width="96" height="540" fill="${m}" fill-opacity=".10"/><rect x="676" y="0" width="2" height="540" fill="${m}" fill-opacity=".35"/>` },
@@ -53,6 +53,7 @@ export const CARD_STARTS = [
 ];
 
 const pick = (list, id) => list.find((x) => x.id === id);
+let drawn = 0;
 
 // Older designs (built from gift card parts) map to the closest new look.
 const OLD_BG = { royal: "blue", midnight: "navy", graphite: "black", gold: "gold", pearl: "pearl", ocean: "ocean", emerald: "emerald", rose: "rose", sunset: "burgundy", violet: "plum" };
@@ -76,8 +77,9 @@ export function renderCard(v) {
   const s = cardStyle(v);
   if (!s) return null;
   const f = pick(FINISHES, s.finish), m = pick(METALS, s.metal), a = pick(ACCENTS, s.accent);
-  const inner = a.svg(m.tone);
-  return { bg: f.bg, ink: f.ink, chip: m.chip, tone: m.tone, svg: inner ? `<svg viewBox="0 0 856 540" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${inner}</svg>` : "" };
+  // every drawing gets its own gradient id: Safari can't use a gradient defined in a hidden part of the page
+  const inner = a.svg(m.tone, `gbsh${++drawn}`);
+  return { bg: f.bg, ink: f.ink, chip: m.chip, tone: m.tone, svg: inner ? `<svg viewBox="0 0 856 540" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${inner}</svg>` : "" };
 }
 
 // The colour that stands for a design (the in-game card's name colour).

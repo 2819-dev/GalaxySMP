@@ -516,3 +516,7 @@ a.bk-link { text-decoration: none; }
 .bk-dmetal { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border: 1px solid var(--border); border-radius: 999px; }
 .bk-cnum { white-space: nowrap; }
 .bk-dopts-dots .bk-dopt[aria-pressed="true"] { outline-offset: 1px; border-radius: 50%; }
+.bk-designer2 [hidden] { display: none !important; }
+.bk-dtile { height: 48px; aspect-ratio: auto; position: relative; }
+.bk-dtile svg { position: absolute; inset: 0; }
+.bk-cardart > .bk-cardsvg svg { position: absolute; inset: 0; }
