@@ -356,6 +356,16 @@ class Plots:
                 return
             if plot is None or p.is_op:
                 return
+            towns = getattr(self.plugin, "towns", None)
+            if towns is not None and plot.get("town"):   # power or water switched off (or cut) on a town's shared plot
+                item_type = getattr(event.item, "type", "") if event.has_item else ""
+                item_id = str(getattr(item_type, "id", item_type))
+                block_id = str(getattr(event.block.type, "id", event.block.type))
+                why = towns.utility_block(plot, block_id, item_id) or towns.no_fire(plot, item_id)
+                if why:
+                    event.is_cancelled = True
+                    p.send_popup(why)
+                    return
             if self.may_use(p, plot, event.block.type):
                 # Using an item on a block (buckets, flint and steel...) counts as building.
                 if event.has_item and not self.may_build(p, plot) and self._places_something(event.item):
@@ -427,6 +437,9 @@ class Plots:
         l = victim.location
         plot = self.at(victim.dimension.name, math.floor(l.x), math.floor(l.y), math.floor(l.z))
         if plot and plot["kind"] == "area" and not (plot.get("flags") or {}).get("pvp"):
+            event.is_cancelled = True
+        towns = getattr(self.plugin, "towns", None)
+        if plot and towns is not None and plot.get("town") and towns.no_pvp(plot):   # a town law: no fighting on its plots
             event.is_cancelled = True
 
     STEP = {"DOWN": (0, -1, 0), "UP": (0, 1, 0), "NORTH": (0, 0, -1), "SOUTH": (0, 0, 1), "WEST": (-1, 0, 0), "EAST": (1, 0, 0)}
@@ -1671,9 +1684,16 @@ class Plots:
         return out
 
     def entering_messages(self):
+        towns = getattr(self.plugin, "towns", None)
         for p in self.plugin.server.online_players:
             key = str(p.unique_id)
             plot = self.at_player(p)
+            if towns is not None:
+                try:
+                    if towns.patrol(p, plot):   # a town's curfew sent them back
+                        continue
+                except Exception:
+                    pass
             now = plot["id"] if plot else None
             if self.inside.get(key) != now:
                 self.inside[key] = now

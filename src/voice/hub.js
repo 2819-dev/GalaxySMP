@@ -637,6 +637,9 @@ export class VoiceHub extends DurableObject {
     if (msg.type === "towntalk") {  // /town <message> in game: into the town's chat on the website
       return import("../routes/towns.js").then((m) => m.fromGame(this.env, msg)).catch((e) => console.error("town chat failed", e));
     }
+    if (msg.type === "town_warp") {  // the mayor set the town warp in game (/town setwarp)
+      return import("../routes/towns.js").then((m) => m.warpFromGame(this.env, msg)).catch((e) => console.error("town warp failed", e));
+    }
     if (msg.type === "town_plot") {  // a plot was shared with a town (or stopped being shared) in game
       return import("../routes/towns.js").then((m) => m.plotFromGame(this.env, msg)).catch((e) => console.error("town plot failed", e));
     }

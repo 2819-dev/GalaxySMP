@@ -5252,3 +5252,23 @@ body.map-picking #map-view { cursor: crosshair; }
   .gz-side { border-left: 0; padding-left: 0; border-top: 1px solid var(--border, rgba(255,255,255,.14)); padding-top: 14px; }
   .gz-pick { margin-left: 0; width: 100%; }
 }
+/* #Town Chat: treasury, permits and laws */
+.tw-money { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tw-big { display: block; font-size: 1.8rem; }
+.tw-levels { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tw-levels li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); }
+.tw-levels li.done { opacity: .75; }
+.tw-levels li.next { border-color: var(--accent-text); background: rgba(36,87,235,.08); }
+.tw-levels li .ic { margin-left: auto; color: var(--ok); }
+.tw-lv { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; background: var(--surface-3); flex: none; }
+.tw-ledger { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); font-size: .9rem; }
+.tw-ledger:first-of-type { border-top: 0; }
+.tw-ledger .pos { color: var(--ok); }
+.tw-ledger .neg { color: var(--text-2); }
+.tw-badge.cap, .jb-chip.tw-cap { background: rgba(245,158,11,.18); color: var(--warn); }
+.jb-chip.tw-warn { background: rgba(239,68,68,.16); color: #f87171; }
+.tw-warn-box { margin-top: 8px; background: rgba(239,68,68,.1); color: var(--text); }
+.tw-warn-box .btn { margin-left: auto; }
+.tw-row .field { flex: 1 1 90px; }
+.tw-body .fr-row .fr-name { flex: 1; min-width: 0; }
+.tw-body .fr-row > .btn, .tw-body .fr-row > .fr-btns, .tw-body .fr-row > .tw-badge { margin-left: auto; flex: none; }

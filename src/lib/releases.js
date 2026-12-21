@@ -1781,6 +1781,17 @@ The budget shows the government's balance, money in and out over the last 8 week
 - Course fees go into the government's account in #Bank.
 - **Needs the update:** this uses **GalaxyLink 2.151.0**.`,
   },
+  {
+    id: "2026-12-21-town-government",
+    title: "Town government: treasuries, upgrades, utilities, building permits and local laws",
+    body: `Towns can now run like real towns. Open your town in **#Town Chat** to find the new **Laws**, **Permits** and **Treasury** tabs.
+- **Treasury:** citizens put money in from their bank checking account. The treasury pays for upgrades and utility bills, and nobody can take money out.
+- **Town upgrades:** towns grow from level 1 to level 5. Each level makes room for more people. **Level 2** adds a town warp (**/town setwarp** for the mayor, **/town warp** for everyone). **Level 3** takes 10% off utility bills. **Level 4** adds town announcements (**/town announce**). **Level 5** makes the town a **Capital**.
+- **Utilities:** power and water for the town's shared plots are billed daily from the treasury. Without power, furnaces, hoppers and redstone stop working on those plots. Without water, buckets and cauldrons stop working. Bills left unpaid for more than 2 days cut off both until the town pays.
+- **Building permits:** big builds need a permit approved by both the mayor and staff (the government). The mayor can require permits on the town's shared plots. Then only the plot's owner, its members and people with an approved permit can build there.
+- **Local laws:** towns vote on laws for their shared plots: **No PvP**, **Curfew** (10 PM to 6 AM Eastern, people from outside the town can't come on) and **No fire**. A vote lasts 2 days.
+- **Needs the update:** the in-game part uses **GalaxyLink 2.152.0**. The website part works now.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
