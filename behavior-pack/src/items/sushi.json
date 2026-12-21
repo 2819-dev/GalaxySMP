@@ -1,0 +1,39 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "galaxysmp:sushi",
+      "menu_category": {
+        "category": "items",
+        "group": "itemGroup.name.miscFood"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "galaxysmp_sushi"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "Sushi"
+      },
+      "minecraft:max_stack_size": 64,
+      "minecraft:food": {
+        "nutrition": 5,
+        "saturation_modifier": 0.6,
+        "can_always_eat": false
+      },
+      "minecraft:use_animation": "eat",
+      "minecraft:use_modifiers": {
+        "use_duration": 1.6,
+        "movement_modifier": 0.35
+      },
+      "minecraft:tags": {
+        "tags": [
+          "galaxysmp:dish",
+          "minecraft:is_food"
+        ]
+      }
+    }
+  }
+}

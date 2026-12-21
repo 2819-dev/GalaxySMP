@@ -393,6 +393,12 @@ class Social:
         except Exception:
             pass
         lines.append(f"§7Blocks mined: §f{st.get('mined', 0)}   §7Kills: §f{st.get('kills', 0)}")
+        try:
+            lic = self.plugin.school.license_names(xuid)
+            if lic:
+                lines.append(f"§7Licenses: §f{', '.join(lic)}")
+        except Exception:
+            pass
         if online_player is not None:
             lines.append(f"§7Friends: §f{len(self.friends(online_player))}")
             lines.append(f"§aOnline §7· {self.where(online_player)}")

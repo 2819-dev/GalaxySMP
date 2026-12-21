@@ -49,8 +49,21 @@ MODELS = [
     ("Sports Car", 4000000, 2, 4, "The fastest car on the server. Convertible."),
     ("Pickup", 2000000, 4, 2, "Two in the cab, two in the back."),
 ]
-COLORS = ["Galaxy Blue", "Red", "Black", "White", "Silver", "Green", "Yellow", "Purple"]
-COLOR_CODES = ["§9", "§c", "§8", "§f", "§7", "§2", "§e", "§5"]
+COLORS = ["Galaxy Blue", "Red", "Black", "White", "Silver", "Green", "Yellow", "Purple",
+          # special paints: only from a tuning shop (tuning.py)
+          "Matte Black", "Chrome", "Gold", "Hot Pink", "Sunset Orange", "Teal"]
+COLOR_CODES = ["§9", "§c", "§8", "§f", "§7", "§2", "§e", "§5", "§0", "§f", "§6", "§d", "§6", "§3"]
+BASIC_COLORS = 8               # the DMV paints the first 8; the rest are special paints
+TUNE_NAMES = ["Stock", "Stage 1", "Stage 2", "Stage 3"]   # engine tune (the add-on's galaxysmp:tune: +10% speed a stage)
+HORN_ITEM = "galaxysmp:car_horn"
+# horn key -> (name, sound, pitch)
+HORNS = {
+    "classic": ("Classic", "note.didgeridoo", 1.4),
+    "air": ("Air Horn", "raid.horn", 1.6),
+    "goat": ("Goat Horn", "horn.call.0", 1.0),
+    "melody": ("Melody", "note.pling", 1.0),
+    "bell": ("Bell", "note.bell", 1.2),
+}
 LICENSE_FEE = 100000           # $1,000
 REPAINT_FEE = 75000            # $750
 PLATE_FEE = 200000             # $2,000 for a custom plate
@@ -160,6 +173,7 @@ class Cars:
         self.recent = {}       # car id -> when a driver last got in (the taken tag can be half a second behind)
         self.expecting = None  # car id being summoned right now
         self.last_out = {}     # xuid -> when they last brought a car out
+        self.honked = {}       # car id -> when its horn last sounded
         self.ticks = 0
 
     # ---------- storage ----------
@@ -212,6 +226,9 @@ class Cars:
         if lic is not None:
             return ui.say(player, "info", "You already have a driver's license.") if lic.get("status") == "valid" else \
                 ui.say(player, "bad", "Your license is suspended. Talk to staff to get it back.")
+        school = getattr(self.plugin, "school", None)
+        if school is not None and not player.is_op and not school.has(x, "driving"):
+            return ui.say(player, "bad", "Pass Driving School first. It's free: type /school or visit the school.")
         if not self.eco.charge(player, LICENSE_FEE):
             return ui.say(player, "bad", f"A driver's license costs {money.fmt(LICENSE_FEE)}.")
         taken = {l.get("number") for l in self.licenses.values()}
@@ -221,6 +238,12 @@ class Cars:
         player.send_message(f"§a§lYou passed!§r §fHere's your driver's license, §b{number}§f. §7Drive safe.")
         self.celebrate(player, "§bDriver's license", f"§fNo. {number}")
         return True
+
+    def driving_school_line(self, player):
+        school = getattr(self.plugin, "school", None)
+        if school is None or school.has(player.xuid, "driving"):
+            return "§aPassed"
+        return "§eNot yet §7(free, /school)"
 
     def set_license(self, sender, name, action):
         """Staff: suspend, restore or revoke a license by gamertag."""
@@ -369,6 +392,45 @@ class Cars:
             actor.name_tag = f"§f{car['plate']}"
         except Exception:
             pass
+        if car.get("tune"):
+            self.cmd(f"execute in overworld run event entity @e[type={CAR},tag={TAG}_{cid}] galaxysmp:tune_{int(car['tune'])}")
+
+    # ---------- the horn ----------
+    def on_use(self, event):
+        """PlayerInteractEvent with the Car Horn: honk the car this player is driving."""
+        from endstone_galaxylink.borders import item_id
+        if item_id(event.item) != HORN_ITEM:
+            return False
+        p = event.player
+        x = str(p.xuid)
+        cid = next((c for c, d in self.driving.items() if d == x), None)
+        now = time.time()
+        if cid is None:
+            try:
+                p.send_tip("§7Use the horn while driving.")
+            except Exception:
+                pass
+            return True
+        if now - self.honked.get(cid, 0) < 0.8:
+            return True
+        self.honked[cid] = now
+        name, sound, pitch = HORNS.get(self.cars[cid].get("horn") or "classic", HORNS["classic"])
+        self.cmd(f"execute in overworld as @e[type={CAR},tag={TAG}_{cid}] at @s run playsound {sound} @a ~ ~ ~ 2 {pitch}")
+        return True
+
+    def give_horn(self, player):
+        try:
+            for slot in range(36):
+                it = player.inventory.get_item(slot)
+                if it is not None and str(getattr(it.type, "id", it.type)) == HORN_ITEM:
+                    return ui.say(player, "info", "You already have a Car Horn.")
+        except Exception:
+            pass
+        try:
+            money.give(player, money.make_stacks(HORN_ITEM, 1))
+            ui.say(player, "good", "Here's your Car Horn. Hold it and press use while driving to honk.")
+        except Exception:
+            ui.say(player, "bad", "Make room in your inventory first.")
 
     def put_away(self, cid, quiet=False, player=None):
         if player is not None and (self.cars.get(cid) or {}).get("broken"):
@@ -575,6 +637,8 @@ class Cars:
                  "\n".join([ui.kv("Plate", car["plate"]), ui.kv("Colour", COLOR_CODES[car["color"]] + COLORS[car["color"]]),
                             ui.kv("Where", where), ui.kv("Fuel", ui.meter(round(fuel_of(car)), 100, 10, "§a" if fuel_of(car) >= 20 else "§c") + "§7%"),
                             ui.kv("Condition", "§cCrashed: won't start" if broken else "§aGood"),
+                            ui.kv("Engine", TUNE_NAMES[int(car.get("tune") or 0)]),
+                            ui.kv("Horn", HORNS.get(car.get("horn") or "classic", HORNS["classic"])[0]),
                             ui.kv("Insurance", f"{plan['name']} ({plan['cover']}%)" if plan else "§7None"),
                             ui.kv("Doors", "Locked" if car.get("locked", True) else "§aUnlocked"),
                             ui.kv("Keys given", ", ".join(keys.values()) or "nobody")])]
@@ -604,6 +668,8 @@ class Cars:
                                   else "Only you and key holders get in"),
                         icon="textures/ui/gsmp_mi_unlock" if locked else "textures/ui/gsmp_mi_lock", on_click=lambda p: self.toggle_lock(p, cid))
         form.add_button(ui.button("Keys", "Let a friend drive your car"), icon=KEY_ICON, on_click=lambda p: self.keys_page(p, cid))
+        form.add_button(ui.button("Get a Car Horn", "Hold it while driving and press use to honk"), icon="textures/ui/gsmp_mi_music",
+                        on_click=self.give_horn)
         if mine:
             form.add_button(ui.button("Insurance", f"{plan['name']}, {plan['cover']}%" if plan else "Not insured"),
                             icon="textures/ui/gsmp_mi_shield", on_click=lambda p: self.plans_for(p, cid))
@@ -696,6 +762,10 @@ class Cars:
         if stations is not None:
             form.add_button(ui.button("Open a gas station", f"Buy a Fuel Pump · {money.fmt(stations.PUMP_PRICE)}"), icon="textures/ui/gsmp_mi_fuel",
                             on_click=stations.buy_pump)
+        tuning = getattr(self.plugin, "tuning", None)
+        if tuning is not None:
+            form.add_button(ui.button("Open a tuning shop", f"Buy a Tuning Station · {money.fmt(tuning.STATION_PRICE)}"),
+                            icon="textures/ui/gsmp_mi_wrench", on_click=tuning.buy_station)
         if player.is_op:
             form.add_button(ui.button("Licenses (staff)", f"{len(self.licenses)} issued"), icon="textures/ui/gsmp_mi_shield", on_click=self.staff_list)
         ui.close(form)
@@ -706,7 +776,7 @@ class Cars:
         if lic is None:
             form = ActionForm(title=ui.title("Driver's license", "money"), content=ui.page([
                 ui.intro("You need a license to drive any car, even your own. Passengers don't."),
-                ui.kv("Fee", money.fmt(LICENSE_FEE)),
+                ui.kv("Fee", money.fmt(LICENSE_FEE)) + "\n" + ui.kv("Driving School", self.driving_school_line(player)),
                 "§7Drive safely: staff can suspend a license for reckless driving or running people over.",
             ]))
             form.add_button(ui.button(f"Get my license · {money.fmt(LICENSE_FEE)}", "It's yours for good"), icon=LICENSE_ICON,
@@ -737,7 +807,7 @@ class Cars:
         form = ActionForm(title=ui.title(name, "money"), content=ui.page([
             ui.intro(about), ui.kv("Seats", seats) + "\n" + ui.kv("Speed", speed_dots(speed)) + "\n" + ui.kv("Price", money.fmt(price)),
             "§7Pick a colour."]))
-        for c, cname in enumerate(COLORS):
+        for c, cname in enumerate(COLORS[:BASIC_COLORS]):
             form.add_button(f"§l{COLOR_CODES[c]}■ §r§l{cname}", on_click=lambda p, c=c: then(p, c))
         ui.back(form, self.showroom)
         player.send_form(form)

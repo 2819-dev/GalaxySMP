@@ -45,6 +45,18 @@ export class CommunityHub extends DurableObject {
       this.handleInternal(event);
       return new Response("ok");
     }
+    if (url.pathname === "/internal/send") { // a message from the phone in game (src/routes/phone.js), checked like any other
+      const { user, msg } = await request.json();
+      const out = [];
+      const fake = { send: (t) => { try { out.push(JSON.parse(t)); } catch { /* ignore */ } } };
+      try {
+        await this.onSend(fake, user, { ...msg, type: "send" });
+      } catch (e) {
+        console.error("hub internal send", e);
+        return Response.json({ type: "error", message: "Something went wrong. Please try again." });
+      }
+      return Response.json(out.find((o) => o.type === "sent" || o.type === "rejected") || { type: "error", message: "That message couldn't be sent." });
+    }
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected WebSocket", { status: 426 });
 
     const user = JSON.parse(request.headers.get("X-GSMP-User"));

@@ -83,6 +83,8 @@ class PlotPlus:
         lines = [f"§l{self.plots.label(plot)}§r"]
         if r:
             lines.append(f"§eRented by {r['name']} for {self.left(r['until'])} more.")
+        if l and l.get("agent"):
+            lines.append(f"§7Your real estate agent: §f{l['agent']}")
         if l:
             lines.append(f"Listed: §a{'for sale at ' + money.exact(l['price']) if l['type'] == 'sell' else 'for rent at ' + money.exact(l['price']) + '/day (up to ' + str(l['maxDays']) + ' days)'}")
         else:
@@ -121,6 +123,9 @@ class PlotPlus:
         plot = self.mine(player, pid)
         if not plot or plot.get("lease"):
             return player.send_message("§cOnly a plot you own can be listed.")
+        mo = getattr(self.plugin, "mortgages", None)
+        if mo is not None and mo.refuse(player, pid, kind):
+            return
         if kind == "sell" and plot.get("rental"):
             return player.send_message("§cWait until the rental ends before selling this plot.")
         plot["listing"] = {"type": kind, "price": int(cents), "maxDays": max(1, min(MAX_RENT_DAYS, int(days))), "at": time.time()}
@@ -139,9 +144,21 @@ class PlotPlus:
             self.push()
             player.send_message("§7Your plot isn't listed any more.")
 
-    def buy(self, xuid, pid, seen=None):
-        """Returns (ok, message). The buyer must be online (they need room for another plot).
-        seen: the price the buyer saw on the website (refused if the seller changed it since)."""
+    def agent_cut(self, plot, agent, buyer_xuid, cents):
+        """A real estate agent's commission (hired on the website): (agent, cents) or (None, 0).
+        Only while the plot still belongs to the owner who hired them, and never to the buyer themselves."""
+        if not isinstance(agent, dict) or not agent.get("xuid"):
+            return None, 0
+        if str(agent.get("owner")) != str(plot.get("owner")) or str(agent["xuid"]) in (str(buyer_xuid), str(plot.get("owner"))):
+            return None, 0
+        bp = max(0, min(1000, int(agent.get("bp") or 0)))
+        return agent, cents * bp // 10_000
+
+    def buy(self, xuid, pid, seen=None, agent=None, paid=False):
+        """Returns (ok, message, paid, commission). The buyer must be online (they need room for another plot).
+        seen: the price the buyer saw on the website (refused if the seller changed it since).
+        agent: the plot's real estate agent ({xuid, name, bp, owner}), paid their commission out of the price.
+        paid: the buyer already paid (a mortgage: their down payment plus the bank's loan), so nothing is charged here."""
         p = self.online(xuid)
         if p is None:
             return False, "You need to be online in Minecraft to buy a plot."
@@ -157,14 +174,24 @@ class PlotPlus:
         price = int(l["price"])
         if seen is not None and int(seen) != price:
             return False, "The seller just changed the price. Check the new price and try again."
-        if not self.eco.charge(p, price):
+        if not paid and not self.eco.charge(p, price):
             return False, f"You need {money.exact(price)} for this plot."
         old, old_name = plot["owner"], plot.get("owner_name")
-        self.eco.add(old, old_name, price)
+        agent, cut = self.agent_cut(plot, agent, p.xuid, price)
+        mo = getattr(self.plugin, "mortgages", None)
+        if mo is not None and mo.bank_of(old) is not None:   # a plot a bank took back: the money goes to the bank
+            mo.paid_to_bank(old, price - cut, self.plots.label(plot))
+        else:
+            self.eco.add(old, old_name, price - cut)
+        if cut:
+            self.eco.add(str(agent["xuid"]), str(agent.get("name") or ""), cut)
+            a = self.online(agent["xuid"])
+            if a is not None:
+                a.send_message(f"§aYou sold §f{self.plots.label(plot)}§a to {p.name}: your commission is §e{money.exact(cut)}§a.")
         sc = getattr(self.plugin, "shopchests", None)
         if plot.get("shop") and sc is not None:
             sc.close_plot(pid, old)
-        plot.update({"owner": str(p.xuid), "owner_name": p.name, "members": {}, "listing": None, "rental": None, "public": False, "claimed_at": time.time()})
+        plot.update({"owner": str(p.xuid), "owner_name": p.name, "members": {}, "roommates": {}, "listing": None, "rental": None, "public": False, "claimed_at": time.time()})
         self.plots.save(pid)
         self.push()
         if not self.plots.has_tool(p, "manager"):
@@ -172,13 +199,14 @@ class PlotPlus:
         p.send_message(f"§a§lYou bought {self.plots.label(plot)}§r§a for §e{money.exact(price)}§a! Manage it with your Plot Manager (clock).")
         seller = self.online(old)
         if seller is not None:
-            seller.send_message(f"§a{p.name} bought your plot {self.plots.label(plot)} for §e{money.exact(price)}§a.")
+            seller.send_message(f"§a{p.name} bought your plot {self.plots.label(plot)} for §e{money.exact(price)}§a."
+                                + (f" §7({money.exact(cut)} went to your agent {agent.get('name')})" if cut else ""))
         market = getattr(self.plugin, "market", None)
         if market is not None:
             market.record_sale("plot", f"{pid}-{int(time.time())}", old, old_name, p.xuid, p.name, self.plots.label(plot), 1, price)
-        return True, f"You bought {self.plots.label(plot)} for {money.exact(price)}."
+        return True, f"You bought {self.plots.label(plot)} for {money.exact(price)}.", price, cut
 
-    def rent(self, xuid, pid, days, seen=None):
+    def rent(self, xuid, pid, days, seen=None, agent=None):
         p = self.online(xuid)
         if p is None:
             return False, "You need to be online in Minecraft to rent a plot."
@@ -196,7 +224,10 @@ class PlotPlus:
         cost = days * int(l["price"])
         if not self.eco.charge(p, cost):
             return False, f"You need {money.exact(cost)} to rent it for {days} day{'s' if days != 1 else ''}."
-        self.eco.add(plot["owner"], plot.get("owner_name"), cost)
+        agent, cut = self.agent_cut(plot, agent, p.xuid, cost)
+        self.eco.add(plot["owner"], plot.get("owner_name"), cost - cut)
+        if cut:
+            self.eco.add(str(agent["xuid"]), str(agent.get("name") or ""), cut)
         members = plot.setdefault("members", {})
         before = members.get(p.name.lower())   # if they were already a member, that comes back when the rental ends
         plot["rental"] = {"xuid": str(p.xuid), "name": p.name, "until": time.time() + days * 86400,
@@ -211,7 +242,7 @@ class PlotPlus:
         market = getattr(self.plugin, "market", None)
         if market is not None:
             market.record_sale("plot", f"r{pid}-{int(time.time())}", plot["owner"], plot.get("owner_name"), p.xuid, p.name, f"{self.plots.label(plot)} ({days}d rent)", days, cost)
-        return True, f"You rented {self.plots.label(plot)} for {days} days."
+        return True, f"You rented {self.plots.label(plot)} for {days} days.", cost, cut
 
     def tick(self):
         """Every minute: rentals that ran out, and apartment rent paid to the server."""
@@ -264,13 +295,47 @@ class PlotPlus:
         if voice is not None and getattr(voice, "ws", None):
             voice.send_json({"type": "plot_listings", "plots": self.payload()})
 
+    def agent_list(self, msg):
+        """A real estate agent (or the owner) lists, re-prices or unlists a plot from the website. The website checked
+        the deal; here the plot must still belong to the owner who hired the agent."""
+        plot = self.plots.plots.get(int(msg.get("id")))
+        if not plot or plot.get("owner") != str(msg.get("owner")) or plot.get("kind") != "plot" or plot.get("status") != "ready":
+            return {"ok": False, "gone": True, "message": "That plot has a new owner (or is gone), so the deal ended."}
+        if plot.get("lease"):
+            return {"ok": False, "message": "This apartment is rented from the server, so it can't be sold or rented out."}
+        mo = getattr(self.plugin, "mortgages", None)
+        if msg.get("op") != "unlist" and mo is not None and mo.locked(plot["id"]):
+            return {"ok": False, "message": "This plot has a mortgage. The owner has to pay it off in #Bank before it can be sold or rented out."}
+        if msg.get("op") == "unlist":
+            plot["listing"] = None
+        else:
+            kind = "rent" if msg.get("kind") == "rent" else "sell"
+            if kind == "sell" and plot.get("rental"):
+                return {"ok": False, "message": "Someone is renting this plot right now. List it for sale when the rental ends."}
+            plot["listing"] = {"type": kind, "price": max(100, int(msg.get("price") or 0)),
+                               "maxDays": max(1, min(MAX_RENT_DAYS, int(msg.get("days") or 7))), "at": time.time(), "agent": str(msg.get("by") or "")[:32]}
+        self.plots.save(plot["id"])
+        self.push()
+        owner = self.online(plot["owner"])
+        if owner is not None and msg.get("by"):
+            l = plot.get("listing")
+            owner.send_message(f"§7Your agent {msg.get('by')} " + (f"listed §f{self.plots.label(plot)}§7 for {'sale at' if l['type'] == 'sell' else 'rent at'} §e{money.exact(l['price'])}{'/day' if l['type'] == 'rent' else ''}§7." if l else f"took §f{self.plots.label(plot)}§7 off the market."))
+        return {"ok": True, "message": "Done."}
+
     def from_website(self, msg):
+        extra = {}
         try:
             pid = int(msg.get("id"))
-            if msg.get("op") == "buy":
-                ok, text = self.buy(msg.get("xuid"), pid, msg.get("price"))
-            elif msg.get("op") == "rent":
-                ok, text = self.rent(msg.get("xuid"), pid, int(msg.get("days") or 1), msg.get("price"))
+            op = msg.get("op")
+            if op in ("list", "unlist"):
+                extra = self.agent_list(msg)
+                ok, text = extra.pop("ok"), extra.pop("message")
+            elif op in ("buy", "rent"):
+                res = (self.buy(msg.get("xuid"), pid, msg.get("price"), msg.get("agent")) if op == "buy"
+                       else self.rent(msg.get("xuid"), pid, int(msg.get("days") or 1), msg.get("price"), msg.get("agent")))
+                ok, text = res[0], res[1]
+                if ok:
+                    extra = {"paid": res[2], "commission": res[3]}
             else:
                 ok, text = False, "Unknown action."
         except Exception as e:
@@ -278,7 +343,7 @@ class PlotPlus:
             ok, text = False, "Something went wrong. Nothing was taken."
         voice = getattr(self.plugin, "_voice", None)
         if voice:
-            voice.send_json({"type": "answer", "req": msg.get("req"), "ok": ok, "message": text})
+            voice.send_json({"type": "answer", "req": msg.get("req"), "ok": ok, "message": text, **extra})
 
     # ---------- upgrades ----------
     def base_price(self):

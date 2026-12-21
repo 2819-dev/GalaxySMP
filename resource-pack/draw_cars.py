@@ -44,9 +44,18 @@ COLORS = [
     ("Green", ["#2f8a4c", "#2a7f45", "#359553", "#25733e"]),
     ("Yellow", ["#e8b52e", "#dcaa27", "#f0bf3c", "#cf9d20"]),
     ("Purple", ["#6b3fc4", "#6239b6", "#7446cf", "#5833a6"]),
+    # special paints (tuning shops only, GalaxyLink tuning.py)
+    ("Matte Black", ["#17181b", "#161719", "#191a1d"]),
+    ("Chrome", ["#b9c2cc", "#8e99a6", "#eef3f8", "#a3adb8"]),
+    ("Gold", ["#c8952a", "#a87a1c", "#f2d264", "#b8871f"]),
+    ("Hot Pink", ["#e05a9c", "#d65193", "#ea68a8", "#c84787"]),
+    ("Sunset Orange", ["#e8742a", "#dd6b23", "#f07f35", "#cf611c"]),
+    ("Teal", ["#1fa59a", "#1a998f", "#25b1a5", "#178a81"]),
 ]
+BASIC_COLORS = 8           # the DMV sells the first 8; the rest are special paints from tuning shops
 # speed of each model with the engine on (minecraft:movement; a player walks at 0.1, a fast horse is about 0.33)
 SPEED = [0.2, 0.3, 0.38, 0.28]
+TUNE = [1.0, 1.1, 1.2, 1.3]   # engine upgrades from tuning shops: stage 0 (stock) to stage 3
 
 CAR_MAT = {
     "tire": speckle_tile(["#202124", "#1b1c1f", "#26272a", "#2c2d30"], "tire"),
@@ -282,7 +291,8 @@ def entity_json(all_seats):
         groups[f"galaxysmp:seats_{name}"] = {"minecraft:rideable": {
             "seat_count": len(seats), "controlling_seat": 0, "crouching_skip_interact": True, "pull_in_entities": False,
             "family_types": ["player"], "interact_text": "action.interact.ride.galaxysmp_car", "seats": seat_list(seats)}}
-        groups[f"galaxysmp:engine_{name}"] = {"minecraft:movement": {"value": SPEED[m]}}
+        for t, k in enumerate(TUNE):
+            groups[f"galaxysmp:engine_{name}_{t}"] = {"minecraft:movement": {"value": round(SPEED[m] * k, 3)}}
         for col in range(len(COLORS)):
             events[f"galaxysmp:spawn_{m}_{col}"] = {
                 "set_property": {"galaxysmp:model": m, "galaxysmp:color": col},
@@ -291,11 +301,14 @@ def entity_json(all_seats):
     groups["galaxysmp:despawn"] = {"minecraft:instant_despawn": {}}
     for col in range(len(COLORS)):
         events[f"galaxysmp:paint_{col}"] = {"set_property": {"galaxysmp:color": col}}
-    engines = [f"galaxysmp:engine_{n}" for n in MODELS]
+    engines = [f"galaxysmp:engine_{n}_{t}" for n in MODELS for t in range(len(TUNE))]
     events["galaxysmp:engine_on"] = {"sequence": [
         {"remove": {"component_groups": ["galaxysmp:engine_off"] + engines}, "set_property": {"galaxysmp:engine": 1}}] + [
-        {"filters": {"test": "int_property", "domain": "galaxysmp:model", "operator": "==", "value": m},
-         "add": {"component_groups": [f"galaxysmp:engine_{n}"]}} for m, n in enumerate(MODELS)]}
+        {"filters": {"all_of": [{"test": "int_property", "domain": "galaxysmp:model", "operator": "==", "value": m},
+                                {"test": "int_property", "domain": "galaxysmp:tune", "operator": "==", "value": t}]},
+         "add": {"component_groups": [f"galaxysmp:engine_{n}_{t}"]}} for m, n in enumerate(MODELS) for t in range(len(TUNE))]}
+    for t in range(len(TUNE)):
+        events[f"galaxysmp:tune_{t}"] = {"set_property": {"galaxysmp:tune": t}}
     events["galaxysmp:engine_off"] = {"remove": {"component_groups": engines}, "add": {"component_groups": ["galaxysmp:engine_off"]},
                                       "set_property": {"galaxysmp:engine": 0}}
     events["galaxysmp:now_empty"] = {"remove": {"component_groups": engines}, "add": {"component_groups": ["galaxysmp:engine_off"]},
@@ -340,6 +353,7 @@ def entity_json(all_seats):
                 "galaxysmp:model": {"type": "int", "range": [0, len(MODELS) - 1], "default": 1, "client_sync": True},
                 "galaxysmp:color": {"type": "int", "range": [0, len(COLORS) - 1], "default": 0, "client_sync": True},
                 "galaxysmp:engine": {"type": "int", "range": [0, 1], "default": 0, "client_sync": True},
+                "galaxysmp:tune": {"type": "int", "range": [0, len(TUNE) - 1], "default": 0},
                 "galaxysmp:occupied": {"type": "int", "range": [0, 1], "default": 0},
             }},
         "component_groups": groups, "components": components, "events": events}}
@@ -419,6 +433,37 @@ def preview(models, path, scale=5, cols=4):
     sheet.save(path)
 
 
+HORN_ITEM = {"format_version": "1.21.40", "minecraft:item": {
+    "description": {"identifier": "galaxysmp:car_horn", "menu_category": {"category": "items"}},
+    "components": {"minecraft:icon": {"textures": {"default": "galaxysmp_car_horn"}},
+                   "minecraft:display_name": {"value": "§fCar Horn §7(use while driving)"},
+                   "minecraft:max_stack_size": 1,
+                   "minecraft:use_modifiers": {"use_duration": 0.05},
+                   "minecraft:cooldown": {"category": "galaxysmp_car_horn", "duration": 0.6}}}}
+
+
+def horn_icon():
+    """16 x 16, vanilla item style: a brass horn bell with a black rubber bulb, light from the top left."""
+    im = Image.new("RGBA", (16, 16), CLEAR)
+    G, Gl, Gd, B, Bl, O = hx("#e6b93a"), hx("#f8dc76"), hx("#a8801f"), hx("#26272a"), hx("#45474c"), hx("#3b2a0c")
+    bulb = [(2, 3), (3, 2), (4, 2), (5, 3), (2, 4), (3, 4), (4, 4), (5, 4), (2, 5), (3, 5), (4, 5), (5, 5), (3, 6), (4, 6)]
+    for x, y in bulb:
+        im.putpixel((x, y), B)
+    im.putpixel((3, 3), Bl); im.putpixel((4, 3), Bl)
+    for k in range(6):                       # the brass tube, down and to the right
+        im.putpixel((5 + k, 6 + k // 2), G)
+        im.putpixel((5 + k, 7 + k // 2), Gd)
+    im.putpixel((6, 6), Gl)
+    for y in range(7, 15):                   # the flared bell
+        half = (y - 7) // 2 + 1
+        for x in range(12 - half, 13 + half):
+            if 0 <= x < 16:
+                im.putpixel((x, y), Gl if x < 12 - half + 1 else Gd if x > 12 + half - 1 else G)
+    for x in range(9, 16):
+        im.putpixel((x, 14), O)
+    return im
+
+
 def write(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
@@ -440,16 +485,20 @@ def main():
             if geo is None:
                 geo = geometry(model, W, H, bones)
                 write(os.path.join(RP, "models", "entity", f"galaxysmp_car_{model}.geo.json"), geo)
-            if prev_path and col in ((0, 3), (1, 2), (1, 6), (3, 7))[m]:
+            if prev_path and col in ((0, 9), (1, 8), (10, 6), (3, 13))[m]:
                 shown.append((f"{MODEL_NAMES[m]} ({COLORS[col][0]})",
                               [(c, fn, f.p) for b, i, fn, f in faces for c in [car.bones[b][i]]]))
     write(os.path.join(BP, "entities", "car.json"), entity_json(all_seats))
+    write(os.path.join(BP, "items", "car_horn.json"), HORN_ITEM)
+    horn_icon().save(os.path.join(RP, "textures", "items", "galaxysmp_car_horn.png"))
+    S.merge_json(os.path.join(RP, "textures", "item_texture.json"), "texture_data",
+                 {"galaxysmp_car_horn": {"textures": "textures/items/galaxysmp_car_horn"}})
     write(os.path.join(RP, "entity", "car.entity.json"), client_json())
     write(os.path.join(RP, "render_controllers", "car.render_controllers.json"), render_controller())
     write(os.path.join(RP, "animations", "car.animation.json"), animation())
     lang_path = os.path.join(RP, "texts", "en_US.lang")
     lines = open(lang_path, encoding="utf-8").read().splitlines()
-    mine = ["entity.galaxysmp:car.name=Car", "action.interact.ride.galaxysmp_car=Get in"]
+    mine = ["entity.galaxysmp:car.name=Car", "action.interact.ride.galaxysmp_car=Get in", "item.galaxysmp:car_horn.name=Car Horn"]
     lines = [l for l in lines if l.split("=")[0] not in {x.split("=")[0] for x in mine}] + mine
     with open(lang_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

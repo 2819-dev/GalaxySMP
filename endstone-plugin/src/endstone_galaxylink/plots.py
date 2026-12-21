@@ -49,6 +49,7 @@ TYPES = ["Plot (players can claim it)", "Protected area (like spawn)", "Shop plo
 LEASE_DAYS = 30         # the most days of apartment rent paid ahead
 LEASE_GRACE = 3 * 86400 # unpaid rent: the apartment is freed this long after the lease ran out
 NO_BOTTOM = -10 ** 9
+MAX_ROOMMATES = 3       # people who live in an apartment with its owner (they share the rent, chests and fridge)
 CLAIM_LEVELS = [("all", "Everyone"), ("plus", "Galaxy+ and Pro+ only"), ("pro", "Galaxy Pro+ only")]
 PLAN_LEVEL = {"free": 0, "plus": 1, "pro": 2}
 AREA_FLAGS = [("doors", "Players can use doors, gates, buttons and levers"),
@@ -56,9 +57,9 @@ AREA_FLAGS = [("doors", "Players can use doors, gates, buttons and levers"),
               ("pvp", "Players can fight each other (PvP)"),
               ("explosions", "Explosions can break blocks")]
 DOORS = ("door", "trapdoor", "fence_gate", "button", "lever")
-CONTAINERS = ("chest", "barrel", "shulker_box", "furnace", "smoker", "hopper", "dropper", "dispenser",
+CONTAINERS = ("fridge", "chest", "barrel", "shulker_box", "furnace", "smoker", "hopper", "dropper", "dispenser",
               "brewing_stand", "crafter", "decorated_pot", "chiseled_bookshelf", "lectern", "jukebox")
-HARMLESS = ("computer", "crafting_table", "enchanting_table", "cartography_table", "smithing_table", "stonecutter",
+HARMLESS = ("sofa", "armchair", "tv", "computer", "crafting_table", "enchanting_table", "cartography_table", "smithing_table", "stonecutter",
             "grindstone", "loom", "bell", "ender_chest")
 
 
@@ -239,6 +240,8 @@ class Plots:
             return "owner"
         if plot.get("owner") == str(player.xuid):
             return "owner"
+        if str(player.xuid) in (plot.get("roommates") or {}):
+            return "builder"   # roommates live there: they build and use everything like the owner
         m = (plot.get("members") or {}).get(player.name.lower())
         if m:
             return m["role"]
@@ -353,6 +356,16 @@ class Plots:
                 return
             if plot is None or p.is_op:
                 return
+            towns = getattr(self.plugin, "towns", None)
+            if towns is not None and plot.get("town"):   # power or water switched off (or cut) on a town's shared plot
+                item_type = getattr(event.item, "type", "") if event.has_item else ""
+                item_id = str(getattr(item_type, "id", item_type))
+                block_id = str(getattr(event.block.type, "id", event.block.type))
+                why = towns.utility_block(plot, block_id, item_id) or towns.no_fire(plot, item_id)
+                if why:
+                    event.is_cancelled = True
+                    p.send_popup(why)
+                    return
             if self.may_use(p, plot, event.block.type):
                 # Using an item on a block (buckets, flint and steel...) counts as building.
                 if event.has_item and not self.may_build(p, plot) and self._places_something(event.item):
@@ -425,6 +438,9 @@ class Plots:
         plot = self.at(victim.dimension.name, math.floor(l.x), math.floor(l.y), math.floor(l.z))
         if plot and plot["kind"] == "area" and not (plot.get("flags") or {}).get("pvp"):
             event.is_cancelled = True
+        towns = getattr(self.plugin, "towns", None)
+        if plot and towns is not None and plot.get("town") and towns.no_pvp(plot):   # a town law: no fighting on its plots
+            event.is_cancelled = True
 
     STEP = {"DOWN": (0, -1, 0), "UP": (0, 1, 0), "NORTH": (0, 0, -1), "SOUTH": (0, 0, 1), "WEST": (-1, 0, 0), "EAST": (1, 0, 0)}
 
@@ -463,7 +479,7 @@ class Plots:
         if bc is not None and bc.building(player):
             return
         try:
-            kind = "manager" if self.owned(player.xuid) else "shovel"
+            kind = "manager" if self.owned(player.xuid) or self.roommate_of(player.xuid) else "shovel"
             if self.has_tool(player, kind):
                 return
             if player.inventory.first_empty < 0:
@@ -710,7 +726,7 @@ class Plots:
 
     def pay_rent(self, player, pid, days, auto):
         plot = self.plots.get(pid)
-        if not plot or plot.get("owner") != str(player.xuid) or not plot.get("lease"):
+        if not plot or not plot.get("lease") or not (plot.get("owner") == str(player.xuid) or str(player.xuid) in (plot.get("roommates") or {})):
             return player.send_message("§cYou don't rent this apartment any more.")
         l = plot["lease"]
         start = max(time.time(), l["until"])
@@ -732,25 +748,179 @@ class Plots:
             if not l or not plot.get("owner") or plot.get("status") != "ready":
                 continue
             owner = next((p for p in self.plugin.server.online_players if str(p.xuid) == plot["owner"]), None)
-            if l["until"] <= now and l.get("auto") and self.eco.take(plot["owner"], int(l["rent"])):
+            if l["until"] <= now and l.get("auto") and self.collect_rent(plot):
                 l["until"] += 86400
                 l["warned"] = False
                 self.save(pid)
-                if owner is not None:
-                    owner.send_message(f"§7Paid {money.exact(l['rent'])} rent for {self.label(plot)} (one more day).")
                 continue
             if l["until"] <= now - LEASE_GRACE:
                 self.plugin.logger.info(f"{self.label(plot)}: rent unpaid for {LEASE_GRACE // 86400} days; freed from {plot.get('owner_name')}")
+                everyone = self.residents_online(plot)
                 self.unclaim(owner, pid, by_admin=True, quiet=True)
-                if owner is not None:
-                    owner.send_message(f"§c{self.label(plot)} was freed: its rent wasn't paid for {LEASE_GRACE // 86400} days.")
+                for q in everyone:
+                    q.send_message(f"§c{self.label(plot)} was freed: its rent wasn't paid for {LEASE_GRACE // 86400} days.")
                 continue
             soon = l["until"] - now < (0 if l.get("auto") else 86400)
             if soon and not l.get("warned"):
                 l["warned"] = True
                 self.save(pid)
-                if owner is not None:
-                    self.lease_reminder(owner, plot)
+                for q in self.residents_online(plot):
+                    self.lease_reminder(q, plot)
+
+    def residents_online(self, plot):
+        """The owner and roommates who are online."""
+        who = {str(plot.get("owner"))} | set(plot.get("roommates") or {})
+        return [p for p in self.plugin.server.online_players if str(p.xuid) in who]
+
+    @staticmethod
+    def rent_shares(rent, roommates):
+        """(each roommate's share, the owner's share) of a day's rent: split evenly, the owner pays what's left over."""
+        n = len(roommates) + 1
+        each = int(rent) // n
+        return each, int(rent) - each * (n - 1)
+
+    def collect_rent(self, plot):
+        """A day's rent, split between the owner and roommates. A roommate who can't pay is covered by the owner; if the
+        owner can't pay their part either, nobody pays (what was taken goes back) and the rent is overdue."""
+        l = plot["lease"]
+        mates = plot.get("roommates") or {}
+        each, _ = self.rent_shares(l["rent"], mates)
+        taken = [x for x in mates if each and self.eco.take(x, each)]
+        owner_due = int(l["rent"]) - each * len(taken)
+        if owner_due and not self.eco.take(plot["owner"], owner_due):
+            for x in taken:
+                self.eco.add(x, None, each)
+            return False
+        for q in self.residents_online(plot):
+            mine = owner_due if str(q.xuid) == plot["owner"] else each if str(q.xuid) in taken else 0
+            q.send_message(f"§7Rent for {self.label(plot)} paid for one more day" + (f" (your share: {money.exact(mine)})." if mine else "."))
+        return True
+
+    # ---------- roommates (apartments) ----------
+    def roommate_of(self, xuid):
+        """Apartments where this player lives as a roommate."""
+        return [p for p in self.plots.values() if p.get("owner") and str(xuid) in (p.get("roommates") or {})]
+
+    def roommates_menu(self, player, pid):
+        plot = self.plots.get(pid)
+        if not plot or plot.get("owner") != str(player.xuid):
+            return
+        mates = plot.get("roommates") or {}
+        lines = [ui.intro(f"Roommates live in {self.label(plot)} with you: they can build, open the chests and share the fridge.")]
+        if plot.get("lease"):
+            each, mine = self.rent_shares(plot["lease"]["rent"], mates)
+            lines.append(ui.kv("Rent", f"{money.exact(plot['lease']['rent'])}/day: you {money.exact(mine)}"
+                               + (f", each roommate {money.exact(each)}" if mates else ""), 8))
+            lines.append("§7If a roommate can't pay their share, you pay it.")
+        form = ActionForm(title=ui.title("Roommates", "build"), content=ui.page(lines))
+        if len(mates) < MAX_ROOMMATES:
+            form.add_button(ui.button("Invite a roommate", f"{len(mates)}/{MAX_ROOMMATES} · they must be online", "§2"),
+                            icon="textures/ui/gsmp_mi_invite", on_click=lambda p: self.invite_form(p, pid))
+        for x, m in mates.items():
+            form.add_button(ui.button(m["name"], "Tap to ask them to move out"), icon="textures/ui/gsmp_mi_users",
+                            on_click=lambda p, x=x: self.remove_roommate(p, pid, x))
+        ui.back(form, lambda p: self.manage(p, pid))
+        player.send_form(form)
+
+    def invite_form(self, player, pid):
+        plot = self.plots.get(pid)
+        if not plot:
+            return
+        mates = plot.get("roommates") or {}
+        others = sorted((p for p in self.plugin.server.online_players if str(p.xuid) != str(player.xuid) and str(p.xuid) not in mates),
+                        key=lambda p: p.name.lower())
+        if not others:
+            return player.send_message("§7Nobody else is online to invite right now.")
+
+        def submit(p, data):
+            try:
+                i = int(json.loads(data)[0])
+            except (ValueError, TypeError, IndexError):
+                return
+            if 0 <= i < len(others):
+                self.invite(p, pid, others[i])
+        player.send_form(ModalForm(title=ui.title("Invite a roommate", "build"), controls=[
+            Dropdown("Who", [p.name for p in others], 0)], submit_button="Invite", on_submit=submit))
+
+    def invite(self, owner, pid, target):
+        plot = self.plots.get(pid)
+        if not plot or plot.get("owner") != str(owner.xuid) or not plot.get("apt"):
+            return
+        if len(plot.get("roommates") or {}) >= MAX_ROOMMATES:
+            return owner.send_message(f"§cAn apartment can have {MAX_ROOMMATES} roommates.")
+        share = ""
+        if plot.get("lease"):
+            each, _ = self.rent_shares(plot["lease"]["rent"], dict(plot.get("roommates") or {}, new=1))
+            share = f" Your share of the rent would be §e{money.exact(each)}§r a day."
+        owner_uid = owner.unique_id
+
+        def no(p):
+            o = self.plugin.server.get_player(owner_uid)
+            if o is not None:
+                o.send_message(f"§7{p.name} said no to living in {self.label(plot)}.")
+        form = ActionForm(title=ui.title("Roommate invite", "build"), content=ui.page([
+            ui.intro(f"{owner.name} invited you to live in {self.label(plot)}."),
+            "You could build there, open its chests and share the fridge." + share,
+        ]))
+        form.add_button(ui.button("Move in", "Become a roommate", "§2"), icon="textures/ui/gsmp_mi_check",
+                        on_click=lambda p: self.accept(p, pid, str(owner.xuid)))
+        form.add_button(ui.button("No thanks", ""), icon="textures/ui/gsmp_mi_close", on_click=no)
+        target.send_form(form)
+        owner.send_message(f"§aInvited {target.name}. §7They'll see the invite on their screen.")
+
+    def accept(self, player, pid, owner_xuid):
+        plot = self.plots.get(pid)
+        if not plot or plot.get("owner") != owner_xuid:
+            return player.send_message("§cThat invite isn't valid any more.")
+        mates = plot.setdefault("roommates", {})
+        if len(mates) >= MAX_ROOMMATES:
+            return player.send_message("§cThat apartment is full.")
+        if self.roommate_of(player.xuid) or self.owned(player.xuid, "apt"):
+            return player.send_message("§cYou already live in an apartment. Move out of it first.")
+        mates[str(player.xuid)] = {"name": player.name, "since": time.time()}
+        self.save(pid)
+        player.send_message(f"§aYou moved into {self.label(plot)}! §7Manage it with your Plot Manager (clock).")
+        if not self.has_tool(player, "manager"):
+            self.give_tool(player, "manager")
+        for q in self.residents_online(plot):
+            if str(q.xuid) != str(player.xuid):
+                q.send_message(f"§a{player.name} moved into {self.label(plot)}.")
+
+    def remove_roommate(self, player, pid, xuid):
+        """The owner asks a roommate to move out, or a roommate leaves."""
+        plot = self.plots.get(pid)
+        if not plot or not (plot.get("owner") == str(player.xuid) or str(player.xuid) == xuid):
+            return
+        m = (plot.get("roommates") or {}).pop(xuid, None)
+        if not m:
+            return
+        self.save(pid)
+        player.send_message(f"§7{'You moved out of' if str(player.xuid) == xuid else m['name'] + ' moved out of'} {self.label(plot)}.")
+        for q in self.residents_online(plot) + [q for q in self.plugin.server.online_players if str(q.xuid) == xuid]:
+            if str(q.xuid) != str(player.xuid):
+                q.send_message(f"§7{m['name']} moved out of {self.label(plot)}.")
+
+    def roommate_view(self, player, pid):
+        """The Plot Manager for an apartment you live in as a roommate."""
+        plot = self.plots.get(pid)
+        if not plot or str(player.xuid) not in (plot.get("roommates") or {}):
+            return
+        names = ", ".join([plot.get("owner_name") or "?"] + [m["name"] for x, m in plot["roommates"].items() if x != str(player.xuid)])
+        lines = [ui.intro(f"{self.label(plot)} · {plot['dim']} floor y={plot['bottom']}"), ui.kv("Lives here", ui.clip(names, 40), 10)]
+        if plot.get("lease"):
+            each, _ = self.rent_shares(plot["lease"]["rent"], plot["roommates"])
+            lines.append(ui.kv("Rent", self.lease_text(plot), 10) + "\n" + ui.kv("Your share", f"{money.exact(each)} a day", 10))
+        form = ActionForm(title=ui.title("Your home", "build"), content=ui.page(lines))
+        if plot.get("lease"):
+            form.add_button(ui.button("Pay rent", "Pay days ahead for everyone"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.rent_form(p, pid))
+        center = ((plot["x1"] + plot["x2"]) // 2, plot["y0"] + 1, (plot["z1"] + plot["z2"]) // 2)
+        if getattr(self.plugin, "teleports", None):
+            form.add_button(ui.button("Go home", "Teleport to the apartment"), icon="textures/ui/gsmp_mi_home",
+                            on_click=lambda p: self.plugin.teleports.go(p, lambda: {"dim": plot["dim"], "x": center[0] + 0.5, "y": center[1], "z": center[2] + 0.5}, self.label(plot)))
+        form.add_button(ui.button("Move out", "Stop living here", "§c"), icon="textures/ui/gsmp_mi_door",
+                        on_click=lambda p: self.remove_roommate(p, pid, str(p.xuid)))
+        ui.close(form)
+        player.send_form(form)
 
     def lease_reminder(self, player, plot):
         l = plot["lease"]
@@ -1018,6 +1188,8 @@ class Plots:
             player.send_message("§eThis is already your plot. §7Use your Plot Manager (clock) to manage it.")
             return
         if plot.get("owner"):
+            if (plot.get("listing") or {}).get("type") == "sell":
+                return self.for_sale_form(player, plot)
             player.send_message("§cThis plot is already claimed.")
             return
         if plot.get("status") != "ready":
@@ -1053,6 +1225,34 @@ class Plots:
         ui.close(form, "Not now")
         player.send_form(form)
 
+    def for_sale_form(self, player, plot):
+        """A plot another player is selling (or one a bank took back): buy it outright or with a mortgage."""
+        l = plot.get("listing") or {}
+        price = int(l.get("price") or 0)
+        w, ln = plot["x2"] - plot["x1"] + 1, plot["z2"] - plot["z1"] + 1
+        mo = getattr(self.plugin, "mortgages", None)
+        bank = mo.bank_of(plot.get("owner")) is not None if mo else False
+        form = ActionForm(title=ui.title(f"{self.label(plot)} is for sale"), content=ui.page([
+            ui.intro(f"Sold by {plot.get('owner_name') or 'a player'}" + (" (the bank took it back for a mortgage)" if bank else "") + "."),
+            ui.kv("Price", money.exact(price), 8) + "\n" + ui.kv("Size", f"{w} x {ln} blocks", 8),
+            "§7The builds come with it. Members are cleared when it changes hands.",
+        ]))
+        pp = getattr(self.plugin, "plotplus", None)
+
+        def buy_now(p):
+            ok, text = (pp.buy(p.xuid, plot["id"], price) if pp else (False, "Not available."))[:2]
+            if not ok:
+                p.send_message(f"§c{text}")
+        form.add_button(ui.button("Buy it", f"For {money.exact(price)}", "§2"), icon="textures/ui/gsmp_mi_check", on_click=buy_now)
+        if mo is not None:
+            mo.offer_button(form, price, lambda p: mo.start(p, plot["id"]))
+        ui.close(form, "Not now")
+        player.send_form(form)
+
+    def try_claim_apartment(self, player, plot):
+        shop = self.slot(plot)
+        return self.claim_apartment_form(player, plot, len(self.owned(player.xuid, shop)), self.allowance(player, shop))
+
     def claim_apartment_form(self, player, plot, have, limit):
         w, l = plot["x2"] - plot["x1"] + 1, plot["z2"] - plot["z1"] + 1
         rent, price = int(plot.get("rent") or 0), int(plot.get("price") or 0)
@@ -1072,10 +1272,13 @@ class Plots:
         else:
             form.add_button(ui.button("Claim this apartment", f"For {money.exact(price)}" if price else "Make it yours", "§2"),
                             icon="textures/ui/gsmp_mi_check", on_click=lambda p: self.claim(p, plot["id"]))
+            mo = getattr(self.plugin, "mortgages", None)
+            if mo is not None and price:
+                mo.offer_button(form, price, lambda p: mo.start(p, plot["id"]))
         ui.close(form, "Not now")
         player.send_form(form)
 
-    def claim(self, player, pid, days=None, auto=True):
+    def claim(self, player, pid, days=None, auto=True, paid=False):
         plot = self.plots.get(pid)
         if not plot or plot.get("owner") or plot.get("status") != "ready":
             player.send_message("§cThis plot is already claimed.")
@@ -1089,7 +1292,7 @@ class Plots:
         rent = int(plot.get("rent") or 0) if plot.get("apt") else 0
         days = max(1, min(LEASE_DAYS, int(days or 1)))
         cost = rent * days if rent else int(plot.get("price") or 0) if plot.get("apt") else 0
-        if cost and not self.eco.charge(player, cost):
+        if cost and not paid and not self.eco.charge(player, cost):
             player.send_message(f"§cYou need {money.exact(cost)} for this {self.kind_word(plot)}.")
             return
         self.take_tool(player, "shovel")
@@ -1110,15 +1313,19 @@ class Plots:
     # ---------- the Plot Manager ----------
     def open_manager(self, player):
         mine = self.owned(player.xuid)
-        if not mine:
+        homes = self.roommate_of(player.xuid)
+        if not mine and not homes:
             player.send_message("§eYou don't have a plot yet. §7Claim one with a Plot Claiming Shovel (/plot shovel).")
             return
-        if len(mine) == 1:
-            return self.manage(player, mine[0]["id"])
+        if len(mine) + len(homes) == 1:
+            return self.manage(player, mine[0]["id"]) if mine else self.roommate_view(player, homes[0]["id"])
         form = ActionForm(title=ui.title("Your plots", "build"), content=ui.intro("Choose a plot to manage."))
         for p in mine:
             form.add_button(ui.button(self.label(p), f"{p['x2'] - p['x1'] + 1}x{p['z2'] - p['z1'] + 1} · {len(p.get('members') or {})} members"),
                             icon="textures/ui/gsmp_mi_map", on_click=lambda pl, pid=p["id"]: self.manage(pl, pid))
+        for p in homes:
+            form.add_button(ui.button(self.label(p), f"Your home · {p.get('owner_name')}'s apartment"), icon="textures/ui/gsmp_mi_home",
+                            on_click=lambda pl, pid=p["id"]: self.roommate_view(pl, pid))
         ui.close(form)
         player.send_form(form)
 
@@ -1154,6 +1361,10 @@ class Plots:
         if plot.get("shop"):
             form.add_button(ui.button("Shop name and sign", "Name your shop, sign where you stand", "§6"), icon="textures/ui/gsmp_mi_store",
                             on_click=lambda p: self.shop_sign_form(p, pid))
+        if apt:
+            n = len(plot.get("roommates") or {})
+            form.add_button(ui.button("Roommates", f"{n}/{MAX_ROOMMATES} · share the rent and storage"), icon="textures/ui/gsmp_mi_users",
+                            on_click=lambda p: self.roommates_menu(p, pid))
         if plot.get("lease"):
             form.add_button(ui.button("Pay rent", self.lease_text(plot)[:44]), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.rent_form(p, pid))
         pp = getattr(self.plugin, "plotplus", None)
@@ -1324,6 +1535,9 @@ class Plots:
         if not by_admin:
             if plot.get("owner") != str(player.xuid):
                 return player.send_message("§cThat isn't your plot any more.")
+            mo = getattr(self.plugin, "mortgages", None)
+            if mo is not None and mo.refuse(player, pid, "unclaim"):
+                return
             if plot.get("rental"):
                 return player.send_message("§cThis plot is rented out right now. You can unclaim it when the rental ends.")
         owner = plot.get("owner")
@@ -1341,7 +1555,7 @@ class Plots:
             plot.pop("sign", None)
         # "resetting" right away, so nobody can claim it before the reset (or the new snapshot) has finished.
         had_town = plot.get("town")
-        plot.update({"owner": None, "owner_name": None, "members": {}, "status": "resetting", "public": False, "listing": None, "rental": None, "lease": None, "town": None})
+        plot.update({"owner": None, "owner_name": None, "members": {}, "status": "resetting", "public": False, "listing": None, "rental": None, "lease": None, "town": None, "roommates": {}})
         self.save(pid)
         if had_town and getattr(self.plugin, "towns", None) is not None:
             self.plugin.towns.report_plot(plot)   # no longer shared with the town on the website
@@ -1506,9 +1720,16 @@ class Plots:
         return out
 
     def entering_messages(self):
+        towns = getattr(self.plugin, "towns", None)
         for p in self.plugin.server.online_players:
             key = str(p.unique_id)
             plot = self.at_player(p)
+            if towns is not None:
+                try:
+                    if towns.patrol(p, plot):   # a town's curfew sent them back
+                        continue
+                except Exception:
+                    pass
             now = plot["id"] if plot else None
             if self.inside.get(key) != now:
                 self.inside[key] = now
@@ -1565,6 +1786,14 @@ class Plots:
                 player.send_message("§aHere's your Plot Manager.")
         elif what in ("public", "private", "hidden", "nolocation", "hidelocation", "unlisted"):
             self.set_public_cmd(player, "public" if what == "public" else "hidden" if what in ("private", "hidden") else "location")
+        elif what in ("buy", "mortgage"):
+            plot = self.at_player(player)
+            if plot is None or not (plot.get("listing") or {}).get("type") == "sell" and not (plot.get("apt") and not plot.get("owner") and plot.get("price")):
+                player.send_message("§eStand in a plot that's for sale (or an apartment with a price) first. §7Plots for sale are in the Marketplace on galaxymc.us.")
+            elif plot.get("owner"):
+                self.for_sale_form(player, plot)
+            else:
+                self.try_claim_apartment(player, plot)
         elif first in ("upgrade", "sell", "rent", "unlist", "upgradeprice") and getattr(self.plugin, "plotplus", None):
             self.plugin.plotplus.command(player, first, rest)
         elif what == "list" and player.is_op:

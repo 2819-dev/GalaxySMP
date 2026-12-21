@@ -110,5 +110,62 @@
   },
   "galaxysmp:fuel_pump": {
     "sound": "metal"
+  },
+  "galaxysmp:police_desk": {
+    "sound": "stone"
+  },
+  "galaxysmp:jail_bunk": {
+    "sound": "metal"
+  },
+  "galaxysmp:cell_door": {
+    "sound": "metal"
+  },
+  "galaxysmp:wanted_board": {
+    "sound": "wood"
+  },
+  "galaxysmp:police_barrier": {
+    "sound": "metal"
+  },
+  "galaxysmp:judge_bench": {
+    "sound": "wood"
+  },
+  "galaxysmp:witness_stand": {
+    "sound": "wood"
+  },
+  "galaxysmp:court_bench": {
+    "sound": "wood"
+  },
+  "galaxysmp:tuning_station": {
+    "sound": "metal"
+  },
+  "galaxysmp:sofa": {
+    "sound": "cloth"
+  },
+  "galaxysmp:armchair": {
+    "sound": "cloth"
+  },
+  "galaxysmp:coffee_table": {
+    "sound": "wood"
+  },
+  "galaxysmp:home_bed": {
+    "sound": "wood"
+  },
+  "galaxysmp:floor_lamp": {
+    "sound": "wood"
+  },
+  "galaxysmp:kitchen_counter": {
+    "sound": "wood"
+  },
+  "galaxysmp:kitchen_sink": {
+    "sound": "metal"
+  },
+  "galaxysmp:oven": {
+    "sound": "metal"
+  },
+  "galaxysmp:fridge": {
+    "sound": "metal"
+  },
+  "galaxysmp:cooking_stove": {
+    "sound": "metal"
   }
 }

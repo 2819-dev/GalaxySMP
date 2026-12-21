@@ -165,6 +165,12 @@ ICONS = {
     "library": ("library", INDIGO), "door": ("door-open", ORANGE), "trees": ("trees", EMERALD),
     "snowflake": ("snowflake", SKY), "calendar": ("calendar-days", AMBER),
     "car": ("car", SKY), "license": ("id-card", SKY), "key": ("key", AMBER), "fuel": ("fuel", AMBER),
+    "gavel": ("hammer", AMBER),
+    "plane": ("plane", SKY), "wrench": ("wrench", SLATE),
+    "shirt": ("shirt", PINK),
+    # the phone and its apps
+    "phone": ("smartphone", INDIGO), "chat": ("message-circle", VIOLET), "wallet": ("wallet", TEAL), "camera": ("camera", PINK),
+    "notes": ("notebook-pen", AMBER), "image": ("image", SKY),
 }
 
 GLYPHS = {"play": "play", "servers": "map", "settings": "settings", "guide": "book-open", "help": "circle-question-mark"}

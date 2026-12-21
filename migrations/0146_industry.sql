@@ -29,4 +29,4 @@ ALTER TABLE company_jobs ADD COLUMN IF NOT EXISTS questions jsonb NOT NULL DEFAU
 ALTER TABLE company_applications ADD COLUMN IF NOT EXISTS answers jsonb NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE company_applications ADD COLUMN IF NOT EXISTS note text NOT NULL DEFAULT '';
 ALTER TABLE company_applications ADD COLUMN IF NOT EXISTS decided_at timestamptz;
-INSERT INTO schema_migrations (version) VALUES ('0142_industry') ON CONFLICT DO NOTHING;
+INSERT INTO schema_migrations (version) VALUES ('0146_industry') ON CONFLICT DO NOTHING;

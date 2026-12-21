@@ -37,7 +37,18 @@ const EVENT_KINDS = { event: "Event", bedwars: "Bedwars", build: "Build contest"
 const KIND_NAMES = { ...EVENT_KINDS, raid: "Boss raid" };   // (boss raids are scheduled with their own button)
 const ACCESS_NAMES = { all: "Everyone", plus: "Galaxy+ and Pro+", pro: "Galaxy Pro+ only" };
 
-export function renderEvents(p, { toast, setTimer }) {
+// #Events has four tabs: Calendar (server events, raids, stages), Player events (tickets paid by card), Leagues and
+// Fishing (community-fun.js).
+export function renderEvents(p, helpers) {
+  import("/js/community-fun.js").then((m) => m.mountTabs(p, helpers, [
+    { key: "calendar", label: "Calendar", icon: "calendar", render: renderCalendar },
+    { key: "player", label: "Player events", icon: "music", render: m.renderPlayerEvents },
+    { key: "leagues", label: "Leagues", icon: "trophy", render: m.renderLeagues },
+    { key: "fishing", label: "Fishing", icon: "fish", render: m.renderFishing },
+  ], { current: (location.hash.match(/^#events\/(player|leagues|fishing)/) || [])[1] || "calendar", hashFor: (k) => (k === "calendar" ? "#events" : `#events/${k}`) }));
+}
+
+function renderCalendar(p, { toast, setTimer }) {
   const upcoming = h("div", { class: "stack", style: "gap:10px" });
   const live = h("div", { class: "stack", style: "gap:10px" });
   const past = h("div", { class: "stack", style: "gap:8px" });

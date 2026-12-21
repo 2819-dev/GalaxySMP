@@ -63,8 +63,15 @@ def groups_used(ev):
 used = set().union(*(groups_used(e) for e in ent["events"].values()))
 ok(used <= set(groups), f"every event's component groups exist {used - set(groups)}")
 ok(groups["galaxysmp:engine_off"]["minecraft:movement"]["value"] == 0, "engine off: the car can't move")
-ok(all(groups[f"galaxysmp:engine_{n}"]["minecraft:movement"]["value"] > 0.1 for n in ("golf_cart", "sedan", "sports", "pickup")),
+ok(all(groups[f"galaxysmp:engine_{n}_0"]["minecraft:movement"]["value"] > 0.1 for n in ("golf_cart", "sedan", "sports", "pickup")),
    "engine on: faster than walking")
+ok(all(groups[f"galaxysmp:engine_{n}_{t + 1}"]["minecraft:movement"]["value"] > groups[f"galaxysmp:engine_{n}_{t}"]["minecraft:movement"]["value"]
+       for n in ("golf_cart", "sedan", "sports", "pickup") for t in range(3)), "every engine stage is faster")
+ok(all(f"galaxysmp:tune_{t}" in ent["events"] for t in range(len(C.TUNE_NAMES))), "a tune event for every stage")
+ok(props["galaxysmp:tune"]["range"] == [0, len(C.TUNE_NAMES) - 1], "tune property covers every stage")
+horn = json.load(open(os.path.join(bp, "items", "car_horn.json")))["minecraft:item"]
+ok(horn["description"]["identifier"] == C.HORN_ITEM, "the Car Horn item exists")
+ok(os.path.exists(os.path.join(bp, "blocks", "tuning_station.json")), "the Tuning Station block exists")
 for m, name in enumerate(("golf_cart", "sedan", "sports", "pickup")):
     ride = groups[f"galaxysmp:seats_{name}"]["minecraft:rideable"]
     ok(ride["seat_count"] == C.MODELS[m][2] == len(ride["seats"]) and ride["controlling_seat"] == 0, f"{name}: {ride['seat_count']} seats, first one drives")
@@ -404,6 +411,88 @@ ok("Overworld:2:64:2" not in st.pumps, "the plot changed hands: the station star
 again = C.Cars(plugin)
 ok(len(again.cars) == len(cars.cars) and again.license("1") is not None, "cars and licenses are saved")
 ok(cars.profile_lines("1") and "My Cars" in cars.profile_lines("1")[0], "profile shows My Cars")
+
+# ---------- special paints only at tuning shops ----------
+kim.forms.clear()
+cars.pick_color(kim, 0)
+ok(len(kim.forms[-1].buttons) == C.BASIC_COLORS + 1, "the DMV only sells the basic colours")
+
+# ---------- the horn ----------
+class Item:
+    def __init__(self, t):
+        self.type = t
+cars.driving[c2] = "1"
+commands.clear()
+ok(cars.on_use(types.SimpleNamespace(item=Item(C.HORN_ITEM), player=alex)) and any("playsound note.didgeridoo" in c for c in commands),
+   "the horn honks the car you drive")
+ok(not cars.on_use(types.SimpleNamespace(item=Item("minecraft:stick"), player=alex)), "other items aren't the horn")
+cars.driving.pop(c2, None)
+
+# ---------- tuning shops ----------
+from endstone_galaxylink import tuning as T
+plugin.tuning = tu = T.Tuning(plugin)
+ok(T.with_markup(10000, 25) == (12500, 2500), "markup on top of the parts is the shop's profit")
+tu.shops["Overworld:6:64:6"] = {"name": "Boss Customs", "markup": 50, "owner": "7", "owner_name": "Boss", "plot": 3, "jobs": 0, "profit": 0}
+twhere = ("Overworld", 6, 64, 6)
+cars.out[c2].update({"x": 5, "z": 5})
+ok(tu.nearby_cars(alex, twhere) == [c2] and tu.nearby_cars(sam, twhere) == [], "only the owner's own parked cars")
+plugin.economy.bal["1"] = 50_000_000
+before_a, before_b = plugin.economy.get("1"), plugin.economy.get("7")
+parts = T.engine_parts(car2)
+commands.clear()
+tu.upgrade(alex, "Overworld:6:64:6", c2, twhere, "tune", 1)
+ok(car2["tune"] == 1 and plugin.economy.get("1") == before_a - parts * 3 // 2, "Stage 1: parts + 50% markup")
+ok(plugin.economy.get("7") == before_b + parts // 2 and any("galaxysmp:tune_1" in c for c in commands), "the shop gets the markup; the car is tuned")
+tu.upgrade(alex, "Overworld:6:64:6", c2, twhere, "tune", 3)
+ok(car2["tune"] == 1, "one stage at a time")
+tu.upgrade(alex, "Overworld:6:64:6", c2, twhere, "color", 9)
+ok(car2["color"] == 9 and C.car_name(car2).startswith("Chrome"), "special paint: Chrome")
+tu.upgrade(alex, "Overworld:6:64:6", c2, twhere, "horn", "air")
+cars.driving[c2] = "1"
+cars.honked.clear()
+commands.clear()
+cars.on_use(types.SimpleNamespace(item=Item(C.HORN_ITEM), player=alex))
+ok(any("raid.horn" in c for c in commands), "the new horn plays")
+cars.driving.pop(c2, None)
+commands.clear()
+cars.out[c2].update({"x": 60, "z": 60})
+tu.upgrade(alex, "Overworld:6:64:6", c2, twhere, "tune", 2)
+ok(car2["tune"] == 1, "too far from the station: no upgrade")
+
+# ---------- airports ----------
+from endstone_galaxylink import airport as AP
+plugin.airports = ap = AP.Airports(plugin)
+staff = Player("Staff", "8", op=True)
+staff.location = Loc(0, 70, 0, 90.0)
+ap.command(staff, ["add", "gsa", "Galaxy", "International"])
+staff.location = Loc(3000, 80, 4000)
+ap.command(staff, ["add", "NTH", "North", "Field"])
+ok(set(ap.ports) == {"GSA", "NTH"} and ap.ports["GSA"]["name"] == "Galaxy International" and ap.ports["GSA"]["yaw"] == 90.0, "staff add airports where they stand")
+ok(AP.fare(ap.ports["GSA"], ap.ports["NTH"]) == AP.DEFAULT_BASE + AP.DEFAULT_PER_1000 * 5, "fare: base + per 1,000 blocks (5,000 blocks)")
+ap.command(sam, ["add", "XX", "Nope"])
+ok("XX" not in ap.ports and "Only staff" in sam.msgs[-1], "players can't add airports")
+sam.location = Loc(500, 64, 500)
+ap.open(sam)
+ok("Go to an airport" in sam.msgs[-1], "no flights away from an airport")
+sam.location = Loc(10, 70, 10)
+sam.forms.clear()
+ap.open(sam)
+ok(sam.forms and len(sam.forms[-1].buttons) == 2, "departures board at the airport (NTH + close)")
+plugin.economy.bal["2"] = 10_000_000
+before = plugin.economy.get("2")
+teleported = []
+sam.teleport = lambda loc: teleported.append(loc)
+el = types.ModuleType("endstone.level")
+el.Location = lambda d, x, y, z, pitch=0.0, yaw=0.0: (x, y, z, yaw)
+sys.modules["endstone.level"] = el
+plugin.server.level.get_dimension = lambda n: DIM
+ap.fly(sam, "NTH", 35000)
+plugin.server.scheduler.run()
+ok(plugin.economy.get("2") == before - 35000 and teleported and teleported[-1][0] == 3000, "paid and landed at North Field")
+ap.fly(sam, "GSA", 35000)
+ok("already on a flight" in sam.msgs[-1], "a short cooldown between flights")
+ap.command(staff, ["remove", "NTH"])
+ok("NTH" not in ap.ports, "staff remove airports")
 
 print("ALL PASS" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

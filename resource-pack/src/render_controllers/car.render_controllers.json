@@ -21,6 +21,12 @@
       "Texture.golf_cart_5",
       "Texture.golf_cart_6",
       "Texture.golf_cart_7",
+      "Texture.golf_cart_8",
+      "Texture.golf_cart_9",
+      "Texture.golf_cart_10",
+      "Texture.golf_cart_11",
+      "Texture.golf_cart_12",
+      "Texture.golf_cart_13",
       "Texture.sedan_0",
       "Texture.sedan_1",
       "Texture.sedan_2",
@@ -29,6 +35,12 @@
       "Texture.sedan_5",
       "Texture.sedan_6",
       "Texture.sedan_7",
+      "Texture.sedan_8",
+      "Texture.sedan_9",
+      "Texture.sedan_10",
+      "Texture.sedan_11",
+      "Texture.sedan_12",
+      "Texture.sedan_13",
       "Texture.sports_0",
       "Texture.sports_1",
       "Texture.sports_2",
@@ -37,6 +49,12 @@
       "Texture.sports_5",
       "Texture.sports_6",
       "Texture.sports_7",
+      "Texture.sports_8",
+      "Texture.sports_9",
+      "Texture.sports_10",
+      "Texture.sports_11",
+      "Texture.sports_12",
+      "Texture.sports_13",
       "Texture.pickup_0",
       "Texture.pickup_1",
       "Texture.pickup_2",
@@ -44,7 +62,13 @@
       "Texture.pickup_4",
       "Texture.pickup_5",
       "Texture.pickup_6",
-      "Texture.pickup_7"
+      "Texture.pickup_7",
+      "Texture.pickup_8",
+      "Texture.pickup_9",
+      "Texture.pickup_10",
+      "Texture.pickup_11",
+      "Texture.pickup_12",
+      "Texture.pickup_13"
      ]
     }
    },
@@ -55,7 +79,7 @@
     }
    ],
    "textures": [
-    "Array.skin[query.property('galaxysmp:model') * 8 + query.property('galaxysmp:color')]"
+    "Array.skin[query.property('galaxysmp:model') * 14 + query.property('galaxysmp:color')]"
    ]
   }
  }

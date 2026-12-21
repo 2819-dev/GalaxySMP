@@ -29,6 +29,8 @@ export const KINDS = {
   calls: { name: "Calls", hint: "When a friend calls you, and calls you missed", default: true },
   mail: { name: "Post Office mail", hint: "When a letter or parcel arrives for you at the Post Office in game", default: true },
   newspaper: { name: "The Galaxy Gazette", hint: "The daily server newspaper when it comes out, and news about articles you wrote", default: true },
+  leagues: { name: "Leagues", hint: "New leagues, your team's season starting, results to confirm and champions", default: true },
+  clubs: { name: "Clubs", hint: "Club invites, requests to join your club, and being let in", default: true },
   towns: { name: "Towns", hint: "Requests to join your town, invites, being added, and town mayor elections", default: true },
 };
 // How long the bell keeps notifications

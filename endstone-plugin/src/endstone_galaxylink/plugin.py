@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.145.0"
+VERSION = "2.156.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -123,10 +123,14 @@ class GalaxyLink(Plugin):
                     "galaxylink.command.car", ["cars", "garage", "vehicle"]),
         "dmv": _cmd("The DMV (near its desk): driver's license, buy a car, registration. Staff: /dmv license <player> suspend|restore|revoke.",
                     "/dmv [args: message]", "galaxylink.command.dmv"),
+        "airport": _cmd("Book a flight at an airport. Staff: /airport add <CODE> <name> at the arrivals gate, remove, list, price, go.",
+                        "/airport [args: message]", "galaxylink.command.airport", ["flights", "fly"]),
         "winter": _cmd("The winter event: daily gifts, the Snowball Fight and the Winter Shop.", "/winter [on|off|auto: message]",
                        "galaxylink.command.winter", ["advent"]),
         "holiday": _cmd("Holiday events: daily gifts, the holiday game and the Holiday Shop.", "/holiday [auto|off|holiday: message]",
                         "galaxylink.command.holiday", ["holidays"]),
+        "fashion": _cmd("Seasonal Fashion: limited outfits sold in clothing stores; stock your own store.", "/fashion [season: message]",
+                        "galaxylink.command.fashion", ["clothes", "clothing"]),
         "quests": _cmd("See today's quests.", "/quests", "galaxylink.command.quests", ["quest"]),
         "achievements": _cmd("See your achievements.", "/achievements", "galaxylink.command.achievements", ["ach"]),
         "stats": _cmd("See your stats, or another player's.", "/stats [player: message]", "galaxylink.command.stats"),
@@ -142,8 +146,14 @@ class GalaxyLink(Plugin):
         "ranktags": _cmd("Smooth gradient rank tags (pictures) on or off.", "/ranktags [state: message]", "galaxylink.command.ranktags"),
         "dm": _cmd("Send a direct message to a community member (website and game).", "/dm <player: message>", "galaxylink.command.dm", ["msgweb"]),
         "tc": _cmd("Talk to your team (teams are made on galaxymc.us).", "/tc [message: message]", "galaxylink.command.dm", ["teamchat"]),
+        "restaurant": _cmd("Restaurants: order food, run your restaurant, the Food guide and Kitchen guide.", "/restaurant", "galaxylink.command.dm", ["restaurants", "food"]),
+        "farmers": _cmd("The Farmers Market: sell crops to restaurants and stores, or buy crops.", "/farmers", "galaxylink.command.dm", ["farmersmarket"]),
         "paper": _cmd("The Galaxy Gazette, the daily server newspaper: read today's paper or write an article.", "/paper", "galaxylink.command.dm", ["newspaper", "gazette"]),
         "town": _cmd("Your town: who's online, or talk in the town chat (towns are made on galaxymc.us).", "/town [message: message]", "galaxylink.command.dm", ["townchat"]),
+        "events": _cmd("Player events: concerts, parties and shows. Get tickets (paid by card) and go to the venue.", "/events", "galaxylink.command.dm", ["tickets", "concerts"]),
+        "league": _cmd("Your team's sports leagues: standings, next matches, report a score.", "/league", "galaxylink.command.dm", ["leagues"]),
+        "club": _cmd("Your clubs: the hangout, who's online, or talk in the club chat.", "/club [message: message]", "galaxylink.command.dm", ["clubs", "cc"]),
+        "fishing": _cmd("The fishing tournament: standings, or when the next one starts.", "/fishing", "galaxylink.command.dm", ["fish"]),
         "r": _cmd("Reply to your last direct message.", "/r <message: message>", "galaxylink.command.dm", ["reply"]),
         "report": _cmd("Report a player who is breaking the rules.", "/report [player: message]", "galaxylink.command.report"),
         "shift": _cmd("Staff shifts: /shift on, break, back, off or status.", "/shift [action: message]", "galaxylink.command.shift"),
@@ -168,6 +178,12 @@ class GalaxyLink(Plugin):
         "trade": _cmd("See trade offers to you (offer items at galaxymc.us/trades).", "/trade", "galaxylink.command.trade"),
         "business": _cmd("Your businesses: start one, hire a team, pay wages, trade shares.", "/business", "galaxylink.command.business", ["biz", "company"]),
         "bank": _cmd("The bank: your accounts, cards, loans, company accounts and contracts.", "/bank", "galaxylink.command.bank", ["atm"]),
+        "police": _cmd("Police: your fines, report a crime, the Wanted Board, jail. Officers: fine, arrest. Staff: /police setup.",
+                       "/police [setup: message]", "galaxylink.command.police", ["fines", "cop"]),
+        "court": _cmd("The court: file a case, contest a fine, your cases and rulings. Judges: the docket.", "/court", "galaxylink.command.police", ["courts", "judge"]),
+        "school": _cmd("The school: short courses that unlock jobs (Police, Judge, Pilot, driving). Staff: /school grant|revoke <player> <course>.",
+                       "/school [args: message]", "galaxylink.command.school", ["licenses", "academy"]),
+        "phone": _cmd("Your phone: Community, Biz, Bank, Delivery, Camera and Notes (or buy one).", "/phone", "galaxylink.command.phone", ["cellphone"]),
         "afk": _cmd("Mark yourself as away (AFK), or back.", "/afk", "galaxylink.command.afk"),
         "tpd": _cmd("Teleport where staff sent you (like an accepted minigame).", "/tpd", "galaxylink.command.tpd"),
         "plotaxe": _cmd("Get the Plot Axe to make plots and protected areas.", "/plotaxe", "galaxylink.command.plotaxe"),
@@ -224,7 +240,10 @@ class GalaxyLink(Plugin):
         "galaxylink.command.raid": _perm("Allows /raid (setting up the raid spot and starting raids needs operator).", True),
         "galaxylink.command.trade": _perm("Allows /trade.", True),
         "galaxylink.command.business": _perm("Allows /business (Galaxy Business in game).", True),
+        "galaxylink.command.police": _perm("Allows /police and /court.", True),
+        "galaxylink.command.school": _perm("Allows /school (changing licenses is for operators).", True),
         "galaxylink.command.bank": _perm("Allows /bank (the bank in game).", True),
+        "galaxylink.command.phone": _perm("Allows /phone (the phone and its apps).", True),
         "galaxylink.command.report": _perm("Allows /report.", True),
         "galaxylink.command.shift": _perm("Allows /shift (the website decides who is staff).", True),
         "galaxylink.command.whois": _perm("Allows /whois.", True),
@@ -246,8 +265,10 @@ class GalaxyLink(Plugin):
         "galaxylink.command.daily": _perm("Allows /daily.", True),
         "galaxylink.command.car": _perm("Allows /car (your cars).", True),
         "galaxylink.command.dmv": _perm("Allows /dmv near a DMV desk (changing licenses is for operators).", True),
+        "galaxylink.command.airport": _perm("Allows /airport at an airport (setting airports up is for operators).", True),
         "galaxylink.command.winter": _perm("Allows /winter (turning the event on or off is for operators).", True),
         "galaxylink.command.holiday": _perm("Allows /holiday (starting or stopping a holiday is for operators).", True),
+        "galaxylink.command.fashion": _perm("Allows /fashion (changing the season is for operators).", True),
         "galaxylink.command.quests": _perm("Allows /quests.", True),
         "galaxylink.command.achievements": _perm("Allows /achievements.", True),
         "galaxylink.command.stats": _perm("Allows /stats.", True),
@@ -292,6 +313,10 @@ class GalaxyLink(Plugin):
         self.industry = Industry(self)  # /business > Goods, Licenses, Locations; Find a job (website: routes/industry.js)
         from endstone_galaxylink.bank import Bank
         self.bank = Bank(self)        # Galaxy Bank: /bank, Galaxy Card payments, company sales into company accounts
+        from endstone_galaxylink.police import Police
+        self.police = Police(self)    # police (fines, jail) and courts (cases, judges), and their furniture
+        from endstone_galaxylink.school import School
+        self.school = School(self)    # courses that unlock jobs: Police, Judge, Pilot, the DMV's driver's license
         self.npcs = NpcManager(self)
         self.help = HelpMenu(self)
         self.teleports = Teleports(self)
@@ -304,6 +329,8 @@ class GalaxyLink(Plugin):
         self.galaxymap = GalaxyMap(self)  # /map: the server map as a map item
         from endstone_galaxylink.plotplus import PlotPlus
         self.plotplus = PlotPlus(self)  # sell, rent and upgrade plots
+        from endstone_galaxylink.mortgages import Mortgages
+        self.mortgages = Mortgages(self)  # buy a plot with a bank mortgage; mortgaged plots stay locked; defaults are taken back
         from endstone_galaxylink.visits import Visits
         self.visits = Visits(self)  # Visit buttons on galaxymc.us/map, teleport requests from the Friends list
         from endstone_galaxylink.collection import Collection
@@ -318,6 +345,14 @@ class GalaxyLink(Plugin):
         self.towns = Towns(self)  # player towns from the website: /town, the town chat, plots shared with a town
         from endstone_galaxylink.newspaper import Newspaper
         self.newspaper = Newspaper(self)  # The Galaxy Gazette: /paper (the daily newspaper from the website)
+        from endstone_galaxylink.playerevents import PlayerEvents
+        self.playerevents = PlayerEvents(self)  # player events with tickets paid by card: /events
+        from endstone_galaxylink.leagues import Leagues
+        self.leagues = Leagues(self)  # team sports leagues: /league
+        from endstone_galaxylink.clubs import Clubs
+        self.clubs = Clubs(self)  # clubs: /club (hangout, chat)
+        from endstone_galaxylink.fishing import Fishing
+        self.fishing = Fishing(self)  # fishing tournaments (scheduled on the website)
         from endstone_galaxylink.buildcontest import BuildContest
         self.buildcontest = BuildContest(self)  # the Build Contest minigame (hosted through the Minigame Center)
         self.buildcontest.recover()
@@ -361,10 +396,14 @@ class GalaxyLink(Plugin):
         self.elevators = Elevators(self)
         from endstone_galaxylink.glassdoor import GlassDoors
         self.glassdoors = GlassDoors(self)
+        from endstone_galaxylink.furniture import Furniture
+        self.furniture = Furniture(self)  # Home Furniture: sofas, beds, fridges, ovens, sinks, the TV
         from endstone_galaxylink.registers import Registers
         self.registers = Registers(self)
         from endstone_galaxylink.postoffice import PostOffice
         self.postoffice = PostOffice(self)  # Mailboxes: letters and parcels to any player, even offline
+        from endstone_galaxylink.phone import Phone
+        self.phone = Phone(self)  # the Phone item: Community, Biz, Bank, Delivery, Camera and Notes
         from endstone_galaxylink.potm import PlayerOfTheMonth
         self.potm = PlayerOfTheMonth(self)  # Player of the Month: Voting Computers
         from endstone_galaxylink.dms import DirectMessages
@@ -395,10 +434,18 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.pvp import PvP
         self.winter = Winter(self)    # the winter event: daily gifts, Snowball Fight, Winter Shop
         self.holidays = Holidays(self)  # holiday events all year: gifts, a holiday game, the Holiday Shop
+        from endstone_galaxylink.fashion import Fashion
+        self.fashion = Fashion(self)  # seasonal fashion: limited outfits sold in clothing stores
         from endstone_galaxylink.cars import Cars
         self.cars = Cars(self)        # cars and the DMV (licenses, buying, keys, crashes, insurance, fuel)
         from endstone_galaxylink.fuel import Fuel
         self.fuel = Fuel(self)        # gas stations (Fuel Pumps players own)
+        from endstone_galaxylink.tuning import Tuning
+        self.tuning = Tuning(self)    # tuning shops (Tuning Stations players own: engine, paint, horn)
+        from endstone_galaxylink.airport import Airports
+        self.airports = Airports(self)  # airports staff set up: flights across the map
+        from endstone_galaxylink.restaurants import Restaurants
+        self.restaurants = Restaurants(self)   # restaurants, dishes that fill hunger, the Farmers Market
         self.pvp = PvP(self)          # GalaxySMP PvP: space arenas over the End's void
         from endstone_galaxylink.raids import Raids
         self.raids = Raids(self)       # boss raids (scheduled on the website, or /raid start)
@@ -429,12 +476,16 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._watched("checking AFK players", self.afk.tick), delay=100, period=100)
         self.server.scheduler.run_task(self, self._safe("plates.tick", self.plates.tick), delay=40, period=4)
         self.server.scheduler.run_task(self, self._watched("setting up the map item", self.galaxymap.setup), delay=200)
+        self.server.scheduler.run_task(self, self._watched("drawing printed photos", self.phone.setup), delay=220)
+        self.server.scheduler.run_task(self, self._safe("phone.tick", self.phone.tick), delay=40, period=1)  # photos being taken
         self.server.scheduler.run_task(self, self._safe("parkour.tick", self.parkour.tick), delay=40, period=4)
         self.server.scheduler.run_task(self, self._safe("arcade.tick", self.arcade.tick), delay=40, period=5)  # Spleef and races
         self.server.scheduler.run_task(self, self._watched("item collection", self.collection.scan), delay=600, period=1200)
         self.server.scheduler.run_task(self, self._watched("plot rentals", self.plotplus.tick), delay=1200, period=1200)
+        self.server.scheduler.run_task(self, self._safe("mortgages.tick", self.mortgages.tick), delay=400, period=400)
         self.server.scheduler.run_task(self, self._safe("elevators.check_tools", self.elevators.check_tools), delay=1200, period=1200)
         self.server.scheduler.run_task(self, self._safe("jobs.tick", self.jobs.tick), delay=100, period=100)
+        self.server.scheduler.run_task(self, self._safe("fishing.tick", self.fishing.tick), delay=100, period=60)  # fishing tournament announcements
         self.server.scheduler.run_task(self, self._safe("servercontrol.tick", self.servercontrol.tick), delay=20, period=20)
         self.server.scheduler.run_task(self, self._safe("holidays.tick", self.holidays.tick), delay=20, period=20)  # midnight gifts, New Year
         self.server.scheduler.run_task(self, self._safe("legend.tick", self.legend.tick), delay=10, period=10)  # Beluga arrows, George's Armor
@@ -469,6 +520,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, lambda: self.server.dispatch_command(self.server.command_sender, "gamerule showdaysplayed false"), delay=40)
         self.server.scheduler.run_task(self, self._safe("economy.tick", self.economy.tick), delay=HUD_TICKS, period=HUD_TICKS)
         self.server.scheduler.run_task(self, self._safe("bank.tick", self.bank.tick), delay=300, period=200)
+        self.server.scheduler.run_task(self, self._safe("police.tick", self.police.tick), delay=100, period=20)  # prisoners, overdue fines
         self.server.scheduler.run_task(self, self._safe("npcs.tick", self.npcs.tick), delay=HOLD_TICKS, period=HOLD_TICKS)
         self.server.scheduler.run_task(self, self._safe("plans.tick", self.plans.tick), delay=CHECK_TICKS, period=CHECK_TICKS)
         self._base = settings.WEBSITE.rstrip("/")
@@ -647,6 +699,7 @@ class GalaxyLink(Plugin):
         self.bedwars.on_join(player)  # items from a Bedwars game they disconnected from come back
         self.pvp.on_join(player)      # ...and from PvP
         self.trades.on_join(player)   # trade items bought or returned while they were offline
+        later(self, player, self.police.on_join, 60)  # unpaid fines; prisoners back to their cell; court sentences start
         player.send_message("§7Need help? Type §e/guide§7 for server info, rules and commands.")
         self.refresh_tags()
         if self._voice:
@@ -664,7 +717,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -693,6 +746,7 @@ class GalaxyLink(Plugin):
         self.bedwars.on_respawn(event.player)
         self.pvp.on_respawn(event.player)
         self.arcade.on_respawn(event.player)
+        self.police.on_respawn(event.player)  # prisoners go back to their cell
 
     @event_handler
     def on_drop_item(self, event: PlayerDropItemEvent):
@@ -701,6 +755,8 @@ class GalaxyLink(Plugin):
         if self.arcade.on_drop(event):  # ...or Spleef and races
             return
         if self.pvp.on_drop(event):  # or PvP
+            return
+        if self.fishing.on_drop(event):  # no handing fish over during a fishing tournament
             return
         self.bedwars.on_drop(event)  # the Leave Bedwars item can't be dropped
 
@@ -744,6 +800,8 @@ class GalaxyLink(Plugin):
             return
         if self.giant.on_interact_actor(event):  # a giant picks a player up / eats them (LT)
             return
+        if self.police.on_interact_actor(event):  # an officer crouching + tapping a player: police actions
+            return
         if self.cards.on_interact(event):  # crouch + tap a player: their card
             return
         if self.penguins.on_interact_actor(event):  # only a penguin's owner can use it
@@ -760,7 +818,9 @@ class GalaxyLink(Plugin):
 
     @event_handler
     def on_pickup(self, event: PlayerPickupItemEvent):
-        self.pvp.on_pickup(event)  # no picking things up in PvP
+        if self.pvp.on_pickup(event):  # no picking things up in PvP
+            return
+        self.fishing.on_pickup(event)  # a fish reeled in during a fishing tournament
 
     @event_handler
     def on_actor_teleport(self, event: ActorTeleportEvent):
@@ -768,7 +828,9 @@ class GalaxyLink(Plugin):
 
     @event_handler
     def on_item_consume(self, event: PlayerItemConsumeEvent):
-        self.penguins.on_consume(event)  # potato chips powers
+        if self.penguins.on_consume(event):  # potato chips powers
+            return
+        self.restaurants.on_consume(event)  # "+10 hunger" for any food
 
     @event_handler
     def on_actor_damage(self, event: ActorDamageEvent):
@@ -820,6 +882,7 @@ class GalaxyLink(Plugin):
         if event.cancelled:
             return
         self.fuel.on_break(event)  # a gas station's pump: only its owner may remove it
+        self.tuning.on_break(event)  # a tuning shop's station: only its owner may remove it
         if event.cancelled:
             return
         self.plots.on_break(event)
@@ -831,6 +894,8 @@ class GalaxyLink(Plugin):
             self.progress.on_break(event.player, event.block.type, states_of(event.block))
             self.jobs.on_break(event.player, event.block)
             self.glassdoors.on_break(event)  # the other half of a Glass Door goes too
+            self.police.on_break(event)  # a removed Jail Bunk, desk or bench is forgotten
+            self.furniture.on_break(event)  # ...and of a Bed or Fridge (and the fridge's food)
 
     @event_handler
     def on_block_place(self, event: BlockPlaceEvent):
@@ -849,6 +914,8 @@ class GalaxyLink(Plugin):
         self.plots.on_place(event)
         self.blocklog.log_place(event)
         if not event.cancelled:
+            self.police.on_place(event)  # police and court furniture registers itself
+            self.furniture.on_placed(event)  # a Bed's head or a Fridge's top half
             self.progress.on_place(event.player)
             self.jobs.on_place(event.player, event.block)
 
@@ -864,9 +931,13 @@ class GalaxyLink(Plugin):
             return
         if event.has_item and self.welcome.on_use(event):  # the GalaxySMP Menu compass
             return
+        if event.has_item and self.phone.on_use(event):  # the Phone
+            return
         if event.has_item and self.portals.on_interact(event):  # the Portal Axe
             return
         if event.has_item and self.borders.on_interact(event):  # the Border Axe
+            return
+        if event.has_item and self.cars.on_use(event):  # the Car Horn (while driving)
             return
         if self.buildcontest.on_interact(event):  # no ender chests while building
             return
@@ -880,6 +951,12 @@ class GalaxyLink(Plugin):
             return
         if self.fuel.on_interact(event):  # Fuel Pumps (gas stations)
             return
+        if self.restaurants.on_interact(event):  # Cooking Stoves: a restaurant's Chefs may cook in its plot
+            return
+        if self.police.on_interact(event):  # Police Desk, Jail Bunk, Cell Door, Wanted Board, Judge's Bench, Witness Stand
+            return
+        if self.tuning.on_interact(event):  # Tuning Stations (tuning shops)
+            return
         if self.elevators.on_interact(event):  # call buttons and the floor panel
             return
         if self.potm.on_interact(event):  # Voting Computers (Player of the Month)
@@ -888,6 +965,7 @@ class GalaxyLink(Plugin):
             return
         self.plots.on_interact(event)
         self.glassdoors.on_interact(event)  # Glass Door: open/close and its top half (after the plot rules)
+        self.furniture.on_interact(event)  # Home Furniture: sit, sleep, fridge, oven, sink, TV (after the plot rules)
 
     @event_handler
     def on_actor_explode(self, event: ActorExplodeEvent):
@@ -974,6 +1052,8 @@ class GalaxyLink(Plugin):
         if self.buildcontest.on_command(event):  # no teleporting out of the Build Contest
             return
         if self.arcade.on_command(event):  # ...or out of Spleef and races
+            return
+        if self.police.on_command(event):  # ...or out of jail
             return
         self.moderation.on_command(event)  # muted players can't /msg or /me
 
@@ -1140,7 +1220,7 @@ class GalaxyLink(Plugin):
         player_only = {"pay", "shop", "sell", "ah", "baltop", "shopnpc", "ranks", "tpa", "tpahere", "tpaccept",
                        "tpdeny", "spawn", "setspawn", "home", "sethome", "delhome", "homes", "back", "plan", "plot", "plotaxe", "minigames", "tpd", "plate",
                        "report", "mod", "inspect", "rollback", "daily", "quests", "achievements", "stats", "leaderboard", "jobs", "crates", "elevator",
-                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call", "pet", "business"}
+                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call", "pet", "business", "phone"}
         if name in player_only and not isinstance(sender, Player):
             sender.send_message(f"/{name} can only be used in game.")
             return True
@@ -1205,6 +1285,7 @@ class GalaxyLink(Plugin):
             "trade": lambda: self.trades.command(sender),
             "business": lambda: self.business.command(sender, args),
             "bank": lambda: self.bank.command(sender, args),
+            "phone": lambda: self.phone.command(sender, args),
             "chatfilter": lambda: self.chatfilter.command(sender, args),
             "announcement": lambda: self.announcements.command(sender, args),
             "report": lambda: self.moderation.report_command(sender, args),
@@ -1218,12 +1299,23 @@ class GalaxyLink(Plugin):
             "tc": lambda: self.teams.command(sender, args),
             "town": lambda: self.towns.command(sender, args),
             "paper": lambda: self.newspaper.command(sender, args),
+            "restaurant": lambda: self.restaurants.command(sender, args),
+            "farmers": lambda: self.restaurants.market(sender) if isinstance(sender, Player) else sender.send_message("Players only."),
+            "events": lambda: self.playerevents.command(sender, args),
+            "league": lambda: self.leagues.command(sender, args),
+            "club": lambda: self.clubs.command(sender, args),
+            "fishing": lambda: self.fishing.command(sender, args),
             "r": lambda: self.dms.reply(sender, args),
             "daily": lambda: self.progress.daily_menu(sender),
             "winter": lambda: self.winter.command(sender, args),
             "holiday": lambda: self.holidays.command(sender, args),
+            "fashion": lambda: self.fashion.command(sender, args),
             "car": lambda: self.cars.command(sender, args),
+            "police": lambda: self.police.command(sender, args),
+            "court": lambda: self.police.court_command(sender, args),
+            "school": lambda: self.school.command(sender, args),
             "dmv": lambda: self.cars.dmv_command(sender, args),
+            "airport": lambda: self.airports.command(sender, args),
             "quests": lambda: self.progress.quests_menu(sender),
             "achievements": lambda: self.progress.achievements_menu(sender),
             "stats": lambda: self.progress.stats_command(sender, args),

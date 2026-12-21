@@ -1685,6 +1685,150 @@ Find it at galaxymc.us/partner.`,
 - **Notifications:** you'll hear when the paper is out and when your article is accepted. Turn it off in Account settings > Notifications > The Galaxy Gazette.
 - **Needs the update:** /paper uses **GalaxyLink 2.144.0**. The website part works now.`,
   },
+  {
+    id: "2026-12-21-police-and-courts",
+    title: "Police and courts",
+    body: `GalaxySMP now has a police force and a court, with furniture for the police stations and courthouses being built in the city.
+- **Police officers** can fine players near them and arrest them. Fines are due in a few days: pay them with **/police** (cash or card) or contest them in court. Overdue fines are taken from your money, and until then you're on the Wanted Board.
+- **Jail:** prisoners stay in their cell until their time is up, and their time only counts while they're online. Bail can get you out early after an arrest.
+- **Report a crime** at a Police Desk or with /police, and officers will look into it.
+- **Courts:** take a player to court for a crime or for money they owe you with **/court**, or contest a fine. Tell your side at a Witness Stand. Judges rule from the Judge's Bench and can order a fine, jail time or a payment to the other side. Rulings are public.
+- **New furniture:** Police Desk, Jail Bunk, Cell Door (only police can open it), Wanted Board, Police Barrier, Judge's Bench, Witness Stand and Court Bench. Staff place them, so they can't be crafted.
+- Fines, bail and court fees go into the government's account in #Bank.
+- **Needs the update:** this uses **icons pack 1.58.0** and **blocks pack 1.0.60** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.145.0**.`,
+  },
+  {
+    id: "2026-12-21-stock-exchange",
+    title: "The Stock Exchange: trade shares with other players",
+    body: `Every company page in #Business now has a Stock Exchange. Offer to buy or sell shares at the price you choose, and when a buyer's price meets a seller's price, they trade automatically. You can see the order book, the last exchange price and recent trades.
+
+Buy offers are paid from your bank checking (the money is held until the offer trades or you cancel it), and sales are paid into your checking. A 1% trading tax on each sale goes to the government. Offers last 30 days, and your open offers are listed under Portfolio. The instant market maker is still there if you'd rather trade right away.`,
+  },
+  {
+    id: "2026-12-21-real-estate-agents",
+    title: "New job: Real estate agent",
+    body: `Players can now work as real estate agents. Open Marketplace > Plots > Real estate agents to get your license (a one-time $1,000 fee to the government), set your commission between 0.5% and 10%, and write a short pitch.
+
+Plot and apartment owners can hire an agent for any of their plots. Once the agent accepts, they can list the plot for sale or rent, change the price and take it off the market. When it sells or rents, the agent's commission is paid out of the price automatically and the owner gets the rest. Listings show which agent is handling them, and either side can end a deal at any time.
+
+- **Needs the update:** paying agents their commission in game uses **GalaxyLink 2.146.0**. Everything else works now.`,
+  },
+  {
+    id: "2026-12-21-public-budget",
+    title: "Public government budget",
+    body: `You can now see exactly where the government's money comes from and where it goes. Open #Bank > Banks and choose "See the public budget" (or "Where your tax goes" under Property tax).
+
+The budget shows the government's balance, money in and out over the last 8 weeks, income by source (property tax, police fines and court fees, the stock trading tax and agent licenses) and spending by category. Every payment is listed with who received it and why. Town mayors can ask the government to fund town projects, and every request and answer is public. Whoever runs the government handles payments and project requests in the Galaxy Bank app under Manage > Budget.`,
+  },
+  {
+    id: "2026-12-21-tuning-shops-airports",
+    title: "Tuning shops and airports",
+    body: `Two new ways to get around in style.
+- **Tuning shops:** buy a **Tuning Station** at the DMV, place it in your plot and tap it to open your shop. You set a markup on top of the parts, and the profit can go to your company's bank account.
+- **Upgrades:** park by a tuning shop and tap the station. Tune your engine to Stage 1, 2 or 3 (each one is 10% faster), paint your car in a special colour only tuning shops sell (Matte Black, Chrome, Gold, Hot Pink, Sunset Orange, Teal), or fit a new horn (Air Horn, Goat Horn, Melody, Bell).
+- **Car Horn:** get the Car Horn item from **/car**. Hold it while driving and press use to honk.
+- **Airports:** check in at an airport desk or type **/airport** at the airport, pick a destination on the departures board, pay the fare and fly across the map. The fare depends on how far you go.
+- **Needs the update:** this uses **icons pack 1.59.0** and **blocks pack 1.0.61** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.147.0**.`,
+  },
+  {
+    id: "2026-12-21-seasonal-fashion",
+    title: "Seasonal Fashion and clothing stores",
+    body: `Every season now has its own limited fashion collection: three outfits, each with a hat, a top, bottoms and shoes. You wear them in your armor slots. They're cosmetic only and give no protection. Type **/fashion** in game to see this season's lookbook.
+
+- **Winter (December to February):** Northern Lights, Cozy Cabin and Midnight Gala.
+- **Spring (March to May):** Cherry Blossom, Rainy Day and Garden Party.
+- **Summer (June to August):** Beach Day, Festival and Ocean Sailor.
+- **Fall (September to November):** Harvest, Varsity and Pumpkin Spice.
+
+**Clothing stores:** if you're the Founder or Co-Founder of a business, open **/fashion > Stock my store** (or **/business > Seasonal Fashion**) to buy the season's pieces at wholesale. Then sell them at your own price in shop chests, at a Cash Register or by trade. Every store that stocks the collection is listed in /fashion. The Galaxy Fashion outlet sells each piece at twice the wholesale price, so stores can always offer a better deal.
+
+**Limited:** when the season ends, its collection leaves the shelves until the same season next year. Pieces you already own are yours to keep or resell.
+
+- **Needs the update:** Seasonal Fashion needs **GalaxyLink 2.148.0** and the new add-on (icons pack 1.60.0, blocks pack 1.0.62).`,
+  },
+  {
+    id: "2026-12-21-restaurants",
+    title: "Restaurants, real dishes and the Farmers Market",
+    body: `You can now open a restaurant. Stand in your own plot and type **/restaurant** to set one up: give it a name, link it to your company if you like (its bank account then gets the takings), choose the waiter's cut and build your menu with prices.
+
+- **Cooking:** craft a **Cooking Stove** (5 iron ingots, a furnace and 3 smooth stone) and cook 12 new dishes on it: Burger, Pizza Slice, Spaghetti, Taco, Sushi, Fries, Salad, Pancakes, Fried Chicken, Ice Cream, Hot Cocoa and the Steak Dinner. The Kitchen guide in /restaurant shows what each one needs.
+- **Food that counts:** every dish fills a different amount of hunger and keeps you full for a different time. A Steak Dinner fills your whole bar; Hot Cocoa is just a snack. You see how much any food filled when you eat it, and the Food guide lists them all.
+- **Chefs and waiters:** hire staff in /business with the job title Chef or Waiter. Customers order from the menu inside the restaurant and pay up front, with an optional tip. Chefs cook and mark orders ready, and waiters bring the food to the table and earn their cut plus the tip. Orders nobody serves within 30 minutes are refunded.
+- **Farmers Market (/farmers):** restaurants and stores post the crops they want to buy and their price. Farmers sell straight from their inventory and get paid at once.
+- **Needs the update:** this uses **icons pack 1.61.0** and **blocks pack 1.0.63** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.149.0**.`,
+  },
+  {
+    id: "2026-12-21-home-furniture-roommates",
+    title: "Home Furniture, working appliances and roommates",
+    body: `Apartments now feel like home.
+- **Home Furniture:** a Sofa, an Armchair, a Coffee Table, a Bed, a Floor Lamp, a Kitchen Counter, a Kitchen Sink, an Oven and a Fridge. Craft them at a crafting table.
+- **Sit and sleep:** tap a sofa or armchair to sit down (sneak to stand up). The Bed is two blocks long: place the foot and the head is added behind it. Tap it to make it your respawn point.
+- **Working kitchen:** hold raw meat, fish, potatoes or kelp and tap the Oven to cook the whole stack. Tap the Sink with an empty bucket or bottle to fill it with water. The Fridge is two blocks tall and keeps up to 27 stacks of food and drinks, shared by everyone who lives there.
+- **The TV works:** tap the Flat-screen TV for channels: The Galaxy Gazette, top players, the time, and music for everyone in the room.
+- **Roommates:** apartment owners can invite up to 3 roommates in the Plot Manager. Roommates can build, open the chests and share the fridge, and server rent is split evenly between everyone. If a roommate can't pay their share, the owner covers it.
+- **Needs the update:** this uses **icons pack 1.62.0**, **blocks pack 1.0.64** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.150.0**.`,
+  },
+  {
+    id: "2026-12-21-school-and-licenses",
+    title: "The school: courses and job licenses",
+    body: `GalaxySMP now has a school. Take a short course, pass the test and get a license that unlocks a job. Type **/school** in game, or visit the school once it opens in the city.
+- **Police Academy** gives a **Police license**, needed to become a Police Officer or Police Chief.
+- **Law School** gives a **Law degree**, needed to become a Judge.
+- **Flight School** gives a **Pilot license**, which unlocks the new **Pilot** job in /jobs: Pilots earn money for every block they fly with an elytra.
+- **Driving School** is free and gives a **Driving certificate**. You need it before the DMV gives you a driver's license. If you already have a driver's license, you keep it.
+- **How it works:** read a few short lessons, then answer 5 questions. Get 4 right to pass. The fee is paid once and covers retakes, and you can try again after 10 minutes.
+- Your licenses show on your profile card. Officers and judges who already had the job got their license automatically.
+- Course fees go into the government's account in #Bank.
+- **Needs the update:** this uses **GalaxyLink 2.151.0**.`,
+  },
+  {
+    id: "2026-12-21-town-government",
+    title: "Town government: treasuries, upgrades, utilities, building permits and local laws",
+    body: `Towns can now run like real towns. Open your town in **#Town Chat** to find the new **Laws**, **Permits** and **Treasury** tabs.
+- **Treasury:** citizens put money in from their bank checking account. The treasury pays for upgrades and utility bills, and nobody can take money out.
+- **Town upgrades:** towns grow from level 1 to level 5. Each level makes room for more people. **Level 2** adds a town warp (**/town setwarp** for the mayor, **/town warp** for everyone). **Level 3** takes 10% off utility bills. **Level 4** adds town announcements (**/town announce**). **Level 5** makes the town a **Capital**.
+- **Utilities:** power and water for the town's shared plots are billed daily from the treasury. Without power, furnaces, hoppers and redstone stop working on those plots. Without water, buckets and cauldrons stop working. Bills left unpaid for more than 2 days cut off both until the town pays.
+- **Building permits:** big builds need a permit approved by both the mayor and staff (the government). The mayor can require permits on the town's shared plots. Then only the plot's owner, its members and people with an approved permit can build there.
+- **Local laws:** towns vote on laws for their shared plots: **No PvP**, **Curfew** (10 PM to 6 AM Eastern, people from outside the town can't come on) and **No fire**. A vote lasts 2 days.
+- **Needs the update:** the in-game part uses **GalaxyLink 2.152.0**. The website part works now.`,
+    id: "2026-12-21-phones",
+    title: "Phones: Community, Biz, Bank, Delivery, Camera and Notes in your pocket",
+    body: `You can now carry a **Phone** in game. Type **/phone** to buy one for $250, then use it (or type /phone) to open it anywhere.
+- **Community:** read the website's channels with unread counts, and write in them from the game. The same chat rules apply as on the website.
+- **Biz** and **Bank:** your businesses and your bank accounts, one tap away. Cash in and out still happens at an ATM or a bank branch.
+- **Delivery:** order from any shop that delivers, and a Delivery worker brings it to you wherever you are. Your orders are listed here too.
+- **Camera:** take a real photo of what you're looking at. Keep up to 30 in your Gallery, **print** one to hold it, hang it in an item frame or give it away, or **share** it in a Community channel.
+- **Notes:** write your own notes. Only you can see them.
+- Your photos and notes belong to you, not the phone, so a new phone has them too.
+- **Needs the update:** this uses **icons pack 1.63.0** and **blocks pack 1.0.65** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.153.0**. Community on the website side works now.`,
+    id: "2026-12-21-mortgages",
+    title: "Mortgages: buy a plot now, pay for it weekly",
+    body: `You can now buy a plot or an apartment with a mortgage. Stand in a plot that's for sale (or tap it with your Plot Claiming Shovel), or open an apartment that has a price, and choose Buy with a mortgage. You pay a down payment (from 10% with an Excellent credit score to 30% with a Fair one), your bank pays the seller the rest, and you pay the bank back over 4, 8 or 12 weeks. The weekly payment comes out of your bank checking, then savings.
+
+While a plot has a mortgage, it can't be sold, rented out or given up. Miss a weekly payment and a late fee is added and your credit score drops. Miss three and the bank takes the plot back and sells it. Your mortgages, what's left to pay and the next payment date are in #Bank > Credit and the Galaxy Bank app, where you can also pay one off early. You can also use /plot buy while standing in a plot that's for sale.`,
+  },
+  {
+    id: "2026-12-21-events-leagues-clubs-fishing",
+    title: "Player events with tickets, sports leagues, clubs and fishing tournaments",
+    body: `Four new ways to get together on GalaxySMP.
+- **Player events:** host a concert, party, show or meetup, as yourself or as your business. Open **#Events** and choose **Player events**. Set a ticket price (or make it free) and how many people can come. **Tickets are paid by card.** The host gets the money when the event starts, and if it's cancelled, everyone gets their money back. In game, **/events** lets you get a ticket, and ticket holders can teleport to the venue from 15 minutes before it starts. Hosts set the venue and check guests in at the door.
+- **Sports leagues:** in **#Events > Leagues**, teams play a minigame through a season. Every team plays every other team, and each league has its own standings (3 points a win, 1 a draw). Team captains report scores and the other team confirms them. The champion team shares the prize. In game: **/league**.
+- **Clubs:** in **#Town Chat > Clubs**, start a club for anything you love. Each club has a badge, a members-only chat and a hangout in game. Members teleport to the hangout and talk with **/club**.
+- **Fishing tournaments:** in **#Events > Fishing**. While one runs, every fish you reel in gets a size and weight, and the heaviest catch wins. Fish can't be dropped during a tournament. **/fishing** shows the standings.
+- **Needs the update:** the in-game parts use **GalaxyLink 2.155.0**. The website parts work now.`,
+  },
+  {
+    id: "2026-12-21-industry",
+    title: "Factories, wholesale, job application forms, business licenses, permits and franchises",
+    body: `Galaxy Business has new tools for running a real company. Open your company in Galaxy Business (or **/business** in game) to find them.
+- **Goods: warehouse and factories:** every company has a warehouse. Put items in and take them out in game (/business > your company > Goods). Build a factory and it turns raw materials into goods with a better yield than crafting and no fuel: ingots, glass, planks, paper, bread, steak, rails, torches and more. Orders finish on their own, even when nobody is online, and employees with **Factory Worker** in their job title make them faster.
+- **Wholesale:** sell goods from your warehouse in bulk to other companies, or buy theirs to stock your shop. The money moves bank account to bank account.
+- **Job applications:** a job can now have a short form of up to 3 questions that every applicant answers. Applicants hear when they are hired or declined (with an optional note). **Companies hiring** on the Galaxy Business home page and **Find a job** in /business list every open job.
+- **Business licenses:** the government (staff) issues licenses for factories, gas stations, insurance, restaurants and franchising. Apply in the new **Licenses** tab; the fee is held until staff decide and comes back if they say no. A license lasts 30 days and renews without a new review. Gas stations need a Gas station license to sell fuel, and companies need an Insurance license to sell car insurance.
+- **Permits:** apply for an event, street vendor, advertising or other permit for the days you choose. A street vendor permit lets you set up a Cash Register in a public city area, like a food cart.
+- **Branches and franchises:** open branches your company runs itself (each with a manager), or sell franchises: another player's company joins your brand, pays a one-time fee, and a royalty of what it earns goes to you automatically. See the **Locations** tab, and **Open a franchise** on a brand's page.
+- **Needs the update:** the in-game parts use **GalaxyLink 2.156.0**. The website part works now.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

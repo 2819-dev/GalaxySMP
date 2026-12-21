@@ -132,6 +132,11 @@ html[data-theme="light"] :is(.chat, .chat-main, .chat-body, .messages) { backgro
 .sx-holders { display: grid; gap: 4px; font-size: .85rem; }
 .sx-holders > div { display: flex; justify-content: space-between; gap: 10px; color: var(--text-2); }
 .sx-desc { margin: 0; color: var(--text-2); }
+.sx-xc { display: grid; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); }
+.sx-xc .sx-h { margin: 0; }
+.sx-book { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.sx-book > div { display: grid; gap: 3px; align-content: start; }
+.sx-book-row { display: flex; justify-content: space-between; gap: 8px; font-size: .85rem; font-variant-numeric: tabular-nums; }
 .sx-danger { color: #ff7b8a; }
 html[data-theme="light"] .sx-up { color: #0b8f6b; }
 html[data-theme="light"] .sx-down { color: #c0344a; }
@@ -287,6 +292,21 @@ html[data-theme="light"] .sx-kind { color: #0b8f7b; } html[data-theme="light"] .
 .bk-why summary { cursor: pointer; font: 600 .85rem var(--font); color: var(--text-2); }
 .bk-why { display: grid; gap: 8px; }
 .bk-parts { display: grid; gap: 4px; margin-top: 8px; font-size: .85rem; }
+.bk-bud { display: grid; gap: 8px; }
+.bk-bud-row { display: grid; grid-template-columns: minmax(110px, 170px) 1fr 76px; align-items: center; gap: 10px; font-size: .88rem; }
+.bk-bud-row > b { text-align: right; }
+.bk-bud-name { color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-bud-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.bk-bud-bar i { display: block; height: 100%; border-radius: 4px; }
+.bk-in { background: #2457eb; }
+.bk-out { background: #8d98bd; }
+.bk-weeks { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; align-items: end; }
+.bk-week { display: grid; gap: 4px; justify-items: center; font-size: .7rem; color: var(--text-3); }
+.bk-week-bars { display: flex; align-items: flex-end; gap: 2px; height: 90px; width: 100%; justify-content: center; }
+.bk-week-bars i { display: block; width: 40%; max-width: 14px; min-height: 2px; border-radius: 3px 3px 0 0; }
+.bk-legend { display: flex; gap: 14px; font-size: .78rem; color: var(--text-2); }
+.bk-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.bk-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .bk-parts > div { display: flex; justify-content: space-between; gap: 10px; color: var(--text-2); }
 .bk-bill, .bk-loan, .bk-contract { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); }
 .bk-bill { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }

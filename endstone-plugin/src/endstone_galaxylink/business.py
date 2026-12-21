@@ -130,6 +130,10 @@ class Business:
                 bits = ([f"{len(carry)} to hand over"] if carry else []) + ([f"{len(orders)} on the way to you"] if orders else [])
                 form.add_button(ui.button("Deliveries", " · ".join(bits)), icon="textures/ui/gsmp_mi_send",
                                 on_click=lambda p: regs.my_orders(p, back=self.open))
+        fashion = getattr(self.plugin, "fashion", None)
+        if fashion is not None and mine:
+            form.add_button(ui.button("Seasonal Fashion", f"Stock the {fashion.name()} collection"), icon="textures/ui/gsmp_mi_shirt",
+                            on_click=fashion.stock_start)
         others = [c for c in companies if not c.get("role")]
         ind = getattr(self.plugin, "industry", None)
         if ind is not None:

@@ -28,7 +28,7 @@ import {
 import {
   creditScore, band, BANDS, EVENT_POINTS, EVENT_NAMES, LOAN_TERMS, BIZ_LOAN_TERMS, LOAN_MIN, MAX_PERSONAL_LOANS, loanQuote, bizLoanMax,
   dueByNow, LATE_FEE_BP, DEFAULT_AFTER_DAYS, BIZ_SALES_SHARE_BP, CARD_STATEMENT_DAYS, CARD_GRACE_DAYS, CARD_INTEREST_BP, CARD_LATE_FEE,
-  savingsDaily, SAVINGS_WEEKLY_BP, DEPOSIT_BASE, depositForPriority, TAX_DEFAULTS, plotTax, plotArea, TAX_DUE_DAYS, PROFIT_SHARE_MAX_BP,
+  mortgageDueByNow, MORTGAGE_DOWN_BP, MORTGAGE_LIMIT_X, MORTGAGE_WEEKS, MORTGAGE_MIN, MORTGAGE_MAX_OPEN, savingsDaily, SAVINGS_WEEKLY_BP, DEPOSIT_BASE, depositForPriority, TAX_DEFAULTS, plotTax, plotArea, TAX_DUE_DAYS, PROFIT_SHARE_MAX_BP,
 } from "../../public/js/bank-math.js";
 
 const DAY = 864e5;
@@ -182,10 +182,10 @@ async function userIdsOf(sql, xuids) {
   if (!list.length) return [];
   return (await sql`SELECT u.id FROM players p JOIN users u ON u.mc_uuid = p.uuid WHERE p.xuid = ANY(${list}::text[]) AND NOT u.banned`).map((r) => Number(r.id));
 }
-export async function tell(env, sql, xuids, title, body, tag = "bank") {
+export async function tell(env, sql, xuids, title, body, tag = "bank", url = "/community#bank") {
   try {
     const ids = await userIdsOf(sql, Array.isArray(xuids) ? xuids : [xuids]);
-    if (ids.length) await notify(env, ids, "business", { title, body, url: "/community#bank", tag });
+    if (ids.length) await notify(env, ids, "business", { title, body, url, tag });
   } catch (e) { console.error("bank notify failed", e); }
 }
 async function nameOf(sql, xuid) {
@@ -243,11 +243,19 @@ export async function start(request, env, write = "") {
 
 const shapeAccount = (a) => a && { id: Number(a.id), kind: a.kind, name: a.name, number: a.number, balance: num(a.balance_cents), opened: a.created_at };
 const shapeTx = (t) => ({ id: Number(t.id), account: Number(t.account_id), cents: num(t.cents), balance: num(t.balance_after), kind: t.kind, memo: t.memo, at: t.created_at });
+// When the next weekly mortgage payment is taken (null once the last week is past).
+function mortgageNextDue(created, weeks) {
+  const t0 = new Date(created).getTime(), w = Math.floor((Date.now() - t0) / (7 * DAY)) + 1;
+  return w > weeks ? null : new Date(t0 + w * 7 * DAY).toISOString();
+}
 function shapeLoan(l) {
   const owed = Math.max(0, num(l.total_cents) + num(l.fees_cents) - num(l.paid_cents));
   const ageDays = (Date.now() - new Date(l.created_at).getTime()) / DAY;
-  const expected = dueByNow(num(l.total_cents), l.term_days, ageDays);
+  const mortgage = l.kind === "mortgage", weeks = l.term_days / 7;
+  const expected = mortgage ? mortgageDueByNow(num(l.total_cents), weeks, ageDays) : dueByNow(num(l.total_cents), l.term_days, ageDays);
   return {
+    ...(mortgage ? { plot: l.plot_id, plotLabel: l.plot_label, price: num(l.price_cents), down: num(l.down_cents), weeks, weekly: Math.ceil(num(l.total_cents) / weeks),
+      foreclosed: Boolean(l.foreclosed_at), nextDue: mortgageNextDue(l.created_at, weeks) } : {}),
     id: Number(l.id), kind: l.kind, company: l.company_id ? Number(l.company_id) : null, principal: num(l.principal_cents), interest: num(l.interest_cents),
     total: num(l.total_cents), fees: num(l.fees_cents), paid: num(l.paid_cents), owed, days: l.term_days, rateBp: l.rate_bp, missed: l.missed, status: l.status,
     daily: Math.ceil(num(l.total_cents) / l.term_days), behind: Math.max(0, expected - num(l.paid_cents)),
@@ -294,7 +302,10 @@ export async function overview(request, env) {
       : { id: null, name: "Bank", ticker: null, color: "#2457eb", slogan: "", savingsBp: cfg.savingsBp, atmFee: 0 },
     accounts: { checking: shapeAccount(checking), savings: shapeAccount(savings) },
     score: { score: score.score, band: b.name, parts: score.parts, history: score.history, bands: BANDS.map((x) => ({ min: x.min, name: x.name })) },
-    offers: { loan: cfg.loansOn ? Math.min(b.loan, lend.available) : 0, bandLoan: b.loan, rateBp: lend.rateBp, terms: LOAN_TERMS, min: LOAN_MIN, card: b.card, maxLoans: MAX_PERSONAL_LOANS, lender: lend.bank ? lend.bank.name : "the bank", lenderPaused: Boolean(lend.paused) },
+    offers: { loan: cfg.loansOn ? Math.min(b.loan, lend.available) : 0, bandLoan: b.loan, rateBp: lend.rateBp, terms: LOAN_TERMS, min: LOAN_MIN, card: b.card, maxLoans: MAX_PERSONAL_LOANS, lender: lend.bank ? lend.bank.name : "the bank", lenderPaused: Boolean(lend.paused),
+      mortgage: { downBp: MORTGAGE_DOWN_BP[b.name] ?? null, limit: b.loan * MORTGAGE_LIMIT_X, weeks: MORTGAGE_WEEKS, min: MORTGAGE_MIN, maxOpen: MORTGAGE_MAX_OPEN,
+        rateBp: lend.rateBp, lender: lend.bank ? lend.bank.name : "Galaxy Bank",
+        owed: loans.filter((l) => l.kind === "mortgage" && l.status !== "paid").reduce((n, l) => n + Math.max(0, num(l.total_cents) + num(l.fees_cents) - num(l.paid_cents)), 0) } },
     cards: shaped,
     card: shaped[0] || null,
     cardActivity: cardTx.map((t) => ({ kind: t.kind, cents: num(t.cents), fromChecking: num(t.from_checking), onCredit: num(t.on_credit), merchant: t.merchant, at: t.created_at, card: t.card_id ? Number(t.card_id) : null, last4: t.last4, label: t.label })),
@@ -462,7 +473,7 @@ export async function takeLoan(request, env) {
 }
 
 // Puts money toward a loan from an account (up to what's owed). Closes the loan when it's paid. Returns how much went in.
-async function payLoan(env, sql, loan, accountId, cents, memo) {
+export async function payLoan(env, sql, loan, accountId, cents, memo) {
   const owed = Math.max(0, num(loan.total_cents) + num(loan.fees_cents) - num(loan.paid_cents));
   const want = Math.min(owed, cents);
   if (want <= 0) return 0;
@@ -703,7 +714,7 @@ async function taxCron(env, sql, cfg) {
 async function billWeek(env, sql, cfg, plots, week) {
   const byOwner = new Map();
   for (const p of plots) {
-    if (!p.owner_xuid || p.kind === "area") continue;
+    if (!p.owner_xuid || p.kind === "area" || String(p.owner_xuid).startsWith("bank:")) continue;   // (a plot a bank took back for a mortgage)
     const area = plotArea(p), cents = plotTax(area, { freeArea: cfg.taxFreeArea, ratePerBlock: cfg.taxRate });
     if (!cents) continue;
     const o = byOwner.get(p.owner_xuid) || { name: p.owner || "", cents: 0, area: 0, plots: [] };
@@ -727,7 +738,7 @@ async function billWeek(env, sql, cfg, plots, week) {
 
 // ---------- the 5-minute job ----------
 async function loanCron(env, sql) {
-  const due = await sql`SELECT * FROM bank_loans WHERE status <> 'paid' AND (checked_at IS NULL OR checked_at < now() - interval '1 day') ORDER BY checked_at NULLS FIRST LIMIT 40`;
+  const due = await sql`SELECT * FROM bank_loans WHERE status <> 'paid' AND kind <> 'mortgage' AND (checked_at IS NULL OR checked_at < now() - interval '1 day') ORDER BY checked_at NULLS FIRST LIMIT 40`;
   for (const l of due) {
     const [claim] = await sql`UPDATE bank_loans SET checked_at = now() WHERE id = ${Number(l.id)} AND (checked_at IS NULL OR checked_at < now() - interval '1 day') RETURNING *`;
     if (!claim) continue;
@@ -811,7 +822,7 @@ async function closedCron(env, sql) {
 export async function cron(env) {
   const sql = getDb(env);
   const cfg = await settings(sql);
-  for (const job of [() => closedCron(env, sql), () => loanCron(env, sql), () => cardCron(env, sql), () => savingsCron(sql, cfg), () => bankSavingsCron(sql), () => taxCron(env, sql, cfg), () => profitCron(env, sql), () => standingCron(env, sql)]) {
+  for (const job of [() => closedCron(env, sql), () => loanCron(env, sql), async () => (await import("./mortgages.js")).mortgageCron(env, sql), () => cardCron(env, sql), () => savingsCron(sql, cfg), () => bankSavingsCron(sql), () => taxCron(env, sql, cfg), () => profitCron(env, sql), () => standingCron(env, sql)]) {
     try { await job(); } catch (e) { console.error("bank job failed", e); }
   }
 }
@@ -873,6 +884,7 @@ export async function pluginCharges(request, env) {
 }
 // POST /api/plugin/bank/deposits { deposits: [{ ref, company, cents, memo }] } -> { done: [refs], rejected: [refs] }
 // Sales in game for a company (Cash Registers, shop chests in its plot) go into the company account.
+// company "government": police fines, bail and court fees go into the government's account.
 export async function pluginDeposits(request, env) {
   const sql = await pluginOnly(request, env);
   const body = await readJson(request, 262144);
@@ -880,6 +892,19 @@ export async function pluginDeposits(request, env) {
   for (const d of (Array.isArray(body.deposits) ? body.deposits : []).slice(0, 200)) {
     const ref = String(d?.ref || "").slice(0, 64), company = Math.floor(Number(d?.company) || 0), cents = Math.round(Number(d?.cents));
     if (!ref) continue;
+    if (d?.company === "government") {   // police fines, bail and court fees (GalaxyLink police.py)
+      if (!(cents > 0 && cents <= MAX_AMOUNT)) { rejected.push(ref); continue; }
+      try {
+        const gov = await government(sql);
+        // no government yet: the money just leaves the economy (a fine is still a fine)
+        if (gov) await credit(sql, (await companyAccount(sql, gov.id, gov.name)).id, cents, "fine", String(d.memo || "Fine").slice(0, 120), ref);
+        done.push(ref);
+      } catch (e) {
+        if (/duplicate key/.test(String(e.message))) done.push(ref);
+        else console.error("government deposit failed", e);
+      }
+      continue;
+    }
     if (!company || !(cents > 0 && cents <= MAX_AMOUNT)) { rejected.push(ref); continue; }
     try {
       if (await companyIncome(env, sql, company, cents, "sale", String(d.memo || "Sale in game").slice(0, 120), ref)) done.push(ref);

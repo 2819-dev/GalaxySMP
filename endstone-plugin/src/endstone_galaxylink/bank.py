@@ -224,6 +224,15 @@ class Bank:
                               "owner": str(owner), "owner_name": str(owner_name or "")[:32], "at": time.time()})
         self.save()
 
+    def government_income(self, cents, memo):
+        """Money for the government (police fines, bail, court fees): into its bank account through the website.
+        When the server has no government yet, the website takes it out of the economy."""
+        if cents <= 0:
+            return
+        self.deposits.append({"ref": uuid.uuid4().hex, "company": "government", "cents": int(cents), "memo": str(memo)[:120],
+                              "owner": "", "owner_name": "", "at": time.time()})
+        self.save()
+
     # ---------- ATMs and counters ----------
     def on_interact(self, event):
         """Tapping an ATM or a Bank Counter opens the bank there. Runs before the plot rules. True when handled."""
@@ -358,7 +367,7 @@ class Bank:
             self.vendors = [v for v in lic["vendors"] if isinstance(v, dict)]
         rejected = set(out["rejected"])
         for d in self.deposits:
-            if d["ref"] in rejected:   # the company is gone: the money goes to the owner's balance
+            if d["ref"] in rejected and d.get("owner"):   # the company is gone: the money goes to the owner's balance
                 self.eco.add(d["owner"], d.get("owner_name") or None, d["cents"])
         gone = set(out["deposited"]) | rejected
         if gone:
@@ -678,18 +687,22 @@ class Bank:
     # ---------- loans ----------
     def loans_page(self, player, d):
         o = d["offers"]
-        loans = [l for l in d["loans"] if l["kind"] == "personal"]
+        loans = [l for l in d["loans"] if l["kind"] in ("personal", "mortgage") and not l.get("foreclosed")]
         lines = [ui.intro("Loans"), ui.kv("Credit score", f"{d['score']['score']} ({d['score']['band']})"),
                  ui.kv("You can borrow", f"{money.exact(o['loan'])} at {o['rateBp'] / 100:g}% a week")]
         for l in loans:
-            state = "paid off" if l["status"] == "paid" else "in default" if l["status"] == "defaulted" else f"{money.exact(l['daily'])} a day"
-            lines.append(f"§fLoan #{l['id']}: §l{money.exact(l['owed'])}§r§7 left · {state}")
+            mort = l["kind"] == "mortgage"
+            state = ("paid off" if l["status"] == "paid" else "in default" if l["status"] == "defaulted"
+                     else f"{money.exact(l.get('weekly') or 0)} a week" if mort else f"{money.exact(l['daily'])} a day")
+            what = f"Mortgage #{l['id']} ({l.get('plotLabel') or 'plot'})" if mort else f"Loan #{l['id']}"
+            lines.append(f"§f{what}: §l{money.exact(l['owed'])}§r§7 left · {state}")
+        lines.append("§7Mortgages: stand in a plot that's for sale (or an apartment with a price) and use §f/plot buy§7.")
         form = ActionForm(title=ui.title("Loans"), content=ui.page(lines))
         if d["settings"]["loansOn"] and o["loan"] > 0:
             form.add_button(ui.button("Take a loan", f"Up to {money.exact(o['loan'])}"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.loan_form(p, d))
         for l in loans:
             if l["status"] != "paid":
-                form.add_button(ui.button(f"Pay loan #{l['id']}", f"{money.exact(l['owed'])} from checking"), icon="textures/ui/gsmp_mi_coins",
+                form.add_button(ui.button(f"Pay {'mortgage' if l['kind'] == 'mortgage' else 'loan'} #{l['id']}", f"{money.exact(l['owed'])} from checking"), icon="textures/ui/gsmp_mi_coins",
                                 on_click=lambda p, l=l: self.act(p, f"/api/bank/loans/{l['id']}/pay", {}))
         ui.back(form, self.open)
         player.send_form(form)

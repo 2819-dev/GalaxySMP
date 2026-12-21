@@ -12,7 +12,7 @@ const MAIN = /(^|\.)galaxymc\.us$/.test(location.hostname) ? "https://galaxymc.u
 const TITLES = {
   home: ["Home", "Your money and what's due"], card: ["Cards", "Pay in game with the cards in your wallet"], getcard: ["Get a card", "Choose a card, check the details, then get it"],
   loans: ["Credit and loans", "Your credit score, and loans to borrow and pay back"], business: ["Business banking", "The accounts of the companies you run"],
-  banks: ["Banks", "Choose where you bank"], contracts: ["Contracts", "Paid jobs from companies"], manage: ["Manage", "The banks, networks and government you run"],
+  banks: ["Banks", "Choose where you bank"], contracts: ["Contracts", "Paid jobs from companies"], manage: ["Manage", "The banks, networks and government you run"], budget: ["Public budget", "Where the government's money comes from and where it goes"],
 };
 let me = null, runs = false, bank = null, current = "home";
 
@@ -43,7 +43,7 @@ function navItems() {
   return items;
 }
 // pages that aren't in the menu, and the menu item they belong to
-const SUBPAGES = { getcard: "card" };
+const SUBPAGES = { getcard: "card", budget: "banks" };
 const PHONE_TABS = ["home", "card", "loans", "business"];
 const known = (k) => navItems().some(([x]) => x === k) || k in SUBPAGES;
 

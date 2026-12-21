@@ -117,5 +117,58 @@ ok("not in a town" in dan.got[-1], "/town without a town explains where to find 
 towns.command(alice, [])
 ok("Maple Harbor" in alice.got[-1] and "1 shared plot" in alice.got[-1], "/town shows the town and its shared plots")
 
+# ---------- town government: permits, utilities, laws, warp ----------
+towns.update({"towns": [{"id": 1, "name": "Maple Harbor", "mayor": "x1", "members": ["x1", "x2"], "officials": [], "level": 2,
+                         "power": False, "water": True, "cut": False, "permitsRequired": True, "permits": [{"plot": "7", "xuid": "x2"}],
+                         "laws": ["no_pvp", "no_fire", "curfew"], "warp": None}]})
+plot["town"] = 1
+ok(role(bob) == "builder", "permits required: a citizen with an approved permit for the plot can build")
+towns.update({"towns": [{"id": 1, "name": "Maple Harbor", "mayor": "x1", "members": ["x1", "x2"], "officials": [], "level": 2,
+                         "power": False, "water": False, "cut": True, "permitsRequired": True, "permits": [], "laws": ["no_pvp", "no_fire", "curfew"]}]})
+plot["town"] = 1
+ok(role(bob) is None, "...and without a permit they can't")
+ok("power is off" in (towns.utility_block(plot, "minecraft:furnace") or ""), "power off: furnaces don't work on town plots")
+ok("unpaid" in (towns.utility_block(plot, "minecraft:hopper") or ""), "...and the message says the bill is unpaid")
+ok("water is off" in (towns.utility_block(plot, "minecraft:dirt", "minecraft:water_bucket") or ""), "water off: no water buckets")
+ok(towns.utility_block(plot, "minecraft:oak_door") is None, "doors still work")
+ok(towns.no_pvp(plot) and towns.no_fire(plot, "minecraft:flint_and_steel") and towns.no_fire(plot, "minecraft:stick") is None, "laws: no PvP and no fire")
+ok(towns.utility_block({"town": None}, "minecraft:furnace") is None, "plots outside towns are untouched")
+
+class Loc:
+    def __init__(self):
+        self.x, self.y, self.z, self.yaw, self.pitch = 1.0, 64.0, 2.0, 0.0, 0.0
+class Dim:
+    name = "Overworld"
+for pl in (alice, bob, cara, dan):
+    pl.unique_id, pl.location, pl.dimension = pl.name, Loc(), Dim()
+    pl.teleported = []
+    pl.teleport = (lambda pp: (lambda loc: pp.teleported.append(loc)))(pl)
+plugin.teleports = _t.SimpleNamespace(location=lambda spot: ("LOC", spot["x"]), go=lambda p, get, label: p.teleported.append(get()))
+TW.Towns.curfew_now = staticmethod(lambda: True)
+ok(towns.patrol(dan, None) is False and "Dan" in towns.safe, "outside town plots, a safe spot is remembered")
+ok(towns.patrol(dan, plot) is True and dan.teleported, "curfew: an outsider on the town's plot is sent back")
+ok(towns.patrol(bob, plot) is False, "curfew doesn't apply to the town's own people")
+TW.Towns.curfew_now = staticmethod(lambda: False)
+ok(towns.patrol(dan, plot) is False, "no curfew in the daytime")
+
+alice.got.clear()
+towns.command(alice, ["warp"])
+ok("comes at" in alice.got[-1] or "hasn't set" in alice.got[-1], "/town warp needs level 2 and a warp")
+towns.towns[1]["level"] = 2
+plugin.plots.at_player = lambda p: plot
+towns.command(alice, ["setwarp"])
+ok(plugin._voice.sent[-1]["type"] == "town_warp" and towns.towns[1]["warp"], "/town setwarp (mayor, in a town plot) tells the website")
+bob.teleported.clear()
+towns.command(bob, ["warp"])
+ok(bob.teleported, "/town warp takes a citizen there")
+towns.command(bob, ["setwarp"])
+ok("Only the mayor" in bob.got[-1], "only the mayor sets the warp")
+towns.command(alice, ["announce", "Meeting", "at", "spawn"])
+ok("level 4" in alice.got[-1], "announcements need level 4")
+towns.towns[1]["level"] = 4
+bob.got.clear()
+towns.command(alice, ["announce", "Meeting", "at", "spawn"])
+ok(any("Meeting at spawn" in m for m in bob.got), "the mayor's announcement reaches citizens")
+
 print("all passed" if not fails else f"{fails} failed")
 sys.exit(1 if fails else 0)

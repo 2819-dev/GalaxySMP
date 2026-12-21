@@ -343,7 +343,7 @@ function row({ id, label, title, sub, meta, price, onOpen, buyText = "Buy", off 
 // ---------- the Marketplace ----------
 export function renderMarketplace(root, helpers) {
   toast = helpers.toast;
-  const st = { tab: TABS.some(([k]) => k === helpers.sub) ? helpers.sub : "discover", q: "", ahSort: "new", shopSort: "name", ahView: "listings" };
+  const st = { tab: TABS.some(([k]) => k === helpers.sub) ? helpers.sub : "discover", q: "", ahSort: "new", shopSort: "name", ahView: "listings", plotView: "listings" };
   const balance = h("span", { class: "mk-balance" });
   const search = h("input", { class: "input mk-search", type: "search", placeholder: "Search items, shops and players", "aria-label": "Search the Marketplace", maxlength: 60 });
   const seg = h("div", { class: "mk-seg", role: "tablist", "aria-label": "Marketplace" });
@@ -495,7 +495,7 @@ export function renderMarketplace(root, helpers) {
       title: pl.label,
       body: h("div", { class: "form mk-sheet" },
         h("div", { class: "mk-sheet-top" }, tile(`plot${pl.id}`, pl.label, true), h("div", {}, h("b", { text: pl.label }),
-          h("span", { class: "text-3 small", text: `${pl.shop ? "Shop plot" : pl.apt ? "Apartment" : "Plot"} by ${pl.owner}` }))),
+          h("span", { class: "text-3 small", text: `${pl.shop ? "Shop plot" : pl.apt ? "Apartment" : "Plot"} by ${pl.owner}${pl.agent ? ` · listed by agent ${pl.agent}` : ""}` }))),
         h("div", { class: "mk-facts" }, fact(rent ? "Per day" : "Price", money(pl.price)), fact("Size", `${pl.w} x ${pl.l}`), fact("Height", `${pl.h}`),
           pl.apt ? fact("Floor", `y=${pl.floor}`) : null,
           fact("Where", `${pl.dim} ${pl.x}, ${pl.z}`)),
@@ -518,17 +518,127 @@ export function renderMarketplace(root, helpers) {
   function plotsTab() {
     const box = h("div", { class: "mk-tab" });
     const q = st.q.toLowerCase();
-    const list = (data.plots?.plots || []).filter((p) => !q || `${p.label} ${p.owner}`.toLowerCase().includes(q));
-    box.append(h("p", { class: "text-3 small mk-lead", text: "Plots players are selling or renting out. List your own from the Plot Manager in game (Sell or rent), or with /plot sell <price> and /plot rent <price per day>." }),
+    const waiting = (realty?.deals || []).filter((d) => d.status === "offered" && d.youAre === "agent").length;
+    const view = h("div", { class: "seg mk-subseg", role: "group", "aria-label": "Plots" },
+      [["listings", "For sale or rent"], ["agents", `Real estate agents${waiting ? ` (${waiting})` : ""}`]].map(([k, label]) =>
+        h("button", { type: "button", "aria-pressed": String(st.plotView === k), text: label, onclick: () => { st.plotView = k; draw(true); } })));
+    box.append(h("div", { class: "mk-toolbar" }, view));
+    if (st.plotView === "agents") { box.append(agentsPanel()); return box; }
+    const list = (data.plots?.plots || []).filter((p) => !q || `${p.label} ${p.owner} ${p.agent || ""}`.toLowerCase().includes(q));
+    box.append(h("p", { class: "text-3 small mk-lead", text: "Plots players are selling or renting out. List your own from the Plot Manager in game (Sell or rent), or hire a real estate agent to do it for you." }),
       list.length ? h("div", { class: "mk-list" }, list.map((p) => {
         const busy = p.rentedUntil && p.rentedUntil * 1000 > Date.now();
         return row({ id: `plot${p.id}`, label: p.label, title: p.label,
-          sub: `${p.shop ? "Shop plot" : p.apt ? `Apartment · floor y=${p.floor}` : "Plot"} · ${p.w} x ${p.l} · ${withRating(p.owner)}`,
+          sub: `${p.shop ? "Shop plot" : p.apt ? `Apartment · floor y=${p.floor}` : "Plot"} · ${p.w} x ${p.l} · ${withRating(p.owner)}${p.agent ? ` · Agent: ${p.agent}` : ""}`,
           meta: h("span", { class: `mk-stock${busy ? " none" : ""}`, text: p.type === "rent" ? (busy ? "Rented right now" : `For rent · up to ${p.maxDays} days`) : "For sale" }),
           price: p.type === "rent" ? `${money(p.price)}/day` : money(p.price), buyText: p.mine ? "Yours" : p.type === "rent" ? "Rent" : "Buy",
           off: p.mine || busy, onOpen: () => plotSheet(p) });
       })) : h("div", { class: "panel empty", text: q ? "No plots match that." : "No plots are for sale or rent right now." }));
     return box;
+  }
+
+  // ---------- Real estate agents: hire one to sell or rent out your plot, or become one ----------
+  let realty = null, realtyLoading = false;
+  const loadRealty = async () => { realtyLoading = true; try { realty = await getJson("/api/realty"); } catch (e) { realty = { error: e.message }; } realtyLoading = false; if (st.tab === "plots") draw(true); };
+  const realtyAct = async (path, body) => { const r = await postJson(path, body); toast(r.message || "Done."); realty = null; await loadRealty(); return r; };
+  const pctText = (n) => `${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+  function agentsPanel() {
+    const box = h("div", { class: "mk-agents" });
+    if (!realty) { if (!realtyLoading) loadRealty(); box.append(h("div", { class: "panel empty", text: "Loading…" })); return box; }
+    if (realty.error) { box.append(h("div", { class: "panel empty", text: realty.error })); return box; }
+    const r = realty, q = st.q.toLowerCase();
+    box.append(h("p", { class: "text-3 small mk-lead", text: `Agents sell and rent out other players' plots and apartments for a commission, paid out of the price when it sells. Hire one for your plot, or get your license${r.licenseFee ? ` (${money(r.licenseFee)}, once, to ${r.government})` : ""} and earn as an agent.` }));
+    // your deals
+    const deals = r.deals || [];
+    if (deals.length) {
+      box.append(h("h3", { class: "mk-h", text: "Your deals" }), h("div", { class: "mk-list" }, ...deals.map(dealRow)));
+    }
+    // you as an agent
+    box.append(h("h3", { class: "mk-h", text: "You as an agent" }), r.me
+      ? h("div", { class: "panel mk-agent-me" },
+        h("div", {}, h("b", { text: `${r.me.name} · ${pctText(r.me.commission)} commission${r.me.active ? "" : " · not taking clients"}` }),
+          h("span", { class: "text-3 small", text: `${r.me.sales} sale${r.me.sales === 1 ? "" : "s"} · ${money(r.me.earned)} earned${r.me.bio ? ` · ${r.me.bio}` : ""}` })),
+        h("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Edit profile", onclick: () => agentDialog(r.me) }))
+      : h("div", { class: "panel mk-agent-me" },
+        h("span", { class: "text-3 small", text: r.linked ? "Become a licensed agent: plot owners hire you, you set the price and earn a commission on every sale or rental." : "Link your Minecraft account first (Account > Link)." }),
+        r.linked ? h("button", { type: "button", class: "btn btn-primary btn-sm", text: "Become an agent", onclick: () => agentDialog(null) }) : null));
+    // the directory
+    const agents = (r.agents || []).filter((a) => !q || `${a.name} ${a.bio}`.toLowerCase().includes(q));
+    box.append(h("h3", { class: "mk-h", text: "Licensed agents" }), agents.length ? h("div", { class: "mk-list" }, ...agents.map((a) => {
+      const self = r.me && r.me.xuid === a.xuid;
+      return row({ id: `agent${a.xuid}`, label: a.name, title: a.name,
+        sub: [`${a.sales} sale${a.sales === 1 ? "" : "s"}`, `${money(a.earned)} earned`, a.deals ? `${a.deals} plot${a.deals === 1 ? "" : "s"} now` : "", a.bio].filter(Boolean).join(" · "),
+        price: `${pctText(a.commission)}`, buyText: self ? "You" : "Hire", off: self, onOpen: () => { if (!self) hireDialog(a); } });
+    })) : h("div", { class: "panel empty", text: q ? "No agents match that." : "No licensed agents yet. Be the first." }));
+    return box;
+  }
+  function dealRow(d) {
+    const live = d.status === "offered" || d.status === "active";
+    const status = { offered: d.youAre === "agent" ? "Wants to hire you" : "Waiting for the agent", active: d.listing ? (d.listing.type === "sell" ? `For sale at ${money(d.listing.price)}` : `For rent at ${money(d.listing.price)}/day`) : "Active, not listed yet",
+      sold: `Sold${d.lastSale ? ` for ${money(d.lastSale)}` : ""}`, ended: "Ended", declined: "Declined" }[d.status];
+    const btns = [];
+    if (d.status === "offered" && d.youAre === "agent") btns.push(pill("Accept", () => realtyAct(`/api/realty/deals/${d.id}`, { action: "accept" }).catch((e) => toast(e.message))),
+      pill("Decline", () => realtyAct(`/api/realty/deals/${d.id}`, { action: "decline" }).catch((e) => toast(e.message))));
+    if (d.status === "active") btns.push(pill(d.listing ? "Change price" : "List it", () => listDialog(d)));
+    if (d.status === "active" && d.listing) btns.push(pill("Take off market", () => realtyAct(`/api/realty/deals/${d.id}`, { action: "unlist" }).catch((e) => toast(e.message))));
+    if (live) btns.push(pill(d.status === "offered" && d.youAre === "owner" ? "Withdraw" : "End deal", () => realtyAct(`/api/realty/deals/${d.id}`, { action: "end" }).catch((e) => toast(e.message))));
+    return h("article", { class: `mk-item${live ? "" : " off"}` }, tile(`plot${d.plotId}`, d.plot),
+      h("div", { class: "mk-item-main" }, h("b", { text: d.plot }),
+        h("span", { text: d.youAre === "agent" ? `Owner: ${d.owner} · your commission ${pctText(d.commission)}${d.earned ? ` · earned ${money(d.earned)}` : ""}` : `Agent: ${d.agent} · ${pctText(d.commission)} commission` }),
+        h("span", { class: "mk-stock", text: status }), d.note && d.status === "offered" ? h("span", { class: "text-3 small", text: `"${d.note}"` }) : null),
+      h("div", { class: "mk-item-end mk-deal-btns" }, ...btns));
+  }
+  function agentDialog(cur) {
+    const fee = realty.licenseFee;
+    const pct = h("input", { class: "input", id: "mk-ag-pct", type: "number", min: realty.commission.min, max: realty.commission.max, step: 0.5, value: cur ? cur.commission : realty.commission.default, inputmode: "decimal" });
+    const bio = h("textarea", { class: "input", id: "mk-ag-bio", maxlength: 200, rows: 3, placeholder: "Why owners should hire you (areas you know, how fast you sell...)" });
+    bio.value = cur?.bio || "";
+    const active = h("input", { type: "checkbox", id: "mk-ag-on", checked: cur ? cur.active : true });
+    openDialog({
+      title: cur ? "Your agent profile" : "Become a real estate agent",
+      body: h("div", { class: "form" },
+        field(`Commission (% of the price, ${realty.commission.min} to ${realty.commission.max})`, pct),
+        field("Your pitch", bio),
+        cur ? h("label", { class: "check" }, active, " Taking new clients") : null,
+        h("p", { class: "text-3 small", style: "margin:0", text: cur ? "A new commission applies to new deals; deals you already have keep theirs."
+          : `${fee ? `The license costs ${money(fee)}, once, from your bank checking (it goes to ${realty.government}). ` : ""}Owners hire you for a plot; you list it at a price; when it sells or rents, your commission is paid to your balance in game.` })),
+      actions: [{ label: "Cancel" }, { label: cur ? "Save" : fee ? `Pay ${money(fee)} and start` : "Start", kind: "primary",
+        onClick: () => realtyAct("/api/realty/agent", { commission: Number(pct.value), bio: bio.value, active: cur ? active.checked : true }) }],
+    });
+  }
+  function hireDialog(a) {
+    if (!realty.linked) { toast("Link your Minecraft account first (Account > Link)."); return; }
+    if (!realty.plots.length) { toast("You don't own a plot or apartment in the Overworld right now."); return; }
+    const taken = new Set((realty.deals || []).filter((d) => d.youAre === "owner" && (d.status === "offered" || d.status === "active")).map((d) => d.plotId));
+    const free = realty.plots.filter((p) => !taken.has(p.id));
+    if (!free.length) { toast("All your plots already have an agent."); return; }
+    const plot = h("select", { class: "input", id: "mk-hire-plot" }, ...free.map((p) => h("option", { value: p.id, text: `${p.label}${p.apt ? " (apartment)" : p.shop ? " (shop plot)" : ""}` })));
+    const note = h("input", { class: "input", id: "mk-hire-note", maxlength: 200, placeholder: "e.g. I'd like about $50k, quick sale" });
+    openDialog({
+      title: `Hire ${a.name}`,
+      body: h("div", { class: "form" }, field("Which plot?", plot), field("A note for the agent (optional)", note),
+        h("p", { class: "text-3 small", style: "margin:0", text: `${a.name} takes ${pctText(a.commission)} of the price when it sells or rents, paid out of the price. Once they accept, they can list it, change the price and take it off the market. You can end the deal any time.` })),
+      actions: [{ label: "Cancel" }, { label: "Send offer", kind: "primary", onClick: () => realtyAct("/api/realty/deals", { agent: a.xuid, plot: Number(plot.value), note: note.value }) }],
+    });
+  }
+  function listDialog(d) {
+    const kind = h("select", { class: "input", id: "mk-list-kind" }, h("option", { value: "sell", text: "Sell it" }), h("option", { value: "rent", text: "Rent it out (price per day)" }));
+    kind.value = d.listing?.type || "sell";
+    const price = h("input", { class: "input", id: "mk-list-price", type: "number", min: 1, step: 1, inputmode: "decimal", value: d.listing ? d.listing.price / 100 : "" , placeholder: "$" });
+    const days = h("input", { class: "input", id: "mk-list-days", type: "number", min: 1, max: 30, value: d.listing?.maxDays || 7, inputmode: "numeric" });
+    const daysField = field("The most days someone can rent it", days);
+    const prev = h("p", { class: "text-3 small", style: "margin:0" });
+    const upd = () => {
+      daysField.hidden = kind.value !== "rent";
+      const c = Math.round(Number(price.value) * 100);
+      prev.textContent = c > 0 ? `Commission ${pctText(d.commission)}: ${moneyExact(Math.floor((c * d.commission) / 100))}${kind.value === "rent" ? " a day rented" : ""}. ${d.youAre === "agent" ? "The owner gets" : "You get"} the rest.` : "";
+    };
+    kind.addEventListener("change", upd); price.addEventListener("input", upd); upd();
+    openDialog({
+      title: `List ${d.plot}`,
+      body: h("div", { class: "form" }, field("How", kind), field("Price ($)", price), daysField, prev),
+      actions: [{ label: "Cancel" }, { label: "List it", kind: "primary", onClick: () => realtyAct(`/api/realty/deals/${d.id}`, { action: "list", kind: kind.value, price: Math.round(Number(price.value) * 100), days: Number(days.value) }) }],
+    });
   }
 
   function shopsTab() {

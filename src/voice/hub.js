@@ -332,6 +332,7 @@ export class VoiceHub extends DurableObject {
       this.ctx.waitUntil(this.sendMapSetting());
       this.ctx.waitUntil(import("../routes/teams.js").then(async (m) => this.send(server, await m.teamsState(getDb(this.env)))).catch(() => {}));
       this.ctx.waitUntil(import("../routes/towns.js").then(async (m) => this.send(server, await m.townsState(getDb(this.env)))).catch(() => {}));
+      this.ctx.waitUntil(import("../routes/fishing.js").then(async (m) => this.send(server, await m.fishingState(getDb(this.env)))).catch(() => {}));
       this.ctx.waitUntil(import("../routes/potm.js").then(async (m) => this.send(server, await m.potmState(getDb(this.env)))).catch(() => {}));
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -636,6 +637,9 @@ export class VoiceHub extends DurableObject {
     }
     if (msg.type === "towntalk") {  // /town <message> in game: into the town's chat on the website
       return import("../routes/towns.js").then((m) => m.fromGame(this.env, msg)).catch((e) => console.error("town chat failed", e));
+    }
+    if (msg.type === "town_warp") {  // the mayor set the town warp in game (/town setwarp)
+      return import("../routes/towns.js").then((m) => m.warpFromGame(this.env, msg)).catch((e) => console.error("town warp failed", e));
     }
     if (msg.type === "town_plot") {  // a plot was shared with a town (or stopped being shared) in game
       return import("../routes/towns.js").then((m) => m.plotFromGame(this.env, msg)).catch((e) => console.error("town plot failed", e));

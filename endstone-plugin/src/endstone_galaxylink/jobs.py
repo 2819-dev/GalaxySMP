@@ -7,9 +7,14 @@ Pay is small on purpose (realistic economy), and there's a daily limit of $300 f
 Blocks that players placed don't pay when broken (no place-and-break farming), and Builders are only
 paid once per spot per day.
 Money is added every few seconds and shown above the hotbar.
+
+Licensed jobs (2.151.0) need a license from the school (school.py) before you can pick them:
+    Pilot   (Pilot license, Flight School) paid for the distance glided with an elytra, checked every 5 seconds:
+            in the air, wearing an elytra, not riding anything, height changed, 8 to 300 blocks moved. Minigames don't count.
 """
 
 import datetime
+import math
 import sys
 import time
 
@@ -38,6 +43,9 @@ DIRT = {"dirt", "grass_block", "sand", "red_sand", "gravel", "coarse_dirt", "cla
 CROPS = {"wheat": 7, "carrots": 7, "potatoes": 7, "beetroot": 7, "nether_wart": 3}
 EASY_FARM = {"melon_block": 3, "pumpkin": 3, "cocoa": 3, "sweet_berry_bush": 2}
 HOSTILE_PAY = 50
+PILOT_BLOCKS_PER_CENT = 10   # Pilots: 1 cent for every 10 blocks flown ($1 per 1,000 blocks)
+PILOT_XP_BLOCKS = 50         # 1 job XP for every 50 blocks
+LICENSED = {"pilot": "flight"}   # job -> school course whose license it needs
 PASSIVE_PAY = 10
 
 JOBS = [
@@ -47,6 +55,7 @@ JOBS = [
     ("hunter", "Hunter", "textures/ui/gsmp_mi_sword", "Hostile mobs $0.50, other mobs $0.10"),
     ("digger", "Digger", "textures/ui/gsmp_mi_shovel", "Dirt, sand, gravel and snow $0.03"),
     ("builder", "Builder", "textures/ui/gsmp_mi_bricks", "Placing blocks $0.02 (once per spot per day)"),
+    ("pilot", "Pilot", "textures/ui/gsmp_mi_orbit", "Flying with an elytra $1 per 1,000 blocks · needs a Pilot license"),
 ]
 JOB_BY_KEY = {j[0]: j for j in JOBS}
 
@@ -84,6 +93,7 @@ class Jobs:
         self.pending = {}     # xuid -> (cents not yet paid, player)
         self.placed = {}      # (dim, x, y, z) -> time a player placed a block there
         self.paid_spots = {}  # (dim, x, y, z) -> day a Builder was paid there
+        self.flights = {}     # xuid -> (dim, x, y, z, blocks not yet paid) at the last check, for Pilots
 
     def save(self):
         self.eco.set_config("jobs", self.data)
@@ -159,6 +169,64 @@ class Jobs:
         if info and info["job"] == "hunter":
             self.pay(player, info, HOSTILE_PAY if hostile else PASSIVE_PAY, 3 if hostile else 1)
 
+    # ---------- licensed jobs ----------
+    def licensed(self, player, key):
+        """True when the player may pick this job (it needs no license, or they have it)."""
+        course = LICENSED.get(key)
+        school = getattr(self.plugin, "school", None)
+        return course is None or school is None or player.is_op or school.has(player.xuid, course)
+
+    def flying(self, p):
+        """Gliding with an elytra, as far as we can tell: wearing one, off the ground, not in water, not riding anything."""
+        try:
+            chest = p.inventory.chestplate
+            if chest is None or "elytra" not in str(chest.type):
+                return False
+        except Exception:
+            return False
+        if bool(getattr(p, "is_on_ground", True)) or bool(getattr(p, "is_in_water", False)):
+            return False
+        if getattr(p, "vehicle", None) is not None or bool(getattr(p, "is_flying", False)):
+            return False
+        try:
+            welcome = getattr(self.plugin, "welcome", None)
+            if welcome is not None and welcome.in_minigame(p):
+                return False
+            police = getattr(self.plugin, "police", None)
+            if police is not None and police.busy(p):
+                return False
+        except Exception:
+            return False
+        return True
+
+    def pilot_tick(self):
+        """Every 5 seconds: pay Pilots for the distance flown since the last check."""
+        seen = set()
+        for p in list(self.plugin.server.online_players):
+            x = str(p.xuid)
+            info = self.data.get(x)
+            if not info or info.get("job") != "pilot":
+                continue
+            seen.add(x)
+            try:
+                l, dim = p.location, p.dimension.name
+            except Exception:
+                continue
+            last = self.flights.get(x)
+            carry = last[4] if last else 0.0
+            if last and last[0] == dim and self.flying(p):
+                d = math.hypot(l.x - last[1], l.z - last[3])
+                if 8 <= d <= 300 and abs(l.y - last[2]) >= 1:
+                    carry += d
+            cents = int(carry // PILOT_BLOCKS_PER_CENT)
+            if cents:
+                self.pay(p, info, cents, max(1, int(cents * PILOT_BLOCKS_PER_CENT // PILOT_XP_BLOCKS)))
+                carry -= cents * PILOT_BLOCKS_PER_CENT
+            self.flights[x] = (dim, l.x, l.y, l.z, carry)
+        for x in list(self.flights):
+            if x not in seen:
+                del self.flights[x]
+
     # ---------- paying ----------
     def pay(self, player, info, cents, xp):
         if not cents:
@@ -194,6 +262,10 @@ class Jobs:
 
     def tick(self):
         """Every 5 seconds: add what players earned and show it above the hotbar."""
+        try:
+            self.pilot_tick()
+        except Exception:
+            pass
         if not self.pending:
             return
         from endstone_galaxylink.safety import alive
@@ -239,6 +311,9 @@ class Jobs:
         for key, name, icon, pay in JOBS:
             mark = " §a(yours)" if info and info["job"] == key else ""
             form.add_button(ui.button(f"{name}{mark}", pay), icon=icon, on_click=lambda p, k=key: self.job_detail(p, k))
+        if getattr(self.plugin, "school", None) is not None:
+            form.add_button(ui.button("School", "Courses that unlock jobs like Pilot and Police"), icon="textures/ui/gsmp_mi_library",
+                            on_click=self.plugin.school.open)
         if info:
             form.add_button("§cLeave my job", icon="textures/ui/gsmp_mi_trash", on_click=self.confirm_leave)
         ui.close(form)
@@ -251,6 +326,11 @@ class Jobs:
             f"§f{pay}", ui.section("Levelling up") + f"\n§7Each level pays 5% more, up to 2x at level {MAX_LEVEL}."]))
         if info and info["job"] == key:
             form.add_button("§7This is your job")
+        elif not self.licensed(player, key):
+            from endstone_galaxylink.school import COURSES
+            c = COURSES[LICENSED[key]]
+            form.add_button(ui.button(f"Get a {c['license']}", f"{c['name']} at the school · /school", "§e"), icon="textures/ui/gsmp_mi_library",
+                            on_click=lambda p: self.plugin.school.course_page(p, LICENSED[key]))
         elif str(player.xuid) in self.data:
             form.add_button(ui.button(f"Switch to {name}", f"Costs {dollars(SWITCH_CENTS)}, starts at level 1"), on_click=lambda p: self.join(p, key))
         else:
@@ -262,6 +342,8 @@ class Jobs:
         info = self.info(player)
         if info and info["job"] == key:
             return
+        if not self.licensed(player, key):
+            return player.send_message("§cThis job needs a license from the school. §7Type /school.")
         record = self.data.get(str(player.xuid))  # anyone who had a job before pays to pick a new one
         if record and not self.eco.charge(player, SWITCH_CENTS):
             return player.send_message(f"§cSwitching jobs costs {dollars(SWITCH_CENTS)}. You don't have enough money.")

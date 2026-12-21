@@ -117,6 +117,11 @@ const routes = [
   ["POST", "/api/plugin/link", (req, env) => pluginLink(req, env)],
   ["POST", "/api/plugin/link-code", gamelink.pluginCode],
   ["POST", "/api/plugin/biz", (req, env, ctx) => bizgame.pluginBiz(req, env, ctx, dispatchApi)],   // the in-game Business menu
+  // the phone in game (Community and Camera apps); reached through /api/plugin/biz
+  ["GET", "/api/phone/community", (req, env) => import("./routes/phone.js").then((m) => m.channels(req, env))],
+  ["GET", "/api/phone/community/:id", (req, env, ctx, url, params) => import("./routes/phone.js").then((m) => m.channel(req, env, ctx, url, params))],
+  ["POST", "/api/phone/community/:id/send", (req, env, ctx, url, params) => import("./routes/phone.js").then((m) => m.send(req, env, ctx, url, params))],
+  ["POST", "/api/phone/photo", (req, env) => import("./routes/phone.js").then((m) => m.photo(req, env))],
   ["GET", "/api/link/game", gamelink.info],
   ["POST", "/api/link/game", gamelink.claim],
   ["GET", "/api/qr/game/:code", gamelink.qr],
@@ -300,6 +305,23 @@ const routes = [
   ["POST", "/api/newspaper", (req, env) => import("./routes/newspaper.js").then((m) => m.act(req, env))],
   ["POST", "/api/newspaper/print", (req, env) => import("./routes/newspaper.js").then((m) => m.printNow(req, env))],
   ["POST", "/api/plugin/newspaper", (req, env) => import("./routes/newspaper.js").then((m) => m.plugin(req, env))],   // /paper in game
+  // Player events with tickets, leagues, clubs, fishing tournaments (Community > #Events and #Town Chat > Clubs)
+  ["GET", "/api/player-events", (req, env, ctx, url, params) => import("./routes/playerevents.js").then((m) => m.list(req, env, ctx, url, params))],
+  ["GET", "/api/player-events/:id", (req, env, ctx, url, params) => import("./routes/playerevents.js").then((m) => m.detail(req, env, ctx, url, params))],
+  ["POST", "/api/player-events", (req, env, ctx, url, params) => import("./routes/playerevents.js").then((m) => m.act(req, env, ctx, url, params))],
+  ["POST", "/api/plugin/events", (req, env, ctx, url, params) => import("./routes/playerevents.js").then((m) => m.plugin(req, env, ctx, url, params))],
+  ["GET", "/api/leagues", (req, env, ctx, url, params) => import("./routes/leagues.js").then((m) => m.list(req, env, ctx, url, params))],
+  ["POST", "/api/leagues", (req, env, ctx, url, params) => import("./routes/leagues.js").then((m) => m.act(req, env, ctx, url, params))],
+  ["POST", "/api/plugin/leagues", (req, env, ctx, url, params) => import("./routes/leagues.js").then((m) => m.plugin(req, env, ctx, url, params))],
+  ["GET", "/api/clubs", (req, env, ctx, url, params) => import("./routes/clubs.js").then((m) => m.list(req, env, ctx, url, params))],
+  ["POST", "/api/clubs", (req, env, ctx, url, params) => import("./routes/clubs.js").then((m) => m.act(req, env, ctx, url, params))],
+  ["GET", "/api/clubs/:id", (req, env, ctx, url, params) => import("./routes/clubs.js").then((m) => m.detail(req, env, ctx, url, params))],
+  ["GET", "/api/clubs/:id/chat", (req, env, ctx, url, params) => import("./routes/clubs.js").then((m) => m.chat(req, env, ctx, url, params))],
+  ["POST", "/api/clubs/:id/chat", (req, env, ctx, url, params) => import("./routes/clubs.js").then((m) => m.send(req, env, ctx, url, params))],
+  ["POST", "/api/plugin/clubs", (req, env, ctx, url, params) => import("./routes/clubs.js").then((m) => m.plugin(req, env, ctx, url, params))],
+  ["GET", "/api/fishing", (req, env, ctx, url, params) => import("./routes/fishing.js").then((m) => m.list(req, env, ctx, url, params))],
+  ["POST", "/api/fishing", (req, env, ctx, url, params) => import("./routes/fishing.js").then((m) => m.act(req, env, ctx, url, params))],
+  ["POST", "/api/plugin/fishing", (req, env, ctx, url, params) => import("./routes/fishing.js").then((m) => m.plugin(req, env, ctx, url, params))],
   ["GET", "/api/towns", (req, env) => import("./routes/towns.js").then((m) => m.list(req, env))],
   ["POST", "/api/towns", (req, env) => import("./routes/towns.js").then((m) => m.act(req, env))],
   ["GET", "/api/towns/:id", (req, env, ctx, url, params) => import("./routes/towns.js").then((m) => m.detail(req, env, ctx, url, params))],
@@ -630,6 +652,9 @@ export default {
       ctx.waitUntil(ensureSchema(env).then(() => features.tick(env)).then(() => bizCron(env)).catch((e) => console.error("5-minute jobs failed", e)));
       ctx.waitUntil(ensureSchema(env).then(() => import("./routes/towns.js")).then((m) => m.tick(env)).catch((e) => console.error("town elections failed", e)));
       ctx.waitUntil(ensureSchema(env).then(() => import("./routes/newspaper.js")).then((m) => m.tick(env)).catch((e) => console.error("newspaper failed", e)));
+      ctx.waitUntil(ensureSchema(env).then(() => import("./routes/playerevents.js")).then((m) => m.tick(env)).catch((e) => console.error("player events failed", e)));
+      ctx.waitUntil(ensureSchema(env).then(() => import("./routes/leagues.js")).then((m) => m.tick(env)).catch((e) => console.error("leagues failed", e)));
+      ctx.waitUntil(ensureSchema(env).then(() => import("./routes/fishing.js")).then((m) => m.tick(env)).catch((e) => console.error("fishing tournaments failed", e)));
     } else ctx.waitUntil(notifyRoutes.daily(env, event.cron).catch((e) => console.error("daily notifications failed", e)));
   },
 

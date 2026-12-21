@@ -112,6 +112,63 @@
     },
     "galaxysmp_fuel_pump": {
       "textures": "textures/blocks/galaxysmp_fuel_pump"
+    },
+    "galaxysmp_police_desk": {
+      "textures": "textures/blocks/galaxysmp_police_desk"
+    },
+    "galaxysmp_jail_bunk": {
+      "textures": "textures/blocks/galaxysmp_jail_bunk"
+    },
+    "galaxysmp_cell_door": {
+      "textures": "textures/blocks/galaxysmp_cell_door"
+    },
+    "galaxysmp_wanted_board": {
+      "textures": "textures/blocks/galaxysmp_wanted_board"
+    },
+    "galaxysmp_police_barrier": {
+      "textures": "textures/blocks/galaxysmp_police_barrier"
+    },
+    "galaxysmp_judge_bench": {
+      "textures": "textures/blocks/galaxysmp_judge_bench"
+    },
+    "galaxysmp_witness_stand": {
+      "textures": "textures/blocks/galaxysmp_witness_stand"
+    },
+    "galaxysmp_court_bench": {
+      "textures": "textures/blocks/galaxysmp_court_bench"
+    },
+    "galaxysmp_tuning_station": {
+      "textures": "textures/blocks/galaxysmp_tuning_station"
+    },
+    "galaxysmp_sofa": {
+      "textures": "textures/blocks/galaxysmp_sofa"
+    },
+    "galaxysmp_armchair": {
+      "textures": "textures/blocks/galaxysmp_armchair"
+    },
+    "galaxysmp_coffee_table": {
+      "textures": "textures/blocks/galaxysmp_coffee_table"
+    },
+    "galaxysmp_home_bed": {
+      "textures": "textures/blocks/galaxysmp_home_bed"
+    },
+    "galaxysmp_floor_lamp": {
+      "textures": "textures/blocks/galaxysmp_floor_lamp"
+    },
+    "galaxysmp_kitchen_counter": {
+      "textures": "textures/blocks/galaxysmp_kitchen_counter"
+    },
+    "galaxysmp_kitchen_sink": {
+      "textures": "textures/blocks/galaxysmp_kitchen_sink"
+    },
+    "galaxysmp_oven": {
+      "textures": "textures/blocks/galaxysmp_oven"
+    },
+    "galaxysmp_fridge": {
+      "textures": "textures/blocks/galaxysmp_fridge"
+    },
+    "galaxysmp_cooking_stove": {
+      "textures": "textures/blocks/galaxysmp_cooking_stove"
     }
   }
 }

@@ -4,6 +4,9 @@
 // the town: an election has a few days for candidates, then a few days of voting. It starts when the mayor calls it,
 // when a third of the town asks for one, when the mayor's 30-day term ends, or when the mayor leaves.
 // A player is in at most one town. In game: /town (info and the town chat) and shared town plots (plots.py, towns.py).
+// Town government: a treasury (citizens put money in from their bank checking; it only pays for upgrades and utilities),
+// upgrades (levels 1-5 with perks), utilities (power and water for the town's shared plots, billed daily from the
+// treasury; unpaid bills cut them off in game) and building permits (need both the mayor and staff, "the government").
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { requireUser } from "../lib/auth.js";
@@ -14,7 +17,27 @@ import { headUrlFor } from "./heads.js";
 import { notify } from "./notify.js";
 import { toPlugin } from "./economy.js";
 
-const MAX_MEMBERS = 60;
+// Levels: cost to reach the level (paid from the treasury), how many people fit, the perks and the utility discount.
+export const LEVELS = [
+  { level: 1, cost: 0, people: 20, discount: 0, perks: ["Town chat, shared plots and elections"] },
+  { level: 2, cost: 500000, people: 35, discount: 0, perks: ["Town warp: the mayor sets it with /town setwarp, everyone uses /town warp"] },
+  { level: 3, cost: 1500000, people: 60, discount: 10, perks: ["10% off utility bills"] },
+  { level: 4, cost: 4000000, people: 100, discount: 20, perks: ["Town announcements: /town announce shows on every citizen's screen", "20% off utility bills"] },
+  { level: 5, cost: 10000000, people: 150, discount: 30, perks: ["Capital: a Capital badge on the website and the map", "30% off utility bills"] },
+];
+const levelOf = (n) => LEVELS[Math.min(LEVELS.length, Math.max(1, Number(n) || 1)) - 1];
+// Utilities: a daily bill per shared plot (at least one), for each service that's switched on.
+export const UTILITY_RATES = { power: 4000, water: 2500 };
+const CUT_AFTER_DAYS = 2;
+// Local laws a town votes on. They apply on the town's shared plots in game (towns.py, plots.py).
+export const LAWS = {
+  no_pvp: { name: "No PvP", text: "Nobody can fight other players on the town's shared plots." },
+  curfew: { name: "Curfew", text: "From 10 PM to 6 AM (Eastern), people from outside the town can't come onto the town's shared plots." },
+  no_fire: { name: "No fire", text: "Nobody can use flint and steel or fire charges on the town's shared plots." },
+};
+const LAW_VOTE_HOURS = 48;      // unpaid for more than this many days' bills: both services are cut
+const dollars = (c) => `$${(Number(c) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const MAX_MEMBERS = LEVELS.at(-1).people;
 const NOMINATE_HOURS = 24;     // candidates sign up
 const VOTE_HOURS = 48;         // then everyone votes
 const TERM_DAYS = 30;          // a mayor's term: a new election starts by itself after this (towns of 3 or more)
@@ -58,11 +81,19 @@ async function systemLine(sql, townId, text) {
 
 // Every town with its people, for the plugin (also sent when it connects).
 export async function townsState(sql) {
-  const rows = await sql`SELECT t.id, t.name, t.color, t.mayor_xuid,
+  const rows = await sql`SELECT t.id, t.name, t.color, t.mayor_xuid, t.level, t.power_on, t.water_on, t.utility_cut, t.permits_required, t.warp,
                                 coalesce(array_agg(m.xuid) FILTER (WHERE m.xuid IS NOT NULL), '{}') AS members,
                                 coalesce(array_agg(m.xuid) FILTER (WHERE m.role = 'official'), '{}') AS officials
                            FROM towns t LEFT JOIN town_members m ON m.town_id = t.id GROUP BY t.id`;
-  return { type: "towns", towns: rows.map((t) => ({ id: Number(t.id), name: t.name, color: t.color, mayor: t.mayor_xuid, members: t.members, officials: t.officials })) };
+  const permits = await sql`SELECT town_id, plot_id, xuid FROM town_permits WHERE status = 'approved' AND plot_id IS NOT NULL`;
+  const laws = await sql`SELECT town_id, law FROM town_laws`;
+  return { type: "towns", towns: rows.map((t) => ({
+    id: Number(t.id), name: t.name, color: t.color, mayor: t.mayor_xuid, members: t.members, officials: t.officials,
+    level: Number(t.level) || 1, power: Boolean(t.power_on && !t.utility_cut), water: Boolean(t.water_on && !t.utility_cut), cut: Boolean(t.utility_cut),
+    permitsRequired: Boolean(t.permits_required), warp: t.warp || null,
+    permits: permits.filter((x) => Number(x.town_id) === Number(t.id)).map((x) => ({ plot: x.plot_id, xuid: x.xuid })),
+    laws: laws.filter((x) => Number(x.town_id) === Number(t.id)).map((x) => x.law),
+  })) };
 }
 async function sync(env, sql) {
   await toPlugin(env, await townsState(sql)).catch(() => {});
@@ -118,6 +149,8 @@ export async function tick(env) {
                             LIMIT 20`) {
     if (await startElection(env, sql, t, "the mayor's term is over")) changed = true;
   }
+  if (await utilitiesTick(env, sql)) changed = true;
+  if (await lawsTick(env, sql)) changed = true;
   if (changed) await sync(env, sql);
 }
 
@@ -166,7 +199,8 @@ export async function list(request, env) {
   const me = await myPlayer(sql, user);
   const mine = await membership(sql, me?.xuid);
   const rows = await sql`
-    SELECT t.id, t.name, t.motto, t.color, t.created_at, t.mayor_xuid, p.gamertag AS mayor_name, p.head_at, p.gamerpic_at, p.xuid,
+    SELECT t.id, t.name, t.motto, t.color, t.created_at, t.mayor_xuid, t.level, p.gamertag AS mayor_name, p.head_at, p.gamerpic_at, p.xuid,
+           (SELECT count(*)::int FROM town_permits tp WHERE tp.town_id = t.id AND tp.status = 'pending' AND tp.staff_ok IS NULL) AS permits_waiting,
            (SELECT count(*)::int FROM town_members m WHERE m.town_id = t.id) AS people,
            (SELECT count(*)::int FROM town_plots tp WHERE tp.town_id = t.id) AS plots,
            (SELECT e.status FROM town_elections e WHERE e.town_id = t.id AND e.status IN ('nominating', 'voting') ORDER BY e.id DESC LIMIT 1) AS election,
@@ -181,6 +215,7 @@ export async function list(request, env) {
     towns: rows.map((t) => ({
       id: Number(t.id), name: t.name, motto: t.motto, color: t.color, people: t.people, plots: t.plots, election: t.election || null,
       mayor: t.mayor_xuid ? { xuid: t.mayor_xuid, name: t.mayor_name, head: headUrlFor(t) } : null, lastMessage: t.last_message, createdAt: t.created_at,
+      level: Number(t.level) || 1, capital: Number(t.level) >= 5, permitsWaiting: isStaff(user) ? t.permits_waiting : 0,
     })),
     colors: COLORS, max: MAX_MEMBERS,
   }, 200, { "Cache-Control": "no-store" });
@@ -232,7 +267,8 @@ export async function detail(request, env, ctx, url, params) {
     election,
     lastElection: last ? { decidedAt: last.decided_at, winner: last.winner_xuid, results: last.result || [] } : null,
     petition: { count: petition, needed: Math.max(2, Math.ceil(people.length / 3)), signed: Boolean(signed) },
-    max: MAX_MEMBERS,
+    max: levelOf(t.level).people,
+    gov: await govView(sql, t, { inTown, isMayor, staff: isStaff(user), xuid: me?.xuid || null }),
   }, 200, { "Cache-Control": "no-store" });
 }
 
@@ -335,7 +371,8 @@ export async function act(request, env) {
   };
   const cleanText = async (v, max) => { const s = String(v || "").trim().slice(0, max); return s ? filtered(sql, s, max) : ""; };
   const addMember = async (xuid, name) => {
-    if (await count(t.id) >= MAX_MEMBERS) throw new HttpError(409, `${t.name} is full (${MAX_MEMBERS} people).`);
+    const cap = levelOf(t.level).people;
+    if (await count(t.id) >= cap) throw new HttpError(409, `${t.name} is full (${cap} people at level ${levelOf(t.level).level}). Upgrading the town makes room for more.`);
     const [ok] = await sql`INSERT INTO town_members (town_id, xuid, role) VALUES (${t.id}, ${xuid}, 'citizen') ON CONFLICT (xuid) DO NOTHING RETURNING xuid`;
     if (!ok) throw new HttpError(409, `${name} is already in a town.`);
     await sql`DELETE FROM town_requests WHERE xuid = ${xuid}`;
@@ -518,11 +555,314 @@ export async function act(request, env) {
       await sql`UPDATE town_messages SET deleted_at = now(), deleted_by = ${user.id} WHERE id = ${Number(b.id) || 0} AND town_id = ${t.id}`;
       return json({ ok: true, message: "Message deleted." });
     }
-    case "close": {   // the mayor (or staff) closes the town for good
+    case "close": {   // the mayor (or staff) closes the town for good; what's left in the treasury goes to the mayor's checking
       needMayor();
-      await sql`DELETE FROM towns WHERE id = ${t.id}`;
+      const [gone] = await sql`DELETE FROM towns WHERE id = ${t.id} RETURNING treasury_cents, mayor_xuid`;
+      if (gone && Number(gone.treasury_cents) > 0 && gone.mayor_xuid) {
+        const bank = await import("./bank.js");
+        const { checking } = await bank.playerAccounts(sql, gone.mayor_xuid);
+        await bank.credit(sql, checking.id, Number(gone.treasury_cents), "town", `${t.name} closed: what was left in the treasury`);
+      }
       return done(`${t.name} was closed.`);
     }
   }
+  const gov = await govAct(env, sql, b, { t, me, mine, inTown, isMayor, staff, user, needTown, needMayor, needMember, done });
+  if (gov) return gov;
   throw new HttpError(400, "Unknown action.");
+}
+
+// ---------- town government: treasury, upgrades, utilities and building permits ----------
+const unitsOf = (plots) => Math.max(1, Number(plots) || 0);
+function dailyBill(t, plots) {
+  const per = (t.power_on ? UTILITY_RATES.power : 0) + (t.water_on ? UTILITY_RATES.water : 0);
+  return Math.round(per * unitsOf(plots) * (100 - levelOf(t.level).discount) / 100);
+}
+async function plotCount(sql, townId) {
+  return Number((await sql`SELECT count(*)::int AS n FROM town_plots WHERE town_id = ${townId}`)[0].n);
+}
+async function ledger(sql, townId, cents, kind, memo, who = null) {
+  await sql`INSERT INTO town_ledger (town_id, cents, kind, memo, xuid, name) VALUES (${townId}, ${cents}, ${kind}, ${String(memo).slice(0, 140)}, ${who?.xuid || null}, ${who?.gamertag || null})`;
+}
+// Upgrade and utility money goes to the government's bank account (when the server has a government).
+async function toGovernment(sql, cents, memo) {
+  if (!(cents > 0)) return;
+  try {
+    const { government } = await import("./banks.js");
+    const g = await government(sql);
+    if (!g) return;
+    const bank = await import("./bank.js");
+    const acct = await bank.companyAccount(sql, g.id, g.name);
+    await bank.credit(sql, acct.id, cents, "town", memo);
+  } catch (e) { console.error("town payment to the government failed", e); }
+}
+// Pays what the town owes for utilities from the treasury, if it has enough. Turns cut services back on.
+async function payDebt(env, sql, townId) {
+  const [r] = await sql`
+    WITH old AS (SELECT id, utility_debt_cents AS d, utility_cut AS was_cut FROM towns WHERE id = ${townId} FOR UPDATE)
+    UPDATE towns t SET treasury_cents = t.treasury_cents - old.d, utility_debt_cents = 0, utility_cut = false
+      FROM old WHERE t.id = old.id AND old.d > 0 AND t.treasury_cents >= old.d
+    RETURNING old.d AS paid, old.was_cut, t.name`;
+  if (!r) return 0;
+  const paid = Number(r.paid);
+  await ledger(sql, townId, -paid, "utilities", "Utility bill (power and water)");
+  await toGovernment(sql, paid, `Utilities: ${r.name}`);
+  if (r.was_cut) {
+    await systemLine(sql, townId, `The utility bill is paid, so power and water are back on.`);
+    await sync(env, sql);
+  }
+  return paid;
+}
+
+// Bills every town's utilities once a day. Unpaid for more than two days: power and water are cut in game.
+async function utilitiesTick(env, sql) {
+  let changed = false;
+  for (const t of await sql`SELECT * FROM towns WHERE utility_due_at <= now() LIMIT 50`) {
+    const bill = dailyBill(t, await plotCount(sql, t.id));
+    const [r] = await sql`UPDATE towns SET utility_debt_cents = utility_debt_cents + ${bill},
+                                 utility_due_at = greatest(utility_due_at + interval '1 day', now() + interval '1 hour')
+                           WHERE id = ${t.id} AND utility_due_at <= now() RETURNING utility_debt_cents, utility_cut`;
+    if (!r || !bill) continue;
+    await payDebt(env, sql, t.id);
+    const [now] = await sql`SELECT utility_debt_cents AS debt, utility_cut AS cut, treasury_cents FROM towns WHERE id = ${t.id}`;
+    const debt = Number(now?.debt || 0);
+    if (!debt) continue;
+    if (!now.cut && debt > bill * CUT_AFTER_DAYS) {
+      await sql`UPDATE towns SET utility_cut = true WHERE id = ${t.id}`;
+      await systemLine(sql, t.id, `Power and water are cut off: the town owes ${dollars(debt)} in utility bills. Put money in the treasury to turn them back on.`);
+      await notify(env, await memberUserIds(sql, t.id), "towns", { title: `${t.name}: power and water are off`, body: `The town owes ${dollars(debt)}. Put money in the treasury to turn them back on.`, url: townUrl(t.id, "treasury"), tag: `town-cut-${t.id}` }).catch(() => {});
+      changed = true;
+    } else if (debt === bill) {
+      const uid = await userIdOf(sql, t.mayor_xuid);
+      if (uid) await notify(env, [uid], "towns", { title: `${t.name}: utility bill unpaid`, body: `The treasury is short ${dollars(debt - Number(now.treasury_cents))}. Unpaid bills cut power and water after ${CUT_AFTER_DAYS} days.`, url: townUrl(t.id, "treasury"), tag: `town-bill-${t.id}` }).catch(() => {});
+    }
+  }
+  return changed;
+}
+
+async function govView(sql, t, who) {
+  const plots = await plotCount(sql, t.id);
+  const lv = levelOf(t.level);
+  const next = LEVELS[lv.level] || null;
+  const insider = who.inTown || who.staff;
+  const history = insider ? await sql`SELECT cents, kind, memo, name, created_at FROM town_ledger WHERE town_id = ${t.id} ORDER BY id DESC LIMIT 30` : [];
+  const permits = await sql`SELECT tp.*, p.gamertag FROM town_permits tp LEFT JOIN players p ON p.xuid = tp.xuid
+                             WHERE tp.town_id = ${t.id} AND (tp.status = 'approved' OR ${insider} OR tp.xuid = ${who.xuid || ""})
+                             ORDER BY (tp.status = 'pending') DESC, tp.id DESC LIMIT 60`;
+  const plotNames = new Map((await sql`SELECT plot_id, label FROM town_plots WHERE town_id = ${t.id}`).map((r) => [r.plot_id, r.label]));
+  const rate = (k) => Math.round(UTILITY_RATES[k] * (100 - lv.discount) / 100);
+  return {
+    treasury: Number(t.treasury_cents) || 0,
+    history: history.map((h) => ({ cents: Number(h.cents), kind: h.kind, memo: h.memo, name: h.name, at: h.created_at })),
+    level: lv.level, levels: LEVELS, next, capital: lv.level >= 5,
+    utilities: {
+      power: Boolean(t.power_on), water: Boolean(t.water_on), cut: Boolean(t.utility_cut), debt: Number(t.utility_debt_cents) || 0,
+      plots, units: unitsOf(plots), rates: { power: rate("power"), water: rate("water") }, daily: dailyBill(t, plots), nextBill: t.utility_due_at, cutAfterDays: CUT_AFTER_DAYS,
+    },
+    warp: t.warp ? { dim: t.warp.dim, x: t.warp.x, y: t.warp.y, z: t.warp.z } : null,
+    permitsRequired: Boolean(t.permits_required),
+    permits: permits.map((x) => ({
+      id: Number(x.id), title: x.title, details: x.details, by: x.gamertag || "?", mine: x.xuid === who.xuid, status: x.status,
+      plotId: x.plot_id, plot: x.plot_id ? (plotNames.get(x.plot_id) || `Plot ${x.plot_id}`) : null, x: x.x, z: x.z, size: x.size,
+      mayorOk: x.mayor_ok, staffOk: x.staff_ok, note: x.note, at: x.created_at, decidedAt: x.decided_at,
+    })),
+    can: { deposit: who.inTown, manage: who.isMayor || who.staff, mayor: who.isMayor, staff: who.staff, apply: who.inTown },
+    laws: await lawsView(sql, t, who),
+  };
+}
+
+async function govAct(env, sql, b, c) {
+  const { t, me, isMayor, staff, needTown, needMayor, needMember, done } = c;
+  const memberIds = () => memberUserIds(sql, t.id);
+  switch (b.action) {
+    case "deposit": {   // a citizen puts money into the treasury from their bank checking account
+      needMember();
+      const cents = Math.round(Number(b.cents));
+      if (!(cents >= 100 && cents <= 1_000_000_000)) throw new HttpError(400, "Put in between $1 and $10,000,000.");
+      const bank = await import("./bank.js");
+      const { checking } = await bank.playerAccounts(sql, me.xuid);
+      const left = await bank.take(sql, checking.id, cents, "town", `To the ${t.name} treasury`);
+      if (left === null) throw new HttpError(409, "There isn't enough in your checking account. Move money into checking in #Bank first.");
+      const [ok] = await sql`UPDATE towns SET treasury_cents = treasury_cents + ${cents} WHERE id = ${t.id} RETURNING id`;
+      if (!ok) { await bank.credit(sql, checking.id, cents, "town", `Back from ${t.name} (the town closed)`); throw new HttpError(404, "That town doesn't exist any more."); }
+      await ledger(sql, t.id, cents, "deposit", `${me.gamertag} put money in`, me);
+      const paid = await payDebt(env, sql, t.id);
+      return done(`Put ${dollars(cents)} in the treasury.${paid ? ` ${dollars(paid)} of it paid the utility bill.` : ""}`);
+    }
+    case "pay-bill": {
+      needMember();
+      const paid = await payDebt(env, sql, t.id);
+      if (!paid) throw new HttpError(409, Number(t.utility_debt_cents) ? `The treasury needs ${dollars(t.utility_debt_cents)} to pay the bill.` : "Nothing is owed.");
+      return done(`Paid ${dollars(paid)} for utilities.`);
+    }
+    case "upgrade": {   // the mayor spends treasury money on the next level
+      needMayor();
+      const cur = levelOf(t.level);
+      const next = LEVELS[cur.level];
+      if (!next) throw new HttpError(409, `${t.name} is already at the top level.`);
+      const [ok] = await sql`UPDATE towns SET treasury_cents = treasury_cents - ${next.cost}, level = ${next.level}
+                              WHERE id = ${t.id} AND level = ${cur.level} AND treasury_cents >= ${next.cost} RETURNING id`;
+      if (!ok) throw new HttpError(409, `Level ${next.level} costs ${dollars(next.cost)}. The treasury has ${dollars(t.treasury_cents)}.`);
+      await ledger(sql, t.id, -next.cost, "upgrade", `Upgraded to level ${next.level}`, me);
+      await toGovernment(sql, next.cost, `Town upgrade: ${t.name} to level ${next.level}`);
+      await systemLine(sql, t.id, `${t.name} is now level ${next.level}! New: ${next.perks.join("; ")}. Room for ${next.people} people.`);
+      await notify(env, await memberIds(), "towns", { title: `${t.name} reached level ${next.level}`, body: next.perks[0], url: townUrl(t.id, "treasury"), tag: `town-level-${t.id}` }).catch(() => {});
+      return done(`${t.name} is now level ${next.level}.`);
+    }
+    case "utility": {   // the mayor switches power or water on or off (off = no bill, and no machines/water on the town's plots)
+      needMayor();
+      const on = Boolean(b.on);
+      if (b.service === "power") await sql`UPDATE towns SET power_on = ${on} WHERE id = ${t.id}`;
+      else if (b.service === "water") await sql`UPDATE towns SET water_on = ${on} WHERE id = ${t.id}`;
+      else throw new HttpError(400, "Pick power or water.");
+      const word = b.service === "power" ? "Power" : "Water";
+      await systemLine(sql, t.id, `${word} was switched ${on ? "on" : "off"} for the town's shared plots.`);
+      return done(on && t.utility_cut ? `${word} is switched on, but it stays off until the unpaid bill is paid.` : `${word} is ${on ? "on" : "off"}.`);
+    }
+    case "permits-required": {
+      needMayor();
+      await sql`UPDATE towns SET permits_required = ${Boolean(b.on)} WHERE id = ${t.id}`;
+      await systemLine(sql, t.id, b.on ? "Building permits are now required: on the town's shared plots, only the plot's owner, its members and people with an approved permit for that plot can build." : "Building permits are no longer required on the town's shared plots.");
+      return done(b.on ? "Permits are now required." : "Permits are no longer required.");
+    }
+    case "permit-apply": {   // ask for a building permit (the mayor and staff both approve it)
+      needMember();
+      const title = await cleanTextFor(sql, b.title, 80);
+      if (title.length < 3) throw new HttpError(400, "Say what you want to build (at least 3 characters).");
+      const details = await cleanTextFor(sql, b.details, 600);
+      const size = String(b.size || "").replace(/[^0-9x× ]/gi, "").trim().slice(0, 20);
+      let plotId = b.plotId ? String(b.plotId).slice(0, 20) : null;
+      if (plotId) {
+        const [tp] = await sql`SELECT plot_id FROM town_plots WHERE town_id = ${t.id} AND plot_id = ${plotId}`;
+        if (!tp) throw new HttpError(400, "That plot isn't shared with the town.");
+      }
+      const [{ n }] = await sql`SELECT count(*)::int AS n FROM town_permits WHERE xuid = ${me.xuid} AND status = 'pending'`;
+      if (n >= 5) throw new HttpError(429, "You have 5 permits waiting already. Wait for an answer first.");
+      const [row] = await sql`INSERT INTO town_permits (town_id, xuid, title, details, plot_id, x, z, size, mayor_ok)
+                               VALUES (${t.id}, ${me.xuid}, ${title}, ${details}, ${plotId}, ${Math.round(Number(b.x) || 0)}, ${Math.round(Number(b.z) || 0)}, ${size}, ${isMayor ? true : null})
+                               RETURNING id`;
+      if (!isMayor) {
+        const uid = await userIdOf(sql, t.mayor_xuid);
+        if (uid) await notify(env, [uid], "towns", { title: `Building permit: ${title}`, body: `${me.gamertag} asked for a permit in ${t.name}.`, url: townUrl(t.id, "permits"), tag: `town-permit-${row.id}` }).catch(() => {});
+      }
+      return done(isMayor ? "Asked. Staff approve it next." : "Asked. The mayor and staff both need to approve it.");
+    }
+    case "permit-decide": {   // { id, ok, as: "mayor" | "staff", note }
+      needTown();
+      const as = b.as === "staff" ? "staff" : "mayor";
+      if (as === "staff" && !staff) throw new HttpError(403, "Only staff (the government) can do that.");
+      if (as === "mayor" && !isMayor) throw new HttpError(403, "Only the mayor can do that.");
+      const [x] = await sql`SELECT * FROM town_permits WHERE id = ${Number(b.id) || 0} AND town_id = ${t.id}`;
+      if (!x || x.status !== "pending") throw new HttpError(409, "That permit isn't waiting for an answer.");
+      const ok = Boolean(b.ok);
+      const note = await cleanTextFor(sql, b.note, 200);
+      const mayorOk = as === "mayor" ? ok : x.mayor_ok;
+      const staffOk = as === "staff" ? ok : x.staff_ok;
+      const status = mayorOk === false || staffOk === false ? "declined" : mayorOk && staffOk ? "approved" : "pending";
+      await sql`UPDATE town_permits SET mayor_ok = ${mayorOk}, staff_ok = ${staffOk}, status = ${status}, note = ${note || x.note},
+                       decided_at = ${status === "pending" ? null : new Date().toISOString()} WHERE id = ${x.id}`;
+      const uid = await userIdOf(sql, x.xuid);
+      if (status === "approved") {
+        await systemLine(sql, t.id, `Building permit #${x.id} approved: ${x.title}.`);
+        if (uid) await notify(env, [uid], "towns", { title: "Building permit approved", body: `${x.title} (${t.name}). You can start building.`, url: townUrl(t.id, "permits"), tag: `town-permit-${x.id}` }).catch(() => {});
+      } else if (status === "declined" && uid) {
+        await notify(env, [uid], "towns", { title: "Building permit declined", body: `${x.title} (${t.name})${note ? `: ${note}` : ""}`, url: townUrl(t.id, "permits"), tag: `town-permit-${x.id}` }).catch(() => {});
+      }
+      return done(status === "approved" ? "Approved. The permit is active." : status === "declined" ? "Declined." : as === "mayor" ? "Approved by the mayor. Staff approve it next." : "Approved by staff. The mayor approves it next.");
+    }
+    case "law-propose": {   // a citizen asks the town to vote on bringing in (or ending) a law
+      needMember();
+      const law = String(b.law || "");
+      if (!LAWS[law]) throw new HttpError(400, "Pick a law.");
+      const [active] = await sql`SELECT 1 AS x FROM town_laws WHERE town_id = ${t.id} AND law = ${law}`;
+      const [p] = await sql`INSERT INTO town_law_votes (town_id, law, enact, xuid, ends_at)
+                             VALUES (${t.id}, ${law}, ${!active}, ${me.xuid}, now() + ${`${LAW_VOTE_HOURS} hours`}::interval)
+                             ON CONFLICT DO NOTHING RETURNING id`;
+      if (!p) throw new HttpError(409, `The town is already voting on ${LAWS[law].name}.`);
+      await sql`INSERT INTO town_law_ballots (vote_id, xuid, yes) VALUES (${p.id}, ${me.xuid}, true)`;
+      const what = `${active ? "ending" : "bringing in"} the law "${LAWS[law].name}"`;
+      await systemLine(sql, t.id, `${me.gamertag} asked the town to vote on ${what}. Voting is open for ${LAW_VOTE_HOURS / 24} days.`);
+      await notify(env, await memberIds(), "towns", { title: `${t.name}: vote on a law`, body: `${active ? "End" : "Bring in"} ${LAWS[law].name}?`, url: townUrl(t.id, "laws"), tag: `town-law-${p.id}` }).catch(() => {});
+      return done("The vote has started. Your vote counts as yes.");
+    }
+    case "law-vote": {
+      needMember();
+      const [v] = await sql`SELECT * FROM town_law_votes WHERE id = ${Number(b.id) || 0} AND town_id = ${t.id} AND status = 'open'`;
+      if (!v) throw new HttpError(409, "That vote has ended.");
+      if (new Date(c.mine.joined_at) > new Date(v.created_at)) throw new HttpError(403, "You joined after this vote started, so you can vote on the next one.");
+      await sql`INSERT INTO town_law_ballots (vote_id, xuid, yes) VALUES (${v.id}, ${me.xuid}, ${Boolean(b.yes)})
+                ON CONFLICT (vote_id, xuid) DO UPDATE SET yes = EXCLUDED.yes`;
+      await settleLaw(env, sql, v, false);
+      return done(b.yes ? "You voted yes." : "You voted no.");
+    }
+    case "permit-cancel": {   // the applicant withdraws it; the mayor or staff revoke an approved one
+      needTown();
+      const [x] = await sql`SELECT * FROM town_permits WHERE id = ${Number(b.id) || 0} AND town_id = ${t.id}`;
+      if (!x || !["pending", "approved"].includes(x.status)) throw new HttpError(409, "That permit can't be changed.");
+      const own = me && x.xuid === me.xuid;
+      if (!own && !isMayor && !staff) throw new HttpError(403, "Only the person who asked, the mayor or staff can do that.");
+      await sql`UPDATE town_permits SET status = ${own && !isMayor && !staff ? "cancelled" : x.status === "approved" ? "revoked" : "cancelled"}, decided_at = now() WHERE id = ${x.id}`;
+      if (x.status === "approved") await systemLine(sql, t.id, `Building permit #${x.id} (${x.title}) was ${own ? "given up" : "revoked"}.`);
+      return done(x.status === "approved" ? "The permit is no longer active." : "Withdrawn.");
+    }
+  }
+  return null;
+}
+async function cleanTextFor(sql, v, max) { const s = String(v || "").trim().slice(0, max); return s ? filtered(sql, s, max) : ""; }
+
+// From the plugin: the mayor set the town warp where they stand (/town setwarp, in one of the town's shared plots).
+export async function warpFromGame(env, msg) {
+  const sql = getDb(env);
+  const townId = Number(msg.townId) || 0;
+  const [t] = await sql`SELECT id, name, mayor_xuid, level FROM towns WHERE id = ${townId}`;
+  if (!t || t.mayor_xuid !== String(msg.xuid || "") || levelOf(t.level).level < 2) return;
+  const n = (v) => Math.round((Number(v) || 0) * 10) / 10;
+  const warp = { dim: String(msg.dim || "Overworld").slice(0, 20), x: n(msg.x), y: n(msg.y), z: n(msg.z) };
+  await sql`UPDATE towns SET warp = ${JSON.stringify(warp)}::jsonb WHERE id = ${t.id}`;
+  await systemLine(sql, t.id, "The mayor set a new town warp. Type /town warp in game to go there.");
+  await sync(env, sql);
+}
+
+// ---------- local laws ----------
+async function lawsView(sql, t, who) {
+  const active = await sql`SELECT law, enacted_at FROM town_laws WHERE town_id = ${t.id}`;
+  const votes = await sql`SELECT v.*, p.gamertag,
+                                 (SELECT count(*)::int FROM town_law_ballots b WHERE b.vote_id = v.id AND b.yes) AS yes,
+                                 (SELECT count(*)::int FROM town_law_ballots b WHERE b.vote_id = v.id AND NOT b.yes) AS no,
+                                 (SELECT b.yes FROM town_law_ballots b WHERE b.vote_id = v.id AND b.xuid = ${who.xuid || ""}) AS mine
+                            FROM town_law_votes v LEFT JOIN players p ON p.xuid = v.xuid
+                           WHERE v.town_id = ${t.id} AND (v.status = 'open' OR v.decided_at > now() - interval '14 days')
+                           ORDER BY (v.status = 'open') DESC, v.id DESC LIMIT 20`;
+  return {
+    all: Object.entries(LAWS).map(([key, l]) => ({ key, name: l.name, text: l.text, active: active.some((a) => a.law === key),
+      since: active.find((a) => a.law === key)?.enacted_at || null, voting: votes.some((v) => v.law === key && v.status === "open") })),
+    votes: votes.map((v) => ({ id: Number(v.id), law: v.law, name: LAWS[v.law]?.name || v.law, enact: v.enact, by: v.gamertag || "?", status: v.status,
+      yes: v.yes, no: v.no, mine: v.mine, endsAt: v.ends_at, at: v.created_at })),
+    hours: LAW_VOTE_HOURS,
+  };
+}
+// Ends a law vote when its time is up (or early, once everyone who can vote has voted). Passes with more yes than no and at least 2 yes votes (1 in a town of one).
+async function settleLaw(env, sql, v, timeUp) {
+  const [r] = await sql`SELECT (SELECT count(*)::int FROM town_law_ballots b JOIN town_members m ON m.xuid = b.xuid AND m.town_id = ${v.town_id} WHERE b.vote_id = ${v.id} AND b.yes) AS yes,
+                               (SELECT count(*)::int FROM town_law_ballots b JOIN town_members m ON m.xuid = b.xuid AND m.town_id = ${v.town_id} WHERE b.vote_id = ${v.id} AND NOT b.yes) AS no,
+                               (SELECT count(*)::int FROM town_members m WHERE m.town_id = ${v.town_id} AND m.joined_at <= ${v.created_at}) AS voters`;
+  const yes = Number(r.yes), no = Number(r.no), voters = Number(r.voters);
+  if (!timeUp && yes + no < voters) return false;
+  const passed = yes > no && yes >= Math.min(2, Math.max(1, voters));
+  const [ok] = await sql`UPDATE town_law_votes SET status = ${passed ? "passed" : "failed"}, decided_at = now() WHERE id = ${v.id} AND status = 'open' RETURNING id`;
+  if (!ok) return false;
+  const law = LAWS[v.law];
+  if (passed && v.enact) await sql`INSERT INTO town_laws (town_id, law) VALUES (${v.town_id}, ${v.law}) ON CONFLICT DO NOTHING`;
+  if (passed && !v.enact) await sql`DELETE FROM town_laws WHERE town_id = ${v.town_id} AND law = ${v.law}`;
+  const line = passed ? (v.enact ? `The town voted for a new law: ${law.name}. ${law.text}` : `The town voted to end the law ${law.name}.`)
+    : `The vote on ${v.enact ? "bringing in" : "ending"} ${law.name} didn't pass (${yes} yes, ${no} no).`;
+  await systemLine(sql, v.town_id, line);
+  if (passed) await sync(env, sql);
+  return passed;
+}
+async function lawsTick(env, sql) {
+  let changed = false;
+  for (const v of await sql`SELECT * FROM town_law_votes WHERE status = 'open' AND ends_at <= now() LIMIT 50`) {
+    if (await settleLaw(env, sql, v, true)) changed = true;
+  }
+  return changed;
 }

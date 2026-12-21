@@ -215,7 +215,7 @@ export async function instManage(request, env, ctx, url, params) {
       messages: msgs.filter((x) => Number(x.request_id) === Number(r.id)).map((x) => ({ fromBank: x.from_bank, from: x.from_bank ? c.name : r.name, body: x.body, at: x.created_at })) })),
     places: places.map((p) => ({ key: p.key, kind: p.kind, dim: p.dim, x: p.x, y: p.y, z: p.z, at: p.updated_at })),
     products: products.map((p) => ({ id: Number(p.id), name: p.name, out: p.out })),
-    loans: loans.map((l) => ({ id: Number(l.id), name: l.name, kind: l.kind, principal: num(l.principal_cents), total: num(l.total_cents) + num(l.fees_cents), paid: num(l.paid_cents),
+    loans: loans.map((l) => ({ id: Number(l.id), name: l.name, kind: l.kind, plotLabel: l.plot_label || null, principal: num(l.principal_cents), total: num(l.total_cents) + num(l.fees_cents), paid: num(l.paid_cents),
       owed: l.status === "paid" ? 0 : Math.max(0, num(l.total_cents) + num(l.fees_cents) - num(l.paid_cents)), status: l.status, rateBp: l.rate_bp, missed: l.missed, at: l.created_at,
       endsAt: new Date(new Date(l.created_at).getTime() + l.term_days * 86_400_000).toISOString(), closedAt: l.closed_at })),
     customers: customers.map((x) => ({ name: x.name || "Player", since: x.since, held: num(x.held), savings: num(x.savings), cards: x.cards || 0, owes: num(x.owes) })),

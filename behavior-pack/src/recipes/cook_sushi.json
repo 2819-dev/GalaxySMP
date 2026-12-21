@@ -1,0 +1,29 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "galaxysmp:cook_sushi"
+    },
+    "tags": [
+      "galaxysmp_stove"
+    ],
+    "ingredients": [
+      {
+        "item": "minecraft:salmon"
+      },
+      {
+        "item": "minecraft:dried_kelp"
+      },
+      {
+        "item": "minecraft:dried_kelp"
+      }
+    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
+    "result": {
+      "item": "galaxysmp:sushi",
+      "count": 2
+    }
+  }
+}
