@@ -286,6 +286,10 @@ class VoiceLink:
             self._on_main(lambda m=msg: self.plugin.potm.update(m))
         elif msg.get("type") == "potm_result":
             self._on_main(lambda m=msg: self.plugin.potm.result(m))
+        elif msg.get("type") == "towns":
+            self._on_main(lambda m=msg: self.plugin.towns.update(m))
+        elif msg.get("type") == "towntalk":
+            self._on_main(lambda m=msg: self.plugin.towns.from_website(m))
         elif msg.get("type") == "teamchat":
             self._on_main(lambda m=msg: self.plugin.teams.from_website(m))   # (errors are caught and logged once per message)
         elif msg.get("type") == "ranks":

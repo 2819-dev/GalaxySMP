@@ -331,6 +331,7 @@ export class VoiceHub extends DurableObject {
       this.ctx.waitUntil(import("../routes/rewards.js").then((m) => m.sendRewards(this.env, undefined, (msg) => { this.send(server, msg); return true; })).catch(() => {}));
       this.ctx.waitUntil(this.sendMapSetting());
       this.ctx.waitUntil(import("../routes/teams.js").then(async (m) => this.send(server, await m.teamsState(getDb(this.env)))).catch(() => {}));
+      this.ctx.waitUntil(import("../routes/towns.js").then(async (m) => this.send(server, await m.townsState(getDb(this.env)))).catch(() => {}));
       this.ctx.waitUntil(import("../routes/potm.js").then(async (m) => this.send(server, await m.potmState(getDb(this.env)))).catch(() => {}));
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -632,6 +633,12 @@ export class VoiceHub extends DurableObject {
     }
     if (msg.type === "potm_vote" || msg.type === "potm_set" || msg.type === "potm_mine") {  // Player of the Month (Voting Computers)
       return import("../routes/potm.js").then((m) => m.fromGame(this.env, msg)).catch((e) => console.error("potm failed", e));
+    }
+    if (msg.type === "towntalk") {  // /town <message> in game: into the town's chat on the website
+      return import("../routes/towns.js").then((m) => m.fromGame(this.env, msg)).catch((e) => console.error("town chat failed", e));
+    }
+    if (msg.type === "town_plot") {  // a plot was shared with a town (or stopped being shared) in game
+      return import("../routes/towns.js").then((m) => m.plotFromGame(this.env, msg)).catch((e) => console.error("town plot failed", e));
     }
     if (msg.type === "teamchat") {  // /tc in game: into the team chat on the website
       return import("../routes/teams.js").then((m) => m.fromGame(this.env, msg)).catch((e) => console.error("team chat failed", e));

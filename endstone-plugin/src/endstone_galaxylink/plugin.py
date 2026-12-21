@@ -55,7 +55,7 @@ from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 
-VERSION = "2.133.0"
+VERSION = "2.134.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -135,6 +135,7 @@ class GalaxyLink(Plugin):
         "ranktags": _cmd("Smooth gradient rank tags (pictures) on or off.", "/ranktags [state: message]", "galaxylink.command.ranktags"),
         "dm": _cmd("Send a direct message to a community member (website and game).", "/dm <player: message>", "galaxylink.command.dm", ["msgweb"]),
         "tc": _cmd("Talk to your team (teams are made on galaxymc.us).", "/tc [message: message]", "galaxylink.command.dm", ["teamchat"]),
+        "town": _cmd("Your town: who's online, or talk in the town chat (towns are made on galaxymc.us).", "/town [message: message]", "galaxylink.command.dm", ["townchat"]),
         "r": _cmd("Reply to your last direct message.", "/r <message: message>", "galaxylink.command.dm", ["reply"]),
         "report": _cmd("Report a player who is breaking the rules.", "/report [player: message]", "galaxylink.command.report"),
         "shift": _cmd("Staff shifts: /shift on, break, back, off or status.", "/shift [action: message]", "galaxylink.command.shift"),
@@ -296,6 +297,8 @@ class GalaxyLink(Plugin):
         self._remove_old_friendbot()  # the friend bot was removed (BisectHosting's own Xbox Broadcast is used instead)
         from endstone_galaxylink.teams import Teams
         self.teams = Teams(self)  # teams from the website: gray [TAG] in chat, /tc, shared plots
+        from endstone_galaxylink.towns import Towns
+        self.towns = Towns(self)  # player towns from the website: /town, the town chat, plots shared with a town
         from endstone_galaxylink.buildcontest import BuildContest
         self.buildcontest = BuildContest(self)  # the Build Contest minigame (hosted through the Minigame Center)
         self.buildcontest.recover()
@@ -1171,6 +1174,7 @@ class GalaxyLink(Plugin):
             "goal": lambda: self.goals.show(sender),
             "dm": lambda: self.dms.command(sender, args),
             "tc": lambda: self.teams.command(sender, args),
+            "town": lambda: self.towns.command(sender, args),
             "r": lambda: self.dms.reply(sender, args),
             "daily": lambda: self.progress.daily_menu(sender),
             "winter": lambda: self.winter.command(sender, args),

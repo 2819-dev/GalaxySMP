@@ -1513,6 +1513,17 @@ Find it at galaxymc.us/partner.`,
 - **For staff:** build the Spleef arena where you stand in **Minigame Staff > Set up minigames > Spleef arena**. Build a race track, then add it in **Race courses**. Stand at the start, then add each checkpoint in order. You can also set laps, checkpoint size, rockets, a time limit and a prize for the winner (the prize is only paid when 2 or more players race).
 - **Needs the update:** this uses **GalaxyLink 2.133.0**.`,
   },
+  {
+    id: "2026-12-21-player-towns",
+    title: "Player towns: found a town, become mayor, and hold elections",
+    body: `You can now found a town with your friends, run it as mayor and let the town choose its leader. Open **#Town Chat** in the Community.
+- **Found a town:** pick a name, a motto and a colour. You become its first mayor. You can be in one town at a time.
+- **Citizens and government officials:** ask to join a town, or the mayor invites you. The mayor marks each person as a **citizen** or a **government official**.
+- **Town Chat:** every town has its own chat. Anyone can browse the towns and read their chats, but only a town's citizens, officials and mayor can post. In game, **/town** shows your town and **/town <message>** talks in the town chat.
+- **Shared plots:** open your **Plot Manager** in game and choose **Share with my town**. Everyone in your town can then build there, and you stay the owner. Sharing stops by itself if you leave the town.
+- **Mayor elections:** an election starts when the mayor calls one, when a third of the town asks for one, when the mayor leaves, or after 30 days in office. Candidates sign up for a day, then the town votes for two days. Results are posted in the town chat.
+- **Needs the update:** /town and shared plots use **GalaxyLink 2.134.0**. The website part works now.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

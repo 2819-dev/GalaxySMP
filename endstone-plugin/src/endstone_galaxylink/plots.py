@@ -242,6 +242,9 @@ class Plots:
         m = (plot.get("members") or {}).get(player.name.lower())
         if m:
             return m["role"]
+        towns = getattr(self.plugin, "towns", None)  # a plot shared with a town: its people can build
+        if towns is not None and plot.get("town") and towns.may_build(player, plot):
+            return "builder"
         teams = getattr(self.plugin, "teams", None)  # teammates can build on each other's plots
         if teams is not None and plot.get("owner") and teams.same_team(player.xuid, plot["owner"]):
             return "builder"
@@ -1090,7 +1093,7 @@ class Plots:
             player.send_message(f"§cYou need {money.exact(cost)} for this {self.kind_word(plot)}.")
             return
         self.take_tool(player, "shovel")
-        plot.update({"owner": str(player.xuid), "owner_name": player.name, "members": {}, "claimed_at": time.time(), "public": False,
+        plot.update({"owner": str(player.xuid), "owner_name": player.name, "members": {}, "claimed_at": time.time(), "public": False, "town": None,
                      "lease": {"rent": rent, "until": time.time() + days * 86400, "auto": bool(auto), "warned": False} if rent else None})
         self.save(pid)
         self.restore_edge(plot)
@@ -1142,6 +1145,12 @@ class Plots:
         form.add_button(ui.button("Teleport to plot", "Go to the middle of your plot"), icon="textures/ui/gsmp_mi_games",
                         on_click=lambda p: self.plugin.teleports.go(p, lambda: {"dim": plot["dim"], "x": center[0] + 0.5, "y": center[1], "z": center[2] + 0.5}, self.label(plot))
                         if getattr(self.plugin, "teleports", None) else None)
+        towns = getattr(self.plugin, "towns", None)
+        town = towns.town_of(player.xuid) if towns is not None else None
+        if town is not None and not plot.get("shop"):
+            shared = plot.get("town") == town["id"]
+            form.add_button(ui.button("Share with my town", f"Shared with {ui.clip(town['name'], 22)}" if shared else f"Let {ui.clip(town['name'], 22)} build here"),
+                            icon="textures/ui/gsmp_mi_castle", on_click=lambda p: towns.share_menu(p, pid))
         if plot.get("shop"):
             form.add_button(ui.button("Shop name and sign", "Name your shop, sign where you stand", "§6"), icon="textures/ui/gsmp_mi_store",
                             on_click=lambda p: self.shop_sign_form(p, pid))
@@ -1331,8 +1340,11 @@ class Plots:
             plot.pop("shop_name", None)
             plot.pop("sign", None)
         # "resetting" right away, so nobody can claim it before the reset (or the new snapshot) has finished.
-        plot.update({"owner": None, "owner_name": None, "members": {}, "status": "resetting", "public": False, "listing": None, "rental": None, "lease": None})
+        had_town = plot.get("town")
+        plot.update({"owner": None, "owner_name": None, "members": {}, "status": "resetting", "public": False, "listing": None, "rental": None, "lease": None, "town": None})
         self.save(pid)
+        if had_town and getattr(self.plugin, "towns", None) is not None:
+            self.plugin.towns.report_plot(plot)   # no longer shared with the town on the website
         pp = getattr(self.plugin, "plotplus", None)
         if pp is not None:
             pp.push()

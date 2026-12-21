@@ -1,4 +1,4 @@
-// Special community channels: Information, Events, News, Polls, Builds, Auction House, Suggestions and Voice Chat.
+// Special community channels: Information, Events, News, Polls, Builds, Auction House, Suggestions, Town Chat and Voice Chat.
 // All text goes in with textContent, never as HTML.
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { ticketChat, newTicketDialog, onTicketEvent, chip, when, LABELS } from "/js/tickets.js";
@@ -128,6 +128,7 @@ export function showPanel(channel, context) {
     timeline: (el) => renderTimeline(el, helpers), team: (el) => renderTeam(el, helpers), applications: (el) => renderApplications(el, helpers),
     stafflogs: (el) => renderStaffLogs(el, helpers), reports: (el) => renderReports(el, helpers), shifts: (el) => renderShifts(el, helpers),
     jobs: (el) => renderJobs(el, helpers),
+    towns: (el) => import("/js/community-towns.js").then((m) => m.renderTowns(el, helpers)),
     marketplace: (el) => import("/js/marketplace.js").then((m) => m.renderMarketplace(el, helpers)),
     companies: (el) => import("/js/stocks.js").then((m) => {
       const body = h("div", { class: "sx-app" });

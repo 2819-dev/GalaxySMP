@@ -295,6 +295,11 @@ const routes = [
   ["GET", "/api/teams/chat", (req, env, ctx, url) => import("./routes/teams.js").then((m) => m.chat(req, env, ctx, url))],
   ["POST", "/api/teams/chat", (req, env) => import("./routes/teams.js").then((m) => m.send(req, env))],
   ["POST", "/api/teams", (req, env) => import("./routes/teams.js").then((m) => m.act(req, env))],
+  ["GET", "/api/towns", (req, env) => import("./routes/towns.js").then((m) => m.list(req, env))],
+  ["POST", "/api/towns", (req, env) => import("./routes/towns.js").then((m) => m.act(req, env))],
+  ["GET", "/api/towns/:id", (req, env, ctx, url, params) => import("./routes/towns.js").then((m) => m.detail(req, env, ctx, url, params))],
+  ["GET", "/api/towns/:id/chat", (req, env, ctx, url, params) => import("./routes/towns.js").then((m) => m.chat(req, env, ctx, url, params))],
+  ["POST", "/api/towns/:id/chat", (req, env, ctx, url, params) => import("./routes/towns.js").then((m) => m.send(req, env, ctx, url, params))],
   ["GET", "/api/crates", async (req, env) => {
     const [row] = await getDb(env)`SELECT value FROM economy_config WHERE key = 'crate_odds'`;
     return json({ ok: true, ...(row?.value || { crates: [] }) }, 200, { "Cache-Control": "public, max-age=60" });
@@ -613,8 +618,10 @@ export default {
   async scheduled(event, env, ctx) {
     // Local testing only (DEBUG_PUSH is set in .dev.vars, never on the live site): post the recap now.
     if (env.DEBUG_PUSH && event.cron === "recap-test") return ctx.waitUntil(import("./routes/recap.js").then((m) => m.weeklyRecap(env, true)));
-    if (event.cron === "*/5 * * * *") ctx.waitUntil(ensureSchema(env).then(() => features.tick(env)).then(() => bizCron(env)).catch((e) => console.error("5-minute jobs failed", e)));
-    else ctx.waitUntil(notifyRoutes.daily(env, event.cron).catch((e) => console.error("daily notifications failed", e)));
+    if (event.cron === "*/5 * * * *") {
+      ctx.waitUntil(ensureSchema(env).then(() => features.tick(env)).then(() => bizCron(env)).catch((e) => console.error("5-minute jobs failed", e)));
+      ctx.waitUntil(ensureSchema(env).then(() => import("./routes/towns.js")).then((m) => m.tick(env)).catch((e) => console.error("town elections failed", e)));
+    } else ctx.waitUntil(notifyRoutes.daily(env, event.cron).catch((e) => console.error("daily notifications failed", e)));
   },
 
   async fetch(request, env, ctx) {
