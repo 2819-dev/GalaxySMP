@@ -50,5 +50,17 @@
   },
   "galaxysmp:shopping_basket": {
     "sound": "wood"
+  },
+  "galaxysmp:fireplace": {
+    "sound": "stone"
+  },
+  "galaxysmp:decorated_tree": {
+    "sound": "grass"
+  },
+  "galaxysmp:gift_box": {
+    "sound": "wood"
+  },
+  "galaxysmp:snow_globe": {
+    "sound": "glass"
   }
 }

@@ -31,3 +31,7 @@ tile.galaxysmp:open_sign.name=Open Sign
 tile.galaxysmp:pendant_light.name=Pendant Light
 tile.galaxysmp:shopping_basket.name=Shopping Basket
 item.galaxysmp:glass_door.name=Glass Door
+tile.galaxysmp:fireplace.name=Fireplace
+tile.galaxysmp:decorated_tree.name=Decorated Tree
+tile.galaxysmp:gift_box.name=Gift Box
+tile.galaxysmp:snow_globe.name=Snow Globe

@@ -62,9 +62,15 @@ KITS = {
               "items": [("iron_sword", 1, 0), ("bow", 1, 0), ("diamond_pickaxe", 1, 0), ("white_wool", 64, 0), ("white_wool", 64, 0),
                         ("golden_apple", 3, 0), ("water_bucket", 1, 0), ("lava_bucket", 1, 0), ("cooked_beef", 64, 0), ("arrow", 16, 0)],
               "ffa_skip": ("water_bucket", "lava_bucket"), "effects": [], "about": "Blocks, buckets, a bow and a sword. Bridge over and fight."},
+    # winter event (winter.py): free-for-all only, in the Frost Fort; snowballs are topped up while you play
+    "snowball": {"name": "Snowball Fight", "short": "Snowball", "icon": "textures/ui/gsmp_mi_snowflake", "kind": "sumo", "armor": (),
+                 "items": [("snowball", 16, 0)] * 4, "effects": [("resistance", 4)], "no_damage": True, "ffa_only": True,
+                 "about": "Snowballs only: knock everyone off the Frost Fort."},
 }
+DUEL_KITS = {k: v for k, v in KITS.items() if not v.get("ffa_only")}   # kits for duels, ranked, parties and events
+SNOWBALLS = 48           # Snowball Fight: topped up to this many every few seconds
 DESIGN_FOR = {"open": ("moon_base", "comet_garden"), "sumo": ("orbit_pad",), "build": ("star_bridge",)}
-KB = {"sumo": (1.08, 1.0), "boxing": (0.92, 0.9), "potion": (0.95, 0.92)}   # GalaxySMP's own knockback feel per kit (horizontal, up)
+KB = {"sumo": (1.08, 1.0), "boxing": (0.92, 0.9), "potion": (0.95, 0.92), "snowball": (1.7, 1.2)}   # GalaxySMP's own knockback feel per kit (horizontal, up)
 LOBBY = [(0, "ffa", "iron_sword", "§b§lFree-for-all", "Jump into an arena any time"),
          (1, "duels", "diamond_sword", "§a§lDuels", "Casual 1v1s, challenges, watch a match"),
          (2, "ranked", "nether_star", "§6§lRanked", "1v1s for your rating and tier"),
@@ -909,8 +915,8 @@ class PvP:
     def challenge(self, player, target, kit="classic"):
         if target is None or target is player or str(target.unique_id) == str(player.unique_id):
             return player.send_message("§cPick someone else to duel.")
-        if kit not in KITS:
-            return player.send_message("§cKits: " + ", ".join(KITS))
+        if kit not in DUEL_KITS:
+            return player.send_message("§cKits: " + ", ".join(DUEL_KITS))
         if not self.ready():
             return player.send_message("§bPvP is opening soon!")
         if self.other_minigame(target):
@@ -971,14 +977,14 @@ class PvP:
         if not hasattr(sender, "xuid"):
             return sender.send_message("Players only.")
         if not args:
-            return sender.send_message("§e/duel <player> [kit]§7, §e/duel accept§7, §e/duel deny§7. Kits: " + ", ".join(KITS))
+            return sender.send_message("§e/duel <player> [kit]§7, §e/duel accept§7, §e/duel deny§7. Kits: " + ", ".join(DUEL_KITS))
         sub = args[0].lower()
         if sub in ("accept", "yes"):
             return self.accept(sender)
         if sub in ("deny", "no", "decline"):
             return self.deny(sender)
-        kit = args[-1].lower() if len(args) > 1 and args[-1].lower() in KITS else "classic"
-        name = " ".join(args[:-1] if len(args) > 1 and args[-1].lower() in KITS else args).strip('"')
+        kit = args[-1].lower() if len(args) > 1 and args[-1].lower() in DUEL_KITS else "classic"
+        name = " ".join(args[:-1] if len(args) > 1 and args[-1].lower() in DUEL_KITS else args).strip('"')
         target = self.plugin.server.get_player(name)
         if target is None:
             return sender.send_message("§cThat player isn't online.")
@@ -1017,7 +1023,7 @@ class PvP:
     def start_event(self, player, kind, kit=None):
         if self.event is not None:
             return player.send_message("§cAn event is already on. §7/pvp event stop ends it.")
-        kit = "sumo" if kind == "sumo" else (kit if kit in KITS and kit != "build" else "classic")
+        kit = "sumo" if kind == "sumo" else (kit if kit in DUEL_KITS and kit != "build" else "classic")
         self.event = {"kind": kind, "kit": kit, "phase": "signup", "players": [], "remaining": [], "round": 0, "pairs": [],
                       "next_round": [], "starts": now() + 60, "host": player.name, "said": set()}
         label = self.event_label()
@@ -1379,11 +1385,37 @@ class PvP:
         if p is not None and st is not None:
             self.died(p, killer_uid, how)
 
+    def top_up_snowballs(self, p):
+        """Snowball Fight: never run out (topped up to SNOWBALLS, a stack at a time)."""
+        try:
+            inv = p.inventory
+            have = 0
+            for i in range(36):
+                s = inv.get_item(i)
+                if s is not None and money.item_id(s) == "minecraft:snowball":
+                    have += s.amount
+            if have < SNOWBALLS:
+                inv.add_item(self.stack("snowball", min(16, SNOWBALLS - have)))
+        except Exception:
+            pass
+
     def on_knockback(self, event):
         """GalaxySMP's own knockback feel for some kits."""
         st = self.players.get(str(getattr(event.actor, "unique_id", "")))
         if st is None or st["where"] not in ("ffa", "match") or st.get("kit") not in KB:
             return False
+        if st.get("kit") == "snowball":   # a snowball hit: whoever threw it gets the knock-off (if the damage event didn't say)
+            try:
+                src = event.source
+                suid = str(getattr(src, "unique_id", "")) if src is not None else ""
+            except Exception:
+                suid = ""
+            sst = self.players.get(suid) if suid and suid != st["uid"] else None
+            if sst is not None and sst["where"] == "ffa" and sst.get("arena") == st.get("arena"):
+                if now() < st["safe_until"]:
+                    event.is_cancelled = True
+                    return True
+                st["last_hit"] = (suid, now())
         h, v = KB[st["kit"]]
         try:
             from endstone.util import Vector
@@ -1583,8 +1615,16 @@ class PvP:
     # ---------- menus ----------
     def ffa_menu(self, player):
         form = ActionForm(title=ui.title("Free-for-all", "play"), content=ui.intro("Jump in any time. Kill streaks pay more. /leave brings you back here.", divider=False))
-        for kit in ("potion", "classic", "sumo", "build"):
+        kits = ["potion", "classic", "sumo", "build"]
+        winter = getattr(self.plugin, "winter", None)
+        if winter is not None and winter.active():
+            kits.insert(0, "snowball")
+        for kit in kits:
             a = self.ffa_arena(kit)
+            if not self.builder.built(a["id"]):
+                form.add_button(ui.button(KITS[kit]["name"], f"{a['name']} · being built, back soon"), icon=KITS[kit]["icon"],
+                                on_click=lambda p: (p.send_message("§bThe Frost Fort is still being built. §7Try again in a few minutes."), self.ffa_menu(p)))
+                continue
             form.add_button(ui.button(KITS[kit]["name"], f"{a['name']} · {self.ffa_count(a['id'])} fighting"), icon=KITS[kit]["icon"],
                             on_click=lambda p, k=kit: self.join_ffa(p, k))
         ui.close(form)
@@ -1602,7 +1642,7 @@ class PvP:
         form = ActionForm(title=ui.title(title, "play"), content=text)
         if q:
             form.add_button("§c§lLeave the queue", icon="textures/ui/gsmp_mi_close", on_click=lambda p: (self.unqueue(uid), p.send_message("§7Left the queue.")))
-        for kit, K in KITS.items():
+        for kit, K in DUEL_KITS.items():
             waiting = len(self.queues.get((kit, ranked), []))
             sub = f"{tier_text(self.rating(d, kit))}§8 · {waiting} waiting" if ranked else f"{waiting} waiting"
             form.add_button(ui.button(K["name"], sub), icon=K["icon"], on_click=lambda p, k=kit: self.queue(p, k, ranked))
@@ -1628,7 +1668,7 @@ class PvP:
 
     def challenge_kit(self, player, target_uid):
         form = ActionForm(title=ui.title("Pick a kit", "play"), content="§7Which kit?")
-        for kit, K in KITS.items():
+        for kit, K in DUEL_KITS.items():
             form.add_button(ui.button(K['name']), icon=K["icon"], on_click=lambda p, k=kit: self.challenge(p, self.online(target_uid), k))
         ui.back(form, self.challenge_menu)
         player.send_form(form)
@@ -1662,7 +1702,7 @@ class PvP:
 
     def party_kit(self, player, split):
         form = ActionForm(title=ui.title("Pick a kit", "play"), content="§7Which kit?")
-        for kit, K in KITS.items():
+        for kit, K in DUEL_KITS.items():
             form.add_button(ui.button(K['name']), icon=K["icon"], on_click=lambda p, k=kit: self.party_fight(p, k, split))
         ui.back(form, self.party_menu)
         player.send_form(form)
@@ -1723,7 +1763,7 @@ class PvP:
         d = self.data(player.xuid)
         lines = [f"§fKills §a{d['kills']}§f · Deaths §c{d['deaths']}§f · Best streak §6{d['best_streak']}",
                  f"§fWins §a{sum(d['wins'].values())}§f · Losses §c{sum(d['losses'].values())}§f · Events won §e{d['events']}", ""]
-        for kit, K in KITS.items():
+        for kit, K in DUEL_KITS.items():
             w, l = d["wins"].get(kit, 0), d["losses"].get(kit, 0)
             rated = f"{tier_text(self.rating(d, kit))}§7" if d["ranked"].get(kit) else "§8not ranked yet§7"
             lines.append(f"§f{K['name']}: {rated} · {w}W {l}L")
@@ -1738,7 +1778,7 @@ class PvP:
     def top_menu(self, player):
         rows = self.db.execute("SELECT name, data FROM pvp_data").fetchall()
         lines = []
-        for kit, K in KITS.items():
+        for kit, K in DUEL_KITS.items():
             ranked = []
             for name, raw in rows:
                 try:
@@ -1782,7 +1822,7 @@ class PvP:
         b = self.builder
         if sub == "build":
             again = bool(rest) and rest[0].lower() == "again"
-            if b.ready() and not again:
+            if b.all_built() and not again:
                 return sender.send_message("§eThe arenas are already built. §7/pvp build again rebuilds them (nobody should be in PvP).")
             if again and self.players:
                 return sender.send_message("§cEveryone has to leave PvP first.")
@@ -1816,6 +1856,8 @@ class PvP:
                 if self._n % 20 == 0:
                     self.builder.auto_check()
                 return
+            if self._n % 20 == 0 and not self.builder.all_built():   # an extra arena (the winter Frost Fort) still to build
+                self.builder.auto_check()
             for st in list(self.players.values()):
                 p = self.online(st["uid"])
                 if p is None:
@@ -1857,6 +1899,8 @@ class PvP:
                 killer = st["last_hit"][0] if st.get("last_hit") and t - st["last_hit"][1] < COMBAT_TAG else None
                 self.died(p, killer, "void")
                 return
+            if st.get("kit") == "snowball" and self._n % 3 == 0:
+                self.top_up_snowballs(p)
             left = st["pearl"] - t
             try:
                 p.exp_level = max(0, int(math.ceil(left)))

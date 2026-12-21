@@ -1465,6 +1465,15 @@ Find it at galaxymc.us/partner.`,
 - **Automatic payday:** Founders can turn on automatic payday (in **/business > Wages**, or in Manage company on the website). Wages are then paid from the Founder's balance once a day.
 - **Needs the update:** the in-game part uses **GalaxyLink 2.128.0**.`,
   },
+  {
+    id: "2026-12-21-winter-event",
+    title: "The Winter Event: daily gifts, a Snowball Fight and winter furniture",
+    body: `The Winter Event is here, running until 6 January. Type **/winter** in game to see everything.
+- **A gift every day:** the first time you join each day in December, that day's gift is opened for you: money, crate keys, item packs, snowballs and winter furniture. Christmas Eve, Christmas Day and New Year's Eve are the biggest. Your calendar in /winter shows which days you've opened.
+- **Snowball Fight:** a new free-for-all in PvP, in the Frost Fort. Snowballs only, and they never run out: knock everyone else off the fort. Find it at the top of PvP > Free-for-all, or in /winter.
+- **Limited winter furniture:** a Fireplace with a real fire, a Decorated Tree with lights and a star, a Gift Box and a Snow Globe. You can't craft them: they come from the daily gifts and the Winter Shop in /winter, only while the event runs. Anything you place stays for good.
+- **Needs the update:** this uses **icons pack 1.52.0** and **blocks pack 1.0.54** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.129.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

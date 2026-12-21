@@ -52,6 +52,18 @@
     },
     "galaxysmp_shopping_basket": {
       "textures": "textures/blocks/galaxysmp_shopping_basket"
+    },
+    "galaxysmp_fireplace": {
+      "textures": "textures/blocks/galaxysmp_fireplace"
+    },
+    "galaxysmp_decorated_tree": {
+      "textures": "textures/blocks/galaxysmp_decorated_tree"
+    },
+    "galaxysmp_gift_box": {
+      "textures": "textures/blocks/galaxysmp_gift_box"
+    },
+    "galaxysmp_snow_globe": {
+      "textures": "textures/blocks/galaxysmp_snow_globe"
     }
   }
 }

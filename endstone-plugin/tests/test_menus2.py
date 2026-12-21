@@ -78,9 +78,16 @@ ok("Kill & victory" in plain(me.last.title) and plain(me.last.buttons[-1][0]) ==
 # pvp menus
 pv = types.SimpleNamespace(ffa_arena=lambda kit: {"name": "The Pit", "id": "a1"}, ffa_count=lambda i: 3, join_ffa=lambda *a: None,
                            queued=lambda uid: None, data=lambda x: {}, rating=lambda d, k: 1000, queues={}, matches={}, queue=lambda *a: None,
-                           challenge_menu=lambda *a: None, watch_menu=lambda *a: None)
+                           challenge_menu=lambda *a: None, watch_menu=lambda *a: None,
+                           plugin=types.SimpleNamespace(), builder=types.SimpleNamespace(built=lambda i: True))
 PV.PvP.ffa_menu(pv, me)
 ok(plain(me.last.title) == "Free-for-all" and len(me.last.buttons) == 5 and plain(me.last.buttons[-1][0]) == "Close", "free-for-all page")
+pv.plugin.winter = types.SimpleNamespace(active=lambda: True)
+PV.PvP.ffa_menu(pv, me)
+ok(len(me.last.buttons) == 6 and "Snowball Fight" in plain(me.last.buttons[0][0]), "winter: Snowball Fight first on the free-for-all page")
+pv.builder.built = lambda i: False
+PV.PvP.ffa_menu(pv, me)
+ok("being built" in plain(me.last.buttons[0][0]), "...or 'being built' until its arena is ready")
 PV.PvP.duels_menu(pv, me)
 ok(plain(me.last.title) == "Duels" and "Challenge a player" in plain(me.last.buttons[-2][0]), "duels page")
 PV.PvP.duels_menu(pv, me, ranked=True)

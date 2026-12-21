@@ -476,6 +476,10 @@ class Progress:
             form.add_button(ui.button(f"Claim Day {day}", self.daily_text(player, day), "§a"), icon="textures/ui/gsmp_mi_gift",
                             on_click=lambda p: (self.claim_daily(p), None)[1])
         form.add_button(ui.button("Daily quests", "3 small goals, new every day"), icon="textures/ui/gsmp_mi_edit", on_click=self.quests_menu)
+        winter = getattr(self.plugin, "winter", None)
+        if winter is not None and winter.active():
+            form.add_button(ui.button("Winter event", "Gift calendar, Snowball Fight, Winter Shop"), icon="textures/ui/gsmp_mi_snowflake",
+                            on_click=winter.menu)
         ui.close(form)
         player.send_form(form)
 

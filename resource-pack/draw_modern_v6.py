@@ -163,6 +163,7 @@ ICONS = {
     "swords": ("swords", RED), "potion": ("flask-conical", PINK), "target": ("target", ORANGE), "fist": ("hand-fist", AMBER),
     "blocks": ("blocks", SKY), "gem": ("gem", SKY), "castle": ("castle", SLATE), "apple": ("apple", RED),
     "library": ("library", INDIGO), "door": ("door-open", ORANGE), "trees": ("trees", EMERALD),
+    "snowflake": ("snowflake", SKY), "calendar": ("calendar-days", AMBER),
 }
 
 GLYPHS = {"play": "play", "servers": "map", "settings": "settings", "guide": "book-open", "help": "circle-question-mark"}

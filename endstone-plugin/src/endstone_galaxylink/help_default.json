@@ -202,6 +202,11 @@
    "example": "/daily"
   },
   {
+   "command": "/winter",
+   "description": "The winter event (December to 6 January): your gift calendar (a gift every day you join in December), the Snowball Fight and the Winter Shop.",
+   "example": "/winter"
+  },
+  {
    "command": "/quests",
    "description": "See today's 3 quests (easy, medium, hard) and your progress. New quests every day.",
    "example": "/quests"
