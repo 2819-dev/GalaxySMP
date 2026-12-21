@@ -197,3 +197,25 @@ body.biz .sx-role-founder { background: var(--btn-grad); color: #fff; }
 /* the designed logos are wide wordmarks, so their tile is wide too (same height as the emoji tile) */
 .has-logo { overflow: hidden; padding: 0 !important; background: #fff !important; width: auto !important; aspect-ratio: 5 / 2; border: 1px solid #e6e8f0 !important; }
 .has-logo img { width: 100%; height: 100%; object-fit: contain; display: block; padding: 10% 8%; box-sizing: border-box; }
+
+/* company HQ (workspace overview) */
+.biz-hq-grid { display: grid; gap: 14px; margin-bottom: 14px; }
+@media (min-width: 900px) { .biz-hq-grid { grid-template-columns: 1fr 1fr; } }
+.biz-hq-count { background: #ef4444; color: #fff; border-radius: 999px; padding: 1px 9px; font-weight: 700; font-size: .8rem; }
+.biz-row.urgent b::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; margin-right: 8px; vertical-align: middle; }
+.biz-row.done b { color: var(--text-3); font-weight: 500; }
+.biz-hq-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.biz-hq-action { display: grid; gap: 4px; justify-items: start; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); text-decoration: none; font: inherit; cursor: pointer; text-align: left; min-height: 44px; }
+.biz-hq-action:hover { border-color: var(--accent); }
+.biz-hq-action span { font-size: 1.3rem; }
+.biz-hq-action b { font-size: .86rem; }
+.biz-hq-bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin: 4px 0 8px; }
+.biz-hq-bar i { display: block; height: 100%; background: var(--btn-grad, var(--accent)); }
+.biz-hq-team { display: grid; gap: 4px; }
+.biz-hq-person { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; color: var(--text); text-decoration: none; }
+.biz-hq-person:hover { background: var(--surface-2); }
+.biz-hq-person div { display: grid; }
+.biz-hq-person small { color: var(--text-3); }
+.biz-hq-face { position: relative; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-weight: 700; flex: none; }
+.biz-hq-face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; image-rendering: pixelated; }
+.biz-hq-face.online::after { content: ""; position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: #22c55e; border: 2px solid var(--surface, #111); }

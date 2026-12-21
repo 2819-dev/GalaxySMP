@@ -164,3 +164,27 @@ body.biz .btn-primary:hover { box-shadow: 0 10px 24px -10px rgba(13, 12, 34, .5)
   .gg-hero-actions > * { justify-content: center; text-align: center; min-width: 0; }
   .gg-hero-actions > a:not(.btn) { border: 1px solid var(--border-strong); border-radius: 999px; padding: 10px 14px; background: var(--surface); }
 }
+
+/* the top bar on a computer: icons over labels (Home, My Network, Jobs, Companies, Messaging, Notifications, Me) */
+@media (min-width: 861px) {
+  .biz-topnav .biz-search { max-width: 280px; }
+  .biz-topnav .biz-cta { display: none; }
+  .biz-pills { gap: 0; }
+  .biz-navitem { display: grid; justify-items: center; gap: 2px; padding: 4px 12px 6px; border-radius: 0; font-size: .74rem; font-weight: 500; color: var(--text-3); border-bottom: 2px solid transparent; min-width: 72px; }
+  .biz-navitem .biz-ic { width: 22px; height: 22px; }
+  .biz-navitem:hover { background: none; color: var(--text); }
+  .biz-navitem[aria-current="page"] { background: none; color: var(--text); border-bottom-color: var(--text); }
+  .biz-navbell, .biz-me .biz-avatar-btn { display: grid; justify-items: center; gap: 0; padding: 0 8px; min-width: 72px; }
+  .biz-navbell .bi-bellbtn { width: 30px; height: 30px; }
+  .biz-navlabel { font-size: .74rem; color: var(--text-3); line-height: 1.1; }
+  .biz-me .biz-avatar { width: 26px; height: 26px; font-size: .8rem; }
+  .biz-me { border-right: 1px solid var(--border); padding-right: 6px; }
+}
+.biz-avatar.has-pic { overflow: hidden; background: var(--surface-2); }
+.biz-avatar img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+@media (max-width: 860px) { .biz-navlabel { display: none; } }
+@media (min-width: 861px) and (max-width: 1180px) { .biz-topnav .biz-brand-name { display: none; } }
+@media (min-width: 861px) and (max-width: 1040px) {
+  .biz-navitem span, .biz-navlabel { display: none; }
+  .biz-navitem, .biz-navbell, .biz-me .biz-avatar-btn { min-width: 48px; padding-top: 10px; padding-bottom: 10px; }
+}

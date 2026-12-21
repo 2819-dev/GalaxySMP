@@ -1872,6 +1872,18 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
 - **#Business** in Community is now the same professional network as the Galaxy Business app: Feed, People, Jobs, Companies and the Market.
 - **Company logos:** companies can now show a logo, and the GalaxySMP banks and card networks show theirs.`,
   },
+  {
+    id: "2026-12-21-biz-network-hq",
+    title: "Galaxy Business: reactions, reposts, endorsements and a company HQ",
+    body: `Galaxy Business (**biz.galaxymc.us**) works even more like a professional network.
+- **Same picture and banner everywhere:** your Biz profile now uses your GalaxySMP profile picture and banner. Change them on galaxymc.us in Account > Profile.
+- **New top bar:** Home, My Network, Jobs, Companies, Messaging, Notifications and Me, with your picture.
+- **Reactions and reposts:** react to posts with Like, Celebrate, Support, Love, Insightful or Funny, see who reacted, and repost with or without your own thoughts.
+- **Profiles:** skill endorsements, written recommendations, a #Hiring badge, a Message button, People also viewed, and private Analytics with profile views, post impressions and who viewed your profile (you can browse privately).
+- **Jobs:** the list and the chosen job side by side, with Easy apply.
+- **Company HQ:** every company opens to an HQ with sales, money owed, payroll, what needs you (payday, applications, orders, bills, licenses, overdue tasks), quick actions, a setup checklist, your team and recent activity.
+- **#Business** in Community now takes you straight to the app.`,
+  },
 
 ];
 

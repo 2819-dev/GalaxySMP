@@ -25,7 +25,7 @@ const cardHead = (title, aside) => h("header", { class: "li-card-head" }, h("h2"
 const empty = (text) => h("p", { class: "li-soft", text });
 const btn = (text, onclick, kind = "secondary", extra = {}) => h("button", { type: "button", class: `btn btn-${kind}`, text, onclick, ...extra });
 
-// a round picture: their uploaded photo, else their Minecraft head, else their first letter
+// a round picture: their GalaxySMP profile picture (the same one as on galaxymc.us), else their first letter
 export function face(p, size = 48) {
   const src = p?.avatar || p?.head;
   const letter = String(p?.name || "?").trim().charAt(0).toUpperCase();
@@ -33,6 +33,7 @@ export function face(p, size = 48) {
   if (src) { const img = h("img", { src, alt: "", loading: "lazy" }); img.addEventListener("error", () => { img.remove(); el.textContent = letter; }); el.append(img); }
   return el;
 }
+const SITE_PROFILE = "https://galaxymc.us/account#profile";   // where the picture and banner are changed (they are shared with GalaxySMP)
 const coLogo = (c, size = 48) => logoInto(h("span", { class: "li-logo", style: `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.48)}px`, "aria-hidden": "true" }), c, c?.emoji || String(c?.name || "?").charAt(0).toUpperCase());
 
 async function follow(kind, target, on, toast) {
@@ -95,22 +96,61 @@ function postText(p) {
   if (p.kind === "case" || !body) return [p.title, body].filter(Boolean).join("\n\n");
   return body;
 }
+// reactions (one per person): the plain Like and five more, picked from a small bar like on other professional networks
+export const REACTIONS = [["like", "👍", "Like"], ["celebrate", "👏", "Celebrate"], ["support", "🤝", "Support"], ["love", "❤️", "Love"], ["insightful", "💡", "Insightful"], ["funny", "😄", "Funny"]];
+const R = Object.fromEntries(REACTIONS.map(([k, e, l]) => [k, { e, l }]));
+
 export function postCard(p, ctx, { full = false } = {}) {
+  // a plain repost (no words of their own) shows the original post with a "reposted this" line on top
+  if (p.repostOf && !p.caption) {
+    const strip = h("div", { class: "li-repost-strip" }, face({ name: p.author.name, head: `/api/head/${encodeURIComponent(p.author.xuid)}?g=1` }, 20),
+      h("a", { href: `#/in/${encodeURIComponent(p.author.xuid)}`, text: p.author.name }), h("span", { text: ` reposted this · ${ago(p.createdAt)}` }),
+      p.mine.own ? h("button", { type: "button", class: "li-link", text: "Undo", onclick: async () => { try { await postJson(`/api/biz/showcase/${p.id}/delete`, {}); wrap.remove(); toast?.("Repost removed."); } catch (e) { toast?.(e.message); } } }) : null);
+    const toast = ctx.toast;
+    const wrap = h("div", { class: "li-repost-wrap" }, strip, p.original ? postCard(p.original, ctx, { full }) : h("article", { class: "li-post" }, empty("This post is no longer available.")));
+    return wrap;
+  }
   const toast = ctx.toast;
   const author = { name: p.author.name, head: `/api/head/${encodeURIComponent(p.author.xuid)}?g=1` };
-  const likeBtn = h("button", { type: "button", class: "li-act" });
+  const likeBtn = h("button", { type: "button", class: "li-act li-like" });
   const countLine = h("div", { class: "li-counts" });
   const drawCounts = () => {
-    likeBtn.textContent = p.mine.hearted ? "👍 Liked" : "👍 Like";
+    const mine = p.mine.hearted ? R[p.mine.reaction || "like"] || R.like : null;
+    likeBtn.replaceChildren(h("span", { "aria-hidden": "true", text: mine ? mine.e : "👍" }), h("span", { text: mine ? mine.l : "Like" }));
+    likeBtn.dataset.r = p.mine.hearted ? p.mine.reaction || "like" : "";
     likeBtn.setAttribute("aria-pressed", String(Boolean(p.mine.hearted)));
-    countLine.replaceChildren(p.hearts ? h("span", { text: `👍 ${p.hearts}` }) : h("span"), p.comments ? h("span", { text: plural(p.comments, "comment") }) : null);
+    const tops = (p.reactions && p.reactions.length ? p.reactions : p.hearts ? ["like"] : []).map((k) => R[k]?.e).filter(Boolean);
+    const right = [p.comments ? plural(p.comments, "comment") : "", p.reposts ? plural(p.reposts, "repost") : ""].filter(Boolean).join(" · ");
+    countLine.replaceChildren(
+      p.hearts ? h("button", { type: "button", class: "li-react-sum", "aria-label": `${p.hearts} reactions. See who reacted`, onclick: () => reactionsDialog(p) },
+        h("span", { class: "li-react-icons", "aria-hidden": "true" }, ...tops.map((e) => h("i", { text: e }))), h("span", { text: String(p.hearts) })) : h("span"),
+      right ? h("button", { type: "button", class: "li-link", text: right, onclick: () => openComments() }) : null);
   };
-  likeBtn.addEventListener("click", async () => {
-    const on = !p.mine.hearted;
-    p.mine.hearted = on; p.hearts += on ? 1 : -1; drawCounts();
-    try { const r = await postJson(`/api/biz/showcase/${p.id}/heart`, { on }); p.hearts = r.hearts; p.mine.hearted = r.hearted; } catch (e) { p.mine.hearted = !on; p.hearts += on ? -1 : 1; toast?.(e.message); }
+  async function react(reaction, on = true) {
+    const was = { h: p.mine.hearted, r: p.mine.reaction, n: p.hearts };
+    if (on && !p.mine.hearted) p.hearts += 1; if (!on && p.mine.hearted) p.hearts -= 1;
+    p.mine.hearted = on; p.mine.reaction = on ? reaction : null; drawCounts();
+    try { const r = await postJson(`/api/biz/showcase/${p.id}/heart`, { on, reaction }); p.hearts = r.hearts; p.mine.hearted = r.hearted; p.mine.reaction = r.reaction; if (r.reactions) p.reactions = r.reactions; }
+    catch (e) { p.mine.hearted = was.h; p.mine.reaction = was.r; p.hearts = was.n; toast?.(e.message); }
     drawCounts();
-  });
+  }
+  // the reaction bar: shows when you rest on Like (mouse), press and hold it (touch) or use the small arrow next to it
+  const bar = h("div", { class: "li-react-bar", role: "menu", hidden: true }, ...REACTIONS.map(([k, e, l]) => h("button", { type: "button", role: "menuitem", title: l, "aria-label": l,
+    onclick: (ev) => { ev.stopPropagation(); bar.hidden = true; react(k, true); } }, h("span", { text: e }), h("small", { text: l }))));
+  let holdT = null, hideT = null, held = false;
+  const show = () => { clearTimeout(hideT); bar.hidden = false; };
+  const hide = () => { hideT = setTimeout(() => { bar.hidden = true; }, 350); };
+  likeBtn.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { holdT = setTimeout(show, 450); } });
+  likeBtn.addEventListener("pointerleave", () => { clearTimeout(holdT); hide(); });
+  bar.addEventListener("pointerenter", () => clearTimeout(hideT));
+  bar.addEventListener("pointerleave", hide);
+  likeBtn.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") { held = false; holdT = setTimeout(() => { held = true; show(); }, 450); } });
+  likeBtn.addEventListener("pointerup", () => clearTimeout(holdT));
+  likeBtn.addEventListener("contextmenu", (e) => { if (held) e.preventDefault(); });
+  likeBtn.addEventListener("click", () => { if (held) { held = false; return; } bar.hidden = true; react(p.mine.reaction || "like", !p.mine.hearted); });
+  const more = h("button", { type: "button", class: "li-react-more", "aria-label": "Choose a reaction", "aria-haspopup": "menu", text: "▾", onclick: (e) => { e.stopPropagation(); bar.hidden ? show() : (bar.hidden = true); } });
+  addEventListener("click", (e) => { if (!bar.hidden && !bar.contains(e.target) && e.target !== more) bar.hidden = true; });
+  const likeBox = h("div", { class: "li-like-box" }, bar, likeBtn, more);
   const comments = h("div", { class: "li-comments", hidden: !full });
   let loaded = false;
   async function openComments() {
@@ -146,6 +186,10 @@ export function postCard(p, ctx, { full = false } = {}) {
   } }));
   else menu.push(h("button", { type: "button", class: "li-link", text: "Report", onclick: () => reportDialog(p, toast) }));
   const pics = full ? (p.images || []) : (p.cover ? [p.cover] : []);
+  const embedded = p.repostOf ? (p.original ? h("a", { class: "li-embed", href: `#/post/${p.original.id}` },
+      h("div", { class: "li-embed-head" }, face({ name: p.original.author.name, head: `/api/head/${encodeURIComponent(p.original.author.xuid)}?g=1` }, 28), h("b", { text: p.original.author.name }), h("small", { text: ago(p.original.createdAt) })),
+      h("p", { text: postText(p.original).slice(0, 220) }), p.original.cover ? h("img", { src: p.original.cover.url, alt: "", loading: "lazy" }) : null)
+    : h("div", { class: "li-embed" }, empty("This post is no longer available."))) : null;
   const art = h("article", { class: "li-post" },
     h("header", { class: "li-post-head" },
       h("a", { href: `#/in/${encodeURIComponent(p.author.xuid)}`, class: "li-person-link" }, face(author, 44),
@@ -157,9 +201,11 @@ export function postCard(p, ctx, { full = false } = {}) {
     long ? h("a", { class: "li-more", href: `#/post/${p.id}`, text: "…see more" }) : null,
     pics.length ? h("div", { class: `li-post-pics n${Math.min(pics.length, 4)}` }, ...pics.slice(0, full ? 6 : 1).map((i) => h("a", { href: `#/post/${p.id}` }, h("img", { src: i.url, alt: "", loading: "lazy" })))) : null,
     !full && p.imageCount > 1 ? h("a", { class: "li-more", href: `#/post/${p.id}`, text: `+${p.imageCount - 1} more photos` }) : null,
+    embedded,
     countLine,
-    h("div", { class: "li-actions" }, likeBtn,
+    h("div", { class: "li-actions" }, likeBox,
       h("button", { type: "button", class: "li-act", text: "💬 Comment", onclick: openComments }),
+      ctx.linked === false ? null : h("button", { type: "button", class: "li-act", text: "🔁 Repost", onclick: () => repostDialog(p, toast) }),
       h("button", { type: "button", class: "li-act", text: "↗ Share", onclick: async () => {
         const url = `${location.origin}${location.pathname}#/post/${p.id}`;
         try { if (navigator.share) await navigator.share({ title: p.title, url }); else { await navigator.clipboard.writeText(url); toast?.("Link copied."); } } catch { /* cancelled */ }
@@ -168,12 +214,55 @@ export function postCard(p, ctx, { full = false } = {}) {
   drawCounts();
   return art;
 }
+// who reacted, with a tab for each reaction
+async function reactionsDialog(p) {
+  const list = h("div", { class: "li-people" }, empty("Loading…"));
+  const tabs = h("div", { class: "li-feedtabs", role: "tablist" });
+  let items = [];
+  const draw = (k) => {
+    const counts = Object.fromEntries(REACTIONS.map(([r]) => [r, items.filter((x) => x.reaction === r).length]));
+    tabs.replaceChildren(h("button", { type: "button", role: "tab", "aria-selected": String(k === "all"), text: `All ${items.length}`, onclick: () => draw("all") }),
+      ...REACTIONS.filter(([r]) => counts[r]).map(([r, e, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(k === r), "aria-label": `${l} ${counts[r]}`, text: `${e} ${counts[r]}`, onclick: () => draw(r) })));
+    const shown = items.filter((x) => k === "all" || x.reaction === k);
+    list.replaceChildren(...shown.map((x) => h("a", { class: "li-person-link li-react-person", href: `#/in/${encodeURIComponent(x.xuid)}` },
+      h("span", { class: "li-react-face" }, face({ name: x.name, head: `/api/head/${encodeURIComponent(x.xuid)}?g=1` }, 40), h("i", { text: R[x.reaction]?.e || "👍" })), h("b", { text: x.name }))));
+  };
+  openDialog({ title: "Reactions", body: h("div", {}, tabs, list), actions: [{ label: "Close" }] });
+  try { items = (await getJson(`/api/biz/showcase/${p.id}/reactions`)).items || []; draw("all"); } catch (e) { list.replaceChildren(empty(e.message)); }
+}
+function repostDialog(p, toast) {
+  const src = p.original || p;
+  const thoughts = h("textarea", { class: "input", rows: 3, maxlength: 500, placeholder: "Add your thoughts (optional)" });
+  openDialog({ title: "Repost", body: h("div", { class: "form" }, thoughts,
+    h("div", { class: "li-embed" }, h("div", { class: "li-embed-head" }, h("b", { text: src.author.name })), h("p", { text: postText(src).slice(0, 160) }))),
+  actions: [{ label: "Cancel" }, { label: "Repost", kind: "primary", onClick: async () => {
+    const r = await postJson(`/api/biz/showcase/${p.id}/repost`, { thoughts: thoughts.value.trim() });
+    p.reposts = (p.reposts || 0) + 1;
+    toast?.(thoughts.value.trim() ? "Reposted with your thoughts." : "Reposted to your followers.");
+    return r;
+  } }] });
+}
 function reportDialog(p, toast) {
   const reasons = ["Spam or advertising", "Inappropriate picture", "Stolen or copied work", "Personal information", "Other"];
   const sel = h("select", { class: "input" }, ...reasons.map((r) => h("option", { value: r, text: r })));
   openDialog({ title: "Report this post", body: h("div", { class: "form" }, field("Why?", sel)), actions: [{ label: "Cancel" }, { label: "Report", kind: "primary", onClick: async () => {
     await postJson(`/api/biz/showcase/${p.id}/report`, { reason: sel.value }); toast?.("Thanks. Staff will take a look.");
   } }] });
+}
+
+// an impression: a post that stayed at least half on screen for a second is counted once (the server counts each member once a day)
+const counted = new Set();
+const watcher = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    const id = Number(e.target.dataset.pid);
+    if (!e.isIntersecting) { clearTimeout(e.target._t); continue; }
+    e.target._t = setTimeout(() => { if (counted.has(id)) return; counted.add(id); watcher.unobserve(e.target); postJson(`/api/biz/showcase/${id}/view`, {}).catch(() => {}); }, 1000);
+  }
+}, { threshold: 0.5 }) : null;
+function seen(el, p) {
+  const id = p.repostOf && !p.caption ? p.original?.id : p.id;
+  if (watcher && id && !p.mine?.own && !counted.has(id)) { el.dataset.pid = String(id); watcher.observe(el); }
+  return el;
 }
 
 // a feed with "Load more". q = extra query (feed=..., company=..., by=...)
@@ -188,7 +277,7 @@ function feedList(host, q, ctx, { emptyText = "No posts yet." } = {}) {
       const d = await getJson(`/api/biz/showcase/feed?${q}&limit=12${next ? `&cursor=${encodeURIComponent(next)}` : ""}`);
       if (!alive) return;
       if (first && !d.items.length) list.replaceChildren(empty(d.needsLink ? "Link your Minecraft account to follow people." : emptyText));
-      list.append(...d.items.map((p) => postCard(p, ctx)));
+      list.append(...d.items.map((p) => seen(postCard(p, ctx), p)));
       next = d.next; more.hidden = !next;
     } catch (e) { if (first) list.replaceChildren(empty(e.message || "The feed couldn't load.")); }
     busy = false; more.disabled = false;
@@ -219,7 +308,8 @@ export function mountHome(el, ctx) {
         h("a", { href: "#/in/me", class: "li-me-link" }, face(my, 72), h("b", { text: my.name }), h("small", { text: my.headline })),
         h("div", { class: "li-me-stats" },
           h("a", { href: "#/network/followers" }, h("span", { text: "Followers" }), h("b", { text: String(my.followers) })),
-          h("a", { href: "#/network/following" }, h("span", { text: "Following" }), h("b", { text: String(my.following) }))),
+          h("a", { href: "#/network/following" }, h("span", { text: "Following" }), h("b", { text: String(my.following) })),
+          h("a", { href: "#/in/me" }, h("span", { text: "Profile viewers (30 days)" }), h("b", { text: String(my.views || 0) }))),
         my.strength < 100 ? h("a", { class: "li-strength", href: "#/in/me" }, h("span", { text: `Profile strength: ${my.strength}%` }), h("i", { style: `--w:${my.strength}%` }), h("small", { text: `Next: ${my.nextStep}` })) : null),
       card(cardHead("My companies", h("a", { href: "#/companies", text: "All" })),
         my.jobs.length ? h("div", { class: "li-mini-list" }, ...my.jobs.map((j) => h("a", { href: `#/m/${j.company.id}`, class: "li-mini" }, coLogo(j.company, 32), h("div", {}, h("b", { text: j.company.name }), h("small", { text: j.title })))))
@@ -327,32 +417,57 @@ export function mountNetwork(el, ctx) {
 // ---------- Jobs ----------
 export function mountJobs(el, ctx) {
   const { toast } = ctx;
-  const side = h("aside", { class: "li-left" });
-  const main = h("div", { class: "li-mid wide" });
-  el.append(h("div", { class: "li-2col" }, side, main));
+  // the search bar, then the list on the left and the chosen job on the right (on a phone the job opens under the list)
+  const q = h("input", { class: "input", type: "search", placeholder: "Search by title, company or industry", "aria-label": "Search jobs", maxlength: 40 });
+  const easy = h("input", { type: "checkbox" });
+  const list = h("div", { class: "li-joblist", role: "list" }, empty("Loading jobs…"));
+  const detail = h("section", { class: "li-card li-jobdetail", "aria-live": "polite" }, empty("Pick a job to see it here."));
+  const count = h("small", { class: "li-soft" });
   const myJobs = h("div", {});
-  side.append(card(cardHead("My jobs"), myJobs),
-    card(cardHead("Hiring?"), h("p", { class: "li-soft", text: "Post a job from your company: open it, then Team > Jobs. Applicants show up there." }), h("a", { class: "btn btn-secondary", href: "#/companies", text: "My companies" })));
+  el.append(
+    h("section", { class: "li-card li-jobsearch" }, q, h("label", { class: "li-check" }, easy, h("span", { text: "Easy apply only" }))),
+    h("div", { class: "li-jobs-split" }, h("section", { class: "li-card li-joblist-card" }, cardHead("Jobs on GalaxySMP", count), list), detail),
+    h("div", { class: "li-jobs-more" }, card(cardHead("My jobs"), myJobs),
+      card(cardHead("Hiring?"), h("p", { class: "li-soft", text: "Post a job from your company's HQ: Team > Jobs. Applicants show up there and in Needs you." }), h("a", { class: "btn btn-secondary", href: "#/companies", text: "My companies" }))));
   loadCss("team");
-  safeMount(myJobs, "team", "mountMyJobs", ctx).then(() => { if (!myJobs.textContent.trim()) myJobs.replaceChildren(empty("You don't work at a company yet. Apply below.")); });
-  const q = h("input", { class: "input", type: "search", placeholder: "Search jobs, companies or industries", "aria-label": "Search jobs", maxlength: 40 });
-  const list = h("div", { class: "li-jobs" }, empty("Loading jobs…"));
-  main.append(card(q), card(cardHead("Open jobs"), list));
-  let jobs = [];
+  safeMount(myJobs, "team", "mountMyJobs", ctx).then(() => { if (!myJobs.textContent.trim()) myJobs.replaceChildren(empty("You don't work at a company yet.")); });
+  let jobs = [], picked = null;
+  const when = (j) => (ago(j.at) === "now" ? "just now" : `${ago(j.at)} ago`);
+  const applyBtn = (j) => j.applied ? h("span", { class: `li-chip ${j.applied === "accepted" ? "ok" : ""}`, text: j.applied === "accepted" ? "Hired" : j.applied === "declined" ? "Not this time" : "Applied" })
+    : j.canApply ? btn(j.questions.length ? "Apply" : "⚡ Easy apply", async () => { const { applyDialog } = await import("/biz/industry.js"); applyDialog(j, j.company.id, async (r) => { toast?.(r.message || "Application sent."); j.applied = "pending"; draw(); }); }, "primary") : null;
+  const show = (j) => {
+    picked = j?.id ?? null;
+    list.querySelectorAll(".li-jobrow").forEach((r) => r.setAttribute("aria-current", String(Number(r.dataset.id) === picked)));
+    if (!j) { detail.replaceChildren(empty("Pick a job to see it here.")); return; }
+    detail.replaceChildren(
+      h("a", { class: "li-jobdetail-co", href: `#/c/${j.company.id}` }, coLogo(j.company, 32), h("span", { text: j.company.name })),
+      h("h2", { class: "li-jobdetail-title", text: j.title }),
+      h("p", { class: "li-soft", text: [j.company.industry, `posted ${when(j)}`].filter(Boolean).join(" · ") }),
+      h("div", { class: "li-jobdetail-facts" },
+        h("span", { class: "li-chip", text: j.wage ? `💰 ${money(j.wage)} per payday` : "💰 Wage not set" }),
+        h("span", { class: "li-chip", text: "🎮 In game" }),
+        h("span", { class: "li-chip", text: j.questions.length ? `📝 ${j.questions.length}-question form` : "⚡ Easy apply" })),
+      h("div", { class: "li-profile-btns" }, applyBtn(j), h("a", { class: "btn btn-secondary", href: `#/c/${j.company.id}`, text: "View company" })),
+      h("h3", { class: "li-sub", text: "About the job" }),
+      h("p", { class: "li-about", text: j.description || "The company didn't add a description." }),
+      j.questions.length ? h("div", {}, h("h3", { class: "li-sub", text: "They'll ask you" }), h("ol", { class: "li-qs" }, ...j.questions.map((x) => h("li", { text: typeof x === "string" ? x : x.q || x.text || "" })))) : null);
+    if (matchMedia("(max-width: 860px)").matches) detail.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const draw = () => {
     const v = q.value.trim().toLowerCase();
-    const shown = jobs.filter((j) => !v || `${j.title} ${j.company.name} ${j.company.industry} ${j.description}`.toLowerCase().includes(v));
-    list.replaceChildren(...(shown.length ? shown.map((j) => h("article", { class: "li-job" },
-      h("a", { href: `#/c/${j.company.id}` }, coLogo(j.company, 52)),
-      h("div", { class: "li-job-main" },
-        h("b", { text: j.title }), h("a", { href: `#/c/${j.company.id}`, text: j.company.name }),
-        h("small", { text: [j.wage ? `${money(j.wage)} per payday` : "Wage not set", j.questions.length ? `${j.questions.length}-question form` : "Easy apply", `posted ${ago(j.at)} ago`].join(" · ").replace("now ago", "just now") }),
-        j.description ? h("p", { text: j.description }) : null),
-      h("div", { class: "li-job-side" }, j.applied ? h("span", { class: `li-chip ${j.applied === "accepted" ? "ok" : ""}`, text: j.applied === "accepted" ? "Hired" : j.applied === "declined" ? "Not this time" : "Applied" })
-        : j.canApply ? btn("Apply", async () => { const { applyDialog } = await import("/biz/industry.js"); applyDialog(j, j.company.id, async (r) => { toast?.(r.message || "Application sent."); j.applied = "pending"; draw(); }); }, "primary") : null)))
+    const shown = jobs.filter((j) => (!v || `${j.title} ${j.company.name} ${j.company.industry} ${j.description}`.toLowerCase().includes(v)) && (!easy.checked || !j.questions.length));
+    count.textContent = plural(shown.length, "result");
+    list.replaceChildren(...(shown.length ? shown.map((j) => h("button", { type: "button", role: "listitem", class: "li-jobrow", "data-id": String(j.id), "aria-current": String(j.id === picked), onclick: () => show(j) },
+      coLogo(j.company, 48),
+      h("div", { class: "li-job-main" }, h("b", { text: j.title }), h("span", { text: j.company.name }),
+        h("small", { text: j.wage ? `${money(j.wage)} per payday` : "Wage not set" }),
+        h("small", { class: "li-soft", text: [when(j), j.applied ? "Applied" : !j.questions.length ? "Easy apply" : ""].filter(Boolean).join(" · ") }))))
       : [empty(jobs.length ? "No jobs match that search." : "No companies are hiring right now. Check back soon.")]));
+    const still = shown.find((j) => j.id === picked);
+    show(still || (matchMedia("(max-width: 860px)").matches ? null : shown[0]) || null);
   };
   q.addEventListener("input", draw);
+  easy.addEventListener("change", draw);
   getJson("/api/industry/openings").then((d) => { jobs = d.jobs || []; draw(); }).catch((e) => list.replaceChildren(empty(e.message || "Jobs couldn't load.")));
 }
 
@@ -377,11 +492,18 @@ export function mountCompanies(el, ctx) {
     const startBtn = btn("+ Start a company", () => helper?.found?.(), "primary");
     mine.replaceChildren(
       list.length ? h("div", { class: "li-co-grid" }, ...list.map((c) => h("article", { class: "li-co" },
-        h("div", { class: "li-co-top" }, coLogo(c, 56), c.todo ? h("span", { class: "li-chip warn", text: "Needs you" }) : null),
+        h("div", { class: "li-co-top" }, coLogo(c, 56), h("span", { class: "li-co-needs", "data-cid": String(c.id) })),
         h("b", { text: c.name }), h("small", { text: `${role[c.role]} · ${c.ticker}` }),
         h("small", { class: c.change24 >= 0 ? "up" : "down", text: `Share ${money(c.price)} (${c.change24 >= 0 ? "+" : ""}${(c.change24 * 100).toFixed(1)}%)` }),
-        h("div", { class: "li-co-btns" }, h("a", { class: "btn btn-primary", href: `#/m/${c.id}`, text: c.role === "employee" ? "Open" : "Manage" }), h("a", { class: "btn btn-secondary", href: `#/c/${c.id}`, text: "Page" }))))) : empty("You don't run or work at a company yet. Start one, or find a job in Jobs."),
+        h("div", { class: "li-co-btns" }, h("a", { class: "btn btn-primary", href: `#/m/${c.id}`, text: "Open HQ" }), h("a", { class: "btn btn-secondary", href: `#/c/${c.id}`, text: "Page" }))))) : empty("You don't run or work at a company yet. Start one, or find a job in Jobs."),
       h("div", { class: "li-co-foot" }, startBtn, h("small", { class: "li-soft", text: r.maxCompanies == null ? "Start as many as you like." : `${r.companies} of ${r.maxCompanies} company slots used. Galaxy+ has 3 and Galaxy Pro+ has 5.` })));
+    // how many things need you in each company (from the company HQ)
+    getJson("/api/biz/manage").then((m) => {
+      for (const x of m.companies || []) {
+        const slot = mine.querySelector(`.li-co-needs[data-cid="${x.id}"]`);
+        if (slot && x.needs.length) { slot.className = "li-chip warn"; slot.textContent = `${x.needs.length} ${x.needs.length === 1 ? "thing needs" : "things need"} you`; slot.title = x.needs.map((n) => n.text).join("\n"); }
+      }
+    }).catch(() => {});
   })();
   loadCss("rep");
   safeMount(find, "rep", "mountSearchFilters", { ...ctx, onOpen: (id) => { location.hash = `#/c/${id}`; } });
@@ -415,11 +537,15 @@ export function mountProfile(el, ctx) {
         h("p", { class: "li-headline", text: p.headline }),
         h("p", { class: "li-soft" }, [p.location, `${plural(p.followers, "follower")}`, `${plural(p.following, "following", "following")}`, p.hours ? `${p.hours} hours on GalaxySMP` : null].filter(Boolean).join(" · ")),
         p.openToWork ? h("div", { class: "li-otw-box" }, h("b", { text: "Open to work" }), h("small", { text: p.status || "Looking for a job at a company." })) : null,
+        p.hiring ? h("a", { class: "li-otw-box hiring", href: "#/jobs" }, h("b", { text: "#Hiring" }), h("small", { text: `${plural(p.hiring, "open job")} at ${p.name}'s companies. See jobs →` })) : null,
         h("div", { class: "li-profile-btns" },
           d.own ? btn("Create a post", () => composer({ toast, companies: d.experience.filter((j) => j.title === "Founder" || j.title === "Co-Founder").map((j) => j.company), onDone: (id) => { location.hash = `#/post/${id}`; } }), "primary") : followBtn(person, toast),
+          !d.own && p.userId ? h("a", { class: "btn btn-secondary", href: `https://galaxymc.us/community#dm-${p.userId}`, target: "_blank", rel: "noopener", text: "Message" }) : null,
           d.own ? btn(p.hasIntro ? "Edit profile" : "Set up your profile", () => editIntro(toast, load)) : null,
           btn("Share profile", async () => { const url = `${location.origin}${location.pathname}#/in/${encodeURIComponent(p.xuid)}`; try { if (navigator.share) await navigator.share({ title: p.name, url }); else { await navigator.clipboard.writeText(url); toast?.("Link copied."); } } catch { /* cancelled */ } }))));
+    if (d.own) top.append(h("p", { class: "li-soft li-synced" }, "Your picture and banner are your GalaxySMP ones. ", h("a", { href: SITE_PROFILE, target: "_blank", rel: "noopener", text: "Change them on galaxymc.us" })));
     const sections = [top];
+    if (d.own) sections.push(viewsCard(toast));
     if (p.about || d.own) sections.push(card(cardHead("About"), p.about ? h("p", { class: "li-about", text: p.about }) : empty("Tell people what you do and what you're good at.")));
     sections.push(card(cardHead("Activity", h("span", { class: "li-soft", text: plural(p.posts, "post") })),
       d.activity.length ? h("div", { class: "li-activity" }, ...d.activity.map((a) => h("a", { class: "li-act-item", href: `#/post/${a.id}` },
@@ -430,18 +556,91 @@ export function mountProfile(el, ctx) {
     sections.push(card(cardHead("Experience"), d.experience.length ? h("div", { class: "li-exp" }, ...d.experience.map((j) => h("a", { class: "li-exp-item", href: `#/c/${j.company.id}` },
       coLogo(j.company, 48), h("div", {}, h("b", { text: j.title }), h("span", { text: j.company.name }), h("small", { text: [since(j.since) ? `${since(j.since)} – Present` : "", j.company.industry].filter(Boolean).join(" · ") })))))
       : empty(d.own ? "Start a company or get a job, and it shows here by itself." : "No companies yet.")));
-    if (p.skills.length || d.own) sections.push(card(cardHead("Skills"), p.skills.length ? h("div", { class: "li-skills" }, ...p.skills.map((s) => h("span", { class: "li-chip", text: s }))) : empty("Add skills in Edit profile.")));
+    if (p.skills.length || d.own) sections.push(card(cardHead("Skills", h("span", { class: "li-soft", text: d.own ? "People you work with can endorse these" : "Tap + to endorse" })),
+      p.endorsements.length ? h("div", { class: "li-endorse" }, ...p.endorsements.map((e) => skillRow(e, p, d, toast))) : empty("Add skills in Edit profile.")));
+    sections.push(recsCard(p, d, toast, load));
     const side = [];
     side.push(card(cardHead("Profile"), h("div", { class: "li-facts" },
       h("div", {}, h("span", { text: "Member since" }), h("b", { text: since(p.memberSince) || "—" })),
       p.languages ? h("div", {}, h("span", { text: "Languages" }), h("b", { text: p.languages })) : null,
       h("div", {}, h("span", { text: "Last seen" }), h("b", { text: p.lastSeen ? ago(p.lastSeen) : "—" })))));
+    if (d.alsoViewed?.length) side.push(card(cardHead("People also viewed"), h("div", { class: "li-people" }, ...d.alsoViewed.map((x) => personRow(x, toast)))));
     if (d.coworkers.length) side.push(card(cardHead("Works with"), h("div", { class: "li-people" }, ...d.coworkers.map((x) => personRow(x, toast)))));
     root.replaceChildren(h("div", { class: "li-mid wide" }, ...sections), h("aside", { class: "li-right" }, ...side));
   }
   load();
   return () => { alive = false; };
 }
+// one skill with its endorsements: others can tap + to endorse (or take it back)
+function skillRow(e, p, d, toast) {
+  const count = h("small", {});
+  const b = d.own || !d.linked ? null : h("button", { type: "button", class: "li-endorse-btn" });
+  const draw = () => {
+    count.textContent = e.count ? plural(e.count, "endorsement") : d.own ? "No endorsements yet" : "";
+    if (b) { b.textContent = e.mine ? "✓ Endorsed" : "+ Endorse"; b.setAttribute("aria-pressed", String(e.mine)); b.setAttribute("aria-label", `${e.mine ? "Remove endorsement for" : "Endorse"} ${e.skill}`); }
+  };
+  b?.addEventListener("click", async () => {
+    b.disabled = true;
+    try { const r = await postJson(`/api/biz/people/${encodeURIComponent(p.xuid)}/endorse`, { skill: e.skill, on: !e.mine }); e.count = r.count; e.mine = r.mine; draw(); if (e.mine) toast?.(`You endorsed ${p.name} for ${e.skill}.`); }
+    catch (err) { toast?.(err.message); }
+    b.disabled = false;
+  });
+  draw();
+  return h("div", { class: "li-endorse-row" }, h("div", {}, h("b", { text: e.skill }), count), b);
+}
+
+// Recommendations: written by people who know their work. The person can hide any from their profile.
+function recsCard(p, d, toast, reload) {
+  const recs = d.recommendations || [];
+  const mineAlready = recs.find((r) => r.mine);
+  const write = d.canRecommend ? btn(mineAlready ? "Edit your recommendation" : `Recommend ${p.name}`, () => recommendDialog(p, mineAlready, toast, reload)) : null;
+  const list = recs.length ? h("div", { class: "li-recs" }, ...recs.map((r) => h("article", { class: `li-rec${r.hidden ? " hidden" : ""}` },
+    h("a", { class: "li-rec-who", href: `#/in/${encodeURIComponent(r.author.xuid)}` }, face(r.author, 40), h("div", {}, h("b", { text: r.author.name }), h("small", { text: `${r.relation} · ${since(r.at)}` }))),
+    h("p", { text: r.body }),
+    d.own ? h("button", { type: "button", class: "li-link", text: r.hidden ? "Show on my profile" : "Hide from my profile", onclick: async () => {
+      try { await postJson(`/api/biz/recommendations/${r.id}`, { hidden: !r.hidden }); toast?.(r.hidden ? "It's on your profile again." : "Hidden from your profile."); reload(); } catch (e) { toast?.(e.message); }
+    } }) : null,
+    r.hidden ? h("small", { class: "li-soft", text: "Only you can see this one." }) : null)))
+    : empty(d.own ? "No recommendations yet. Ask someone you've worked with to write one from your profile." : `No one has recommended ${p.name} yet.`);
+  return card(cardHead("Recommendations", h("span", { class: "li-soft", text: recs.filter((r) => !r.hidden).length ? plural(recs.filter((r) => !r.hidden).length, "recommendation") : "" })), list, write ? h("div", { class: "li-card-foot" }, write) : null);
+}
+function recommendDialog(p, mine, toast, reload) {
+  const REL = ["Worked together", "Managed them", "Was managed by them", "Customer", "Business partner", "Friend on the server"];
+  const rel = h("select", { class: "input" }, ...REL.map((r) => h("option", { value: r, text: r, selected: mine?.relation === r })));
+  const body = h("textarea", { class: "input", rows: 5, maxlength: 600, placeholder: `What is ${p.name} great at? What was it like working with them?` }); body.value = mine?.body || "";
+  const actions = [{ label: "Cancel" }];
+  if (mine) actions.push({ label: "Delete", onClick: async () => { await postJson(`/api/biz/people/${encodeURIComponent(p.xuid)}/recommend`, { remove: true }); toast?.("Recommendation deleted."); reload(); } });
+  actions.push({ label: mine ? "Save" : "Post recommendation", kind: "primary", onClick: async () => {
+    await postJson(`/api/biz/people/${encodeURIComponent(p.xuid)}/recommend`, { relation: rel.value, body: body.value });
+    toast?.(`Recommendation ${mine ? "saved" : `posted on ${p.name}'s profile`}.`); reload();
+  } });
+  openDialog({ title: `Recommend ${p.name}`, body: h("div", { class: "form" }, field("How do you know them?", rel), field("Recommendation", body, "Shown on their profile with your name. They can hide it.")), actions });
+}
+
+// Who viewed your profile (only you see this). Private browsing hides your name when you look at others.
+function viewsCard(toast) {
+  const box = card(cardHead("Analytics"), empty("Loading…"));
+  const draw = (v) => {
+    const max = Math.max(1, ...v.chart.map((c) => c.n));
+    const diff = v.views30 - v.prev30;
+    const priv = h("input", { type: "checkbox", checked: v.privateViews });
+    priv.addEventListener("change", async () => { try { draw(await postJson("/api/biz/people/me/views", { privateViews: priv.checked })); toast?.(priv.checked ? "You now browse privately." : "People can see when you view them."); } catch (e) { toast?.(e.message); } });
+    box.replaceChildren(cardHead("Analytics", h("span", { class: "li-soft", text: "👁 Private to you" })),
+      h("div", { class: "li-analytics" },
+        h("div", {}, h("b", { text: String(v.views30) }), h("span", { text: "profile views" }),
+          h("small", { class: diff >= 0 ? "up" : "down", text: v.prev30 || v.views30 ? `${diff >= 0 ? "▲" : "▼"} ${Math.abs(diff)} vs the 30 days before` : "Last 30 days" })),
+        h("div", {}, h("b", { text: String(v.impressions || 0) }), h("span", { text: "post impressions" }), h("small", { text: "Your posts from the last 30 days" }))),
+      h("h3", { class: "li-sub", text: "Who viewed your profile" }),
+      h("div", { class: "li-views-chart", role: "img", "aria-label": `Profile views, last 14 days: ${v.chart.map((c) => c.n).join(", ")}` },
+        ...v.chart.map((c) => h("i", { style: `--h:${Math.round((c.n / max) * 100)}%`, title: `${c.day}: ${c.n}` }))),
+      v.viewers.length ? h("div", { class: "li-people" }, ...v.viewers.slice(0, 8).map((x) => personRow({ ...x, why: `Viewed ${ago(x.at)}${/^\d/.test(ago(x.at)) ? " ago" : ""}` }, toast))) : empty("No one yet. Posting and following people brings visitors."),
+      v.hidden ? h("small", { class: "li-soft", text: `+ ${plural(v.hidden, "person", "people")} browsing privately` }) : null,
+      h("label", { class: "li-check" }, priv, h("span", { text: "Browse privately (people you view won't see your name)" })));
+  };
+  getJson("/api/biz/people/me/views").then(draw).catch((e) => box.replaceChildren(cardHead("Who viewed your profile"), empty(e.message)));
+  return box;
+}
+
 async function editIntro(toast, done) {
   let t;
   try { t = await getJson("/api/biz/talent/me"); } catch (e) { toast?.(e.message); return; }
@@ -454,17 +653,13 @@ async function editIntro(toast, done) {
   const location = h("input", { class: "input", maxlength: 60, value: p.location || "", placeholder: "Spawn town" });
   const open = h("input", { type: "checkbox", checked: Boolean(p.available) });
   const status = h("input", { class: "input", maxlength: 60, value: p.statusText || "", placeholder: "Looking for a builder job" });
-  let avatar, banner;
-  const pic = (label, set) => btn(label, async () => { try { const { pickImage } = await import("/biz/images.js"); const x = await pickImage({ maxEdge: label.includes("banner") ? 1600 : 512 }); if (x) { set(x.id); toast?.("Photo ready. Save to use it."); } } catch (e) { toast?.(e.message); } });
   openDialog({ title: "Edit profile", body: h("div", { class: "form" },
     field("Headline", headline, "One line under your name."), field("About", about), field("Skills", skills, "Separate with commas."), field("Location", location),
     h("label", { class: "li-check" }, open, h("span", { text: "Open to work (companies see it on your profile)" })), field("Status", status),
-    h("div", { class: "li-head-btns" }, pic("Change profile photo", (id) => { avatar = id; }), pic("Change banner", (id) => { banner = id; }))),
+    h("p", { class: "li-soft" }, "Your profile picture and banner are the same as on GalaxySMP. ", h("a", { href: SITE_PROFILE, target: "_blank", rel: "noopener", text: "Change them on galaxymc.us" }))),
   actions: [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: async () => {
     const body = { headline: headline.value, about: about.value, skills: skills.value.split(",").map((s) => s.trim()).filter(Boolean), categories: p.categories || [], location: location.value,
       languages: p.languages || "", statusText: status.value, available: open.checked, listed: p.listed !== false };
-    if (avatar) body.avatarImage = avatar;
-    if (banner) body.bannerImage = banner;
     await postJson("/api/biz/talent/me", body);
     toast?.("Profile saved."); done?.();
   } }] });

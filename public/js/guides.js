@@ -120,32 +120,39 @@ A plot with a mortgage can't be sold or rented out until it's paid off. See your
 - Sell shares on the **stock exchange** to raise money.` },
   { id: "biz-app", group: "Money and business", icon: "briefcase", title: "The Galaxy Business app",
     summary: "Your professional profile, network, jobs and companies on biz.galaxymc.us.",
-    keywords: "galaxy business biz app profile headline network follow post feed jobs apply companies linkedin open to work experience",
+    keywords: "galaxy business biz app profile headline network follow post feed jobs apply companies linkedin open to work experience endorse endorsement recommendation who viewed analytics repost reaction celebrate hq manage hiring",
     body: `**biz.galaxymc.us** is GalaxySMP's professional network. Sign in with Galaxy ID (the same account as the website).
 
 ## Home
 - **Start a post** to share news, a sale or something you built, with up to 6 photos. You can post about a company you run.
-- Like, comment and share posts. Switch the feed between **Following**, **Recent** and **Top**.
+- **React** to posts: tap **Like**, or rest on it (press and hold on a phone, or tap the small arrow) to pick **Celebrate**, **Support**, **Love**, **Insightful** or **Funny**. Tap the reaction count to see who reacted.
+- **Repost** shares a post with your followers, with your own thoughts or without. You can also comment and share a link.
+- Switch the feed between **Following**, **Recent** and **Top**.
 
 ## Your profile
-- Tap your picture, then **View my profile**. Use **Edit profile** for your headline, About, skills, location, photo and banner.
-- Turn on **Open to work** so companies can see you're looking.
-- **Experience** fills in by itself from the companies you founded, co-founded or work at.
+- Tap **Me**, then **View my profile**. Use **Edit profile** for your headline, About, skills and location, and turn on **Open to work** so companies can see you're looking.
+- Your **profile picture and banner are your GalaxySMP ones**: change them on galaxymc.us in **Account > Profile** and Biz updates too. If your About is empty, your GalaxySMP bio shows.
+- **Experience** fills in by itself from the companies you founded, co-founded or work at. Founders with open jobs get a **#Hiring** badge.
+- **Skills**: other people can tap **+ Endorse** on your skills. **Recommendations**: people can write a few lines about working with you. You can hide any recommendation from your profile.
+- **Analytics** (only you see it): profile views, post impressions and **who viewed your profile**. Turn on **Browse privately** to keep your name off other people's lists.
+- On someone else's profile, **Message** opens a direct message on galaxymc.us.
 
 ## My Network
 - Search people by name, headline or skill, and follow them to see their posts.
 - **Following**, **Followers** and **Companies** show who you follow and who follows you. **Business partners** is for company to company deals.
 
 ## Jobs
-- Every open job is listed with its wage. Tap **Apply** and answer the company's questions.
+- Every open job is listed with its wage. Pick one to see it next to the list, then tap **Apply** (or **Easy apply** when there are no questions). **Easy apply only** filters the list.
 - To hire, open your company in **Companies**, then **Team > Jobs**.
 
 ## Companies
-- All your companies are in one place: **Manage** opens the workspace (Overview, Posts, Team, Money, Store, Insights, Settings, and **More tools**). **Page** opens the public company page.
+- All your companies are in one place, with a count of what needs you in each. **Open HQ** opens the company's HQ; **Page** opens the public company page.
+- The **HQ** shows sales for the last 30 days, money owed to you, payroll, team and followers, then **Needs you** (payday, job applications, new orders, bills to pay, licenses running out, overdue tasks), **Quick actions**, a **setup checklist**, your team (who's online) and recent activity.
+- The other tabs are Posts, Team, Money, Store, Insights and Settings, with the rest under **More tools**.
 - Follow a company from its page to see its posts in your feed.
 
 ## On the website
-- **Community > #Business** has the same Feed, People, Jobs and Companies, plus the **Market** (the stock market).
+- **Community > #Business** sends you to the app (**Take me there**). In the installed GalaxySMP app it shows **Get it**, so you can add Galaxy Business to your home screen too.
 
 ## Plans and add-ons
 - **BIZ+** and **BIZ Pro+** come with Galaxy+ and Galaxy Pro+.

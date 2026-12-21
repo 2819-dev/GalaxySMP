@@ -5,7 +5,7 @@ import { manageDialog } from "/js/company-manage.js";
 import { safeMount, loadCss, logoInto } from "/biz/kit.js";
 
 const TABS = [
-  ["overview", "Overview", null],
+  ["overview", "HQ", null],
   ["money", "Money", "money"],
   ["team", "Team", "team"],
   ["tools", "Tools", "tools"],
@@ -60,8 +60,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
         allowed.some(([k]) => !MAIN.includes(k) && k !== tab) ? h("select", { class: "input biz-subtab-more", "aria-label": "More tools", onchange: (e) => { if (e.target.value) location.hash = `#/m/${id}/${e.target.value}`; } },
           h("option", { value: "", text: "More tools…" }), ...allowed.filter(([k]) => !MAIN.includes(k) && k !== tab).map(([k, l]) => h("option", { value: k, text: l }))) : null),
       body);
-    const todo = c.todo;
-    if (tab === "overview") overview(body, c, ctx, todo);
+    if (tab === "overview") overview(body, c, ctx);
     else if (tab === "settings") settings(body, ctx);
     else if (tab === "posts") { loadCss("linked"); import("/biz/linked.js").then((m) => { cleanup = m.mountCompanyPosts(body, { companyId: id, canPost: lead, toast }); }).catch(() => body.append(h("p", { class: "biz-soft", text: "Posts couldn't load." }))); }
     else {
@@ -72,24 +71,56 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
     }
   }
 
-  function overview(body, c, ctx, todo) {
-    const items = [];
-    if (todo?.applications) items.push([`${todo.applications} new job ${todo.applications === 1 ? "application" : "applications"}`, `#/m/${id}/team`]);
-    if (todo?.payday) items.push(["Payday is ready", `#/m/${id}/team`]);
-    body.append(
-      h("div", { class: "biz-kpis" },
-        kpi("Share price", `$${(c.price / 100).toFixed(2)}`, `${c.change24 >= 0 ? "+" : ""}${(c.change24 * 100).toFixed(1)}% today`),
-        kpi("Market cap", `$${Math.round(c.marketCap / 100).toLocaleString()}`, c.industry || ""),
-        kpi("Plan", c.tier || "BIZ", "from the founder's plan")),
-      items.length ? h("div", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: "Needs you" })),
-        h("div", { class: "biz-list" }, ...items.map(([t, href]) => h("a", { class: "biz-row", href }, h("b", { text: t }), h("span", { text: "Open" }))))) : h("p", { class: "biz-soft", text: "Nothing needs you right now." }),
-      h("div", { class: "biz-actions" },
-        ["founder", "cofounder"].includes(c.role) ? h("button", { type: "button", class: "btn btn-primary", text: "Storefront, products and news", onclick: ctx.openSettings }) : null,
-        ["founder", "cofounder"].includes(c.role) ? h("a", { class: "btn btn-secondary", href: `#/m/${id}/money`, text: "Open Money" }) : null));
+  // the company HQ: key numbers, what needs you, a setup checklist, the team and recent activity (src/routes/bizmanage.js)
+  function overview(body, c, ctx) {
+    const lead = ["founder", "cofounder"].includes(c.role);
+    const usd = (cents) => `$${Math.round(Number(cents || 0) / 100).toLocaleString("en-US")}`;
+    const go = (tab) => `#/m/${id}/${tab}`;
+    const top = h("div", { class: "biz-kpis" },
+      kpi("Share price", `$${(c.price / 100).toFixed(2)}`, `${c.change24 >= 0 ? "+" : ""}${(c.change24 * 100).toFixed(1)}% today`),
+      kpi("Market cap", `$${Math.round(c.marketCap / 100).toLocaleString()}`, c.industry || ""));
+    const hqBox = h("div", { class: "biz-hq" }, h("p", { class: "biz-soft", text: "Loading your HQ…" }));
+    body.append(top, hqBox);
+    getJson(`/api/biz/manage/${id}`).then((d) => {
+      if (!alive) return;
+      const k = d.numbers;
+      if (lead) {
+        const diff = k.revenue30 - k.revenuePrev;
+        top.append(
+          kpi("Sales (30 days)", usd(k.revenue30), k.revenuePrev || k.revenue30 ? `${diff >= 0 ? "▲" : "▼"} ${usd(Math.abs(diff))} vs last 30 days` : "Paid invoices"),
+          kpi("Owed to you", usd(k.owed), `${k.owedCount} unpaid ${k.owedCount === 1 ? "invoice" : "invoices"}`),
+          kpi("Payroll", usd(k.payroll), k.autoPayroll ? "per payday · automatic" : "per payday"));
+      }
+      top.append(
+        kpi("Team", String(k.team), k.jobs ? `${k.jobs} open ${k.jobs === 1 ? "job" : "jobs"}` : "No open jobs"),
+        kpi("Followers", String(k.followers), k.stars != null ? `★ ${k.stars} from ${k.reviews} ${k.reviews === 1 ? "review" : "reviews"}` : "No reviews yet"));
+      const card = (title, aside, ...kids) => h("section", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: title }), aside || null), ...kids);
+      const parts = [];
+      parts.push(card("Needs you", d.needs.length ? h("span", { class: "biz-hq-count", text: String(d.needs.length) }) : null,
+        d.needs.length ? h("div", { class: "biz-list" }, ...d.needs.map((x) => h("a", { class: `biz-row${x.urgent ? " urgent" : ""}`, href: go(x.tab) }, h("b", { text: x.text }), h("span", { text: "Open →" }))))
+          : h("p", { class: "biz-soft", text: "You're all caught up. Nothing needs you right now." })));
+      if (lead) parts.push(card("Quick actions", null, h("div", { class: "biz-hq-actions" },
+        ...[["👥", "Hire", "team"], ["💸", "Send an invoice", "money"], ["🛍️", "Add a product", "store"], ["✅", "Add a task", "tools"], ["📣", "Post an update", "posts"], ["📄", "Licenses", "licenses"], ["🏭", "Goods and factories", "goods"], ["📈", "Insights", "insights"]]
+          .map(([icon, label, tab]) => h("a", { class: "biz-hq-action", href: go(tab) }, h("span", { "aria-hidden": "true", text: icon }), h("b", { text: label }))),
+        h("button", { type: "button", class: "biz-hq-action", onclick: ctx.openSettings }, h("span", { "aria-hidden": "true", text: "⚙️" }), h("b", { text: "Storefront and settings" })))));
+      if (d.setup && d.setup.done < d.setup.total) parts.push(card("Set up your company", h("span", { class: "biz-soft", text: `${d.setup.done} of ${d.setup.total} done` }),
+        h("div", { class: "biz-hq-bar" }, h("i", { style: `width:${Math.round((d.setup.done / d.setup.total) * 100)}%` })),
+        h("div", { class: "biz-list" }, ...d.setup.steps.map((s) => s.done ? h("div", { class: "biz-row done" }, h("b", { text: `✓ ${s.text}` }))
+          : s.tab === "settings" ? h("button", { type: "button", class: "biz-row", onclick: ctx.openSettings }, h("b", { text: s.text }), h("span", { text: "Do it →" }))
+          : h("a", { class: "biz-row", href: go(s.tab) }, h("b", { text: s.text }), h("span", { text: "Do it →" }))))));
+      parts.push(card("Team", h("a", { class: "biz-soft", href: go("team"), text: lead ? "Manage team →" : "Open team →" }),
+        d.team.length ? h("div", { class: "biz-hq-team" }, ...d.team.map((e) => h("a", { class: "biz-hq-person", href: `#/in/${encodeURIComponent(e.xuid)}` },
+          h("span", { class: `biz-hq-face${e.online ? " online" : ""}` }, e.head ? h("img", { src: e.head, alt: "", loading: "lazy" }) : String(e.name || "?").charAt(0)),
+          h("div", {}, h("b", { text: e.name }), h("small", { text: [e.title, e.wage != null && e.wage ? `${usd(e.wage)} a payday` : "", e.online ? "Online now" : ""].filter(Boolean).join(" · ") })))))
+          : h("p", { class: "biz-soft", text: lead ? "No employees yet. Post a job in Team to hire your first." : "You're the only one here so far." })));
+      if (d.activity.length) parts.push(card("Recent activity", null, h("div", { class: "biz-list" }, ...d.activity.map((a) => h("div", { class: "biz-row" },
+        h("b", { text: `${a.actor}: ${a.action}${a.detail ? ` (${a.detail})` : ""}` }), h("span", { text: new Date(a.at).toLocaleDateString(undefined, { month: "short", day: "numeric" }) }))))));
+      hqBox.replaceChildren(h("div", { class: "biz-hq-grid" }, ...parts));
+    }).catch((e) => hqBox.replaceChildren(h("p", { class: "biz-soft", text: e.message || "Couldn't load your HQ." })));
     const slot = h("div", {});
     body.append(slot);
     const toolsBox = h("div", {}); body.append(toolsBox); loadCss("tools"); safeMount(toolsBox, "tools", "mountToolsSummary", ctx);
-    if (["founder", "cofounder"].includes(c.role)) { loadCss("money"); safeMount(slot, "money", "mountOrdersInbox", ctx).then((s) => { cleanup = s; }); }
+    if (lead) { loadCss("money"); safeMount(slot, "money", "mountOrdersInbox", ctx).then((s) => { cleanup = s; }); }
   }
 
   function settings(body, ctx) {

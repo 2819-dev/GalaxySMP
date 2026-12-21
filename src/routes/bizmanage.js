@@ -1,0 +1,125 @@
+// Galaxy Business company HQ: everything a company's team needs to run it, on one screen.
+//   GET /api/biz/manage        every company you run or work at, with how many things need you in each
+//   GET /api/biz/manage/:id    one company: key numbers, a to-do list built from real data, a setup checklist,
+//                              the team (with payroll) and recent activity. Founders and Co-Founders see money; employees see their own work.
+// Read-only: every button in the HQ opens the tool that already does the job (team, money, store, licenses, tasks).
+import { getDb } from "../lib/db.js";
+import { json, HttpError } from "../lib/http.js";
+import { me, roleOf } from "./stocks.js";
+import { headUrlFor } from "./heads.js";
+
+const n = (v) => Number(v || 0);
+
+// the things that need someone, per company (leads see everything, employees only their own tasks)
+async function needsFor(sql, ids, xuid, leadIds) {
+  if (!ids.length) return new Map();
+  const [apps, pay, orders, bills, lic, tasks] = await Promise.all([
+    sql`SELECT company_id AS id, count(*)::int AS n FROM company_applications WHERE company_id = ANY(${leadIds}::bigint[]) AND status = 'pending' GROUP BY company_id`,
+    sql`SELECT c.id FROM companies c WHERE c.id = ANY(${leadIds}::bigint[]) AND EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.wage_cents > 0)
+          AND NOT c.auto_payroll AND (c.last_payroll_at IS NULL OR c.last_payroll_at < now() - interval '24 hours')`,
+    sql`SELECT seller_id AS id, count(*)::int AS n FROM biz_orders WHERE seller_id = ANY(${leadIds}::bigint[]) AND status = 'ordered' GROUP BY seller_id`,
+    sql`SELECT to_id AS id, count(*)::int AS n, sum(amount_cents)::bigint AS cents FROM company_invoices WHERE to_id = ANY(${leadIds}::bigint[]) AND status = 'pending' GROUP BY to_id`,
+    sql`SELECT company_id AS id, kind, status, expires_at FROM biz_licenses WHERE company_id = ANY(${leadIds}::bigint[])
+          AND ((status = 'active' AND expires_at < now() + interval '7 days') OR (status = 'expired' AND decided_at > now() - interval '30 days'))`,
+    sql`SELECT company_id AS id, count(*) FILTER (WHERE due < current_date)::int AS overdue, count(*)::int AS mine FROM biz_tasks
+         WHERE company_id = ANY(${ids}::bigint[]) AND status <> 'done' AND assignee_xuid = ${xuid}::text GROUP BY company_id`,
+  ]);
+  const out = new Map(ids.map((id) => [id, []]));
+  const add = (id, item) => out.get(Number(id))?.push(item);
+  for (const r of apps) add(r.id, { kind: "applications", text: `${r.n} job ${r.n === 1 ? "application" : "applications"} to answer`, tab: "team", urgent: false });
+  for (const r of pay) add(r.id, { kind: "payday", text: "Payday is ready: pay your team", tab: "team", urgent: true });
+  for (const r of orders) add(r.id, { kind: "orders", text: `${r.n} new ${r.n === 1 ? "order" : "orders"} to deliver`, tab: "money", urgent: true });
+  for (const r of bills) add(r.id, { kind: "bills", text: `${r.n} ${r.n === 1 ? "invoice" : "invoices"} to pay ($${(n(r.cents) / 100).toLocaleString("en-US")})`, tab: "money", urgent: false });
+  for (const r of lic) {
+    const name = `${String(r.kind).replace(/_/g, " ")} license`;
+    add(r.id, r.status === "expired" ? { kind: "license", text: `Your ${name} expired: renew it`, tab: "licenses", urgent: true }
+      : { kind: "license", text: `Your ${name} expires ${new Date(r.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`, tab: "licenses", urgent: false });
+  }
+  for (const r of tasks) {
+    if (r.overdue) add(r.id, { kind: "tasks", text: `${r.overdue} of your tasks ${r.overdue === 1 ? "is" : "are"} overdue`, tab: "tools", urgent: true });
+    else if (r.mine) add(r.id, { kind: "tasks", text: `${r.mine} open ${r.mine === 1 ? "task" : "tasks"} for you`, tab: "tools", urgent: false });
+  }
+  return out;
+}
+
+async function myCompanies(sql, xuid) {
+  return sql`
+    SELECT c.id, c.name, c.ticker, c.emoji, c.logo, c.industry, c.owner_xuid, r.role FROM (
+      SELECT id AS cid, 'founder' AS role, 0 AS k FROM companies WHERE owner_xuid = ${xuid}
+      UNION ALL SELECT company_id, 'cofounder', 1 FROM company_members WHERE xuid = ${xuid} AND role = 'cofounder'
+      UNION ALL SELECT company_id, 'employee', 2 FROM company_employees WHERE xuid = ${xuid}
+    ) r JOIN companies c ON c.id = r.cid WHERE c.status = 'active'
+    ORDER BY r.k, c.created_at`;
+}
+
+// GET /api/biz/manage
+export async function list(request, env) {
+  const sql = getDb(env);
+  const who = await me(request, env, sql);
+  if (!who.xuid) return json({ ok: true, linked: false, companies: [] });
+  const seen = new Map();
+  for (const r of await myCompanies(sql, who.xuid)) if (!seen.has(Number(r.id))) seen.set(Number(r.id), r);
+  const rows = [...seen.values()];
+  const ids = rows.map((r) => Number(r.id));
+  const leadIds = rows.filter((r) => r.role !== "employee").map((r) => Number(r.id));
+  const needs = await needsFor(sql, ids, who.xuid, leadIds);
+  return json({ ok: true, linked: true, companies: rows.map((r) => ({ id: Number(r.id), name: r.name, ticker: r.ticker, emoji: r.emoji || "", logo: r.logo || "", industry: r.industry || "", role: r.role,
+    needs: needs.get(Number(r.id)) || [] })) });
+}
+
+// GET /api/biz/manage/:id
+export async function hq(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = await me(request, env, sql);
+  const id = Math.floor(Number(params.id) || 0);
+  const [c] = await sql`SELECT * FROM companies WHERE id = ${id} AND status = 'active'`;
+  if (!c) throw new HttpError(404, "That company isn't here.");
+  const role = await roleOf(sql, c, who.xuid);
+  if (!["founder", "cofounder", "employee"].includes(role)) throw new HttpError(403, "Only the company's team can open its HQ.");
+  const lead = role !== "employee";
+  const [needs, [k], team, log, [setup]] = await Promise.all([
+    needsFor(sql, [id], who.xuid, lead ? [id] : []),
+    sql`SELECT
+          (SELECT COALESCE(sum(amount_cents), 0) FROM company_invoices WHERE from_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days')::bigint AS rev30,
+          (SELECT COALESCE(sum(amount_cents), 0) FROM company_invoices WHERE from_id = ${id} AND status = 'paid' AND settled_at <= now() - interval '30 days' AND settled_at > now() - interval '60 days')::bigint AS rev_prev,
+          (SELECT COALESCE(sum(amount_cents), 0) FROM company_invoices WHERE from_id = ${id} AND status = 'pending')::bigint AS owed,
+          (SELECT count(*) FROM company_invoices WHERE from_id = ${id} AND status = 'pending')::int AS owed_n,
+          (SELECT count(*) FROM company_jobs WHERE company_id = ${id} AND open)::int AS jobs,
+          (SELECT count(*) FROM biz_follows WHERE kind = 'company' AND target = ${String(id)})::int AS followers,
+          (SELECT round(avg(stars)::numeric, 1) FROM company_reviews WHERE company_id = ${id}) AS stars,
+          (SELECT count(*) FROM company_reviews WHERE company_id = ${id})::int AS reviews,
+          (SELECT count(*) FROM biz_tasks WHERE company_id = ${id} AND status <> 'done')::int AS tasks_open,
+          (SELECT count(*) FROM biz_licenses WHERE company_id = ${id} AND status = 'active')::int AS licenses`,
+    sql`SELECT e.xuid, e.name, e.title, e.wage_cents, e.hired_at, p.head_at, p.gamerpic_at, p.last_seen FROM company_employees e LEFT JOIN players p ON p.xuid = e.xuid
+         WHERE e.company_id = ${id} ORDER BY e.hired_at`,
+    sql`SELECT actor, action, detail, created_at FROM company_log WHERE company_id = ${id} ORDER BY id DESC LIMIT 8`,
+    sql`SELECT (SELECT count(*) FROM company_products WHERE company_id = ${id})::int AS products,
+               (SELECT count(*) FROM company_jobs WHERE company_id = ${id})::int AS jobs_ever,
+               (SELECT count(*) FROM biz_posts WHERE company_id = ${id} AND status = 'live')::int AS posts`,
+  ]);
+  const payroll = team.reduce((s, e) => s + n(e.wage_cents), 0);
+  const steps = [
+    { done: Boolean(c.tagline), text: "Write a tagline", tab: "settings" },
+    { done: String(c.description || "").length >= 40, text: "Describe what you do", tab: "settings" },
+    { done: Boolean(c.logo || c.emoji), text: "Add a logo or icon", tab: "brand" },
+    { done: setup.products > 0, text: "Add your first product", tab: "store" },
+    { done: setup.jobs_ever > 0 || team.length > 0, text: "Post a job", tab: "team" },
+    { done: team.length > 0, text: "Hire your first employee", tab: "team" },
+    { done: setup.posts > 0, text: "Share your first post", tab: "posts" },
+  ];
+  return json({ ok: true, role, lead,
+    numbers: lead ? { revenue30: n(k.rev30), revenuePrev: n(k.rev_prev), owed: n(k.owed), owedCount: k.owed_n, payroll, team: team.length, jobs: k.jobs, followers: k.followers,
+      stars: k.stars == null ? null : Number(k.stars), reviews: k.reviews, tasksOpen: k.tasks_open, licenses: k.licenses, autoPayroll: Boolean(c.auto_payroll), lastPayroll: c.last_payroll_at }
+      : { team: team.length, jobs: k.jobs, followers: k.followers, stars: k.stars == null ? null : Number(k.stars), reviews: k.reviews, tasksOpen: k.tasks_open },
+    needs: needs.get(id) || [],
+    setup: lead ? { done: steps.filter((s) => s.done).length, total: steps.length, steps } : null,
+    team: team.map((e) => ({ xuid: e.xuid, name: e.name, title: e.title || "Employee", wage: lead ? n(e.wage_cents) : null, since: e.hired_at, head: headUrlFor(e),
+      online: Boolean(e.last_seen && Date.now() - new Date(e.last_seen).getTime() < 10 * 60 * 1000) })),
+    activity: lead ? log.map((l) => ({ actor: l.actor, action: l.action, detail: l.detail, at: l.created_at })) : [],
+  });
+}
+
+export const routes = [
+  ["GET", "/api/biz/manage", list],
+  ["GET", "/api/biz/manage/:id", hq],
+];

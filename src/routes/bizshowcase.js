@@ -17,6 +17,8 @@ export const MAX_TITLE = 80, MAX_CAPTION = 500, MAX_SECTION = 1200, MAX_COMMENT 
 export const POSTS_PER_DAY = 10, EDIT_HOURS = 24, COMMENTS_PER_POST = 100, COMMENT_FLOOD = 4, COLLECTIONS_PER_MEMBER = 20;
 export const ITEMS_PER_COLLECTION = 300, MAX_FOLLOWING = 500, REPORTS_PER_DAY = 20, PAGE = 24, MAX_PAGE = 48;
 export const KINDS = ["shot", "update", "case"];
+// reactions on a post (one per member; "like" is the plain one)
+export const REACTIONS = ["like", "celebrate", "support", "love", "insightful", "funny"];
 export const REPORT_REASONS = ["Not my kind of work", "Stolen or copied work", "Inappropriate picture", "Spam or advertising", "Personal information", "Other"];
 const DEFAULT_BOARD = "Saved";
 
@@ -101,9 +103,11 @@ function shapePost(r, who, { full = false } = {}) {
     company: r.company_id ? { id: Number(r.company_id), name: r.co_name || "", ticker: r.co_ticker || "" } : null,
     product: r.product_id ? { id: Number(r.product_id), name: r.pr_name || "" } : null,
     talent: Boolean(r.talent_link),
-    hearts: Number(r.hearts), saves: Number(r.saves), comments: Number(r.comments), views: Number(r.views),
+    hearts: Number(r.hearts), saves: Number(r.saves), comments: Number(r.comments), views: Number(r.views), reposts: Number(r.reposts || 0),
+    reactions: Array.isArray(r.top_reactions) ? r.top_reactions.filter((x) => REACTIONS.includes(x)) : [],
+    repostOf: r.repost_of ? Number(r.repost_of) : null,
     createdAt: created.toISOString(),
-    mine: { own, hearted: Boolean(r.hearted), saved: Boolean(r.saved), canEdit: own && Date.now() - created.getTime() < EDIT_HOURS * 3600e3 },
+    mine: { own, hearted: Boolean(r.hearted), reaction: r.hearted ? (REACTIONS.includes(r.my_reaction) ? r.my_reaction : "like") : null, saved: Boolean(r.saved), canEdit: own && Date.now() - created.getTime() < EDIT_HOURS * 3600e3 },
   };
   if (full) Object.assign(out, { images, problem: r.problem, solution: r.solution, result: r.result, editedAt: r.edited_at ? new Date(r.edited_at).toISOString() : null });
   return out;
@@ -111,8 +115,20 @@ function shapePost(r, who, { full = false } = {}) {
 // the columns every post query needs (the viewer's xuid is always $1)
 const POST_COLS = `p.*, co.name AS co_name, co.ticker AS co_ticker, pr.name AS pr_name,
   EXISTS (SELECT 1 FROM biz_post_hearts hh WHERE hh.post_id = p.id AND hh.xuid = $1::text) AS hearted,
+  (SELECT hh.reaction FROM biz_post_hearts hh WHERE hh.post_id = p.id AND hh.xuid = $1::text) AS my_reaction,
+  (SELECT json_agg(x.reaction) FROM (SELECT reaction FROM biz_post_hearts hr WHERE hr.post_id = p.id GROUP BY reaction ORDER BY count(*) DESC LIMIT 3) x) AS top_reactions,
   EXISTS (SELECT 1 FROM biz_collection_items ii JOIN biz_collections cc ON cc.id = ii.collection_id WHERE ii.post_id = p.id AND cc.owner_xuid = $1::text) AS saved`;
 const POST_FROM = `biz_posts p LEFT JOIN companies co ON co.id = p.company_id LEFT JOIN company_products pr ON pr.id = p.product_id`;
+
+// reposts carry the post they share (one query for the whole page); a deleted original shows as gone
+async function withOriginals(sql, who, shaped) {
+  const ids = [...new Set(shaped.map((p) => p.repostOf).filter(Boolean))];
+  if (!ids.length) return shaped;
+  const rows = await sql.query(`SELECT ${POST_COLS} FROM ${POST_FROM} WHERE p.id = ANY($2::bigint[]) AND p.status = 'live'`, [who?.xuid || "", ids]);
+  const map = new Map(rows.map((r) => [Number(r.id), shapePost(r, who)]));
+  for (const p of shaped) if (p.repostOf) p.original = map.get(p.repostOf) || null;
+  return shaped;
+}
 
 async function loadPost(sql, id, who) {
   const [r] = await sql.query(`SELECT ${POST_COLS} FROM ${POST_FROM} WHERE p.id = $2::bigint AND p.status = 'live'`, [who?.xuid || "", id]);
@@ -154,7 +170,7 @@ export async function feed(request, env, ctx, url) {
   const more = rows.length > limit;
   const page = rows.slice(0, limit);
   const next = !more ? null : kind === "popular" ? enc({ at: at.toISOString(), off: offset + limit }) : enc({ id: Number(page[page.length - 1].id) });
-  return json({ ok: true, items: page.map((r) => shapePost(r, who)), next });
+  return json({ ok: true, items: await withOriginals(sql, who, page.map((r) => shapePost(r, who))), next });
 }
 
 // GET /api/biz/showcase/tags: the busiest tags of the last 30 days
@@ -203,7 +219,8 @@ export async function getPost(request, env, ctx, url, params) {
     sql`SELECT EXISTS (SELECT 1 FROM biz_follows WHERE follower_xuid = ${who.xuid || ""} AND kind = 'member' AND target = ${r.xuid}) AS m,
                EXISTS (SELECT 1 FROM biz_follows WHERE follower_xuid = ${who.xuid || ""} AND kind = 'company' AND target = ${String(r.company_id || "")}) AS c`,
   ]);
-  return json({ ok: true, post: shapePost(r, who, { full: true }), comments, more: moreRows.map((m) => shapePost(m, who)),
+  const [post] = await withOriginals(sql, who, [shapePost(r, who, { full: true })]);
+  return json({ ok: true, post, comments, more: moreRows.map((m) => shapePost(m, who)),
     following: { member: Boolean(fol?.m), company: Boolean(fol?.c) }, staff: isStaff(who.user), reasons: REPORT_REASONS });
 }
 
@@ -442,13 +459,44 @@ export async function heart(request, env, ctx, url, params) {
   const id = postId(params);
   const body = await readJson(request);
   const on = body.on !== false;
+  const reaction = REACTIONS.includes(body.reaction) ? body.reaction : "like";
   const [r] = on
-    ? await sql`WITH ins AS (INSERT INTO biz_post_hearts (post_id, xuid) SELECT p.id, ${who.xuid}::text FROM biz_posts p WHERE p.id = ${id}::bigint AND p.status = 'live' ON CONFLICT DO NOTHING RETURNING 1)
-        UPDATE biz_posts SET hearts = hearts + (SELECT count(*) FROM ins)::int WHERE id = ${id}::bigint AND status = 'live' RETURNING hearts`
+    ? await sql`WITH ins AS (INSERT INTO biz_post_hearts (post_id, xuid, reaction) SELECT p.id, ${who.xuid}::text, ${reaction}::text FROM biz_posts p WHERE p.id = ${id}::bigint AND p.status = 'live'
+                ON CONFLICT (post_id, xuid) DO UPDATE SET reaction = EXCLUDED.reaction RETURNING (xmax = 0) AS fresh)
+        UPDATE biz_posts SET hearts = hearts + (SELECT count(*) FROM ins WHERE fresh)::int WHERE id = ${id}::bigint AND status = 'live' RETURNING hearts`
     : await sql`WITH del AS (DELETE FROM biz_post_hearts WHERE post_id = ${id}::bigint AND xuid = ${who.xuid}::text RETURNING 1)
         UPDATE biz_posts SET hearts = GREATEST(hearts - (SELECT count(*) FROM del)::int, 0) WHERE id = ${id}::bigint AND status = 'live' RETURNING hearts`;
   if (!r) throw new HttpError(404, "That post isn't here any more.");
-  return json({ ok: true, hearted: on, hearts: Number(r.hearts) });
+  const top = await sql`SELECT reaction FROM biz_post_hearts WHERE post_id = ${id}::bigint GROUP BY reaction ORDER BY count(*) DESC LIMIT 3`;
+  return json({ ok: true, hearted: on, reaction: on ? reaction : null, hearts: Number(r.hearts), reactions: top.map((x) => x.reaction) });
+}
+
+// GET /api/biz/showcase/:id/reactions: who reacted, and how
+export async function reactionsList(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = await viewer(request, env, sql);
+  const id = postId(params);
+  await loadPost(sql, id, who);
+  const rows = await sql`SELECT h.xuid, h.reaction, p.gamertag FROM biz_post_hearts h JOIN players p ON p.xuid = h.xuid WHERE h.post_id = ${id}::bigint ORDER BY h.created_at DESC LIMIT 200`;
+  return json({ ok: true, items: rows.map((r) => ({ xuid: r.xuid, name: r.gamertag, reaction: REACTIONS.includes(r.reaction) ? r.reaction : "like" })) });
+}
+
+// POST /api/biz/showcase/:id/repost { thoughts? }: share someone's post to your followers (with your own words, or without)
+export async function repost(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = await member(request, env, sql);
+  const id = postId(params);
+  const body = await readJson(request);
+  const orig = await loadPost(sql, id, who);
+  const target = orig.repost_of ? Number(orig.repost_of) : id;   // reposting a repost shares the original
+  const thoughts = await optional(sql, body.thoughts, MAX_CAPTION, "Your thoughts");
+  const [row] = await sql`INSERT INTO biz_posts (xuid, name, kind, title, caption, images, tags, repost_of)
+    SELECT ${who.xuid}::text, ${who.name}::text, 'update', 'Repost', ${thoughts}::text, '[]'::jsonb, '[]'::jsonb, ${target}::bigint
+     WHERE (SELECT count(*) FROM biz_posts WHERE xuid = ${who.xuid}::text AND created_at > now() - interval '24 hours') < ${POSTS_PER_DAY}::int
+    RETURNING id`;
+  if (!row) throw new HttpError(429, `You can share ${POSTS_PER_DAY} posts a day. Come back tomorrow.`);
+  await sql`UPDATE biz_posts SET reposts = reposts + 1 WHERE id = ${target}::bigint`;
+  return json({ ok: true, id: Number(row.id) });
 }
 
 // ---------- comments ----------
@@ -772,8 +820,10 @@ export const routes = [
   ["POST", "/api/biz/showcase/:id/remove", staffRemove],
   ["POST", "/api/biz/showcase/:id/report", report],
   ["POST", "/api/biz/showcase/:id/heart", heart],
+  ["POST", "/api/biz/showcase/:id/repost", repost],
   ["POST", "/api/biz/showcase/:id/save", quickSave],
   ["POST", "/api/biz/showcase/:id/view", view],
   ["GET", "/api/biz/showcase/:id/comments", listComments],
+  ["GET", "/api/biz/showcase/:id/reactions", reactionsList],
   ["POST", "/api/biz/showcase/:id/comments", addComment],
 ];

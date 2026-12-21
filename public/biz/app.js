@@ -31,6 +31,7 @@ const ICONS = {
   companies: '<path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 9h4a1 1 0 0 1 1 1v11M8 8h3M8 12h3M8 16h3M3 21h18"/>',
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 4.9"/>',
   post: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
+  message: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
 };
 const svg = (name) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "1.8"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); s.setAttribute("class", "biz-ic"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICONS[name]; return s; };
@@ -124,9 +125,18 @@ function signIn(msg = "") {
 
 function shell() {
   const tierCls = biz.tier === "pro" ? "pro" : biz.tier === "plus" ? "plus" : "";
-  const links = NAV.filter(([k]) => TOP_NAV.includes(k)).map(([k, l]) => h("a", { class: "biz-pill", href: `#/${k}`, "data-r": k }, l));
+  // the top bar on a computer: icons over labels, then Messaging (GalaxySMP direct messages), Notifications and Me
+  const links = NAV.filter(([k]) => TOP_NAV.includes(k)).map(([k, l]) => h("a", { class: "biz-pill biz-navitem", href: `#/${k}`, "data-r": k }, svg(NAV_ICON[k] || k), h("span", { text: l })));
+  links.push(h("a", { class: "biz-pill biz-navitem", href: "https://galaxymc.us/community#messages", target: "_blank", rel: "noopener" }, svg("message"), h("span", { text: "Messaging" })));
   const tabs = NAV.filter(([k]) => PHONE_NAV.includes(k)).map(([k, l]) => h("a", { class: "biz-tab", href: k === "post" ? "#/new" : `#/${k}`, "data-r": k }, svg(NAV_ICON[k] || k), PHONE_LABEL[k] || l));
   const initial = (biz.name || me.username || "?").trim().charAt(0).toUpperCase();
+  // your GalaxySMP profile picture (the same one as on galaxymc.us), else your first letter
+  const avatar = h("span", { class: "biz-avatar", text: initial });
+  getJson("/api/biz/people/me").then((my) => {
+    if (!my?.head) return;
+    const img = h("img", { src: my.head, alt: "" });
+    img.addEventListener("load", () => { avatar.textContent = ""; avatar.append(img); avatar.classList.add("has-pic"); });
+  }).catch(() => {});
   const installBtn = h("button", { type: "button", class: "biz-menu-item biz-install", text: "Install app", onclick: install, hidden: standalone() || !(deferredInstall || isIos()) });
   const menu = h("div", { class: "biz-menu", id: "biz-menu", hidden: true },
     h("div", { class: "biz-menu-head" }, h("b", { text: biz.name || me.username }), h("span", { class: `biz-tier ${tierCls}`, text: biz.tierName })),
@@ -144,14 +154,14 @@ function shell() {
   app.replaceChildren(h("div", { class: "biz-shell" },
     h("header", { class: "biz-top biz-topnav" },
       h("a", { class: "biz-brand", href: "#/home" }, h("img", { class: "biz-logo", src: "/biz/icon-192.png", alt: "", width: 30, height: 30 }), h("span", { class: "biz-brand-name", text: "Galaxy Business" })),
-      h("nav", { class: "biz-pills", "aria-label": "Main" }, ...links),
       search,
       h("h1", { id: "biz-title", class: "biz-title-phone" }),
       h("span", { class: "biz-spacer" }),
+      h("nav", { class: "biz-pills", "aria-label": "Main" }, ...links),
       h("button", { type: "button", class: "biz-search-btn", "aria-label": "Search", onclick: () => import("/biz/social.js").then((m) => m.openQuickSwitch?.({ me, biz, toast })).catch(() => {}) }, svg("search")),
       h("a", { class: "btn btn-primary biz-cta", href: "#/new", "aria-label": "Start a post" }, svg("plus"), h("span", { text: "Start a post" })),
-      h("span", { id: "biz-bell-slot", class: "biz-bell-slot" }),
-      h("div", { class: "biz-me" }, h("button", { type: "button", class: "biz-avatar-btn", "aria-label": "Account menu", onclick: toggle }, h("span", { class: "biz-avatar", text: initial })), menu)),
+      h("span", { class: "biz-navbell" }, h("span", { id: "biz-bell-slot", class: "biz-bell-slot" }), h("small", { class: "biz-navlabel", text: "Notifications" })),
+      h("div", { class: "biz-me" }, h("button", { type: "button", class: "biz-avatar-btn", "aria-label": "Account menu", onclick: toggle }, avatar, h("small", { class: "biz-navlabel", text: "Me ▾" })), menu)),
     h("div", { class: "biz-main" },
       h("div", { class: "biz-offline", id: "biz-offline", role: "status", hidden: true, text: "You're offline. You can read what you opened before, but changes are paused until you're back online." }),
       h("main", { class: "biz-page", id: "biz-page" })),

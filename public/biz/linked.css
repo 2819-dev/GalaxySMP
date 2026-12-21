@@ -179,3 +179,93 @@
 .li-facts span { color: var(--text-3); }
 .li-check { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
 @media (max-width: 860px) { .li-banner { height: 120px; } .li-profile-face { margin-top: -60px; } .li-profile-face .li-face { width: 104px !important; height: 104px !important; } .li-edit { top: 132px; } }
+
+/* profiles: hiring badge, synced note, endorsements, recommendations, who viewed */
+.li-otw-box.hiring { background: rgba(96, 165, 250, .1); border-color: rgba(96, 165, 250, .35); color: inherit; text-decoration: none; margin-top: 6px; }
+.li-synced { padding: 0 20px 14px; margin: 0; font-size: .82rem; }
+.li-endorse { display: grid; gap: 2px; }
+.li-endorse-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border, rgba(255,255,255,.08)); }
+.li-endorse-row:last-child { border-bottom: 0; }
+.li-endorse-row div { display: grid; gap: 2px; }
+.li-endorse-row small { color: var(--text-3); }
+.li-endorse-btn { border: 1px solid var(--border, rgba(255,255,255,.2)); background: none; color: var(--text); border-radius: 999px; padding: 5px 14px; font: 600 .82rem var(--font); cursor: pointer; min-height: 32px; }
+.li-endorse-btn[aria-pressed="true"] { border-color: rgba(52, 211, 153, .5); color: #34d399; }
+.li-recs { display: grid; gap: 14px; }
+.li-rec { display: grid; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--border, rgba(255,255,255,.08)); }
+.li-rec:last-child { border-bottom: 0; padding-bottom: 0; }
+.li-rec.hidden { opacity: .6; }
+.li-rec p { margin: 0; white-space: pre-wrap; line-height: 1.5; }
+.li-rec-who { display: flex; gap: 10px; align-items: center; color: inherit; text-decoration: none; }
+.li-rec-who div { display: grid; }
+.li-rec-who small { color: var(--text-3); }
+.li-rec .li-link { justify-self: start; padding: 0; }
+.li-card-foot { margin-top: 12px; }
+.li-views-top b { font-size: 1.6rem; }
+.li-views-top small.up { color: #34d399; }
+.li-views-top small.down { color: #f87171; }
+.li-views-chart { display: flex; align-items: flex-end; gap: 3px; height: 48px; margin: 10px 0 12px; }
+.li-views-chart i { flex: 1; height: max(3px, var(--h)); background: var(--btn-grad, var(--accent)); border-radius: 3px 3px 0 0; opacity: .85; }
+
+/* reactions and reposts */
+.li-like-box { position: relative; flex: 1; display: flex; }
+.li-like-box .li-like { flex: 1; justify-content: center; padding: 9px 6px; }
+.li-like[data-r="like"] { color: #3b82f6; } .li-like[data-r="celebrate"] { color: #16a34a; } .li-like[data-r="support"] { color: #a855f7; }
+.li-like[data-r="love"] { color: #ef4444; } .li-like[data-r="insightful"] { color: #d97706; } .li-like[data-r="funny"] { color: #0ea5e9; }
+.li-react-more { border: 0; background: none; color: var(--text-3); cursor: pointer; padding: 0 6px; border-radius: 6px; font-size: .75rem; min-width: 24px; }
+.li-react-more:hover { background: var(--surface-2); }
+.li-react-bar { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 20; display: flex; gap: 2px; padding: 6px; border-radius: 999px; background: var(--surface, #fff); border: 1px solid var(--border); box-shadow: 0 8px 28px rgba(0,0,0,.18); animation: li-pop .16s ease-out; }
+.li-react-bar[hidden] { display: none; }
+.li-react-bar button { display: grid; justify-items: center; border: 0; background: none; cursor: pointer; padding: 4px 6px; border-radius: 999px; transition: transform .12s; }
+.li-react-bar button span { font-size: 1.6rem; line-height: 1; }
+.li-react-bar button small { font-size: .62rem; color: var(--text-3); opacity: 0; transition: opacity .12s; }
+.li-react-bar button:hover, .li-react-bar button:focus-visible { transform: translateY(-4px) scale(1.15); }
+.li-react-bar button:hover small, .li-react-bar button:focus-visible small { opacity: 1; }
+@keyframes li-pop { from { opacity: 0; transform: translateY(6px) scale(.95); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .li-react-bar { animation: none; } .li-react-bar button { transition: none; } }
+.li-react-sum { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--text-3); cursor: pointer; font: inherit; padding: 2px 0; }
+.li-react-sum:hover { color: var(--accent-text); text-decoration: underline; }
+.li-react-icons { display: inline-flex; }
+.li-react-icons i { font-style: normal; font-size: .8rem; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--surface, #fff); border: 1px solid var(--border); margin-left: -4px; }
+.li-react-icons i:first-child { margin-left: 0; }
+.li-react-person { display: flex; gap: 10px; align-items: center; padding: 6px 0; color: var(--text); text-decoration: none; }
+.li-react-face { position: relative; display: inline-flex; }
+.li-react-face i { position: absolute; right: -4px; bottom: -4px; font-style: normal; font-size: .8rem; background: var(--surface, #fff); border-radius: 50%; width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid var(--border); }
+.li-repost-wrap { display: grid; }
+.li-repost-strip { display: flex; align-items: center; gap: 6px; padding: 10px 16px; background: var(--surface, #fff); border: 1px solid var(--border); border-bottom: 0; border-radius: 12px 12px 0 0; font-size: .8rem; color: var(--text-3); }
+.li-repost-strip a { color: var(--text); font-weight: 600; text-decoration: none; }
+.li-repost-strip .li-link { margin-left: auto; }
+.li-repost-wrap > .li-post { border-top-left-radius: 0; border-top-right-radius: 0; }
+.li-embed { display: grid; gap: 6px; border: 1px solid var(--border); border-radius: 10px; padding: 12px; color: var(--text); text-decoration: none; margin: 4px 0 8px; }
+.li-embed-head { display: flex; align-items: center; gap: 8px; }
+.li-embed-head small { color: var(--text-3); }
+.li-embed p { margin: 0; font-size: .9rem; white-space: pre-wrap; }
+.li-embed img { width: 100%; max-height: 240px; object-fit: cover; border-radius: 8px; }
+.li-analytics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px; }
+.li-analytics div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.li-analytics b { font-size: 1.4rem; }
+.li-analytics span { font-weight: 600; font-size: .86rem; }
+.li-analytics small { color: var(--text-3); font-size: .76rem; }
+.li-analytics small.up { color: #16a34a; } .li-analytics small.down { color: #dc2626; }
+.li-sub { font-size: .95rem; margin: 10px 0 0; }
+
+/* Jobs: list on the left, the chosen job on the right */
+.li-jobsearch { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.li-jobsearch .input { flex: 1 1 260px; }
+.li-jobs-split { display: grid; gap: 14px; margin-top: 14px; align-items: start; }
+@media (min-width: 861px) { .li-jobs-split { grid-template-columns: minmax(280px, 2fr) 3fr; } .li-jobdetail { position: sticky; top: 84px; } }
+.li-joblist-card { padding-left: 0; padding-right: 0; }
+.li-joblist-card .li-card-head { padding: 0 16px; }
+.li-joblist { display: grid; }
+.li-jobrow { display: flex; gap: 12px; align-items: flex-start; text-align: left; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; padding: 12px 16px; cursor: pointer; border-left: 3px solid transparent; }
+.li-jobrow:hover { background: var(--surface-2); }
+.li-jobrow[aria-current="true"] { background: var(--surface-2); border-left-color: var(--accent); }
+.li-jobrow .li-job-main { display: grid; gap: 1px; min-width: 0; }
+.li-jobrow .li-job-main b { color: var(--accent-text); }
+.li-jobrow small { color: var(--text-2); }
+.li-jobdetail { display: grid; gap: 10px; align-content: start; }
+.li-jobdetail-co { display: flex; gap: 8px; align-items: center; color: var(--text); text-decoration: none; font-weight: 600; }
+.li-jobdetail-title { margin: 0; font-size: 1.45rem; }
+.li-jobdetail-facts { display: flex; gap: 6px; flex-wrap: wrap; }
+.li-qs { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.li-jobs-more { display: grid; gap: 14px; margin-top: 14px; }
+@media (min-width: 861px) { .li-jobs-more { grid-template-columns: 1fr 1fr; } }
