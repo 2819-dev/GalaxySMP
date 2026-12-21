@@ -1635,6 +1635,11 @@ Find it at galaxymc.us/partner.`,
     title: "PM Bank has a new logo",
     body: `PM Bank now has its own logo: a green monogram where the P and the M share one stem, next to PM in bold letters with BANK set small underneath. It appears on every PM Bank card and on your balance in #Bank and the Galaxy Bank app when PM Bank is your bank.`,
   },
+  {
+    id: "2026-12-21-pm-bank-logo-blocky",
+    title: "PM Bank logo redrawn",
+    body: `The PM Bank monogram has been redrawn in bold, blocky shapes: a square P whose bowl leads straight into the M. It replaces the earlier rounded version everywhere PM Bank's logo appears.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
