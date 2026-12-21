@@ -1807,6 +1807,16 @@ The budget shows the government's balance, money in and out over the last 8 week
 
 While a plot has a mortgage, it can't be sold, rented out or given up. Miss a weekly payment and a late fee is added and your credit score drops. Miss three and the bank takes the plot back and sells it. Your mortgages, what's left to pay and the next payment date are in #Bank > Credit and the Galaxy Bank app, where you can also pay one off early. You can also use /plot buy while standing in a plot that's for sale.`,
   },
+  {
+    id: "2026-12-21-events-leagues-clubs-fishing",
+    title: "Player events with tickets, sports leagues, clubs and fishing tournaments",
+    body: `Four new ways to get together on GalaxySMP.
+- **Player events:** host a concert, party, show or meetup, as yourself or as your business. Open **#Events** and choose **Player events**. Set a ticket price (or make it free) and how many people can come. **Tickets are paid by card.** The host gets the money when the event starts, and if it's cancelled, everyone gets their money back. In game, **/events** lets you get a ticket, and ticket holders can teleport to the venue from 15 minutes before it starts. Hosts set the venue and check guests in at the door.
+- **Sports leagues:** in **#Events > Leagues**, teams play a minigame through a season. Every team plays every other team, and each league has its own standings (3 points a win, 1 a draw). Team captains report scores and the other team confirms them. The champion team shares the prize. In game: **/league**.
+- **Clubs:** in **#Town Chat > Clubs**, start a club for anything you love. Each club has a badge, a members-only chat and a hangout in game. Members teleport to the hangout and talk with **/club**.
+- **Fishing tournaments:** in **#Events > Fishing**. While one runs, every fish you reel in gets a size and weight, and the heaviest catch wins. Fish can't be dropped during a tournament. **/fishing** shows the standings.
+- **Needs the update:** the in-game parts use **GalaxyLink 2.155.0**. The website parts work now.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

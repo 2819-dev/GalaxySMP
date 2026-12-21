@@ -292,6 +292,10 @@ class VoiceLink:
             self._on_main(lambda m=msg: self.plugin.newspaper.paper_out(m))
         elif msg.get("type") == "paper_note":  # staff accepted or sent back a player's article
             self._on_main(lambda m=msg: self.plugin.newspaper.note(m))
+        elif msg.get("type") == "fishing":   # fishing tournaments scheduled on the website
+            self._on_main(lambda m=msg: self.plugin.fishing.update(m))
+        elif msg.get("type") == "clubtalk":  # someone wrote in a club chat (website or game)
+            self._on_main(lambda m=msg: self.plugin.clubs.from_website(m))
         elif msg.get("type") == "towntalk":
             self._on_main(lambda m=msg: self.plugin.towns.from_website(m))
         elif msg.get("type") == "teamchat":

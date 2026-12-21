@@ -128,7 +128,11 @@ export function showPanel(channel, context) {
     timeline: (el) => renderTimeline(el, helpers), team: (el) => renderTeam(el, helpers), applications: (el) => renderApplications(el, helpers),
     stafflogs: (el) => renderStaffLogs(el, helpers), reports: (el) => renderReports(el, helpers), shifts: (el) => renderShifts(el, helpers),
     jobs: (el) => renderJobs(el, helpers),
-    towns: (el) => import("/js/community-towns.js").then((m) => m.renderTowns(el, helpers)),
+    // #Town Chat: Towns and Clubs tabs
+    towns: (el) => Promise.all([import("/js/community-towns.js"), import("/js/community-fun.js")]).then(([t, f]) => f.mountTabs(el, helpers, [
+      { key: "towns", label: "Towns", icon: "castle", render: t.renderTowns },
+      { key: "clubs", label: "Clubs", icon: "users", render: f.renderClubs },
+    ], { current: /^#town-chat\/clubs/.test(location.hash) || helpers.sub === "clubs" ? "clubs" : "towns", hashFor: (k) => (k === "clubs" ? "#town-chat/clubs" : "#town-chat") })),
     marketplace: (el) => import("/js/marketplace.js").then((m) => m.renderMarketplace(el, helpers)),
     companies: (el) => import("/js/stocks.js").then((m) => {
       const body = h("div", { class: "sx-app" });

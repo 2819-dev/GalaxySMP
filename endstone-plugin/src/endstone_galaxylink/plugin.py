@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.154.0"
+VERSION = "2.155.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -150,6 +150,10 @@ class GalaxyLink(Plugin):
         "farmers": _cmd("The Farmers Market: sell crops to restaurants and stores, or buy crops.", "/farmers", "galaxylink.command.dm", ["farmersmarket"]),
         "paper": _cmd("The Galaxy Gazette, the daily server newspaper: read today's paper or write an article.", "/paper", "galaxylink.command.dm", ["newspaper", "gazette"]),
         "town": _cmd("Your town: who's online, or talk in the town chat (towns are made on galaxymc.us).", "/town [message: message]", "galaxylink.command.dm", ["townchat"]),
+        "events": _cmd("Player events: concerts, parties and shows. Get tickets (paid by card) and go to the venue.", "/events", "galaxylink.command.dm", ["tickets", "concerts"]),
+        "league": _cmd("Your team's sports leagues: standings, next matches, report a score.", "/league", "galaxylink.command.dm", ["leagues"]),
+        "club": _cmd("Your clubs: the hangout, who's online, or talk in the club chat.", "/club [message: message]", "galaxylink.command.dm", ["clubs", "cc"]),
+        "fishing": _cmd("The fishing tournament: standings, or when the next one starts.", "/fishing", "galaxylink.command.dm", ["fish"]),
         "r": _cmd("Reply to your last direct message.", "/r <message: message>", "galaxylink.command.dm", ["reply"]),
         "report": _cmd("Report a player who is breaking the rules.", "/report [player: message]", "galaxylink.command.report"),
         "shift": _cmd("Staff shifts: /shift on, break, back, off or status.", "/shift [action: message]", "galaxylink.command.shift"),
@@ -339,6 +343,14 @@ class GalaxyLink(Plugin):
         self.towns = Towns(self)  # player towns from the website: /town, the town chat, plots shared with a town
         from endstone_galaxylink.newspaper import Newspaper
         self.newspaper = Newspaper(self)  # The Galaxy Gazette: /paper (the daily newspaper from the website)
+        from endstone_galaxylink.playerevents import PlayerEvents
+        self.playerevents = PlayerEvents(self)  # player events with tickets paid by card: /events
+        from endstone_galaxylink.leagues import Leagues
+        self.leagues = Leagues(self)  # team sports leagues: /league
+        from endstone_galaxylink.clubs import Clubs
+        self.clubs = Clubs(self)  # clubs: /club (hangout, chat)
+        from endstone_galaxylink.fishing import Fishing
+        self.fishing = Fishing(self)  # fishing tournaments (scheduled on the website)
         from endstone_galaxylink.buildcontest import BuildContest
         self.buildcontest = BuildContest(self)  # the Build Contest minigame (hosted through the Minigame Center)
         self.buildcontest.recover()
@@ -471,6 +483,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("mortgages.tick", self.mortgages.tick), delay=400, period=400)
         self.server.scheduler.run_task(self, self._safe("elevators.check_tools", self.elevators.check_tools), delay=1200, period=1200)
         self.server.scheduler.run_task(self, self._safe("jobs.tick", self.jobs.tick), delay=100, period=100)
+        self.server.scheduler.run_task(self, self._safe("fishing.tick", self.fishing.tick), delay=100, period=60)  # fishing tournament announcements
         self.server.scheduler.run_task(self, self._safe("servercontrol.tick", self.servercontrol.tick), delay=20, period=20)
         self.server.scheduler.run_task(self, self._safe("holidays.tick", self.holidays.tick), delay=20, period=20)  # midnight gifts, New Year
         self.server.scheduler.run_task(self, self._safe("legend.tick", self.legend.tick), delay=10, period=10)  # Beluga arrows, George's Armor
@@ -741,6 +754,8 @@ class GalaxyLink(Plugin):
             return
         if self.pvp.on_drop(event):  # or PvP
             return
+        if self.fishing.on_drop(event):  # no handing fish over during a fishing tournament
+            return
         self.bedwars.on_drop(event)  # the Leave Bedwars item can't be dropped
 
     @event_handler
@@ -801,7 +816,9 @@ class GalaxyLink(Plugin):
 
     @event_handler
     def on_pickup(self, event: PlayerPickupItemEvent):
-        self.pvp.on_pickup(event)  # no picking things up in PvP
+        if self.pvp.on_pickup(event):  # no picking things up in PvP
+            return
+        self.fishing.on_pickup(event)  # a fish reeled in during a fishing tournament
 
     @event_handler
     def on_actor_teleport(self, event: ActorTeleportEvent):
@@ -1282,6 +1299,10 @@ class GalaxyLink(Plugin):
             "paper": lambda: self.newspaper.command(sender, args),
             "restaurant": lambda: self.restaurants.command(sender, args),
             "farmers": lambda: self.restaurants.market(sender) if isinstance(sender, Player) else sender.send_message("Players only."),
+            "events": lambda: self.playerevents.command(sender, args),
+            "league": lambda: self.leagues.command(sender, args),
+            "club": lambda: self.clubs.command(sender, args),
+            "fishing": lambda: self.fishing.command(sender, args),
             "r": lambda: self.dms.reply(sender, args),
             "daily": lambda: self.progress.daily_menu(sender),
             "winter": lambda: self.winter.command(sender, args),
