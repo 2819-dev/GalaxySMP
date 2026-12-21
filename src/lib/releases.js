@@ -1850,6 +1850,11 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
 - **Needs the update:** Police & court notifications from the game use **GalaxyLink 2.157.0**. Everything else works now.`,
   },
   {
+    id: "2026-12-21-home-channel",
+    title: "Your dashboard has moved to #Home",
+    body: `Your dashboard now has its own place in Community: open **#Home** at the top of the channel list to see your money, notifications and messages, what's on today, your town, your work and the newest photos. The galaxymc.us home page is back to how it was.`,
+  },
+  {
     id: "2026-12-21-galaxy-business-network",
     title: "Galaxy Business is now a professional network",
     body: `The Galaxy Business app (**biz.galaxymc.us**) has been redesigned around people, jobs and companies, and the extras have been taken out so running your business is simpler.

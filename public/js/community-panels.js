@@ -128,6 +128,8 @@ export function showPanel(channel, context) {
     timeline: (el) => renderTimeline(el, helpers), team: (el) => renderTeam(el, helpers), applications: (el) => renderApplications(el, helpers),
     stafflogs: (el) => renderStaffLogs(el, helpers), reports: (el) => renderReports(el, helpers), shifts: (el) => renderShifts(el, helpers),
     jobs: (el) => renderJobs(el, helpers),
+    // #Home: your dashboard (money, inbox, today, town, work, photos)
+    home: (el) => import("/js/dashboard.js").then((m) => m.renderDashboard(el)),
     // #Town Chat: Towns and Clubs tabs
     towns: (el) => Promise.all([import("/js/community-towns.js"), import("/js/community-fun.js")]).then(([t, f]) => f.mountTabs(el, helpers, [
       { key: "towns", label: "Towns", icon: "castle", render: t.renderTowns },

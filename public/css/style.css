@@ -5386,15 +5386,15 @@ body.map-picking #map-view { cursor: crosshair; }
 .inbox-chip-n { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--surface-3); color: var(--text); font-size: .66rem; line-height: 16px; text-align: center; }
 .inbox-chip[aria-pressed="true"] .inbox-chip-n { background: rgba(255,255,255,.25); color: #fff; }
 
-/* ---------- Home dashboard (signed in) ---------- */
-.dash { padding: calc(var(--top-h) + 14px) 0 8px; }
+/* ---------- Community > #Home: your dashboard ---------- */
+.dash { padding: 4px 0 8px; }
 .dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 16px; }
 .dash-head h2 { margin: 0; font-size: clamp(1.35rem, 3.2vw, 1.8rem); }
 .dash-live { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border-strong);
   background: var(--surface); color: var(--text-2); font-size: .85rem; font-weight: 600; }
 .dash-live:hover { text-decoration: none; color: var(--text); }
 .dash-live.on .dot { background: var(--ok); box-shadow: 0 0 0 3px rgba(52, 199, 123, .18); }
-.dash-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .dash-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border-radius: var(--radius-lg); border: 1px solid var(--border);
   background: var(--surface); }
 .dash-wide { grid-column: 1 / -1; }
@@ -5435,16 +5435,7 @@ body.map-picking #map-view { cursor: crosshair; }
 .dash-photo { display: block; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--surface-2); }
 .dash-photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s; }
 .dash-photo:hover img { transform: scale(1.04); }
-/* signed in, the dashboard leads: the welcome hero below it gets smaller */
-body.has-dash .hero { padding-top: 18px; }
-body.has-dash .hero h1, body.has-dash .hero .lead { display: none; }
-@media (max-width: 900px) {
-  .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dash-card.dash-photos-card { grid-column: 1 / -1; }
-  .dash-photos { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
 @media (max-width: 600px) {
-  .dash { padding-top: calc(var(--top-h) + 14px); }
   .dash-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .dash-card { padding: 14px; }
   .dash-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }

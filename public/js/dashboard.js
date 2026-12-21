@@ -1,5 +1,4 @@
-// Home page dashboard for signed-in members: money, notifications and messages, today's events, town, work and the
-// newest photos, at the top of the home page. Signed out: nothing (the home page stays the same).
+// Community > #Home: your dashboard. Money, notifications and messages, today's events, town, work and the newest photos.
 import { icon } from "/js/site.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -39,12 +38,11 @@ export async function renderDashboard(slot) {
   let d;
   try {
     const r = await fetch("/api/dashboard", { credentials: "same-origin" });
-    if (!r.ok) return;
     d = await r.json();
-  } catch { return; }
-  if (!d?.ok) return;
+  } catch { d = null; }
+  if (!d?.ok) { slot.replaceChildren(el("p", "text-3 dash-note", d?.error || "Your dashboard couldn't be loaded. Try again in a moment.")); return; }
 
-  const wrap = el("div", "container");
+  const wrap = el("div", "cp-wrap");
   const head = el("div", "dash-head");
   const hello = el("div");
   const hour = new Date().getHours();
