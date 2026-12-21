@@ -294,7 +294,7 @@ export async function overview(request, env) {
       : { id: null, name: "Bank", ticker: null, color: "#2457eb", slogan: "", savingsBp: cfg.savingsBp, atmFee: 0 },
     accounts: { checking: shapeAccount(checking), savings: shapeAccount(savings) },
     score: { score: score.score, band: b.name, parts: score.parts, history: score.history, bands: BANDS.map((x) => ({ min: x.min, name: x.name })) },
-    offers: { loan: cfg.loansOn ? Math.min(b.loan, lend.available) : 0, bandLoan: b.loan, rateBp: lend.rateBp, terms: LOAN_TERMS, min: LOAN_MIN, card: b.card, maxLoans: MAX_PERSONAL_LOANS, lender: lend.bank ? lend.bank.name : "the bank" },
+    offers: { loan: cfg.loansOn ? Math.min(b.loan, lend.available) : 0, bandLoan: b.loan, rateBp: lend.rateBp, terms: LOAN_TERMS, min: LOAN_MIN, card: b.card, maxLoans: MAX_PERSONAL_LOANS, lender: lend.bank ? lend.bank.name : "the bank", lenderPaused: Boolean(lend.paused) },
     cards: shaped,
     card: shaped[0] || null,
     cardActivity: cardTx.map((t) => ({ kind: t.kind, cents: num(t.cents), fromChecking: num(t.from_checking), onCredit: num(t.on_credit), merchant: t.merchant, at: t.created_at, card: t.card_id ? Number(t.card_id) : null, last4: t.last4, label: t.label })),

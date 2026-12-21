@@ -39,7 +39,7 @@ const last4 = () => String(Math.floor(Math.random() * 10_000)).padStart(4, "0");
 
 // ---------- institutions ----------
 const INST_DEFAULTS = {
-  bank: { color: "#2457eb", slogan: "", atmFee: 0, loanRatePct: 100, savingsBp: 50 },
+  bank: { color: "#2457eb", slogan: "", atmFee: 0, loanRatePct: 100, savingsBp: 50, lendingOn: true, cardsOn: true, reserve: 0, maxLoan: 0 },
   network: { color: "#2457eb", slogan: "", feeBp: 0 },
   government: { color: "#2457eb", slogan: "" },
 };
@@ -88,6 +88,7 @@ export async function listInstitutions(request, env) {
     sql`SELECT i.*, (i.xuid = ${who.xuid || ""}::text) AS me FROM bank_card_invites i ORDER BY i.id DESC LIMIT 500`,
     settings(sql),
   ]);
+  const asked = who.xuid ? await sql`SELECT product_id, status, decided_at FROM bank_card_requests WHERE xuid = ${who.xuid}` : [];
   const owner = siteOwner(env, who.user);
   const out = { banks: [], networks: [], governments: [] };
   for (const c of rows) {
@@ -96,13 +97,14 @@ export async function listInstitutions(request, env) {
     const base = { id, name: c.name, ticker: c.ticker, description: c.description, owner: c.owner_name, color: s.color, slogan: s.slogan, runs, founder: Boolean(who.xuid) && c.owner_xuid === who.xuid };
     if (c.institution === "bank") {
       out.banks.push({
-        ...base, atmFee: s.atmFee, loanRatePct: s.loanRatePct, savingsBp: s.savingsBp,
+        ...base, atmFee: s.atmFee, loanRatePct: s.loanRatePct, savingsBp: s.savingsBp, lendingOn: s.lendingOn !== false, cardsOn: s.cardsOn !== false,
         customers: customers.find((x) => Number(x.bank_id) === id)?.n || 0,
         atms: places.find((x) => Number(x.bank_id) === id && x.kind === "atm")?.n || 0,
         branches: places.find((x) => Number(x.bank_id) === id && x.kind === "branch")?.n || 0,
         primary: Number(cfg.primaryBank) === id,
-        products: products.filter((p) => Number(p.bank_id) === id && (p.active || runs || owner) && (!p.invite_only || runs || owner || invites.some((i) => i.me && Number(i.product_id) === Number(p.id))))
+        products: products.filter((p) => Number(p.bank_id) === id && (p.active || runs || owner))
           .map((p) => ({ ...shapeProduct(p), invited: invites.some((i) => i.me && !i.used_at && Number(i.product_id) === Number(p.id)),
+            requested: p.invite_only ? asked.find((a) => Number(a.product_id) === Number(p.id))?.status || null : undefined,
             invites: runs || owner ? invites.filter((i) => Number(i.product_id) === Number(p.id)).map((i) => ({ name: i.name, used: Boolean(i.used_at) })) : undefined })),
       });
     } else if (c.institution === "network") out.networks.push({ ...base, feeBp: s.feeBp });
@@ -164,26 +166,80 @@ export async function instManage(request, env, ctx, url, params) {
     sql`SELECT COALESCE(sum(balance_cents), 0)::bigint AS held, count(DISTINCT COALESCE(xuid, 'co' || company_id::text))::int AS customers,
                count(*) FILTER (WHERE kind = 'company')::int AS businesses FROM bank_accounts WHERE bank_id = ${id}`,
     sql`SELECT count(*)::int AS n, COALESCE(sum(owed_cents), 0)::bigint AS owed, COALESCE(sum(limit_cents), 0)::bigint AS lim FROM bank_cards WHERE bank_id = ${id} AND closed_at IS NULL`,
-    sql`SELECT id, name, kind, principal_cents, total_cents, fees_cents, paid_cents, status, created_at, term_days FROM bank_loans WHERE bank_id = ${id} AND status <> 'paid' ORDER BY id DESC LIMIT 50`,
-    sql`SELECT a.xuid, p.gamertag AS name, min(a.created_at) AS since FROM bank_accounts a LEFT JOIN players p ON p.xuid = a.xuid
-         WHERE a.bank_id = ${id} AND a.xuid IS NOT NULL GROUP BY a.xuid, p.gamertag ORDER BY min(a.created_at) DESC LIMIT 100`,
-    sql`SELECT kind, count(*)::int AS n FROM bank_places WHERE bank_id = ${id} GROUP BY kind`,
+    sql`SELECT id, name, kind, principal_cents, total_cents, fees_cents, paid_cents, status, created_at, closed_at, term_days, rate_bp, missed FROM bank_loans WHERE bank_id = ${id}
+         ORDER BY (status = 'paid'), id DESC LIMIT 100`,
+    sql`SELECT a.xuid, p.gamertag AS name, min(a.created_at) AS since, sum(a.balance_cents)::bigint AS held,
+               sum(a.balance_cents) FILTER (WHERE a.kind = 'savings')::bigint AS savings,
+               (SELECT count(*)::int FROM bank_cards k WHERE k.xuid = a.xuid AND k.bank_id = ${id} AND k.closed_at IS NULL) AS cards,
+               (SELECT COALESCE(sum(GREATEST(0, l.total_cents + l.fees_cents - l.paid_cents)), 0)::bigint FROM bank_loans l WHERE l.xuid = a.xuid AND l.bank_id = ${id} AND l.status <> 'paid') AS owes
+          FROM bank_accounts a LEFT JOIN players p ON p.xuid = a.xuid
+         WHERE a.bank_id = ${id} AND a.xuid IS NOT NULL GROUP BY a.xuid, p.gamertag ORDER BY sum(a.balance_cents) DESC LIMIT 200`,
+    sql`SELECT key, kind, dim, x, y, z, updated_at FROM bank_places WHERE bank_id = ${id} ORDER BY kind, updated_at DESC`,
     sql`SELECT p.id, p.name, (SELECT count(*)::int FROM bank_cards k WHERE k.product_id = p.id AND k.closed_at IS NULL) AS out FROM bank_card_products p WHERE p.bank_id = ${id} ORDER BY p.id`,
     sql`SELECT count(*)::int AS n, COALESCE(sum(cents), 0)::bigint AS volume FROM bank_card_tx t JOIN bank_cards k ON k.id = t.card_id WHERE k.network_id = ${id} AND t.kind = 'charge' AND t.created_at > now() - interval '30 days'`,
     sql`SELECT COALESCE(sum(cents) FILTER (WHERE cents > 0), 0)::bigint AS inc, COALESCE(-sum(cents) FILTER (WHERE cents < 0), 0)::bigint AS out FROM bank_tx WHERE account_id = ${Number(acct.id)}::bigint AND created_at > now() - interval '30 days'`,
   ]);
-  const lent = loans.reduce((a, l) => a + Math.max(0, num(l.total_cents) + num(l.fees_cents) - num(l.paid_cents)), 0);
+  const reqs = c.institution === "bank" ? await sql`SELECT r.id, r.product_id, p.name AS product, r.name, r.note, r.status, r.created_at, r.decided_at, r.decided_by FROM bank_card_requests r
+      JOIN bank_card_products p ON p.id = r.product_id WHERE p.bank_id = ${id} AND (r.status = 'pending' OR r.decided_at > now() - interval '14 days') ORDER BY (r.status = 'pending') DESC, r.id DESC LIMIT 100` : [];
+  const msgs = reqs.length ? await sql`SELECT request_id, from_bank, body, created_at FROM bank_card_request_msgs WHERE request_id = ANY(${reqs.map((r) => Number(r.id))}::bigint[]) ORDER BY id` : [];
+  const open = loans.filter((l) => l.status !== "paid");
+  const lent = open.reduce((a, l) => a + Math.max(0, num(l.total_cents) + num(l.fees_cents) - num(l.paid_cents)), 0);
+  const s = instSettings(c);
+  // extra numbers for each kind: a bank's savings cost and business customers, a network's banks, the government's taxes
+  let extra = {};
+  if (c.institution === "bank") {
+    const [[sv], biz] = await Promise.all([
+      sql`SELECT COALESCE(sum(balance_cents), 0)::bigint AS savings FROM bank_accounts WHERE bank_id = ${id} AND kind = 'savings'`,
+      sql`SELECT co.id, co.name, co.ticker, a.balance_cents FROM bank_accounts a JOIN companies co ON co.id = a.company_id WHERE a.bank_id = ${id} AND a.kind = 'company' ORDER BY a.balance_cents DESC LIMIT 100`,
+    ]);
+    extra = { savings: num(sv?.savings), weeklyInterest: Math.round((num(sv?.savings) * (s.savingsBp || 0)) / 10_000),
+      businesses: biz.map((b) => ({ id: Number(b.id), name: b.name, ticker: b.ticker, balance: num(b.balance_cents) })) };
+  } else if (c.institution === "network") {
+    const banks = await sql`SELECT b.id, b.name, count(DISTINCT p.id)::int AS types, count(k.id)::int AS cards FROM bank_card_products p JOIN companies b ON b.id = p.bank_id
+                             LEFT JOIN bank_cards k ON k.product_id = p.id AND k.closed_at IS NULL WHERE p.network_id = ${id} GROUP BY b.id, b.name ORDER BY count(k.id) DESC`;
+    extra = { banks: banks.map((b) => ({ id: Number(b.id), name: b.name, types: b.types, cards: b.cards })) };
+  } else if (c.institution === "government") {
+    const [[t]] = await Promise.all([sql`SELECT COALESCE(sum(paid_cents) FILTER (WHERE paid_at > now() - interval '30 days'), 0)::bigint AS paid30,
+                                              COALESCE(sum(cents - paid_cents) FILTER (WHERE status IN ('due', 'overdue')), 0)::bigint AS open,
+                                              count(*) FILTER (WHERE status = 'overdue')::int AS late, count(DISTINCT xuid) FILTER (WHERE status IN ('due', 'overdue'))::int AS payers FROM bank_tax_bills`]);
+    extra = { tax: { paid30: num(t?.paid30), open: num(t?.open), late: t?.late || 0, payers: t?.payers || 0 } };
+  }
   return json({
-    ok: true, id, name: c.name, ticker: c.ticker, type: c.institution, owner: c.owner_name, settings: c.settings,
+    ok: true, id, name: c.name, ticker: c.ticker, type: c.institution, owner: c.owner_name, settings: s, ...extra,
     account: { id: Number(acct.id), number: acct.number, balance: num(acct.balance_cents) },
     month: { income: num(inflow?.inc), spent: num(inflow?.out) },
-    stats: { held: num(dep?.held), customers: dep?.customers || 0, businesses: dep?.businesses || 0, cards: cards?.n || 0, cardOwed: num(cards?.owed), cardLimits: num(cards?.lim), lent, loanCount: loans.length,
-      atms: places.find((p) => p.kind === "atm")?.n || 0, branches: places.find((p) => p.kind === "branch")?.n || 0, networkCharges: net?.n || 0, networkVolume: num(net?.volume) },
+    stats: { held: num(dep?.held), customers: dep?.customers || 0, businesses: dep?.businesses || 0, cards: cards?.n || 0, cardOwed: num(cards?.owed), cardLimits: num(cards?.lim), lent, loanCount: open.length,
+      defaulted: open.filter((l) => l.status === "defaulted").length,
+      atms: places.filter((p) => p.kind === "atm").length, branches: places.filter((p) => p.kind === "branch").length, networkCharges: net?.n || 0, networkVolume: num(net?.volume) },
+    requests: reqs.map((r) => ({ id: Number(r.id), product: r.product, productId: Number(r.product_id), name: r.name, status: r.status, at: r.created_at, decidedAt: r.decided_at,
+      messages: msgs.filter((x) => Number(x.request_id) === Number(r.id)).map((x) => ({ fromBank: x.from_bank, from: x.from_bank ? c.name : r.name, body: x.body, at: x.created_at })) })),
+    places: places.map((p) => ({ key: p.key, kind: p.kind, dim: p.dim, x: p.x, y: p.y, z: p.z, at: p.updated_at })),
     products: products.map((p) => ({ id: Number(p.id), name: p.name, out: p.out })),
-    loans: loans.map((l) => ({ id: Number(l.id), name: l.name, kind: l.kind, principal: num(l.principal_cents), owed: Math.max(0, num(l.total_cents) + num(l.fees_cents) - num(l.paid_cents)), status: l.status, at: l.created_at })),
-    customers: customers.map((x) => ({ name: x.name || "Player", since: x.since })),
+    loans: loans.map((l) => ({ id: Number(l.id), name: l.name, kind: l.kind, principal: num(l.principal_cents), total: num(l.total_cents) + num(l.fees_cents), paid: num(l.paid_cents),
+      owed: l.status === "paid" ? 0 : Math.max(0, num(l.total_cents) + num(l.fees_cents) - num(l.paid_cents)), status: l.status, rateBp: l.rate_bp, missed: l.missed, at: l.created_at,
+      endsAt: new Date(new Date(l.created_at).getTime() + l.term_days * 86_400_000).toISOString(), closedAt: l.closed_at })),
+    customers: customers.map((x) => ({ name: x.name || "Player", since: x.since, held: num(x.held), savings: num(x.savings), cards: x.cards || 0, owes: num(x.owes) })),
     activity: tx.map((t) => ({ id: Number(t.id), kind: t.kind, cents: num(t.cents), memo: t.memo, at: t.created_at })),
   });
+}
+
+// GET /api/bank/institutions/overview: every bank, network and government you run (the owner: all), with its money. The Manage page's list.
+export async function instOverview(request, env) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  const owner = siteOwner(env, who.user);
+  const rows = await sql`SELECT c.id, c.name, c.ticker, c.institution, c.inst_settings, c.owner_name,
+                                (SELECT balance_cents FROM bank_accounts a WHERE a.kind = 'company' AND a.company_id = c.id LIMIT 1) AS balance,
+                                (SELECT COALESCE(sum(balance_cents), 0) FROM bank_accounts a WHERE a.bank_id = c.id) AS held,
+                                (SELECT count(DISTINCT COALESCE(a.xuid, 'co' || a.company_id::text)) FROM bank_accounts a WHERE a.bank_id = c.id)::int AS customers,
+                                (SELECT COALESCE(sum(GREATEST(0, l.total_cents + l.fees_cents - l.paid_cents)), 0) FROM bank_loans l WHERE l.bank_id = c.id AND l.status <> 'paid') AS lent
+                           FROM companies c WHERE c.institution IS NOT NULL AND c.status = 'active'
+                            AND (${owner}::boolean OR c.owner_xuid = ${who.xuid} OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${who.xuid} AND m.role = 'cofounder'))
+                          ORDER BY c.institution, c.name`;
+  const [cfg] = await sql`SELECT value FROM economy_config WHERE key = 'bank'`;
+  const primary = Number(cfg?.value?.primaryBank) || null;
+  return json({ ok: true, owner, list: rows.map((r) => { const st = instSettings(r); return { id: Number(r.id), name: r.name, ticker: r.ticker, type: r.institution, color: st.color, owner: r.owner_name, primary: Number(r.id) === primary,
+    balance: num(r.balance), held: num(r.held), customers: r.customers || 0, lent: num(r.lent), lendingOn: st.lendingOn !== false, cardsOn: st.cardsOn !== false }; }) });
 }
 
 // POST /api/bank/institutions/:id/settings { color, slogan, atmFee, loanRatePct, savingsBp, feeBp }
@@ -196,6 +252,10 @@ export async function instSettingsSave(request, env, ctx, url, params) {
     next.atmFee = intIn(b.atmFee, 0, ATM_FEE_MAX, cur.atmFee);
     next.loanRatePct = intIn(b.loanRatePct, LOAN_RATE_PCT[0], LOAN_RATE_PCT[1], cur.loanRatePct);
     next.savingsBp = intIn(b.savingsBp, 0, SAVINGS_BP_MAX, cur.savingsBp);
+    next.lendingOn = b.lendingOn === undefined ? cur.lendingOn !== false : Boolean(b.lendingOn);
+    next.cardsOn = b.cardsOn === undefined ? cur.cardsOn !== false : Boolean(b.cardsOn);
+    next.reserve = intIn(b.reserve, 0, 1_000_000_000_00, cur.reserve || 0);
+    next.maxLoan = intIn(b.maxLoan, 0, 1_000_000_000_00, cur.maxLoan || 0);
   } else if (c.institution === "network") next.feeBp = intIn(b.feeBp, 0, NETWORK_FEE_MAX_BP, cur.feeBp);
   await sql`UPDATE companies SET inst_settings = ${JSON.stringify(next)}::jsonb WHERE id = ${c.id}`;
   return json({ ok: true, settings: next, message: `${c.name} settings saved.` });
@@ -283,6 +343,80 @@ export async function inviteCard(request, env, ctx, url, params) {
   if (!r) throw new HttpError(409, `${pl.gamertag} is already invited to ${p.name}.`);
   await tell(env, sql, pl.xuid, `You're invited: ${p.name}`, `${c.name} invited you to the ${p.name}. Get it in #Bank > Cards, or /bank in game.`);
   return json({ ok: true, message: `${pl.gamertag} is invited to ${p.name}.` });
+}
+// POST /api/bank/card/request { product, note }: a player asks a bank for one of its invite-only cards.
+export async function requestCard(request, env) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  await rateLimit(env, "POLL_LIMITER", `cardreq:${who.user.id}`);
+  const b = await readJson(request);
+  const [p] = await sql`SELECT p.*, c.name AS bank_name, c.owner_xuid FROM bank_card_products p JOIN companies c ON c.id = p.bank_id AND c.status = 'active'
+                         WHERE p.id = ${Math.floor(Number(b.product) || 0)}::bigint AND p.active`;
+  if (!p) throw new HttpError(404, "That card isn't offered any more.");
+  if (!p.invite_only) throw new HttpError(400, `Anyone can get the ${p.name}: no request needed.`);
+  const [inv] = await sql`SELECT id FROM bank_card_invites WHERE product_id = ${Number(p.id)} AND xuid = ${who.xuid} AND used_at IS NULL`;
+  if (inv) throw new HttpError(409, `You're already invited to the ${p.name}. Get it in #Bank > Cards.`);
+  const note = String(b.note || "").trim() ? await clean(sql, String(b.note), 300, "Message") : "";
+  const [cur] = await sql`SELECT status, decided_at FROM bank_card_requests WHERE product_id = ${Number(p.id)} AND xuid = ${who.xuid}`;
+  if (cur?.status === "pending") throw new HttpError(409, `You already asked for the ${p.name}. ${p.bank_name} will answer soon.`);
+  if (cur?.status === "declined" && cur.decided_at && Date.now() - new Date(cur.decided_at).getTime() < 7 * 86_400_000) throw new HttpError(429, `${p.bank_name} said no recently. You can ask again a week after.`);
+  const [rq] = await sql`INSERT INTO bank_card_requests (product_id, xuid, name, note) VALUES (${Number(p.id)}::bigint, ${who.xuid}::text, ${who.name}::text, ${note}::text)
+            ON CONFLICT (product_id, xuid) DO UPDATE SET status = 'pending', note = EXCLUDED.note, name = EXCLUDED.name, created_at = now(), decided_at = NULL, decided_by = NULL RETURNING id`;
+  if (note) await sql`INSERT INTO bank_card_request_msgs (request_id, from_bank, body) VALUES (${Number(rq.id)}::bigint, false, ${note}::text)`;
+  if (p.owner_xuid) await tell(env, sql, p.owner_xuid, `Card request: ${p.name}`, `${who.name} asked for the ${p.name}${note ? `: "${note}"` : ""}. Answer in the Galaxy Bank app > Manage > Card types.`).catch(() => {});
+  return json({ ok: true, message: `Request sent. ${p.bank_name} will let you know.` });
+}
+// GET /api/bank/card/requests: your card requests and their chats (the bank's side shows as the bank, never the person who answered).
+export async function myRequests(request, env) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  const rows = await sql`SELECT r.id, r.product_id, r.status, r.created_at, r.decided_at, p.name AS product, c.name AS bank FROM bank_card_requests r
+                          JOIN bank_card_products p ON p.id = r.product_id JOIN companies c ON c.id = p.bank_id WHERE r.xuid = ${who.xuid} ORDER BY r.id DESC LIMIT 30`;
+  const msgs = rows.length ? await sql`SELECT request_id, from_bank, body, created_at FROM bank_card_request_msgs WHERE request_id = ANY(${rows.map((r) => Number(r.id))}::bigint[]) ORDER BY id` : [];
+  return json({ ok: true, requests: rows.map((r) => ({ id: Number(r.id), productId: Number(r.product_id), product: r.product, bank: r.bank, status: r.status, at: r.created_at, decidedAt: r.decided_at,
+    messages: msgs.filter((x) => Number(x.request_id) === Number(r.id)).map((x) => ({ fromBank: x.from_bank, from: x.from_bank ? r.bank : "You", body: x.body, at: x.created_at })) })) });
+}
+// POST /api/bank/card/requests/:id/message { message }: the player answers the bank in their request's chat.
+export async function replyRequest(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = linked(await me(request, env, sql));
+  await rateLimit(env, "POLL_LIMITER", `cardreq:${who.user.id}`);
+  const b = await readJson(request);
+  const [r] = await sql`SELECT r.*, p.name AS product, c.owner_xuid FROM bank_card_requests r JOIN bank_card_products p ON p.id = r.product_id JOIN companies c ON c.id = p.bank_id
+                         WHERE r.id = ${Math.floor(Number(params.id) || 0)}::bigint AND r.xuid = ${who.xuid}`;
+  if (!r) throw new HttpError(404, "That request isn't yours.");
+  if (r.status !== "pending") throw new HttpError(409, "The bank already answered this request.");
+  if (!String(b.message || "").trim()) throw new HttpError(400, "Type a message.");
+  const text = await clean(sql, String(b.message), 300, "Message");
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM bank_card_request_msgs WHERE request_id = ${Number(r.id)} AND created_at > now() - interval '1 day' AND NOT from_bank`;
+  if (n >= 20) throw new HttpError(429, "That's a lot of messages today. Wait for the bank to answer.");
+  await sql`INSERT INTO bank_card_request_msgs (request_id, from_bank, body) VALUES (${Number(r.id)}::bigint, false, ${text}::text)`;
+  if (r.owner_xuid) await tell(env, sql, r.owner_xuid, `${who.name} replied: ${r.product}`, `${who.name}: ${text}`).catch(() => {});
+  return json({ ok: true, message: "Sent." });
+}
+// POST /api/bank/institutions/:id/requests { request, approve?, message? }: the bank answers a card request (yes = an invite).
+export async function answerRequest(request, env, ctx, url, params) {
+  const { sql, who, c } = await managed(request, env, params.id);
+  const b = await readJson(request);
+  const [r] = await sql`SELECT r.*, p.name AS product_name FROM bank_card_requests r JOIN bank_card_products p ON p.id = r.product_id
+                         WHERE r.id = ${Math.floor(Number(b.request) || 0)}::bigint AND p.bank_id = ${c.id}`;
+  if (!r) throw new HttpError(404, "That request isn't this bank's.");
+  const text = String(b.message || "").trim() ? await clean(sql, String(b.message), 300, "Message") : "";
+  if (b.approve === undefined) {   // just a message in the request's chat, sent as the bank
+    if (!text) throw new HttpError(400, "Type a message.");
+    await sql`INSERT INTO bank_card_request_msgs (request_id, from_bank, body) VALUES (${Number(r.id)}::bigint, true, ${text}::text)`;
+    await tell(env, sql, r.xuid, `${c.name}: about your ${r.product_name} request`, `${c.name}: ${text} Reply in #Bank > Cards > Get a card.`).catch(() => {});
+    return json({ ok: true, message: `Sent as ${c.name}.` });
+  }
+  if (r.status !== "pending") throw new HttpError(409, "That request was already answered.");
+  if (text) await sql`INSERT INTO bank_card_request_msgs (request_id, from_bank, body) VALUES (${Number(r.id)}::bigint, true, ${text}::text)`;
+  const yes = Boolean(b.approve);
+  await sql`UPDATE bank_card_requests SET status = ${yes ? "approved" : "declined"}, decided_by = ${who.name}, decided_at = now() WHERE id = ${Number(r.id)}`;
+  if (yes) await sql`INSERT INTO bank_card_invites (product_id, xuid, name, invited_by) VALUES (${Number(r.product_id)}::bigint, ${r.xuid}::text, ${r.name}::text, ${who.name}::text)
+                     ON CONFLICT (product_id, xuid) DO UPDATE SET used_at = NULL WHERE bank_card_invites.used_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM bank_cards k WHERE k.product_id = EXCLUDED.product_id AND k.xuid = EXCLUDED.xuid AND k.closed_at IS NULL)`;
+  await tell(env, sql, r.xuid, yes ? `Approved: ${r.product_name}` : `${r.product_name}: not this time`,
+    yes ? `${c.name} approved your request. Get your ${r.product_name} in #Bank > Cards, or /bank in game.` : `${c.name} declined your request for the ${r.product_name}. You can ask again in a week.`).catch(() => {});
+  return json({ ok: true, message: yes ? `${r.name} is invited to the ${r.product_name}.` : `Declined ${r.name}'s request.` });
 }
 // POST /api/bank/primary { bank }: the server owner picks the main bank (where every account opens; no "no bank" any more).
 export async function setPrimary(request, env) {
@@ -446,8 +580,9 @@ async function openCard(env, sql, who, body, cfg, checking) {
     if (kind === "debit" && (await bankOf(sql, who.xuid))) throw new HttpError(400, "Your accounts are at another bank: get its debit card instead.");
     row = { kind, label: kind === "combo" ? "Bank Card" : "Debit Card", color: "#2457eb", product: null, bank: null, network: null, company: null, limit: limitFor(kind, b), fee: 0 };
   } else {
-    const [p] = await sql`SELECT p.*, c.name AS bank_name, c.status AS bank_status FROM bank_card_products p JOIN companies c ON c.id = p.bank_id WHERE p.id = ${Math.floor(Number(pick) || 0)}::bigint`;
+    const [p] = await sql`SELECT p.*, c.name AS bank_name, c.status AS bank_status, c.inst_settings FROM bank_card_products p JOIN companies c ON c.id = p.bank_id WHERE p.id = ${Math.floor(Number(pick) || 0)}::bigint`;
     if (!p || !p.active || p.bank_status !== "active") throw new HttpError(404, "That card isn't offered any more.");
+    if (instSettings({ institution: "bank", inst_settings: p.inst_settings }).cardsOn === false) throw new HttpError(403, `${p.bank_name} isn't giving out new cards right now.`);
     if (p.invite_only) {
       const [inv] = await sql`SELECT id FROM bank_card_invites WHERE product_id = ${Number(p.id)} AND xuid = ${who.xuid} AND used_at IS NULL`;
       if (!inv) throw new HttpError(403, `${p.name} is invite only. ${p.bank_name} chooses who gets one.`);
@@ -745,7 +880,11 @@ export async function lender(sql, xuid, band) {
   const bank = await bankOf(sql, xuid);
   if (!bank) return { bank: null, rateBp: band.rateBp, available: Infinity };
   const acct = await companyAccount(sql, bank.id, bank.name);
-  return { bank, account: acct, rateBp: Math.round((band.rateBp * bank.settings.loanRatePct) / 100), available: num(acct.balance_cents) };
+  // the bank's own rules: lending can be paused, a reserve stays in the account, and one loan can be capped
+  const st = bank.settings;
+  let available = st.lendingOn === false ? 0 : Math.max(0, num(acct.balance_cents) - (st.reserve || 0));
+  if (st.maxLoan > 0) available = Math.min(available, st.maxLoan);
+  return { bank, account: acct, rateBp: Math.round((band.rateBp * st.loanRatePct) / 100), available, paused: st.lendingOn === false };
 }
 // Savings interest for customers of a bank comes from that bank's account (Galaxy Bank's from the server).
 export async function bankSavingsCron(sql) {
@@ -765,6 +904,7 @@ export async function bankSavingsCron(sql) {
 
 export const routes = [
   ["GET", "/api/bank/institutions", listInstitutions],
+  ["GET", "/api/bank/institutions/overview", instOverview],
   ["GET", "/api/bank/institutions/:id/manage", instManage],
   ["POST", "/api/bank/institutions", foundInstitution],
   ["POST", "/api/bank/institutions/:id/settings", instSettingsSave],
@@ -774,6 +914,10 @@ export const routes = [
   ["POST", "/api/bank/primary", setPrimary],
   ["POST", "/api/bank/switch", switchBank],
   ["POST", "/api/bank/card", cardAction],
+  ["POST", "/api/bank/card/request", requestCard],
+  ["GET", "/api/bank/card/requests", myRequests],
+  ["POST", "/api/bank/card/requests/:id/message", replyRequest],
+  ["POST", "/api/bank/institutions/:id/requests", answerRequest],
   ["POST", "/api/bank/card/pay", cardPay],
   ["POST", "/api/bank/standing", addStanding],
   ["POST", "/api/bank/standing/:id/cancel", cancelStanding],

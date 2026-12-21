@@ -1591,6 +1591,16 @@ Find it at galaxymc.us/partner.`,
 - **Organized app:** the Galaxy Bank app now groups its pages under Personal, Business and Banks. On phones, the main pages are in the tab bar and the rest are under More.
 - **Home at a glance:** your credit score, main card and what's due soon now sit right under your balance. The full credit score and tips are on the Credit page.`,
   },
+  {
+    id: "2026-12-21-bank-management-card-requests",
+    title: "Running a bank, and asking for invite-only cards",
+    body: `Bank owners get a proper control room, and every player can now ask for an invite-only card.
+- **Manage, reorganized:** the Galaxy Bank app's Manage page shows everything you run side by side, then splits each bank into Overview, Card types, Customers, Loans, ATMs and branches, and Settings.
+- **Bank controls:** pause lending or new cards with one switch, keep money in reserve that's never lent, and cap the biggest single loan. Overview warns you when the account runs low, a loan goes into default or someone is waiting for an answer.
+- **Know your customers:** see each customer's deposits, savings, cards and what they owe, your business customers, every loan with its progress, and where your ATMs and branches are.
+- **Request a card:** invite-only cards now show in **Get a card** with a Request button. Tell the bank why you want it, and it can ask you questions before it approves or declines.
+- **The bank speaks as the bank:** messages from a bank always show the bank's name, never the person who wrote them.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
