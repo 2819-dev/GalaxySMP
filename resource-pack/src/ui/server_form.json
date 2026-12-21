@@ -165,11 +165,11 @@
  "gsmp_vanilla_long_form@common_dialogs.main_panel_no_buttons": {
   "$title_panel": "common_dialogs.standard_title_label",
   "$title_size": [
-   "100% - 44px",
+   "100% - 28px",
    12
   ],
   "$title_max_size": [
-   "100% - 44px",
+   "100% - 28px",
    12
   ],
   "size": [
@@ -1639,7 +1639,7 @@
           "logo": {
            "type": "image",
            "texture": "textures/ui/galaxysmp_logo",
-           "bilinear": true,
+           "bilinear": false,
            "keep_ratio": true,
            "size": [
             "100%",
@@ -5089,11 +5089,11 @@
  "custom_form@common_dialogs.main_panel_no_buttons": {
   "$title_panel": "common_dialogs.standard_title_label",
   "$title_size": [
-   "100% - 44px",
+   "100% - 28px",
    12
   ],
   "$title_max_size": [
-   "100% - 44px",
+   "100% - 28px",
    12
   ],
   "size": [
@@ -5198,9 +5198,9 @@
          2
         ],
         "color": [
-         0.82,
-         0.85,
-         0.94
+         0.71,
+         0.72,
+         0.84
         ],
         "size": [
          "100% - 8px",

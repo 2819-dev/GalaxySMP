@@ -32,7 +32,7 @@ d["gsmp_title"] = {"type": "label", "size": ["100%", 12], "max_size": ["100%", 1
 for k in ("gsmp_vanilla_long_form@common_dialogs.main_panel_no_buttons", "custom_form@common_dialogs.main_panel_no_buttons"):
     d[k].update(SMOOTH)
     d[k].update({"$use_custom_title_control": True, "$custom_title_label": "server_form.gsmp_title",
-                 "$title_size": ["100% - 44px", 12], "$title_max_size": ["100% - 44px", 12], "$title_offset": [0, 8]})
+                 "$title_size": ["100% - 28px", 12], "$title_max_size": ["100% - 28px", 12], "$title_offset": [0, 8]})
 
 # every screen this file shows (plain menus and the join screens) gets the smooth font through the variables
 for c in d["long_form"]["controls"]:
@@ -43,7 +43,7 @@ for c in d["long_form"]["controls"]:
 d["long_form_scrolling_content"] = {"type": "stack_panel", "size": ["100% - 4px", "100%c"], "orientation": "vertical",
                                     "anchor_from": "top_left", "anchor_to": "top_left", "controls": [
     {"label_offset_panel": {"type": "panel", "size": ["100%", "100%c"], "controls": [
-        {"main_label": {"type": "label", "offset": [4, 2], "color": [0.82, 0.85, 0.94], "size": ["100% - 8px", "default"],
+        {"main_label": {"type": "label", "offset": [4, 2], "color": [0.71, 0.72, 0.84], "size": ["100% - 8px", "default"],
                         "anchor_from": "top_left", "anchor_to": "top_left", "text": "#form_text", "font_type": "smooth"}}]}},
     {"padding": {"type": "panel", "size": ["100%", 6]}},
     {"wrapping_panel": {"type": "panel", "size": ["100%", "100%c"], "controls": [
@@ -96,7 +96,7 @@ def restyle(o):
             o["font_type"] = "smooth"
             o["shadow"] = False
         if o.get("texture") == "textures/ui/galaxysmp_logo":
-            o["bilinear"] = True
+            o["bilinear"] = False      # the real GalaxySMP wordmark is pixel art: keep it sharp
         for v in o.values():
             restyle(v)
     elif isinstance(o, list):

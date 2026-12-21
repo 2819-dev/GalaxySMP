@@ -3,7 +3,7 @@
 Every menu used to pick its own colours, dividers, back buttons and wording. These small helpers give them all the same
 anatomy, so a player always knows where things are:
 
-    title        a bold coloured title (one accent colour per feature)
+    title        a bold white title
     intro        a short grey sentence under the title, then a thin divider
     section      a small "LABEL" heading that splits a long page
     kv / stat    "Label   value" rows, labels grey, values white
@@ -28,8 +28,8 @@ SAY = {"good": "§a", "warn": "§e", "bad": "§c", "info": "§7"}
 
 
 def title(text, feature="home"):
-    """A form title in the feature's colour."""
-    return f"§l{ACCENT.get(feature, '§b')}{text}"
+    """A form title: bold white (2.116: one calm colour everywhere, like the website; `feature` is kept for callers)."""
+    return f"§l§f{text}"
 
 
 def intro(text, divider=True):
