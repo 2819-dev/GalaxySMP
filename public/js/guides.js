@@ -137,10 +137,14 @@ A plot with a mortgage can't be sold or rented out until it's paid off. See your
 - Sell shares on the **stock exchange** to raise money.` },
   { id: "logos-and-signs", group: "Money and business", icon: "image", title: "Logos and logo signs",
     summary: "Make a logo for your business and put it on banners and signs of any size.",
-    keywords: "logo maker brand branding design picture image banner sign hanging logo sign logo banner business storefront",
+    keywords: "logo maker brand branding design picture image banner sign hanging logo sign logo banner business storefront pixel draw icon font color",
     body: `## Make a logo
 Open **Galaxy Business > Companies > your company > Logo and brand**, or **Settings > Logo maker**.
-- Pick an icon, a layout, a font and colors, or tap through the ready-made ideas. You can also upload a picture.
+- **Ideas** shows ready-made logos for your name. Tap one, then change anything. **Show me more** can keep your icon, colors or letters.
+- **Words, Icon, Layout, Colors and Background** each change one part: 18 fonts, over 300 icons you can search, round seals, ribbons and crests, 3D letters, patterns and borders.
+- **Draw your own** (under Icon) lets you make a pixel icon, 16 x 16 or 32 x 32.
+- **Upload a picture** can take away a plain background and cut off empty edges.
+- See your logo on a wall, hanging, or small before you save. **Undo** takes back any step.
 - **Save** keeps it in your designs (up to 40). Founders and Co-Founders can set one as the company's logo, and it then shows on the company page and its invoices.
 
 ## Put it up in game

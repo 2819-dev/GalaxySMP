@@ -1930,6 +1930,20 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
 
 All of this uses **GalaxyLink 2.160.0**.`,
   },
+
+  {
+    id: "2026-12-21-logo-maker-2",
+    title: "A bigger, better logo maker",
+    body: `The logo maker in Galaxy Business has been rebuilt.
+- **Ideas first:** it opens with ready-made logos for your business name, with icons that match it. Like one part? **Show me more** can keep your icon, colors or letters.
+- **New looks:** round seals, arched names, ribbons, crests and two-part logos, with 3D, shadow, outline and glow letters, patterned backgrounds and borders.
+- **More to choose from:** 18 fonts, 24 color sets and more than 300 icons you can search.
+- **Draw your own icon:** a pixel editor with fill, mirror and undo.
+- **Cleaner uploads:** take away a plain background and cut off empty edges.
+- **Easier to use:** undo and redo, a preview on a wall, hanging or at small sizes, and a warning with a one-tap fix when the colors are hard to read.
+
+Logos you already made stay as they are, and you can open them in the new editor. Find it under **Logo and brand** in your company or **Settings > Logo maker**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

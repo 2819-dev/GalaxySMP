@@ -6,6 +6,15 @@ Fonts in this folder are used by the Galaxy Business logo maker. Each is license
 - oswald: Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
 - righteous: Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Name "Righteous"
 - cinzel: Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+- bangers: Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)
+- lobster: Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name "Lobster".
+- alfa-slab-one: Copyright 2016 The Alfa Slab One Project Authors (http://www.jmsole.cl | info@jmsole.cl), with Reserved Font Name "Alfa Slab".
+- black-ops-one: Copyright 2022 The PinyonScript Project Authors (https://github.com/SorkinType/Black-Ops)
+- fredoka: Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
+- bungee: Copyright 2023 The Bungee Project Authors (https://github.com/djrrb/Bungee)
+- monoton: Copyright (c) 2011, Vernon Adams (vern@newtypography.co.uk) with Reserved Font Name 'Monoton'. All rights reserved.
+- russo-one: Copyright (c) 2011-2012, Jovanny Lemonad (lemonad@jovanny.ru), with Reserved Font Name "Russo"
+- great-vibes: Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)
 
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 -----------------------------------------------------------

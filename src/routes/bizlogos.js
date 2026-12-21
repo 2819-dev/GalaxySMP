@@ -97,7 +97,7 @@ export async function save(request, env) {
   if (kind === "logo" && body.spec && typeof body.spec === "object") {
     spec = JSON.stringify(body.spec);
     if (spec.length > MAX_SPEC) throw new HttpError(400, "That design is too large to save.");
-    for (const text of [body.spec.name, body.spec.tag]) if (text) await clean(sql, String(text), 60, "Logo text");   // the same word filter as company names
+    for (const text of [body.spec.name, body.spec.tag, body.spec.ini]) if (text) await clean(sql, String(text), 60, "Logo text");   // the same word filter as company names
   }
   const company = body.companyId ? await leadOf(sql, who, body.companyId) : null;
   const key = newKey();   // a new picture always gets a new address, so nobody keeps seeing the old one
