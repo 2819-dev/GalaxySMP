@@ -1962,6 +1962,20 @@ Logos you already made stay as they are, and you can open them in the new editor
 
 **Needs the update:** streets, addresses and GPS need **GalaxyLink 2.162.0** and the new GalaxySMP add-on (icons 1.65.0, blocks 1.0.67).`,
   },
+  {
+    id: "2026-12-21-malls-roles-permits",
+    title: "Run a mall, more roles and more permits",
+    body: `Galaxy Business now has everything you need to run a mall, plus more ways to share the work.
+- **Malls:** a new **Mall** tab holds all your stores, floor by floor. Add a whole row at once, set the weekly rent and see who rents what.
+- **Rent by itself:** rent is collected every week from each store's bank account, and you can see who is late.
+- **Applications and offers:** companies can apply for a free store on your company page, or you can offer them one.
+- **Requests and announcements:** stores can ask for a repair or a change, and you can notify every store at once.
+- **Eight new team roles,** such as Assistant Manager, Human Resources, Warehouse Manager and Mall Manager. Founders can also **make their own roles** and pick what each one can do.
+- **Eight new permits:** pop-up store, market day, construction, demolition, street closure, live show, fireworks and filming. There are new licenses for malls, hotels and entertainment too.
+- **Easier to manage:** your company's HQ lists every tool in one place, and settings open right in the workspace.
+
+If you rent a store in a mall, you find it in your company's **Locations** tab.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
