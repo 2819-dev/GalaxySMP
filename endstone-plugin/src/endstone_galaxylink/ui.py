@@ -19,7 +19,7 @@ Everything here is plain text in, plain text out (no game objects), so it is che
 # one accent per feature, so a glance at the title colour says where you are
 ACCENT = {"home": "§b", "help": "§b", "pets": "§d", "money": "§a", "shop": "§e", "social": "§3", "play": "§c", "build": "§6",
           "staff": "§5", "progress": "§6", "info": "§b"}
-DIVIDER = "§8" + "-" * 26
+DIVIDER = ""   # 2.126: no dashed line (the rows are cards now; a blank line is enough)
 BACK_ICON = "textures/ui/gsmp_mi_back"
 CLOSE_ICON = "textures/ui/gsmp_mi_close"
 SUB_MAX = 46            # a button's grey line is clipped past about this many characters (2.113: the window is wider)
@@ -33,7 +33,7 @@ def title(text, feature="home"):
 
 
 def intro(text, divider=True):
-    """The grey line under a title (and a thin divider so the rows below stand apart)."""
+    """The grey line under a title (and a blank line so the rows below stand apart)."""
     return f"§7{text}§r" + (f"\n{DIVIDER}" if divider else "")
 
 

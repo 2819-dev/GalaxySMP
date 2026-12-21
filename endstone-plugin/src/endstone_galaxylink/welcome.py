@@ -790,7 +790,7 @@ class Welcome:
             items.append(("§l+ Set a home here§r\n§7" + (f"{len(homes)}/{limit} homes" if homes else "Save this spot"), "textures/ui/gsmp_mi_add",
                           lambda p: self.home_name_form(p)))
             for i, h in enumerate(homes):
-                mark = "§e» " if i == sel else ""
+                mark = "§b» " if i == sel else ""
                 items.append((f"{mark}§l{h['name']}§r\n{self.spot_line(h['spot'])}", h["icon"],
                               lambda p, i=i: self.play_select(p, i)))
             if homes:
@@ -826,7 +826,7 @@ class Welcome:
                 else:
                     if k == sel:
                         chosen = v
-                    mark = "§e» " if k == sel else ""
+                    mark = "§b» " if k == sel else ""
                     star = "§e★ " if v["name"].lower() in [n.lower() for n in self.featured()] else ""
                     pop = "  §6Popular this week" if v["owner"] in hot else ""
                     items.append((f"{mark}{star}§l{v['name']}§r\n§7by {v['ownerName']} · {v['visits']} visit{'s' if v['visits'] != 1 else ''}{pop}",
@@ -861,7 +861,7 @@ class Welcome:
             s = servers[sel]
             for i, v in enumerate(servers):
                 status = "§eComing soon" if v.get("action") == "soon" else f"§a● §7{self.players_on(v)} playing"
-                mark = "§e» " if i == sel else ""
+                mark = "§b» " if i == sel else ""
                 items.append((f"{mark}§l{v['name']}§r\n{status}", image_of(v), lambda p, i=i: self.play_select(p, i, join=True)))
             soon = s.get("action") == "soon"
             view.update(pic=image_of(s), strip=self.stats_line(player, s), name=f"§l{s['name']}", go_text="SOON" if soon else "PLAY",

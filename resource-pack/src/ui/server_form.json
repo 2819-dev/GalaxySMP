@@ -1531,7 +1531,7 @@
      "type": "label",
      "text": "$header_text",
      "shadow": false,
-     "font_scale_factor": 1.25,
+     "font_scale_factor": 1.15,
      "color": [
       1,
       1,
@@ -2515,9 +2515,9 @@
      "text": "#form_button_text",
      "shadow": false,
      "color": [
-      1,
-      0.9,
-      0.45
+      0.56,
+      0.6,
+      0.78
      ],
      "bindings": [
       {
@@ -2541,7 +2541,7 @@
       2,
       -6
      ],
-     "font_scale_factor": 1.1,
+     "font_scale_factor": 0.9,
      "font_type": "smooth"
     }
    }
@@ -2965,15 +2965,20 @@
                   {
                    "strip": {
                     "type": "image",
-                    "texture": "textures/ui/Black",
-                    "alpha": 0.6,
+                    "texture": "textures/ui/White",
+                    "alpha": 0.8,
                     "size": [
                      "100%",
                      15
                     ],
                     "anchor_from": "bottom_middle",
                     "anchor_to": "bottom_middle",
-                    "layer": 2
+                    "layer": 2,
+                    "color": [
+                     0.06,
+                     0.07,
+                     0.16
+                    ]
                    }
                   },
                   {

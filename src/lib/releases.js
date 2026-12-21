@@ -1431,6 +1431,14 @@ Find it at galaxymc.us/partner.`,
 - **Live info:** friends online, your daily reward, the next event and players online are right under the buttons.
 - **Needs the update:** this uses **icons pack 1.50.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.125.0**.`,
   },
+  {
+    id: "2026-12-21-calmer-menus",
+    title: "Cleaner menus everywhere",
+    body: `More polish for the in-game menus.
+- **Servers, Homes & Warps:** quieter headings and a navy info strip on the pictures, in the same style as the new Main Menu.
+- **Every menu:** the dashed line under a menu's description is gone, so menus look cleaner.
+- **Needs the update:** this uses **icons pack 1.51.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.126.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

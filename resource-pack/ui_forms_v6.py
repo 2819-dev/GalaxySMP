@@ -170,5 +170,26 @@ d["gsmp_main_face"] = {"type": "image", "texture": "$face_texture", "size": ["10
                "bindings": [{"binding_name": "#form_button_text", "binding_type": "collection", "binding_collection_name": "form_buttons"}]}}]}
 d["gsmp_in_buttons"].update({"from": [-12, 0], "to": [0, 0]})
 
+# 2.126: the Servers, Homes & Warps screen and the info pages in the same calm style
+def find(o, name):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k.split("@")[0] == name and isinstance(v, dict):
+                return v
+            r = find(v, name)
+            if r is not None:
+                return r
+    elif isinstance(o, list):
+        for v in o:
+            r = find(v, name)
+            if r is not None:
+                return r
+hdr = find(d["gsmp_server_card"], "header")
+hdr.update({"color": [0.56, 0.6, 0.78], "font_scale_factor": 0.9})
+strip = find(d["gsmp_servers_screen"], "strip")
+strip.update({"texture": "textures/ui/White", "color": [0.06, 0.07, 0.16], "alpha": 0.8})
+title = find(d["gsmp_header"], "title")
+title.update({"font_scale_factor": 1.15, "color": [1, 1, 1]})
+
 open(P, "w").write(head + json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 print("app-style forms written")

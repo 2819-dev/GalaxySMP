@@ -30,7 +30,7 @@ class FakePlayer:
 def test_title_and_intro():
     assert ui.title("Pets", "pets") == "§l§fPets"
     assert ui.title("X", "nope") == "§l§fX"
-    assert strip(ui.intro("Hello")).startswith("Hello\n---")
+    assert strip(ui.intro("Hello")) == "Hello\n"
     assert ui.intro("Hello", divider=False) == "§7Hello§r"
 
 
