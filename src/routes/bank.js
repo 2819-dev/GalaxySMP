@@ -870,6 +870,7 @@ export async function pluginCharges(request, env) {
 }
 // POST /api/plugin/bank/deposits { deposits: [{ ref, company, cents, memo }] } -> { done: [refs], rejected: [refs] }
 // Sales in game for a company (Cash Registers, shop chests in its plot) go into the company account.
+// company "government": police fines, bail and court fees go into the government's account.
 export async function pluginDeposits(request, env) {
   const sql = await pluginOnly(request, env);
   const body = await readJson(request, 262144);
@@ -877,6 +878,19 @@ export async function pluginDeposits(request, env) {
   for (const d of (Array.isArray(body.deposits) ? body.deposits : []).slice(0, 200)) {
     const ref = String(d?.ref || "").slice(0, 64), company = Math.floor(Number(d?.company) || 0), cents = Math.round(Number(d?.cents));
     if (!ref) continue;
+    if (d?.company === "government") {   // police fines, bail and court fees (GalaxyLink police.py)
+      if (!(cents > 0 && cents <= MAX_AMOUNT)) { rejected.push(ref); continue; }
+      try {
+        const gov = await government(sql);
+        // no government yet: the money just leaves the economy (a fine is still a fine)
+        if (gov) await credit(sql, (await companyAccount(sql, gov.id, gov.name)).id, cents, "fine", String(d.memo || "Fine").slice(0, 120), ref);
+        done.push(ref);
+      } catch (e) {
+        if (/duplicate key/.test(String(e.message))) done.push(ref);
+        else console.error("government deposit failed", e);
+      }
+      continue;
+    }
     if (!company || !(cents > 0 && cents <= MAX_AMOUNT)) { rejected.push(ref); continue; }
     try {
       if (await companyIncome(env, sql, company, cents, "sale", String(d.memo || "Sale in game").slice(0, 120), ref)) done.push(ref);

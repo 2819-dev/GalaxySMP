@@ -107,5 +107,29 @@
   },
   "galaxysmp:bank_counter": {
     "sound": "stone"
+  },
+  "galaxysmp:police_desk": {
+    "sound": "stone"
+  },
+  "galaxysmp:jail_bunk": {
+    "sound": "metal"
+  },
+  "galaxysmp:cell_door": {
+    "sound": "metal"
+  },
+  "galaxysmp:wanted_board": {
+    "sound": "wood"
+  },
+  "galaxysmp:police_barrier": {
+    "sound": "metal"
+  },
+  "galaxysmp:judge_bench": {
+    "sound": "wood"
+  },
+  "galaxysmp:witness_stand": {
+    "sound": "wood"
+  },
+  "galaxysmp:court_bench": {
+    "sound": "wood"
   }
 }

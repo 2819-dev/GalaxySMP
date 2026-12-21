@@ -197,6 +197,15 @@ class Bank:
                               "owner": str(owner), "owner_name": str(owner_name or "")[:32], "at": time.time()})
         self.save()
 
+    def government_income(self, cents, memo):
+        """Money for the government (police fines, bail, court fees): into its bank account through the website.
+        When the server has no government yet, the website takes it out of the economy."""
+        if cents <= 0:
+            return
+        self.deposits.append({"ref": uuid.uuid4().hex, "company": "government", "cents": int(cents), "memo": str(memo)[:120],
+                              "owner": "", "owner_name": "", "at": time.time()})
+        self.save()
+
     # ---------- ATMs and counters ----------
     def on_interact(self, event):
         """Tapping an ATM or a Bank Counter opens the bank there. Runs before the plot rules. True when handled."""
@@ -324,7 +333,7 @@ class Bank:
             self.unbanked = {int(x) for x in out["unbanked"] if str(x).isdigit()}
         rejected = set(out["rejected"])
         for d in self.deposits:
-            if d["ref"] in rejected:   # the company is gone: the money goes to the owner's balance
+            if d["ref"] in rejected and d.get("owner"):   # the company is gone: the money goes to the owner's balance
                 self.eco.add(d["owner"], d.get("owner_name") or None, d["cents"])
         gone = set(out["deposited"]) | rejected
         if gone:

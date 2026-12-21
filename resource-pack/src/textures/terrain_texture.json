@@ -109,6 +109,30 @@
     },
     "galaxysmp_bank_counter": {
       "textures": "textures/blocks/galaxysmp_bank_counter"
+    },
+    "galaxysmp_police_desk": {
+      "textures": "textures/blocks/galaxysmp_police_desk"
+    },
+    "galaxysmp_jail_bunk": {
+      "textures": "textures/blocks/galaxysmp_jail_bunk"
+    },
+    "galaxysmp_cell_door": {
+      "textures": "textures/blocks/galaxysmp_cell_door"
+    },
+    "galaxysmp_wanted_board": {
+      "textures": "textures/blocks/galaxysmp_wanted_board"
+    },
+    "galaxysmp_police_barrier": {
+      "textures": "textures/blocks/galaxysmp_police_barrier"
+    },
+    "galaxysmp_judge_bench": {
+      "textures": "textures/blocks/galaxysmp_judge_bench"
+    },
+    "galaxysmp_witness_stand": {
+      "textures": "textures/blocks/galaxysmp_witness_stand"
+    },
+    "galaxysmp_court_bench": {
+      "textures": "textures/blocks/galaxysmp_court_bench"
     }
   }
 }

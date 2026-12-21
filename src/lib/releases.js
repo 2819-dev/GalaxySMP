@@ -1660,6 +1660,18 @@ Find it at galaxymc.us/partner.`,
     title: "PM Bank has a new logo",
     body: `PM Bank's logo has been redesigned: a bold P set in front of an M so the two letters interlock, in two shades of green, next to the name PM Bank. It appears on every PM Bank card and on your balance in #Bank and the Galaxy Bank app when PM Bank is your bank.`,
   },
+  {
+    id: "2026-12-21-police-and-courts",
+    title: "Police and courts",
+    body: `GalaxySMP now has a police force and a court, with furniture for the police stations and courthouses being built in the city.
+- **Police officers** can fine players near them and arrest them. Fines are due in a few days: pay them with **/police** (cash or card) or contest them in court. Overdue fines are taken from your money, and until then you're on the Wanted Board.
+- **Jail:** prisoners stay in their cell until their time is up, and their time only counts while they're online. Bail can get you out early after an arrest.
+- **Report a crime** at a Police Desk or with /police, and officers will look into it.
+- **Courts:** take a player to court for a crime or for money they owe you with **/court**, or contest a fine. Tell your side at a Witness Stand. Judges rule from the Judge's Bench and can order a fine, jail time or a payment to the other side. Rulings are public.
+- **New furniture:** Police Desk, Jail Bunk, Cell Door (only police can open it), Wanted Board, Police Barrier, Judge's Bench, Witness Stand and Court Bench. Staff place them, so they can't be crafted.
+- Fines, bail and court fees go into the government's account in #Bank.
+- **Needs the update:** this uses **icons pack 1.57.0** and **blocks pack 1.0.59** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.142.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

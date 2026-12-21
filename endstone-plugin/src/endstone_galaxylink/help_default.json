@@ -212,6 +212,16 @@
    "example": "/car"
   },
   {
+   "command": "/police",
+   "description": "Police: pay or contest your fines, report a crime, see the Wanted Board and your record. Officers fine and arrest players here.",
+   "example": "/police"
+  },
+  {
+   "command": "/court",
+   "description": "The court: take a player to court for a crime or money they owe you, follow your cases and read past rulings. Give statements at a Witness Stand.",
+   "example": "/court"
+  },
+  {
    "command": "/winter",
    "description": "The winter event (December to 6 January): your gift calendar (a gift every day you join in December), the Snowball Fight and the Winter Shop.",
    "example": "/winter"
