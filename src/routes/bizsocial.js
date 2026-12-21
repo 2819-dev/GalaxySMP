@@ -60,9 +60,9 @@ export function imageUrl(x) {
 const firstImage = (arr) => (Array.isArray(arr) ? arr.map(imageUrl).find(Boolean) || null : null);
 // Where each kind of thing lives in the app (one place to change if a page moves).
 export const HREF = {
-  talent: (id) => `#/talent/${encodeURIComponent(id)}`,
+  talent: (id) => `#/in/${encodeURIComponent(id)}`,
   company: (id) => `#/c/${Number(id)}`,
-  post: (id) => `#/showcase/${Number(id)}`,
+  post: (id) => `#/post/${Number(id)}`,
   project: (id) => `#/projects/${Number(id)}`,
   gig: (id) => `#/gigs/${Number(id)}`,
 };
