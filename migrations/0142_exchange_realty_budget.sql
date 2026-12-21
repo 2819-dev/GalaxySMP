@@ -1,5 +1,5 @@
 -- Stock exchange (player offers and trades), real estate agents and their deals, and the government budget (spending and town projects).
--- Also in src/lib/autoschema.js ("0140_exchange_realty_budget").
+-- Also in src/lib/autoschema.js ("0142_exchange_realty_budget").
 CREATE TABLE IF NOT EXISTS stock_offers (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, side text NOT NULL CHECK (side IN ('ask', 'bid')), xuid text NOT NULL, name text NOT NULL DEFAULT '', shares integer NOT NULL CHECK (shares >= 0), shares_total integer NOT NULL, price_cents bigint NOT NULL CHECK (price_cents > 0), cost_cents bigint NOT NULL DEFAULT 0, status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'filled', 'cancelled')), created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS stock_offers_book ON stock_offers (company_id, side, price_cents) WHERE status = 'open';
 CREATE INDEX IF NOT EXISTS stock_offers_xuid ON stock_offers (xuid) WHERE status = 'open';
@@ -15,4 +15,4 @@ CREATE INDEX IF NOT EXISTS realty_deals_agent ON realty_deals (agent_xuid);
 CREATE TABLE IF NOT EXISTS gov_projects (id bigserial PRIMARY KEY, town_id bigint REFERENCES towns(id) ON DELETE SET NULL, town_name text NOT NULL DEFAULT '', title text NOT NULL, about text NOT NULL DEFAULT '', cents bigint NOT NULL CHECK (cents > 0), asked_by_xuid text NOT NULL, asked_by_name text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed', 'funded', 'declined', 'done')), answer text NOT NULL DEFAULT '', decided_by text, decided_at timestamptz, done_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS gov_spending (id bigserial PRIMARY KEY, gov_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, category text NOT NULL, cents bigint NOT NULL, purpose text NOT NULL, to_kind text NOT NULL, to_name text NOT NULL DEFAULT '', to_ref text, project_id bigint REFERENCES gov_projects(id) ON DELETE SET NULL, by_name text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS gov_spending_gov ON gov_spending (gov_id, id DESC);
-INSERT INTO schema_migrations (version) VALUES ('0140_exchange_realty_budget') ON CONFLICT DO NOTHING;
+INSERT INTO schema_migrations (version) VALUES ('0142_exchange_realty_budget') ON CONFLICT DO NOTHING;

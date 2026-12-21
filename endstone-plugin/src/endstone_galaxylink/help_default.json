@@ -208,8 +208,18 @@
   },
   {
    "command": "/car",
-   "description": "Your cars: bring one to you, put it away, lock the doors and give friends a key. Cars and driver's licenses come from the DMV.",
+   "description": "Your cars: bring one to you, put it away, lock the doors, give friends a key, fuel, insurance, and a tow truck after a crash. Cars and driver's licenses come from the DMV.",
    "example": "/car"
+  },
+  {
+   "command": "/police",
+   "description": "Police: pay or contest your fines, report a crime, see the Wanted Board and your record. Officers fine and arrest players here.",
+   "example": "/police"
+  },
+  {
+   "command": "/court",
+   "description": "The court: take a player to court for a crime or money they owe you, follow your cases and read past rulings. Give statements at a Witness Stand.",
+   "example": "/court"
   },
   {
    "command": "/winter",

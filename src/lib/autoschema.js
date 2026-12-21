@@ -1040,7 +1040,25 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS bank_card_requests_open ON bank_card_requests (product_id) WHERE status = 'pending'",
     "INSERT INTO schema_migrations (version) VALUES ('0139_card_requests') ON CONFLICT DO NOTHING",
   ]],
-  ["0140_exchange_realty_budget", [
+  // Server map places (src/routes/mapplaces.js): landmarks (staff), business pins and player places.
+  ["0140_map_places", [
+    "CREATE TABLE IF NOT EXISTS map_places (id bigserial PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('landmark', 'business', 'place')), name text NOT NULL, about text NOT NULL DEFAULT '', x integer NOT NULL, z integer NOT NULL, user_id bigint REFERENCES users(id) ON DELETE SET NULL, maker_name text NOT NULL DEFAULT '', company_id bigint REFERENCES companies(id) ON DELETE CASCADE, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), removed_at timestamptz, removed_by bigint)",
+    "CREATE INDEX IF NOT EXISTS map_places_live ON map_places (kind) WHERE removed_at IS NULL",
+    "CREATE INDEX IF NOT EXISTS map_places_user ON map_places (user_id) WHERE removed_at IS NULL",
+    "INSERT INTO schema_migrations (version) VALUES ('0140_map_places') ON CONFLICT DO NOTHING",
+  ]],
+  // The Galaxy Gazette, the daily newspaper (src/routes/newspaper.js).
+  ["0141_newspaper", [
+    "CREATE TABLE IF NOT EXISTS newspaper_editions (id bigserial PRIMARY KEY, day date NOT NULL UNIQUE, number integer NOT NULL, headline text NOT NULL DEFAULT '', digest jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE TABLE IF NOT EXISTS newspaper_articles (id bigserial PRIMARY KEY, user_id bigint REFERENCES users(id) ON DELETE SET NULL, xuid text, author text NOT NULL, title text NOT NULL, section text NOT NULL DEFAULT 'news', body text NOT NULL, status text NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted', 'approved', 'rejected', 'published')), front boolean NOT NULL DEFAULT false, note text NOT NULL DEFAULT '', from_game boolean NOT NULL DEFAULT false, edition_id bigint REFERENCES newspaper_editions(id) ON DELETE SET NULL, reviewed_by bigint, reviewed_at timestamptz, published_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz)",
+    "CREATE INDEX IF NOT EXISTS newspaper_articles_status_idx ON newspaper_articles (status, id) WHERE deleted_at IS NULL",
+    "CREATE INDEX IF NOT EXISTS newspaper_articles_edition_idx ON newspaper_articles (edition_id)",
+    "CREATE INDEX IF NOT EXISTS newspaper_articles_user_idx ON newspaper_articles (user_id, id DESC)",
+    "CREATE INDEX IF NOT EXISTS newspaper_articles_xuid_idx ON newspaper_articles (xuid, id DESC)",
+    "INSERT INTO schema_migrations (version) VALUES ('0141_newspaper') ON CONFLICT DO NOTHING",
+  ]],
+  // Stock exchange (src/routes/exchange.js), real estate agents (realty.js) and the public government budget (budget.js).
+  ["0142_exchange_realty_budget", [
     "CREATE TABLE IF NOT EXISTS stock_offers (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, side text NOT NULL CHECK (side IN ('ask', 'bid')), xuid text NOT NULL, name text NOT NULL DEFAULT '', shares integer NOT NULL CHECK (shares >= 0), shares_total integer NOT NULL, price_cents bigint NOT NULL CHECK (price_cents > 0), cost_cents bigint NOT NULL DEFAULT 0, status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'filled', 'cancelled')), created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())",
     "CREATE INDEX IF NOT EXISTS stock_offers_book ON stock_offers (company_id, side, price_cents) WHERE status = 'open'",
     "CREATE INDEX IF NOT EXISTS stock_offers_xuid ON stock_offers (xuid) WHERE status = 'open'",
@@ -1056,7 +1074,7 @@ export const PENDING = [
     "CREATE TABLE IF NOT EXISTS gov_projects (id bigserial PRIMARY KEY, town_id bigint REFERENCES towns(id) ON DELETE SET NULL, town_name text NOT NULL DEFAULT '', title text NOT NULL, about text NOT NULL DEFAULT '', cents bigint NOT NULL CHECK (cents > 0), asked_by_xuid text NOT NULL, asked_by_name text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed', 'funded', 'declined', 'done')), answer text NOT NULL DEFAULT '', decided_by text, decided_at timestamptz, done_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())",
     "CREATE TABLE IF NOT EXISTS gov_spending (id bigserial PRIMARY KEY, gov_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, category text NOT NULL, cents bigint NOT NULL, purpose text NOT NULL, to_kind text NOT NULL, to_name text NOT NULL DEFAULT '', to_ref text, project_id bigint REFERENCES gov_projects(id) ON DELETE SET NULL, by_name text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())",
     "CREATE INDEX IF NOT EXISTS gov_spending_gov ON gov_spending (gov_id, id DESC)",
-    "INSERT INTO schema_migrations (version) VALUES ('0140_exchange_realty_budget') ON CONFLICT DO NOTHING",
+    "INSERT INTO schema_migrations (version) VALUES ('0142_exchange_realty_budget') ON CONFLICT DO NOTHING",
   ]],
 ];
 

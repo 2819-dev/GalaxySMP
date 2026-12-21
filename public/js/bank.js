@@ -988,7 +988,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
           h("div", { class: "bk-txmain" }, h("b", { text: `${p.label}: ${p.purpose}` }), h("span", { class: "sx-sub", text: [`To ${p.to}`, p.by ? `by ${p.by}` : "", fmtWhen(p.at)].filter(Boolean).join(" · ") })),
           h("b", { text: `−${money(p.cents)}` })))) : h("p", { class: "sx-empty", text: "The government hasn't spent anything yet." })),
       b.canManage ? h("div", { class: "sx-extra" }, btn("Pay from the budget", spendDialog, "primary")) : null,
-      howItWorks("Property tax, the 1% trading tax on stock exchange sales and real estate agent licenses go into the government's account.",
+      howItWorks("Property tax, police fines and court fees, the 1% trading tax on stock exchange sales and real estate agent licenses go into the government's account.",
         "Whoever runs the government decides how to spend it. Every payment has a category and a reason, and shows here for everybody."));
   }
   function mBudget(view) {

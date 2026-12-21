@@ -8,7 +8,7 @@ const canvas = $("map-view");
 const g = canvas.getContext("2d");
 const view = { x: 0, z: 0, scale: 2 };  // centre (blocks) and pixels per block
 const MIN = 0.25, MAX = 12;
-let info = { regions: [], players: [], markers: [], plots: [], regionSize: 256 };
+let info = { regions: [], players: [], markers: [], plots: [], places: [], towns: [], regionSize: 256 };
 const regions = new Map();      // "rx,rz" -> { v, img (canvas) | null, loading }
 const heads = new Map();        // xuid -> Image
 let follow = null;
@@ -128,6 +128,27 @@ function draw() {
     const text = p.kind === "plot" ? (p.public ? p.label || `${p.owner}'s plot` : p.mine ? "Your plot (private)" : "") : p.label;
     if (text && view.scale >= 1.5 && bx - ax > 60 * dpr) label(text, (ax + bx) / 2, az + 14 * dpr, 11);
   }
+  // towns: a soft circle in the town's colour around its shared plots, with the name
+  for (const t of info.towns || []) {
+    if (!shown("town")) break;
+    const [x, y] = toScreen(t.x, t.z);
+    const r = Math.max(18 * dpr, 48 * view.scale * dpr);
+    if (x < -r || y < -r || x > canvas.width + r || y > canvas.height + r) continue;
+    g.fillStyle = hexA(t.color, 0.16); g.strokeStyle = hexA(t.color, 0.9); g.lineWidth = 2 * dpr;
+    g.setLineDash([8 * dpr, 6 * dpr]);
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.setLineDash([]);
+    pin(x, y, "town", t.color);
+    label(t.name, x, y - 16 * dpr, 13);
+  }
+  // landmarks, businesses and player places
+  for (const p of info.places || []) {
+    if (!shown(p.kind)) continue;
+    const [x, y] = toScreen(p.x, p.z);
+    if (x < -40 || y < -40 || x > canvas.width + 40 || y > canvas.height + 40) continue;
+    pin(x, y, p.kind);
+    if (view.scale >= 0.7 || p.kind === "landmark") label(p.name, x, y - 16 * dpr, p.kind === "landmark" ? 12 : 11);
+  }
   // spawn, warps and other markers
   for (const m of info.markers) {
     const [x, y] = toScreen(m.x, m.z);
@@ -150,11 +171,53 @@ function draw() {
   $("map-empty").hidden = info.regions.length > 0;
 }
 
+// Map pins: one shape per kind, so they read at a glance.
+const PIN = { town: "#2457eb", landmark: "#f5b524", business: "#22c3e6", place: "#ec5fa8" };
+function pin(x, y, kind, color) {
+  const dpr = window.devicePixelRatio || 1;
+  const r = 8 * dpr;
+  g.fillStyle = "rgba(5, 7, 18, .85)";
+  g.beginPath(); g.arc(x, y, r + 2 * dpr, 0, Math.PI * 2); g.fill();
+  g.fillStyle = color || PIN[kind] || "#fff";
+  g.beginPath();
+  if (kind === "landmark") {          // star
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+      g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+  } else if (kind === "business") {   // rounded square
+    g.roundRect(x - r * 0.75, y - r * 0.75, r * 1.5, r * 1.5, 2 * dpr);
+  } else if (kind === "town") {       // house
+    g.moveTo(x, y - r * 0.85); g.lineTo(x + r * 0.8, y - r * 0.1); g.lineTo(x + r * 0.55, y - r * 0.1); g.lineTo(x + r * 0.55, y + r * 0.7);
+    g.lineTo(x - r * 0.55, y + r * 0.7); g.lineTo(x - r * 0.55, y - r * 0.1); g.lineTo(x - r * 0.8, y - r * 0.1);
+  } else {                            // dot
+    g.arc(x, y, r * 0.62, 0, Math.PI * 2);
+  }
+  g.closePath(); g.fill();
+}
+function hexA(hex, a) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  const n = m ? parseInt(m[1], 16) : 0x2457eb;
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
+// Which kinds of places show (the chips above the Places list); plots, shops, spawn and warps always show.
+let filter = "all";
+const shown = (kind) => filter === "all" || filter === kind;
+const placeNear = (wx, wz) => {
+  const near = (q) => Math.abs(q.x - wx) * view.scale < 12 && Math.abs(q.z - wz) * view.scale < 12;
+  const place = (info.places || []).find((p) => shown(p.kind) && near(p));
+  if (place) return place;
+  const town = shown("town") && (info.towns || []).find(near);
+  return town ? { town } : null;
+};
+
 function label(text, x, y, px) {
   const dpr = window.devicePixelRatio || 1;
   g.font = `600 ${px * dpr}px Inter, system-ui, sans-serif`;
   g.textAlign = "center";
   g.lineWidth = 3 * dpr;
+  g.lineJoin = "round";
   g.strokeStyle = "rgba(5, 7, 18, .85)";
   g.strokeText(text, x, y);
   g.fillStyle = "#fff";
@@ -255,15 +318,33 @@ function renderSide() {
     if (follow === p.name) b.classList.add("on");
     return b;
   }) : [Object.assign(document.createElement("p"), { className: "text-3 small", textContent: "Nobody is online in the Overworld." })]));
-  const places = [
+  const chips = $("map-chips");
+  const counts = { town: (info.towns || []).length, landmark: 0, business: 0, place: 0 };
+  for (const p of info.places || []) counts[p.kind] = (counts[p.kind] || 0) + 1;
+  chips.replaceChildren(...[["all", "All"], ["town", "Towns"], ["business", "Businesses"], ["landmark", "Landmarks"], ["place", "Player places"]]
+    .filter(([k]) => k === "all" || counts[k]).map(([k, name]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = `map-chip${filter === k ? " on" : ""}`; b.textContent = k === "all" ? name : `${name} ${counts[k]}`;
+      b.setAttribute("aria-pressed", String(filter === k));
+      b.addEventListener("click", () => { filter = filter === k ? "all" : k; dirty = true; renderSide(); });
+      return b;
+    }));
+  const SUB = { landmark: "Landmark", business: "Business", place: "Player place" };
+  const extra = [
+    ...(info.towns || []).filter(() => shown("town")).map((t) => ({ name: t.name, sub: `Town · ${t.members} member${t.members === 1 ? "" : "s"}`, x: t.x, z: t.z, open: () => openPlace({ town: t }) })),
+    ...(info.places || []).filter((p) => shown(p.kind)).map((p) => ({ name: p.name, sub: p.kind === "business" && p.company ? `Business · ${p.company.name}` : p.kind === "place" ? `${SUB.place} · ${p.by}` : SUB[p.kind], x: p.x, z: p.z, open: () => openPlace(p) })),
+  ];
+  const places = filter !== "all" ? extra : [
+    ...extra,
     ...info.markers.map((m) => ({ name: m.label, sub: m.kind === "warp" ? `Warp · ${m.owner || ""} · tap to visit` : "Spawn", x: m.x, z: m.z, marker: m })),
     ...info.plots.filter((p) => drawable(p) && (p.kind !== "plot" || p.public) && (p.label || p.public)).map((p) => ({ ...p, label: p.label || `${p.owner}'s plot` })).map((p) => ({ name: p.label, sub: p.kind === "shop" ? `Shop${p.owner ? ` · ${p.owner}` : ""}` : p.kind === "area" ? "Area" : `Plot · ${p.owner}`, x: (p.x1 + p.x2) / 2, z: (p.z1 + p.z2) / 2 })),
   ];
   $("map-places").replaceChildren(...(places.length ? places.slice(0, 60).map((p) => sideButton(p.name, p.sub, () => {
     setFollow(null); goTo(p.x, p.z, Math.max(view.scale, 2.5)); closeSide();
     if (p.marker?.kind === "warp") warpCard(p.marker);
+    p.open?.();
   })) :
-    [Object.assign(document.createElement("p"), { className: "text-3 small", textContent: "No places yet." })]));
+    [Object.assign(document.createElement("p"), { className: "text-3 small", textContent: filter === "all" ? "No places yet." : "Nothing here yet." })]));
   const at = info.playersAt ? new Date(info.playersAt) : null;
   $("map-sub").textContent = info.regions.length ? `${info.regions.reduce((n, r) => n + r.chunks, 0).toLocaleString()} chunks mapped${at ? ` · live` : ""}. The world fills in as players explore.` : "The world fills in as players explore.";
 }
@@ -348,7 +429,10 @@ const up = (e) => {
     const r = canvas.getBoundingClientRect();
     const [wx, wz] = toWorld(e.clientX - r.left, e.clientY - r.top);
     const near = (q) => Math.abs(q.x - wx) * view.scale < 14 && Math.abs(q.z - wz) * view.scale < 14;
+    if (picking) { finishPick(wx, wz); downAt = null; return; }
     const player = info.players.find(near);
+    const spot = !player && placeNear(wx, wz);
+    if (spot) { openPlace(spot); downAt = null; return; }
     const warp = !player && info.markers.find((m) => m.kind === "warp" && near(m));
     const plot = !player && !warp && plotAt(wx, wz);
     if (player) setFollow(follow === player.name ? null : player.name);
@@ -397,6 +481,28 @@ function setFollow(name) {
   renderSide();
 }
 
+// Towns, businesses, landmarks and player places (map-places.js)
+function openPlace(p) {
+  import("/js/map-places.js").then((m) => (p.town ? m.townCard(p.town) : m.placeCard(p, () => refresh())));
+}
+// "Add a place": tap the spot on the map, then name it.
+let picking = false;
+function startPick() {
+  if (in3d) toggle3d();
+  picking = true;
+  document.body.classList.add("map-picking");
+  $("map-pick").hidden = false;
+}
+function stopPick() {
+  picking = false;
+  document.body.classList.remove("map-picking");
+  $("map-pick").hidden = true;
+}
+function finishPick(wx, wz) {
+  stopPick();
+  import("/js/map-places.js").then((m) => m.addPlace(Math.floor(wx), Math.floor(wz), () => refresh()));
+}
+
 function warpCard(m) {
   import("/js/map-plot.js").then((mod) => mod.warpCard(m));
 }
@@ -406,8 +512,11 @@ function hover(sx, sy, wx, wz) {
   const tip = $("map-tip");
   const p = info.players.find((q) => Math.abs(q.x - wx) * view.scale < 14 && Math.abs(q.z - wz) * view.scale < 14);
   const warp = !p && info.markers.find((m) => m.kind === "warp" && Math.abs(m.x - wx) * view.scale < 14 && Math.abs(m.z - wz) * view.scale < 14);
-  const plot = !p && !warp && plotAt(wx, wz);
-  const lines = p ? [p.name, follow === p.name ? "Following · tap to stop" : "Online now · tap to follow"]
+  const spot = !p && !warp && placeNear(wx, wz);
+  const plot = !p && !warp && !spot && plotAt(wx, wz);
+  const lines = spot ? (spot.town ? [spot.town.name, `Town · ${spot.town.members} member${spot.town.members === 1 ? "" : "s"} · tap for more`]
+      : [spot.name, `${spot.kind === "business" && spot.company ? spot.company.name : spot.kind === "landmark" ? "Landmark" : `Place by ${spot.by}`} · tap for more`])
+    : p ? [p.name, follow === p.name ? "Following · tap to stop" : "Online now · tap to follow"]
     : warp ? [warp.label, `Warp by ${warp.owner || "a player"} · tap to visit`]
     : !plot ? null
       : plot.kind === "shop" ? [plot.label || "Shop", `Shop${plot.owner ? ` · ${plot.owner}` : ""}`]
@@ -437,6 +546,8 @@ $("map-showcase").addEventListener("click", async () => {
 });
 // galaxymc.us/map#showcase opens the Plot Showcase straight away
 if (location.hash === "#showcase") setTimeout(() => { if (!closeShowcase && $("map-showcase").offsetParent) $("map-showcase").click(); }, 800);
+$("map-add").addEventListener("click", () => (picking ? stopPick() : startPick()));
+$("map-pick-cancel").addEventListener("click", stopPick);
 $("map-zoom-in").addEventListener("click", () => zoom(1.5));
 $("map-zoom-out").addEventListener("click", () => zoom(1 / 1.5));
 $("map-home").addEventListener("click", () => {

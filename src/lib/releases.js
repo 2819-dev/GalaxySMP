@@ -1659,6 +1659,43 @@ Find it at galaxymc.us/partner.`,
     id: "2026-12-21-pm-bank-logo-interlock",
     title: "PM Bank has a new logo",
     body: `PM Bank's logo has been redesigned: a bold P set in front of an M so the two letters interlock, in two shades of green, next to the name PM Bank. It appears on every PM Bank card and on your balance in #Bank and the Galaxy Bank app when PM Bank is your bank.`,
+  },  {
+    id: "2026-12-21-map-places",
+    title: "The Server Map now shows towns, businesses, landmarks and player places",
+    body: `The Server Map has new places to find and visit. Towns appear around their shared plots in the town's colour, businesses can pin where they are, staff mark official landmarks with a gold star, and every player can add up to 5 places worth a visit: a build, a farm or a view. Use "Add a place" on the map and tap the spot. Filter the Places list by Towns, Businesses, Landmarks or Player places, and tap any place to read about it or visit it in game. The map legend colours are fixed too.`,
+  },
+  {
+    id: "2026-12-21-car-crashes-insurance-fuel",
+    title: "Cars: crashes, insurance, fuel and gas stations",
+    body: `Driving just got more real. Type **/car** to see your car's fuel, condition and insurance.
+- **Crashes:** drive into a wall fast and your car breaks down. Nobody gets hurt, but it won't start. Call a tow truck from **/car** to take it to the DMV, then repair it there. A repair costs 10% of the car's price.
+- **Insurance:** insure each car with **Galaxy Insurance** at the DMV, or with a plan sold by a company or bank. Insurance pays its share of tows and repairs, and renews every week. Founders and Co-Founders can sell their own plans in **/car > Insurance**: premiums go to the company's bank account, and claims are paid from the owner's balance.
+- **Fuel:** every car has a tank that empties as you drive. Fill up at a gas station, or call emergency fuel from /car if you run dry.
+- **Gas stations:** buy a **Fuel Pump** at the DMV, place it in your plot and tap it to open your station. You set the price, and sales can go to your company's bank account. Drivers park nearby, tap the pump and pay by cash or card.
+- **Needs the update:** this uses **icons pack 1.57.0** and **blocks pack 1.0.59** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.142.0**.`,
+  },
+  {
+    id: "2026-12-21-galaxy-gazette",
+    title: "The Galaxy Gazette: a daily newspaper written by players",
+    body: `GalaxySMP now has its own newspaper, **The Galaxy Gazette**. Open **#Updates** and choose **The Galaxy Gazette** at the top.
+- **Write for the paper:** send an article with a headline and a section (News, Business, Towns, Events, Builds, Opinion or Fun & games). You can write up to 3 a day, on the website or in game.
+- **Reviewed by staff:** staff read every article before it's printed. They accept it, or send it back with a note so you can fix it.
+- **A new paper every morning:** accepted articles come out together at 8:00 AM Eastern. Each paper also has **Around GalaxySMP**: new players, new towns and mayor elections, new companies, big share price moves and today's events.
+- **In game:** type **/paper** to read today's paper, look at older ones, write an article or see where your articles are. Everyone online hears when a new paper is out.
+- **Notifications:** you'll hear when the paper is out and when your article is accepted. Turn it off in Account settings > Notifications > The Galaxy Gazette.
+- **Needs the update:** /paper uses **GalaxyLink 2.144.0**. The website part works now.`,
+  },
+  {
+    id: "2026-12-21-police-and-courts",
+    title: "Police and courts",
+    body: `GalaxySMP now has a police force and a court, with furniture for the police stations and courthouses being built in the city.
+- **Police officers** can fine players near them and arrest them. Fines are due in a few days: pay them with **/police** (cash or card) or contest them in court. Overdue fines are taken from your money, and until then you're on the Wanted Board.
+- **Jail:** prisoners stay in their cell until their time is up, and their time only counts while they're online. Bail can get you out early after an arrest.
+- **Report a crime** at a Police Desk or with /police, and officers will look into it.
+- **Courts:** take a player to court for a crime or for money they owe you with **/court**, or contest a fine. Tell your side at a Witness Stand. Judges rule from the Judge's Bench and can order a fine, jail time or a payment to the other side. Rulings are public.
+- **New furniture:** Police Desk, Jail Bunk, Cell Door (only police can open it), Wanted Board, Police Barrier, Judge's Bench, Witness Stand and Court Bench. Staff place them, so they can't be crafted.
+- Fines, bail and court fees go into the government's account in #Bank.
+- **Needs the update:** this uses **icons pack 1.58.0** and **blocks pack 1.0.60** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.145.0**.`,
   },
   {
     id: "2026-12-21-stock-exchange",
@@ -1672,14 +1709,16 @@ Buy offers are paid from your bank checking (the money is held until the offer t
     title: "New job: Real estate agent",
     body: `Players can now work as real estate agents. Open Marketplace > Plots > Real estate agents to get your license (a one-time $1,000 fee to the government), set your commission between 0.5% and 10%, and write a short pitch.
 
-Plot and apartment owners can hire an agent for any of their plots. Once the agent accepts, they can list the plot for sale or rent, change the price and take it off the market. When it sells or rents, the agent's commission is paid out of the price automatically and the owner gets the rest. Listings show which agent is handling them, and either side can end a deal at any time.`,
+Plot and apartment owners can hire an agent for any of their plots. Once the agent accepts, they can list the plot for sale or rent, change the price and take it off the market. When it sells or rents, the agent's commission is paid out of the price automatically and the owner gets the rest. Listings show which agent is handling them, and either side can end a deal at any time.
+
+- **Needs the update:** paying agents their commission in game uses **GalaxyLink 2.146.0**. Everything else works now.`,
   },
   {
     id: "2026-12-21-public-budget",
     title: "Public government budget",
     body: `You can now see exactly where the government's money comes from and where it goes. Open #Bank > Banks and choose "See the public budget" (or "Where your tax goes" under Property tax).
 
-The budget shows the government's balance, money in and out over the last 8 weeks, income by source (property tax, the stock trading tax and agent licenses) and spending by category. Every payment is listed with who received it and why. Town mayors can ask the government to fund town projects, and every request and answer is public. Whoever runs the government handles payments and project requests in the Galaxy Bank app under Manage > Budget.`,
+The budget shows the government's balance, money in and out over the last 8 weeks, income by source (property tax, police fines and court fees, the stock trading tax and agent licenses) and spending by category. Every payment is listed with who received it and why. Town mayors can ask the government to fund town projects, and every request and answer is public. Whoever runs the government handles payments and project requests in the Galaxy Bank app under Manage > Budget.`,
   },
 ];
 

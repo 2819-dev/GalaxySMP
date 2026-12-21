@@ -5189,3 +5189,66 @@ html[data-theme="light"] .mk-balance { color: rgb(160,110,8); }
   .tw-tabs { grid-template-columns: repeat(2, 1fr); }
   .tw-chat .tm-msg time { margin-left: auto; }
 }
+
+/* Server map: legend colours (they were all white: ".map-legend i" set the border colour back), place chips, pins and "Add a place" */
+.map-legend i.lg-plot { border-color: rgb(109, 220, 140); background: rgba(109, 220, 140, .15); }
+.map-legend i.lg-public { border-color: rgb(190, 140, 255); background: rgba(190, 140, 255, .2); }
+.map-legend i.lg-shop { border-color: rgb(255, 196, 60); background: rgba(255, 196, 60, .15); }
+.map-legend i.lg-area { border-color: rgb(111, 170, 255); background: rgba(111, 170, 255, .15); }
+.map-legend i.lg-pin { border-radius: 50%; border: 2px solid rgba(5, 7, 18, .85); }
+.map-legend i.lg-town { background: #2457eb; }
+.map-legend i.lg-business { background: #22c3e6; border-radius: 3px; }
+.map-legend i.lg-landmark { background: #f5b524; }
+.map-legend i.lg-place { background: #ec5fa8; }
+.map-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.map-chips:empty { display: none; }
+.map-chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; font-size: .76rem; cursor: pointer; }
+.map-chip:hover { color: var(--text); }
+.map-chip.on { background: #2457eb; border-color: #2457eb; color: #fff; }
+.map-pick { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 12px; background: rgba(8, 10, 24, .9); border: 1px solid var(--border); color: var(--text); font-size: .9rem; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
+body.map-picking #map-view { cursor: crosshair; }
+.mpl-kind { align-self: flex-start; justify-self: start; width: fit-content; padding: 3px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; background: rgba(36, 87, 235, .15); color: var(--text); }
+.mpl-landmark { background: rgba(245, 181, 36, .18); }
+.mpl-business { background: rgba(34, 195, 230, .16); }
+.mpl-place { background: rgba(236, 95, 168, .16); }
+@media (max-width: 760px) { .map-tools { flex-wrap: wrap; justify-content: flex-end; left: 12px; } }
+
+/* ---------- The Galaxy Gazette (Community > #Updates > The Galaxy Gazette) ---------- */
+.nw-tabs-wrap { margin-bottom: 16px; }
+.gz-mast { text-align: center; padding: 6px 0 10px; border-bottom: 3px double var(--border, rgba(255,255,255,.18)); }
+.gz-rule { height: 2px; background: var(--text); opacity: .7; margin-bottom: 10px; }
+.gz-name { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.9rem, 5vw, 2.9rem); font-weight: 700; letter-spacing: -.01em; margin: 0 0 6px; line-height: 1.1; }
+.gz-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); border-top: 1px solid var(--border, rgba(255,255,255,.14)); padding-top: 6px; }
+.gz-tools { justify-content: flex-start; }
+.gz-pick { width: auto; max-width: 100%; margin-left: auto; font-size: .85rem; padding: 6px 10px; }
+.gz-page { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 22px; align-items: start; }
+.gz-page.gz-solo { grid-template-columns: minmax(0, 1fr); }
+.gz-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.gz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; border-top: 1px solid var(--border, rgba(255,255,255,.14)); padding-top: 16px; }
+.gz-story { position: relative; min-width: 0; }
+.gz-kicker { font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text, #6fb0ff); margin-bottom: 4px; }
+.gz-head { font-family: Georgia, "Times New Roman", serif; font-size: 1.15rem; line-height: 1.25; margin: 0 0 4px; overflow-wrap: anywhere; }
+.gz-lead .gz-head { font-size: clamp(1.5rem, 3.6vw, 2.1rem); }
+.gz-by { font-size: .78rem; color: var(--text-3); font-style: italic; margin-bottom: 8px; }
+.gz-body { font-family: Georgia, "Times New Roman", serif; color: var(--text-2); line-height: 1.6; overflow-wrap: anywhere; }
+.gz-body p { margin: 0 0 8px; }
+.gz-lead .gz-body { font-size: 1.04rem; }
+@media (min-width: 900px) { .gz-lead .gz-body { column-count: 2; column-gap: 24px; } }
+.gz-clip .gz-body { max-height: 11.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.gz-lead.gz-clip .gz-body { max-height: 22em; }
+.gz-more { margin-top: 4px; padding-left: 0; }
+.gz-side { border-left: 1px solid var(--border, rgba(255,255,255,.14)); padding-left: 18px; display: flex; flex-direction: column; gap: 14px; }
+.gz-side-h { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 1.05rem; border-bottom: 2px solid var(--text); padding-bottom: 4px; }
+.gz-side ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 6px; font-size: .88rem; color: var(--text-2); }
+.gz-about { margin: 0; font-size: .82rem; }
+.gz-note { margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(255, 196, 60, .12); color: var(--text); font-size: .86rem; }
+.gz-mine { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border, rgba(255,255,255,.1)); }
+.gz-st { display: inline-block; margin-top: 4px; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); color: var(--text-2); }
+.gz-st-ok, .gz-st-pub { background: rgba(52, 199, 123, .14); color: var(--ok); }
+.gz-st-back { background: rgba(255, 120, 90, .14); color: #ff8a6a; }
+.gz-review { max-height: 46vh; overflow-y: auto; padding: 10px; border-radius: 10px; background: var(--surface-2); }
+@media (max-width: 760px) {
+  .gz-page { grid-template-columns: minmax(0, 1fr); }
+  .gz-side { border-left: 0; padding-left: 0; border-top: 1px solid var(--border, rgba(255,255,255,.14)); padding-top: 14px; }
+  .gz-pick { margin-left: 0; width: 100%; }
+}

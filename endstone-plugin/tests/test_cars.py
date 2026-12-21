@@ -117,6 +117,17 @@ class Eco:
         return True
     def credit(self, p, c):
         self.bal[str(p.xuid)] = self.get(p.xuid) + c
+    def add(self, x, name, c):
+        self.bal[str(x)] = self.get(x) + c
+    def take(self, x, c):
+        if self.get(x) < c:
+            return False
+        self.bal[str(x)] -= c
+        return True
+    def get_config(self, k):
+        return getattr(self, "cfg", {}).get(k)
+    def set_config(self, k, v):
+        self.cfg = getattr(self, "cfg", {}); self.cfg[k] = v
 
 class Sched:
     def __init__(self):
@@ -135,8 +146,9 @@ class Dim:
     name = "Overworld"
     def __init__(self):
         self.actors = []
+        self.solid = set()
     def get_block_at(self, x, y, z):
-        return types.SimpleNamespace(type="minecraft:air")
+        return types.SimpleNamespace(type="minecraft:stone" if (x, z) in self.solid else "minecraft:air")
 
 class Player:
     def __init__(self, name, xuid, op=False):
@@ -298,6 +310,95 @@ plugin.server.scheduler.run()
 ok(c2 in cars.out, "brought out another")
 cars.on_quit(alex)
 ok(c2 not in cars.out, "put away when the owner logs off")
+
+# ---------- fuel, crashes, insurance ----------
+ok(C.is_crash(9.0, 0.2, True) and not C.is_crash(9.0, 0.2, False) and not C.is_crash(3.0, 0.0, True), "a crash is a sudden stop into a block")
+ok(abs(C.burn(1, 45) - 1.0) < 1e-9, "a Sedan uses 1% per 45 blocks")
+alex.forms.clear(); cars.last_out.clear()
+cars.bring(alex, c2)
+plugin.server.scheduler.run()
+cars.cars[c2]["xuid"] = "1"
+a2 = DIM.actors[-1]
+car2 = cars.cars[c2]
+ok(C.fuel_of(car2) == 100, "a new car has a full tank")
+cars.driving[c2] = "1"
+cars.recent[c2] = 0
+def drive_to(x, z):
+    a2.location = Loc(x, 64, z)
+    alex.location = Loc(x, 64, z)      # the driver sits in it
+    cars.ticks = 1
+    cars.tick()
+drive_to(0, 3); drive_to(0, 8); drive_to(0, 13)    # 10 blocks a second
+ok(C.fuel_of(car2) < 100, f"driving uses fuel ({C.fuel_of(car2):.2f}%)")
+DIM.solid.add((0, 14))
+commands.clear()
+drive_to(0, 13.2)                                    # stopped dead with stone in front
+ok(car2.get("broken") and c2 not in cars.driving and any("engine_off" in c for c in commands), "crashed: broken, engine off")
+h, cancelled = tap(alex, a2)
+ok(cancelled and "won't start" in alex.msgs[-1], "a crashed car won't start")
+cars.put_away(c2, player=alex)
+ok(c2 in cars.out, "a crashed car can't just be put away")
+# insurance from a company
+boss = Player("Boss", "7")
+plugin.server.online_players.append(boss)
+plugin.economy.bal["7"] = 1_000_000
+cars.save_plan({"id": "42", "company": 42, "name": "Acme Insurance", "owner": "7", "owner_name": "Boss", "weekly": 30000, "cover": 75, "open": True})
+before = plugin.economy.get("7")
+cars.insure(alex, c2, "42")
+ok(cars.policy(car2)[0]["name"] == "Acme Insurance" and plugin.economy.get("7") == before + 30000, "insured; the premium goes to the insurer")
+before_a, before_b = plugin.economy.get("1"), plugin.economy.get("7")
+cars.tow(alex, c2)
+ok(car2.get("at_dmv") and c2 not in cars.out, "towed to the DMV")
+ok(plugin.economy.get("1") == before_a - C.TOW_FEE // 4 and plugin.economy.get("7") == before_b - C.TOW_FEE * 3 // 4, "insurance paid 75% of the tow")
+cost = C.repair_cost(car2)
+before_a = plugin.economy.get("1")
+cars.repair(alex, c2)
+ok(not car2.get("broken") and plugin.economy.get("1") == before_a - (cost - cost * 75 // 100), "repaired; the owner paid 25%")
+# billing: a lapsed week renews
+car2["insurance"]["paid_until"] = 0
+cars.bill_insurance()
+ok(car2["insurance"]["paid_until"] > 0 and cars.policy(car2)[0] is not None, "insurance renews weekly")
+plugin.economy.bal["1"] = 0
+car2["insurance"]["paid_until"] = 0
+cars.bill_insurance()
+ok("insurance" not in car2, "no money: the policy ends")
+plugin.economy.bal["1"] = 5_000_000
+# server plan always on sale
+ok(cars.all_plans()[0]["name"] == "Galaxy Insurance", "Galaxy Insurance is always sold")
+# emergency fuel
+car2["fuel"] = 0
+cars.emergency_fuel(alex, c2)
+ok(C.fuel_of(car2) == C.EMERGENCY_PCT, "emergency fuel adds 10%")
+
+# ---------- gas stations ----------
+from endstone_galaxylink import fuel as F
+plugin.plots = types.SimpleNamespace()
+plugin.fuel = st = F.Fuel(plugin)
+ok(F.sale_split(400, 10) == (4000, 2000), "a station keeps its price minus the wholesale cost")
+regs = types.ModuleType("endstone_galaxylink.registers")
+regs.may_own = lambda pl, p, plot: plot is not None and plot.get("owner") == str(p.xuid)
+regs.still_valid = lambda r, plot: plot is not None and plot.get("owner") == r["owner"]
+sys.modules["endstone_galaxylink.registers"] = regs
+plot = {"id": 3, "owner": "7"}
+st.pumps["Overworld:2:64:2"] = {"name": "Boss Gas", "price": 500, "owner": "7", "owner_name": "Boss", "plot": 3, "sold": 0, "profit": 0}
+cars.last_out.clear()
+cars.bring(alex, c2)
+plugin.server.scheduler.run()
+cars.out[c2].update({"x": 3, "y": 64, "z": 4})
+where = ("Overworld", 2, 64, 2)
+ok(st.nearby_cars(alex, where) == [c2], "a parked car by the pump can fill up")
+before_a, before_b = plugin.economy.get("1"), plugin.economy.get("7")
+st.fill(alex, "Overworld:2:64:2", c2, 50, where)
+ok(C.fuel_of(car2) == 60 and plugin.economy.get("1") == before_a - 25000, "filled 50% for $250")
+ok(plugin.economy.get("7") == before_b + 50 * (500 - F.WHOLESALE), "the owner gets the profit")
+cars.out[c2].update({"x": 40, "z": 40})
+st.fill(alex, "Overworld:2:64:2", c2, 10, where)
+ok(C.fuel_of(car2) == 60, "too far from the pump: no fuel")
+boss.forms.clear()
+st.tap(boss, "Overworld:2:64:2", plot, where)
+ok(boss.forms and any("Station settings" in b[0] for b in boss.forms[-1].buttons), "the owner sees the station settings")
+st.tap(sam, "Overworld:2:64:2", {"id": 3, "owner": "9"}, where)
+ok("Overworld:2:64:2" not in st.pumps, "the plot changed hands: the station starts over")
 
 # saved
 again = C.Cars(plugin)
