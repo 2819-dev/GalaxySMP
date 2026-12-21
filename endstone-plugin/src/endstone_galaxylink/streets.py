@@ -1,7 +1,7 @@
 """Streets, street signs and addresses.
 
-Street Sign (galaxysmp:street_sign, resource-pack/draw_street_signs.py): no recipe, bought in the phone's GPS app or with
-/street. Place it on the ground and type a name, pick the ending (St, Ave, Way...) and, for a corner, the cross street. A
+Street Sign (galaxysmp:street_sign, resource-pack/draw_street_signs.py): no recipe and never sold. Admins get it with
+/street or /give. Place it on the ground and type a name, pick the ending (St, Ave, Way...) and, for a corner, the cross street. A
 pole goes up with green New York style blades on top. The first blade runs left to right as you place it, the same way as
 its street; the cross street's blade sits above it, the other way. The blades are galaxysmp:street_blade entities (one per
 name) that spell the name letter by letter through their own numbers (c0 ... c17, sfx); the name tag "gsmp_street_<id>_<a|b>"
@@ -28,7 +28,6 @@ from endstone_galaxylink.floating import dim_cmd
 from endstone_galaxylink.safety import alive, area_loaded, run_cmd
 
 ITEM, POLE, BLADE = "galaxysmp:street_sign", "galaxysmp:street_pole", "galaxysmp:street_blade"
-PRICE = 150_00
 SLOTS = 18                 # letters on one blade
 MAX_SIGNS = 30             # per player (staff: no limit)
 MAX_POLE = 5
@@ -451,7 +450,11 @@ class Streets:
         b, p = event.block, event.player
         sid = self.cells.get((b.dimension.name, b.x, b.y, b.z))
         if sid is None:
-            return False
+            if str(b.type) != ITEM or p.is_op:
+                return False
+            event.is_cancelled = True   # a sign without a name yet would drop the item, and only admins may have it
+            ui.say(p, "bad", "Only admins can pick up a street sign.")
+            return True
         event.is_cancelled = True
         if self.may_manage(p, self.signs[sid]):
             ui.say(p, "info", "Tap the pole to change this street sign or take it down.")
@@ -566,7 +569,7 @@ class Streets:
         form = ActionForm(title=ui.title("Street sign", "build"), content=ui.page([ui.intro(" and ".join(names)), ui.kv("Put up by", s["owner_name"])]))
         form.add_button(ui.button("Change the sign", "Names, endings and pole height"), icon=ICON["edit"],
                         on_click=lambda p: self.form(p, s, "Change", lambda p2, new: self.change(p2, sid, new), self.poles(s), sid))
-        form.add_button(ui.button("Take it down", "You get the sign back"), icon=ICON["down"], on_click=lambda p: self.take_down(p, sid))
+        form.add_button(ui.button("Take it down", "You get the sign back" if player.is_op else "Remove this sign"), icon=ICON["down"], on_click=lambda p: self.take_down(p, sid))
         ui.close(form)
         player.send_form(form)
 
@@ -612,8 +615,9 @@ class Streets:
             if str(dim.get_block_at(*c).type) == POLE:
                 self._set(dim, c, "minecraft:air")
         self.forget(sid)
-        money.give(player, self.make_item())
-        ui.say(player, "good", "The street sign is down. It's back in your inventory.")
+        if player.is_op:   # only admins may have the item
+            money.give(player, self.make_item())
+        ui.say(player, "good", "The street sign is down." + (" It's back in your inventory." if player.is_op else ""))
 
     def forget(self, sid):
         s = self.signs.pop(sid)
@@ -630,23 +634,10 @@ class Streets:
     def command(self, sender, args=None):
         if not hasattr(sender, "send_form"):
             return sender.send_message("Players only.")
-        self.shop(sender)
-
-    def shop(self, player, back=None):
-        mine = sum(1 for s in self.signs.values() if s["owner"] == str(player.xuid))
-        price = "Free for staff" if player.is_op else money.fmt(PRICE)
-        form = ActionForm(title=ui.title("Street signs", "build"), content=ui.page([
-            ui.intro("A green New York style sign on a pole. Place it, type the street's name and pick the ending (St, Ave, Way...). Corners can have two streets."),
-            ui.kv("Your signs", f"{mine} of {MAX_SIGNS}"), "§7Plots next to a street get a house number by themselves."]))
-        form.add_button(ui.button("Get a street sign", price), icon=ICON["sign"], on_click=lambda p: self.buy(p, back))
-        ui.back(form, back, "GPS") if back else ui.close(form)
-        player.send_form(form)
-
-    def buy(self, player, back=None):
-        if not player.is_op and not self.eco.charge(player, PRICE, "Street Sign"):
-            return ui.say(player, "bad", f"A street sign costs {money.fmt(PRICE)}. You don't have enough.")
-        money.give(player, self.make_item())
-        ui.say(player, "good", "Here's your street sign. Place it at the side of the street, facing the way you want to read it.")
+        if not sender.is_op:   # the command is for operators already; signs are never sold or crafted
+            return ui.say(sender, "bad", "Only admins can get street signs.")
+        money.give(sender, self.make_item())
+        ui.say(sender, "good", "Here's a street sign. Place it at the side of the street, facing the way you want to read it.")
 
     # ---------- changing an address ----------
     def plot_form(self, player, pid):

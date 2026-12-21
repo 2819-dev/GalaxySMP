@@ -1954,13 +1954,13 @@ Logos you already made stay as they are, and you can open them in the new editor
     id: "2026-12-21-streets-addresses-gps",
     title: "Streets, addresses and GPS",
     body: `The city now has real streets, and everyone can find their way.
-- **Street Signs:** green, New York style. Place one, type the street's name and pick the ending: St, Ave, Rd, Way, Ct and more. Add a cross street for a corner. Buy them for $150 with **/street**; they can't be crafted.
+- **Street Signs:** green, New York style. Place one, type the street's name and pick the ending: St, Ave, Rd, Way, Ct and more. Add a cross street for a corner. Only admins can get them; they can't be bought or crafted.
 - **Addresses:** plots along a street get a house number by themselves, and apartments get an Apt number. Change yours in the Plot Manager, or make it unlisted.
 - **GPS on your phone:** type an address, or pick a shop, street, warp or one of your own places. An arrow shows the way along the streets. You can also type **/gps 123 Galaxy Ave**.
 - **Addresses in chat:** you can now type addresses that exist in the game. In website chat they open the map. Real-life addresses stay blocked, for your safety.
 - **Server Map:** streets are drawn on the map, and you can search for an address.
 
-**Needs the update:** streets, addresses and GPS need **GalaxyLink 2.162.0** and the new GalaxySMP add-on (icons 1.65.0, blocks 1.0.67).`,
+**Needs the update:** streets, addresses and GPS need **GalaxyLink 2.163.0** and the new GalaxySMP add-on (icons 1.65.0, blocks 1.0.67).`,
   },
 ];
 

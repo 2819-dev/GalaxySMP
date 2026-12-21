@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.162.0"
+VERSION = "2.163.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -192,7 +192,7 @@ class GalaxyLink(Plugin):
                        "/school [args: message]", "galaxylink.command.school", ["licenses", "academy"]),
         "phone": _cmd("Your phone: Community, Biz, Bank, GPS, Delivery, Camera and Notes (or buy one).", "/phone", "galaxylink.command.phone", ["cellphone"]),
         "gps": _cmd("GPS on your phone: shows the way to an address or place. /gps 123 Galaxy Ave, /gps stop.", "/gps [place: message]", "galaxylink.command.phone", ["directions"]),
-        "street": _cmd("Street signs: get one to name a street.", "/street", "galaxylink.command.phone", ["streets", "streetsign"]),
+        "street": _cmd("Admins: get a street sign.", "/street", "galaxylink.command.street", ["streets", "streetsign"]),
         "afk": _cmd("Mark yourself as away (AFK), or back.", "/afk", "galaxylink.command.afk"),
         "tpd": _cmd("Teleport where staff sent you (like an accepted minigame).", "/tpd", "galaxylink.command.tpd"),
         "plotaxe": _cmd("Get the Plot Axe to make plots and protected areas.", "/plotaxe", "galaxylink.command.plotaxe"),
@@ -256,6 +256,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.bounty": _perm("Allows /bounty.", True),
         "galaxylink.command.school": _perm("Allows /school (changing licenses is for operators).", True),
         "galaxylink.command.bank": _perm("Allows /bank (the bank in game).", True),
+        "galaxylink.command.street": _perm("Allows /street (server operators).", "op"),
         "galaxylink.command.phone": _perm("Allows /phone (the phone and its apps).", True),
         "galaxylink.command.report": _perm("Allows /report.", True),
         "galaxylink.command.shift": _perm("Allows /shift (the website decides who is staff).", True),

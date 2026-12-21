@@ -323,10 +323,10 @@ Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` }
     summary: "Name streets with street signs, get an address and find your way.",
     keywords: "street sign address gps navigation directions map road avenue house number apartment",
     body: `## Street signs
-- Buy a **Street Sign** for $150 with **/street**, or on your phone under **GPS > Street signs**. It can't be crafted.
-- Place it on the ground where you may build. Type the street's name and pick the ending: St, Ave, Rd, Way, Ct and more, or none (like Broadway). For a corner, add the cross street.
+- Only admins can get a **Street Sign**, with **/street** or **/give**. It can't be bought or crafted.
+- Place it on the ground. Type the street's name and pick the ending: St, Ave, Rd, Way, Ct and more, or none (like Broadway). For a corner, add the cross street.
 - Signs with the same name belong to the same street. The street runs from sign to sign.
-- Tap your sign to change it or take it down.
+- Tap a sign to change it or take it down (admins, or the owner of the plot it stands on). Only admins get the sign back.
 
 ## Addresses
 - Plots next to a street get a house number by themselves. Change yours in the **Plot Manager > Address**, or make it **Unlisted** so GPS and the map won't show it.

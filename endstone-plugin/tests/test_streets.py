@@ -211,8 +211,17 @@ conf["spawn"] = {"dim": "Overworld", "x": 0, "y": 64, "z": 0}
 gp.places(bob)
 names = " ".join(b[0] for b in bob.forms[-1].buttons)
 ok("Bagels" in names and "City Hall" in names and "Spawn" in names and "Plot 1" not in names, "lists have shops, landmarks and spawn, but no private homes")
-gp.street_list(bob); gp.my_places(bob); st.shop(bob, gp.home)
+gp.street_list(bob); gp.my_places(bob)
 ok(bob.forms[-1].title, "the other pages open")
+gp.home(bob); ok(not any("sign" in b[0].lower() for b in bob.forms[-1].buttons), "GPS doesn't offer street signs")
+given = []; was, S.money.give = S.money.give, lambda p, i: given.append(p)
+bob.is_op, hillel.is_op = False, True
+st.command(bob); ok(not given and "Only admins" in bob.msgs[-1], "a player can't get a street sign")
+st.command(hillel); ok(given == [hillel], "an admin gets one with /street")
+S.money.give, hillel.is_op = was, False
+dim.w[(70, 64, 70)] = (S.ITEM, {S.FACING: "south"})
+e = event(bob, 70, 64, 70); ok(st.on_break(e) and e.is_cancelled, "a player can't pick up an admin's unnamed sign")
+bob.is_op = True; ok(not st.on_break(event(bob, 70, 64, 70)), "an admin can"); bob.is_op = False; del dim.w[(70, 64, 70)]
 
 # unlisted, and the website
 st.plot_form(hillel, 1); hillel.forms[-1].on_submit(hillel, json.dumps([0, "123", True]))
@@ -234,9 +243,11 @@ hillel.forms[-1].on_submit(hillel, json.dumps(["Galaxy", S.ORDER.index("ave"), "
 ok("maple st" in st.streets and "main st" not in st.streets and dim.w[(0, 65, 0)][0] == "minecraft:air", "renaming the cross street and a shorter pole")
 again = S.Streets(plugin)
 ok(again.streets == st.streets and again.known == st.known, "everything is there after a restart")
-for i in list(st.signs):
+had = hillel.items.count(S.ITEM)
+for n, i in enumerate(list(st.signs)):
+    hillel.is_op = n > 0
     st.take_down(hillel, i); run()
-ok(not st.signs and not st.cells and hillel.items.count(S.ITEM) == 2 and dim.w[(0, 64, 0)][0] == "minecraft:air", "signs come down and go back to the inventory")
+ok(not st.signs and not st.cells and hillel.items.count(S.ITEM) - had == 1 and dim.w[(0, 64, 0)][0] == "minecraft:air", "signs come down; only an admin gets the item back")
 ok(st.of_plot(P[1]) is None and len(st.adr) >= 5, "no street, no address (kept for when the sign comes back)")
 print("\nFAILED" if fails else "\nall good", fails or "")
 sys.exit(1 if fails else 0)

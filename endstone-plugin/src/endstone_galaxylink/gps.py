@@ -173,7 +173,6 @@ class Gps:
         form.add_button(ui.button("Shops and places", "Shops, landmarks, warps and spawn"), icon=ICON["shop"], on_click=self.places)
         form.add_button(ui.button("Streets", f"{len(st.streets)} street{'s' if len(st.streets) != 1 else ''} on the map"), icon=ICON["street"], on_click=self.street_list)
         form.add_button(ui.button("Add or change an address", "For where you're standing"), icon=ICON["add"], on_click=st.here_form)
-        form.add_button(ui.button("Street signs", "Name a street"), icon=ICON["go"], on_click=lambda p: st.shop(p, self.home))
         ui.back(form, self.plugin.phone.home, "Home")
         player.send_form(form)
 
@@ -268,7 +267,7 @@ class Gps:
 
     def street_list(self, player):
         rows = [(full_name(s["name"], s["sfx"]), "Street", ICON["street"], self.street_place(s, player)) for s in self.streets.streets.values()]
-        self.pick(player, "Streets", rows, "No streets yet. Put up a street sign to name one.")
+        self.pick(player, "Streets", rows, "No streets yet.")
 
     # ---------- places ----------
     def address_place(self, aid):
