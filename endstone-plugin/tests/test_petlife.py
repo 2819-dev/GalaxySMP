@@ -841,6 +841,37 @@ peng.location = Loc(dim, 40.0, 64.0, 25.0)                                      
 life.look(e, time.time())
 ok(not e.lost, f"a bare stretch of floor is bare, not 'somebody else's place' ({e.place})")
 
+# ---------- levels (petlevels.py) ----------
+from endstone_galaxylink import petlevels as LV
+ok(LV.level_of(0) == (1, 0.0, 20) and LV.level_of(20)[0] == 2 and LV.level_of(49)[:2] == (2, 29.0), "XP turns into levels")
+ok(LV.level_of(10 ** 6) == (LV.MAX_LEVEL, 0.0, 0) and LV.level_of(LV.total_for(20))[0] == 20 and LV.level_of(LV.total_for(20) - 1)[0] == 19, "level 20 is the top")
+ok(1500 <= LV.total_for(20) <= 2500, f"level 20 takes about 30 hours together ({LV.total_for(20)} XP)")
+ok(LV.effects(1) == [] and len(LV.effects(5)) == 1 and any("health_boost" in x and " 0 " in x for x in LV.effects(10))
+   and any("health_boost" in x and " 1 " in x for x in LV.effects(20)) and any("resistance" in x for x in LV.effects(15)), "perks grow with the level")
+pets, life, plugin, dim, owner = make()
+bub = pet(pets, dim, BLUB, "Bubbles", 5.0, 5.0)
+pid = pets.named("1")[0]["id"]
+e = watch(life)["Bubbles"]
+e.aged = time.time() - 60
+life.refresh(time.time())
+ok(abs(life.xp_of(pid) - 5 / 60) < 0.01, f"time near the owner gives XP ({life.xp_of(pid):.3f})")
+plugin.afk = types.SimpleNamespace(is_afk=lambda p: True)
+e.aged = time.time() - 60
+life.refresh(time.time())
+ok(abs(life.xp_of(pid) - 5 / 60) < 0.01, "AFK time doesn't count")
+plugin.afk = types.SimpleNamespace(is_afk=lambda p: False)
+life.add_xp(e, 25)
+ok(life.level(pid) == 2 and owner.said("Level up!"), "a pet that levels up tells its owner")
+life.finish(e, "trick"); life.finish(e, "trick")
+ok(abs(life.xp_of(pid) - (5 / 60 + 25 + LV.XP_TRICK)) < 0.01, "tricks give XP only once every few minutes")
+life.flush()
+ok(abs(L.PetLife(pets).xp_of(pid) - life.xp_of(pid)) < 0.01, "XP is saved and comes back")
+ok(pets.of("1")[0]["level"] == 2, "the level goes to the website with the pet list")
+life.xp[pid] = LV.total_for(10)
+ok(life.loss_factor(e) == 0.75 and life.status(pid)["pet_level"] == 10, "a Lv 10 pet gets bored more slowly")
+life.perked = 0; life.tick()
+ok(any("health_boost" in c for c in plugin.server.lines), "perks are given out")
+
 # ---------- the pacing from Pets.tick never raises ----------
 pets, life, plugin, dim, owner = make()
 pet(pets, dim, BLUB, "Bubbles", 5.0, 5.0)

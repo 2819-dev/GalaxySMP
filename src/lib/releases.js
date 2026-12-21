@@ -1473,6 +1473,14 @@ Find it at galaxymc.us/partner.`,
 - **Snowball Fight:** a new free-for-all in PvP, in the Frost Fort. Snowballs only, and they never run out: knock everyone else off the fort. Find it at the top of PvP > Free-for-all, or in /winter.
 - **Limited winter furniture:** a Fireplace with a real fire, a Decorated Tree with lights and a star, a Gift Box and a Snow Globe. You can't craft them: they come from the daily gifts and the Winter Shop in /winter, only while the event runs. Anything you place stays for good.
 - **Needs the update:** this uses **icons pack 1.52.0** and **blocks pack 1.0.54** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.129.0**.`,
+  },  {
+    id: "2026-12-21-pet-levels",
+    title: "Pet levels and perks",
+    body: `Your Penguins, Dumplings, Blubs and Bunnies now level up, from Level 1 to Level 20.
+- **How pets earn XP:** by spending time near you (AFK time doesn't count), playing, doing tricks with you and running over to say hello.
+- **Perks:** Level 5 **Quick healer** (slowly heals while you're around), Level 10 **Sturdy** (4 extra hearts, and it gets bored more slowly), Level 15 **Tough** (takes less damage) and Level 20 **Best friend** (8 extra hearts and a golden sparkle).
+- **Where to see it:** each pet's level, XP and perks are in **/pet**, and the Habitat guide there lists every perk. Pet levels also show under **My Pets** on player profiles.
+- **Needs the update:** the in-game part uses **GalaxyLink 2.130.0**.`,
   },
 ];
 

@@ -940,6 +940,10 @@ export const PENDING = [
     "ALTER TABLE companies ADD COLUMN IF NOT EXISTS auto_payroll_tried_at timestamptz",
     "INSERT INTO schema_migrations (version) VALUES ('0132_auto_payroll') ON CONFLICT DO NOTHING",
   ]],
+  ["0133_pet_levels", [
+    "ALTER TABLE game_pets ADD COLUMN IF NOT EXISTS level int NOT NULL DEFAULT 1",
+    "INSERT INTO schema_migrations (version) VALUES ('0133_pet_levels') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

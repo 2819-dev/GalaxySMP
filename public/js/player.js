@@ -343,7 +343,7 @@ async function loadPets(name, box, isMe) {
     const [emoji, kind] = PET_LOOK[p.kind] || ["🐾", "Pet"];
     return h("div", { class: "pp-pet" }, h("span", { class: "pp-pet-ic", text: emoji, "aria-hidden": "true" }),
       h("div", {}, h("b", { text: p.name || `Unnamed ${kind.toLowerCase()}` }),
-        h("div", { class: "text-3 small", text: `${p.color ? `${p.color[0].toUpperCase()}${p.color.slice(1)} ` : ""}${kind} · tamed ${new Date(p.tamed).toLocaleDateString()}` })));
+        h("div", { class: "text-3 small", text: `Level ${p.level || 1} · ${p.color ? `${p.color[0].toUpperCase()}${p.color.slice(1)} ` : ""}${kind} · tamed ${new Date(p.tamed).toLocaleDateString()}` })));
   });
   box.replaceChildren(h("h2", { class: "pp-h2", text: `My Pets${d.pets.length ? ` (${d.pets.length})` : ""}` }),
     d.pets.length ? h("div", { class: "pp-pets" }, ...cards)

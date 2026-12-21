@@ -11,6 +11,7 @@
   for its page: Fun, Settled in, Habitat, Home; bring it, set its home where you stand, send it home, see what it likes
   around it, rename it, keep it little forever. /pet home <name> sets a home, /pet guide explains habitats.
 - Pets play by themselves, look before they leap, have a Fun meter and get used to a home they like (petlife.py, habitat.py).
+- Pets level up (1 to 20) from time spent with their owner, playing and tricks, and get perks at 5, 10, 15 and 20 (petlevels.py).
 """
 
 import math
@@ -23,6 +24,7 @@ from endstone_galaxylink import ui
 from endstone_galaxylink.floating import dim_cmd
 from endstone_galaxylink.petlife import PetLife, YOUNG_TAG, TIP, TIPS
 from endstone_galaxylink import habitat as H
+from endstone_galaxylink import petlevels as LV
 from endstone_galaxylink.safety import alive, find_actor
 
 NAME_MAX = 20
@@ -80,7 +82,7 @@ class Pets:
                           ("fun", "REAL"), ("young", "INTEGER"),                                        # its Fun meter, and "little forever"
                           ("settled", "REAL"), ("comfort", "REAL"), ("home_dim", "TEXT"), ("home_x", "REAL"),   # habitat: how settled in it is,
                           ("home_y", "REAL"), ("home_z", "REAL"), ("home_manual", "INTEGER"),                  # how comfortable, and its home
-                          ("stays", "INTEGER")):                                                       # lives at its home (1), follows its owner (0), by its home (NULL)
+                          ("stays", "INTEGER"), ("xp", "REAL")):                                                       # lives at its home (1), follows its owner (0), by its home (NULL)
             if col not in have:
                 self.db.execute(f"ALTER TABLE pet_book ADD COLUMN {col} {kind}")
         self.db.commit()
@@ -196,7 +198,7 @@ class Pets:
 
     def of(self, xuid):
         rows = self.db.execute("SELECT pet_id, kind, name, tamed FROM pet_book WHERE xuid = ? ORDER BY tamed", (str(xuid),)).fetchall()
-        return [{"id": r[0], "kind": r[1], "name": r[2] or "", "tamed": r[3]} for r in rows]
+        return [{"id": r[0], "kind": r[1], "name": r[2] or "", "tamed": r[3], "level": self.life.level(r[0])} for r in rows]
 
     def sync(self, xuid):
         """Tells the website this owner's pet list. When the link to the website is down it is told again a little later."""
@@ -404,7 +406,7 @@ class Pets:
             form.add_button("§l§bBring everyone§r\n§7" + f"{len(rows)} pets", icon="textures/ui/gsmp_mi_users",
                             on_click=lambda p: self.bring(p, self.named(p.xuid)))
         for pet, st in rows:
-            form.add_button(f"§l{pet['name']}§r\n§7{pet['kind'].title()} §8· {st['mood_colour']}{st['mood']} §8· {st['tier_colour']}{st['tier']}",
+            form.add_button(f"§l{pet['name']} {LV.colour(st['pet_level'])}Lv {st['pet_level']}§r\n§7{pet['kind'].title()} §8· {st['mood_colour']}{st['mood']} §8· {st['tier_colour']}{st['tier']}",
                             icon=KIND_ICON.get(pet["kind"]), on_click=lambda p, pid=pet["id"]: self.page(p, pid))
         form.add_button("§lSettle in here§r\n§7Pets nearby learn this spot", icon="textures/ui/gsmp_mi_home",
                         on_click=lambda p: self.settle_here(p, self.named(p.xuid), ""))
@@ -426,7 +428,18 @@ class Pets:
         st = self.life.status(pid)
         hab = H.habitat_of(KIND_TYPE.get(pet["kind"]))
         fun_col = st["mood_colour"]
+        lvl, lcol = st["pet_level"], LV.colour(st["pet_level"])
+        if st["xp_need"]:
+            lvl_line = f"§fLevel §8   {H.bar(st['xp_into'] * 100 / st['xp_need'], 14, lcol)} {lcol}§l{lvl}§r §8{int(st['xp_into'])}/{st['xp_need']} XP"
+        else:
+            lvl_line = f"§fLevel §8   {H.bar(100, 14, lcol)} {lcol}§l{lvl}§r §6max level"
+        perks = LV.perks_at(lvl)
+        nxt = LV.next_perk(lvl)
+        perk_line = "§fPerks §8   " + ("§7" + ", ".join(p[1] for p in perks) if perks else "§8none yet")
+        if nxt:
+            perk_line += f" §8· next at Lv {nxt[0]}: §7{nxt[1]}"
         lines = [f"§7{pet['kind'].title()}" + (" §b· stays little forever" if pet["young"] else "") + (f" §8· {hab['name']}" if hab else ""), "",
+                 lvl_line, perk_line,
                  f"§fFun §8     {H.bar(st['fun'], 14, fun_col)} {fun_col}{st['mood']}",
                  f"§fSettled §8 {H.bar(st['settled'], 14, st['tier_colour'])} {st['tier_colour']}{st['tier']}"]
         if st["comfort"] is not None:
@@ -543,6 +556,9 @@ class Pets:
             lines += [f"§l{OWNABLE[kind][0]} §r§8· §f{name}", f"§7Loves: {', '.join(likes)}.", f"§8{H.BUILD.get(kind, '')}", ""]
         lines.append("§7Stand in its room and type §f/pet settle§7: the pets near you look around, learn the place and make it their home. "
                      "A pet that lives at a home you chose stays there when you walk away and explores the whole room.")
+        lines += ["", "§l§fLevels§r", "§7Pets level up (1 to 20) from time spent near you, playing, tricks and saying hello. "
+                  "AFK time doesn't count. Every few levels brings a perk:"]
+        lines += [f"{LV.colour(lv)}Lv {lv} §f{name}§7: {what}" for lv, name, what in LV.PERKS]
         form = ActionForm(title=ui.title("Pets & habitats", "pets"), content="\n".join(lines))
         ui.back(form, lambda p: self.command(p, []))
         player.send_form(form)

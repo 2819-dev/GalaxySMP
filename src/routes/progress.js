@@ -477,10 +477,11 @@ export async function petsFromGame(env, msg) {
   const sql = getDb(env);
   const pets = (Array.isArray(msg.pets) ? msg.pets : []).slice(0, 60).filter((p) => PET_KINDS.includes(p?.kind) && /^[\w-]{1,40}$/.test(String(p?.id)));
   for (const p of pets) {
-    await sql`INSERT INTO game_pets (xuid, pet_id, kind, name, color, tamed_at)
+    const level = Math.max(1, Math.min(20, Math.floor(Number(p.level) || 1)));
+    await sql`INSERT INTO game_pets (xuid, pet_id, kind, name, color, tamed_at, level)
               VALUES (${xuid}, ${String(p.id)}, ${p.kind}, ${String(p.name || "").slice(0, 24) || null}, ${String(p.color || "").slice(0, 16) || null},
-                      ${p.tamed ? new Date(Number(p.tamed) * 1000).toISOString() : new Date().toISOString()}::timestamptz)
-              ON CONFLICT (xuid, pet_id) DO UPDATE SET name = EXCLUDED.name, color = EXCLUDED.color, updated_at = now()`;
+                      ${p.tamed ? new Date(Number(p.tamed) * 1000).toISOString() : new Date().toISOString()}::timestamptz, ${level})
+              ON CONFLICT (xuid, pet_id) DO UPDATE SET name = EXCLUDED.name, color = EXCLUDED.color, level = EXCLUDED.level, updated_at = now()`;
   }
   for (const id of (Array.isArray(msg.gone) ? msg.gone : []).slice(0, 60)) {
     await sql`DELETE FROM game_pets WHERE xuid = ${xuid} AND pet_id = ${String(id).slice(0, 40)}`;
@@ -491,9 +492,9 @@ export async function petsFromGame(env, msg) {
 export async function playerPets(request, env, ctx, url, params) {
   await requireUser(request, env);
   const rows = await getDb(env)`
-    SELECT g.kind, g.name, g.color, g.tamed_at FROM game_pets g JOIN players p ON p.xuid = g.xuid
+    SELECT g.kind, g.name, g.color, g.tamed_at, g.level FROM game_pets g JOIN players p ON p.xuid = g.xuid
      WHERE lower(p.gamertag) = lower(${String(params.name).replace(/^\./, "").slice(0, 32)}) ORDER BY g.tamed_at LIMIT 60`;
-  return json({ ok: true, pets: rows.map((r) => ({ kind: r.kind, name: r.name || "", color: r.color || "", tamed: r.tamed_at })) });
+  return json({ ok: true, pets: rows.map((r) => ({ kind: r.kind, name: r.name || "", color: r.color || "", tamed: r.tamed_at, level: r.level || 1 })) });
 }
 
 // ---------- Loading screens collection ----------

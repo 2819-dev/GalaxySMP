@@ -55,7 +55,7 @@ from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 
-VERSION = "2.129.0"
+VERSION = "2.130.0"
 
 
 def _cmd(description, usage, perm, aliases=None):

@@ -41,6 +41,7 @@ import types
 from endstone_galaxylink.penguins import OWNABLE, PENGUIN, DUMPLING, BLUB, BUNNY, EDGE, owner_of, type_of
 from endstone_galaxylink.floating import dim_cmd
 from endstone_galaxylink import habitat as H
+from endstone_galaxylink import petlevels as LV
 from endstone_galaxylink.safety import find_actor
 
 ROSTER_EVERY = 2.0      # seconds between looks at which tamed pets are near players
@@ -225,6 +226,9 @@ class PetLife:
         self.hostile = {}       # dimension name -> [(x, y, z)]
         self.scary = {}         # dimension name -> [(x, y, z, mob type)] of the wolves and foxes that scare a bunny
         self.fun = {}           # fun key -> Fun points
+        self.xp = {}            # fun key -> level XP (petlevels.py)
+        self.trick_xp = {}      # fun key -> when a trick last gave XP
+        self.perked = 0.0       # when the level perks were last given out
         self.dirty = set()
         self.cozy_places = {}   # fun key -> the spots a pet remembers as its kind of place
         self.suit_cache = {}    # (dimension, kind, cell) -> (time, suits)
@@ -252,6 +256,65 @@ class PetLife:
         self.fun[e.fun_key] = max(0.0, min(100.0, self.fun_of(e.fun_key) + n))
         self.dirty.add(e.fun_key)
 
+    # ---------- levels (petlevels.py) ----------
+    def xp_of(self, pid):
+        if pid in self.xp:
+            return self.xp[pid]
+        row = None
+        if not str(pid).startswith("~"):
+            try:
+                row = self.pets.db.execute("SELECT xp FROM pet_book WHERE pet_id = ?", (pid,)).fetchone()
+            except Exception:
+                row = None
+        self.xp[pid] = float(row[0]) if row and row[0] is not None else 0.0
+        return self.xp[pid]
+
+    def level(self, pid):
+        return LV.level_of(self.xp_of(pid))[0]
+
+    def add_xp(self, e, n):
+        """More XP for a pet; tells the owner when it reaches a new level."""
+        if n <= 0:
+            return
+        before = self.level(e.fun_key)
+        self.xp[e.fun_key] = self.xp_of(e.fun_key) + n
+        self.dirty.add(e.fun_key)
+        after = self.level(e.fun_key)
+        if after > before:
+            self.level_up(e, after)
+
+    def level_up(self, e, level):
+        name = self.name(e)
+        perk = next((p for p in LV.PERKS if p[0] == level), None)
+        col = LV.colour(level)
+        if e.valid():
+            self.at(e.actor, "particle minecraft:totem_particle {x} {y} {z}", dy=0.8)
+            self.on_pet(e.actor, *LV.effects(level))
+        p = self.owner_player(e)
+        if p is not None:
+            try:
+                p.send_message(f"§a§lLevel up! §r§b{name} §7is now {col}§lLevel {level}§r§7."
+                               + (f" §6New perk: §f{perk[1]}§7 ({perk[2].lower()})." if perk else ""))
+                p.send_toast(f"§a{name} levelled up!", f"Level {level}" + (f": {perk[1]}" if perk else ""))
+                p.play_sound(p.location, "random.levelup", 0.7, 1.2)
+            except Exception:
+                pass
+        try:
+            if e.pid:
+                self.flush()
+                self.pets.sync(e.xuid)      # the level on galaxymc.us profiles
+        except Exception:
+            pass
+
+    def give_perks(self):
+        """Every PERK_EVERY seconds: pets of Lv 5 and up near a player get their perks (they last a little longer than that)."""
+        for e in list(self.roster.values()):
+            lines = LV.effects(self.level(e.fun_key))
+            if lines and e.valid():
+                self.on_pet(e.actor, *lines)
+            if self.level(e.fun_key) >= LV.MAX_LEVEL and e.valid() and random.random() < 0.5:
+                self.at(e.actor, "particle minecraft:totem_particle {x} {y} {z}", dy=0.9)
+
     def mood(self, pid):
         """(label, colour code, tip or "") for a pet's page in /pet."""
         fun = self.fun_of(pid)
@@ -265,7 +328,7 @@ class PetLife:
         try:
             for key in list(self.dirty):
                 if not key.startswith("~"):          # pets with no entry in the pet list have nothing to save into
-                    self.pets.db.execute("UPDATE pet_book SET fun = ? WHERE pet_id = ?", (round(self.fun.get(key, FUN_START), 1), key))
+                    self.pets.db.execute("UPDATE pet_book SET fun = ?, xp = ? WHERE pet_id = ?", (round(self.fun_of(key), 1), round(self.xp_of(key), 2), key))
             for key in list(self.dirty_fam):
                 f = self.famdata.get(key)
                 if f is None or key.startswith("~"):
@@ -282,7 +345,7 @@ class PetLife:
 
     def forget(self, pid):
         """A pet that died or was removed: nothing about it is kept (its feelings, its home, its favourite spots)."""
-        for d in (self.fun, self.famdata, self.cozy_places, self.greeted):
+        for d in (self.fun, self.xp, self.trick_xp, self.famdata, self.cozy_places, self.greeted):
             d.pop(pid, None)
         self.dirty.discard(pid)
         self.dirty_fam.discard(pid)
@@ -383,7 +446,8 @@ class PetLife:
         comfort = fam["comfort"]
         level = H.level_of(comfort) if comfort is not None else None
         e = next((x for x in self.roster.values() if x.pid == pid), None)
-        return {"fun": self.fun_of(pid), "mood": label, "mood_colour": colour, "settled": fam["settled"], "tier": tier, "tier_colour": tcol,
+        lvl, into, needed = LV.level_of(self.xp_of(pid))
+        return {"pet_level": lvl, "xp_into": into, "xp_need": needed, "fun": self.fun_of(pid), "mood": label, "mood_colour": colour, "settled": fam["settled"], "tier": tier, "tier_colour": tcol,
                 "comfort": comfort, "level": level[0] if level else None, "level_colour": level[1] if level else "§7",
                 "home": fam["home"], "rows": e.rows if e else [], "tip": e.tip if e else "", "loaded": e is not None}
 
@@ -409,7 +473,7 @@ class PetLife:
 
     def loss_factor(self, e):
         """How fast a pet gets bored: slower at a settled home or in a cozy spot, faster somewhere bare."""
-        f = 1.0
+        f = LV.bored_factor(self.level(e.fun_key))
         if self.at_home(e):
             f *= 1.0 - 0.6 * e.fam["settled"] / 100.0
         c = e.fam["comfort"] if e.fam else None
@@ -645,6 +709,12 @@ class PetLife:
                 self.glance(now)
             except Exception as ex:
                 self.plugin.logger.warning(f"Pet habitat look failed: {ex}")
+        if now - self.perked >= LV.PERK_EVERY:
+            self.perked = now
+            try:
+                self.give_perks()
+            except Exception as ex:
+                self.plugin.logger.warning(f"Pet perks failed: {ex}")
         if now - self.flushed >= FLUSH_EVERY:
             self.flush()
 
@@ -696,7 +766,10 @@ class PetLife:
                         if dt > 0:
                             self.add_fun(e, -FUN_LOSS * dt / 60.0 * self.loss_factor(e))
                         self.apply_mode(e, now)
-                        self.meet(e, by_xuid.get(str(xuid)), dim.name, l, now)
+                        owner = by_xuid.get(str(xuid))
+                        self.meet(e, owner, dim.name, l, now)
+                        if dt > 0 and self.together(owner, dim.name, l):
+                            self.add_xp(e, LV.XP_PER_MINUTE * dt / 60.0)
                     elif kind in FISH:
                         fl = a.location          # read now, while this object is fresh; it is not kept
                         fish.setdefault(dim.name, []).append((a.id, fl.x, fl.y, fl.z))
@@ -1096,6 +1169,20 @@ class PetLife:
             e.greet_due = True
         e.owner_near = now
 
+    def together(self, owner, dim_name, l):
+        """True when the owner is close to their pet and not AFK (that time counts towards its level)."""
+        if owner is None:
+            return False
+        try:
+            afk = getattr(self.plugin, "afk", None)
+            if afk is not None and afk.is_afk(owner):
+                return False
+            ol = owner.location
+            return (owner.dimension.name == dim_name and math.hypot(ol.x - l.x, ol.z - l.z) <= LV.TOGETHER_R
+                    and abs(ol.y - l.y) <= 16)
+        except Exception:
+            return False
+
     def owner_player(self, e):
         for p in self.plugin.server.online_players:
             if str(p.xuid) == str(e.xuid):
@@ -1367,6 +1454,14 @@ class PetLife:
         """The fun part is over: fill the Fun meter, heal a little, maybe hearts. Rests a while before the next one."""
         gain = GAIN.get(toy, 6) if reached else 2
         self.add_fun(e, gain)
+        if reached:
+            now = time.time()
+            if toy == "trick":
+                if now - self.trick_xp.get(e.fun_key, 0.0) >= LV.TRICK_XP_EVERY:
+                    self.trick_xp[e.fun_key] = now
+                    self.add_xp(e, LV.XP_TRICK)
+            else:
+                self.add_xp(e, LV.XP_GREET if toy == "owner" else LV.XP_PLAY)
         a = e.actor
         if reached and e.valid():
             self.on_pet(a, "effect {pet} regeneration 3 0 true")
