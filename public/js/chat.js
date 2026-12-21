@@ -1677,6 +1677,7 @@ function wireUi() {
   attachChannelSuggest($("composer-input"), channelChoices);
   attachEmojiSuggest($("composer-input"));
   $("open-pins").addEventListener("click", pinsDialog);
+  $("open-quick")?.addEventListener("click", (e) => { const b = e.currentTarget; import("/js/quick-actions.js").then((m) => m.toggleQuickActions(b)); });
 }
 
 // ---------- Start / stop ----------

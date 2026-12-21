@@ -2176,6 +2176,11 @@ Also new: holiday greetings and decorations on the Main Menu, a notice when a se
 - **Standing orders:** pay a player or a company automatically every day, week, 2 weeks or 30 days.
 - **Government:** property tax now goes into the government's account.`,
   },
+  {
+    id: "2026-12-21-quick-actions",
+    title: "Quick actions in Community",
+    body: `Getting around is now one tap away. **#Home** opens with quick actions for the Live Map, Wrapped, Bank, Biz, Store, Season Pass, Leaderboards, Events, Gallery, Voice Chat, Server Status and Help. In any channel, tap the **lightning button** in the top bar to open the same list.`,
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).

@@ -295,9 +295,12 @@ Your dashboard in **#Home** shows what's on today.` },
   // ---------- Website and community ----------
   { id: "website", group: "Website and community", icon: "globe", title: "Using the website",
     summary: "Your dashboard, notifications, light and dark mode and the app.",
-    keywords: "website dashboard notifications bell theme light dark mode app install account",
+    keywords: "website dashboard quick actions shortcuts notifications bell theme light dark mode app install account",
     body: `## Your dashboard
 **#Home** in Community is your dashboard: your money, inbox, today's events, your town, your work and the newest photos.
+
+## Quick actions
+At the top of **#Home** are quick actions: one tap to the Live Map, Wrapped, Bank, Biz, Store, Season Pass, Leaderboards, Events, Gallery, Voice Chat, Server Status and Help. In any channel, the **lightning button** in the top bar opens the same list.
 
 ## Notifications
 - The **bell** at the top holds everything in one place: mentions, mail, bank alerts, permits, court news and more. Use the filters along the top.
