@@ -1829,6 +1829,14 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
 - **Branches and franchises:** open branches your company runs itself (each with a manager), or sell franchises: another player's company joins your brand, pays a one-time fee, and a royalty of what it earns goes to you automatically. See the **Locations** tab, and **Open a franchise** on a brand's page.
 - **Needs the update:** the in-game parts use **GalaxyLink 2.156.0**. The website part works now.`,
   },
+  {
+    id: "2026-12-21-staff-dashboard-appeals",
+    title: "Ban appeals you can follow, and a fuller staff dashboard",
+    body: `Ban appeals on **galaxymc.us/appeal** now work like a conversation.
+- **Your appeals:** the appeal page remembers the appeals you sent from this device and lists them with their status, so you don't need the link to check on them.
+- **Add details:** while your appeal is open you can add more information, and staff can ask you a question before they decide. You'll see "Staff asked you something" next to the appeal, and you can answer on the same page.
+- **For staff:** the Control Panel Overview now shows open ban appeals, everyone banned right now (in game and on the website, with the reason and who banned them), and, for staff with the Economy permission, an economy summary: money held as cash and in banks, loans owed, Auction House sales, money moved each day for the last two weeks and the richest players. In **Appeals**, staff can message the player before accepting or declining.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

@@ -58,7 +58,8 @@ export async function overview(request, env) {
           (SELECT count(*)::int FROM game_reports WHERE status = 'open') AS game_reports,
           (SELECT count(DISTINCT message_id)::int FROM reports WHERE status = 'open') AS chat_reports,
           (SELECT count(*)::int FROM game_punishments WHERE created_at > now() - interval '7 days') AS punishments_week,
-          (SELECT count(*)::int FROM subscriptions WHERE expires_at IS NULL OR expires_at > now()) AS plans`,
+          (SELECT count(*)::int FROM subscriptions WHERE expires_at IS NULL OR expires_at > now()) AS plans,
+          (SELECT count(*)::int FROM appeals WHERE status = 'open') AS open_appeals`,
     sql`SELECT a.action, a.details, a.created_at, u.username AS actor FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
          ORDER BY a.id DESC LIMIT 8`,
     serverInfo(env),
@@ -71,6 +72,10 @@ export async function overview(request, env) {
     sql`SELECT value FROM economy_config WHERE key = 'map_enabled'`,
   ]);
   const redraw = await redrawSummary(sql);
+  const [bans, economy] = await Promise.all([
+    activeBans(sql),
+    user.owner || can(user, "manage_economy") ? economyStats(sql, user.owner) : null,
+  ]);
   return json({
     ok: true,
     owner: user.owner,
@@ -84,12 +89,76 @@ export async function overview(request, env) {
       members: counts.members, newMembers: counts.new_members, players: counts.players, newPlayers: counts.new_players,
       activeToday: counts.active_today, openTickets: counts.open_tickets, urgentTickets: counts.urgent_tickets,
       reports: counts.game_reports + counts.chat_reports, punishmentsWeek: counts.punishments_week, plans: counts.plans,
+      openAppeals: counts.open_appeals,
     },
+    can: { appeals: user.owner || can(user, "review_appeals"), reports: user.owner || can(user, "handle_reports"), tickets: user.owner || can(user, "answer_tickets") },
+    bans,
+    economy,
     online: online.map((p) => ({ xuid: p.xuid, name: p.gamertag, head: headUrl(p) })),
     map: { enabled: mapOn?.value === true, chunks: mapRow.chunks, lastChunk: mapRow.last, liveAt: mapLive.playersAt || null, error: mapLive.status?.error || null, reportAt: mapLive.statusAt || null,
       redraw: redraw },
     recent: recent.map((r) => ({ action: r.action, details: r.details, at: r.created_at, actor: r.actor || "System" })),
   });
+}
+
+// Everyone banned right now: in game (the last ban/unban for that player is a ban that hasn't run out)
+// and on the website (accounts with banned = true). Newest first.
+async function activeBans(sql) {
+  const [game, web] = await Promise.all([
+    sql`SELECT b.xuid, b.name, b.reason, b.minutes, b.by_name, b.created_at, p.gamertag, p.head_at, p.gamerpic_at
+          FROM (SELECT DISTINCT ON (xuid) xuid, name, kind, reason, minutes, by_name, created_at
+                  FROM game_punishments WHERE xuid IS NOT NULL AND kind IN ('ban', 'unban') ORDER BY xuid, id DESC) b
+          LEFT JOIN players p ON p.xuid = b.xuid
+         WHERE b.kind = 'ban' AND (b.minutes IS NULL OR b.created_at + b.minutes * interval '1 minute' > now())
+         ORDER BY b.created_at DESC`,
+    sql`SELECT u.id, u.username, u.ban_reason, p.xuid,
+               (SELECT a.created_at FROM audit_log a WHERE a.target_user_id = u.id AND a.action = 'user.ban' ORDER BY a.id DESC LIMIT 1) AS at,
+               (SELECT au.username FROM audit_log a JOIN users au ON au.id = a.actor_id WHERE a.target_user_id = u.id AND a.action = 'user.ban' ORDER BY a.id DESC LIMIT 1) AS by_name
+          FROM users u LEFT JOIN players p ON p.uuid = u.mc_uuid
+         WHERE u.banned ORDER BY at DESC NULLS LAST LIMIT 50`,
+  ]);
+  const list = [
+    ...game.map((b) => ({ where: "game", xuid: b.xuid, name: b.gamertag || b.name, reason: b.reason || "", by: b.by_name, at: b.created_at,
+      until: b.minutes == null ? null : new Date(new Date(b.created_at).getTime() + b.minutes * 60000).toISOString() })),
+    ...web.map((b) => ({ where: "website", xuid: b.xuid || null, userId: Number(b.id), name: b.username, reason: b.ban_reason || "", by: b.by_name || null, at: b.at, until: null })),
+  ].sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
+  return { game: game.length, website: web.length, recent: list.slice(0, 12) };
+}
+
+// Economy at a glance (Economy permission): money held as cash and in banks, loans owed, how much moved this week,
+// and the richest players. Real-money Store sales only for the owner.
+async function economyStats(sql, owner) {
+  const safe = (p, fallback) => p.catch(() => fallback);
+  const [[cash], [bank], [loans], [ah], [moves], rich, store, daily] = await Promise.all([
+    safe(sql`SELECT coalesce(sum(balance_cents), 0)::bigint AS total, count(*) FILTER (WHERE balance_cents > 0)::int AS holders FROM players`, [{ total: 0, holders: 0 }]),
+    safe(sql`SELECT coalesce(sum(balance_cents) FILTER (WHERE kind <> 'company'), 0)::bigint AS personal,
+                    coalesce(sum(balance_cents) FILTER (WHERE kind = 'company'), 0)::bigint AS company,
+                    count(*)::int AS accounts FROM bank_accounts`, [{ personal: 0, company: 0, accounts: 0 }]),
+    safe(sql`SELECT coalesce(sum(total_cents + fees_cents - paid_cents), 0)::bigint AS owed, count(*)::int AS n,
+                    count(*) FILTER (WHERE missed > 0)::int AS late FROM bank_loans WHERE status = 'active'`, [{ owed: 0, n: 0, late: 0 }]),
+    safe(sql`SELECT coalesce(sum(price_cents), 0)::bigint AS total, count(*)::int AS n FROM ah_sales WHERE sold_at > now() - interval '7 days'`, [{ total: 0, n: 0 }]),
+    safe(sql`SELECT coalesce(sum(cents), 0)::bigint AS total, count(*)::int AS n FROM bank_tx WHERE cents > 0 AND created_at > now() - interval '7 days'`, [{ total: 0, n: 0 }]),
+    safe(sql`SELECT p.xuid, p.gamertag, p.head_at, p.gamerpic_at, coalesce(p.balance_cents, 0)::bigint AS cash,
+                    coalesce((SELECT sum(b.balance_cents) FROM bank_accounts b WHERE b.xuid = p.xuid AND b.kind <> 'company'), 0)::bigint AS bank
+               FROM players p ORDER BY coalesce(p.balance_cents, 0) + coalesce((SELECT sum(b.balance_cents) FROM bank_accounts b WHERE b.xuid = p.xuid AND b.kind <> 'company'), 0) DESC
+              LIMIT 5`, []),
+    owner ? safe(sql`SELECT coalesce(sum(amount_cents), 0)::bigint AS total, count(*)::int AS n FROM payments
+                      WHERE status = 'paid' AND created_at > now() - interval '30 days'`, [null]) : [null],
+    safe(sql`SELECT d::date AS day, coalesce((SELECT sum(t.cents) FROM bank_tx t WHERE t.cents > 0 AND t.created_at >= d AND t.created_at < d + interval '1 day'), 0)::bigint AS bank,
+                    coalesce((SELECT sum(s.price_cents) FROM ah_sales s WHERE s.sold_at >= d AND s.sold_at < d + interval '1 day'), 0)::bigint AS ah
+               FROM generate_series(date_trunc('day', now()) - interval '13 days', date_trunc('day', now()), interval '1 day') d ORDER BY d`, []),
+  ]);
+  const n = (v) => Number(v || 0);
+  return {
+    cash: n(cash.total), cashHolders: n(cash.holders),
+    bankPersonal: n(bank.personal), bankCompany: n(bank.company), bankAccounts: n(bank.accounts),
+    loansOwed: n(loans.owed), loans: n(loans.n), loansLate: n(loans.late),
+    ahWeek: n(ah.total), ahSalesWeek: n(ah.n),
+    bankMovedWeek: n(moves.total), bankTxWeek: n(moves.n),
+    storeMonth: store[0] ? { cents: n(store[0].total), orders: n(store[0].n) } : null,
+    richest: rich.map((p) => ({ xuid: p.xuid, name: p.gamertag, head: headUrl(p), cash: n(p.cash), bank: n(p.bank) })),
+    daily: daily.map((d) => ({ day: d.day, moved: n(d.bank) + n(d.ah) })),
+  };
 }
 
 // Voice rooms (Admins): GET lists them; POST { action: add|rename|move|delete, id, name, description, dir }

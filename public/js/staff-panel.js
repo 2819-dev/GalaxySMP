@@ -20,6 +20,7 @@ const short = (n) => {
   n = Number(n) || 0;
   const a = Math.abs(n);
   const one = (x) => x.toFixed(1).replace(/\.0$/, "");
+  if (a >= 999.95e9) return `${one(n / 1e12)}T`;
   if (a >= 999.95e6) return `${one(n / 1e9)}B`;
   if (a >= 999.5e3) return `${one(n / 1e6)}M`;
   if (a >= 1e5) return `${Math.round(n / 1e3)}K`;
@@ -29,7 +30,7 @@ const fmt = (d) => (d ? new Date(d).toLocaleString([], { month: "short", day: "n
 const PLAN_NAMES = { plus: "Galaxy+", pro: "Galaxy Pro+" };
 const KIND_WORDS = { warn: "Warned", mute: "Muted", unmute: "Unmuted", kick: "Kicked", ban: "Banned", unban: "Unbanned" };
 const ACTION_WORDS = {
-  "ticket.update": "updated a ticket", "game.announce": "announced in game", "game.givekey": "gave crate keys", "game.op": "made a player operator", "game.deop": "removed an operator", "game.warn": "warned a player",
+  "ticket.update": "updated a ticket", "appeal.message": "messaged a player about their ban appeal", "appeal.accepted": "accepted a ban appeal", "appeal.declined": "declined a ban appeal", "game.announce": "announced in game", "game.givekey": "gave crate keys", "game.op": "made a player operator", "game.deop": "removed an operator", "game.warn": "warned a player",
   "game.mute": "muted a player", "game.unmute": "unmuted a player", "game.kick": "kicked a player", "game.ban": "banned a player", "game.unban": "unbanned a player",
   "rank.assign": "gave a rank", "rank.remove": "removed a rank", "rank.update": "edited a rank", "rank.create": "made a rank", "rank.delete": "deleted a rank",
   "map.on": "turned the map on", "map.off": "turned the map off", "map.redraw.start": "started redrawing the map", "map.redraw.stop": "stopped redrawing the map", "map.redraw.done": "finished redrawing the map",
@@ -45,6 +46,14 @@ const ICONS = {
   star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
   shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>',
   server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  scale: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 13.5h.01"/>',
+  bank: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/>',
+  loan: '<path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3"/>',
+  hammer: '<path d="M14 6l4 4M12.5 7.5l4 4-9 9-4-4zM14 6l2-2 4 4-2 2"/>',
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h8a2 2 0 0 0 2-1.5L21 8H6"/>',
 };
 function svg(name) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -88,7 +97,9 @@ export function setupPanel({ loaders, power, owner, selectTab, toast, setBadge }
       stat("cube", "Players", c.players, `${c.newPlayers} new this week · ${c.activeToday} today`, "players"),
       stat("users", "Website accounts", c.members, `${c.newMembers} new this week`, "players"),
       stat("star", "Paid plans", c.plans, "Galaxy+ and Pro+", admin ? "players" : null),
-      stat("shield", "Punishments", c.punishmentsWeek, "in game, last 7 days", "players"));
+      stat("shield", "Punishments", c.punishmentsWeek, "in game, last 7 days", "players"),
+      d.can?.appeals ? stat("scale", "Ban appeals", c.openAppeals, c.openAppeals ? "waiting for an answer" : "none waiting", "appeals", c.openAppeals ? "warn" : "") : null,
+      stat("ban", "Banned now", (d.bans?.game || 0) + (d.bans?.website || 0), `${d.bans?.game || 0} in game · ${d.bans?.website || 0} on the website`));
 
     // quick controls
     const annText = h("input", { class: "input", id: "ov-ann", maxlength: 200, placeholder: "e.g. Event at spawn in 10 minutes!", autocomplete: "off" });
@@ -164,8 +175,55 @@ export function setupPanel({ loaders, power, owner, selectTab, toast, setBadge }
     const mapLine = h("div", { class: "ov-mapline" }, h("p", { class: "text-3 small", style: "margin:0" }, iconEl("map"), " Server map: ",
       m.enabled ? (m.chunks ? `on · ${m.chunks.toLocaleString()} chunks mapped, last drawn ${ago(m.lastChunk)}. ` : "on · nothing mapped yet. ") : "off · galaxymc.us/map shows Coming soon. ",
       m.enabled ? h("a", { href: "/map", text: "Open the map" }) : null), h("div", { class: "ov-mapbtns" }, redrawBtn, mapToggle));
-    box.replaceChildren(...[warn, packWarn, conflicts, mapWarn].filter(Boolean), grid, mapLine, redrawLine, h("div", { class: "ov-cols" }, quick, h("div", { class: "stack", style: "gap:16px" }, online, recent)));
+    box.replaceChildren(...[warn, packWarn, conflicts, mapWarn].filter(Boolean), grid, mapLine, redrawLine,
+      h("div", { class: "ov-cols" }, quick, h("div", { class: "stack", style: "gap:16px" }, online, recent)),
+      h("div", { class: "ov-cols", style: "margin-top:16px" }, d.economy ? economyPanel(d.economy) : null, bansPanel(d.bans)));
   };
+
+  // Everyone banned right now (game and website). A name opens that player's card.
+  function bansPanel(b) {
+    const rows = b?.recent || [];
+    const until = (t) => (t ? `until ${fmt(t)}` : "permanent");
+    return h("section", { class: "panel" },
+      h("h2", { text: "Banned now" }),
+      rows.length ? h("div", { class: "ov-bans" }, rows.map((r) => h("div", { class: "ov-ban" },
+        r.xuid ? h("button", { class: "ov-ban-name", type: "button", text: r.name, onclick: () => openPlayer(r.xuid) }) : h("b", { class: "ov-ban-name", text: r.name }),
+        h("span", { class: `ov-ban-where ${r.where}`, text: r.where === "game" ? "In game" : "Website" }),
+        h("span", { class: "text-3 small ov-ban-meta", text: [r.by ? `by ${r.by}` : null, r.at ? when(r.at) : null, r.where === "game" ? until(r.until) : null].filter(Boolean).join(" · ") }),
+        r.reason ? h("span", { class: "text-2 small ov-ban-reason", text: r.reason }) : null)))
+        : h("p", { class: "text-3 small", style: "margin:0", text: "Nobody is banned right now." }),
+      rows.length < (b?.game || 0) + (b?.website || 0) ? h("p", { class: "text-3 small", style: "margin:10px 0 0", text: `Showing the ${rows.length} newest. Find anyone else in Members.` }) : null,
+      h("a", { class: "btn btn-ghost btn-sm", href: "/appeal", target: "_blank", rel: "noopener", style: "margin-top:10px", text: "The page banned players appeal on" }));
+  }
+
+  // Economy at a glance (people with the Economy permission)
+  function economyPanel(e) {
+    const tile = (icon, label, value, sub) => h("div", { class: "ov-eco" }, h("span", { class: "ov-icon" }, svg(icon)),
+      h("span", { class: "ov-num", text: value }), h("span", { class: "ov-label", text: label }), sub ? h("span", { class: "ov-sub", text: sub }) : null);
+    const $$ = (cents) => `$${short(Number(cents) / 100)}`;
+    const max = Math.max(1, ...e.daily.map((x) => x.moved));
+    const bars = h("div", { class: "ov-bars", role: "img", "aria-label": "Money moved each day for the last 14 days" },
+      e.daily.map((x) => h("span", { class: "ov-bar", title: `${new Date(x.day).toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" })}: ${money(x.moved / 100)}` },
+        h("i", { style: `height:${Math.max(3, Math.round(100 * x.moved / max))}%` }))));
+    return h("section", { class: "panel" },
+      h("div", { class: "cx-row", style: "justify-content:space-between;align-items:baseline" }, h("h2", { text: "Economy" }),
+        h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "Open Economy", onclick: () => selectTab("economy") })),
+      h("div", { class: "ov-eco-grid" },
+        tile("wallet", "Cash held", $$(e.cash), `${e.cashHolders.toLocaleString()} players have money`),
+        tile("bank", "In player bank accounts", $$(e.bankPersonal), `${e.bankAccounts.toLocaleString()} accounts in all`),
+        tile("briefcase", "In company accounts", $$(e.bankCompany), "Galaxy Business"),
+        tile("loan", "Owed on loans", $$(e.loansOwed), `${e.loans} active${e.loansLate ? ` · ${e.loansLate} behind` : ""}`),
+        tile("hammer", "Auction House", $$(e.ahWeek), `${e.ahSalesWeek.toLocaleString()} sales this week`),
+        tile("pulse", "Paid into banks", $$(e.bankMovedWeek), `${e.bankTxWeek.toLocaleString()} payments this week`),
+        e.storeMonth ? tile("cart", "Store sales (real money)", money(e.storeMonth.cents / 100), `${e.storeMonth.orders} orders, last 30 days`) : null),
+      h("h3", { class: "ov-h3", text: "Money moved, last 14 days" }), bars,
+      h("p", { class: "text-3 small", style: "margin:4px 0 0", text: "Bank deposits and payments plus Auction House sales, per day." }),
+      e.richest.length ? h("h3", { class: "ov-h3", text: "Richest players" }) : null,
+      e.richest.length ? h("ol", { class: "ov-rich" }, e.richest.map((p) => h("li", {},
+        h("button", { class: "ov-player", type: "button", onclick: () => openPlayer(p.xuid) }, headImg(p.head, 24, p.name), h("span", { text: p.name })),
+        h("span", { class: "ov-rich-num", text: money((p.cash + p.bank) / 100) }),
+        h("span", { class: "text-3 small", text: `${money(p.cash / 100)} cash · ${money(p.bank / 100)} bank` })))) : null);
+  }
 
   // ---------- Tickets ----------
   let ticketFilter = "active";

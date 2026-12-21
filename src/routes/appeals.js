@@ -49,14 +49,57 @@ export async function createAppeal(request, env) {
   return json({ ok: true, token: t });
 }
 
+const TOKEN = /^[A-Za-z0-9_-]{20,40}$/;
+const PLAYER_NOTES = 10;  // follow-up messages a player can add to one appeal
+
+const messageOut = (m) => ({ fromStaff: m.from_staff, body: m.body, at: m.created_at });
+
 // GET /api/appeals/:token
 export async function getAppeal(request, env, ctx, url, params) {
   const t = String(params.token || "");
-  if (!/^[A-Za-z0-9_-]{20,40}$/.test(t)) throw new HttpError(404, "Appeal not found.");
+  if (!TOKEN.test(t)) throw new HttpError(404, "Appeal not found.");
   const sql = getDb(env);
-  const [a] = await sql`SELECT gamertag, which, message, status, staff_reply, created_at, handled_at FROM appeals WHERE token = ${t}`;
+  const [a] = await sql`SELECT id, gamertag, which, message, status, staff_reply, created_at, handled_at FROM appeals WHERE token = ${t}`;
   if (!a) throw new HttpError(404, "Appeal not found.");
-  return json({ ok: true, appeal: { gamertag: a.gamertag, which: a.which, message: a.message, status: a.status, reply: a.staff_reply, createdAt: a.created_at, answeredAt: a.handled_at } });
+  const msgs = await sql`SELECT from_staff, body, created_at FROM appeal_messages WHERE appeal_id = ${a.id} ORDER BY id LIMIT 60`;
+  return json({ ok: true, appeal: { gamertag: a.gamertag, which: a.which, message: a.message, status: a.status, reply: a.staff_reply,
+    createdAt: a.created_at, answeredAt: a.handled_at, messages: msgs.map(messageOut),
+    canAdd: a.status === "open" && msgs.filter((m) => !m.from_staff).length < PLAYER_NOTES } });
+}
+
+// POST /api/appeals/:token/messages { body }: the player adds details or answers a staff question (open appeals only)
+export async function addAppealMessage(request, env, ctx, url, params) {
+  const t = String(params.token || "");
+  if (!TOKEN.test(t)) throw new HttpError(404, "Appeal not found.");
+  await rateLimit(env, "AUTH_LIMITER", `appeal-msg:${clientIp(request)}`);
+  const body = await readJson(request);
+  const text = String(body.body || "").replace(/\r/g, "").trim().slice(0, 1000);
+  if (text.length < 5) throw new HttpError(400, "Write a little more.");
+  const sql = getDb(env);
+  const [a] = await sql`SELECT id, status FROM appeals WHERE token = ${t}`;
+  if (!a) throw new HttpError(404, "Appeal not found.");
+  if (a.status !== "open") throw new HttpError(409, "This appeal has been answered, so it can't get new messages.");
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM appeal_messages WHERE appeal_id = ${a.id} AND NOT from_staff`;
+  if (n >= PLAYER_NOTES) throw new HttpError(429, "You've added as much as you can to this appeal. Staff will answer soon.");
+  await sql.transaction([
+    sql`INSERT INTO appeal_messages (appeal_id, from_staff, body) VALUES (${a.id}, false, ${text})`,
+    sql`UPDATE appeals SET staff_unread = true WHERE id = ${a.id}`,
+  ]);
+  return json({ ok: true });
+}
+
+// POST /api/appeals/summary { tokens: [...] }: the appeal page lists the appeals this browser sent (their private tokens)
+export async function appealSummary(request, env) {
+  const body = await readJson(request);
+  const tokens = [...new Set((Array.isArray(body.tokens) ? body.tokens : []).map(String).filter((x) => TOKEN.test(x)))].slice(0, 20);
+  if (!tokens.length) return json({ ok: true, appeals: [] });
+  const sql = getDb(env);
+  const rows = await sql`
+    SELECT a.token, a.gamertag, a.which, a.status, a.created_at, a.handled_at,
+           (SELECT max(m.created_at) FROM appeal_messages m WHERE m.appeal_id = a.id AND m.from_staff) AS staff_at
+      FROM appeals a WHERE a.token = ANY(${tokens}) ORDER BY a.id DESC`;
+  return json({ ok: true, appeals: rows.map((a) => ({ token: a.token, gamertag: a.gamertag, which: a.which, status: a.status,
+    createdAt: a.created_at, answeredAt: a.handled_at, staffMessageAt: a.staff_at })) });
 }
 
 // ---------- staff ----------
@@ -78,10 +121,22 @@ export async function listAppeals(request, env, ctx, url) {
       FROM appeals a LEFT JOIN users u ON u.id = a.handled_by
      WHERE a.status = ${status} ORDER BY a.id DESC LIMIT 100`;
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM appeals WHERE status = 'open'`;
+  const ids = rows.map((a) => a.id);
+  const msgs = ids.length ? await sql`
+    SELECT m.appeal_id, m.from_staff, m.body, m.created_at, u.username AS author
+      FROM appeal_messages m LEFT JOIN users u ON u.id = m.author_id
+     WHERE m.appeal_id = ANY(${ids}) ORDER BY m.id` : [];
+  const byAppeal = new Map();
+  for (const m of msgs) {
+    const k = String(m.appeal_id);
+    if (!byAppeal.has(k)) byAppeal.set(k, []);
+    byAppeal.get(k).push({ ...messageOut(m), author: m.from_staff ? m.author || "Staff" : null });
+  }
   return json({
     ok: true, open: n, canDecide: can(user, "review_appeals"),
     appeals: rows.map((a) => ({ id: Number(a.id), gamertag: a.gamertag, xuid: a.xuid, which: a.which, message: a.message, status: a.status,
       reply: a.staff_reply, handledBy: a.handled_name, createdAt: a.created_at, answeredAt: a.handled_at,
+      messages: byAppeal.get(String(a.id)) || [], newFromPlayer: Boolean(a.staff_unread),
       gameBan: a.game_reason || a.game_by ? { reason: a.game_reason, by: a.game_by } : null })),
   });
 }
@@ -114,7 +169,34 @@ export async function decideAppeal(request, env, ctx, url, params) {
       notes.push("game ban lifted");
     }
   }
-  await sql`UPDATE appeals SET status = ${status}, staff_reply = ${reply}, handled_by = ${user.id}, handled_at = now() WHERE id = ${a.id}`;
+  await sql`UPDATE appeals SET status = ${status}, staff_reply = ${reply}, handled_by = ${user.id}, handled_at = now(), staff_unread = false WHERE id = ${a.id}`;
   await sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, ${`appeal.${status}`}, ${JSON.stringify({ player: a.gamertag, unbanned: notes })}::jsonb)`;
   return json({ ok: true, message: `Appeal ${status}${notes.length ? ` (${notes.join(", ")})` : ""}.` });
+}
+
+// POST /api/mod/appeals/:id/message { body }: staff ask the player a question (or answer theirs) before deciding.
+// The player sees it on their appeal page, shown as "Staff".
+export async function staffAppealMessage(request, env, ctx, url, params) {
+  const user = await requireStaff(request, env);
+  const body = await readJson(request);
+  const text = String(body.body || "").replace(/\r/g, "").trim().slice(0, 1000);
+  if (text.length < 3) throw new HttpError(400, "Write a message for the player.");
+  const sql = getDb(env);
+  const [a] = await sql`SELECT id, gamertag, status FROM appeals WHERE id = ${Number(params.id) || 0}`;
+  if (!a) throw new HttpError(404, "That appeal no longer exists.");
+  if (a.status !== "open") throw new HttpError(409, "This appeal was already answered.");
+  await sql.transaction([
+    sql`INSERT INTO appeal_messages (appeal_id, from_staff, author_id, body) VALUES (${a.id}, true, ${user.id}, ${text})`,
+    sql`UPDATE appeals SET staff_unread = false WHERE id = ${a.id}`,
+    sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, 'appeal.message', ${JSON.stringify({ player: a.gamertag })}::jsonb)`,
+  ]);
+  return json({ ok: true, message: "Sent. The player sees it on their appeal page." });
+}
+
+// POST /api/mod/appeals/:id/seen: staff opened the new messages
+export async function seenAppeal(request, env, ctx, url, params) {
+  await requireStaff(request, env);
+  const sql = getDb(env);
+  await sql`UPDATE appeals SET staff_unread = false WHERE id = ${Number(params.id) || 0}`;
+  return json({ ok: true });
 }

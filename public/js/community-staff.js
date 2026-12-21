@@ -32,6 +32,7 @@ const DESCRIBE = {
   "uploads.unblock": (e) => ["allowed picture uploads again for", e.details.member],
   "appeal.accepted": (e) => ["accepted the ban appeal of", e.details.player],
   "appeal.declined": (e) => ["declined the ban appeal of", e.details.player],
+  "appeal.message": (e) => ["asked a question on the ban appeal of", e.details.player],
   "server.crash": (e) => [`stopped unexpectedly (last seen ${e.details.lastSeen || "unknown"}). Recent changes in the world may have been lost.`, null],
 };
 const KIND = (a) => (a === "server.crash" ? "bad" : /ban|kick/.test(a) && !/unban/.test(a) ? "bad" : /mute|warn|rollback|remove|block|delete/.test(a) && !/un(mute|block)/.test(a) ? "warn" : "ok");
