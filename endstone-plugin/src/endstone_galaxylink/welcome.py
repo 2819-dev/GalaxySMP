@@ -1356,6 +1356,12 @@ class Welcome:
                                                          or ["§7No pets yet. Tame a Dumpling, Blub or Bunny in the Sift, or a Penguin."])
         if mine:
             lines.append("§7Type §f/pet§7 to bring a pet to you, set its home or see how settled in it is.")
+        try:
+            car_lines = self.plugin.cars.profile_lines(player.xuid)
+        except Exception:
+            car_lines = []
+        if car_lines:
+            lines += [""] + car_lines
         lines.append("")
         lines += ["§7Friends " + ("§ccan't see§7" if hidden else "§acan see§7") + " your card.",
                   "§aYour account is linked." if linked else "§7Link your account to chat, add friends and see your stats on §bgalaxymc.us§7."]

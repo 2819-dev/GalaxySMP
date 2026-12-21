@@ -1,0 +1,62 @@
+{
+ "format_version": "1.10.0",
+ "render_controllers": {
+  "controller.render.galaxysmp_car": {
+   "arrays": {
+    "geometries": {
+     "Array.geo": [
+      "Geometry.golf_cart",
+      "Geometry.sedan",
+      "Geometry.sports",
+      "Geometry.pickup"
+     ]
+    },
+    "textures": {
+     "Array.skin": [
+      "Texture.golf_cart_0",
+      "Texture.golf_cart_1",
+      "Texture.golf_cart_2",
+      "Texture.golf_cart_3",
+      "Texture.golf_cart_4",
+      "Texture.golf_cart_5",
+      "Texture.golf_cart_6",
+      "Texture.golf_cart_7",
+      "Texture.sedan_0",
+      "Texture.sedan_1",
+      "Texture.sedan_2",
+      "Texture.sedan_3",
+      "Texture.sedan_4",
+      "Texture.sedan_5",
+      "Texture.sedan_6",
+      "Texture.sedan_7",
+      "Texture.sports_0",
+      "Texture.sports_1",
+      "Texture.sports_2",
+      "Texture.sports_3",
+      "Texture.sports_4",
+      "Texture.sports_5",
+      "Texture.sports_6",
+      "Texture.sports_7",
+      "Texture.pickup_0",
+      "Texture.pickup_1",
+      "Texture.pickup_2",
+      "Texture.pickup_3",
+      "Texture.pickup_4",
+      "Texture.pickup_5",
+      "Texture.pickup_6",
+      "Texture.pickup_7"
+     ]
+    }
+   },
+   "geometry": "Array.geo[query.property('galaxysmp:model')]",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Array.skin[query.property('galaxysmp:model') * 8 + query.property('galaxysmp:color')]"
+   ]
+  }
+ }
+}

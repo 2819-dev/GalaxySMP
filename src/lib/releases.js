@@ -1534,6 +1534,17 @@ Find it at galaxymc.us/partner.`,
 - **New Year's countdown:** the last ten seconds of the year count down on screen, then fireworks go up over everyone online.
 - **Needs the update:** this uses **icons pack 1.54.0** and **blocks pack 1.0.56** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.135.0**.`,
   },
+  {
+    id: "2026-12-21-cars-and-dmv",
+    title: "Cars and the DMV",
+    body: `You can now drive around GalaxySMP. Cars can't be crafted: you get them at the **DMV**.
+- **Four cars, eight colours:** the Golf Cart (2 seats), the Sedan (4 seats), the Sports Car (2 seats, the fastest) and the Pickup (2 in the cab, 2 in the back). Pick Galaxy Blue, Red, Black, White, Silver, Green, Yellow or Purple.
+- **Driver's license:** you need one to drive any car, even your own. Get it at the DMV for $1,000. Passengers don't need one. Staff can suspend a license for reckless driving.
+- **Your cars:** type **/car** to bring a car to you, put it away, lock the doors or give a friend a key. Every car has its own number plate. You can own up to 3, and one is out at a time.
+- **Getting in:** tap a car to get in. The first person in drives and steers with the camera; crouch to get out. Locked cars only open for the owner and people with a key. Unlocked cars let anyone ride along.
+- **At the DMV:** buy a car, repaint it, order a custom plate or sell it back for half of what you paid.
+- **Needs the update:** this uses **icons pack 1.55.0** and **blocks pack 1.0.57** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.136.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

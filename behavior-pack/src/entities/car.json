@@ -1,0 +1,909 @@
+{
+ "format_version": "1.21.40",
+ "minecraft:entity": {
+  "description": {
+   "identifier": "galaxysmp:car",
+   "is_spawnable": false,
+   "is_summonable": true,
+   "is_experimental": false,
+   "properties": {
+    "galaxysmp:model": {
+     "type": "int",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1,
+     "client_sync": true
+    },
+    "galaxysmp:color": {
+     "type": "int",
+     "range": [
+      0,
+      7
+     ],
+     "default": 0,
+     "client_sync": true
+    },
+    "galaxysmp:engine": {
+     "type": "int",
+     "range": [
+      0,
+      1
+     ],
+     "default": 0,
+     "client_sync": true
+    },
+    "galaxysmp:occupied": {
+     "type": "int",
+     "range": [
+      0,
+      1
+     ],
+     "default": 0
+    }
+   }
+  },
+  "component_groups": {
+   "galaxysmp:seats_golf_cart": {
+    "minecraft:rideable": {
+     "seat_count": 2,
+     "controlling_seat": 0,
+     "crouching_skip_interact": true,
+     "pull_in_entities": false,
+     "family_types": [
+      "player"
+     ],
+     "interact_text": "action.interact.ride.galaxysmp_car",
+     "seats": [
+      {
+       "position": [
+        0.35,
+        0.5,
+        0.125
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 2,
+       "lock_rider_rotation": 181
+      },
+      {
+       "position": [
+        -0.35,
+        0.5,
+        0.125
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 2,
+       "lock_rider_rotation": 181
+      }
+     ]
+    }
+   },
+   "galaxysmp:engine_golf_cart": {
+    "minecraft:movement": {
+     "value": 0.2
+    }
+   },
+   "galaxysmp:seats_sedan": {
+    "minecraft:rideable": {
+     "seat_count": 4,
+     "controlling_seat": 0,
+     "crouching_skip_interact": true,
+     "pull_in_entities": false,
+     "family_types": [
+      "player"
+     ],
+     "interact_text": "action.interact.ride.galaxysmp_car",
+     "seats": [
+      {
+       "position": [
+        0.35,
+        0.25,
+        0.25
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      },
+      {
+       "position": [
+        -0.35,
+        0.25,
+        0.25
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      },
+      {
+       "position": [
+        0.35,
+        0.25,
+        -0.5
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      },
+      {
+       "position": [
+        -0.35,
+        0.25,
+        -0.5
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      }
+     ]
+    }
+   },
+   "galaxysmp:engine_sedan": {
+    "minecraft:movement": {
+     "value": 0.3
+    }
+   },
+   "galaxysmp:seats_sports": {
+    "minecraft:rideable": {
+     "seat_count": 2,
+     "controlling_seat": 0,
+     "crouching_skip_interact": true,
+     "pull_in_entities": false,
+     "family_types": [
+      "player"
+     ],
+     "interact_text": "action.interact.ride.galaxysmp_car",
+     "seats": [
+      {
+       "position": [
+        0.35,
+        0.188,
+        -0.062
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 2,
+       "lock_rider_rotation": 181
+      },
+      {
+       "position": [
+        -0.35,
+        0.188,
+        -0.062
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 2,
+       "lock_rider_rotation": 181
+      }
+     ]
+    }
+   },
+   "galaxysmp:engine_sports": {
+    "minecraft:movement": {
+     "value": 0.38
+    }
+   },
+   "galaxysmp:seats_pickup": {
+    "minecraft:rideable": {
+     "seat_count": 4,
+     "controlling_seat": 0,
+     "crouching_skip_interact": true,
+     "pull_in_entities": false,
+     "family_types": [
+      "player"
+     ],
+     "interact_text": "action.interact.ride.galaxysmp_car",
+     "seats": [
+      {
+       "position": [
+        0.35,
+        0.5,
+        0.312
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      },
+      {
+       "position": [
+        -0.35,
+        0.5,
+        0.312
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      },
+      {
+       "position": [
+        0.35,
+        0.25,
+        -0.875
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      },
+      {
+       "position": [
+        -0.35,
+        0.25,
+        -1.5
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      }
+     ]
+    }
+   },
+   "galaxysmp:engine_pickup": {
+    "minecraft:movement": {
+     "value": 0.28
+    }
+   },
+   "galaxysmp:engine_off": {
+    "minecraft:movement": {
+     "value": 0.0
+    }
+   },
+   "galaxysmp:despawn": {
+    "minecraft:instant_despawn": {}
+   }
+  },
+  "components": {
+   "minecraft:type_family": {
+    "family": [
+     "galaxysmp_car",
+     "inanimate"
+    ]
+   },
+   "minecraft:collision_box": {
+    "width": 1.8,
+    "height": 1.5
+   },
+   "minecraft:health": {
+    "value": 200,
+    "max": 200
+   },
+   "minecraft:damage_sensor": {
+    "triggers": [
+     {
+      "cause": "all",
+      "deals_damage": "no"
+     }
+    ]
+   },
+   "minecraft:fire_immune": {},
+   "minecraft:breathable": {
+    "breathes_water": true,
+    "breathes_air": true,
+    "suffocate_time": 0,
+    "total_supply": 15
+   },
+   "minecraft:knockback_resistance": {
+    "value": 1.0
+   },
+   "minecraft:pushable": {
+    "is_pushable": false,
+    "is_pushable_by_piston": true
+   },
+   "minecraft:physics": {},
+   "minecraft:movement.basic": {},
+   "minecraft:navigation.walk": {
+    "avoid_water": false
+   },
+   "minecraft:jump.static": {},
+   "minecraft:input_ground_controlled": {},
+   "minecraft:is_tamed": {},
+   "minecraft:behavior.player_ride_tamed": {},
+   "minecraft:variable_max_auto_step": {
+    "base_value": 1.0625,
+    "controlled_value": 1.0625,
+    "jump_prevented_value": 1.0625
+   },
+   "minecraft:nameable": {
+    "always_show": false,
+    "allow_name_tag_renaming": false
+   },
+   "minecraft:persistent": {},
+   "minecraft:conditional_bandwidth_optimization": {},
+   "minecraft:environment_sensor": {
+    "triggers": [
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "rider_count",
+         "subject": "self",
+         "operator": "==",
+         "value": 0
+        },
+        {
+         "test": "int_property",
+         "subject": "self",
+         "domain": "galaxysmp:occupied",
+         "operator": "==",
+         "value": 1
+        }
+       ]
+      },
+      "event": "galaxysmp:now_empty"
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "rider_count",
+         "subject": "self",
+         "operator": ">",
+         "value": 0
+        },
+        {
+         "test": "int_property",
+         "subject": "self",
+         "domain": "galaxysmp:occupied",
+         "operator": "==",
+         "value": 0
+        }
+       ]
+      },
+      "event": "galaxysmp:now_taken"
+     }
+    ]
+   }
+  },
+  "events": {
+   "galaxysmp:spawn_0_0": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 0
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_1": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 1
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_2": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 2
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_3": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 3
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_4": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 4
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_5": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 5
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_6": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 6
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_0_7": {
+    "set_property": {
+     "galaxysmp:model": 0,
+     "galaxysmp:color": 7
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_golf_cart",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_0": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 0
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_1": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 1
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_2": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 2
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_3": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 3
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_4": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 4
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_5": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 5
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_6": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 6
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_1_7": {
+    "set_property": {
+     "galaxysmp:model": 1,
+     "galaxysmp:color": 7
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_0": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 0
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_1": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 1
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_2": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 2
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_3": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 3
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_4": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 4
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_5": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 5
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_6": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 6
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_2_7": {
+    "set_property": {
+     "galaxysmp:model": 2,
+     "galaxysmp:color": 7
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sports",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_0": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 0
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_1": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 1
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_2": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 2
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_3": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 3
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_4": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 4
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_5": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 5
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_6": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 6
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_3_7": {
+    "set_property": {
+     "galaxysmp:model": 3,
+     "galaxysmp:color": 7
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_pickup",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:paint_0": {
+    "set_property": {
+     "galaxysmp:color": 0
+    }
+   },
+   "galaxysmp:paint_1": {
+    "set_property": {
+     "galaxysmp:color": 1
+    }
+   },
+   "galaxysmp:paint_2": {
+    "set_property": {
+     "galaxysmp:color": 2
+    }
+   },
+   "galaxysmp:paint_3": {
+    "set_property": {
+     "galaxysmp:color": 3
+    }
+   },
+   "galaxysmp:paint_4": {
+    "set_property": {
+     "galaxysmp:color": 4
+    }
+   },
+   "galaxysmp:paint_5": {
+    "set_property": {
+     "galaxysmp:color": 5
+    }
+   },
+   "galaxysmp:paint_6": {
+    "set_property": {
+     "galaxysmp:color": 6
+    }
+   },
+   "galaxysmp:paint_7": {
+    "set_property": {
+     "galaxysmp:color": 7
+    }
+   },
+   "galaxysmp:engine_on": {
+    "sequence": [
+     {
+      "remove": {
+       "component_groups": [
+        "galaxysmp:engine_off",
+        "galaxysmp:engine_golf_cart",
+        "galaxysmp:engine_sedan",
+        "galaxysmp:engine_sports",
+        "galaxysmp:engine_pickup"
+       ]
+      },
+      "set_property": {
+       "galaxysmp:engine": 1
+      }
+     },
+     {
+      "filters": {
+       "test": "int_property",
+       "domain": "galaxysmp:model",
+       "operator": "==",
+       "value": 0
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_golf_cart"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "test": "int_property",
+       "domain": "galaxysmp:model",
+       "operator": "==",
+       "value": 1
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_sedan"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "test": "int_property",
+       "domain": "galaxysmp:model",
+       "operator": "==",
+       "value": 2
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_sports"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "test": "int_property",
+       "domain": "galaxysmp:model",
+       "operator": "==",
+       "value": 3
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_pickup"
+       ]
+      }
+     }
+    ]
+   },
+   "galaxysmp:engine_off": {
+    "remove": {
+     "component_groups": [
+      "galaxysmp:engine_golf_cart",
+      "galaxysmp:engine_sedan",
+      "galaxysmp:engine_sports",
+      "galaxysmp:engine_pickup"
+     ]
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:engine_off"
+     ]
+    },
+    "set_property": {
+     "galaxysmp:engine": 0
+    }
+   },
+   "galaxysmp:now_empty": {
+    "remove": {
+     "component_groups": [
+      "galaxysmp:engine_golf_cart",
+      "galaxysmp:engine_sedan",
+      "galaxysmp:engine_sports",
+      "galaxysmp:engine_pickup"
+     ]
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:engine_off"
+     ]
+    },
+    "set_property": {
+     "galaxysmp:occupied": 0,
+     "galaxysmp:engine": 0
+    }
+   },
+   "galaxysmp:now_taken": {
+    "set_property": {
+     "galaxysmp:occupied": 1
+    }
+   },
+   "galaxysmp:despawn": {
+    "add": {
+     "component_groups": [
+      "galaxysmp:despawn"
+     ]
+    }
+   },
+   "minecraft:entity_spawned": {
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_sedan",
+      "galaxysmp:engine_off"
+     ]
+    }
+   }
+  }
+ }
+}

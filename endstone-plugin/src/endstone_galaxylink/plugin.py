@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.135.0"
+VERSION = "2.136.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -119,6 +119,10 @@ class GalaxyLink(Plugin):
         "plan": _cmd("See your subscription plan.", "/plan", "galaxylink.command.plan"),
         "plot": _cmd("Manage your plot. /plot shovel gets the claiming shovel.", "/plot [action: message]", "galaxylink.command.plot", ["plots"]),
         "daily": _cmd("Claim your daily reward.", "/daily", "galaxylink.command.daily", ["reward"]),
+        "car": _cmd("Your cars: bring one to you, put it away, lock it, give keys.", "/car [park|lock|unlock: message]",
+                    "galaxylink.command.car", ["cars", "garage", "vehicle"]),
+        "dmv": _cmd("The DMV (near its desk): driver's license, buy a car, registration. Staff: /dmv license <player> suspend|restore|revoke.",
+                    "/dmv [args: message]", "galaxylink.command.dmv"),
         "winter": _cmd("The winter event: daily gifts, the Snowball Fight and the Winter Shop.", "/winter [on|off|auto: message]",
                        "galaxylink.command.winter", ["advent"]),
         "holiday": _cmd("Holiday events: daily gifts, the holiday game and the Holiday Shop.", "/holiday [auto|off|holiday: message]",
@@ -237,6 +241,8 @@ class GalaxyLink(Plugin):
         "galaxylink.command.givekey": _perm("Allows /givekey (operators, or give it with a rank).", "op"),
         "galaxylink.command.leaderboard": _perm("Allows /leaderboard (operators, or give it with a rank).", "op"),
         "galaxylink.command.daily": _perm("Allows /daily.", True),
+        "galaxylink.command.car": _perm("Allows /car (your cars).", True),
+        "galaxylink.command.dmv": _perm("Allows /dmv near a DMV desk (changing licenses is for operators).", True),
         "galaxylink.command.winter": _perm("Allows /winter (turning the event on or off is for operators).", True),
         "galaxylink.command.holiday": _perm("Allows /holiday (starting or stopping a holiday is for operators).", True),
         "galaxylink.command.quests": _perm("Allows /quests.", True),
@@ -380,6 +386,8 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.pvp import PvP
         self.winter = Winter(self)    # the winter event: daily gifts, Snowball Fight, Winter Shop
         self.holidays = Holidays(self)  # holiday events all year: gifts, a holiday game, the Holiday Shop
+        from endstone_galaxylink.cars import Cars
+        self.cars = Cars(self)        # cars and the DMV (licenses, buying, keys)
         self.pvp = PvP(self)          # GalaxySMP PvP: space arenas over the End's void
         from endstone_galaxylink.raids import Raids
         self.raids = Raids(self)       # boss raids (scheduled on the website, or /raid start)
@@ -419,6 +427,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("servercontrol.tick", self.servercontrol.tick), delay=20, period=20)
         self.server.scheduler.run_task(self, self._safe("holidays.tick", self.holidays.tick), delay=20, period=20)  # midnight gifts, New Year
         self.server.scheduler.run_task(self, self._safe("legend.tick", self.legend.tick), delay=10, period=10)  # Beluga arrows, George's Armor
+        self.server.scheduler.run_task(self, self._safe("cars.tick", self.cars.tick), delay=40, period=10)  # drivers, strays
         self.server.scheduler.run_task(self, self._safe("giant.tick", self.giant.tick), delay=20, period=1)  # players held by a giant
         self.server.scheduler.run_task(self, self._safe("giant.check_permissions", self.giant.check_permissions), delay=40, period=20)
         self.server.scheduler.run_task(self, self._safe("cosmetics.tick", self.cosmetics.tick), delay=TRAIL_TICKS, period=TRAIL_TICKS)
@@ -643,7 +652,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "arcade.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "arcade.on_quit", "cars.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -726,6 +735,8 @@ class GalaxyLink(Plugin):
         if self.cards.on_interact(event):  # crouch + tap a player: their card
             return
         if self.penguins.on_interact_actor(event):  # only a penguin's owner can use it
+            return
+        if self.cars.on_interact_actor(event):  # getting into a car (driver needs a key and a license)
             return
         if self.npcs.npc_id(event.actor) is not None:
             return self.npcs.on_interact(event)
@@ -924,6 +935,9 @@ class GalaxyLink(Plugin):
         floating = getattr(self, "floating", None)
         if floating is not None and floating.expecting is not None:
             floating.on_spawn(event)  # the floating label we're summoning right now
+        cars = getattr(self, "cars", None)
+        if cars is not None and cars.expecting is not None:
+            cars.on_spawn(event)  # the car we're bringing out right now
         npcs = getattr(self, "npcs", None)
         if npcs is not None and npcs.expecting is not None:
             npcs.on_spawn(event)  # the shop NPC we're summoning right now
@@ -1187,6 +1201,8 @@ class GalaxyLink(Plugin):
             "daily": lambda: self.progress.daily_menu(sender),
             "winter": lambda: self.winter.command(sender, args),
             "holiday": lambda: self.holidays.command(sender, args),
+            "car": lambda: self.cars.command(sender, args),
+            "dmv": lambda: self.cars.dmv_command(sender, args),
             "quests": lambda: self.progress.quests_menu(sender),
             "achievements": lambda: self.progress.achievements_menu(sender),
             "stats": lambda: self.progress.stats_command(sender, args),

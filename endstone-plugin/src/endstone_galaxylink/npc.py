@@ -53,6 +53,7 @@ ACTIONS = [
     ("ah", "Auction House", "textures/ui/gsmp_mi_write"),
     ("top", "Money Leaderboard", "textures/ui/gsmp_mi_trophy"),
     ("balance", "My balance", "textures/ui/gsmp_mi_party"),
+    ("dmv", "DMV", "textures/ui/gsmp_mi_car"),
 ]
 
 
@@ -264,6 +265,8 @@ class NpcManager:
             p.auction.open(player)
         elif key == "top":
             p.economy.open_top(player)
+        elif key == "dmv":
+            p.cars.dmv(player)
         elif key == "balance":
             player.send_message(f"§7Your balance: §e{p.economy.balance_text(player)}")
 

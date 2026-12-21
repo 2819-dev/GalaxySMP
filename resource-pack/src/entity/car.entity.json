@@ -1,0 +1,63 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "galaxysmp:car",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "golf_cart_0": "textures/entity/cars/golf_cart_0",
+    "golf_cart_1": "textures/entity/cars/golf_cart_1",
+    "golf_cart_2": "textures/entity/cars/golf_cart_2",
+    "golf_cart_3": "textures/entity/cars/golf_cart_3",
+    "golf_cart_4": "textures/entity/cars/golf_cart_4",
+    "golf_cart_5": "textures/entity/cars/golf_cart_5",
+    "golf_cart_6": "textures/entity/cars/golf_cart_6",
+    "golf_cart_7": "textures/entity/cars/golf_cart_7",
+    "sedan_0": "textures/entity/cars/sedan_0",
+    "sedan_1": "textures/entity/cars/sedan_1",
+    "sedan_2": "textures/entity/cars/sedan_2",
+    "sedan_3": "textures/entity/cars/sedan_3",
+    "sedan_4": "textures/entity/cars/sedan_4",
+    "sedan_5": "textures/entity/cars/sedan_5",
+    "sedan_6": "textures/entity/cars/sedan_6",
+    "sedan_7": "textures/entity/cars/sedan_7",
+    "sports_0": "textures/entity/cars/sports_0",
+    "sports_1": "textures/entity/cars/sports_1",
+    "sports_2": "textures/entity/cars/sports_2",
+    "sports_3": "textures/entity/cars/sports_3",
+    "sports_4": "textures/entity/cars/sports_4",
+    "sports_5": "textures/entity/cars/sports_5",
+    "sports_6": "textures/entity/cars/sports_6",
+    "sports_7": "textures/entity/cars/sports_7",
+    "pickup_0": "textures/entity/cars/pickup_0",
+    "pickup_1": "textures/entity/cars/pickup_1",
+    "pickup_2": "textures/entity/cars/pickup_2",
+    "pickup_3": "textures/entity/cars/pickup_3",
+    "pickup_4": "textures/entity/cars/pickup_4",
+    "pickup_5": "textures/entity/cars/pickup_5",
+    "pickup_6": "textures/entity/cars/pickup_6",
+    "pickup_7": "textures/entity/cars/pickup_7"
+   },
+   "geometry": {
+    "golf_cart": "geometry.galaxysmp_car_golf_cart",
+    "sedan": "geometry.galaxysmp_car_sedan",
+    "sports": "geometry.galaxysmp_car_sports",
+    "pickup": "geometry.galaxysmp_car_pickup"
+   },
+   "animations": {
+    "wheels": "animation.galaxysmp_car.wheels"
+   },
+   "scripts": {
+    "animate": [
+     "wheels"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.galaxysmp_car"
+   ],
+   "enable_attachables": false
+  }
+ }
+}

@@ -207,6 +207,11 @@
    "example": "/profile Steve"
   },
   {
+   "command": "/car",
+   "description": "Your cars: bring one to you, put it away, lock the doors and give friends a key. Cars and driver's licenses come from the DMV.",
+   "example": "/car"
+  },
+  {
    "command": "/winter",
    "description": "The winter event (December to 6 January): your gift calendar (a gift every day you join in December), the Snowball Fight and the Winter Shop.",
    "example": "/winter"

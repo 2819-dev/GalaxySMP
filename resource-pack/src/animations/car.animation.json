@@ -1,0 +1,38 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.galaxysmp_car.wheels": {
+   "loop": true,
+   "bones": {
+    "wheel_fl": {
+     "rotation": [
+      "-query.modified_distance_moved * 180",
+      0,
+      0
+     ]
+    },
+    "wheel_fr": {
+     "rotation": [
+      "-query.modified_distance_moved * 180",
+      0,
+      0
+     ]
+    },
+    "wheel_bl": {
+     "rotation": [
+      "-query.modified_distance_moved * 180",
+      0,
+      0
+     ]
+    },
+    "wheel_br": {
+     "rotation": [
+      "-query.modified_distance_moved * 180",
+      0,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

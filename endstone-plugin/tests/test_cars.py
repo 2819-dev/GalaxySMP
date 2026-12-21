@@ -1,0 +1,308 @@
+"""Cars and the DMV: the add-on car (every model and colour can be summoned, no recipe or spawn egg, files match), and the
+plugin side (licenses, buying, plates, keys, who may drive, the engine, strays removed).
+Run from endstone-plugin/:  PYTHONPATH=src python3 tests/test_cars.py"""
+import json
+import os
+import sqlite3
+import sys
+import types
+
+fails = 0
+def ok(c, label):
+    global fails
+    fails += 0 if c else 1
+    print(("PASS " if c else "FAIL ") + label)
+
+src = os.path.join(os.path.dirname(__file__), "..", "src", "endstone_galaxylink")
+root = os.path.join(os.path.dirname(__file__), "..", "..")
+bp, rp = os.path.join(root, "behavior-pack", "src"), os.path.join(root, "resource-pack", "src")
+sys.modules.setdefault("endstone", types.ModuleType("endstone"))
+form_mod = types.ModuleType("endstone.form")
+class Form:
+    def __init__(self, title="", content="", controls=None, submit_button="", on_submit=None):
+        self.title, self.content, self.buttons, self.on_submit = title, content, [], on_submit
+    def add_button(self, text, icon=None, on_click=None):
+        self.buttons.append((text, icon, on_click))
+for n in ("ActionForm", "ModalForm"):
+    setattr(form_mod, n, Form)
+for n in ("Dropdown", "TextInput", "Toggle"):
+    setattr(form_mod, n, lambda *a, **k: None)
+sys.modules["endstone.form"] = form_mod
+pkg = types.ModuleType("endstone_galaxylink")
+pkg.__path__ = [src]
+sys.modules["endstone_galaxylink"] = pkg
+from endstone_galaxylink import cars as C
+
+# ---------- the add-on ----------
+ent = json.load(open(os.path.join(bp, "entities", "car.json")))["minecraft:entity"]
+desc = ent["description"]
+ok(desc["identifier"] == C.CAR and desc["is_spawnable"] is False and desc["is_summonable"] is True, "summonable, but no spawn egg")
+ok(not any("car" in f for f in os.listdir(os.path.join(bp, "recipes"))), "no crafting recipe for cars")
+props = desc["properties"]
+ok(props["galaxysmp:model"]["range"] == [0, len(C.MODELS) - 1] and props["galaxysmp:color"]["range"] == [0, len(C.COLORS) - 1],
+   "model and colour properties match the DMV's lists")
+missing = [f"galaxysmp:spawn_{m}_{c}" for m in range(len(C.MODELS)) for c in range(len(C.COLORS)) if f"galaxysmp:spawn_{m}_{c}" not in ent["events"]]
+ok(not missing, f"a spawn event for every model and colour {missing[:3]}")
+ok(all(f"galaxysmp:paint_{c}" in ent["events"] for c in range(len(C.COLORS))), "a repaint event for every colour")
+for e in ("galaxysmp:engine_on", "galaxysmp:engine_off", "galaxysmp:despawn", "galaxysmp:now_empty", "galaxysmp:now_taken"):
+    ok(e in ent["events"], f"event {e}")
+groups = ent["component_groups"]
+def groups_used(ev):
+    out = set()
+    def walk(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k in ("add", "remove"):
+                    out.update(v.get("component_groups", []))
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    walk(ev)
+    return out
+used = set().union(*(groups_used(e) for e in ent["events"].values()))
+ok(used <= set(groups), f"every event's component groups exist {used - set(groups)}")
+ok(groups["galaxysmp:engine_off"]["minecraft:movement"]["value"] == 0, "engine off: the car can't move")
+ok(all(groups[f"galaxysmp:engine_{n}"]["minecraft:movement"]["value"] > 0.1 for n in ("golf_cart", "sedan", "sports", "pickup")),
+   "engine on: faster than walking")
+for m, name in enumerate(("golf_cart", "sedan", "sports", "pickup")):
+    ride = groups[f"galaxysmp:seats_{name}"]["minecraft:rideable"]
+    ok(ride["seat_count"] == C.MODELS[m][2] == len(ride["seats"]) and ride["controlling_seat"] == 0, f"{name}: {ride['seat_count']} seats, first one drives")
+comp = ent["components"]
+ok(comp["minecraft:damage_sensor"]["triggers"][0]["deals_damage"] == "no", "cars can't be hurt")
+ok("minecraft:input_ground_controlled" in comp, "the driver steers")
+client = json.load(open(os.path.join(rp, "entity", "car.entity.json")))["minecraft:client_entity"]["description"]
+rc = json.load(open(os.path.join(rp, "render_controllers", "car.render_controllers.json")))["render_controllers"]["controller.render.galaxysmp_car"]
+ok(len(rc["arrays"]["textures"]["Array.skin"]) == len(C.MODELS) * len(C.COLORS), "a texture for every model and colour")
+for t, path in client["textures"].items():
+    ok(os.path.exists(os.path.join(rp, path + ".png")), f"texture {t}") if t.endswith("_0") else None
+ok(all(os.path.exists(os.path.join(rp, p + ".png")) for p in client["textures"].values()), "every texture file exists")
+geos = {}
+for f in os.listdir(os.path.join(rp, "models", "entity")):
+    if f.startswith("galaxysmp_car_"):
+        g = json.load(open(os.path.join(rp, "models", "entity", f)))["minecraft:geometry"][0]
+        geos[g["description"]["identifier"]] = g
+ok(set(client["geometry"].values()) <= set(geos), "every geometry exists")
+for ident, g in geos.items():
+    bones = {b["name"] for b in g["bones"]}
+    ok({"body", "wheel_fl", "wheel_fr", "wheel_bl", "wheel_br"} <= bones, f"{ident}: wheel bones for the spin animation")
+lang = open(os.path.join(rp, "texts", "en_US.lang"), encoding="utf-8").read()
+ok("entity.galaxysmp:car.name=" in lang, "car name in en_US.lang")
+ui_tex = os.path.join(rp, "textures", "ui")
+ok(all(os.path.exists(os.path.join(ui_tex, f"gsmp_mi_{n}.png")) for n in ("car", "license", "key")), "menu icons exist")
+
+# ---------- plates ----------
+import random
+rng = random.Random(1)
+p = C.random_plate(rng)
+ok(len(p) == 7 and p[3] == " " and not set(p[:3]) & set("IOQ"), f"plates look like ABC 123 ({p})")
+ok(C.clean_plate(" galaxy1 ") == "GALAXY1" and C.clean_plate("a") is None and C.clean_plate("TOO LONG1") is None
+   and C.clean_plate("HI!") is None, "custom plates: 2-7 letters and numbers")
+dx, dz = C.forward(0, 3)
+ok(abs(dx) < 1e-9 and abs(dz - 3) < 1e-9, "yaw 0 faces +z")
+
+# ---------- the plugin side, with stand-ins ----------
+class Eco:
+    def __init__(self):
+        self.db = sqlite3.connect(":memory:")
+        self.bal = {}
+    def get(self, x):
+        return self.bal.get(str(x), 0)
+    def charge(self, p, c):
+        if p.is_op:
+            return True
+        if self.get(p.xuid) < c:
+            return False
+        self.bal[str(p.xuid)] -= c
+        return True
+    def credit(self, p, c):
+        self.bal[str(p.xuid)] = self.get(p.xuid) + c
+
+class Sched:
+    def __init__(self):
+        self.tasks = []
+    def run_task(self, plugin, fn, delay=0, period=None):
+        self.tasks.append(fn)
+    def run(self):
+        while self.tasks:
+            self.tasks.pop(0)()
+
+class Loc:
+    def __init__(self, x, y, z, yaw=0.0):
+        self.x, self.y, self.z, self.yaw = x, y, z, yaw
+
+class Dim:
+    name = "Overworld"
+    def __init__(self):
+        self.actors = []
+    def get_block_at(self, x, y, z):
+        return types.SimpleNamespace(type="minecraft:air")
+
+class Player:
+    def __init__(self, name, xuid, op=False):
+        self.name, self.xuid, self.is_op, self.is_sneaking = name, xuid, op, False
+        self.unique_id = "u" + xuid
+        self.msgs, self.forms = [], []
+        self.location, self.dimension = Loc(0, 64, 0), DIM
+    def send_message(self, m):
+        self.msgs.append(m)
+    def send_form(self, f):
+        self.forms.append(f)
+    def send_tip(self, m):
+        self.msgs.append(m)
+
+class Actor:
+    def __init__(self, aid):
+        self.id, self.type, self.scoreboard_tags, self.name_tag, self.is_valid = aid, C.CAR, [], "", True
+        self.location, self.dimension = Loc(0, 64, 3), DIM
+    def add_scoreboard_tag(self, t):
+        self.scoreboard_tags.append(t)
+    def remove(self):
+        DIM.actors.remove(self)
+
+DIM = Dim()
+commands = []
+class Server:
+    def __init__(self):
+        self.scheduler = Sched()
+        self.online_players = []
+        self.level = types.SimpleNamespace(dimensions=[DIM])
+        self.command_sender = None
+    def dispatch_command(self, sender, line):
+        commands.append(line)
+        if " summon " in line and plugin.cars.expecting is not None:
+            a = Actor(1000 + len(commands))
+            DIM.actors.append(a)
+            plugin.cars.on_spawn(types.SimpleNamespace(actor=a))
+        return True
+
+plugin = types.SimpleNamespace(server=Server(), economy=Eco(), logger=types.SimpleNamespace(warning=print))
+plugin.npcs = types.SimpleNamespace(npcs={1: {"actions": ["dmv"], "dim": "Overworld", "x": 5, "z": 5}})
+plugin.cars = cars = C.Cars(plugin)
+safety = types.ModuleType("endstone_galaxylink.safety")
+safety.run_cmd = lambda pl, line, quiet=False: pl.server.dispatch_command(None, line)
+def find_actor(pl, aid, dim=None):
+    return next((a for a in DIM.actors if a.id == aid), None)
+safety.find_actor = find_actor
+safety.later = lambda pl, p, fn, d: fn(p)
+sys.modules["endstone_galaxylink.safety"] = safety
+
+alex, sam, kim = Player("Alex", "1"), Player("Sam", "2"), Player("Kim", "3")
+plugin.server.online_players = [alex, sam, kim]
+plugin.economy.bal = {"1": 10_000_000, "2": 200_000, "3": 0}
+
+ok(cars.at_dmv(alex), "near the DMV desk")
+far = Player("Far", "9"); far.location = Loc(100, 64, 100)
+ok(not cars.at_dmv(far), "far from the DMV desk")
+cars.dmv_command(far, [])
+ok(not far.forms and "Visit the DMV" in far.msgs[-1], "/dmv away from the desk points you to the DMV")
+
+cars.buy(alex, 1, 3)
+mine = cars.mine("1")
+ok(len(mine) == 1 and cars.cars[mine[0]]["model"] == 1 and cars.cars[mine[0]]["color"] == 3, "bought a White Sedan")
+ok(plugin.economy.get("1") == 10_000_000 - C.MODELS[1][1], "paid the Sedan's price")
+cid = mine[0]
+cars.buy(kim, 0, 0)
+ok(not cars.mine("3") and "You need" in kim.msgs[-1], "can't buy without the money")
+for _ in range(3):
+    cars.buy(alex, 0, 1)
+ok(len(cars.mine("1")) == C.MAX_CARS, f"at most {C.MAX_CARS} cars")
+
+# bring it out
+cars.bring(alex, cid)
+plugin.server.scheduler.run()
+ok(cid in cars.out and any(f"spawn_1_3" in c for c in commands), "brought out with the right model and colour")
+car_actor = DIM.actors[-1]
+ok(f"gsmp_car_{cid}" in car_actor.scoreboard_tags and cars.cars[cid]["plate"] in car_actor.name_tag, "tagged and shows its plate")
+
+def tap(player, actor, sneaking=False):
+    player.is_sneaking = sneaking
+    ev = types.SimpleNamespace(actor=actor, player=player, is_cancelled=False)
+    handled = cars.on_interact_actor(ev)
+    return handled, ev.is_cancelled
+
+h, cancelled = tap(alex, car_actor)
+ok(h and cancelled and "license" in alex.msgs[-1], "no license: can't drive your own car")
+cars.license_page(alex)
+before = plugin.economy.get("1")
+cars.issue_license(alex)
+ok(cars.can_drive(alex) and cars.license("1")["number"].startswith("GS-"), "license issued")
+ok(plugin.economy.get("1") == before - C.LICENSE_FEE, "license fee paid")
+commands.clear()
+h, cancelled = tap(alex, car_actor)
+plugin.server.scheduler.run()
+ok(h and not cancelled and cars.driving.get(cid) == "1", "licensed owner gets in and drives")
+ok(any("galaxysmp:engine_on" in c and f"gsmp_car_{cid}" in c for c in commands), "engine turned on for that car")
+
+h, cancelled = tap(sam, car_actor)
+ok(cancelled and "locked" in sam.msgs[-1], "locked: strangers can't get in")
+cars.toggle_lock(alex, cid)
+h, cancelled = tap(sam, car_actor)
+ok(not cancelled, "unlocked: anyone can ride along (driver already in)")
+
+# a second car of Alex's: Sam with a key but no license can't drive
+cars.recent.clear()
+car_actor.scoreboard_tags.remove("gsmp_car_taken") if "gsmp_car_taken" in car_actor.scoreboard_tags else None
+cars.driving.clear()
+h, cancelled = tap(sam, car_actor)
+ok(cancelled and "Only the owner" in sam.msgs[-1], "no key: can't take the driver's seat")
+cars.cars[cid]["keys"]["2"] = "Sam"
+h, cancelled = tap(sam, car_actor)
+ok(cancelled and "license" in sam.msgs[-1], "a key but no license: can't drive")
+plugin.economy.bal["2"] = 200_000
+cars.issue_license(sam)
+h, cancelled = tap(sam, car_actor)
+ok(not cancelled and cars.driving.get(cid) == "2", "a key and a license: drives")
+car_actor.scoreboard_tags.append("gsmp_car_taken")
+h, cancelled = tap(kim, car_actor)
+ok(not cancelled, "someone already driving: you get a passenger seat")
+
+# staff suspends Sam: engine off
+commands.clear()
+cars.set_license(alex if False else Player("Mod", "99", op=True), "Sam", "suspend")
+ok(cars.license("2")["status"] == "suspended" and "2" not in cars.driving.values(), "suspended: engine off, can't drive")
+ok(any("engine_off" in c for c in commands), "engine_off sent")
+
+# owner crouch-taps: their car page
+alex.forms.clear()
+h, cancelled = tap(alex, car_actor, sneaking=True)
+ok(cancelled and alex.forms and "Sedan" in alex.forms[-1].title, "crouch + tap your car: its page")
+
+# strays: a car nobody brought out is removed
+stray = Actor(5)
+DIM.actors.append(stray)
+cars.ticks = 19
+cars.tick()
+plugin.server.scheduler.run()
+ok(stray not in DIM.actors and car_actor in DIM.actors, "a stray car is removed, the real one stays")
+
+# custom plate, repaint, sell
+cars.set_plate(alex, cid, "galaxy1")
+ok(cars.cars[cid]["plate"] == "GALAXY1", "custom plate set")
+other = cars.mine("1")[1]
+cars.set_plate(alex, other, "GALAXY 1")
+ok(cars.cars[other]["plate"] != "GALAXY 1", "plates are unique (spaces don't count)")
+commands.clear()
+cars.repaint(alex, cid, 7)
+ok(cars.cars[cid]["color"] == 7 and any("galaxysmp:paint_7" in c for c in commands), "repainted (the car outside too)")
+before = plugin.economy.get("1")
+cars.sell(alex, cid)
+ok(cid not in cars.cars and plugin.economy.get("1") == before + C.MODELS[1][1] // 2, "sold back for half")
+ok(cid not in cars.out, "a sold car leaves the world")
+
+# put away on quit
+c2 = cars.mine("1")[0]
+cars.last_out.clear()
+cars.bring(alex, c2)
+plugin.server.scheduler.run()
+ok(c2 in cars.out, "brought out another")
+cars.on_quit(alex)
+ok(c2 not in cars.out, "put away when the owner logs off")
+
+# saved
+again = C.Cars(plugin)
+ok(len(again.cars) == len(cars.cars) and again.license("1") is not None, "cars and licenses are saved")
+ok(cars.profile_lines("1") and "My Cars" in cars.profile_lines("1")[0], "profile shows My Cars")
+
+print("ALL PASS" if not fails else f"{fails} FAILED")
+sys.exit(1 if fails else 0)
