@@ -373,24 +373,24 @@ class Bedwars:
         if not self.ready():
             form.content += "\n\n§7Bedwars isn't set up yet."
         elif uid in self.queue or uid in self.players:
-            form.add_button(ui.button("Leave Bedwars", "Get your own items back", "§c"), icon="textures/ui/cancel", on_click=self.confirm_leave)
+            form.add_button(ui.button("Leave Bedwars", "Get your own items back", "§c"), icon="textures/ui/gsmp_mi_close", on_click=self.confirm_leave)
         else:
-            form.add_button(ui.button("Play Bedwars", "Your items are kept safe until you leave", "§a"), icon="textures/ui/sword", on_click=self.join)
+            form.add_button(ui.button("Play Bedwars", "Your items are kept safe until you leave", "§a"), icon="textures/ui/gsmp_mi_sword", on_click=self.join)
         if self.ready() and uid not in self.players:
             party = self.party_of(uid)
             inv = self.invites.get(uid)
             label = ui.button("Party", f"{len(party)} in your party") if party else (
                 f"§lParty§r\n§aYou have an invite!" if inv else ui.button("Party", "Play on the same team as friends"))
-            form.add_button(label, icon="textures/ui/FriendsIcon", on_click=self.party_menu)
+            form.add_button(label, icon="textures/ui/gsmp_mi_users", on_click=self.party_menu)
             if not self.game:
                 mode = MODES[self.current_mode()]
-                form.add_button(ui.button("Vote for a mode", f"Next game: {mode}"), icon="textures/ui/icon_recipe_item", on_click=self.mode_menu)
-            form.add_button(ui.button("Map voting", "Coming soon"), icon="textures/ui/world_glyph_color", on_click=lambda p: p.send_message("§7Map voting is coming soon, once there's more than one Bedwars map."))
+                form.add_button(ui.button("Vote for a mode", f"Next game: {mode}"), icon="textures/ui/gsmp_mi_try", on_click=self.mode_menu)
+            form.add_button(ui.button("Map voting", "Coming soon"), icon="textures/ui/gsmp_mi_map", on_click=lambda p: p.send_message("§7Map voting is coming soon, once there's more than one Bedwars map."))
         if self.game and uid in self.players and not self.players[uid].get("alive"):
-            form.add_button(ui.button("Watch a player", "Teleport to someone still playing"), icon="textures/ui/camera-yo", on_click=self.spectate_menu)
-        form.add_button(ui.button("How to play"), icon="textures/ui/how_to_play_button_default", on_click=self.how_to)
+            form.add_button(ui.button("Watch a player", "Teleport to someone still playing"), icon="textures/ui/gsmp_mi_watch", on_click=self.spectate_menu)
+        form.add_button(ui.button("How to play"), icon="textures/ui/gsmp_mi_guide", on_click=self.how_to)
         if player.is_op:
-            form.add_button(ui.button("Arena setup", "Admins", "§6"), icon="textures/ui/hammer_l", on_click=self.setup_menu)
+            form.add_button(ui.button("Arena setup", "Admins", "§6"), icon="textures/ui/gsmp_mi_build", on_click=self.setup_menu)
         ui.close(form)
         player.send_form(form)
 
@@ -420,7 +420,7 @@ class Bedwars:
             form.add_button(f"§a§lJoin {leader.name if leader else 'the'} party", on_click=self.party_accept)
             form.add_button("§lDecline the invite", on_click=lambda p: (self.invites.pop(str(p.unique_id), None), p.send_message("§7Invite declined.")))
         if not party or party[0] == uid:
-            form.add_button("§lInvite a player", icon="textures/ui/invite_base", on_click=self.party_invite_menu)
+            form.add_button("§lInvite a player", icon="textures/ui/gsmp_mi_invite", on_click=self.party_invite_menu)
         if party:
             form.add_button("§c§lLeave the party", on_click=self.party_leave)
         ui.back(form, self.menu)
@@ -504,7 +504,7 @@ class Bedwars:
         form = ActionForm(title=ui.title("Vote for a mode", "play"), content=f"§7The mode with the most votes in the waiting room is played.\n§fNext game: §a{MODES[self.current_mode()]}")
         for m, name in MODES.items():
             n = votes.count(m)
-            form.add_button(f"§l{name}{' §a(your vote)' if mine == m else ''}§r\n§8{m} per team · {n} vote{'s' if n != 1 else ''}",
+            form.add_button(f"§l{name}{' §a(your vote)' if mine == m else ''}§r\n§7{m} per team · {n} vote{'s' if n != 1 else ''}",
                             on_click=lambda p, m=m: self.vote_mode(p, m))
         ui.back(form, self.menu)
         player.send_form(form)
@@ -591,7 +591,7 @@ class Bedwars:
         form = ActionForm(title="§l§cLeave Bedwars?", content=(
             "You'll get your own items back and return to where you were." +
             ("\n\n§eYou're still in the game, so your team loses a player." if playing else "")))
-        form.add_button("§c§lLeave", icon="textures/ui/cancel", on_click=lambda p: self.leave(p))
+        form.add_button("§c§lLeave", icon="textures/ui/gsmp_mi_close", on_click=lambda p: self.leave(p))
         ui.close(form, "Stay")
         player.send_form(form)
 
@@ -1886,7 +1886,7 @@ class Bedwars:
         form.add_button("§a§lAdd an emerald generator here", on_click=lambda p: self._gen(p, "emerald"))
         form.add_button("§lRemove all middle generators", on_click=self._clear_gens)
         form.add_button("§lRewards and settings", on_click=self.settings_form)
-        form.add_button("§b§lTeam Upgrades NPC§r\n§8Name, look and dialogue", on_click=self.upgrades_npc_form)
+        form.add_button("§b§lTeam Upgrades NPC§r\n§7Name, look and dialogue", on_click=self.upgrades_npc_form)
         if self.game:
             form.add_button("§c§lEnd the current game", on_click=lambda p: self.finish(None, "ended by staff"))
         elif len(self.queue) >= 2:

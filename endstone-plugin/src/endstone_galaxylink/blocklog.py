@@ -210,10 +210,10 @@ class BlockLog:
     def menu(self, player):
         form = ActionForm(title=ui.title("Block logs", "staff"), content=ui.intro("Find out who placed or broke blocks, and undo griefing."))
         on = self.is_inspecting(player)
-        form.add_button(f"§lInspector: {'§aON' if on else '§cOFF'}§r\n§8Tap blocks to see who changed them", icon="textures/ui/magnifying_glass",
+        form.add_button(f"§lInspector: {'§aON' if on else '§cOFF'}§r\n§7Tap blocks to see who changed them", icon="textures/ui/gsmp_mi_shield",
                         on_click=lambda p: (self.toggle(p), None)[1])
         if self.allowed(player, ROLLBACK_PERMISSION):
-            form.add_button("§lRoll back a player§r\n§8Undo their block changes", icon="textures/ui/refresh_light", on_click=lambda p: self.rollback_form(p))
+            form.add_button("§lRoll back a player§r\n§7Undo their block changes", icon="textures/ui/gsmp_mi_refresh", on_click=lambda p: self.rollback_form(p))
         mod = getattr(self.plugin, "moderation", None)
         if mod:
             ui.back(form, mod.panel)
@@ -228,7 +228,7 @@ class BlockLog:
                  for a, o, n, d, x, y, z, t, u in rows]
         form = ActionForm(title=ui.title(f"Block changes: {name}", "staff"), content="\n".join(lines) if lines else "No block changes in the last 14 days.")
         if rows and self.allowed(player, ROLLBACK_PERMISSION):
-            form.add_button("§lRoll back this player", icon="textures/ui/refresh_light", on_click=lambda p: self.rollback_form(p, name))
+            form.add_button("§lRoll back this player", icon="textures/ui/gsmp_mi_refresh", on_click=lambda p: self.rollback_form(p, name))
         mod = getattr(self.plugin, "moderation", None)
         if mod:
             ui.back(form, lambda p: mod.player_menu(p, xuid, name))

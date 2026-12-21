@@ -15,9 +15,9 @@ from endstone_galaxylink import ui
 # The GalaxySMP logo, drawn by the GalaxySMP Icons resource pack (font/glyph_F8.png).
 LOGO = "".join(chr(0xF800 + i) for i in range(6))
 
-INFO_ICON = "textures/ui/infobulb"
-RULES_ICON = "textures/ui/book_edit_default"
-COMMANDS_ICON = "textures/ui/chat_send"
+INFO_ICON = "textures/ui/gsmp_mi_tip"
+RULES_ICON = "textures/ui/gsmp_mi_edit"
+COMMANDS_ICON = "textures/ui/gsmp_mi_send"
 
 
 def default_help():
@@ -51,7 +51,7 @@ class HelpMenu:
         form.add_button(ui.button("Commands", "What you can type, with examples"), icon=COMMANDS_ICON, on_click=self.open_commands)
         welcome = getattr(self.plugin, "welcome", None)
         if welcome is not None:
-            form.add_button(ui.button("Main Menu", "Featured Servers, How to Play, Store"), icon="textures/items/galaxysmp_menu",
+            form.add_button(ui.button("Main Menu", "Featured Servers, How to Play, Store"), icon="textures/ui/gsmp_mi_menu",
                             on_click=welcome.open_menu)
         ui.close(form)
         player.send_form(form)

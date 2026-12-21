@@ -463,12 +463,12 @@ class Elevators:
         form = ActionForm(title=ui.title("Elevator Tool", "build"), content=f"Your elevators: {len(self.mine(player))}"
                           + ("" if player.is_op else f"/{LIMITS.get(key, 0)}")
                           + (f"\nNearest: §l{e.get('name') or 'Elevator'}§r ({len(e['floors'])} floors)" if e else ""))
-        form.add_button("§lCreate an elevator§r\n§8Then tap 2 corners of the cabin floor", icon="textures/ui/color_plus", on_click=self.start_create)
+        form.add_button("§lCreate an elevator§r\n§7Then tap 2 corners of the cabin floor", icon="textures/ui/gsmp_mi_add", on_click=self.start_create)
         if e:
-            form.add_button("§lAdd a floor here§r\n§8Stand on the landing next to the shaft", icon="textures/ui/up_arrow", on_click=lambda p: self.add_floor_form(p, e["id"]))
-            form.add_button("§lFloors§r\n§8Rename or remove floors", icon="textures/ui/book_edit_default", on_click=lambda p: self.floors_menu(p, e["id"]))
-            form.add_button("§lCheck the shaft§r\n§8Find blocks in the way", icon="textures/ui/magnifyingGlass", on_click=lambda p: self.check_shaft(p, e["id"]))
-            form.add_button("§c§lDelete this elevator", icon="textures/ui/trash", on_click=lambda p: self.delete(p, e["id"]))
+            form.add_button("§lAdd a floor here§r\n§7Stand on the landing next to the shaft", icon="textures/ui/gsmp_mi_up", on_click=lambda p: self.add_floor_form(p, e["id"]))
+            form.add_button("§lFloors§r\n§7Rename or remove floors", icon="textures/ui/gsmp_mi_edit", on_click=lambda p: self.floors_menu(p, e["id"]))
+            form.add_button("§lCheck the shaft§r\n§7Find blocks in the way", icon="textures/ui/gsmp_mi_search", on_click=lambda p: self.check_shaft(p, e["id"]))
+            form.add_button("§c§lDelete this elevator", icon="textures/ui/gsmp_mi_trash", on_click=lambda p: self.delete(p, e["id"]))
         ui.close(form)
         player.send_form(form)
 

@@ -43,21 +43,21 @@ ALLOWED = {"leave", "pvp", "duel", "msg", "tell", "w", "whisper", "r", "reply", 
 
 POT, SPEED = 22, 16      # splash Healing II and Swiftness II (Bedrock potion data values)
 KITS = {
-    "potion": {"name": "Potion PvP", "short": "Potion", "icon": "textures/items/potion_bottle_splash_heal", "kind": "open",
+    "potion": {"name": "Potion PvP", "short": "Potion", "icon": "textures/ui/gsmp_mi_potion", "kind": "open",
                "armor": ("diamond_helmet", "diamond_chestplate", "diamond_leggings", "diamond_boots"),
                "items": [("diamond_sword", 1, 0), ("ender_pearl", 16, 0), ("potion", 1, SPEED), ("potion", 1, SPEED), ("cooked_beef", 64, 0)]
                         + [("splash_potion", 1, POT)] * 30,
                "effects": [], "about": "Diamond gear, healing potions and pearls. Heal up, outlast them."},
-    "classic": {"name": "Classic", "short": "Classic", "icon": "textures/items/diamond_sword", "kind": "open",
+    "classic": {"name": "Classic", "short": "Classic", "icon": "textures/ui/gsmp_mi_swords", "kind": "open",
                 "armor": ("diamond_helmet", "iron_chestplate", "iron_leggings", "diamond_boots"),
                 "items": [("diamond_sword", 1, 0), ("fishing_rod", 1, 0), ("bow", 1, 0), ("golden_apple", 3, 0), ("cooked_beef", 64, 0), ("arrow", 16, 0)],
                 "effects": [], "about": "Sword, bow, fishing rod and golden apples."},
-    "sumo": {"name": "Sumo", "short": "Sumo", "icon": "textures/items/slimeball", "kind": "sumo", "armor": (), "items": [],
+    "sumo": {"name": "Sumo", "short": "Sumo", "icon": "textures/ui/gsmp_mi_target", "kind": "sumo", "armor": (), "items": [],
              "effects": [("resistance", 4)], "no_damage": True, "about": "No weapons and no damage: knock them off the edge."},
-    "boxing": {"name": "Boxing", "short": "Boxing", "icon": "textures/items/iron_sword", "kind": "open", "armor": (),
+    "boxing": {"name": "Boxing", "short": "Boxing", "icon": "textures/ui/gsmp_mi_sword", "kind": "open", "armor": (),
                "items": [("diamond_sword", 1, 0)], "effects": [("resistance", 4), ("speed", 0)], "no_damage": True, "hits": 100,
                "duel_only": True, "about": "No damage: the first to land 100 hits wins."},
-    "build": {"name": "Build", "short": "Build", "icon": "textures/blocks/wool_colored_white", "kind": "build", "build": True,
+    "build": {"name": "Build", "short": "Build", "icon": "textures/ui/gsmp_mi_blocks", "kind": "build", "build": True,
               "armor": ("iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots"),
               "items": [("iron_sword", 1, 0), ("bow", 1, 0), ("diamond_pickaxe", 1, 0), ("white_wool", 64, 0), ("white_wool", 64, 0),
                         ("golden_apple", 3, 0), ("water_bucket", 1, 0), ("lava_bucket", 1, 0), ("cooked_beef", 64, 0), ("arrow", 16, 0)],
@@ -1601,15 +1601,15 @@ class PvP:
             text += f"\n\n§aYou're in the {'ranked ' if q[1] else ''}{KITS[q[0]]['name']} queue."
         form = ActionForm(title=ui.title(title, "play"), content=text)
         if q:
-            form.add_button("§c§lLeave the queue", icon="textures/ui/cancel", on_click=lambda p: (self.unqueue(uid), p.send_message("§7Left the queue.")))
+            form.add_button("§c§lLeave the queue", icon="textures/ui/gsmp_mi_close", on_click=lambda p: (self.unqueue(uid), p.send_message("§7Left the queue.")))
         for kit, K in KITS.items():
             waiting = len(self.queues.get((kit, ranked), []))
             sub = f"{tier_text(self.rating(d, kit))}§8 · {waiting} waiting" if ranked else f"{waiting} waiting"
             form.add_button(ui.button(K["name"], sub), icon=K["icon"], on_click=lambda p, k=kit: self.queue(p, k, ranked))
         if not ranked:
-            form.add_button(ui.button("Challenge a player", "/duel <name> [kit] works too"), icon="textures/ui/FriendsIcon", on_click=self.challenge_menu)
+            form.add_button(ui.button("Challenge a player", "/duel <name> [kit] works too"), icon="textures/ui/gsmp_mi_users", on_click=self.challenge_menu)
             if self.matches:
-                form.add_button(ui.button("Watch a match", f"{len(self.matches)} on now"), icon="textures/ui/camera-yo", on_click=self.watch_menu)
+                form.add_button(ui.button("Watch a match", f"{len(self.matches)} on now"), icon="textures/ui/gsmp_mi_watch", on_click=self.watch_menu)
         ui.close(form)
         player.send_form(form)
 
@@ -1637,7 +1637,7 @@ class PvP:
         form = ActionForm(title=ui.title("Watch a match", "play"), content="§7Fights going on right now:")
         for m in list(self.matches.values())[:20]:
             names = " vs ".join(", ".join(self.players[u]["name"] for u in us if u in self.players) for us in m["teams"].values())
-            form.add_button(f"§l{names}§r\n§8{KITS[m['kit']]['name']}{' · ranked' if m['ranked'] else ''}",
+            form.add_button(f"§l{names}§r\n§7{KITS[m['kit']]['name']}{' · ranked' if m['ranked'] else ''}",
                             on_click=lambda p, mid=m["id"]: self.spectate(p, mid))
         ui.back(form, self.duels_menu)
         player.send_form(form)
@@ -1686,10 +1686,10 @@ class PvP:
             form.add_button("§lWatch from the stands", on_click=lambda p: self.to_stands(p, self.state(p)) if self.state(p) else None)
         if player.is_op:
             if e is None:
-                form.add_button("§6§lStart a Sumo event§r\n§8Staff", on_click=lambda p: self.start_event(p, "sumo"))
-                form.add_button("§6§lStart a Knockout§r\n§8Staff: pick a kit", on_click=self.knockout_kit)
+                form.add_button("§6§lStart a Sumo event§r\n§7Staff", on_click=lambda p: self.start_event(p, "sumo"))
+                form.add_button("§6§lStart a Knockout§r\n§7Staff: pick a kit", on_click=self.knockout_kit)
             else:
-                form.add_button("§c§lStop the event§r\n§8Staff", on_click=self.stop_event)
+                form.add_button("§c§lStop the event§r\n§7Staff", on_click=self.stop_event)
         ui.close(form)
         player.send_form(form)
 
@@ -1707,7 +1707,7 @@ class PvP:
             if not K["items"]:
                 continue
             custom = "your layout" if d["layouts"].get(kit) else "default layout"
-            form.add_button(f"§l{K['name']}§r\n§8{custom}", icon=K["icon"], on_click=lambda p, k=kit: self.edit_kit(p, k))
+            form.add_button(f"§l{K['name']}§r\n§7{custom}", icon=K["icon"], on_click=lambda p, k=kit: self.edit_kit(p, k))
         if d["layouts"]:
             form.add_button("§c§lReset all layouts", on_click=self.reset_layouts)
         ui.close(form)
@@ -1728,10 +1728,10 @@ class PvP:
             rated = f"{tier_text(self.rating(d, kit))}§7" if d["ranked"].get(kit) else "§8not ranked yet§7"
             lines.append(f"§f{K['name']}: {rated} · {w}W {l}L")
         form = ActionForm(title=ui.title("Stats & Effects", "play"), content="\n".join(lines) + "\n\n§7More on your profile at §bgalaxymc.us")
-        form.add_button("§lTop ranked players", icon="textures/ui/icon_trophy", on_click=self.top_menu)
+        form.add_button("§lTop ranked players", icon="textures/ui/gsmp_mi_trophy", on_click=self.top_menu)
         cos = getattr(self.plugin, "cosmetics", None)
         if cos is not None:
-            form.add_button("§lKill & victory effects", icon="textures/items/nether_star", on_click=cos.bw_menu)
+            form.add_button("§lKill & victory effects", icon="textures/ui/gsmp_mi_swords", on_click=cos.bw_menu)
         ui.close(form)
         player.send_form(form)
 

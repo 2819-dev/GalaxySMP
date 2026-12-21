@@ -76,10 +76,10 @@ class PlayerCards:
         actions = []
         if target is not viewer and str(target.xuid) != str(viewer.xuid):
             tname = target.name   # read now: the button is tapped later, and by then that player may have left (a stale player object can crash the server)
-            actions.append((ui.button("Ask to teleport to them", "They get a request to accept"), "textures/ui/FriendsIcon",
+            actions.append((ui.button("Ask to teleport to them", "They get a request to accept"), "textures/ui/gsmp_mi_users",
                             lambda p: self.plugin.teleports.request(p, [tname], "to")))
             if warp:
-                actions.append((ui.button("Visit their warp", f"/warp {warp['name']}"), "textures/ui/world_glyph_color",
+                actions.append((ui.button("Visit their warp", f"/warp {warp['name']}"), "textures/ui/gsmp_mi_map",
                                 lambda p: self.plugin.warps.warp(p, [warp["name"]])))
         for label, icon, fn in actions:
             form.add_button(label, icon=icon, on_click=fn)

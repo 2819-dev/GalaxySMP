@@ -48,11 +48,11 @@ LOOKS = [
 
 # What an NPC can open (key, label, button icon)
 ACTIONS = [
-    ("shop", "Shop", "textures/ui/store_home_icon"),
-    ("sell", "Sell items", "textures/ui/MCoin"),
-    ("ah", "Auction House", "textures/ui/icon_book_writable"),
-    ("top", "Money Leaderboard", "textures/ui/icon_best3"),
-    ("balance", "My balance", "textures/ui/icon_balloon"),
+    ("shop", "Shop", "textures/ui/gsmp_mi_store"),
+    ("sell", "Sell items", "textures/ui/gsmp_mi_coins"),
+    ("ah", "Auction House", "textures/ui/gsmp_mi_write"),
+    ("top", "Money Leaderboard", "textures/ui/gsmp_mi_trophy"),
+    ("balance", "My balance", "textures/ui/gsmp_mi_party"),
 ]
 
 
@@ -286,11 +286,11 @@ class NpcManager:
         opens = ", ".join(label for key, label, _ in ACTIONS if key in rec["actions"]) or "nothing"
         form = ActionForm(title=ui.title("Edit NPC", "staff"), content=f"{rec['name']}§r\nLook: §f{look}§r\nOpens: §f{opens}§r\n\n"
                           "§7Sneak and tap to use it like a player would.")
-        form.add_button("§lName, dialog and menus", icon="textures/ui/book_edit_default", on_click=lambda p: self.edit_form(p, nid))
-        form.add_button("§lChange look", icon="textures/ui/dressing_room_skins", on_click=lambda p: self.look_form(p, nid))
-        form.add_button("§lMove here", icon="textures/ui/move", on_click=lambda p: self.move_here(p, nid))
-        form.add_button("§lTry it", icon="textures/ui/icon_recipe_item", on_click=lambda p: self.use(p, nid))
-        form.add_button("§c§lRemove NPC", icon="textures/ui/trash", on_click=lambda p: self.confirm_remove(p, nid))
+        form.add_button("§lName, dialog and menus", icon="textures/ui/gsmp_mi_edit", on_click=lambda p: self.edit_form(p, nid))
+        form.add_button("§lChange look", icon="textures/ui/gsmp_mi_skins", on_click=lambda p: self.look_form(p, nid))
+        form.add_button("§lMove here", icon="textures/ui/gsmp_mi_move", on_click=lambda p: self.move_here(p, nid))
+        form.add_button("§lTry it", icon="textures/ui/gsmp_mi_try", on_click=lambda p: self.use(p, nid))
+        form.add_button("§c§lRemove NPC", icon="textures/ui/gsmp_mi_trash", on_click=lambda p: self.confirm_remove(p, nid))
         ui.close(form)
         player.send_form(form)
 
@@ -321,7 +321,7 @@ class NpcManager:
         form = ActionForm(title=ui.title("Change look", "staff"), content="Choose what this NPC looks like.\n"
                           "§7For Minecraft's NPC outfits: choose NPC, then use \"Pick an NPC outfit\".")
         if LOOKS[self.npcs[nid]["look"]][1] == "minecraft:npc":
-            form.add_button("§lPick an NPC outfit§r\n§8Opens Minecraft's NPC editor", icon="textures/ui/dressing_room_skins",
+            form.add_button("§lPick an NPC outfit§r\n§7Opens Minecraft's NPC editor", icon="textures/ui/gsmp_mi_skins",
                             on_click=lambda p: self.outfit(p, nid))
         for i, (label, _, _) in enumerate(LOOKS):
             form.add_button(label, on_click=lambda p, i=i: self.set_look(p, nid, i))

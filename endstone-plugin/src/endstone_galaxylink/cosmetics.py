@@ -13,14 +13,14 @@ from endstone_galaxylink.safety import later
 from endstone.form import ActionForm, ModalForm, TextInput, Toggle
 
 TRAILS = {
-    "trail_hearts": ("Hearts", "minecraft:heart_particle", "textures/items/apple_golden"),
-    "trail_flames": ("Flames", "minecraft:basic_flame_particle", "textures/items/blaze_powder"),
-    "trail_notes": ("Music Notes", "minecraft:note_particle", "textures/items/record_cat"),
-    "trail_stars": ("Starlight", "minecraft:endrod", "textures/items/end_crystal"),
-    "trail_soul": ("Soul Fire", "minecraft:soul_particle", "textures/items/soul_campfire"),
-    "trail_cherry": ("Cherry Blossom", "minecraft:cherry_leaves_particle", "textures/blocks/cherry_leaves"),
-    "trail_sparkle": ("Sparkle", "minecraft:villager_happy", "textures/items/emerald"),
-    "trail_galaxy": ("Galaxy", "minecraft:obsidian_glow_dust_particle", "textures/items/nether_star"),
+    "trail_hearts": ("Hearts", "minecraft:heart_particle", "textures/ui/gsmp_mi_heart"),
+    "trail_flames": ("Flames", "minecraft:basic_flame_particle", "textures/ui/gsmp_mi_flame"),
+    "trail_notes": ("Music Notes", "minecraft:note_particle", "textures/ui/gsmp_mi_music"),
+    "trail_stars": ("Starlight", "minecraft:endrod", "textures/ui/gsmp_mi_star"),
+    "trail_soul": ("Soul Fire", "minecraft:soul_particle", "textures/ui/gsmp_mi_soul"),
+    "trail_cherry": ("Cherry Blossom", "minecraft:cherry_leaves_particle", "textures/ui/gsmp_mi_flower"),
+    "trail_sparkle": ("Sparkle", "minecraft:villager_happy", "textures/ui/gsmp_mi_party"),
+    "trail_galaxy": ("Galaxy", "minecraft:obsidian_glow_dust_particle", "textures/ui/gsmp_mi_orbit"),
 }
 JOIN = {
     "join_firework": "Firework when you join",
@@ -136,12 +136,12 @@ class Cosmetics:
             for cid, name in table.items():
                 if cid in owned:
                     on = cfg.get(key) == cid
-                    form.add_button(ui.button(f"{kind}: {name}", "Selected" if on else "Tap to use", "§a" if on else ""), icon="textures/ui/check" if on else None,
+                    form.add_button(ui.button(f"{kind}: {name}", "Selected" if on else "Tap to use", "§a" if on else ""), icon="textures/ui/gsmp_mi_check" if on else None,
                                     on_click=lambda p, k=key, c=cid: self.bw_pick(p, k, c))
                 else:
                     need = WIN_EARNED.get(cid)
                     form.add_button(ui.button(f"{kind}: {name}", f"Win {need} games" if need else "Store or Season Pass", "§7"), on_click=self.bw_menu)
-        form.add_button(ui.button("No effects", "Turn them all off"), icon="textures/ui/cancel", on_click=lambda p: self.bw_pick(p, None, None))
+        form.add_button(ui.button("No effects", "Turn them all off"), icon="textures/ui/gsmp_mi_close", on_click=lambda p: self.bw_pick(p, None, None))
         ui.back(form, self.menu)
         player.send_form(form)
 
@@ -203,8 +203,8 @@ class Cosmetics:
                 form.add_button(ui.button(f"{name} trail", "On · tap to turn off" if on else "Tap to use", "§a" if on else ""), icon=icon,
                                 on_click=lambda p, c=cid: self.pick_trail(p, c))
         if any(j in mine for j in JOIN):
-            form.add_button(ui.button("Join effects", "Firework, chime, message"), icon="textures/items/fireworks", on_click=self.join_form)
-        form.add_button(ui.button("Kill & victory effects", "Bedwars and PvP"), icon="textures/items/bed_red", on_click=self.bw_menu)
+            form.add_button(ui.button("Join effects", "Firework, chime, message"), icon="textures/ui/gsmp_mi_fireworks", on_click=self.join_form)
+        form.add_button(ui.button("Kill & victory effects", "Bedwars and PvP"), icon="textures/ui/gsmp_mi_bed", on_click=self.bw_menu)
         ui.close(form)
         player.send_form(form)
 

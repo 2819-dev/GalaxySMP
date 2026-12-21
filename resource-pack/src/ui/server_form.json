@@ -56,7 +56,16 @@
        "source_property_name": "((#title_text - '§g§s§m§p') = #title_text)",
        "target_property_name": "#visible"
       }
-     ]
+     ],
+     "$font_type": "smooth",
+     "$checkbox_label_font_type": "smooth",
+     "$radio_label_font_type": "smooth",
+     "$text_edit_box_font_type": "smooth",
+     "$options_dropdown_toggle_label_font_type": "smooth",
+     "$description_font_type": "smooth",
+     "$used_fonttype": "smooth",
+     "$nested_label_font_type": "smooth",
+     "$tooltip_text_font_type": "smooth"
     }
    },
    {
@@ -70,7 +79,16 @@
        "source_property_name": "(not ((#title_text - '§g§s§m§p§1') = #title_text))",
        "target_property_name": "#visible"
       }
-     ]
+     ],
+     "$font_type": "smooth",
+     "$checkbox_label_font_type": "smooth",
+     "$radio_label_font_type": "smooth",
+     "$text_edit_box_font_type": "smooth",
+     "$options_dropdown_toggle_label_font_type": "smooth",
+     "$description_font_type": "smooth",
+     "$used_fonttype": "smooth",
+     "$nested_label_font_type": "smooth",
+     "$tooltip_text_font_type": "smooth"
     }
    },
    {
@@ -84,7 +102,16 @@
        "source_property_name": "(not ((#title_text - '§g§s§m§p§2') = #title_text))",
        "target_property_name": "#visible"
       }
-     ]
+     ],
+     "$font_type": "smooth",
+     "$checkbox_label_font_type": "smooth",
+     "$radio_label_font_type": "smooth",
+     "$text_edit_box_font_type": "smooth",
+     "$options_dropdown_toggle_label_font_type": "smooth",
+     "$description_font_type": "smooth",
+     "$used_fonttype": "smooth",
+     "$nested_label_font_type": "smooth",
+     "$tooltip_text_font_type": "smooth"
     }
    },
    {
@@ -98,7 +125,16 @@
        "source_property_name": "(not ((#title_text - '§g§s§m§p§3') = #title_text))",
        "target_property_name": "#visible"
       }
-     ]
+     ],
+     "$font_type": "smooth",
+     "$checkbox_label_font_type": "smooth",
+     "$radio_label_font_type": "smooth",
+     "$text_edit_box_font_type": "smooth",
+     "$options_dropdown_toggle_label_font_type": "smooth",
+     "$description_font_type": "smooth",
+     "$used_fonttype": "smooth",
+     "$nested_label_font_type": "smooth",
+     "$tooltip_text_font_type": "smooth"
     }
    },
    {
@@ -112,7 +148,16 @@
        "source_property_name": "(not ((#title_text - '§g§s§m§p§4') = #title_text))",
        "target_property_name": "#visible"
       }
-     ]
+     ],
+     "$font_type": "smooth",
+     "$checkbox_label_font_type": "smooth",
+     "$radio_label_font_type": "smooth",
+     "$text_edit_box_font_type": "smooth",
+     "$options_dropdown_toggle_label_font_type": "smooth",
+     "$description_font_type": "smooth",
+     "$used_fonttype": "smooth",
+     "$nested_label_font_type": "smooth",
+     "$tooltip_text_font_type": "smooth"
     }
    }
   ]
@@ -120,12 +165,12 @@
  "gsmp_vanilla_long_form@common_dialogs.main_panel_no_buttons": {
   "$title_panel": "common_dialogs.standard_title_label",
   "$title_size": [
-   "100% - 15px",
-   10
+   "100% - 44px",
+   12
   ],
   "$title_max_size": [
-   "100% - 15px",
-   10
+   "100% - 44px",
+   12
   ],
   "size": [
    "70%",
@@ -154,7 +199,22 @@
    1.0
   ],
   "offset": "@server_form.gsmp_in_pop",
-  "$child_control": "server_form.long_form_panel"
+  "$child_control": "server_form.long_form_panel",
+  "$font_type": "smooth",
+  "$checkbox_label_font_type": "smooth",
+  "$radio_label_font_type": "smooth",
+  "$text_edit_box_font_type": "smooth",
+  "$options_dropdown_toggle_label_font_type": "smooth",
+  "$description_font_type": "smooth",
+  "$used_fonttype": "smooth",
+  "$nested_label_font_type": "smooth",
+  "$tooltip_text_font_type": "smooth",
+  "$use_custom_title_control": true,
+  "$custom_title_label": "server_form.gsmp_title",
+  "$title_offset": [
+   0,
+   8
+  ]
  },
  "gsmp_pan_a": {
   "anim_type": "offset",
@@ -1452,7 +1512,7 @@
   ],
   "anchor_from": "left_middle",
   "anchor_to": "left_middle",
-  "$button_text": "< Back",
+  "$button_text": "Back",
   "$button_text_binding_type": "none"
  },
  "gsmp_header": {
@@ -1470,7 +1530,7 @@
     "title": {
      "type": "label",
      "text": "$header_text",
-     "shadow": true,
+     "shadow": false,
      "font_scale_factor": 1.25,
      "color": [
       1,
@@ -1483,7 +1543,8 @@
       {
        "binding_name": "#title_text"
       }
-     ]
+     ],
+     "font_type": "smooth"
     }
    }
   ]
@@ -1578,7 +1639,7 @@
           "logo": {
            "type": "image",
            "texture": "textures/ui/galaxysmp_logo",
-           "bilinear": false,
+           "bilinear": true,
            "keep_ratio": true,
            "size": [
             "100%",
@@ -1955,7 +2016,7 @@
             1.0,
             0.33
            ],
-           "shadow": true,
+           "shadow": false,
            "text_alignment": "center",
            "font_scale_factor": 1.1,
            "size": [
@@ -1969,7 +2030,8 @@
             {
              "binding_name": "#form_text"
             }
-           ]
+           ],
+           "font_type": "smooth"
           }
          },
          {
@@ -2078,7 +2140,7 @@
     "site": {
      "type": "label",
      "text": "galaxymc.us",
-     "shadow": true,
+     "shadow": false,
      "color": [
       0.85,
       0.9,
@@ -2090,14 +2152,15 @@
       0,
       -3
      ],
-     "layer": 10
+     "layer": 10,
+     "font_type": "smooth"
     }
    },
    {
     "made": {
      "type": "label",
      "text": "GalaxySMP Network",
-     "shadow": true,
+     "shadow": false,
      "color": [
       0.85,
       0.9,
@@ -2109,7 +2172,8 @@
       -4,
       -3
      ],
-     "layer": 10
+     "layer": 10,
+     "font_type": "smooth"
     }
    },
    {
@@ -2132,7 +2196,7 @@
        "label": {
         "type": "label",
         "text": "#form_button_text",
-        "shadow": true,
+        "shadow": false,
         "color": [
          1,
          0.85,
@@ -2152,7 +2216,8 @@
           "binding_type": "collection",
           "binding_collection_name": "form_buttons"
          }
-        ]
+        ],
+        "font_type": "smooth"
        }
       }
      ]
@@ -2298,7 +2363,7 @@
           "label": {
            "type": "label",
            "text": "#form_button_text",
-           "shadow": true,
+           "shadow": false,
            "color": [
             1,
             1,
@@ -2317,7 +2382,8 @@
              "binding_type": "collection",
              "binding_collection_name": "form_buttons"
             }
-           ]
+           ],
+           "font_type": "smooth"
           }
          }
         ]
@@ -2395,7 +2461,7 @@
     "header": {
      "type": "label",
      "text": "#form_button_text",
-     "shadow": true,
+     "shadow": false,
      "color": [
       1,
       0.9,
@@ -2423,7 +2489,8 @@
       2,
       -6
      ],
-     "font_scale_factor": 1.1
+     "font_scale_factor": 1.1,
+     "font_type": "smooth"
     }
    }
   ]
@@ -2574,7 +2641,7 @@
        "stats": {
         "type": "label",
         "text": "#form_button_text",
-        "shadow": true,
+        "shadow": false,
         "color": [
          1,
          1,
@@ -2593,7 +2660,8 @@
           "binding_type": "collection",
           "binding_collection_name": "form_buttons"
          }
-        ]
+        ],
+        "font_type": "smooth"
        }
       },
       {
@@ -2616,7 +2684,7 @@
     "details": {
      "type": "label",
      "text": "#form_text",
-     "shadow": true,
+     "shadow": false,
      "color": [
       0.95,
       0.96,
@@ -2630,7 +2698,8 @@
       {
        "binding_name": "#form_text"
       }
-     ]
+     ],
+     "font_type": "smooth"
     }
    }
   ]
@@ -2859,7 +2928,7 @@
                    "stats": {
                     "type": "label",
                     "text": "#form_button_text",
-                    "shadow": true,
+                    "shadow": false,
                     "color": [
                      1,
                      1,
@@ -2883,7 +2952,8 @@
                      4,
                      -3
                     ],
-                    "layer": 3
+                    "layer": 3,
+                    "font_type": "smooth"
                    }
                   }
                  ]
@@ -2921,7 +2991,7 @@
                       "name": {
                        "type": "label",
                        "text": "#form_button_text",
-                       "shadow": true,
+                       "shadow": false,
                        "color": [
                         1,
                         1,
@@ -2941,7 +3011,8 @@
                        ],
                        "anchor_from": "left_middle",
                        "anchor_to": "left_middle",
-                       "font_scale_factor": 1.1
+                       "font_scale_factor": 1.1,
+                       "font_type": "smooth"
                       }
                      }
                     ]
@@ -3089,7 +3160,7 @@
       0.95,
       1.0
      ],
-     "shadow": true,
+     "shadow": false,
      "size": [
       "100% - 6px",
       "default"
@@ -3104,7 +3175,8 @@
       {
        "binding_name": "#form_text"
       }
-     ]
+     ],
+     "font_type": "smooth"
     }
    }
   ]
@@ -3727,7 +3799,7 @@
        "name": {
         "type": "label",
         "text": "#form_text",
-        "shadow": true,
+        "shadow": false,
         "font_scale_factor": 2.0,
         "text_alignment": "center",
         "size": [
@@ -3742,7 +3814,8 @@
          {
           "binding_name": "#form_text"
          }
-        ]
+        ],
+        "font_type": "smooth"
        }
       },
       {
@@ -3796,12 +3869,13 @@
          0.8,
          0.95
         ],
-        "shadow": true,
+        "shadow": false,
         "text_alignment": "center",
         "size": [
          "100%",
          "default"
-        ]
+        ],
+        "font_type": "smooth"
        }
       }
      ]
@@ -3866,7 +3940,7 @@
     "label": {
      "type": "label",
      "text": "#form_button_text",
-     "shadow": true,
+     "shadow": false,
      "color": [
       1,
       1,
@@ -3885,7 +3959,8 @@
        "binding_type": "collection",
        "binding_collection_name": "form_buttons"
       }
-     ]
+     ],
+     "font_type": "smooth"
     }
    }
   ]
@@ -3925,7 +4000,7 @@
     "label": {
      "type": "label",
      "text": "#form_button_text",
-     "shadow": true,
+     "shadow": false,
      "color": [
       1,
       1,
@@ -3945,7 +4020,8 @@
        "binding_type": "collection",
        "binding_collection_name": "form_buttons"
       }
-     ]
+     ],
+     "font_type": "smooth"
     }
    }
   ]
@@ -4202,7 +4278,7 @@
           "label": {
            "type": "label",
            "text": "#form_button_text",
-           "shadow": true,
+           "shadow": false,
            "color": [
             1,
             1,
@@ -4220,7 +4296,8 @@
              "binding_type": "collection",
              "binding_collection_name": "form_buttons"
             }
-           ]
+           ],
+           "font_type": "smooth"
           }
          }
         ]
@@ -4379,7 +4456,7 @@
     "label": {
      "type": "label",
      "text": "#form_button_text",
-     "shadow": true,
+     "shadow": false,
      "color": [
       1,
       1,
@@ -4399,7 +4476,8 @@
        "binding_type": "collection",
        "binding_collection_name": "form_buttons"
       }
-     ]
+     ],
+     "font_type": "smooth"
     }
    }
   ]
@@ -4417,7 +4495,7 @@
     "value": {
      "type": "label",
      "text": "#form_button_text",
-     "shadow": true,
+     "shadow": false,
      "color": [
       1,
       1,
@@ -4440,7 +4518,8 @@
        "binding_type": "collection",
        "binding_collection_name": "form_buttons"
       }
-     ]
+     ],
+     "font_type": "smooth"
     }
    },
    {
@@ -4478,7 +4557,7 @@
     "cap1": {
      "type": "label",
      "text": "Friends",
-     "shadow": true,
+     "shadow": false,
      "color": [
       0.75,
       0.8,
@@ -4503,14 +4582,15 @@
        "source_property_name": "(not ((#form_button_text - '§j§i§1') = #form_button_text))",
        "target_property_name": "#visible"
       }
-     ]
+     ],
+     "font_type": "smooth"
     }
    },
    {
     "cap2": {
      "type": "label",
      "text": "Daily",
-     "shadow": true,
+     "shadow": false,
      "color": [
       0.75,
       0.8,
@@ -4535,14 +4615,15 @@
        "source_property_name": "(not ((#form_button_text - '§j§i§2') = #form_button_text))",
        "target_property_name": "#visible"
       }
-     ]
+     ],
+     "font_type": "smooth"
     }
    },
    {
     "cap3": {
      "type": "label",
      "text": "Event",
-     "shadow": true,
+     "shadow": false,
      "color": [
       0.75,
       0.8,
@@ -4567,14 +4648,15 @@
        "source_property_name": "(not ((#form_button_text - '§j§i§3') = #form_button_text))",
        "target_property_name": "#visible"
       }
-     ]
+     ],
+     "font_type": "smooth"
     }
    },
    {
     "cap4": {
      "type": "label",
      "text": "Playing",
-     "shadow": true,
+     "shadow": false,
      "color": [
       0.75,
       0.8,
@@ -4599,7 +4681,8 @@
        "source_property_name": "(not ((#form_button_text - '§j§i§4') = #form_button_text))",
        "target_property_name": "#visible"
       }
-     ]
+     ],
+     "font_type": "smooth"
     }
    }
   ]
@@ -4718,47 +4801,97 @@
    "100%",
    "100%c + 31px"
   ],
-  "texture": "textures/ui/gsmp_dialog",
-  "$dialog_background_texture": "textures/ui/gsmp_dialog_fill",
-  "$fill_alpha": 1.0
+  "texture": "textures/ui/gsmp_m_window",
+  "$dialog_background_texture": "textures/ui/gsmp_m_fill",
+  "$fill_alpha": 0.0
  },
  "dynamic_button": {
-  "type": "stack_panel",
+  "type": "panel",
   "size": [
    "100%",
    40
   ],
-  "orientation": "horizontal",
   "controls": [
    {
-    "panel_name": {
-     "type": "panel",
+    "form_button@common_buttons.light_text_button": {
+     "$default_button_texture": "textures/ui/gsmp_m_row",
+     "$hover_button_texture": "textures/ui/gsmp_m_row_hover",
+     "$pressed_button_texture": "textures/ui/gsmp_m_row_pressed",
+     "$locked_button_texture": "textures/ui/gsmp_m_row",
+     "$default_text_color": [
+      1,
+      1,
+      1
+     ],
+     "$hover_text_color": [
+      1,
+      1,
+      1
+     ],
+     "$pressed_text_color": [
+      0.88,
+      0.9,
+      1
+     ],
+     "$locked_text_color": [
+      0.55,
+      0.58,
+      0.68
+     ],
+     "$pressed_button_name": "button.form_button_click",
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
      "size": [
-      40,
-      "100%c"
+      "100%",
+      37
+     ],
+     "layer": 1,
+     "$button_text": "#form_button_text",
+     "$button_text_binding_type": "collection",
+     "$button_text_grid_collection_name": "form_buttons",
+     "$font_type": "smooth",
+     "$anchor": "left_middle",
+     "$text_alignment": "left",
+     "$new_ui_label_offset": [
+      42,
+      0
+     ],
+     "$button_text_max_size": [
+      "100% - 64px",
+      22
      ],
      "bindings": [
       {
-       "binding_type": "view",
-       "source_control_name": "image",
-       "resolve_sibling_scope": true,
-       "source_property_name": "(not (#texture = ''))",
-       "target_property_name": "#visible"
+       "binding_type": "collection_details",
+       "binding_collection_name": "form_buttons"
       }
+     ]
+    }
+   },
+   {
+    "icon": {
+     "type": "panel",
+     "size": [
+      28,
+      28
      ],
+     "offset": [
+      5,
+      -1
+     ],
+     "anchor_from": "left_middle",
+     "anchor_to": "left_middle",
+     "layer": 10,
      "controls": [
       {
-       "image": {
+       "modern": {
         "type": "image",
-        "layer": 2,
         "size": [
-         36,
-         36
+         "100%",
+         "100%"
         ],
-        "offset": [
-         1,
-         1
-        ],
+        "bilinear": true,
+        "layer": 1,
         "bindings": [
          {
           "binding_name": "#form_button_texture",
@@ -4774,7 +4907,77 @@
          },
          {
           "binding_type": "view",
-          "source_property_name": "(not ((#texture = '') or (#texture = 'loading')))",
+          "source_property_name": "(not ((#texture - 'gsmp_mi_') = #texture))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "pixel_bg": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_m_tile",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_type": "view",
+          "source_control_name": "image",
+          "resolve_sibling_scope": true,
+          "source_property_name": "(not ((#texture = '') or (#texture = 'loading') or (not ((#texture - 'gsmp_mi_') = #texture))))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "image": {
+        "type": "image",
+        "size": [
+         "100% - 6px",
+         "100% - 6px"
+        ],
+        "layer": 2,
+        "bindings": [
+         {
+          "binding_name": "#form_button_texture",
+          "binding_type": "collection",
+          "binding_collection_name": "form_buttons",
+          "binding_name_override": "#texture"
+         },
+         {
+          "binding_name": "#form_button_texture_file_system",
+          "binding_type": "collection",
+          "binding_collection_name": "form_buttons",
+          "binding_name_override": "#texture_file_system"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#texture = '') or (#texture = 'loading') or (not ((#texture - 'gsmp_mi_') = #texture))))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "none": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_mi_dot",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_type": "view",
+          "source_control_name": "image",
+          "resolve_sibling_scope": true,
+          "source_property_name": "(#texture = '')",
           "target_property_name": "#visible"
          }
         ]
@@ -4783,13 +4986,10 @@
       {
        "progress@progress.progress_loading_bars": {
         "size": [
-         34,
+         24,
          4
         ],
-        "offset": [
-         -1,
-         18
-        ],
+        "layer": 3,
         "bindings": [
          {
           "binding_type": "view",
@@ -4800,54 +5000,6 @@
          }
         ]
        }
-      }
-     ]
-    }
-   },
-   {
-    "form_button@common_buttons.light_text_button": {
-     "$default_button_texture": "textures/ui/gsmp_button",
-     "$hover_button_texture": "textures/ui/gsmp_button_hover",
-     "$pressed_button_texture": "textures/ui/gsmp_button_pressed",
-     "$locked_button_texture": "textures/ui/gsmp_button_pressed",
-     "$default_text_color": [
-      1,
-      1,
-      1
-     ],
-     "$hover_text_color": [
-      1,
-      1,
-      1
-     ],
-     "$pressed_text_color": [
-      0.85,
-      0.9,
-      1
-     ],
-     "$locked_text_color": [
-      0.55,
-      0.58,
-      0.68
-     ],
-     "$pressed_button_name": "button.form_button_click",
-     "anchor_from": "top_left",
-     "anchor_to": "top_left",
-     "size": [
-      "fill",
-      38
-     ],
-     "$button_text": "#form_button_text",
-     "$button_text_binding_type": "collection",
-     "$button_text_grid_collection_name": "form_buttons",
-     "$button_text_max_size": [
-      "100%",
-      20
-     ],
-     "bindings": [
-      {
-       "binding_type": "collection_details",
-       "binding_collection_name": "form_buttons"
       }
      ]
     }
@@ -4876,16 +5028,16 @@
      "type": "panel",
      "size": [
       "100%",
-      4
+      8
      ]
     }
    },
    {
     "submit_button@common_buttons.light_text_button": {
-     "$default_button_texture": "textures/ui/gsmp_button_primary",
-     "$hover_button_texture": "textures/ui/gsmp_button_primary_hover",
-     "$pressed_button_texture": "textures/ui/gsmp_button_primary_pressed",
-     "$locked_button_texture": "textures/ui/gsmp_button_pressed",
+     "$default_button_texture": "textures/ui/gsmp_m_primary",
+     "$hover_button_texture": "textures/ui/gsmp_m_primary_hover",
+     "$pressed_button_texture": "textures/ui/gsmp_m_primary_pressed",
+     "$locked_button_texture": "textures/ui/gsmp_m_primary_pressed",
      "$default_text_color": [
       1,
       1,
@@ -4911,7 +5063,7 @@
      "anchor_to": "top_left",
      "size": [
       "100%",
-      32
+      30
      ],
      "$button_text": "#submit_text",
      "$button_text_binding_type": "global",
@@ -4921,7 +5073,8 @@
        "binding_name": "#submit_button_visible",
        "binding_name_override": "#visible"
       }
-     ]
+     ],
+     "$font_type": "smooth"
     }
    }
   ]
@@ -4936,12 +5089,12 @@
  "custom_form@common_dialogs.main_panel_no_buttons": {
   "$title_panel": "common_dialogs.standard_title_label",
   "$title_size": [
-   "100% - 15px",
-   10
+   "100% - 44px",
+   12
   ],
   "$title_max_size": [
-   "100% - 15px",
-   10
+   "100% - 44px",
+   12
   ],
   "size": [
    "70%",
@@ -4970,6 +5123,121 @@
    1.0
   ],
   "offset": "@server_form.gsmp_in_pop",
-  "$child_control": "server_form.custom_form_panel"
+  "$child_control": "server_form.custom_form_panel",
+  "$font_type": "smooth",
+  "$checkbox_label_font_type": "smooth",
+  "$radio_label_font_type": "smooth",
+  "$text_edit_box_font_type": "smooth",
+  "$options_dropdown_toggle_label_font_type": "smooth",
+  "$description_font_type": "smooth",
+  "$used_fonttype": "smooth",
+  "$nested_label_font_type": "smooth",
+  "$tooltip_text_font_type": "smooth",
+  "$use_custom_title_control": true,
+  "$custom_title_label": "server_form.gsmp_title",
+  "$title_offset": [
+   0,
+   8
+  ]
+ },
+ "gsmp_title": {
+  "type": "label",
+  "size": [
+   "100%",
+   12
+  ],
+  "max_size": [
+   "100%",
+   12
+  ],
+  "color": [
+   1,
+   1,
+   1
+  ],
+  "text": "$text_name",
+  "font_type": "smooth",
+  "font_scale_factor": 1.1,
+  "text_alignment": "left",
+  "shadow": false,
+  "layer": 4,
+  "anchor_from": "left_middle",
+  "anchor_to": "left_middle",
+  "bindings": [
+   {
+    "binding_type": "$title_text_binding_type",
+    "binding_condition": "$title_binding_condition",
+    "binding_name": "$text_name",
+    "binding_name_override": "$text_name"
+   }
+  ]
+ },
+ "long_form_scrolling_content": {
+  "type": "stack_panel",
+  "size": [
+   "100% - 4px",
+   "100%c"
+  ],
+  "orientation": "vertical",
+  "anchor_from": "top_left",
+  "anchor_to": "top_left",
+  "controls": [
+   {
+    "label_offset_panel": {
+     "type": "panel",
+     "size": [
+      "100%",
+      "100%c"
+     ],
+     "controls": [
+      {
+       "main_label": {
+        "type": "label",
+        "offset": [
+         4,
+         2
+        ],
+        "color": [
+         0.82,
+         0.85,
+         0.94
+        ],
+        "size": [
+         "100% - 8px",
+         "default"
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "text": "#form_text",
+        "font_type": "smooth"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "padding": {
+     "type": "panel",
+     "size": [
+      "100%",
+      6
+     ]
+    }
+   },
+   {
+    "wrapping_panel": {
+     "type": "panel",
+     "size": [
+      "100%",
+      "100%c"
+     ],
+     "controls": [
+      {
+       "long_form_dynamic_buttons_panel@server_form.long_form_dynamic_buttons_panel": {}
+      }
+     ]
+    }
+   }
+  ]
  }
 }

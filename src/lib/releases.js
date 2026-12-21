@@ -1327,6 +1327,16 @@ Find it at galaxymc.us/partner.`,
 - **Back to normal:** /giant off returns the hitbox to normal size as well.
 - **Needs the update:** this uses **blocks pack 1.0.47** (in the new GalaxySMP.mcaddon).`,
   },
+  {
+    id: "2026-12-21-app-style-menus",
+    title: "A new, modern look for every in-game menu",
+    body: `Every menu in the game has a fresh, app-style design, from the Main Menu to shops, plots, pets and confirmations.
+- **Clean text:** menus use a smooth, modern font instead of the blocky one.
+- **New windows and buttons:** dark rounded windows, and each option is a rounded row with a coloured icon on the left and an arrow on the right.
+- **New icons:** simple, colourful icons replace the old pixel pictures (shop items still show the real item).
+- **Main Menu:** the GalaxySMP logo, buttons, server cards and tiles have the same new look.
+- **Needs the update:** this uses **icons pack 1.44.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.116.0**. Players get the new look the next time they join.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

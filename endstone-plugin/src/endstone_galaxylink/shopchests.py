@@ -303,12 +303,12 @@ class ShopChests:
                           + (f"\n§7Buying until stock reaches {s.get('limit', 640):,}." if s["mode"] == "buy" else
                              "\n§7Galaxy+ and Galaxy Pro+ members' shops are also listed on galaxymc.us/shops."))
         have = self.plugin.shop.count(player, s["item"])
-        form.add_button(f"§lAdd stock§r\n§8You have {have:,} {self.item_name(s)}", icon="textures/ui/color_plus",
+        form.add_button(f"§lAdd stock§r\n§7You have {have:,} {self.item_name(s)}", icon="textures/ui/gsmp_mi_add",
                         on_click=lambda p: self.add_stock(p, sid))
-        form.add_button(f"§lTake out stock§r\n§8{s['stock']:,} in the shop", icon="textures/ui/arrow_dark_left_stretch",
+        form.add_button(f"§lTake out stock§r\n§7{s['stock']:,} in the shop", icon="textures/ui/gsmp_mi_back",
                         on_click=lambda p: self.take_stock(p, sid))
-        form.add_button("§lChange price or amount", icon="textures/ui/settings_glyph_color_2x", on_click=lambda p: self.edit(p, sid))
-        form.add_button("§c§lRemove shop chest§r\n§8Stock goes back to you", icon="textures/ui/trash",
+        form.add_button("§lChange price or amount", icon="textures/ui/gsmp_mi_settings", on_click=lambda p: self.edit(p, sid))
+        form.add_button("§c§lRemove shop chest§r\n§7Stock goes back to you", icon="textures/ui/gsmp_mi_trash",
                         on_click=lambda p: (self.remove_shop(sid, p), p.send_message("§7Shop chest removed. You got the stock back.")))
         ui.close(form)
         player.send_form(form)
@@ -374,7 +374,7 @@ class ShopChests:
             form = ActionForm(title=ui.title(f"{self.item_name(s)}", "shop"), content=body)
             for times in (1, 4, 16):
                 if can >= times:
-                    form.add_button(f"§2§lBuy {times * s['amount']}x§r\n§8{money.exact(times * s['price'])}",
+                    form.add_button(f"§2§lBuy {times * s['amount']}x§r\n§7{money.exact(times * s['price'])}",
                                     on_click=lambda p, t=times: self.buy(p, sid, t))
             if can:
                 form.add_button("§lBuy a different amount", on_click=lambda p: self.amount_form(p, sid))
@@ -387,7 +387,7 @@ class ShopChests:
             form = ActionForm(title=ui.title(f"{self.item_name(s)}", "shop"), content=body)
             for times in (1, 4, 16):
                 if have >= times * s["amount"]:
-                    form.add_button(f"§6§lSell {times * s['amount']}x§r\n§8Get {money.exact(times * s['price'])}",
+                    form.add_button(f"§6§lSell {times * s['amount']}x§r\n§7Get {money.exact(times * s['price'])}",
                                     on_click=lambda p, t=times: self.sell(p, sid, t))
             if have >= s["amount"]:
                 form.add_button("§lSell a different amount", on_click=lambda p: self.amount_form(p, sid))

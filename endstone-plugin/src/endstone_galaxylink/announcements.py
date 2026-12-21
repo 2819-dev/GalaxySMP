@@ -210,9 +210,9 @@ class Announcements:
         form = ActionForm(title=ui.title("Announcements", "staff"),
                           content=f"Announcements show at the top of everyone's screen for {SHOW_SECONDS} seconds, with a chime. "
                                   f"Only one shows at a time.\n\nAuto announcements: {status}{line}")
-        form.add_button("§lAnnounce now§r\n§8Type a message for everyone", icon="textures/ui/chat_send", on_click=self.announce_form)
-        form.add_button(f"§lAuto announcements§r\n§8{len(self.messages)} message{'s' if len(self.messages) != 1 else ''}, {('on' if self.auto_on else 'off')}",
-                        icon="textures/ui/timer", on_click=self.auto_menu)
+        form.add_button("§lAnnounce now§r\n§7Type a message for everyone", icon="textures/ui/gsmp_mi_send", on_click=self.announce_form)
+        form.add_button(f"§lAuto announcements§r\n§7{len(self.messages)} message{'s' if len(self.messages) != 1 else ''}, {('on' if self.auto_on else 'off')}",
+                        icon="textures/ui/gsmp_mi_timer", on_click=self.auto_menu)
         ui.close(form)
         player.send_form(form)
 
@@ -232,8 +232,8 @@ class Announcements:
         form = ActionForm(title=ui.title("Auto announcements", "staff"),
                           content=f"One of these is announced at random every {self.minutes} minutes"
                                   f" ({'§aon' if self.auto_on else '§coff'}§r). Tap one to change it.")
-        form.add_button("§l+ Add a message", icon="textures/ui/color_plus", on_click=lambda p: self.edit_form(p, None))
-        form.add_button("§lSettings§r\n§8On/off and how often", icon="textures/ui/settings_glyph_color_2x", on_click=self.settings_form)
+        form.add_button("§l+ Add a message", icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.edit_form(p, None))
+        form.add_button("§lSettings§r\n§7On/off and how often", icon="textures/ui/gsmp_mi_settings", on_click=self.settings_form)
         for i, m in enumerate(self.messages):
             form.add_button(m[:60] + ("…" if len(m) > 60 else ""), on_click=lambda p, i=i: self.message_menu(p, i))
         ui.back(form, self.panel)

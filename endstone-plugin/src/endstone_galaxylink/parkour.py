@@ -169,7 +169,7 @@ class Parkour:
             rec = self.top(name, 1)
             best = self.mine(name, p.xuid)
             sub = (f"Record {clock(rec[0][1])} by {rec[0][0]}" if rec else "No record yet") + (f" · You: {clock(best)}" if best else "")
-            form.add_button(f"§l{name}§r\n§8{sub}", on_click=lambda pl, name=name: self.course_menu(pl, name))
+            form.add_button(f"§l{name}§r\n§7{sub}", on_click=lambda pl, name=name: self.course_menu(pl, name))
         ui.close(form)
         p.send_form(form)
 
@@ -184,7 +184,7 @@ class Parkour:
         if best:
             lines += ["", f"Your best: §b{clock(best)}"]
         form = ActionForm(title=ui.title("Parkour", "play"), content="\n".join(lines))
-        form.add_button("§lGo to the start§r\n§8Teleport there", icon="textures/ui/arrow_right", on_click=lambda pl: self.go_start(pl, name))
+        form.add_button("§lGo to the start§r\n§7Teleport there", icon="textures/ui/gsmp_mi_next", on_click=lambda pl: self.go_start(pl, name))
         ui.back(form, self.menu)
         p.send_form(form)
 

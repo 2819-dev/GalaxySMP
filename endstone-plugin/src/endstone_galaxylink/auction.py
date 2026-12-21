@@ -206,18 +206,18 @@ class AuctionHouse:
             about += " Nothing for sale" + (" matches that." if search else " yet.")
         form = ActionForm(title=ui.title("Auction House", "shop"), content=ui.page([
             ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 8), f"§7{about}"]))
-        form.add_button(ui.button("Search", "Find an item"), icon="textures/ui/magnifyingGlass", on_click=self.search)
-        form.add_button(ui.button("My listings", "Cancel or collect items"), icon="textures/ui/inventory_icon", on_click=self.open_mine)
-        form.add_button(ui.button("Sell item in hand", "Set a price"), icon="textures/ui/MCoin", on_click=self.sell_form)
-        form.add_button(ui.button("Price alerts", "Get told when it's cheap"), icon="textures/ui/timer", on_click=self.alerts_menu)
-        form.add_button(ui.button("Buy orders", "Sell to players who want items"), icon="textures/ui/gift_square", on_click=lambda p: self.plugin.market.menu(p))
+        form.add_button(ui.button("Search", "Find an item"), icon="textures/ui/gsmp_mi_search", on_click=self.search)
+        form.add_button(ui.button("My listings", "Cancel or collect items"), icon="textures/ui/gsmp_mi_items", on_click=self.open_mine)
+        form.add_button(ui.button("Sell item in hand", "Set a price"), icon="textures/ui/gsmp_mi_coins", on_click=self.sell_form)
+        form.add_button(ui.button("Price alerts", "Get told when it's cheap"), icon="textures/ui/gsmp_mi_timer", on_click=self.alerts_menu)
+        form.add_button(ui.button("Buy orders", "Sell to players who want items"), icon="textures/ui/gsmp_mi_gift", on_click=lambda p: self.plugin.market.menu(p))
         for lid, seller, seller_name, label, item_id, amount, price, expires in rows:
             form.add_button(f"§l{amount}x {label}§r §2{money.fmt(price)}\n§8{seller_name} · {left(expires - time.time())} left",
                             on_click=lambda p, lid=lid: self.open_listing(p, lid, search, page))
         if more:
-            form.add_button("§lNext page", icon="textures/ui/arrow_right", on_click=lambda p: self.open(p, search, page + 1))
+            form.add_button("§lNext page", icon="textures/ui/gsmp_mi_next", on_click=lambda p: self.open(p, search, page + 1))
         if page:
-            form.add_button("§lPrevious page", icon="textures/ui/arrow_left", on_click=lambda p: self.open(p, search, page - 1))
+            form.add_button("§lPrevious page", icon="textures/ui/gsmp_mi_back", on_click=lambda p: self.open(p, search, page - 1))
         ui.close(form)
         player.send_form(form)
 
@@ -239,10 +239,10 @@ class AuctionHouse:
                  ui.kv("Your balance", f"§e{self.eco.balance_text(player)}", 12)]
         form = ActionForm(title=ui.title("Auction House", "shop"), content=ui.page(["\n".join(lines), "\n".join(facts)]))
         if seller == str(player.xuid):
-            form.add_button("§cCancel listing", icon="textures/ui/trash", on_click=lambda p: (self.cancel(p, lid), self.open_mine(p)))
+            form.add_button("§cCancel listing", icon="textures/ui/gsmp_mi_trash", on_click=lambda p: (self.cancel(p, lid), self.open_mine(p)))
         else:
-            form.add_button(ui.button(f"Buy for {money.fmt(price)}", "", "§2"), icon="textures/ui/MCoin", on_click=lambda p: self.buy(p, lid))
-            form.add_button(ui.button("Price alert", "Tell me when it's cheaper"), icon="textures/ui/timer",
+            form.add_button(ui.button(f"Buy for {money.fmt(price)}", "", "§2"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.buy(p, lid))
+            form.add_button(ui.button("Price alert", "Tell me when it's cheaper"), icon="textures/ui/gsmp_mi_timer",
                             on_click=lambda p: self.alert_form(p, item_id, label, price // max(1, amount)))
         ui.back(form, lambda p: self.open(p, search, page))
         player.send_form(form)
@@ -322,7 +322,7 @@ class AuctionHouse:
                     + ("\n".join(f"§f{a['label']}§7: {money.fmt(a['maxEach'])} each or less" for a in alerts) if alerts
                        else "§7No price alerts yet.") + f"\n\n§8Up to {data.get('max', 10)} alerts. Tap one to remove it.")
             form = ActionForm(title=ui.title("Price alerts", "money"), content=text)
-            form.add_button("§lItem in my hand§r\n§8Add an alert for it", icon="textures/ui/color_plus", on_click=self.alert_from_hand)
+            form.add_button("§lItem in my hand§r\n§7Add an alert for it", icon="textures/ui/gsmp_mi_add", on_click=self.alert_from_hand)
             for a in alerts:
                 form.add_button(f"{a['label']} §2{money.fmt(a['maxEach'])}\n§8Tap to remove",
                                 on_click=lambda p, a=a: self._alerts(p, {"action": "remove", "id": a["id"]},

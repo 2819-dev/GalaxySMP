@@ -45,10 +45,10 @@ HOLIDAY_CODES = {"rosh": "1", "sukkot": "2", "chanukah": "3", "tubishvat": "4", 
                  "newyear": "9", "spring": "a", "summer": "b", "autumn": "c", "winter": "d"}
 JOIN_TICKS = 50          # the joining animation (about 2.5 seconds)
 # Home icons (Play > Homes): name and the picture shown in the list
-HOME_ICONS = [("House", "textures/ui/gsmp_icon_home"), ("Bed", "textures/items/bed_red"), ("Diamond", "textures/items/diamond"),
-              ("Farm", "textures/items/wheat"), ("Mine", "textures/items/iron_pickaxe"), ("Shop", "textures/items/emerald"),
-              ("Base", "textures/items/diamond_sword"), ("Food", "textures/items/apple"), ("Library", "textures/items/book_normal"),
-              ("Gold", "textures/items/gold_ingot"), ("Door", "textures/items/door_wood")]
+HOME_ICONS = [("House", "textures/ui/gsmp_mi_home"), ("Bed", "textures/ui/gsmp_mi_bed"), ("Diamond", "textures/ui/gsmp_mi_gem"),
+              ("Farm", "textures/ui/gsmp_mi_wheat"), ("Mine", "textures/ui/gsmp_mi_pickaxe"), ("Shop", "textures/ui/gsmp_mi_store"),
+              ("Base", "textures/ui/gsmp_mi_castle"), ("Food", "textures/ui/gsmp_mi_apple"), ("Library", "textures/ui/gsmp_mi_library"),
+              ("Gold", "textures/ui/gsmp_mi_coins"), ("Door", "textures/ui/gsmp_mi_door")]
 SCENE_NAMES = ["Wilderness", "Copper", "The Sift", "Chaos"]
 
 # small icons from the resource pack (glyph_F7.png)
@@ -779,7 +779,7 @@ class Welcome:
         items = []   # (button text, icon, on_click)
         extra = []   # after the list: activity cards
         if tab == 0:
-            items.append(("§l+ Set a home here§r\n§7" + (f"{len(homes)}/{limit} homes" if homes else "Save this spot"), "textures/ui/gsmp_icon_add",
+            items.append(("§l+ Set a home here§r\n§7" + (f"{len(homes)}/{limit} homes" if homes else "Save this spot"), "textures/ui/gsmp_mi_add",
                           lambda p: self.home_name_form(p)))
             for i, h in enumerate(homes):
                 mark = "§e» " if i == sel else ""
@@ -789,9 +789,9 @@ class Welcome:
                 h = homes[min(sel, len(homes) - 1)]
                 view.update(name=f"§l{h['name']}", strip=self.spot_line(h["spot"]), go_text="TELEPORT",
                             go=lambda p, h=h: self.leave_to(p, h["spot"], f"Home {h['name']}"),
-                            acts=[("textures/ui/gsmp_icon_trash", lambda p, n=h["name"]: self.confirm_delete_home(p, n)),
-                                  ("textures/ui/gsmp_icon_rename", lambda p, n=h["name"]: self.home_name_form(p, rename=n)),
-                                  ("textures/ui/gsmp_icon_move", lambda p, n=h["name"]: self.move_home(p, n))],
+                            acts=[("textures/ui/gsmp_mi_trash", lambda p, n=h["name"]: self.confirm_delete_home(p, n)),
+                                  ("textures/ui/gsmp_mi_edit", lambda p, n=h["name"]: self.home_name_form(p, rename=n)),
+                                  ("textures/ui/gsmp_mi_move", lambda p, n=h["name"]: self.move_home(p, n))],
                             text=(f"§l§fHome: {h['name']}§r\n\n§7Teleport takes you straight there.\n\n"
                                   f"§c■§7 Delete  §e■§7 Rename  §b■§7 Move it to where you are now\n\n"
                                   f"§7You have §f{len(homes)}/{limit}§7 homes. §8You can also use /home {h['name']}."))
@@ -814,7 +814,7 @@ class Welcome:
                 elif kind == "none":
                     items.append((f"§7{v}", "", lambda p: self.show(p)))
                 elif kind == "setwarp":
-                    items.append(("§l+ Set your warp here§r\n§7Galaxy Pro+", "textures/ui/gsmp_icon_add", lambda p: self.warp_name_form(p)))
+                    items.append(("§l+ Set your warp here§r\n§7Galaxy Pro+", "textures/ui/gsmp_mi_add", lambda p: self.warp_name_form(p)))
                 else:
                     if k == sel:
                         chosen = v
@@ -822,7 +822,7 @@ class Welcome:
                     star = "§e★ " if v["name"].lower() in [n.lower() for n in self.featured()] else ""
                     pop = "  §6Popular this week" if v["owner"] in hot else ""
                     items.append((f"{mark}{star}§l{v['name']}§r\n§7by {v['ownerName']} · {v['visits']} visit{'s' if v['visits'] != 1 else ''}{pop}",
-                                  "textures/ui/gsmp_icon_warp", lambda p, k=k: self.play_select(p, k)))
+                                  "textures/ui/gsmp_mi_warp", lambda p, k=k: self.play_select(p, k)))
                     k += 1
             if chosen is None and warps_list:
                 chosen = warps_list[0]
@@ -831,11 +831,11 @@ class Welcome:
                 staff = player.is_op or self.plugin.moderation.is_staff(player)
                 acts = []
                 if self.can_feature(player):
-                    acts.append(("textures/ui/gsmp_icon_star", lambda p, n=w["name"]: self.toggle_featured(p, n)))
+                    acts.append(("textures/ui/gsmp_mi_star", lambda p, n=w["name"]: self.toggle_featured(p, n)))
                 if w["owner"] == str(player.xuid) or staff:
-                    acts.append(("textures/ui/gsmp_icon_trash", lambda p, n=w["name"]: self.confirm_delete_warp(p, n)))
+                    acts.append(("textures/ui/gsmp_mi_trash", lambda p, n=w["name"]: self.confirm_delete_warp(p, n)))
                 if w["owner"] == str(player.xuid):
-                    acts.append(("textures/ui/gsmp_icon_move", lambda p, n=w["name"]: self.move_warp(p, n)))
+                    acts.append(("textures/ui/gsmp_mi_move", lambda p, n=w["name"]: self.move_warp(p, n)))
                 featured = w["name"].lower() in [n.lower() for n in self.featured()]
                 view.update(pic="textures/ui/gsmp_bg_copper", name=f"§l{w['name']}", go_text="WARP",
                             strip=f"§7by §f{w['ownerName']}  §7{w['visits']} visit{'s' if w['visits'] != 1 else ''}" + ("  §e★ Featured" if featured else "")

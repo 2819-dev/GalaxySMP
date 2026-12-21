@@ -114,15 +114,15 @@ class Business:
         lines.append("\n".join(stats))
         form = ActionForm(title=ui.title("Business", "money"), content=ui.page(lines))
         for c in mine:
-            form.add_button(ui.button(f"{c['name']} ({c['ticker']})", self.badge(c)), icon="textures/ui/MCoin",
+            form.add_button(ui.button(f"{c['name']} ({c['ticker']})", self.badge(c)), icon="textures/ui/gsmp_mi_coins",
                             on_click=lambda p, cid=c["id"]: self.company(p, cid))
         limit, have = rules.get("maxCompanies"), int(rules.get("companies") or 0)
         if limit is None or have < int(limit):
             room = "" if limit is None else f"{have} of {limit} slots used · "
-            form.add_button(ui.button("Start a business", f"{room}from {money.fmt(SEED_MIN)}"), icon="textures/ui/color_plus", on_click=self.found_form)
+            form.add_button(ui.button("Start a business", f"{room}from {money.fmt(SEED_MIN)}"), icon="textures/ui/gsmp_mi_add", on_click=self.found_form)
         others = [c for c in companies if not c.get("role")]
         form.add_button(ui.button("Browse businesses", f"{len(others)} on the market" + (f" · {len(invited)} invite{'s' if len(invited) != 1 else ''}" if invited else "")),
-                        icon="textures/ui/magnifyingGlass", on_click=lambda p: self.browse(p, others))
+                        icon="textures/ui/gsmp_mi_search", on_click=lambda p: self.browse(p, others))
         ui.close(form)
         player.send_form(form)
 
@@ -181,20 +181,20 @@ class Business:
         lines.append("\n".join(rows))
         form = ActionForm(title=ui.title(f"{c['name']} ({c['ticker']})", "money"), content=ui.page(lines))
         if lead:
-            form.add_button(ui.button("Team", f"{len(team)} employee{'s' if len(team) != 1 else ''} · hire, wages"), icon="textures/ui/FriendsIcon",
+            form.add_button(ui.button("Team", f"{len(team)} employee{'s' if len(team) != 1 else ''} · hire, wages"), icon="textures/ui/gsmp_mi_users",
                             on_click=lambda p: self.team(p, c))
         if role == "founder" and (c.get("todo") or {}).get("payday"):
-            form.add_button(ui.button("§6Pay wages", "Payday is ready"), icon="textures/ui/MCoin", on_click=lambda p: self.payroll(p, c))
+            form.add_button(ui.button("§6Pay wages", "Payday is ready"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.payroll(p, c))
         if apps:
-            form.add_button(ui.button(f"Applications ({len(apps)})", "Hire or decline"), icon="textures/ui/mail_icon", on_click=lambda p: self.applications(p, c, apps))
+            form.add_button(ui.button(f"Applications ({len(apps)})", "Hire or decline"), icon="textures/ui/gsmp_mi_mail", on_click=lambda p: self.applications(p, c, apps))
         if jobs and biz.get("canApply"):
-            form.add_button(ui.button(f"Jobs ({len(jobs)})", "Apply to work here"), icon="textures/ui/icon_book_writable", on_click=lambda p: self.jobs(p, c, jobs))
-        form.add_button(ui.button("Buy shares", f"About {money.fmt(int(c.get('price') or 0))} each, plus 2%"), icon="textures/ui/color_plus",
+            form.add_button(ui.button(f"Jobs ({len(jobs)})", "Apply to work here"), icon="textures/ui/gsmp_mi_write", on_click=lambda p: self.jobs(p, c, jobs))
+        form.add_button(ui.button("Buy shares", f"About {money.fmt(int(c.get('price') or 0))} each, plus 2%"), icon="textures/ui/gsmp_mi_add",
                         on_click=lambda p: self.trade_form(p, c, "buy"))
         if held.get("shares"):
-            form.add_button(ui.button("Sell shares", f"You have {held['shares']}"), icon="textures/ui/trash", on_click=lambda p: self.trade_form(p, c, "sell"))
+            form.add_button(ui.button("Sell shares", f"You have {held['shares']}"), icon="textures/ui/gsmp_mi_trash", on_click=lambda p: self.trade_form(p, c, "sell"))
         if lead and c.get("visibility") == "private":
-            form.add_button(ui.button("Invite a player", "Private: only invited people see it"), icon="textures/ui/invite_base",
+            form.add_button(ui.button("Invite a player", "Private: only invited people see it"), icon="textures/ui/gsmp_mi_invite",
                             on_click=lambda p: self.invite_form(p, c))
         ui.back(form, self.open)
         player.send_form(form)
@@ -261,9 +261,9 @@ class Business:
         if a.get("message"):
             text.append(f"§f\"{a['message']}\"")
         form = ActionForm(title=ui.title(a["name"], "money"), content=ui.page(text))
-        form.add_button(ui.button("§aHire", f"As {a.get('job', 'an employee')}"), icon="textures/ui/check",
+        form.add_button(ui.button("§aHire", f"As {a.get('job', 'an employee')}"), icon="textures/ui/gsmp_mi_check",
                         on_click=lambda p: self.act(p, f"/api/stocks/{cid}/applications/decide", {"id": a["id"], "accept": True}, lambda p2: self.company(p2, cid)))
-        form.add_button(ui.button("§cDecline"), icon="textures/ui/cancel",
+        form.add_button(ui.button("§cDecline"), icon="textures/ui/gsmp_mi_close",
                         on_click=lambda p: self.act(p, f"/api/stocks/{cid}/applications/decide", {"id": a["id"], "accept": False}, lambda p2: self.company(p2, cid)))
         ui.back(form, lambda p: self.company(p, cid))
         player.send_form(form)
@@ -281,7 +281,7 @@ class Business:
             lines.append(ui.kv("Total", money.fmt(total)))
             form = ActionForm(title=ui.title("Pay wages", "money"), content=ui.page(lines))
             if total:
-                form.add_button(ui.button(f"§aPay {money.fmt(total)}", f"To {len(staff)} employee{'s' if len(staff) != 1 else ''}"), icon="textures/ui/check",
+                form.add_button(ui.button(f"§aPay {money.fmt(total)}", f"To {len(staff)} employee{'s' if len(staff) != 1 else ''}"), icon="textures/ui/gsmp_mi_check",
                                 on_click=lambda p2: self.act(p2, f"/api/stocks/{cid}/payroll", {}, lambda p3: self.company(p3, cid)))
             ui.back(form, lambda p2: self.company(p2, cid))
             p.send_form(form)
@@ -317,7 +317,7 @@ class Business:
                      "\n".join([ui.kv("Employees", f"{len(emps)} of {limits.get('employees', '?')}"), ui.kv("Wages per payday", money.fmt(pay))])]
             form = ActionForm(title=ui.title(f"{c['name']} team", "money"), content=ui.page(lines))
             if founder:
-                form.add_button(ui.button("Hire a player", "Give them a job title and a wage"), icon="textures/ui/color_plus",
+                form.add_button(ui.button("Hire a player", "Give them a job title and a wage"), icon="textures/ui/gsmp_mi_add",
                                 on_click=lambda p2: self.employee_form(p2, c, None))
             for e in emps:
                 sub = f"{e.get('title') or 'Employee'} · " + (f"{money.fmt(int(e['wage']))} per payday" if e.get("wage") else "no wage")
@@ -330,15 +330,15 @@ class Business:
         form = ActionForm(title=ui.title(e["name"], "money"),
                           content=ui.page([ui.intro(f"Works at {c['name']}."), "\n".join([ui.kv("Job", e.get("title") or "Employee"),
                                                                                          ui.kv("Wage", money.fmt(int(e.get("wage") or 0)) + " per payday")])]))
-        form.add_button(ui.button("Change job or wage"), icon="textures/ui/book_edit_default", on_click=lambda p: self.employee_form(p, c, e))
-        form.add_button(ui.button("§cLet them go"), icon="textures/ui/trash", on_click=lambda p: self.fire_confirm(p, c, e))
+        form.add_button(ui.button("Change job or wage"), icon="textures/ui/gsmp_mi_edit", on_click=lambda p: self.employee_form(p, c, e))
+        form.add_button(ui.button("§cLet them go"), icon="textures/ui/gsmp_mi_trash", on_click=lambda p: self.fire_confirm(p, c, e))
         ui.back(form, lambda p: self.team(p, c))
         player.send_form(form)
 
     def fire_confirm(self, player, c, e):
         cid = int(c["id"])
         form = ActionForm(title="§l§cLet " + e["name"] + " go?", content=ui.intro(f"They stop working at {c['name']} and get no more wages."))
-        form.add_button("§c§lYes, let them go", icon="textures/ui/trash",
+        form.add_button("§c§lYes, let them go", icon="textures/ui/gsmp_mi_trash",
                         on_click=lambda p: self.act(p, f"/api/stocks/{cid}/employees/remove", {"name": e["name"]}, lambda p2: self.team(p2, c)))
         ui.back(form, lambda p: self.employee(p, c, e), "No, keep them")
         player.send_form(form)
@@ -404,7 +404,7 @@ class Business:
                             ui.kv("Starting money", money.fmt(plan["seed"])), ui.kv("Filing fee", money.fmt(fee)), ui.kv("You pay", money.fmt(plan["seed"] + fee))]),
                  "§7You keep 600 of its 1,000 shares. The other 400 can be bought by anyone."]
         form = ActionForm(title=ui.title("Start a business", "money"), content=ui.page(lines))
-        form.add_button(ui.button(f"§aStart it for {money.fmt(plan['seed'] + fee)}"), icon="textures/ui/check",
+        form.add_button(ui.button(f"§aStart it for {money.fmt(plan['seed'] + fee)}"), icon="textures/ui/gsmp_mi_check",
                         on_click=lambda p: self.act(p, "/api/stocks", plan, self.open))
         ui.back(form, self.found_form, "Change something")
         player.send_form(form)

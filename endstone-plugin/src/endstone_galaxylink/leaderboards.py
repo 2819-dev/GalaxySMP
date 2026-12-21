@@ -91,8 +91,8 @@ class Leaderboards:
             return player.send_message("§7See the leaderboards on §bgalaxymc.us/leaderboard§7.")
         form = ActionForm(title=ui.title("Leaderboards", "staff"), content=f"{len(self.boards)} floating leaderboard{'s' if len(self.boards) != 1 else ''} placed."
                                                              " They update every minute.")
-        form.add_button("§lPlace one here§r\n§8Where you're standing", icon="textures/ui/color_plus", on_click=self.place_form)
-        form.add_button("§lRemove the nearest§r\n§8Within 5 blocks", icon="textures/ui/trash", on_click=self.remove_nearest)
+        form.add_button("§lPlace one here§r\n§7Where you're standing", icon="textures/ui/gsmp_mi_add", on_click=self.place_form)
+        form.add_button("§lRemove the nearest§r\n§7Within 5 blocks", icon="textures/ui/gsmp_mi_trash", on_click=self.remove_nearest)
         for b in self.boards:
             form.add_button(f"{BOARD_BY_KEY.get(b['key'], BOARDS[0])[1]}\n§8{b['dim']} {int(b['x'])}, {int(b['y'])}, {int(b['z'])}")
         ui.close(form)

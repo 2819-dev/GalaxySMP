@@ -404,10 +404,10 @@ class RankManager:
             title=ui.title("GalaxySMP Ranks", "staff"),
             content=ui.intro(f"{len(self.ranks)} rank{'s' if len(self.ranks) != 1 else ''}. Changes also show on galaxymc.us (Staff Tools > Ranks)."),
         )
-        form.add_button(ui.button("Give a rank", "To a player who is online"), icon="textures/ui/color_plus", on_click=self.menu_give)
-        form.add_button(ui.button("Remove a rank", "From a player who is online"), icon="textures/ui/trash", on_click=self.menu_remove)
-        form.add_button(ui.button("Edit a rank", "Name, colour, tag and commands"), icon="textures/ui/book_edit_default", on_click=self.menu_edit)
-        form.add_button(ui.button("Create a rank", "Start a new one"), icon="textures/ui/icon_book_writable", on_click=lambda p: self.rank_form(p, None))
+        form.add_button(ui.button("Give a rank", "To a player who is online"), icon="textures/ui/gsmp_mi_add", on_click=self.menu_give)
+        form.add_button(ui.button("Remove a rank", "From a player who is online"), icon="textures/ui/gsmp_mi_trash", on_click=self.menu_remove)
+        form.add_button(ui.button("Edit a rank", "Name, colour, tag and commands"), icon="textures/ui/gsmp_mi_edit", on_click=self.menu_edit)
+        form.add_button(ui.button("Create a rank", "Start a new one"), icon="textures/ui/gsmp_mi_write", on_click=lambda p: self.rank_form(p, None))
         ui.close(form)
         player.send_form(form)
 

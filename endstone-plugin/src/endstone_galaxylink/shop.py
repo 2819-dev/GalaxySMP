@@ -230,10 +230,10 @@ class Shop:
         for c in self.categories:
             form.add_button(ui.button(c["name"], f"{len(c['items'])} items"), icon=c["icon"] or None,
                             on_click=lambda p, c=c: self.open_category(p, c))
-        form.add_button(ui.button("Sell items", "Sell what you have", "§6"), icon="textures/ui/MCoin", on_click=self.open_sell)
+        form.add_button(ui.button("Sell items", "Sell what you have", "§6"), icon="textures/ui/gsmp_mi_coins", on_click=self.open_sell)
         crates = getattr(self.plugin, "crates", None)
         if crates:
-            form.add_button(ui.button("Crate Keys", f"Common key {money.exact(crates.key_price)}", "§d"), icon="textures/ui/gift_square",
+            form.add_button(ui.button("Crate Keys", f"Common key {money.exact(crates.key_price)}", "§d"), icon="textures/ui/gsmp_mi_gift",
                             on_click=lambda p: crates.crate_menu(p, "common"))
         ui.close(form)
         player.send_form(form)
@@ -308,7 +308,7 @@ class Shop:
         form = ActionForm(title=ui.title("Sell Items", "shop"), content=ui.page([
             ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 8),
             "§7Tap an item to sell all of it.  Shortcuts: §f/sell hand§7 and §f/sell all"]))
-        form.add_button(ui.button("Sell everything", money.fmt(total), "§6"), icon="textures/ui/MCoin",
+        form.add_button(ui.button("Sell everything", money.fmt(total), "§6"), icon="textures/ui/gsmp_mi_coins",
                         on_click=self.sell_everything)
         icons = {it["id"]: it["icon"] for c in self.categories for it in c["items"]}
         for item, n in sorted(found.items(), key=lambda kv: -kv[1] * self.sell_prices[kv[0]]):

@@ -83,10 +83,10 @@ class PlotPlus:
         else:
             lines.append("§7Not listed. List it and players can buy or rent it in the Marketplace on galaxymc.us.")
         form = ActionForm(title=ui.title("Sell or rent", "build"), content="\n".join(lines))
-        form.add_button("§lSell it§r\n§8Set a price", icon="textures/ui/MCoin", on_click=lambda p: self.price_form(p, pid, "sell"))
-        form.add_button("§lRent it out§r\n§8Price per day", icon="textures/ui/timer", on_click=lambda p: self.price_form(p, pid, "rent"))
+        form.add_button("§lSell it§r\n§7Set a price", icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.price_form(p, pid, "sell"))
+        form.add_button("§lRent it out§r\n§7Price per day", icon="textures/ui/gsmp_mi_timer", on_click=lambda p: self.price_form(p, pid, "rent"))
         if l:
-            form.add_button("§c§lStop listing§r", icon="textures/ui/cancel", on_click=lambda p: self.unlist(p, pid))
+            form.add_button("§c§lStop listing§r", icon="textures/ui/gsmp_mi_close", on_click=lambda p: self.unlist(p, pid))
         ui.back(form, lambda p: self.plots.manage(p, pid))
         player.send_form(form)
 
@@ -306,7 +306,7 @@ class PlotPlus:
                           f"Each upgrade costs §e{money.exact(cost)}§r (the price doubles after each one).\nBalance: §e{self.eco.balance_text(player)}")
         for kind, label in (("wider", f"Wider: {w} → {w + 8}"), ("longer", f"Longer: {l} → {l + 8}"), ("taller", f"Taller: {h} → {h + 16} blocks")):
             b, why = self.grown(plot, kind)
-            form.add_button(f"§l{label}§r\n§8{money.fmt(cost) if b else why[:40]}", on_click=lambda p, k=kind: self.upgrade(p, pid, k))
+            form.add_button(f"§l{label}§r\n§7{money.fmt(cost) if b else why[:40]}", on_click=lambda p, k=kind: self.upgrade(p, pid, k))
         ui.back(form, lambda p: self.plots.manage(p, pid))
         player.send_form(form)
 

@@ -166,11 +166,11 @@ class Crates:
                                            ui.kv(f"{name.replace(' Crate', '')} keys", keys),
                                            ui.section("Possible prizes") + "\n" + "\n".join(lines)]))
         if keys:
-            form.add_button(ui.button("Open the crate", "Uses 1 key", color), icon="textures/ui/gift_square", on_click=lambda p: self.open(p, kind))
+            form.add_button(ui.button("Open the crate", "Uses 1 key", color), icon="textures/ui/gsmp_mi_gift", on_click=lambda p: self.open(p, kind))
         if kind == "common":
-            form.add_button(ui.button("Buy a Common key", money.exact(self.key_price), "§e"), icon="textures/ui/MCoin", on_click=self.buy_key)
+            form.add_button(ui.button("Buy a Common key", money.exact(self.key_price), "§e"), icon="textures/ui/gsmp_mi_coins", on_click=self.buy_key)
         if not keys:
-            form.add_button(ui.button("How do I get keys?", "Quests, daily rewards, events"), icon="textures/ui/book_edit_default", on_click=lambda p: p.send_message(
+            form.add_button(ui.button("How do I get keys?", "Quests, daily rewards, events"), icon="textures/ui/gsmp_mi_edit", on_click=lambda p: p.send_message(
                 "§7Common keys: finish all 3 /quests in a day, or buy one in the /shop. Rare keys: day 7 of /daily. "
                 "Galaxy keys: events, staff, or a lucky prize in another crate."))
         ui.close(form)
@@ -263,11 +263,11 @@ class Crates:
         form = ActionForm(title=ui.title("Crates", "shop"), content=f"{len(self.blocks)} crate{'s' if len(self.blocks) != 1 else ''} placed. "
                                                      f"Common key price: {money.exact(self.key_price)}.")
         for kind, name, color in TYPES:
-            form.add_button(f"{color}§lEdit {name}§r\n§8{len(self.rewards.get(kind) or [])} prizes", on_click=lambda p, k=kind: self.edit_menu(p, k))
-        form.add_button("§lPlace a crate§r\n§8Then tap the block to turn into a crate", icon="textures/ui/color_plus", on_click=self.place_form)
-        form.add_button("§lRemove a crate§r\n§8Then tap the crate", icon="textures/ui/trash", on_click=self.remove_mode)
-        form.add_button("§lGive keys", icon="textures/ui/gift_square", on_click=self.give_form)
-        form.add_button("§lCommon key price", icon="textures/ui/MCoin", on_click=self.price_form)
+            form.add_button(f"{color}§lEdit {name}§r\n§7{len(self.rewards.get(kind) or [])} prizes", on_click=lambda p, k=kind: self.edit_menu(p, k))
+        form.add_button("§lPlace a crate§r\n§7Then tap the block to turn into a crate", icon="textures/ui/gsmp_mi_add", on_click=self.place_form)
+        form.add_button("§lRemove a crate§r\n§7Then tap the crate", icon="textures/ui/gsmp_mi_trash", on_click=self.remove_mode)
+        form.add_button("§lGive keys", icon="textures/ui/gsmp_mi_gift", on_click=self.give_form)
+        form.add_button("§lCommon key price", icon="textures/ui/gsmp_mi_coins", on_click=self.price_form)
         ui.close(form)
         player.send_form(form)
 
@@ -292,8 +292,8 @@ class Crates:
         total = sum(r["weight"] for r in rewards) or 1
         form = ActionForm(title=f"{color}§lEdit {name}", content="Tap a prize to change its chance or remove it. "
                                                                  "Chances are weights: a prize with 20 is twice as likely as one with 10.")
-        form.add_button("§l+ Add the item in my hand", icon="textures/ui/color_plus", on_click=lambda p: self.add_item(p, kind))
-        form.add_button("§l+ Add a money prize", icon="textures/ui/MCoin", on_click=lambda p: self.add_money(p, kind))
+        form.add_button("§l+ Add the item in my hand", icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.add_item(p, kind))
+        form.add_button("§l+ Add a money prize", icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.add_money(p, kind))
         for i, r in enumerate(rewards):
             form.add_button(f"{reward_name(r)}\n§8weight {r['weight']} ({r['weight'] * 100 / total:.1f}%)", on_click=lambda p, i=i: self.edit_reward(p, kind, i))
         form.add_button("§7Reset to the default prizes", on_click=lambda p: self.reset(p, kind))

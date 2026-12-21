@@ -38,8 +38,8 @@ FETCH_AREAS = 4         # most spots loaded at once to find far-away pets
 FETCH_TRIES = (30, 70)  # ticks after loading a spot when we look for the pets (about 1.5 s, then 3.5 s)
 AREA = "gx_pet_"        # temporary ticking areas used to reach pets in unloaded land
 KIND_TYPE = {"penguin": PENGUIN, "dumpling": DUMPLING, "blub": BLUB, "bunny": BUNNY}
-KIND_ICON = {"penguin": "textures/items/feather", "dumpling": "textures/items/galaxysmp_dumpling_treat", "blub": "textures/items/amethyst_shard",
-             "bunny": "textures/items/carrot"}
+KIND_ICON = {"penguin": "textures/ui/gsmp_mi_bird", "dumpling": "textures/ui/gsmp_mi_cookie", "blub": "textures/ui/gsmp_mi_fish",
+             "bunny": "textures/ui/gsmp_mi_rabbit"}
 
 
 def clean_name(text):
@@ -401,14 +401,14 @@ class Pets:
                  "§8Tap a pet to see how it is doing, bring it to you or choose its home. Pets can't come into spawn or another dimension."]
         form = ActionForm(title=ui.title("My Pets", "pets"), content="\n".join(lines))
         if len(rows) > 1:
-            form.add_button("§l§bBring everyone§r\n§8" + f"{len(rows)} pets", icon="textures/ui/FriendsIcon",
+            form.add_button("§l§bBring everyone§r\n§7" + f"{len(rows)} pets", icon="textures/ui/gsmp_mi_users",
                             on_click=lambda p: self.bring(p, self.named(p.xuid)))
         for pet, st in rows:
-            form.add_button(f"§l{pet['name']}§r\n§8{pet['kind'].title()} §8· {st['mood_colour']}{st['mood']} §8· {st['tier_colour']}{st['tier']}",
+            form.add_button(f"§l{pet['name']}§r\n§7{pet['kind'].title()} §8· {st['mood_colour']}{st['mood']} §8· {st['tier_colour']}{st['tier']}",
                             icon=KIND_ICON.get(pet["kind"]), on_click=lambda p, pid=pet["id"]: self.page(p, pid))
-        form.add_button("§lSettle in here§r\n§8Pets nearby learn this spot", icon="textures/blocks/planks_oak",
+        form.add_button("§lSettle in here§r\n§7Pets nearby learn this spot", icon="textures/ui/gsmp_mi_home",
                         on_click=lambda p: self.settle_here(p, self.named(p.xuid), ""))
-        form.add_button("§lHabitat guide§r\n§8What each pet loves", icon="textures/blocks/grass_side_carried", on_click=self.guide)
+        form.add_button("§lHabitat guide§r\n§7What each pet loves", icon="textures/ui/gsmp_mi_leaf", on_click=self.guide)
         ui.close(form)
         player.send_form(form)
 
@@ -450,21 +450,21 @@ class Pets:
             lines += ["", f"§e{TIPS.get(KIND_TYPE.get(pet['kind']), TIP)}"]
         form = ActionForm(title=ui.title(f"{pet['name']}", "pets"), content="\n".join(lines))
         form.add_button(f"§lBring {pet['name']} to me", icon=KIND_ICON.get(pet["kind"]), on_click=lambda p: self.bring(p, [pet]))
-        form.add_button(f"§lPlay with {pet['name']}§r\n§8It does a trick and has fun", icon="textures/items/snowball", on_click=lambda p: self.play_with(p, pet))
-        form.add_button("§lSet its home here§r\n§8Where I'm standing now", icon="textures/blocks/planks_oak", on_click=lambda p: self.set_home_here(p, pet))
+        form.add_button(f"§lPlay with {pet['name']}§r\n§7It does a trick and has fun", icon="textures/ui/gsmp_mi_fireworks", on_click=lambda p: self.play_with(p, pet))
+        form.add_button("§lSet its home here§r\n§7Where I'm standing now", icon="textures/ui/gsmp_mi_home", on_click=lambda p: self.set_home_here(p, pet))
         if home:
             if self.life.stays_home(self.life.fam_of(pid)):
-                form.add_button(f"§lLet {pet['name']} follow me§r\n§8Now it stays at its home", icon="textures/items/lead", on_click=lambda p: self.set_stay(p, [pet], False))
+                form.add_button(f"§lLet {pet['name']} follow me§r\n§7Now it stays at its home", icon="textures/ui/gsmp_mi_follow", on_click=lambda p: self.set_stay(p, [pet], False))
             else:
-                form.add_button(f"§lLet {pet['name']} live at home§r\n§8Now it follows you around", icon="textures/blocks/planks_oak", on_click=lambda p: self.set_stay(p, [pet], True))
-            form.add_button(f"§lSend {pet['name']} home§r\n§8It walks back to its home", icon="textures/blocks/log_oak", on_click=lambda p: self.send_home(p, pet))
-        form.add_button("§lHabitat§r\n§8What it likes around it", icon="textures/blocks/grass_side_carried", on_click=lambda p: self.habitat_page(p, pid))
-        form.add_button("§lRename§r\n§8Pick a new name", icon="textures/items/name_tag", on_click=lambda p: self.rename_form(p, pet))
+                form.add_button(f"§lLet {pet['name']} live at home§r\n§7Now it follows you around", icon="textures/ui/gsmp_mi_home", on_click=lambda p: self.set_stay(p, [pet], True))
+            form.add_button(f"§lSend {pet['name']} home§r\n§7It walks back to its home", icon="textures/ui/gsmp_mi_home", on_click=lambda p: self.send_home(p, pet))
+        form.add_button("§lHabitat§r\n§7What it likes around it", icon="textures/ui/gsmp_mi_leaf", on_click=lambda p: self.habitat_page(p, pid))
+        form.add_button("§lRename§r\n§7Pick a new name", icon="textures/ui/gsmp_mi_tag", on_click=lambda p: self.rename_form(p, pet))
         if pet["young"]:
-            form.add_button(f"§lLet {pet['name']} grow up§r\n§8Back to normal growing", icon="textures/items/apple", on_click=lambda p: self.set_young(p, pet, False))
+            form.add_button(f"§lLet {pet['name']} grow up§r\n§7Back to normal growing", icon="textures/ui/gsmp_mi_sprout", on_click=lambda p: self.set_young(p, pet, False))
         else:
-            form.add_button(f"§lKeep {pet['name']} little forever§r\n§8Stays a baby, never grows up", icon="textures/items/cake", on_click=lambda p: self.set_young(p, pet, True))
-        form.add_button(f"§l§cRemove {pet['name']}§r\n§8Gone for good, can't be undone", icon="textures/ui/cancel", on_click=lambda p: self.remove_confirm(p, pet))
+            form.add_button(f"§lKeep {pet['name']} little forever§r\n§7Stays a baby, never grows up", icon="textures/ui/gsmp_mi_baby", on_click=lambda p: self.set_young(p, pet, True))
+        form.add_button(f"§l§cRemove {pet['name']}§r\n§7Gone for good, can't be undone", icon="textures/ui/gsmp_mi_close", on_click=lambda p: self.remove_confirm(p, pet))
         ui.back(form, lambda p: self.command(p, []))
         player.send_form(form)
 
@@ -475,7 +475,7 @@ class Pets:
         form = ActionForm(title=f"§l§cRemove {name}?",
                           content=f"§f{name} §7will be taken out of the world and leave your pet list.\n\n§cThis can't be undone. {name} never comes back.")
         form.add_button(f"§lNo, keep {name}", on_click=lambda p: self.page(p, pet["id"]))
-        form.add_button(f"§l§cYes, remove {name}", icon="textures/ui/cancel", on_click=lambda p: self.remove_pet(p, pet["id"]))
+        form.add_button(f"§l§cYes, remove {name}", icon="textures/ui/gsmp_mi_close", on_click=lambda p: self.remove_pet(p, pet["id"]))
         player.send_form(form)
 
     def remove_pet(self, player, pid):
@@ -529,8 +529,8 @@ class Pets:
             lines += ["", f"§e{tip}"]
         lines += ["", f"§8{H.BUILD.get(kind, '')}"]
         form = ActionForm(title=ui.title(f"{pet['name']}'s habitat", "pets"), content="\n".join(lines))
-        form.add_button("§lCheck the spot I'm on§r\n§8See how it would suit " + pet["name"], icon="textures/ui/magnifyingGlass", on_click=lambda p: self.habitat_page(p, pid, True))
-        form.add_button("§lSet its home here", icon="textures/blocks/planks_oak", on_click=lambda p: self.set_home_here(p, pet))
+        form.add_button("§lCheck the spot I'm on§r\n§7See how it would suit " + pet["name"], icon="textures/ui/gsmp_mi_search", on_click=lambda p: self.habitat_page(p, pid, True))
+        form.add_button("§lSet its home here", icon="textures/ui/gsmp_mi_home", on_click=lambda p: self.set_home_here(p, pet))
         ui.back(form, lambda p: self.page(p, pid))
         player.send_form(form)
 

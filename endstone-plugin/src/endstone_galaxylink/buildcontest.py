@@ -122,7 +122,7 @@ class BuildContest:
             where = "§cnot built yet"
         form = ActionForm(title=ui.title("Build Contest arena", "play"), content=f"Arena: {where}§r\n\nHosts can pick Build Contest once the arena "
                           "is built. Build it on flat open ground, away from players' builds.")
-        form.add_button("§2§lBuild the arena here§r\n§8Starts at your feet, goes south-east", on_click=self.confirm_build)
+        form.add_button("§2§lBuild the arena here§r\n§7Starts at your feet, goes south-east", on_click=self.confirm_build)
         if self.cfg.get("arena"):
             form.add_button("Set the lobby to where I'm standing", on_click=self.set_lobby)
             form.add_button("Clear all plots now", on_click=lambda p: (self.reset_all(), p.send_message("§aClearing the contest plots.")))

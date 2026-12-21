@@ -795,7 +795,7 @@ class Plots:
                               ("§6This is a shop plot.§r §7Put shop chests here to sell to other players (sneak + tap a chest)." if shop else ""),
                               "§8Your shovel breaks when you claim.",
                           ]))
-        form.add_button(ui.button(f"Claim this {word}", "Make it yours", "§2"), icon="textures/ui/check", on_click=lambda p: self.claim(p, plot["id"]))
+        form.add_button(ui.button(f"Claim this {word}", "Make it yours", "§2"), icon="textures/ui/gsmp_mi_check", on_click=lambda p: self.claim(p, plot["id"]))
         ui.close(form, "Not now")
         player.send_form(form)
 
@@ -834,7 +834,7 @@ class Plots:
         form = ActionForm(title=ui.title("Your plots", "build"), content=ui.intro("Choose a plot to manage."))
         for p in mine:
             form.add_button(ui.button(self.label(p), f"{p['x2'] - p['x1'] + 1}x{p['z2'] - p['z1'] + 1} · {len(p.get('members') or {})} members"),
-                            icon="textures/ui/world_glyph_color", on_click=lambda pl, pid=p["id"]: self.manage(pl, pid))
+                            icon="textures/ui/gsmp_mi_map", on_click=lambda pl, pid=p["id"]: self.manage(pl, pid))
         ui.close(form)
         player.send_form(form)
 
@@ -852,21 +852,21 @@ class Plots:
             + ui.kv("Members", ui.clip(names, 40) if names else "none", 8),
         ])
         form = ActionForm(title=ui.title("Plot Manager", "build"), content=content)
-        form.add_button(ui.button("Members", f"{len(members)} added · Builders and Visitors"), icon="textures/ui/multiplayer_glyph_color",
+        form.add_button(ui.button("Members", f"{len(members)} added · Builders and Visitors"), icon="textures/ui/gsmp_mi_users",
                         on_click=lambda p: self.members_menu(p, pid))
         form.add_button(ui.button(f"Highlight: {'§aOn' if lit else '§cOff'}", "Show the border around your plot"),
-                        icon="textures/ui/world_glyph_color", on_click=lambda p: self.toggle_highlight(p, pid))
-        form.add_button(ui.button("Teleport to plot", "Go to the middle of your plot"), icon="textures/ui/realmsIcon",
+                        icon="textures/ui/gsmp_mi_map", on_click=lambda p: self.toggle_highlight(p, pid))
+        form.add_button(ui.button("Teleport to plot", "Go to the middle of your plot"), icon="textures/ui/gsmp_mi_games",
                         on_click=lambda p: self.plugin.teleports.go(p, lambda: {"dim": plot["dim"], "x": center[0] + 0.5, "y": center[1], "z": center[2] + 0.5}, self.label(plot))
                         if getattr(self.plugin, "teleports", None) else None)
         if plot.get("shop"):
-            form.add_button(ui.button("Shop name and sign", "Name your shop, sign where you stand", "§6"), icon="textures/ui/store_home_icon",
+            form.add_button(ui.button("Shop name and sign", "Name your shop, sign where you stand", "§6"), icon="textures/ui/gsmp_mi_store",
                             on_click=lambda p: self.shop_sign_form(p, pid))
         pp = getattr(self.plugin, "plotplus", None)
         if pp is not None:
-            form.add_button(ui.button("Upgrade plot", "Make it wider, longer or taller"), icon="textures/ui/up_arrow", on_click=lambda p: pp.upgrade_menu(p, pid))
-            form.add_button(ui.button("Sell or rent", "List it in the Marketplace"), icon="textures/ui/MCoin", on_click=lambda p: pp.listing_menu(p, pid))
-        form.add_button(ui.button("Unclaim plot", "Deletes everything and frees it", "§c"), icon="textures/ui/trash",
+            form.add_button(ui.button("Upgrade plot", "Make it wider, longer or taller"), icon="textures/ui/gsmp_mi_up", on_click=lambda p: pp.upgrade_menu(p, pid))
+            form.add_button(ui.button("Sell or rent", "List it in the Marketplace"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: pp.listing_menu(p, pid))
+        form.add_button(ui.button("Unclaim plot", "Deletes everything and frees it", "§c"), icon="textures/ui/gsmp_mi_trash",
                         on_click=lambda p: self.confirm_unclaim(p, pid))
         ui.close(form)
         player.send_form(form)
@@ -931,7 +931,7 @@ class Plots:
         form = ActionForm(title=ui.title("Members", "build"),
                           content=ui.page([ui.intro("Tap a member to change or remove them."),
                                            "§fBuilders§7 can build, break and open chests.\n§fVisitors§7 can use doors, buttons and chests."]))
-        form.add_button(ui.button("Add a player", "Builder or Visitor", "§2"), icon="textures/ui/color_plus", on_click=lambda p: self.add_member_form(p, pid))
+        form.add_button(ui.button("Add a player", "Builder or Visitor", "§2"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.add_member_form(p, pid))
         for key, m in sorted(members.items()):
             form.add_button(ui.button(m['name'], m['role'].title()), on_click=lambda p, key=key: self.member_form(p, pid, key))
         ui.back(form, lambda p: self.manage(p, pid))
@@ -982,7 +982,7 @@ class Plots:
             p.send_message(f"§7Removed {m['name']}.")
             self.members_menu(p, pid)
         form.add_button(ui.button(f"Make {other.title()}", "Change what they can do"), on_click=set_role)
-        form.add_button(ui.button("Remove from plot", "They lose access", "§c"), icon="textures/ui/trash", on_click=remove)
+        form.add_button(ui.button("Remove from plot", "They lose access", "§c"), icon="textures/ui/gsmp_mi_trash", on_click=remove)
         ui.back(form, lambda p: self.members_menu(p, pid))
         player.send_form(form)
 
@@ -991,7 +991,7 @@ class Plots:
         form = ActionForm(title=ui.title(f"Unclaim {self.label(plot)}?", "play"),
                           content=ui.page([ui.intro("§cEverything in this plot will be deleted§7 and it goes back to how it was."),
                                            "§7This can't be undone. Take your items out first!"]))
-        form.add_button(ui.button("Yes, unclaim it", "Deletes everything inside", "§c"), icon="textures/ui/trash", on_click=lambda p: self.unclaim(p, pid))
+        form.add_button(ui.button("Yes, unclaim it", "Deletes everything inside", "§c"), icon="textures/ui/gsmp_mi_trash", on_click=lambda p: self.unclaim(p, pid))
         form.add_button(ui.button("No, keep my plot", "Go back"), icon=ui.BACK_ICON, on_click=lambda p: self.manage(p, pid))
         player.send_form(form)
 

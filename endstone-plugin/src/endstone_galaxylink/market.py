@@ -307,7 +307,7 @@ class Market:
         form = ActionForm(title=ui.title("Buy orders", "money"),
                           content="Players who want to buy items. Tap one to sell yours to it: you're paid right away.\n"
                                   "§7Want something? Post your own order: the money is held until it's filled.")
-        form.add_button("§lPost a buy order§r\n§8For the item in your hand", icon="textures/ui/color_plus", on_click=self.create_form)
+        form.add_button("§lPost a buy order§r\n§7For the item in your hand", icon="textures/ui/gsmp_mi_add", on_click=self.create_form)
         for o in mine:
             form.add_button(f"§6Yours: {o['label']} §2{money.fmt(o['each'])} each\n§8{o['filled']:,}/{o['want']:,} filled · tap to cancel",
                             on_click=lambda p, o=o: p.send_message(("§a" if self.cancel(p.xuid, o["id"])[0] else "§c") + "Buy order cancelled."))

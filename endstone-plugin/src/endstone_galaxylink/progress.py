@@ -473,9 +473,9 @@ class Progress:
         ])
         form = ActionForm(title=ui.title("Daily Reward", "progress"), content=info)
         if can:
-            form.add_button(ui.button(f"Claim Day {day}", self.daily_text(player, day), "§a"), icon="textures/ui/gift_square",
+            form.add_button(ui.button(f"Claim Day {day}", self.daily_text(player, day), "§a"), icon="textures/ui/gsmp_mi_gift",
                             on_click=lambda p: (self.claim_daily(p), None)[1])
-        form.add_button(ui.button("Daily quests", "3 small goals, new every day"), icon="textures/ui/book_edit_default", on_click=self.quests_menu)
+        form.add_button(ui.button("Daily quests", "3 small goals, new every day"), icon="textures/ui/gsmp_mi_edit", on_click=self.quests_menu)
         ui.close(form)
         player.send_form(form)
 
@@ -546,8 +546,8 @@ class Progress:
             f"§7New quests in §f{ui.countdown(left)}§7.",
         ])
         form = ActionForm(title=ui.title("Daily Quests", "progress"), content=content)
-        form.add_button(ui.button("Daily reward", "Your streak and today's gift"), icon="textures/ui/gift_square", on_click=self.daily_menu)
-        form.add_button(ui.button("Achievements", "Long-term goals"), icon="textures/ui/achievements", on_click=self.achievements_menu)
+        form.add_button(ui.button("Daily reward", "Your streak and today's gift"), icon="textures/ui/gsmp_mi_gift", on_click=self.daily_menu)
+        form.add_button(ui.button("Achievements", "Long-term goals"), icon="textures/ui/gsmp_mi_trophy", on_click=self.achievements_menu)
         ui.close(form)
         player.send_form(form)
 
@@ -603,7 +603,7 @@ class Progress:
         if have:
             parts.append(ui.section("Unlocked") + "\n" + "\n".join(have))
         form = ActionForm(title=ui.title("Achievements", "progress"), content=ui.page(parts))
-        form.add_button(ui.button("My stats", "Playtime, blocks, streaks"), icon="textures/ui/icon_book_writable", on_click=lambda p: self.stats_menu(p, p))
+        form.add_button(ui.button("My stats", "Playtime, blocks, streaks"), icon="textures/ui/gsmp_mi_write", on_click=lambda p: self.stats_menu(p, p))
         ui.close(form)
         player.send_form(form)
 

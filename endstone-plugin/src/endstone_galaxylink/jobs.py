@@ -41,12 +41,12 @@ HOSTILE_PAY = 50
 PASSIVE_PAY = 10
 
 JOBS = [
-    ("miner", "Miner", "textures/items/diamond_pickaxe", "Stone $0.05, coal $0.50, iron $0.75, gold $1, diamond $3, emerald $4"),
-    ("lumberjack", "Lumberjack", "textures/items/stone_axe", "Logs $0.08 each"),
-    ("farmer", "Farmer", "textures/items/wheat", "Fully grown crops $0.04, melons and pumpkins $0.03"),
-    ("hunter", "Hunter", "textures/items/iron_sword", "Hostile mobs $0.50, other mobs $0.10"),
-    ("digger", "Digger", "textures/items/stone_shovel", "Dirt, sand, gravel and snow $0.03"),
-    ("builder", "Builder", "textures/blocks/brick", "Placing blocks $0.02 (once per spot per day)"),
+    ("miner", "Miner", "textures/ui/gsmp_mi_pickaxe", "Stone $0.05, coal $0.50, iron $0.75, gold $1, diamond $3, emerald $4"),
+    ("lumberjack", "Lumberjack", "textures/ui/gsmp_mi_axe", "Logs $0.08 each"),
+    ("farmer", "Farmer", "textures/ui/gsmp_mi_wheat", "Fully grown crops $0.04, melons and pumpkins $0.03"),
+    ("hunter", "Hunter", "textures/ui/gsmp_mi_sword", "Hostile mobs $0.50, other mobs $0.10"),
+    ("digger", "Digger", "textures/ui/gsmp_mi_shovel", "Dirt, sand, gravel and snow $0.03"),
+    ("builder", "Builder", "textures/ui/gsmp_mi_bricks", "Placing blocks $0.02 (once per spot per day)"),
 ]
 JOB_BY_KEY = {j[0]: j for j in JOBS}
 
@@ -240,7 +240,7 @@ class Jobs:
             mark = " §a(yours)" if info and info["job"] == key else ""
             form.add_button(ui.button(f"{name}{mark}", pay), icon=icon, on_click=lambda p, k=key: self.job_detail(p, k))
         if info:
-            form.add_button("§cLeave my job", icon="textures/ui/trash", on_click=self.confirm_leave)
+            form.add_button("§cLeave my job", icon="textures/ui/gsmp_mi_trash", on_click=self.confirm_leave)
         ui.close(form)
         player.send_form(form)
 

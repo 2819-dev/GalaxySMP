@@ -276,7 +276,7 @@ class Dungeons:
                           content=f"§7Fight through a private dungeon: three rooms, a mini-boss and a boss. {who} will go together "
                                   "(make a party in §e/menu §7> Social to bring friends, up to 4).\n\n§7Everyone gets 3 lives. Loot for every clear!")
         for key, d in DIFFS.items():
-            form.add_button(f"{d['color']}§l{d['name']}§r\n§8{d['blurb']}", on_click=lambda p, k=key: self.start(p, k))
+            form.add_button(f"{d['color']}§l{d['name']}§r\n§7{d['blurb']}", on_click=lambda p, k=key: self.start(p, k))
         ui.close(form)
         player.send_form(form)
 

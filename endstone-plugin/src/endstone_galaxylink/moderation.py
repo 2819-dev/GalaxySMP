@@ -463,14 +463,14 @@ class Moderation:
         if not self.is_staff(player):
             return player.send_message("§cOnly staff can use /mod.")
         form = ActionForm(title=ui.title("Moderation", "staff"), content=ui.intro("Choose a player or check reports."))
-        form.add_button(f"§lOnline players§r\n§8{len(self.plugin.server.online_players)} online", icon="textures/ui/multiplayer_glyph_color",
+        form.add_button(f"§lOnline players§r\n§7{len(self.plugin.server.online_players)} online", icon="textures/ui/gsmp_mi_users",
                         on_click=self.online_menu)
-        form.add_button("§lFind a player§r\n§8Works for offline players too", icon="textures/ui/magnifyingGlass", on_click=self.find_form)
-        form.add_button("§lReports§r\n§8Made with /report", icon="textures/ui/mail_icon", on_click=self.reports_menu)
-        form.add_button(f"§lMuted players§r\n§8{len(self.mutes)} muted", icon="textures/ui/mute_on", on_click=self.muted_menu)
+        form.add_button("§lFind a player§r\n§7Works for offline players too", icon="textures/ui/gsmp_mi_search", on_click=self.find_form)
+        form.add_button("§lReports§r\n§7Made with /report", icon="textures/ui/gsmp_mi_mail", on_click=self.reports_menu)
+        form.add_button(f"§lMuted players§r\n§7{len(self.mutes)} muted", icon="textures/ui/gsmp_mi_mute", on_click=self.muted_menu)
         bl = getattr(self.plugin, "blocklog", None)
         if bl:
-            form.add_button("§lBlock logs§r\n§8Inspector and rollback", icon="textures/ui/magnifying_glass", on_click=bl.menu)
+            form.add_button("§lBlock logs§r\n§7Inspector and rollback", icon="textures/ui/gsmp_mi_shield", on_click=bl.menu)
         ui.close(form)
         player.send_form(form)
 
@@ -515,25 +515,25 @@ class Moderation:
         if banned:
             status.append("§4Banned")
         form = ActionForm(title=ui.title(f"{name}", "staff"), content=" · ".join(status))
-        form.add_button("§lWarn", icon="textures/ui/WarningGlyph", on_click=lambda s: self.reason_form(s, "Warn " + name, lambda r: self.warn(s, xuid, name, r)))
+        form.add_button("§lWarn", icon="textures/ui/gsmp_mi_warning", on_click=lambda s: self.reason_form(s, "Warn " + name, lambda r: self.warn(s, xuid, name, r)))
         if m:
-            form.add_button("§lUnmute", icon="textures/ui/mute_off", on_click=lambda s: self.unmute(s, xuid, name))
+            form.add_button("§lUnmute", icon="textures/ui/gsmp_mi_unmute", on_click=lambda s: self.unmute(s, xuid, name))
         else:
-            form.add_button("§lMute", icon="textures/ui/mute_on", on_click=lambda s: self.length_form(s, "Mute " + name, MUTE_CHOICES,
+            form.add_button("§lMute", icon="textures/ui/gsmp_mi_mute", on_click=lambda s: self.length_form(s, "Mute " + name, MUTE_CHOICES,
                                                                                                     lambda mins, r: self.mute(s, xuid, name, mins, r)))
         if online:
-            form.add_button("§lKick", icon="textures/ui/cancel", on_click=lambda s: self.reason_form(s, "Kick " + name, lambda r: self.kick(s, xuid, name, r)))
+            form.add_button("§lKick", icon="textures/ui/gsmp_mi_close", on_click=lambda s: self.reason_form(s, "Kick " + name, lambda r: self.kick(s, xuid, name, r)))
         if self.can_ban(player):
             if banned:
-                form.add_button("§lUnban", icon="textures/ui/check", on_click=lambda s: self.unban(s, xuid, name))
+                form.add_button("§lUnban", icon="textures/ui/gsmp_mi_check", on_click=lambda s: self.unban(s, xuid, name))
             else:
-                form.add_button("§4§lBan", icon="textures/ui/hammer_l", on_click=lambda s: self.ban_form(s, xuid, name))
-        form.add_button("§lHistory", icon="textures/ui/book_edit_default", on_click=lambda s: self.history(s, xuid, name))
+                form.add_button("§4§lBan", icon="textures/ui/gsmp_mi_build", on_click=lambda s: self.ban_form(s, xuid, name))
+        form.add_button("§lHistory", icon="textures/ui/gsmp_mi_edit", on_click=lambda s: self.history(s, xuid, name))
         if online:
-            form.add_button("§lTeleport to them", icon="textures/ui/move", on_click=lambda s: self.tp_to_player(s, xuid))
+            form.add_button("§lTeleport to them", icon="textures/ui/gsmp_mi_move", on_click=lambda s: self.tp_to_player(s, xuid))
         bl = getattr(self.plugin, "blocklog", None)
         if bl:
-            form.add_button("§lTheir block changes", icon="textures/ui/magnifying_glass", on_click=lambda s: bl.player_changes(s, xuid, name))
+            form.add_button("§lTheir block changes", icon="textures/ui/gsmp_mi_shield", on_click=lambda s: bl.player_changes(s, xuid, name))
         ui.back(form, self.panel)
         player.send_form(form)
 
@@ -634,9 +634,9 @@ class Moderation:
                           content=f"§l{r['reason']}§r\n{r.get('details') or '(no details)'}\n\n§7Reported by {r['reporter']}{where}")
         found = self.known(r["target"])
         if found:
-            form.add_button(f"§lModerate {found[1]}", icon="textures/ui/permissions_op_crown", on_click=lambda s: self.player_menu(s, *found))
+            form.add_button(f"§lModerate {found[1]}", icon="textures/ui/gsmp_mi_crown", on_click=lambda s: self.player_menu(s, *found))
         if r.get("x") is not None:
-            form.add_button("§lGo to where it was reported", icon="textures/ui/move", on_click=lambda s: self.tp_to_report(s, r))
+            form.add_button("§lGo to where it was reported", icon="textures/ui/gsmp_mi_move", on_click=lambda s: self.tp_to_report(s, r))
         form.add_button("§a§lMark resolved", on_click=lambda s: self.resolve(s, rid, "resolved"))
         form.add_button("§7§lDismiss", on_click=lambda s: self.resolve(s, rid, "dismissed"))
         ui.back(form, self.reports_menu)

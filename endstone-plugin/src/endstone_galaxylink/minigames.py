@@ -144,19 +144,19 @@ class Minigames:
         bw = getattr(self.plugin, "bedwars", None)
         if bw is not None:
             state = ("game running" if bw.game else f"{len(bw.queue)} waiting") if bw.ready() else "coming soon"
-            form.add_button(ui.button("Bedwars", state, "§c"), icon="textures/items/bed_red", on_click=bw.menu)
+            form.add_button(ui.button("Bedwars", state, "§c"), icon="textures/ui/gsmp_mi_bed", on_click=bw.menu)
         locked = "" if self.plan_level(player) >= 1 or player.is_op else " §c(Galaxy+)"
-        form.add_button(ui.button(f"Host a Minigame{locked}", "Ask staff to run your own game"), icon="textures/ui/icon_crown",
+        form.add_button(ui.button(f"Host a Minigame{locked}", "Ask staff to run your own game"), icon="textures/ui/gsmp_mi_crown",
                         on_click=self.host_form)
         n = len(self.open_for_signup())
         form.add_button(ui.button("Join a Minigame", f"{n} taking players" if n else "None open right now"),
-                        icon="textures/ui/sword", on_click=self.join_menu)
-        form.add_button(ui.button("Watch a Minigame", f"{len(self.live())} going on"), icon="textures/ui/camera-yo",
+                        icon="textures/ui/gsmp_mi_sword", on_click=self.join_menu)
+        form.add_button(ui.button("Watch a Minigame", f"{len(self.live())} going on"), icon="textures/ui/gsmp_mi_watch",
                         on_click=self.watch_menu)
         if self.is_staff(player):
             p = len(self.pending())
             form.add_button(ui.button("Minigame Staff", f"{p} request{'s' if p != 1 else ''} waiting" if p else "Requests and running games", "§d"),
-                            icon="textures/ui/permissions_op_crown", on_click=self.staff_menu)
+                            icon="textures/ui/gsmp_mi_crown", on_click=self.staff_menu)
         ui.close(form)
         player.send_form(form)
 
@@ -166,11 +166,11 @@ class Minigames:
             return
         p = len(self.pending())
         form = ActionForm(title=ui.title("Minigame Staff", "play"), content=ui.intro("Accept or decline host requests and manage running games."))
-        form.add_button(f"§lHost requests ({p})§r\n§8Accept or decline", icon="textures/ui/mail_icon", on_click=self.review_menu)
-        form.add_button("§lManage minigames§r\n§8Rooms, close sign-ups, end a game", icon="textures/ui/settings_glyph_color_2x",
+        form.add_button(f"§lHost requests ({p})§r\n§7Accept or decline", icon="textures/ui/gsmp_mi_mail", on_click=self.review_menu)
+        form.add_button("§lManage minigames§r\n§7Rooms, close sign-ups, end a game", icon="textures/ui/gsmp_mi_settings",
                         on_click=self.manage_menu)
         if player.is_op:
-            form.add_button("§6§lSet up minigames§r\n§8Names, backstage rooms, entrances", icon="textures/ui/hammer_l",
+            form.add_button("§6§lSet up minigames§r\n§7Names, backstage rooms, entrances", icon="textures/ui/gsmp_mi_build",
                             on_click=self.setup_menu)
         ui.back(form, self.open)
         player.send_form(form)
@@ -261,7 +261,7 @@ class Minigames:
         reqs = sorted(self.pending(), key=lambda e: e["created"])
         form = ActionForm(title=ui.title("Host requests", "play"), content="Tap a request to accept or decline it." if reqs else "No requests right now.")
         for e in reqs:
-            form.add_button(f"§l{self.game_name(e)}§r\n§8by {e['host_name']} · {dict(ACCESS)[e['access']]} · {e['signup_minutes']}m sign-up",
+            form.add_button(f"§l{self.game_name(e)}§r\n§7by {e['host_name']} · {dict(ACCESS)[e['access']]} · {e['signup_minutes']}m sign-up",
                             on_click=lambda p, eid=e["id"]: self.review(p, eid))
         ui.back(form, self.staff_menu)
         player.send_form(form)
@@ -372,7 +372,7 @@ class Minigames:
         for e in games:
             ok = level >= ACCESS_LEVEL[e["access"]] or player.is_op
             lock = "" if ok else f" §c({dict(ACCESS)[e['access']]})"
-            form.add_button(f"§l{self.game_name(e)}{lock}§r\n§8by {e['host_name']} · {len(e['players'])} joined · {mins_left(e['signup_ends'])} left",
+            form.add_button(f"§l{self.game_name(e)}{lock}§r\n§7by {e['host_name']} · {len(e['players'])} joined · {mins_left(e['signup_ends'])} left",
                             on_click=lambda p, eid=e["id"]: self.join_detail(p, eid))
         ui.back(form, self.open)
         player.send_form(form)
@@ -417,7 +417,7 @@ class Minigames:
         form = ActionForm(title=ui.title("Watch a Minigame", "play"), content="Tap a game to go to its entrance." if games else "No games are going on right now.")
         for e in games:
             state = f"sign-ups {mins_left(e['signup_ends'])}" if e["signup_ends"] > time.time() else "in progress"
-            form.add_button(f"§l{self.game_name(e)}§r\n§8by {e['host_name']} · {len(e['players'])} players · {state}",
+            form.add_button(f"§l{self.game_name(e)}§r\n§7by {e['host_name']} · {len(e['players'])} players · {state}",
                             on_click=lambda p, eid=e["id"]: self.watch(p, eid))
         ui.back(form, self.open)
         player.send_form(form)
@@ -434,7 +434,7 @@ class Minigames:
         games = [e for e in self.live() if self.is_staff(player) or e["host"] == str(player.xuid)]
         form = ActionForm(title=ui.title("Manage minigames", "play"), content="Running games." if games else "No games are running.")
         for e in games:
-            form.add_button(f"§l{self.game_name(e)}§r\n§8by {e['host_name']} · {len(e['players'])} players",
+            form.add_button(f"§l{self.game_name(e)}§r\n§7by {e['host_name']} · {len(e['players'])} players",
                             on_click=lambda p, eid=e["id"]: self.manage(p, eid))
         ui.back(form, lambda p: self.staff_menu(p) if self.is_staff(p) else self.open(p))
         player.send_form(form)
@@ -495,10 +495,10 @@ class Minigames:
         form.add_button("§2§lAdd a minigame", on_click=self.add_type_form)
         bc = self.bc()
         if bc is not None:
-            form.add_button(f"§d§lBuild Contest arena§r\n§8{'ready' if bc.ready() else 'not built yet'}", on_click=bc.setup_menu)
+            form.add_button(f"§d§lBuild Contest arena§r\n§7{'ready' if bc.ready() else 'not built yet'}", on_click=bc.setup_menu)
         for t in sorted(self.types.values(), key=lambda t: t["name"].lower()):
             ready = "ready" if t.get("backstage") and t.get("entrance") else "§cneeds rooms"
-            form.add_button(f"§l{t['name']}§r\n§8{ready}", on_click=lambda p, tid=t["id"]: self.type_menu(p, tid))
+            form.add_button(f"§l{t['name']}§r\n§7{ready}", on_click=lambda p, tid=t["id"]: self.type_menu(p, tid))
         ui.back(form, self.staff_menu)
         player.send_form(form)
 

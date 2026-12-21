@@ -104,9 +104,9 @@ class GalaxyMap:
             return self.give(player)
         z = ZOOMS[self.zoom.get(uid, 1)]
         form = ActionForm(title=ui.title("Server Map", "info"), content=f"Hold the map to see the area around you.\n\n§7Zoom: §f{SIZE * z} blocks across\n§7Full map: §bgalaxymc.us/map")
-        form.add_button("§lZoom in§r\n§8See more detail", icon="textures/ui/magnifyingGlass", on_click=lambda p: self.change_zoom(p, "in"))
-        form.add_button("§lZoom out§r\n§8See a bigger area", icon="textures/items/map_filled", on_click=lambda p: self.change_zoom(p, "out"))
-        form.add_button("§lGet another map§r\n§8If you lost yours", icon="textures/items/map_empty", on_click=self.give)
+        form.add_button("§lZoom in§r\n§7See more detail", icon="textures/ui/gsmp_mi_search", on_click=lambda p: self.change_zoom(p, "in"))
+        form.add_button("§lZoom out§r\n§7See a bigger area", icon="textures/ui/gsmp_mi_zoomout", on_click=lambda p: self.change_zoom(p, "out"))
+        form.add_button("§lGet another map§r\n§7If you lost yours", icon="textures/ui/gsmp_mi_map", on_click=self.give)
         ui.close(form)
         player.send_form(form)
 

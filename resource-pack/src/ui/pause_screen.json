@@ -28,7 +28,7 @@
         "image": {
           "type": "image",
           "texture": "textures/ui/galaxysmp_logo",
-          "bilinear": false,
+          "bilinear": true,
           "keep_ratio": true,
           "size": [ "92%", "92%" ],
           "anchor_from": "center",

@@ -71,7 +71,7 @@ class Warps:
             return player.send_message("§7No warps yet. §dGalaxy Pro+§7 members can make one with §e/setwarp <name>§7.")
         form = ActionForm(title=ui.title("Warps", "social"), content=ui.intro(f"{len(warps)} public place{'s' if len(warps) != 1 else ''} made by players. Tap one to go there.", divider=False))
         for w in warps[:60]:
-            form.add_button(ui.button(w["name"], f"by {w['ownerName']} · {w['visits']} visit{'s' if w['visits'] != 1 else ''}"), icon="textures/ui/world_glyph_color",
+            form.add_button(ui.button(w["name"], f"by {w['ownerName']} · {w['visits']} visit{'s' if w['visits'] != 1 else ''}"), icon="textures/ui/gsmp_mi_map",
                             on_click=lambda p, n=w["name"]: self.warp(p, [n]))
         ui.close(form)
         player.send_form(form)

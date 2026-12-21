@@ -210,9 +210,9 @@ class Trades:
             return
         form = ActionForm(title=ui.title("Trades", "money"), content=ui.intro("Offers to you, and your offers waiting for an answer."))
         for tid, seller, label, amount, price in incoming:
-            form.add_button(f"§a{amount}x {label}§r\n§8from {seller} · {money.fmt(price)}", on_click=lambda p, t=tid: self.answer_form(p, t))
+            form.add_button(f"§a{amount}x {label}§r\n§7from {seller} · {money.fmt(price)}", on_click=lambda p, t=tid: self.answer_form(p, t))
         for tid, buyer, label, amount, price in outgoing:
-            form.add_button(f"§7{amount}x {label}§r\n§8to {buyer} · {money.fmt(price)} · tap to cancel",
+            form.add_button(f"§7{amount}x {label}§r\n§7to {buyer} · {money.fmt(price)} · tap to cancel",
                             on_click=lambda p, t=tid: self.give_back(t, "cancelled", via="game"))
         ui.close(form)
         player.send_form(form)

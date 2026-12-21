@@ -20,8 +20,8 @@ Everything here is plain text in, plain text out (no game objects), so it is che
 ACCENT = {"home": "§b", "help": "§b", "pets": "§d", "money": "§a", "shop": "§e", "social": "§3", "play": "§c", "build": "§6",
           "staff": "§5", "progress": "§6", "info": "§b"}
 DIVIDER = "§8" + "-" * 26
-BACK_ICON = "textures/ui/arrow_left"
-CLOSE_ICON = "textures/ui/cancel"
+BACK_ICON = "textures/ui/gsmp_mi_back"
+CLOSE_ICON = "textures/ui/gsmp_mi_close"
 SUB_MAX = 46            # a button's grey line is clipped past about this many characters (2.113: the window is wider)
 
 SAY = {"good": "§a", "warn": "§e", "bad": "§c", "info": "§7"}
@@ -84,7 +84,7 @@ def button(label, sub="", colour=""):
     """Text for a form button: bold label, and (optionally) one short grey line under it."""
     out = f"§l{colour}{label}§r"
     if sub:
-        out += f"\n§8{clip(sub, SUB_MAX)}"
+        out += f"\n§7{clip(sub, SUB_MAX)}"
     return out
 
 
