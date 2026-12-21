@@ -188,3 +188,34 @@ body.biz .btn-primary:hover { box-shadow: 0 10px 24px -10px rgba(13, 12, 34, .5)
   .biz-navitem span, .biz-navlabel { display: none; }
   .biz-navitem, .biz-navbell, .biz-me .biz-avatar-btn { min-width: 48px; padding-top: 10px; padding-bottom: 10px; }
 }
+
+/* ---- tidier on phones: nothing cut off, easier to find things ---- */
+.biz-menu-profile { margin: 2px 6px 6px; justify-content: center; }
+.biz-menu-sec { display: block; padding: 10px 10px 2px; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.biz-menu { max-height: calc(100dvh - 90px); overflow-y: auto; }
+.biz-subtab-morebtn { border: 0; background: none; cursor: pointer; font: inherit; font-weight: 700; color: var(--accent-text); margin-left: auto; }
+.biz-tools-sheet { display: grid; gap: 14px; }
+.biz-tools-sheet h3 { margin: 0 0 4px; font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.biz-tools-sheet .biz-row { padding: 10px; }
+.biz-tools-sheet .biz-row.here { background: var(--surface-2); }
+.biz-tools-sheet .biz-row div { display: grid; gap: 1px; min-width: 0; }
+.biz-row > span { white-space: nowrap; flex: none; }
+.biz-row b { overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .biz-topnav .biz-cta { display: none; }   /* the bottom bar already has Post */
+  .biz-title-phone { font-size: 1.05rem; }
+  .biz-ws-head { gap: 8px; }
+  .biz-ws-head .btn { padding: 6px 12px; min-height: 36px; font-size: .84rem; }
+  .biz-ws-title h2 { font-size: 1.1rem; overflow-wrap: anywhere; }
+  .biz-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .biz-kpi { min-width: 0; padding: 10px 12px; }
+  .biz-kpi b { font-size: 1.15rem; overflow-wrap: anywhere; }
+  .biz-kpi small { font-size: .72rem; }
+  .biz-hq-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  dialog .biz-tools-sheet { max-height: 65dvh; overflow-y: auto; }
+  .biz-row.static { flex-wrap: wrap; }
+  .biz-row.static > div:first-child { flex: 1 1 100%; }
+}
+/* "All tools" stays in view at the end of the workspace tabs */
+.biz-subtab-morebtn { position: sticky; right: 0; background: var(--bg); box-shadow: -12px 0 12px -4px var(--bg); padding-left: 12px; }
+@media (max-width: 380px) { .biz-topnav .biz-brand { display: none; } .biz-title-phone { font-size: 1rem; } }

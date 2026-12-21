@@ -1894,6 +1894,15 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
     title: "Galaxy Business follows your light or dark mode",
     body: `The Galaxy Business app now switches between light and dark by itself, matching your phone or computer. Prefer one look? Tap **Me > Appearance** and choose Automatic, Light or Dark.`,
   },
+  {
+    id: "2026-12-21-biz-tidier-mobile",
+    title: "Galaxy Business is tidier on phones",
+    body: `The Galaxy Business app fits phones better, down to the smallest screens.
+- Nothing is cut off: post buttons (Like, Comment, Repost, Share) always fit, long names and text wrap, and page titles have more room.
+- Your company's name is at the top of its HQ, and **All tools** at the end of the tabs lists every tool, grouped.
+- The **Me** menu is grouped into Business, Account and This app.
+- People you may know shows two to a row, and the empty job panel is hidden until you pick a job.`,
+  },
 
   {
     id: "2026-12-21-economy-balance",

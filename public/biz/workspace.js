@@ -68,9 +68,11 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
         h("a", { class: "btn btn-secondary", href: `#/c/${id}`, text: "Public page" })),
       h("nav", { class: "biz-subtabs", role: "tablist", "aria-label": "Workspace" }, ...allowed.filter(([k]) => main.includes(k) || k === tab).map(([k, l]) =>
         h("a", { class: "biz-subtab", href: `#/m/${id}/${k}`, role: "tab", "aria-selected": String(k === tab), text: l })),
-        allowed.some(([k]) => !main.includes(k) && k !== tab) ? h("select", { class: "input biz-subtab-more", "aria-label": "More tools", onchange: (e) => { if (e.target.value) location.hash = `#/m/${id}/${e.target.value}`; } },
-          h("option", { value: "", text: "More tools…" }), ...allowed.filter(([k]) => !main.includes(k) && k !== tab).map(([k, l]) => h("option", { value: k, text: l }))) : null),
+        allowed.some(([k]) => !main.includes(k) && k !== tab) ? h("button", { type: "button", class: "biz-subtab biz-subtab-morebtn", "aria-haspopup": "dialog", text: "All tools ▾", onclick: () => allTools(allowed) }) : null),
       body);
+    // the phone's top bar shows the company's name instead of "Manage", and the open tab scrolls into view
+    const title = document.getElementById("biz-title"); if (title) title.textContent = c.name;
+    root.querySelector('.biz-subtab[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
     if (tab === "overview") overview(body, c, ctx);
     else if (tab === "settings") settings(body, ctx);
     else if (tab === "posts") { loadCss("linked"); import("/biz/linked.js").then((m) => { cleanup = m.mountCompanyPosts(body, { companyId: id, canPost: lead, toast }); }).catch(() => body.append(h("p", { class: "biz-soft", text: "Posts couldn't load." }))); }
@@ -135,6 +137,22 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
     body.append(slot);
     const toolsBox = h("div", {}); body.append(toolsBox); loadCss("tools"); safeMount(toolsBox, "tools", "mountToolsSummary", ctx);
     if (lead) { loadCss("money"); safeMount(slot, "money", "mountOrdersInbox", ctx).then((s) => { cleanup = s; }); }
+  }
+
+  // every tool you can open, grouped (a sheet on a phone, a dialog on a computer)
+  function allTools(allowed) {
+    const can = new Set(allowed.map(([k]) => k));
+    const groups = [["Main", [["overview", "HQ", "Numbers, what needs you and quick actions"], ["settings", "Settings", "Name, storefront, invites and closing"]]], ...GROUPS]
+      .map(([g, items]) => [g, items.filter(([k]) => can.has(k))]).filter(([, items]) => items.length);
+    import("/js/dialog.js").then(({ openDialog }) => {
+      let close = null;
+      const go = (k) => { location.hash = `#/m/${id}/${k}`; close?.(); };
+      const body = h("div", { class: "biz-tools-sheet" }, ...groups.map(([g, items]) => h("section", {}, h("h3", { text: g }),
+        h("div", { class: "biz-list" }, ...items.map(([k, l, d]) => h("button", { type: "button", class: `biz-row${k === tab ? " here" : ""}`, onclick: () => go(k) },
+          h("div", {}, h("b", { text: l }), h("small", { text: d })), h("span", { "aria-hidden": "true", text: "›" })))))));
+      const dlg = openDialog({ title: "All tools", body, actions: [{ label: "Close" }] });
+      close = () => (dlg?.close ? dlg.close() : document.querySelector("dialog[open]")?.close());
+    });
   }
 
   function settings(body, ctx) {

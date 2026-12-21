@@ -187,7 +187,7 @@ Tap the sign to change its picture, size or look (whole picture or fill, backgro
 ## Companies
 - All your companies are in one place, with a count of what needs you in each. **Open HQ** opens the company's HQ; **Page** opens the public company page.
 - The **HQ** shows sales for the last 30 days, money owed to you, payroll, team and followers, then **Needs you** (payday, job applications, new orders, bills to pay, licenses running out, overdue tasks), **Quick actions**, a **setup checklist**, your team (who's online) and recent activity.
-- The other tabs are Posts, Team, Money, Store, Insights and Settings, with the rest under **More tools**.
+- The main tabs sit along the top. **All tools** (at the end of the tabs) lists every tool, grouped: Run the business, People, Money and Growth.
 - Follow a company from its page to see its posts in your feed.
 
 ## On the website
@@ -196,6 +196,7 @@ Tap the sign to change its picture, size or look (whole picture or fill, backgro
 ## Light and dark mode
 - The app follows your device: light during the day and dark at night if your phone or computer switches by itself.
 - To keep one look, tap **Me > Appearance** to choose **Automatic**, **Light** or **Dark**.
+- The **Me** menu (your picture, top right) is grouped: your profile, then Business (companies, shares, partners, logo maker, purchases), Account (notifications, plans, settings) and This app.
 
 ## Plans and add-ons
 - **BIZ+** and **BIZ Pro+** come with Galaxy+ and Galaxy Pro+.

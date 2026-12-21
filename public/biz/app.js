@@ -145,8 +145,14 @@ function shell() {
   }).catch(() => {});
   const installBtn = h("button", { type: "button", class: "biz-menu-item biz-install", text: "Install app", onclick: install, hidden: standalone() || !(deferredInstall || isIos()) });
   const menu = h("div", { class: "biz-menu", id: "biz-menu", hidden: true },
+    // grouped like a pro network's "Me" menu: you, your business, your account, this app
     h("div", { class: "biz-menu-head" }, h("b", { text: biz.name || me.username }), h("span", { class: `biz-tier ${tierCls}`, text: biz.tierName })),
-    ...[["in/me", "View my profile"], ["companies", "My companies"], ["portfolio", "My shares"], ["partners", "Business partners"], ["purchases", "My purchases"], ["inbox", "Notifications"], ["plans", "Plans"], ["more", "Settings"]].map(([k, l]) => h("a", { class: "biz-menu-item", href: `#/${k}`, text: l })),
+    h("a", { class: "btn btn-secondary biz-menu-profile", href: "#/in/me", text: "View my profile" }),
+    h("small", { class: "biz-menu-sec", text: "Business" }),
+    ...[["companies", "My companies"], ["portfolio", "My shares"], ["partners", "Business partners"], ["logos", "Logo maker"], ["purchases", "My purchases"]].map(([k, l]) => h("a", { class: "biz-menu-item", href: `#/${k}`, text: l })),
+    h("small", { class: "biz-menu-sec", text: "Account" }),
+    ...[["inbox", "Notifications"], ["plans", "Plans"], ["more", "Settings"]].map(([k, l]) => h("a", { class: "biz-menu-item", href: `#/${k}`, text: l })),
+    h("small", { class: "biz-menu-sec", text: "This app" }),
     installBtn,
     h("button", { type: "button", class: "biz-menu-item", id: "biz-hap", text: delight.haptics ? "Haptics: on" : "Haptics: off", onclick: (e) => { delight.haptics = !delight.haptics; e.target.textContent = delight.haptics ? "Haptics: on" : "Haptics: off"; } }),
     h("button", { type: "button", class: "biz-menu-item", text: delight.sounds ? "Sounds: on" : "Sounds: off", onclick: (e) => { delight.sounds = !delight.sounds; e.target.textContent = delight.sounds ? "Sounds: on" : "Sounds: off"; } }),
@@ -159,7 +165,7 @@ function shell() {
   addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
   addEventListener("hashchange", () => { menu.hidden = true; });
   const search = h("form", { class: "biz-search", role: "search", onsubmit: (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = `#/search/${encodeURIComponent(q)}`; } },
-    svg("search"), h("input", { name: "q", type: "search", placeholder: "Search people, companies and jobs", "aria-label": "Search", autocomplete: "off", maxlength: 60 }));
+    svg("search"), h("input", { name: "q", type: "search", placeholder: "Search", "aria-label": "Search", autocomplete: "off", maxlength: 60 }));
   app.replaceChildren(h("div", { class: "biz-shell" },
     h("header", { class: "biz-top biz-topnav" },
       h("a", { class: "biz-brand", href: "#/home" }, h("img", { class: "biz-logo", src: "/biz/icon-192.png?v=2", alt: "", width: 30, height: 30 }), h("span", { class: "biz-brand-name", text: "Galaxy Business" })),
