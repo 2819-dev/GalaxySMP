@@ -223,3 +223,19 @@ body.biz .sx-role-founder { background: var(--btn-grad); color: #fff; }
 .biz-hq-face.online::after { content: ""; position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: #22c55e; border: 2px solid var(--surface, #111); }
 .biz-tools { display: grid; gap: 14px; }
 .biz-tools h3 { margin: 0 0 6px; font-size: .84rem; font-weight: 600; color: var(--text-3); }
+
+/* HQ: money in and out, 8 weeks */
+.biz-trend-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.biz-trend-top div { display: grid; gap: 1px; min-width: 0; }
+.biz-trend-top small { color: var(--text-3); font-size: .74rem; }
+.biz-trend-top b { font-size: 1.1rem; overflow-wrap: anywhere; }
+.biz-trend-top .up { color: #16a34a; } .biz-trend-top .down { color: #dc2626; }
+.biz-trend { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; height: 120px; align-items: end; }
+.biz-trend-wk { display: grid; grid-template-rows: 1fr auto; height: 100%; gap: 4px; min-width: 0; }
+.biz-trend-bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; }
+.biz-trend-bars i { width: 40%; max-width: 14px; border-radius: 3px 3px 0 0; }
+.biz-trend-bars i.in, .biz-trend-key .in::before { background: #22c55e; }
+.biz-trend-bars i.out, .biz-trend-key .out::before { background: #94a3b8; }
+.biz-trend-wk small { font-size: .62rem; color: var(--text-3); text-align: center; white-space: nowrap; overflow: hidden; }
+.biz-trend-key { display: flex; gap: 14px; margin-top: 8px; font-size: .76rem; color: var(--text-3); }
+.biz-trend-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }

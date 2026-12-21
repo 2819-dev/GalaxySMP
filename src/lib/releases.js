@@ -2006,6 +2006,14 @@ Set your industry in your company's **Settings**.`,
 
 Companies still apply the same way, in their **Licenses** tab in Galaxy Business.`,
   },
+  {
+    id: "2026-12-21-biz-my-business",
+    title: "Galaxy Business: My business overview, weekly money and job invites",
+    body: `Running a company in Galaxy Business just got easier.
+- **My business:** the top of Companies adds up every company you run (sales, money owed, payroll, team and who's online) and lists everything that needs you across all of them.
+- **Money, last 8 weeks:** each company's HQ shows money in and money out week by week, with this week compared to last week.
+- **Invite to apply:** Founders and Co-Founders can invite anyone to apply for an open job straight from their profile.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

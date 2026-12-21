@@ -294,3 +294,19 @@
   .li-analytics { grid-template-columns: 1fr 1fr; gap: 8px; }
   .li-post { padding: 12px 12px 4px; }
 }
+
+/* My business (top of Companies) */
+.li-mybiz { margin-bottom: 14px; display: grid; gap: 10px; }
+.li-bizstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.li-bizstat { display: grid; gap: 1px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.li-bizstat span { font-size: .74rem; color: var(--text-3); font-weight: 600; }
+.li-bizstat b { font-size: 1.2rem; overflow-wrap: anywhere; }
+.li-bizstat small { font-size: .72rem; color: var(--text-3); }
+.li-needs { display: grid; gap: 2px; margin-top: 6px; }
+.li-need { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; color: var(--text); text-decoration: none; }
+.li-need:hover { background: var(--surface-2); }
+.li-need div { display: grid; flex: 1; min-width: 0; }
+.li-need b { font-size: .88rem; overflow-wrap: anywhere; }
+.li-need small { color: var(--text-3); font-size: .76rem; }
+.li-need.urgent b::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ef4444; margin-right: 7px; vertical-align: middle; }
+@media (max-width: 860px) { .li-bizstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

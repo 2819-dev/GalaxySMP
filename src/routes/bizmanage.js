@@ -5,7 +5,8 @@
 //                              the team (with payroll) and recent activity. Founders and Co-Founders see money; employees see their own work.
 // Read-only: every button in the HQ opens the tool that already does the job (team, money, store, licenses, tasks).
 import { getDb } from "../lib/db.js";
-import { json, HttpError } from "../lib/http.js";
+import { json, HttpError, readJson } from "../lib/http.js";
+import { notify } from "./notify.js";
 import { me, roleOf } from "./stocks.js";
 import { headUrlFor } from "./heads.js";
 import { permsOf } from "./bizteam.js";
@@ -13,6 +14,27 @@ import { hasLicense } from "./industry.js";
 import { LICENSES, INDUSTRY_TOOLS } from "../../public/js/industry-math.js";
 
 const n = (v) => Number(v || 0);
+const dollars = (detail) => { const m = /\$([\d,]+(?:\.\d+)?)\s*$/.exec(String(detail || "")); return m ? Math.round(Number(m[1].replace(/,/g, "")) * 100) : 0; };
+
+// money in and out for the last 8 weeks (Monday to Sunday, UTC): paid invoices in; paid bills and payroll out
+async function weeklyTrend(sql, id) {
+  const [inn, out, pay] = await Promise.all([
+    sql`SELECT date_trunc('week', settled_at AT TIME ZONE 'UTC')::date AS w, sum(amount_cents - fee_cents)::bigint AS c FROM company_invoices
+         WHERE from_id = ${id} AND status = 'paid' AND settled_at > now() - interval '56 days' GROUP BY 1`,
+    sql`SELECT date_trunc('week', settled_at AT TIME ZONE 'UTC')::date AS w, sum(amount_cents)::bigint AS c FROM company_invoices
+         WHERE to_id = ${id} AND status = 'paid' AND settled_at > now() - interval '56 days' GROUP BY 1`,
+    sql`SELECT date_trunc('week', created_at AT TIME ZONE 'UTC')::date AS w, detail FROM company_log WHERE company_id = ${id} AND action = 'payroll' AND created_at > now() - interval '56 days'`,
+  ]);
+  const key = (d) => new Date(d).toISOString().slice(0, 10);
+  const weeks = [];
+  const now = new Date(); const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7)));
+  for (let i = 7; i >= 0; i--) weeks.push({ week: key(new Date(monday.getTime() - i * 7 * 86400000)), in: 0, out: 0 });
+  const at = Object.fromEntries(weeks.map((w) => [w.week, w]));
+  for (const r of inn) if (at[key(r.w)]) at[key(r.w)].in += n(r.c);
+  for (const r of out) if (at[key(r.w)]) at[key(r.w)].out += n(r.c);
+  for (const r of pay) if (at[key(r.w)]) at[key(r.w)].out += dollars(r.detail);
+  return weeks;
+}
 
 // the things that need someone, per company (leads see everything, employees only their own tasks)
 async function needsFor(sql, ids, xuid, leadIds) {
@@ -82,9 +104,28 @@ export async function list(request, env) {
   const rows = [...seen.values()];
   const ids = rows.map((r) => Number(r.id));
   const leadIds = rows.filter((r) => r.role !== "employee").map((r) => Number(r.id));
-  const needs = await needsFor(sql, ids, who.xuid, leadIds);
-  return json({ ok: true, linked: true, companies: rows.map((r) => ({ id: Number(r.id), name: r.name, ticker: r.ticker, emoji: r.emoji || "", logo: r.logo || "", industry: r.industry || "", role: r.role,
-    needs: needs.get(Number(r.id)) || [] })) });
+  const [needs, nums, people] = await Promise.all([
+    needsFor(sql, ids, who.xuid, leadIds),
+    leadIds.length ? sql`SELECT c.id,
+        (SELECT COALESCE(sum(amount_cents), 0) FROM company_invoices WHERE from_id = c.id AND status = 'paid' AND settled_at > now() - interval '30 days')::bigint AS rev30,
+        (SELECT COALESCE(sum(amount_cents), 0) FROM company_invoices WHERE from_id = c.id AND status = 'pending')::bigint AS owed,
+        (SELECT COALESCE(sum(wage_cents), 0) FROM company_employees WHERE company_id = c.id)::bigint AS payroll
+      FROM companies c WHERE c.id = ANY(${leadIds}::bigint[])` : [],
+    sql`SELECT e.company_id AS id, count(*)::int AS team, count(*) FILTER (WHERE p.last_seen > now() - interval '10 minutes')::int AS online
+          FROM company_employees e LEFT JOIN players p ON p.xuid = e.xuid WHERE e.company_id = ANY(${ids}::bigint[]) GROUP BY e.company_id`,
+  ]);
+  const num = new Map(nums.map((r) => [Number(r.id), r]));
+  const ppl = new Map(people.map((r) => [Number(r.id), r]));
+  const companies = rows.map((r) => {
+    const x = num.get(Number(r.id)), p = ppl.get(Number(r.id));
+    return { id: Number(r.id), name: r.name, ticker: r.ticker, emoji: r.emoji || "", logo: r.logo || "", industry: r.industry || "", role: r.role,
+      needs: needs.get(Number(r.id)) || [], team: p?.team || 0, online: p?.online || 0,
+      numbers: x ? { revenue30: n(x.rev30), owed: n(x.owed), payroll: n(x.payroll) } : null };
+  });
+  const lead = companies.filter((c) => c.numbers);
+  return json({ ok: true, linked: true, companies,
+    totals: { revenue30: lead.reduce((a, c) => a + c.numbers.revenue30, 0), owed: lead.reduce((a, c) => a + c.numbers.owed, 0), payroll: lead.reduce((a, c) => a + c.numbers.payroll, 0),
+      team: companies.reduce((a, c) => a + (c.role === "employee" ? 0 : c.team), 0), needs: companies.reduce((a, c) => a + c.needs.length, 0) } });
 }
 
 // The management card for the company's industry: its license (tools are locked without one) and a number for each tool.
@@ -154,7 +195,53 @@ export async function hq(request, env, ctx, url, params) {
     team: team.map((e) => ({ xuid: e.xuid, name: e.name, title: e.title || "Employee", wage: lead ? n(e.wage_cents) : null, since: e.hired_at, head: headUrlFor(e),
       online: Boolean(e.last_seen && Date.now() - new Date(e.last_seen).getTime() < 10 * 60 * 1000) })),
     activity: lead ? log.map((l) => ({ actor: l.actor, action: l.action, detail: l.detail, at: l.created_at })) : [],
+    trend: lead ? await weeklyTrend(sql, id) : null,
   });
+}
+
+// GET /api/biz/manage/jobs/open: the open jobs at companies you lead (for "Invite to apply" on a profile)
+export async function openJobs(request, env) {
+  const sql = getDb(env);
+  const who = await me(request, env, sql);
+  if (!who.xuid) return json({ ok: true, jobs: [] });
+  const rows = await sql`SELECT j.id, j.title, j.wage_cents, c.id AS cid, c.name FROM company_jobs j JOIN companies c ON c.id = j.company_id
+     WHERE j.open AND c.status = 'active' AND c.frozen_at IS NULL AND (c.owner_xuid = ${who.xuid}
+        OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${who.xuid} AND m.role = 'cofounder'))
+     ORDER BY c.name, j.created_at DESC LIMIT 50`;
+  return json({ ok: true, jobs: rows.map((r) => ({ id: Number(r.id), title: r.title, wage: n(r.wage_cents), company: { id: Number(r.cid), name: r.name } })) });
+}
+
+// POST /api/biz/jobs/:id/invite { xuid }: ask someone to apply for one of your open jobs (once per job and person; 20 a day)
+export async function inviteToApply(request, env, ctx, url, params) {
+  const sql = getDb(env);
+  const who = await me(request, env, sql);
+  if (!who.xuid) throw new HttpError(400, "Link your Minecraft account first.");
+  const b = await readJson(request);
+  const x = String(b.xuid || "").trim().slice(0, 40);
+  const jobId = Math.floor(Number(params.id) || 0);
+  const [j] = await sql`SELECT j.id, j.title, c.id AS cid, c.name, c.owner_xuid FROM company_jobs j JOIN companies c ON c.id = j.company_id
+     WHERE j.id = ${jobId} AND j.open AND c.status = 'active' AND c.frozen_at IS NULL`;
+  if (!j) throw new HttpError(404, "That job isn't open any more.");
+  const lead = j.owner_xuid === who.xuid || (await sql`SELECT 1 AS x FROM company_members WHERE company_id = ${j.cid} AND xuid = ${who.xuid} AND role = 'cofounder'`).length > 0;
+  if (!lead) throw new HttpError(403, "Only the company's Founder or a Co-Founder can invite people to apply.");
+  if (x === who.xuid) throw new HttpError(400, "That's you.");
+  const [[target], [already], [day]] = await Promise.all([
+    sql`SELECT p.gamertag, u.id AS uid FROM players p LEFT JOIN users u ON u.mc_uuid = p.uuid WHERE p.xuid = ${x} LIMIT 1`,
+    sql`SELECT EXISTS (SELECT 1 FROM company_employees WHERE company_id = ${j.cid} AND xuid = ${x}) AS hired,
+               EXISTS (SELECT 1 FROM company_applications WHERE job_id = ${jobId} AND xuid = ${x} AND status = 'pending') AS applied`,
+    sql`SELECT count(*)::int AS n FROM biz_job_invites WHERE invited_by = ${who.xuid} AND created_at > now() - interval '1 day'`,
+  ]);
+  if (!target) throw new HttpError(404, "We couldn't find that person.");
+  if (already.hired) throw new HttpError(400, `${target.gamertag} already works at ${j.name}.`);
+  if (already.applied) throw new HttpError(400, `${target.gamertag} already applied for this job.`);
+  if (day.n >= 20) throw new HttpError(429, "That's 20 invites today. Try again tomorrow.");
+  const added = await sql`INSERT INTO biz_job_invites (job_id, xuid, invited_by) VALUES (${jobId}, ${x}, ${who.xuid}) ON CONFLICT DO NOTHING RETURNING 1`;
+  if (!added.length) throw new HttpError(409, `You already invited ${target.gamertag} to this job.`);
+  if (target.uid) {
+    try { await notify(env, [Number(target.uid)], "business", { title: `${j.name} wants you to apply`, body: `${who.name} invited you to apply for ${j.title}.`, url: `/#/jobs/${jobId}`, tag: `jobinvite:${jobId}` }); }
+    catch (e) { console.error("job invite notify failed", e?.message || e); }
+  }
+  return json({ ok: true, message: `Invited ${target.gamertag} to apply for ${j.title}.` });
 }
 
 // GET /api/biz/manage/:id/access
@@ -170,6 +257,8 @@ export async function access(request, env, ctx, url, params) {
 }
 
 export const routes = [
+  ["GET", "/api/biz/manage/jobs/open", openJobs],
+  ["POST", "/api/biz/jobs/:id/invite", inviteToApply],
   ["GET", "/api/biz/manage/:id/access", access],
   ["GET", "/api/biz/manage", list],
   ["GET", "/api/biz/manage/:id", hq],

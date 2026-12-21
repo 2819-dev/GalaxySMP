@@ -433,7 +433,7 @@ export function mountJobs(el, ctx) {
       card(cardHead("Hiring?"), h("p", { class: "li-soft", text: "Post a job from your company's HQ: Team > Jobs. Applicants show up there and in Needs you." }), h("a", { class: "btn btn-secondary", href: "#/companies", text: "My companies" }))));
   loadCss("team");
   safeMount(myJobs, "team", "mountMyJobs", ctx).then(() => { if (!myJobs.textContent.trim()) myJobs.replaceChildren(empty("You don't work at a company yet.")); });
-  let jobs = [], picked = null;
+  let jobs = [], picked = Number(ctx.arg) || null;   // #/jobs/<id> opens that job (links in invites)
   const when = (j) => (ago(j.at) === "now" ? "just now" : `${ago(j.at)} ago`);
   const applyBtn = (j) => j.applied ? h("span", { class: `li-chip ${j.applied === "accepted" ? "ok" : ""}`, text: j.applied === "accepted" ? "Hired" : j.applied === "declined" ? "Not this time" : "Applied" })
     : j.canApply ? btn(j.questions.length ? "Apply" : "⚡ Easy apply", async () => { const { applyDialog } = await import("/biz/industry.js"); applyDialog(j, j.company.id, async (r) => { toast?.(r.message || "Application sent."); j.applied = "pending"; draw(); }); }, "primary") : null;
@@ -480,7 +480,29 @@ export function mountCompanies(el, ctx) {
   const mine = h("div", {}, empty("Loading…"));
   const find = h("div", {});
   const helperHost = h("div", { hidden: true });
-  el.append(helperHost, h("div", { class: "li-companies" },
+  // "My business": all your companies together (money, team, and one list of everything that needs you)
+  const overview = h("div", {});
+  getJson("/api/biz/manage").then((m) => {
+    const lead = (m.companies || []).filter((c) => c.numbers);
+    if (!lead.length) return;
+    const t = m.totals, all = [];
+    for (const c of m.companies) for (const x of c.needs) all.push({ ...x, c });
+    all.sort((a, b) => Number(b.urgent) - Number(a.urgent));
+    const stat = (label, value, sub) => h("div", { class: "li-bizstat" }, h("span", { text: label }), h("b", { text: value }), sub ? h("small", { text: sub }) : null);
+    overview.replaceChildren(h("section", { class: "li-card li-mybiz" },
+      cardHead("My business", h("span", { class: "li-soft", text: plural(m.companies.length, "company", "companies") })),
+      h("div", { class: "li-bizstats" },
+        stat("Sales, 30 days", money(t.revenue30), lead.length > 1 ? `across ${lead.length} companies` : ""),
+        stat("Owed to you", money(t.owed), "unpaid invoices"),
+        stat("Payroll", money(t.payroll), "each payday"),
+        stat("Team", String(t.team), `${m.companies.reduce((a, c) => a + (c.role === "employee" ? 0 : c.online), 0)} online now`)),
+      all.length ? h("div", {}, h("h3", { class: "li-sub", text: `Needs you (${all.length})` }),
+        h("div", { class: "li-needs" }, ...all.slice(0, 8).map((x) => h("a", { class: `li-need${x.urgent ? " urgent" : ""}`, href: `#/m/${x.c.id}/${x.tab}` },
+          coLogo(x.c, 28), h("div", {}, h("b", { text: x.text }), h("small", { text: x.c.name })), h("span", { "aria-hidden": "true", text: "›" })))),
+        all.length > 8 ? h("small", { class: "li-soft", text: `+ ${all.length - 8} more in your companies' HQs` }) : null)
+        : h("p", { class: "li-soft", text: "✓ Nothing needs you right now." })));
+  }).catch(() => {});
+  el.append(helperHost, h("div", { class: "li-companies" }, overview,
     card(cardHead("My companies", h("span", { class: "li-head-btns" }, h("a", { class: "btn btn-secondary", href: "#/portfolio", text: "My shares" }), h("a", { class: "btn btn-secondary", href: "#/partners", text: "Partners" }))), mine),
     card(cardHead("Find companies"), find)));
   let helper = null, alive = true;
@@ -544,6 +566,7 @@ export function mountProfile(el, ctx) {
         h("div", { class: "li-profile-btns" },
           d.own ? btn("Create a post", () => composer({ toast, companies: d.experience.filter((j) => j.title === "Founder" || j.title === "Co-Founder").map((j) => j.company), onDone: (id) => { location.hash = `#/post/${id}`; } }), "primary") : followBtn(person, toast),
           !d.own && p.userId ? h("a", { class: "btn btn-secondary", href: `https://galaxymc.us/community#dm-${p.userId}`, target: "_blank", rel: "noopener", text: "Message" }) : null,
+          !d.own && d.linked ? inviteBtn(p, toast) : null,
           d.own ? btn(p.hasIntro ? "Edit profile" : "Set up your profile", () => editIntro(toast, load)) : null,
           btn("Share profile", async () => { const url = `${location.origin}${location.pathname}#/in/${encodeURIComponent(p.xuid)}`; try { if (navigator.share) await navigator.share({ title: p.name, url }); else { await navigator.clipboard.writeText(url); toast?.("Link copied."); } } catch { /* cancelled */ } }))));
     if (d.own) top.append(h("p", { class: "li-soft li-synced" }, "Your picture and banner are your GalaxySMP ones. ", h("a", { href: SITE_PROFILE, target: "_blank", rel: "noopener", text: "Change them on galaxymc.us" })));
@@ -574,6 +597,21 @@ export function mountProfile(el, ctx) {
   load();
   return () => { alive = false; };
 }
+// "Invite to apply": only shows when you run a company with an open job
+function inviteBtn(p, toast) {
+  const b = btn("💼 Invite to apply", async () => {
+    let jobs = [];
+    try { jobs = (await getJson("/api/biz/manage/jobs/open")).jobs; } catch (e) { toast?.(e.message); return; }
+    if (!jobs.length) { toast?.("Post a job in your company's HQ (Team > Jobs) first."); return; }
+    const sel = h("select", { class: "input" }, ...jobs.map((j) => h("option", { value: String(j.id), text: `${j.title} at ${j.company.name}${j.wage ? ` (${money(j.wage)} a payday)` : ""}` })));
+    openDialog({ title: `Invite ${p.name} to apply`, body: h("div", { class: "form" }, field("Which job?", sel, `${p.name} gets a notification with a link to the job.`)),
+      actions: [{ label: "Cancel" }, { label: "Send invite", kind: "primary", onClick: async () => { const r = await postJson(`/api/biz/jobs/${sel.value}/invite`, { xuid: p.xuid }); toast?.(r.message); } }] });
+  });
+  b.hidden = true;
+  getJson("/api/biz/manage/jobs/open").then((d) => { b.hidden = !d.jobs?.length; }).catch(() => {});
+  return b;
+}
+
 // one skill with its endorsements: others can tap + to endorse (or take it back)
 function skillRow(e, p, d, toast) {
   const count = h("small", {});

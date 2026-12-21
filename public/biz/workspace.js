@@ -46,6 +46,26 @@ function industryCard(ind, card, go, ctx) {
   return card(T.title, lic && ind.open && lic.status === "active" ? h("a", { class: "biz-soft", href: go("licenses"), text: lic.renewing ? "Renewal waiting" : `Licensed until ${until}` }) : null, box);
 }
 
+// money in and out for the last 8 weeks, as paired bars, with this week compared to last week
+function trendCard(weeks, card, usd, go) {
+  const max = Math.max(1, ...weeks.flatMap((w) => [w.in, w.out]));
+  const now = weeks[weeks.length - 1], last = weeks[weeks.length - 2] || { in: 0, out: 0 };
+  const net = now.in - now.out, diff = now.in - last.in;
+  const label = (w) => new Date(`${w.week}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  const empty = weeks.every((w) => !w.in && !w.out);
+  return card("Money, last 8 weeks", h("a", { class: "biz-soft", href: go("money"), text: "Profit and loss →" }),
+    empty ? h("p", { class: "biz-soft", text: "Nothing yet. Paid invoices, bills and paydays show up here week by week." }) : h("div", {},
+      h("div", { class: "biz-trend-top" },
+        h("div", {}, h("small", { text: "This week in" }), h("b", { text: usd(now.in) }), h("small", { class: diff >= 0 ? "up" : "down", text: `${diff >= 0 ? "▲" : "▼"} ${usd(Math.abs(diff))} vs last week` })),
+        h("div", {}, h("small", { text: "This week out" }), h("b", { text: usd(now.out) }), h("small", { text: "bills and payroll" })),
+        h("div", {}, h("small", { text: "Net" }), h("b", { class: net >= 0 ? "up" : "down", text: `${net < 0 ? "−" : ""}${usd(Math.abs(net))}` }))),
+      h("div", { class: "biz-trend", role: "img", "aria-label": weeks.map((w) => `Week of ${label(w)}: in ${usd(w.in)}, out ${usd(w.out)}`).join(". ") },
+        ...weeks.map((w) => h("div", { class: "biz-trend-wk", title: `Week of ${label(w)}\nIn: ${usd(w.in)}\nOut: ${usd(w.out)}` },
+          h("div", { class: "biz-trend-bars" }, h("i", { class: "in", style: `height:${Math.max(2, Math.round((w.in / max) * 100))}%` }), h("i", { class: "out", style: `height:${Math.max(2, Math.round((w.out / max) * 100))}%` })),
+          h("small", { text: label(w) })))),
+      h("div", { class: "biz-trend-key" }, h("span", { class: "in", text: "Money in" }), h("span", { class: "out", text: "Money out" }))));
+}
+
 export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
   let alive = true, cleanup = null;
   const root = h("div", { class: "biz-ws" });
@@ -126,6 +146,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
       parts.push(card("Needs you", d.needs.length ? h("span", { class: "biz-hq-count", text: String(d.needs.length) }) : null,
         d.needs.length ? h("div", { class: "biz-list" }, ...d.needs.map((x) => h("a", { class: `biz-row${x.urgent ? " urgent" : ""}`, href: go(x.tab) }, h("b", { text: x.text }), h("span", { text: "Open →" }))))
           : h("p", { class: "biz-soft", text: "You're all caught up. Nothing needs you right now." })));
+      if (d.trend) parts.push(trendCard(d.trend, card, usd, go));
       if (d.industry) parts.push(industryCard(d.industry, card, go, ctx));
       if (lead) parts.push(card("Quick actions", null, h("div", { class: "biz-hq-actions" },
         ...[["👥", "Hire", "team"], ["💸", "Send an invoice", "money"], ["🛍️", "Add a product", "store"], ["✅", "Add a task", "tools"], ["📣", "Post an update", "posts"], ["🎨", "Logo maker", "brand"], ["📄", "Get a permit", "licenses"]]
