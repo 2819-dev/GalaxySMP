@@ -755,6 +755,7 @@ loaders.economy = async () => {
   $("eco-server").className = `small ${ecoData.serverOnline ? "text-3" : "text-warn"}`;
   renderEcoPlayers();
   if (!ecoDirty) { ecoShop = structuredClone(ecoData.shop); renderShop(); }
+  import("/js/bank-panel.js").then((m) => m.loadBankPanel($("eco-bank"), toast)).catch(() => {});
 };
 $("eco-search").addEventListener("input", () => { clearTimeout(ecoSearchTimer); ecoSearchTimer = setTimeout(loaders.economy, 300); });
 

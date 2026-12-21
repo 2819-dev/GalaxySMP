@@ -89,11 +89,17 @@ class Economy:
         self._write(xuid, None, have - cents)
         return True
 
-    def charge(self, player, cents):
-        """Takes money from a player for a purchase. Operators have infinite money."""
+    def charge(self, player, cents, what="Purchase in game"):
+        """Takes money from a player for a purchase. Operators have infinite money.
+        A player carrying their Galaxy Card (bank.py) pays with it when their cash is short, or first if they chose that."""
         if player.is_op:
             return True
-        return self.take(player.xuid, cents)
+        bank = getattr(self.plugin, "bank", None)
+        if bank is not None and bank.wants_first(player) and bank.card_pay(player, cents, what):
+            return True
+        if self.take(player.xuid, cents):
+            return True
+        return bank is not None and bank.card_pay(player, cents, what)
 
     def credit(self, player, cents):
         self.add(player.xuid, player.name, cents)

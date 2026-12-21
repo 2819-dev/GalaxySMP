@@ -8,6 +8,7 @@ import { limit as rateLimit } from "../lib/ratelimit.js";
 import { queueReward, sendRewards } from "./rewards.js";
 import { me, linked, clean, loadActive, debit, pay, memberOnly, dollars, doDelist, bizTier } from "./stocks.js";
 import { recordHire, onLeave, onCompanyEnd } from "./bizteam.js";
+import { companyAccount, take, credit } from "./bank.js";
 import { spot, RENAME_FEE, VISIBILITY_FEE, INDUSTRIES, BIZ_TIERS, MAX_INVITES, MAX_WAGE, FOUNDER_LOCK_DAYS } from "../../public/js/stock-math.js";
 
 async function logCo(sql, id, actor, action, detail = "") {
@@ -122,11 +123,15 @@ async function payrollFor(env, sql, c, actor) {
   const total = emps.reduce((a, e) => a + Number(e.wage_cents), 0);
   if (!total) throw new HttpError(400, "No employee has a wage yet.");
   if (c.last_payroll_at && Date.now() < new Date(c.last_payroll_at).getTime() + 864e5) throw new HttpError(429, "Payroll can run once a day.");
-  await debit(env, c.owner_xuid, total, `Payroll for ${c.ticker}`);
+  // wages come from the company's bank account when it has enough, otherwise from the Founder's balance
+  const acct = await companyAccount(sql, id, c.name);
+  const fromBank = (await take(sql, acct.id, total, "payroll", `Payroll: ${emps.length} employee${emps.length === 1 ? "" : "s"}`)) !== null;
+  if (!fromBank) await debit(env, c.owner_xuid, total, `Payroll for ${c.ticker}`);
   const claim = await sql`UPDATE companies SET last_payroll_at = now() WHERE id = ${id} AND (last_payroll_at IS NULL OR last_payroll_at < now() - interval '1 day') RETURNING id`;
   if (!claim.length) {
-    await pay(env, sql, c.owner_xuid, c.owner_name, total, `Stock market: payroll refund for ${c.ticker}`);
-    throw new HttpError(429, "Payroll already ran today. Your money is on its way back.");
+    if (fromBank) await credit(sql, acct.id, total, "payroll refund", "Payroll already ran today");
+    else await pay(env, sql, c.owner_xuid, c.owner_name, total, `Stock market: payroll refund for ${c.ticker}`);
+    throw new HttpError(429, fromBank ? "Payroll already ran today. The money went back to the company account." : "Payroll already ran today. Your money is on its way back.");
   }
   for (const e of emps) await queueReward(sql, { xuid: e.xuid, name: e.name, cents: Number(e.wage_cents), reason: `Stock market: wages from ${c.name}` });
   await sendRewards(env, sql).catch(() => {});
@@ -148,7 +153,7 @@ export async function setAutoPay(request, env, ctx, url, params) {
   const on = Boolean((await readJson(request)).on);
   await sql`UPDATE companies SET auto_payroll = ${on}::boolean, auto_payroll_tried_at = NULL WHERE id = ${Number(c.id)}`;
   await logCo(sql, Number(c.id), who.name, "auto payday", on ? "on" : "off");
-  return json({ ok: true, autoPay: on, message: on ? "Automatic payday is on: wages are paid from your balance once a day, while the server is online." : "Automatic payday is off. Run payroll yourself." });
+  return json({ ok: true, autoPay: on, message: on ? "Automatic payday is on: wages are paid once a day from the company's bank account (or your balance, while the server is online, if the account is short)." : "Automatic payday is off. Run payroll yourself." });
 }
 
 // Every few minutes: companies with automatic payday whose day is up. A payment that fails (not enough money, or the

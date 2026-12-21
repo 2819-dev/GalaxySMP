@@ -1,0 +1,44 @@
+// Control Panel > Economy > Bank: Galaxy Bank settings (property tax, savings interest, loans, cards), the totals,
+// overdue property tax (waive a bill), loans that are behind, and contracts waiting for staff to decide.
+import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
+import { money } from "/js/money.js";
+
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
+
+export async function loadBankPanel(box, toast) {
+  let d;
+  try { d = await getJson("/api/bank/admin"); } catch (e) { box.replaceChildren(h("p", { class: "text-3 small", text: e.message })); return; }
+  const s = d.settings;
+  const check = (id, on) => { const c = h("input", { type: "checkbox", id }); c.checked = Boolean(on); return c; };
+  const num = (id, v, step = 1) => h("input", { class: "input", id, type: "number", min: 0, step, value: String(v) });
+  const taxOn = check("bk-a-tax", s.taxOn), loansOn = check("bk-a-loans", s.loansOn), cardsOn = check("bk-a-cards", s.cardsOn);
+  const free = num("bk-a-free", s.taxFreeArea), rate = num("bk-a-rate", s.taxRate / 100, 0.01), sav = num("bk-a-sav", s.savingsBp / 100, 0.1);
+  const save = h("button", { type: "button", class: "btn btn-primary btn-sm", text: "Save bank settings", onclick: async () => {
+    const r = await postJson("/api/bank/admin/settings", { taxOn: taxOn.checked, loansOn: loansOn.checked, cardsOn: cardsOn.checked, taxFreeArea: Number(free.value), taxRate: Math.round(Number(rate.value) * 100), savingsBp: Math.round(Number(sav.value) * 100) });
+    toast(r.message); loadBankPanel(box, toast);
+  } });
+  const t = d.totals;
+  const decide = (k, pay) => openDialog({ title: pay ? "Pay the contractor?" : "Refund the company?", body: h("p", { text: pay ? `${k.contractor} gets ${money(k.pay)}.` : `${money(k.pay)} goes back to ${k.company}.` }),
+    actions: [{ label: "Cancel" }, { label: pay ? "Pay" : "Refund", kind: "primary", onClick: async () => { toast((await postJson(`/api/bank/contracts/${k.id}/decide`, { pay })).message); loadBankPanel(box, toast); } }] });
+  box.replaceChildren(
+    h("p", { class: "small text-3", style: "margin:0 0 10px", text: `Players hold ${money(t.players)} in the bank and companies ${money(t.companies)}. Loans out: ${money(t.loans)}. Owed on ${t.cardCount} Galaxy Card${t.cardCount === 1 ? "" : "s"}: ${money(t.cards)}.` }),
+    h("div", { class: "bk-admin-grid" },
+      h("label", { class: "check" }, taxOn, " Property tax"),
+      field("Free area per plot (blocks)", free, "1,024 = 32 by 32."),
+      field("Tax per block over that, each week ($)", rate),
+      field("Savings interest per week (%)", sav),
+      h("label", { class: "check" }, loansOn, " Loans"), h("label", { class: "check" }, cardsOn, " New Galaxy Cards")),
+    h("div", { class: "row-actions", style: "margin:10px 0" }, save),
+    d.taxStartsAt ? h("p", { class: "small text-3", text: `Property tax bills started (or start) the week of ${fmtDate(d.taxStartsAt)}. Operators never pay.` }) : null,
+    h("h3", { class: "sx-h", text: "Contracts waiting for staff" }),
+    d.disputes.length ? h("div", { class: "bk-tx" }, ...d.disputes.map((k) => h("div", { class: "bk-txrow" },
+      h("div", { class: "bk-txmain" }, h("b", { text: `${k.title} · ${money(k.pay)}` }), h("span", { class: "sx-sub", text: `${k.company} ($${k.ticker}) vs ${k.contractor}. Contractor: ${k.note || "no note"}. Company: ${k.answer}` })),
+      h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Pay contractor", onclick: () => decide(k, true) }), h("button", { type: "button", class: "btn btn-ghost btn-sm", text: "Refund company", onclick: () => decide(k, false) }))))) : h("p", { class: "small text-3", text: "None." }),
+    h("h3", { class: "sx-h", text: "Unpaid property tax" }),
+    d.taxes.length ? h("div", { class: "bk-tx" }, ...d.taxes.map((b) => h("div", { class: "bk-txrow" },
+      h("div", { class: "bk-txmain" }, h("b", { text: `${b.name} · ${money(b.cents - b.paid)} ${b.status}` }), h("span", { class: "sx-sub", text: `Week of ${fmtDate(b.week)}, ${b.area.toLocaleString("en-US")} blocks, due ${fmtDate(b.dueAt)}` })),
+      h("button", { type: "button", class: "btn btn-ghost btn-sm", text: "Waive", onclick: async () => { toast((await postJson(`/api/bank/admin/taxes/${b.id}/waive`, {})).message); loadBankPanel(box, toast); } })))) : h("p", { class: "small text-3", text: "None." }),
+    h("h3", { class: "sx-h", text: "Loans" }),
+    d.loans.length ? h("div", { class: "bk-tx" }, ...d.loans.map((l) => h("div", { class: "bk-txrow" },
+      h("div", { class: "bk-txmain" }, h("b", { text: `${l.name} · ${l.kind} loan #${l.id}` }), h("span", { class: "sx-sub", text: `${money(l.owed)} left of ${money(l.total + l.fees)} · ${l.status === "defaulted" ? "in default" : l.behind ? `${money(l.behind)} behind` : "on time"} · ends ${fmtDate(l.endsAt)}` }))))) : h("p", { class: "small text-3", text: "No loans out." }));
+}

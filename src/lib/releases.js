@@ -1842,6 +1842,20 @@ Open the menu any time with **/menu**, with the new **GalaxySMP Menu** compass i
 
 Also new: holiday greetings and decorations on the Main Menu, a notice when a server restart is coming, and nightly world backups kept safe in two places.`,
   },
+  {
+    id: "2026-12-21-galaxy-bank",
+    title: "Galaxy Bank: accounts, the Galaxy Card, loans and contracts",
+    body: `Introducing **Galaxy Bank**, a complete banking system for GalaxySMP. Open the new **#Bank** channel in the Market category, or type **/bank** in game.
+- **Accounts:** every player now has a checking and a savings account. Deposit from your in-game cash, withdraw back to it, and send money to any player or company instantly, even while the server is offline. Savings earn 0.5% interest a week.
+- **Galaxy Card:** a real card in your inventory that pays in game at shops, shop chests and Cash Registers. It spends your checking first, then a credit line. You get a weekly statement that is paid automatically from your checking.
+- **Credit score:** a score from 300 to 850 based on your account age, on-time payments and card use. A better score means bigger loans, lower interest and a higher card limit.
+- **Loans:** borrow for 7, 14 or 28 days with automatic daily payments.
+- **Company accounts:** sales at Cash Registers and shop chests, and paid invoices, now go into the company's own bank account instead of straight to the Founder. Payroll is paid from it.
+- **Business loans:** repaid automatically from 20% of every sale.
+- **Profit sharing:** a company can share part of its weekly sales with its shareholders, paid into their checking accounts.
+- **Contracts:** companies post paid jobs, such as "build us a house for $5,000". The pay is held by the bank from the start and goes to the player when the work is approved.
+- **Property tax:** plots larger than 32 by 32 blocks pay a small weekly tax on the extra area, so land doesn't sit empty. The first bills arrive in a week.`,
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).

@@ -136,6 +136,11 @@ export function showPanel(channel, context) {
       helpers.setCleanup?.(m.mountStocks(body, { toast: helpers.toast, channel: true }));
     }),
     auction: (el) => import("/js/marketplace.js").then((m) => m.renderMarketplace(el, helpers)),
+    bank: (el) => import("/js/bank.js").then((m) => {
+      const body = h("div", { class: "sx-app" });
+      el.append(body);
+      helpers.setCleanup?.(m.mountBank(body, { toast: helpers.toast }));
+    }),
     streams: (el) => import("/js/streams.js").then((m) => m.renderStreams(el, helpers)),
     friends: (el) => renderFriends(el, { ...helpers, openDM: ctx.openDM }),
   }[channel.kind];

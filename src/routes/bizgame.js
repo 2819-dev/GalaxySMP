@@ -24,6 +24,15 @@ export const ALLOWED = [
   ["POST", /^\/api\/stocks\/\d{1,12}\/(employees|employees\/remove|payroll|autopay|invites)$/],
   ["POST", /^\/api\/stocks\/\d{1,12}\/(jobs\/apply|applications\/decide)$/],
   ["POST", /^\/api\/biz\/admin\/company$/],                    // staff: change any company's settings (the route checks the rank)
+  // Galaxy Bank (/bank in game)
+  ["GET", /^\/api\/bank$/],
+  ["GET", /^\/api\/bank\/company\/\d{1,12}$/],
+  ["GET", /^\/api\/bank\/contracts$/],
+  ["POST", /^\/api\/bank\/(deposit|withdraw|move|send|card|card\/pay|loans)$/],
+  ["POST", /^\/api\/bank\/loans\/\d{1,12}\/pay$/],
+  ["POST", /^\/api\/bank\/taxes\/\d{1,12}\/pay$/],
+  ["POST", /^\/api\/bank\/company\/\d{1,12}\/(move|loan)$/],
+  ["POST", /^\/api\/bank\/contracts\/\d{1,12}\/(accept|submit|drop|review)$/],
 ];
 
 export function allowed(method, path) {

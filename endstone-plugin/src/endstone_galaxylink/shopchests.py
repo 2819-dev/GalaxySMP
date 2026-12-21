@@ -106,13 +106,13 @@ class ShopChests:
             return False, "There isn't enough in stock for that any more." if s["stock"] >= s["amount"] else "This shop is out of stock."
         cost = times * s["price"]
         buyer = next((p for p in self.plugin.server.online_players if str(p.xuid) == xuid), None)
-        paid = self.eco.charge(buyer, cost) if buyer is not None else self.eco.take(xuid, cost)
+        paid = self.eco.charge(buyer, cost, f"{self.item_name(s)} from {s['owner_name']}") if buyer is not None else self.eco.take(xuid, cost)
         if not paid:
             return False, f"You need {money.exact(cost)} in your in-game balance for that."
         n = times * s["amount"]
         s["stock"] -= n
         self.save(sid)
-        self.eco.add(s["owner"], s["owner_name"], cost)
+        self.pay_owner(s, cost, n)
         self.plugin.progress.bump(s["owner"], "shop_earned", cost, name=s["owner_name"])
         self._sale(s, sid, xuid, buyer.name if buyer is not None else msg.get("name"), n, cost)
         if buyer is not None:
@@ -425,6 +425,15 @@ class ShopChests:
             TextInput(f"Number of trades ({s['amount']} items for {money.exact(s['price'])} each)", "1", "1")],
             submit_button="OK", on_submit=submit))
 
+    def pay_owner(self, s, cost, n):
+        """A sale's money: into the company's bank account when the plot has a Cash Register linked to a company, else the owner's balance."""
+        regs, bank = getattr(self.plugin, "registers", None), getattr(self.plugin, "bank", None)
+        company = regs.company_for(s.get("plot"), s["owner"]) if regs is not None else None
+        if company and bank is not None:
+            bank.company_sale(company, cost, f"{n}x {self.item_name(s)} (shop chest)", s["owner"], s["owner_name"])
+        else:
+            self.eco.add(s["owner"], s["owner_name"], cost)
+
     def _sale(self, s, sid, buyer_xuid, buyer_name, n, cost):
         market = getattr(self.plugin, "market", None)
         if market is not None:
@@ -438,12 +447,12 @@ class ShopChests:
         if times <= 0:
             return player.send_message("§cThis shop is out of stock.")
         cost = times * s["price"]
-        if not self.eco.charge(player, cost):
+        if not self.eco.charge(player, cost, f"{self.item_name(s)} from {s['owner_name']}"):
             return player.send_message(f"§cYou need {money.exact(cost)} for that.")
         n = times * s["amount"]
         s["stock"] -= n
         self.save(sid)
-        self.eco.add(s["owner"], s["owner_name"], cost)
+        self.pay_owner(s, cost, n)
         self.plugin.progress.add(player, "shop_buys")
         self.plugin.progress.bump(s["owner"], "shop_earned", cost, name=s["owner_name"])
         self._sale(s, sid, player.xuid, player.name, n, cost)

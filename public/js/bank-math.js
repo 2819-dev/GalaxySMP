@@ -1,0 +1,124 @@
+// Galaxy Bank: the rules in one place, shared by the website (src/routes/bank.js) and the #Bank page, so the numbers a
+// player sees before they act are exactly the numbers the server uses. All money is in cents.
+
+export const SCORE_MIN = 300;
+export const SCORE_MAX = 850;
+export const SCORE_START = 600;
+
+// Credit score bands, best first. Each band sets what the bank offers.
+//   loan      the biggest personal loan
+//   rateBp    interest for a 7-day loan, in basis points (100 = 1%)
+//   card      the Galaxy Card's credit limit
+export const BANDS = [
+  { min: 800, name: "Excellent", loan: 5_000_000, rateBp: 300, card: 1_500_000 },
+  { min: 740, name: "Very good", loan: 3_000_000, rateBp: 500, card: 750_000 },
+  { min: 670, name: "Good", loan: 1_500_000, rateBp: 700, card: 300_000 },
+  { min: 580, name: "Fair", loan: 500_000, rateBp: 1000, card: 100_000 },
+  { min: 0, name: "Poor", loan: 100_000, rateBp: 1500, card: 25_000 },
+];
+export const band = (score) => BANDS.find((b) => score >= b.min) || BANDS[BANDS.length - 1];
+
+// What moves a score (points for each event; they fade to nothing over a year).
+export const EVENT_POINTS = {
+  loan_paid: 30,        // a loan paid off with no missed payments
+  loan_paid_late: 10,   // paid off, but with missed payments on the way
+  card_paid: 6,         // a card statement paid in full by its due date
+  late: -30,            // a missed loan payment
+  card_late: -35,       // a card statement whose minimum wasn't paid
+  tax_late: -25,        // property tax past its due date
+  default: -120,        // a loan that ran a week past its end without being paid
+};
+export const EVENT_NAMES = {
+  loan_paid: "Loan paid off", loan_paid_late: "Loan paid off (with missed payments)", card_paid: "Card statement paid in full",
+  late: "Missed loan payment", card_late: "Card minimum not paid", tax_late: "Property tax overdue", default: "Loan default",
+};
+const fade = (daysAgo) => Math.max(0, 1 - Math.max(0, daysAgo) / 365);
+
+// The credit score from what the bank knows. Returns { score, band, parts } where parts explains it.
+//   ageDays      days since the player opened their bank account
+//   events       [{ kind, points, daysAgo }]
+//   cardOwed / cardLimit
+//   taxOverdue   property tax bills past due right now
+export function creditScore({ ageDays = 0, events = [], cardOwed = 0, cardLimit = 0, taxOverdue = 0 } = {}) {
+  const parts = [];
+  const age = Math.min(60, Math.floor(Math.max(0, ageDays) / 2));
+  parts.push({ label: "Account age", points: age });
+  let history = 0;
+  for (const e of events) history += Math.round(Number(e.points || 0) * fade(Number(e.daysAgo || 0)));
+  parts.push({ label: "Payment history", points: history });
+  let util = 0;
+  if (cardLimit > 0) {
+    const u = cardOwed / cardLimit;
+    util = u <= 0.1 ? 20 : u <= 0.3 ? 10 : u > 0.8 ? -30 : u > 0.5 ? -10 : 0;
+  }
+  parts.push({ label: "Card use", points: util });
+  const tax = taxOverdue > 0 ? -40 : 0;
+  parts.push({ label: "Property tax", points: tax });
+  const score = Math.max(SCORE_MIN, Math.min(SCORE_MAX, SCORE_START + age + history + util + tax));
+  return { score, band: band(score), parts };
+}
+
+// ---------- loans ----------
+export const LOAN_TERMS = [7, 14, 28];              // personal loans: days
+export const BIZ_LOAN_TERMS = [14, 28, 56];         // business loans: days
+export const LOAN_MIN = 10_000;                     // $100
+export const BIZ_LOAN_CAP = 20_000_000;             // $200,000
+export const BIZ_SALES_SHARE_BP = 2000;             // 20% of every sale into the company account pays the business loan
+export const MAX_PERSONAL_LOANS = 2;
+export const LATE_FEE_BP = 500;                     // 5% of a missed installment
+export const DEFAULT_AFTER_DAYS = 7;                // a loan still unpaid 7 days after its last day is in default
+
+// Interest for a loan: the band's 7-day rate, x1.5 for 14 days, x2 for 28 days (x3 for 56).
+export function termFactor(days) {
+  return days <= 7 ? 1 : days <= 14 ? 1.5 : days <= 28 ? 2 : 3;
+}
+export function loanQuote(principal, days, rateBp) {
+  const p = Math.max(0, Math.round(principal));
+  const interest = Math.round((p * rateBp * termFactor(days)) / 10_000);
+  const total = p + interest;
+  return { principal: p, interest, total, days, daily: Math.ceil(total / days), rateBp: Math.round(rateBp * termFactor(days)) };
+}
+// The biggest business loan: twice the Founder's personal limit plus half the company's income in the last 30 days.
+export function bizLoanMax(score, income30) {
+  return Math.min(BIZ_LOAN_CAP, band(score).loan * 2 + Math.floor(Math.max(0, income30) / 2));
+}
+// How much of a loan should be paid by now (day 1 is due a day after it was taken).
+export function dueByNow(total, days, ageDays) {
+  const d = Math.max(0, Math.min(days, Math.floor(ageDays)));
+  return d >= days ? total : Math.min(total, Math.ceil(total / days) * d);
+}
+
+// ---------- the Galaxy Card ----------
+export const CARD_STATEMENT_DAYS = 7;   // a statement every week
+export const CARD_GRACE_DAYS = 3;       // then 3 days to pay it
+export const CARD_INTEREST_BP = 300;    // 3% on what's left of a statement after its due date
+export const CARD_LATE_FEE = 1_500;     // $15 when not even the minimum is paid
+export const cardMinimum = (statement) => Math.min(statement, Math.max(1_000, Math.ceil(statement * 0.1)));
+// What a card can spend right now: the checking balance, then the credit that's left.
+export const cardAvailable = (checking, limit, owed) => Math.max(0, checking) + Math.max(0, limit - owed);
+
+// ---------- savings ----------
+export const SAVINGS_WEEKLY_BP = 50;       // 0.5% a week, paid daily
+export const SAVINGS_INTEREST_CAP = 2_000_000;   // interest only on the first $20,000
+
+export const savingsDaily = (balance, weeklyBp = SAVINGS_WEEKLY_BP) =>
+  Math.floor((Math.min(Math.max(0, balance), SAVINGS_INTEREST_CAP) * weeklyBp) / 10_000 / 7);
+
+// ---------- property tax ----------
+export const TAX_DEFAULTS = { on: true, freeArea: 1024, ratePerBlock: 10 };   // 32x32 blocks free, then $0.10 per block a week
+export function plotTax(area, { freeArea = TAX_DEFAULTS.freeArea, ratePerBlock = TAX_DEFAULTS.ratePerBlock } = {}) {
+  return Math.max(0, Math.round(area) - freeArea) * ratePerBlock;
+}
+export const plotArea = (p) => (Math.abs(Number(p.x2) - Number(p.x1)) + 1) * (Math.abs(Number(p.z2) - Number(p.z1)) + 1);
+export const TAX_DUE_DAYS = 7;
+
+// ---------- contracts ----------
+export const CONTRACT_MIN = 1_000;          // $10
+export const CONTRACT_MAX = 100_000_000;    // $1,000,000
+export const CONTRACT_DAYS = [1, 3, 7, 14, 30];
+export const CONTRACT_REVIEW_DAYS = 5;      // the company has 5 days to answer a finished contract, then it pays itself
+export const CONTRACT_OPEN_DAYS = 30;
+export const MAX_OPEN_CONTRACTS = 10;
+
+// ---------- profit sharing ----------
+export const PROFIT_SHARE_MAX_BP = 5000;    // a company can share up to 50% of its weekly income with shareholders

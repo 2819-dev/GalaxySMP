@@ -16,7 +16,9 @@ import * as commerce from "./bizcommerce.js";
 import * as trust from "./biztrust.js";
 import * as social from "./bizsocial.js";
 import * as monetize from "./bizmonetize.js";
-export const MODULES = [admin, insights, rep, invest, team, money, images, gigs, talent, plans, showcase, tools, commerce, trust, social, monetize];
+import * as bank from "./bank.js";
+import * as contracts from "./contracts.js";
+export const MODULES = [admin, insights, rep, invest, team, money, images, gigs, talent, plans, showcase, tools, commerce, trust, social, monetize, bank, contracts];
 export const routes = MODULES.flatMap((m) => m.routes || []);
 
 // Runs each module's cron(env) (every 5 minutes). One failing module never stops the others.

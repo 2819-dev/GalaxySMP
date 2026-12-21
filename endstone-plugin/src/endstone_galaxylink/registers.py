@@ -814,7 +814,8 @@ class Registers:
             if s is None or s["stock"] < bill["times"] * s["amount"]:
                 self.tell(bill["cashier"], f"§c{customer.name} couldn't pay: that item ran out.")
                 return ui.say(customer, "bad", "That item just ran out. Nothing was charged.")
-        if not self.eco.charge(customer, total):
+        shop = r.get("company_name") or f"{r['owner_name']}'s shop"
+        if not self.eco.charge(customer, total, f"{shop}: {bill['label']}"):
             self.tell(bill["cashier"], f"§c{customer.name} doesn't have {money.exact(total)}.")
             return ui.say(customer, "bad", f"You need {money.exact(total)} for that.")
         if s is not None:
@@ -826,10 +827,15 @@ class Registers:
             dropped = money.give(customer, money.make_stacks(s["item"], n))
         else:
             seller, seller_name, dropped = r["owner"], r["owner_name"], False
-        self.eco.add(seller, seller_name, total)
-        earned = 0
-        if bill["cashier"] != seller:
-            earned = cut_of(total, r.get("cut"))
+        earned = cut_of(total, r.get("cut")) if bill["cashier"] != seller else 0
+        bank = getattr(self.plugin, "bank", None)
+        if r.get("company") and seller == r["owner"] and bank is not None:
+            # a register linked to a company: the sale goes into the company's bank account (the cashier's cut first)
+            if earned:
+                self.eco.add(bill["cashier"], bill["cashier_name"], earned)
+            bank.company_sale(r["company"], total - earned, f"{bill['label']} at {r['name']}", seller, seller_name)
+        else:
+            self.eco.add(seller, seller_name, total)
             if earned and self.eco.take(seller, earned):
                 self.eco.add(bill["cashier"], bill["cashier_name"], earned)
             else:
@@ -849,6 +855,13 @@ class Registers:
         self.tell(bill["cashier"], f"§a{customer.name} paid {money.exact(total)} for {bill['label']}." + (f" §7You earned {money.exact(earned)}." if earned else ""))
         if r["owner"] != bill["cashier"]:
             self.tell(r["owner"], f"§a{bill['cashier_name']} sold {bill['label']} to {customer.name} for {money.exact(total)} at {r['name']}.")
+
+    def company_for(self, plot_id, owner):
+        """The company a plot's sales belong to: a register in that plot, set up by the same owner, linked to a company."""
+        for r in self.regs.values():
+            if r.get("plot") == plot_id and r.get("company") and r.get("owner") == str(owner):
+                return r["company"]
+        return None
 
     def tell(self, xuid, text):
         for q in self.plugin.server.online_players:

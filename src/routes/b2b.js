@@ -2,6 +2,7 @@
 // partnerships, and customer reviews. Invoices are paid by the paying company's Founder from their in-game
 // balance (the server must be online); the money goes to the selling company's Founder, minus a 1% platform fee.
 import { getDb } from "../lib/db.js";
+import { companyIncome } from "./bank.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { me, linked, clean, loadActive, canSee, debit, pay, dollars, bizTier } from "./stocks.js";
@@ -132,7 +133,9 @@ export async function payInvoiceCore(env, sql, who, id) {
   try { await debit(env, who.xuid, amount, `Invoice ${inv.seller_ticker} → ${inv.payer_ticker}`); }
   catch (e) { await sql`UPDATE company_invoices SET status = 'pending' WHERE id = ${id}`; throw e; }
   await sql`UPDATE company_invoices SET status = 'paid', fee_cents = ${fee}::bigint, settled_at = now() WHERE id = ${id}`;
-  await pay(env, sql, inv.seller_xuid, inv.seller_name, amount - fee, `Stock market: invoice paid by ${inv.payer_name}`);
+  // the money goes into the selling company's bank account (Galaxy Bank), not straight to its Founder
+  const banked = await companyIncome(env, sql, Number(inv.from_id), amount - fee, "invoice", `Invoice #${id} paid by ${inv.payer_name}`, `invoice:${id}`).catch((e) => { console.error("invoice to company account failed", e); return false; });
+  if (!banked) await pay(env, sql, inv.seller_xuid, inv.seller_name, amount - fee, `Stock market: invoice paid by ${inv.payer_name}`);
   await logCo(sql, Number(inv.to_id), who.name, "invoice paid", `${inv.seller_ticker}: ${dollars(amount)}`);
   await logCo(sql, Number(inv.from_id), inv.payer_name, "invoice received", `${dollars(amount - fee)} after ${dollars(fee)} fee`);
   await sql`UPDATE biz_orders SET status = 'paid', paid_at = now() WHERE invoice_id = ${id} AND status IN ('ordered', 'delivered')`.catch(() => {});   // Galaxy Business orders (table may not exist yet)
