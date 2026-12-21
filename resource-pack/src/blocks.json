@@ -107,5 +107,8 @@
   },
   "galaxysmp:bank_counter": {
     "sound": "stone"
+  },
+  "galaxysmp:fuel_pump": {
+    "sound": "metal"
   }
 }

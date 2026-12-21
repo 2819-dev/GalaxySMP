@@ -1660,6 +1660,16 @@ Find it at galaxymc.us/partner.`,
     title: "PM Bank has a new logo",
     body: `PM Bank's logo has been redesigned: a bold P set in front of an M so the two letters interlock, in two shades of green, next to the name PM Bank. It appears on every PM Bank card and on your balance in #Bank and the Galaxy Bank app when PM Bank is your bank.`,
   },
+  {
+    id: "2026-12-21-car-crashes-insurance-fuel",
+    title: "Cars: crashes, insurance, fuel and gas stations",
+    body: `Driving just got more real. Type **/car** to see your car's fuel, condition and insurance.
+- **Crashes:** drive into a wall fast and your car breaks down. Nobody gets hurt, but it won't start. Call a tow truck from **/car** to take it to the DMV, then repair it there. A repair costs 10% of the car's price.
+- **Insurance:** insure each car with **Galaxy Insurance** at the DMV, or with a plan sold by a company or bank. Insurance pays its share of tows and repairs, and renews every week. Founders and Co-Founders can sell their own plans in **/car > Insurance**: premiums go to the company's bank account, and claims are paid from the owner's balance.
+- **Fuel:** every car has a tank that empties as you drive. Fill up at a gas station, or call emergency fuel from /car if you run dry.
+- **Gas stations:** buy a **Fuel Pump** at the DMV, place it in your plot and tap it to open your station. You set the price, and sales can go to your company's bank account. Drivers park nearby, tap the pump and pay by cash or card.
+- **Needs the update:** this uses **icons pack 1.57.0** and **blocks pack 1.0.59** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.142.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

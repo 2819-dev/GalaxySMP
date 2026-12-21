@@ -164,7 +164,7 @@ ICONS = {
     "blocks": ("blocks", SKY), "gem": ("gem", SKY), "castle": ("castle", SLATE), "apple": ("apple", RED),
     "library": ("library", INDIGO), "door": ("door-open", ORANGE), "trees": ("trees", EMERALD),
     "snowflake": ("snowflake", SKY), "calendar": ("calendar-days", AMBER),
-    "car": ("car", SKY), "license": ("id-card", SKY), "key": ("key", AMBER),
+    "car": ("car", SKY), "license": ("id-card", SKY), "key": ("key", AMBER), "fuel": ("fuel", AMBER),
 }
 
 GLYPHS = {"play": "play", "servers": "map", "settings": "settings", "guide": "book-open", "help": "circle-question-mark"}

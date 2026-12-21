@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.141.0"
+VERSION = "2.142.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -391,7 +391,9 @@ class GalaxyLink(Plugin):
         self.winter = Winter(self)    # the winter event: daily gifts, Snowball Fight, Winter Shop
         self.holidays = Holidays(self)  # holiday events all year: gifts, a holiday game, the Holiday Shop
         from endstone_galaxylink.cars import Cars
-        self.cars = Cars(self)        # cars and the DMV (licenses, buying, keys)
+        self.cars = Cars(self)        # cars and the DMV (licenses, buying, keys, crashes, insurance, fuel)
+        from endstone_galaxylink.fuel import Fuel
+        self.fuel = Fuel(self)        # gas stations (Fuel Pumps players own)
         self.pvp = PvP(self)          # GalaxySMP PvP: space arenas over the End's void
         from endstone_galaxylink.raids import Raids
         self.raids = Raids(self)       # boss raids (scheduled on the website, or /raid start)
@@ -812,6 +814,9 @@ class GalaxyLink(Plugin):
         self.registers.on_break(event)  # a set-up Cash Register: only its owner may remove it
         if event.cancelled:
             return
+        self.fuel.on_break(event)  # a gas station's pump: only its owner may remove it
+        if event.cancelled:
+            return
         self.plots.on_break(event)
         if not event.cancelled:  # only once the break is really allowed (and only staff may break them):
             self.plates.on_break(event)  # a command plate that's broken stops being one
@@ -867,6 +872,8 @@ class GalaxyLink(Plugin):
         if self.postoffice.on_interact(event):  # Mailboxes (Post Office)
             return
         if self.bank.on_interact(event):  # ATMs and Bank Counters
+            return
+        if self.fuel.on_interact(event):  # Fuel Pumps (gas stations)
             return
         if self.elevators.on_interact(event):  # call buttons and the floor panel
             return
