@@ -66,7 +66,7 @@ g = G.Giant(plugin)
 g.command(steve, [])
 ok(not g.is_giant(steve) and "can't use /giant" in steve.msgs[-1], "nobody gets /giant by default")
 g.command(owner, [])
-ok(g.is_giant(owner) and plugin.server.cmds[-1] == 'event entity "Owner" galaxy:giant', "the owner grows")
+ok(g.is_giant(owner) and 'event entity "Owner" galaxy:giant' in plugin.server.cmds, "the owner grows")
 g.command(ranked, [])
 ok(g.is_giant(ranked), "a rank with the giant command can grow")
 ok(sorted(plugin.economy.cfg[G.CONFIG]) == ["1", "4"], "giants are saved")
@@ -126,13 +126,22 @@ ok(not g.on_damage(e) and not e.cancelled, "ordinary hits are left alone")
 # losing the rank shrinks
 ranked.perms.clear()
 g.check_permissions()
-ok(not g.is_giant(ranked) and plugin.server.cmds[-1] == 'event entity "Ranked" galaxy:normal', "losing the rank shrinks you")
+ok(not g.is_giant(ranked) and plugin.server.cmds[-3] == 'event entity "Ranked" galaxy:normal', "losing the rank shrinks you")
 
 # join: non-giants are made normal, giants grow again
 g.on_join(steve)
 ok(plugin.server.cmds[-1] == 'event entity "Steve" galaxy:normal', "join: normal size for non-giants")
 g.on_join(owner)
-ok(plugin.server.cmds[-1] == 'event entity "Owner" galaxy:giant', "join: giants grow again")
+ok(plugin.server.cmds[-3] == 'event entity "Owner" galaxy:giant', "join: giants grow again")
+
+# the camera: giant view on grow / join, cleared on shrink
+ok(any(c.startswith('camera "Owner" set galaxy:giant_view entity_offset 0 3.24 0') for c in plugin.server.cmds), "giants see from the top (camera)")
+ok('controlscheme "Owner" set locked_player_relative_strafe' in plugin.server.cmds, "...and still face where they look")
+ok('camera "Ranked" clear' in plugin.server.cmds and 'controlscheme "Ranked" clear' in plugin.server.cmds, "shrinking puts the normal camera back")
+g.command(steve, ["eye", "4"])
+ok(g.eye_up == 3.24, "only the owner can change the camera height")
+g.command(owner, ["eye", "4"])
+ok(g.eye_up == 4.0 and plugin.server.cmds[-2].startswith('camera "Owner" set galaxy:giant_view entity_offset 0 4.00 0'), "/giant eye moves the camera of giants online")
 
 # /giant again shrinks
 g.command(owner, [])

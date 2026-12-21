@@ -54,7 +54,7 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 
-VERSION = "2.116.0"
+VERSION = "2.117.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -124,7 +124,7 @@ class GalaxyLink(Plugin):
         "cosmetics": _cmd("Pick a particle trail and join effects.", "/cosmetics", "galaxylink.command.cosmetics", ["trails"]),
         "jobs": _cmd("Pick a job and earn money while you play.", "/jobs", "galaxylink.command.jobs", ["job"]),
         "crates": _cmd("Crates: place them, edit prizes, give keys (staff).", "/crates", "galaxylink.command.crates"),
-        "giant": _cmd("Grow to giant size, pick players up and eat them (owner, or a rank with the giant command).", "/giant [off]", "galaxylink.command.giant"),
+        "giant": _cmd("Grow to giant size, pick players up and eat them (owner, or a rank with the giant command).", "/giant [off|eye] [blocks: message]", "galaxylink.command.giant"),
         "legend": _cmd("Legendary gear: make it, give it to a player, take it back (owner only).", "/legend [sword|bow|mace|spear|armor|all|revoke] [player: message]", "galaxylink.command.legend"),
         "givekey": _cmd("Give crate keys (staff).", "/givekey <player: message>", "galaxylink.command.givekey"),
         "elevator": _cmd("Get the Elevator Tool back, or open it (Galaxy+, Pro+ and staff).", "/elevator", "galaxylink.command.elevator", ["elevators"]),

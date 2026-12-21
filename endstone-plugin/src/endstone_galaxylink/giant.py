@@ -3,6 +3,10 @@
 Who may: nobody by default. The owner always may (the account the website lists as owner); everyone else needs a rank with
 the "giant" command (galaxylink.command.giant), given in the rank editor like any other command. Losing it shrinks you back.
 
+The camera: Bedrock keeps a player's eyes at normal height whatever their size, so a giant gets the "galaxy:giant_view"
+camera (an orbit camera 0.1 block from the head, raised by EYE_UP) and the "locked_player_relative_strafe" control scheme,
+so they still face and walk where they look. The owner can fine-tune the height with /giant eye <blocks>.
+
 How the size works: the GalaxySMP behavior pack (behavior-pack/src/entities/player.json) adds a "galaxy:giant" component
 group with minecraft:scale to the player, switched with `event entity <player> galaxy:giant` / `galaxy:normal`. The body,
 hitbox and steps all grow together, unlike the vanilla tricks. The game keeps the size through a restart, so on join the
@@ -20,10 +24,13 @@ import time
 PERMISSION = "galaxylink.command.giant"
 SCALE = 3.0
 HOLD_SECONDS = 45        # a held player is let go after this long
-HOLD_UP = 2.4            # blocks above the giant's feet where the held player's feet are
+HOLD_UP = 3.2            # blocks above the giant's feet where the held player's feet are (in front of the giant's eyes)
 HOLD_OUT = 1.9           # blocks in front of the giant
 GRACE = 0.5              # seconds after a pick-up before another click counts as "eat" (one press can send two events)
 CONFIG = "giants"
+EYE_CONFIG = "giant_eye"
+EYE_UP = 3.24            # the giant's camera: this many blocks above a normal player's eyes (1.62 x 3 - 1.62)
+VIEW = "galaxy:giant_view"   # camera preset in the behavior pack (behavior-pack/src/cameras/presets/giant_view.json)
 
 HELP = ("§6/giant§f  grow to giant size (again to shrink)\n"
         "§6/giant off§f  back to normal size\n"
@@ -38,6 +45,10 @@ class Giant:
     def __init__(self, plugin):
         self.plugin = plugin
         self.giants = set(str(x) for x in (plugin.economy.get_config(CONFIG) or []))   # xuids
+        try:
+            self.eye_up = float(plugin.economy.get_config(EYE_CONFIG) or EYE_UP)
+        except (TypeError, ValueError):
+            self.eye_up = EYE_UP
         self.held = {}      # giant's unique id -> {"victim": unique id, "since": time, "name": victim name}
         self.eaten = {}     # victim's unique id -> giant's name (for the death message)
         self.eating = set() # victims being killed right now (their damage isn't cancelled)
@@ -86,10 +97,31 @@ class Giant:
         except Exception as e:
             self.plugin.logger.warning(f"[Giant] Couldn't change {player.name}'s size: {e}")
 
+    def _run(self, cmd):
+        server = self.plugin.server
+        try:
+            return server.dispatch_command(server.command_sender, cmd)
+        except Exception as e:
+            self.plugin.logger.warning(f"[Giant] {cmd} failed: {e}")
+            return False
+
+    def camera_on(self, player):
+        """See from the top of the giant: the giant camera at eye height, facing where you look."""
+        who = quoted(player.name)
+        if self._run(f"camera {who} set {VIEW} entity_offset 0 {self.eye_up:.2f} 0") is False:
+            self._run(f"camera {who} set {VIEW}")   # the preset's own height
+        self._run(f"controlscheme {who} set locked_player_relative_strafe")
+
+    def camera_off(self, player):
+        who = quoted(player.name)
+        self._run(f"camera {who} clear")
+        self._run(f"controlscheme {who} clear")
+
     def grow(self, player):
         self.giants.add(str(player.xuid))
         self.save()
         self._event(player, "galaxy:giant")
+        self.camera_on(player)
         player.send_message("§6§lYou're a giant! §r§7RT/LT a player to pick them up, RT/LT again to eat them, crouch to put them down. "
                             "§f/giant§7 again to shrink.")
         try:
@@ -103,6 +135,7 @@ class Giant:
             self.giants.discard(str(player.xuid))
             self.save()
         self._event(player, "galaxy:normal")
+        self.camera_off(player)
         if not quiet:
             player.send_message("§aYou're back to normal size.")
 
@@ -117,6 +150,8 @@ class Giant:
         if word in ("help", "?"):
             sender.send_message(HELP)
             return
+        if word == "eye":
+            return self.eye_command(sender, args[1:])
         if word in ("off", "normal", "small", "shrink") or (not word and self.is_giant(sender)):
             self.shrink(sender)
             return
@@ -125,10 +160,29 @@ class Giant:
             return
         self.grow(sender)
 
+    def eye_command(self, sender, args):
+        """/giant eye <blocks>: the owner fine-tunes how high a giant's camera sits (blocks above normal eye height)."""
+        if not self.is_owner(sender):
+            sender.send_message("§cOnly the owner can change the giant camera height.")
+            return
+        try:
+            value = float(args[0])
+        except (IndexError, ValueError):
+            sender.send_message(f"§7Giant camera: §f{self.eye_up:.2f}§7 blocks above normal eye height. "
+                                f"Change it with §f/giant eye <blocks>§7 (default {EYE_UP}).")
+            return
+        self.eye_up = max(0.0, min(20.0, value))
+        self.plugin.economy.set_config(EYE_CONFIG, self.eye_up)
+        for p in list(self.plugin.server.online_players):
+            if self.is_giant(p):
+                self.camera_on(p)
+        sender.send_message(f"§aGiant camera set to §f{self.eye_up:.2f}§a blocks above normal eye height.")
+
     # ---------- join / quit / losing the rank ----------
     def on_join(self, player):
         if self.is_giant(player) and self.may(player):
             self._event(player, "galaxy:giant")
+            self.camera_on(player)
         else:
             if self.is_giant(player):
                 self.giants.discard(str(player.xuid))

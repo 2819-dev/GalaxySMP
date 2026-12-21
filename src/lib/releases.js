@@ -1337,6 +1337,16 @@ Find it at galaxymc.us/partner.`,
 - **Main Menu:** the GalaxySMP logo, buttons, server cards and tiles have the same new look.
 - **Needs the update:** this uses **icons pack 1.44.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.116.0**. Players get the new look the next time they join.`,
   },
+  {
+    id: "2026-12-21-giant-view",
+    title: "Giants see from the top",
+    body: `Giant size now feels like being a giant.
+- **A giant's view:** your camera moves up to the top of your giant body, so you look down on the world instead of seeing from normal height.
+- **Still in control:** you still face and walk wherever you look, and you can still pick players up and eat them.
+- **Held players:** the player you're holding now sits right in front of your eyes.
+- **Back to normal:** /giant off puts your camera back too.
+- **Needs the update:** this uses **blocks pack 1.0.48** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.117.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
