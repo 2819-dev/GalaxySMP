@@ -1630,6 +1630,11 @@ Find it at galaxymc.us/partner.`,
     title: "Galaxy Bank has a new logo",
     body: `Galaxy Bank has its own logo: GALAXY in bold, wide letters, with BANK set small underneath. It now appears on every Galaxy Bank card, on your balance in #Bank, and across the Galaxy Bank app, in the same style as the Space Express mark.`,
   },
+  {
+    id: "2026-12-21-pm-bank-logo",
+    title: "PM Bank has a new logo",
+    body: `PM Bank now has its own logo: a green monogram where the P and the M share one stem, next to PM in bold letters with BANK set small underneath. It appears on every PM Bank card and on your balance in #Bank and the Galaxy Bank app when PM Bank is your bank.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
