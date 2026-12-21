@@ -23,7 +23,16 @@ export const ALLOWED = [
   ["POST", /^\/api\/stocks\/\d{1,12}\/(buy|sell)$/],
   ["POST", /^\/api\/stocks\/\d{1,12}\/(employees|employees\/remove|payroll|autopay|invites)$/],
   ["POST", /^\/api\/stocks\/\d{1,12}\/(jobs\/apply|applications\/decide)$/],
-  ["POST", /^\/api\/biz\/admin\/company$/],                    // staff: change any company's settings (the route checks the rank)
+  ["POST", /^\/api\/biz\/admin\/company$/],
+  // industry (/business > Goods, Locations, Licenses; Find a job)
+  ["GET", /^\/api\/industry\/(me|openings|wholesale|franchises)$/],
+  ["GET", /^\/api\/industry\/\d{1,12}(\/public)?$/],
+  ["POST", /^\/api\/industry\/permits$/],
+  ["POST", /^\/api\/industry\/permits\/\d{1,12}\/withdraw$/],
+  ["POST", /^\/api\/industry\/\d{1,12}\/(licenses|licenses\/renew|licenses\/withdraw|factories|wholesale|wholesale\/buy|branches|franchising|franchise\/apply|franchise\/decide|franchise\/end)$/],
+  ["POST", /^\/api\/industry\/\d{1,12}\/(factories\/\d{1,12}\/(orders|close)|orders\/\d{1,12}\/cancel|wholesale\/\d{1,12}\/close|branches\/\d{1,12}\/close)$/],
+  ["POST", /^\/api\/industry\/admin\/(licenses|permits)\/\d{1,12}$/],          // staff: the government (the route checks the rank)
+  ["GET", /^\/api\/industry\/admin$/],                    // staff: change any company's settings (the route checks the rank)
   // Galaxy Bank (/bank in game)
   ["GET", /^\/api\/bank$/],
   ["GET", /^\/api\/bank\/company\/\d{1,12}$/],

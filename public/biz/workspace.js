@@ -10,6 +10,9 @@ const TABS = [
   ["team", "Team", "team"],
   ["tools", "Tools", "tools"],
   ["store", "Store", "commerce"],
+  ["goods", "Goods", "industry"],
+  ["locations", "Locations", "industry"],
+  ["licenses", "Licenses", "industry"],
   ["chat", "Chat", "social"],
   ["report", "Weekly report", "social"],
   ["cash", "Cash calendar", "monetize"],
@@ -41,7 +44,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
   function draw(c) {
     cleanup?.(); cleanup = null;
     const lead = ["founder", "cofounder"].includes(c.role);
-    const allowed = lead ? TABS : TABS.filter(([k]) => ["overview", "team", "tools", "chat"].includes(k));
+    const allowed = lead ? TABS : TABS.filter(([k]) => ["overview", "team", "tools", "chat", "goods"].includes(k));
     if (!allowed.some(([k]) => k === tab)) tab = "overview";
     const ctx = { company: c, me, biz, toast, reload: load, openSettings: () => manageDialog({ id, toast, onChange: load }) };
     const body = h("div", { class: "biz-ws-body" });
@@ -59,7 +62,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
     else if (tab === "settings") settings(body, ctx);
     else {
       const [, , mod] = TABS.find(([k]) => k === tab);
-      const fn = { money: "mountMoney", team: "mountTeam", rep: "mountReputation", insights: "mountCompanyInsights", invest: "mountInvest", tools: "mountTools", store: "mountCommerceAdmin", brand: "mountBrandKit", chat: "mountTeamChat", report: "mountWeeklyReport", cash: "mountPayrollCalendar", story: "mountCompanyStory" }[tab];
+      const fn = { money: "mountMoney", team: "mountTeam", rep: "mountReputation", insights: "mountCompanyInsights", invest: "mountInvest", tools: "mountTools", store: "mountCommerceAdmin", goods: "mountGoods", locations: "mountLocations", licenses: "mountLicenses", brand: "mountBrandKit", chat: "mountTeamChat", report: "mountWeeklyReport", cash: "mountPayrollCalendar", story: "mountCompanyStory" }[tab];
       loadCss(mod);
       safeMount(body, mod, fn, ctx).then((stop) => { cleanup = stop; });
     }

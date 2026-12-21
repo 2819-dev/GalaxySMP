@@ -6,7 +6,8 @@ import { limit as rateLimit } from "../lib/ratelimit.js";
 import { me, linked, clean, loadActive, roleOf, canSee, memberOnly, dollars, bizTier, debit, pay } from "./stocks.js";
 import { MAX_WAGE, BIZ_TIERS, BIZ_COVERS } from "../../public/js/stock-math.js";
 import { MAX_REFERRAL_BONUS } from "../../public/js/biz-roles.js";
-import { permsOf, recordHire, findReferral, claimReferral, undoReferral, referralHired } from "./bizteam.js";
+import { permsOf, recordHire, findReferral, claimReferral, undoReferral, referralHired, tell } from "./bizteam.js";
+import { MAX_QUESTIONS, MAX_QUESTION, MAX_ANSWER } from "../../public/js/industry-math.js";
 
 const optional = async (sql, v, max, label) => (String(v || "").trim() ? clean(sql, v, max, label) : "");   // empty is allowed
 const tierFor = async (env, sql, c) => BIZ_TIERS[await bizTier(env, sql, c.owner_xuid)];
@@ -46,9 +47,9 @@ export async function businessView(request, env, ctx, url, params) {
   const [products, news, jobs, mine, apps, partners, rev, followers, stats] = await Promise.all([
     sql`SELECT id, name, price_cents, note FROM company_products WHERE company_id = ${id} ORDER BY id`,
     sql`SELECT id, author, body, created_at FROM company_news WHERE company_id = ${id} ORDER BY id DESC LIMIT 10`,
-    sql`SELECT id, title, wage_cents, description, referral_cents FROM company_jobs WHERE company_id = ${id} AND open ORDER BY id DESC`,
+    sql`SELECT id, title, wage_cents, description, referral_cents, questions FROM company_jobs WHERE company_id = ${id} AND open ORDER BY id DESC`,
     who.xuid ? sql`SELECT job_id, status FROM company_applications WHERE company_id = ${id} AND xuid = ${who.xuid}` : [],
-    (mod || perms.has("applications")) ? sql`SELECT a.id, a.job_id, a.name, a.message, a.created_at, j.title FROM company_applications a JOIN company_jobs j ON j.id = a.job_id WHERE a.company_id = ${id} AND a.status = 'pending' ORDER BY a.id` : [],
+    (mod || perms.has("applications")) ? sql`SELECT a.id, a.job_id, a.name, a.message, a.answers, a.created_at, j.title FROM company_applications a JOIN company_jobs j ON j.id = a.job_id WHERE a.company_id = ${id} AND a.status = 'pending' ORDER BY a.id` : [],
     sql`SELECT c.id, c.name, c.ticker, c.emoji FROM company_partners p JOIN companies c ON c.id = CASE WHEN p.from_id = ${id} THEN p.to_id ELSE p.from_id END WHERE p.status = 'active' AND (p.from_id = ${id} OR p.to_id = ${id}) AND c.status = 'active' AND c.visibility = 'public'`,
     sql`SELECT name, stars, body, reply, created_at, xuid FROM company_reviews WHERE company_id = ${id} ORDER BY created_at DESC LIMIT 20`,
     sql`SELECT count(*)::int AS n FROM stock_watch WHERE company_id = ${id}`,
@@ -71,12 +72,13 @@ export async function businessView(request, env, ctx, url, params) {
     profile: { emoji: c.emoji || "", tagline: c.tagline || "", location: c.location || "" },
     products: products.map((p) => ({ id: Number(p.id), name: p.name, price: Number(p.price_cents), note: p.note })),
     news: news.map((n) => ({ id: Number(n.id), author: n.author, body: n.body, at: n.created_at })),
-    jobs: jobs.map((j) => ({ id: Number(j.id), title: j.title, wage: Number(j.wage_cents), description: j.description, referralBonus: Number(j.referral_cents || 0), applied: myApp.get(Number(j.id)) || null })),
-    applications: apps.map((a) => ({ id: Number(a.id), jobId: Number(a.job_id), job: a.title, name: a.name, message: a.message, at: a.created_at })),
+    jobs: jobs.map((j) => ({ id: Number(j.id), title: j.title, wage: Number(j.wage_cents), description: j.description, referralBonus: Number(j.referral_cents || 0), questions: Array.isArray(j.questions) ? j.questions : [], applied: myApp.get(Number(j.id)) || null })),
+    applications: apps.map((a) => ({ id: Number(a.id), jobId: Number(a.job_id), job: a.title, name: a.name, message: a.message, answers: Array.isArray(a.answers) ? a.answers : [], at: a.created_at })),
     limits: { products: T.products, jobs: T.jobs, news: T.news },
     tier: T.name, perks: { brand: T.brand, contact: T.contact, analytics: T.analytics, featured: T.featured },
     brand: { cover: c.cover || "", accent: c.accent || "", contact: c.contact || "" },
     team: (await sql`SELECT name, title FROM company_employees WHERE company_id = ${id} ORDER BY hired_at LIMIT 40`).map((e) => ({ name: e.name, title: e.title })),
+    franchiseOpen: Boolean(c.franchise_open) && !c.franchise_of, franchiseOf: c.franchise_of ? Number(c.franchise_of) : null,
     founder: c.owner_name, createdAt: c.created_at, industry: c.industry, kind: c.kind, description: c.description, visibility: c.visibility,
     canApply: Boolean(who.xuid) && !role,
     partners: partners.map((x) => ({ id: Number(x.id), name: x.name, ticker: x.ticker, emoji: x.emoji || "" })),
@@ -163,10 +165,16 @@ export async function jobAdd(request, env, ctx, url, params) {
   const wage = cents(body.wage);
   const referral = Math.round(Number(body.referralBonus) || 0);   // paid by the Founder when someone referred for this job is hired and stays 7 days
   if (!(referral >= 0 && referral <= MAX_REFERRAL_BONUS)) throw new HttpError(400, `A referral bonus is between $0 and ${dollars(MAX_REFERRAL_BONUS)}.`);
+  // the application form: up to 3 short questions every applicant answers
+  const questions = [];
+  for (const q of (Array.isArray(body.questions) ? body.questions : []).slice(0, MAX_QUESTIONS)) {
+    const t = await optional(sql, q, MAX_QUESTION, "Question");
+    if (t) questions.push(t);
+  }
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_jobs WHERE company_id = ${Number(c.id)} AND open`;
   const T = await tierFor(env, sql, c);
   if (n >= T.jobs) throw new HttpError(400, `${T.name} companies can have ${T.jobs} open jobs at once.`);
-  await sql`INSERT INTO company_jobs (company_id, title, wage_cents, description, referral_cents) VALUES (${Number(c.id)}::bigint, ${title}::text, ${wage}::bigint, ${description}::text, ${referral}::bigint)`;
+  await sql`INSERT INTO company_jobs (company_id, title, wage_cents, description, referral_cents, questions) VALUES (${Number(c.id)}::bigint, ${title}::text, ${wage}::bigint, ${description}::text, ${referral}::bigint, ${JSON.stringify(questions)}::jsonb)`;
   await log(sql, Number(c.id), who.name, "job posted", title);
   return json({ ok: true, message: `${title} is open for applications.` });
 }
@@ -190,13 +198,23 @@ export async function jobApply(request, env, ctx, url, params) {
   if (!(await canSee(sql, c, who.xuid))) throw new HttpError(404, "That company isn't on the market.");
   if (await roleOf(sql, c, who.xuid)) throw new HttpError(400, "You're already part of this company.");
   const body = await readJson(request);
-  const [job] = await sql`SELECT id, title FROM company_jobs WHERE id = ${Math.floor(Number(body.id) || 0)}::bigint AND company_id = ${Number(c.id)} AND open`;
+  const [job] = await sql`SELECT id, title, questions FROM company_jobs WHERE id = ${Math.floor(Number(body.id) || 0)}::bigint AND company_id = ${Number(c.id)} AND open`;
   if (!job) throw new HttpError(404, "That job isn't open any more.");
   const message = await optional(sql, body.message, 140, "Message");
+  const qs = Array.isArray(job.questions) ? job.questions : [];
+  const given = Array.isArray(body.answers) ? body.answers : [];
+  const answers = [];
+  for (const [i, q] of qs.entries()) {
+    const a = await optional(sql, given[i], MAX_ANSWER, "Answer");
+    if (!a) throw new HttpError(400, `Answer every question on the form: "${q}"`);
+    answers.push({ q, a });
+  }
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_applications WHERE xuid = ${who.xuid} AND status = 'pending'`;
   if (n >= 10) throw new HttpError(400, "You have 10 applications waiting. Wait for answers first.");
-  const r = await sql`INSERT INTO company_applications (job_id, company_id, xuid, name, message) VALUES (${Number(job.id)}::bigint, ${Number(c.id)}::bigint, ${who.xuid}::text, ${who.name}::text, ${message}::text) ON CONFLICT (job_id, xuid) DO NOTHING RETURNING id`;
+  const r = await sql`INSERT INTO company_applications (job_id, company_id, xuid, name, message, answers) VALUES (${Number(job.id)}::bigint, ${Number(c.id)}::bigint, ${who.xuid}::text, ${who.name}::text, ${message}::text, ${JSON.stringify(answers)}::jsonb) ON CONFLICT (job_id, xuid) DO NOTHING RETURNING id`;
   if (!r.length) throw new HttpError(409, "You already applied for this job.");
+  const leads = await sql`SELECT xuid FROM company_members WHERE company_id = ${Number(c.id)} AND role = 'cofounder'`;
+  await tell(env, sql, [c.owner_xuid, ...leads.map((x) => x.xuid)], `${who.name} applied to be ${job.title}`, `At ${c.name}. Hire or decline in Team.`, `apply-${c.id}`, `/biz/#/m/${c.id}/team`);
   return json({ ok: true, message: `Application sent for ${job.title}.` });
 }
 
@@ -206,11 +224,13 @@ export async function jobApply(request, env, ctx, url, params) {
 export async function appDecide(request, env, ctx, url, params) {
   const { sql, who, c, role } = await staff(request, env, params, true, "applications");
   const body = await readJson(request);
+  const note = await optional(sql, body.note, 200, "Note");
   const [a] = await sql`SELECT a.id, a.xuid, a.name, j.id AS job_id, j.title, j.wage_cents, j.referral_cents FROM company_applications a JOIN company_jobs j ON j.id = a.job_id WHERE a.id = ${Math.floor(Number(body.id) || 0)}::bigint AND a.company_id = ${Number(c.id)} AND a.status = 'pending'`;
   if (!a) throw new HttpError(404, "That application was already handled.");
   if (!body.accept) {
-    const done = await sql`UPDATE company_applications SET status = 'declined' WHERE id = ${Number(a.id)} AND status = 'pending' RETURNING id`;
+    const done = await sql`UPDATE company_applications SET status = 'declined', note = ${note}, decided_at = now() WHERE id = ${Number(a.id)} AND status = 'pending' RETURNING id`;
     if (!done.length) throw new HttpError(404, "That application was already handled.");
+    await tell(env, sql, [a.xuid], `${c.name} said no for ${a.title}`, note || "Thanks for applying. Look for other open jobs in Galaxy Business.", `app-${a.id}`, "/biz/#/home");
     return json({ ok: true, message: `Declined ${a.name}.` });
   }
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_employees WHERE company_id = ${Number(c.id)} AND xuid <> ${a.xuid}`;
@@ -235,7 +255,8 @@ export async function appDecide(request, env, ctx, url, params) {
     await undoReferral(sql, ref); await undo();
     throw e;
   }
-  await sql`UPDATE company_applications SET status = 'accepted' WHERE id = ${Number(a.id)}`;
+  await sql`UPDATE company_applications SET status = 'accepted', note = ${note}, decided_at = now() WHERE id = ${Number(a.id)}`;
+  await tell(env, sql, [a.xuid], `You're hired at ${c.name}!`, `You're now ${a.title}${Number(a.wage_cents) ? ` (${dollars(Number(a.wage_cents))} per payday)` : ""}.${note ? ` ${note}` : ""}`, `app-${a.id}`, `/biz/#/m/${c.id}/overview`);
   await log(sql, Number(c.id), who.name, "hired", `${a.name}: ${a.title}${bonus > 0 ? `, referral bonus ${dollars(bonus)} on hold` : ""}`);
   await referralHired(env, sql, c, ref, bonus, a);
   return json({ ok: true, message: `${a.name} is now ${a.title}.${bonus > 0 ? ` The ${dollars(bonus)} referral bonus is on hold for 7 days.` : ""}` });

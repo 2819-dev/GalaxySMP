@@ -224,10 +224,11 @@ export function mountTeam(el, ctx) {
       h("p", { class: "tm-fine", text: `If someone you refer is hired and stays ${d.holdDays} days, you get the job's referral bonus (up to ${money(d.maxBonus)}). The Founder pays it when they hire; it is held, and paid automatically after ${d.holdDays} days.` })));
     if (d.applications) out.push(card(`Applications${d.applications.length ? ` · ${d.applications.length}` : ""}`, null, d.applications.length ? list(d.applications.map((a) => h("div", { class: "tm-row col" },
       h("div", { class: "tm-who" }, initial(a.name), h("div", {}, h("b", { text: a.name }), h("small", { text: `${a.job}${a.message ? ` · ${a.message}` : ""}` }))),
+      (a.answers || []).length ? h("dl", { class: "tm-answers" }, ...a.answers.flatMap((x) => [h("dt", { text: x.q }), h("dd", { text: x.a })])) : null,
       a.referredBy ? chip(`Referred by ${a.referredBy}${a.bonus ? ` · ${money(a.bonus)} bonus` : ""}`, a.bonus ? "accent" : "") : null,
       h("div", { class: "tm-btns" },
         h("button", { type: "button", class: "btn btn-primary", text: "Hire", onclick: () => hire(a) }),
-        h("button", { type: "button", class: "btn btn-secondary", text: "Decline", onclick: () => act(`/api/stocks/${cid}/applications/decide`, { id: a.id, accept: false }) }))))) : empty("No applications waiting.")));
+        h("button", { type: "button", class: "btn btn-secondary", text: "Decline", onclick: () => declineDialog(a) }))))) : empty("No applications waiting.")));
     out.push(card("Your referrals", null, d.mine.length ? list(d.mine.map((r) => refRow(r, true))) : empty("You haven't referred anyone yet.")));
     if (d.all) out.push(card("All referrals", null, d.all.length ? list(d.all.map((r) => refRow(r, true))) : empty("No referrals yet.")));
     return out;
@@ -238,6 +239,11 @@ export function mountTeam(el, ctx) {
     const lines = [`${a.name} joins as ${a.job} and shows on your team.`];
     if (a.bonus > 0) lines.push(`${moneyExact(a.bonus)} is taken from your balance now for ${a.referredBy}'s referral bonus.`, `It is held for ${REFERRAL_HOLD_DAYS} days and paid to ${a.referredBy} if ${a.name} is still here. If they leave early, you get it back.`, "The game server has to be online. If it isn't, nobody is hired and nothing is taken.");
     confirmDialog({ title: `Hire ${a.name}?`, lines, confirm: "Hire", onConfirm: async () => { return act(`/api/stocks/${cid}/applications/decide`, { id: a.id, accept: true }, () => ctx.reload?.(), true); } });
+  }
+  function declineDialog(a) {
+    const note = h("input", { class: "input", id: "tm-decline-note", maxlength: 200, placeholder: "Optional: a kind word or a reason" });
+    openDialog({ title: `Decline ${a.name}?`, body: h("div", { class: "form" }, field("Note for them", note, "They get a notification with it.")),
+      actions: [{ label: "Cancel" }, { label: "Decline", kind: "danger", onClick: async () => { return act(`/api/stocks/${cid}/applications/decide`, { id: a.id, accept: false, note: note.value }, undefined, true); } }] });
   }
   function referDialog(j) {
     const name = h("input", { class: "input", id: "tm-ref-name", maxlength: 32, placeholder: "Their Minecraft gamertag" });
@@ -253,10 +259,12 @@ export function mountTeam(el, ctx) {
     const wage = h("input", { class: "input", id: "tm-job-wage", type: "number", min: 0, max: data.limits.maxWage / 100, step: "1", value: "50" });
     const bonus = h("input", { class: "input", id: "tm-job-bonus", type: "number", min: 0, max: MAX_REFERRAL_BONUS / 100, step: "1", value: "0" });
     const desc = h("input", { class: "input", id: "tm-job-desc", maxlength: 120, placeholder: "Optional" });
+    const qs = [0, 1, 2].map((i) => h("input", { class: "input", id: `tm-job-q${i}`, maxlength: 100, placeholder: ["e.g. How many hours a week can you work?", "e.g. What have you built or sold before?", "Optional third question"][i] }));
     openDialog({
       title: "Post a job",
-      body: h("div", { class: "form" }, field("Title", title), field("Wage per payday, in dollars", wage), field("Referral bonus, in dollars", bonus, `0 to ${MAX_REFERRAL_BONUS / 100}. Paid by the Founder when a referred person is hired, and held for ${REFERRAL_HOLD_DAYS} days.`), field("Description", desc)),
-      actions: [{ label: "Cancel" }, { label: "Post job", kind: "primary", onClick: async () => { return act(`/api/stocks/${cid}/jobs`, { title: title.value, wage: Math.round(Number(wage.value) * 100), referralBonus: Math.round(Number(bonus.value) * 100), description: desc.value }, undefined, true); } }],
+      body: h("div", { class: "form" }, field("Title", title), field("Wage per payday, in dollars", wage), field("Referral bonus, in dollars", bonus, `0 to ${MAX_REFERRAL_BONUS / 100}. Paid by the Founder when a referred person is hired, and held for ${REFERRAL_HOLD_DAYS} days.`), field("Description", desc),
+        h("div", { class: "field", style: "display:grid;gap:8px" }, h("span", { class: "field-label", text: "Application form (optional)" }), ...qs, h("p", { class: "hint", text: "Up to 3 short questions every applicant answers, on the website and in game." }))),
+      actions: [{ label: "Cancel" }, { label: "Post job", kind: "primary", onClick: async () => { return act(`/api/stocks/${cid}/jobs`, { title: title.value, wage: Math.round(Number(wage.value) * 100), referralBonus: Math.round(Number(bonus.value) * 100), description: desc.value, questions: qs.map((q) => q.value) }, undefined, true); } }],
     });
   }
 

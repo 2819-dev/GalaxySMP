@@ -131,6 +131,9 @@ class Business:
                 form.add_button(ui.button("Deliveries", " · ".join(bits)), icon="textures/ui/gsmp_mi_send",
                                 on_click=lambda p: regs.my_orders(p, back=self.open))
         others = [c for c in companies if not c.get("role")]
+        ind = getattr(self.plugin, "industry", None)
+        if ind is not None:
+            form.add_button(ui.button("Find a job", "Companies that are hiring"), icon="textures/ui/gsmp_mi_search", on_click=ind.find_job)
         form.add_button(ui.button("Browse businesses", f"{len(others)} on the market" + (f" · {len(invited)} invite{'s' if len(invited) != 1 else ''}" if invited else "")),
                         icon="textures/ui/gsmp_mi_search", on_click=lambda p: self.browse(p, others))
         ui.close(form)
@@ -197,6 +200,14 @@ class Business:
             ready = (c.get("todo") or {}).get("payday")
             form.add_button(ui.button("§6Pay wages" if ready else "Wages", "Payday is ready" if ready else "Payday and automatic payday"),
                             icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.payroll(p, c))
+        ind = getattr(self.plugin, "industry", None)
+        if ind is not None and role in ("founder", "cofounder", "employee"):
+            form.add_button(ui.button("Goods", "Warehouse, factories, wholesale"), icon="textures/ui/gsmp_mi_build", on_click=lambda p: ind.goods(p, c))
+        if ind is not None and lead:
+            form.add_button(ui.button("Licenses", "Business licenses and permits"), icon="textures/ui/gsmp_mi_license", on_click=lambda p: ind.licenses(p, c))
+            form.add_button(ui.button("Locations", "Branches and franchises"), icon="textures/ui/gsmp_mi_map", on_click=lambda p: ind.locations(p, c))
+        if ind is not None and not role and biz.get("franchiseOpen"):
+            form.add_button(ui.button("Open a franchise", "Run your own company under this brand"), icon="textures/ui/gsmp_mi_business", on_click=lambda p: ind.open_franchise(p, c))
         regs = getattr(self.plugin, "registers", None)
         if regs is not None and regs.delivery_goods(cid):
             form.add_button(ui.button("Order for delivery", "A courier brings it to you"), icon="textures/ui/gsmp_mi_send",
@@ -254,6 +265,9 @@ class Business:
 
     def apply_form(self, player, c, job):
         cid = int(c["id"])
+        ind = getattr(self.plugin, "industry", None)
+        if ind is not None:   # the job's short form (its questions), then the message
+            return ind.apply_form(player, cid, job)
 
         def submit(p, data):
             try:
@@ -279,6 +293,8 @@ class Business:
         text = [ui.intro(f"{a['name']} wants to work as {a.get('job', 'an employee')}.")]
         if a.get("message"):
             text.append(f"§f\"{a['message']}\"")
+        for x in a.get("answers") or []:
+            text.append(f"§7{x.get('q', '')}§r\n§f{x.get('a', '')}")
         form = ActionForm(title=ui.title(a["name"], "money"), content=ui.page(text))
         form.add_button(ui.button("§aHire", f"As {a.get('job', 'an employee')}"), icon="textures/ui/gsmp_mi_check",
                         on_click=lambda p: self.act(p, f"/api/stocks/{cid}/applications/decide", {"id": a["id"], "accept": True}, lambda p2: self.company(p2, cid)))

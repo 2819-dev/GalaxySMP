@@ -1082,9 +1082,16 @@ class Cars:
         p = self.plans.get(str(pid))
         return p if p and p.get("open", True) else None
 
+    def licensed(self, plan):
+        """A company plan is only sold while its company holds an Insurance license (when staff require licenses)."""
+        bank = getattr(self.plugin, "bank", None)
+        if plan.get("server") or bank is None:
+            return True
+        return bank.licensed(plan.get("company"), "insurance")
+
     def all_plans(self):
         out = [self.plan(SERVER_PLAN)]
-        out += sorted((p for p in self.plans.values() if p.get("open", True)), key=lambda p: (p["weekly"], -p["cover"]))
+        out += sorted((p for p in self.plans.values() if p.get("open", True) and self.licensed(p)), key=lambda p: (p["weekly"], -p["cover"]))
         return out
 
     def policy(self, car):
@@ -1148,6 +1155,8 @@ class Cars:
         plan = self.plan(pid)
         if car is None or plan is None or car["xuid"] != str(player.xuid):
             return
+        if not self.licensed(plan):
+            return ui.say(player, "bad", f"{plan['name']} can't sell insurance right now (no Insurance license).")
         if not self.eco.charge(player, plan["weekly"]):
             return ui.say(player, "bad", f"The first week costs {money.fmt(plan['weekly'])}.")
         self.premium_to(plan, plan["weekly"], car)
@@ -1269,6 +1278,9 @@ class Cars:
                 return
             if weekly is None or weekly <= 0 or weekly > MAX_WEEKLY:
                 return ui.say(p, "bad", f"The weekly price is a number like 300, up to {money.fmt(MAX_WEEKLY)}.")
+            bank = getattr(self.plugin, "bank", None)
+            if not stop and bank is not None and not bank.licensed(company["id"], "insurance"):
+                return ui.say(p, "bad", f"{company['name']} needs an Insurance license first. Apply in /business > {company['name']} > Licenses.")
             new = dict(rec, id=str(company["id"]), company=int(company["id"]), name=f"{company['name']} Insurance", ticker=company.get("ticker", ""),
                        owner=str(p.xuid), owner_name=p.name, weekly=int(weekly), cover=cover, open=not stop)
             self.save_plan(new)

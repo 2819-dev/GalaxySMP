@@ -72,3 +72,7 @@
   .tm-btns { width: 100%; }
   .tm-btns .btn { flex: 1 1 auto; }
 }
+.tm-answers { flex-basis: 100%; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: .86rem; }
+.tm-answers dt { color: var(--text-3); }
+.tm-answers dd { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+@media (max-width: 560px) { .tm-answers { grid-template-columns: 1fr; } .tm-answers dd { margin-bottom: 6px; } }

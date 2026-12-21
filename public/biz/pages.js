@@ -29,6 +29,7 @@ export function homePage(page, { me, biz, toast }) {
   mountInto(strips, "Popular in the showcase", "showcase", "showcaseStrip", ctx, { wide: true, hideIfEmpty: true });
   mountInto(strips, "Trending skills", "trust", "mountTrendingSkills", ctx, { hideIfEmpty: true });
   mountInto(strips, "Work that needs you", "gigs", "mountGigWidget", ctx, { wide: true, hideIfEmpty: true });
+  mountInto(strips, "Companies hiring", "industry", "mountOpenings", ctx, { wide: true, hideIfEmpty: true });
   const add = async (...a) => { const s = await mountInto(grid, ...a); if (s) stops.push(s); };
   // all sections load side by side; a missing or failing one just doesn't show
   add("Today", "insights", "mountBriefing", ctx, { wide: true });
@@ -151,6 +152,7 @@ export function adminPage(page, { toast }) {
   loadCss("rep");
   safeMount(rep.body, "rep", "mountRepAdmin", ctx);
   const more = h("div", {}); page.append(more);
+  mountInto(more, "Licenses and permits (government)", "industry", "mountLicenseAdmin", ctx, { wide: true });
   mountInto(more, "Gig disputes", "gigs", "mountGigsAdmin", ctx, { wide: true });
   mountInto(more, "Showcase reports", "showcase", "mountShowcaseAdmin", ctx, { wide: true });
   mountInto(more, "Plans and passes", "plans", "mountPlansAdmin", ctx, { wide: true });

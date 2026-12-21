@@ -76,6 +76,9 @@ class Bank:
         self.deposits = list(box.get("deposits") or [])
         self.places = dict(self.eco.get_config(PLACES) or {})   # "dim:x:y:z" -> {kind, bank, bank_name}
         self.unbanked = set()      # companies with no bank account: they can't take money (the website says which)
+        self.licenses_required = False   # business licenses (Galaxy Business > Licenses): the website says if they're needed
+        self.licenses = {}         # company id -> set of license kinds in force (factory, gas_station, insurance, ...)
+        self.vendors = []          # street vendor permits in force today: [{company, xuids, dim, x, z, ends}]
         self.cards = {}            # xuid -> [{id, last4, available, mode, frozen, label, kind, color, bank, network, primary}]
         self.at = {}               # player uuid -> (place, time): the ATM or counter their menu was opened at
         self.last_tap = {}
@@ -188,6 +191,30 @@ class Bank:
             return int(company) not in self.unbanked
         except (TypeError, ValueError):
             return True
+
+    def licensed(self, company, kind):
+        """Does this company hold a business license of this kind (Galaxy Business > Licenses)? Always yes while staff have
+        licenses switched off. No company at all never has one."""
+        if not self.licenses_required:
+            return True
+        try:
+            return kind in self.licenses.get(int(company), set())
+        except (TypeError, ValueError):
+            return False
+
+    def vendor_permit(self, xuid, dim=None, x=None, z=None, near=64):
+        """A street vendor permit in force today for a company this player runs (or their own permit). With a place on
+        the permit, only within `near` blocks of it. Returns the permit or None."""
+        for v in self.vendors:
+            if str(xuid) not in [str(q) for q in v.get("xuids") or []]:
+                continue
+            if v.get("x") is not None and x is not None:
+                if v.get("dim") and dim and str(v["dim"]).lower() not in str(dim).lower():
+                    continue
+                if abs(int(v["x"]) - int(x)) > near or abs(int(v["z"]) - int(z)) > near:
+                    continue
+            return v
+        return None
 
     def company_sale(self, company, cents, memo, owner, owner_name):
         """A sale for a company: goes to its bank account (through the website)."""
@@ -304,6 +331,8 @@ class Bank:
                         out["cards"] = lists
                         if a.get("unbanked") is not None:
                             out["unbanked"] = a.get("unbanked")
+                        if a.get("licenses") is not None:
+                            out["licenses"] = {"required": bool(a.get("licensesRequired")), "map": a.get("licenses") or {}, "vendors": a.get("vendors") or []}
                 if places is not None:
                     st, a = self.plugin._request("/api/plugin/bank/places", {"places": places})
                     out["places"] = st == 200
@@ -322,6 +351,11 @@ class Bank:
             self.charges = [c for c in self.charges if c["ref"] not in done]
         if out.get("unbanked") is not None:
             self.unbanked = {int(x) for x in out["unbanked"] if str(x).isdigit()}
+        if out.get("licenses") is not None:
+            lic = out["licenses"]
+            self.licenses_required = lic["required"]
+            self.licenses = {int(k): set(v or []) for k, v in lic["map"].items() if str(k).isdigit()}
+            self.vendors = [v for v in lic["vendors"] if isinstance(v, dict)]
         rejected = set(out["rejected"])
         for d in self.deposits:
             if d["ref"] in rejected:   # the company is gone: the money goes to the owner's balance

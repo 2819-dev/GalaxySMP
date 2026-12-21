@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.144.0"
+VERSION = "2.145.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -288,6 +288,8 @@ class GalaxyLink(Plugin):
         self.trades = Trades(self)
         from endstone_galaxylink.business import Business
         self.business = Business(self)
+        from endstone_galaxylink.industry import Industry
+        self.industry = Industry(self)  # /business > Goods, Licenses, Locations; Find a job (website: routes/industry.js)
         from endstone_galaxylink.bank import Bank
         self.bank = Bank(self)        # Galaxy Bank: /bank, Galaxy Card payments, company sales into company accounts
         self.npcs = NpcManager(self)

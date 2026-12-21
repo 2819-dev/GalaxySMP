@@ -1,0 +1,32 @@
+-- Galaxy Business industry: business licenses and permits, the warehouse, factories, wholesale, branches and franchises,
+-- and job application forms (src/routes/industry.js). (Also in src/lib/autoschema.js, which runs it by itself.)
+CREATE TABLE IF NOT EXISTS biz_licenses (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, kind text NOT NULL, status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'denied', 'revoked', 'expired')), note text NOT NULL DEFAULT '', staff_note text NOT NULL DEFAULT '', fee_cents bigint NOT NULL DEFAULT 0, applied_by text NOT NULL DEFAULT '', decided_by text NOT NULL DEFAULT '', decided_at timestamptz, expires_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
+CREATE UNIQUE INDEX IF NOT EXISTS biz_licenses_open_idx ON biz_licenses (company_id, kind) WHERE status IN ('pending', 'active');
+CREATE INDEX IF NOT EXISTS biz_licenses_status_idx ON biz_licenses (status, id);
+CREATE TABLE IF NOT EXISTS biz_permits (id bigserial PRIMARY KEY, company_id bigint REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, kind text NOT NULL, title text NOT NULL, details text NOT NULL DEFAULT '', place text NOT NULL DEFAULT '', dim text, x integer, y integer, z integer, starts_on date NOT NULL, ends_on date NOT NULL, status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'denied', 'revoked', 'cancelled')), fee_cents bigint NOT NULL DEFAULT 0, staff_note text NOT NULL DEFAULT '', decided_by text NOT NULL DEFAULT '', decided_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS biz_permits_status_idx ON biz_permits (status, ends_on);
+CREATE INDEX IF NOT EXISTS biz_permits_xuid_idx ON biz_permits (xuid, id DESC);
+CREATE TABLE IF NOT EXISTS biz_stock (company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, item text NOT NULL, count integer NOT NULL DEFAULT 0 CHECK (count >= 0), PRIMARY KEY (company_id, item));
+CREATE TABLE IF NOT EXISTS biz_goods_log (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, ref text UNIQUE, kind text NOT NULL, item text NOT NULL, count integer NOT NULL, actor text NOT NULL DEFAULT '', memo text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS biz_goods_log_company_idx ON biz_goods_log (company_id, id DESC);
+CREATE TABLE IF NOT EXISTS biz_factories (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, name text NOT NULL, made integer NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS biz_factory_orders (id bigserial PRIMARY KEY, factory_id bigint NOT NULL REFERENCES biz_factories(id) ON DELETE CASCADE, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, recipe text NOT NULL, batches integer NOT NULL, secs integer NOT NULL, starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'done', 'cancelled')), by_name text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS biz_factory_orders_idx ON biz_factory_orders (factory_id, status, ends_at);
+CREATE TABLE IF NOT EXISTS biz_wholesale (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, item text NOT NULL, unit_cents bigint NOT NULL, left_count integer NOT NULL CHECK (left_count >= 0), min_buy integer NOT NULL DEFAULT 1, sold integer NOT NULL DEFAULT 0, open boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS biz_wholesale_open_idx ON biz_wholesale (open, item);
+CREATE TABLE IF NOT EXISTS biz_wholesale_sales (id bigserial PRIMARY KEY, listing_id bigint REFERENCES biz_wholesale(id) ON DELETE SET NULL, seller_id bigint REFERENCES companies(id) ON DELETE SET NULL, buyer_id bigint REFERENCES companies(id) ON DELETE SET NULL, item text NOT NULL, count integer NOT NULL, total_cents bigint NOT NULL, by_name text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS biz_branches (id bigserial PRIMARY KEY, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, name text NOT NULL, place text NOT NULL DEFAULT '', dim text, x integer, y integer, z integer, manager_xuid text, manager_name text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS biz_franchise_apps (id bigserial PRIMARY KEY, brand_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, company_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL, message text NOT NULL DEFAULT '', place text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined', 'withdrawn')), created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz);
+CREATE UNIQUE INDEX IF NOT EXISTS biz_franchise_apps_open_idx ON biz_franchise_apps (brand_id, company_id) WHERE status = 'pending';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS franchise_of bigint REFERENCES companies(id) ON DELETE SET NULL;
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS franchise_since timestamptz;
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS franchise_place text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS franchise_open boolean NOT NULL DEFAULT false;
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS royalty_bp integer NOT NULL DEFAULT 0;
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS franchise_fee_cents bigint NOT NULL DEFAULT 0;
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS franchise_pitch text NOT NULL DEFAULT '';
+ALTER TABLE company_jobs ADD COLUMN IF NOT EXISTS questions jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE company_applications ADD COLUMN IF NOT EXISTS answers jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE company_applications ADD COLUMN IF NOT EXISTS note text NOT NULL DEFAULT '';
+ALTER TABLE company_applications ADD COLUMN IF NOT EXISTS decided_at timestamptz;
+INSERT INTO schema_migrations (version) VALUES ('0142_industry') ON CONFLICT DO NOTHING;

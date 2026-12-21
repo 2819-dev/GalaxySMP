@@ -447,8 +447,9 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
 
   function applyDialog(id, j) {
     const msg = h("textarea", { class: "input", rows: 3, maxlength: 140, placeholder: "Tell them why you'd be great (optional)", "aria-label": "Message" });
-    openDialog({ title: `Apply: ${j.title}`, body: h("div", { class: "form" }, field("Message to the Founder", msg)),
-      actions: [{ label: "Cancel" }, { label: "Send", kind: "primary", onClick: async () => { const r = await postJson(`/api/stocks/${id}/jobs/apply`, { id: j.id, message: msg.value }); toast(r.message); } }] });
+    const answers = (j.questions || []).map((q) => h("textarea", { class: "input", rows: 2, maxlength: 200, "aria-label": q }));
+    openDialog({ title: `Apply: ${j.title}`, body: h("div", { class: "form" }, ...(j.questions || []).map((q, i) => field(q, answers[i])), field("Message to the Founder", msg)),
+      actions: [{ label: "Cancel" }, { label: "Send", kind: "primary", onClick: async () => { const r = await postJson(`/api/stocks/${id}/jobs/apply`, { id: j.id, message: msg.value, answers: answers.map((a) => a.value) }); toast(r.message); } }] });
   }
 
   function dividendDialog(c, id) {

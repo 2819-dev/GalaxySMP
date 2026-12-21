@@ -152,7 +152,8 @@ export function manageDialog({ id, toast, onChange }) {
     const desc = h("input", { class: "input", maxlength: 120, placeholder: "What will they do?", "aria-label": "Description" });
     return h("div", { class: "sx-pane" },
       bz.applications.length ? h("div", { class: "sx-holders" }, h("b", { text: "Applications" }), ...bz.applications.map((a) => h("div", { class: "sx-app" },
-        h("span", {}, h("b", { text: a.name }), ` applied for ${a.job}`, a.message ? h("span", { class: "text-3 small", text: `: “${a.message}”` }) : null),
+        h("span", {}, h("b", { text: a.name }), ` applied for ${a.job}`, a.message ? h("span", { class: "text-3 small", text: `: “${a.message}”` }) : null,
+          ...(a.answers || []).map((x) => h("span", { class: "text-3 small", style: "display:block", text: `${x.q} ${x.a}` }))),
         bz.isFounder ? h("span", { class: "sx-mine-actions" },
           h("button", { type: "button", class: "btn btn-primary", text: "Hire", onclick: () => run("applications/decide", { id: a.id, accept: true }) }),
           h("button", { type: "button", class: "btn btn-secondary", text: "Decline", onclick: () => run("applications/decide", { id: a.id, accept: false }) })) : null)))

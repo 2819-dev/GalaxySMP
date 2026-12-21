@@ -134,13 +134,25 @@ def register_companies(data, op=False):
 
 
 def may_own(plugin, p, plot):
-    """Who can set up a register here: the owner of a player plot, or (in a protected area, which has no owner) staff
-    and players on the area's bypass list."""
+    """Who can set up a register here: the owner of a player plot, or (in a protected area, which has no owner) staff,
+    players on the area's bypass list, and street vendors (a Street vendor permit from Galaxy Business > Licenses, in force
+    today and, if the permit names a place, near it)."""
     if plot is None:
         return False
     if plot.get("kind") == "area":
-        return bool(p.is_op) or plugin.plots.bypasses(p, plot)
+        return bool(p.is_op) or plugin.plots.bypasses(p, plot) or vendor_here(plugin, p)
     return plot.get("owner") == str(p.xuid)
+
+
+def vendor_here(plugin, p):
+    bank = getattr(plugin, "bank", None)
+    if bank is None:
+        return False
+    try:
+        loc = p.location
+        return bank.vendor_permit(p.xuid, p.dimension.name, int(loc.x), int(loc.z)) is not None
+    except Exception:
+        return False
 
 
 def still_valid(r, plot):
@@ -222,6 +234,11 @@ class Registers:
             if may_own(self.plugin, p, plot):
                 return self.setup(p, k, plot)
             return p.send_message("§7This Cash Register isn't set up. The owner of the plot it's in can tap it to set it up.")
+        if r.get("vendor") and not self.vendor_open(r):
+            if r["owner"] == str(p.xuid):
+                p.send_message("§eYour street vendor permit isn't in force today, so customers can't buy here. Apply for a new one in /business > Licenses.")
+                return self.owner_menu(p, k)
+            return p.send_message("§7This stall is closed today.")
         if r["owner"] == str(p.xuid):
             return self.owner_menu(p, k)
         if r.get("company"):
@@ -231,6 +248,12 @@ class Registers:
                 return self.staff_menu(p2, k, jobs) if jobs else self.customer_menu(p2, k)
             return self.entry_for(p, r["company"], got)
         self.customer_menu(p, k)
+
+    def vendor_open(self, r):
+        bank = getattr(self.plugin, "bank", None)
+        if bank is None:
+            return True
+        return bank.vendor_permit(r["owner"], r.get("dim"), r.get("x"), r.get("z")) is not None
 
     # ---------- products: the plot's shop chests ----------
     def products(self, r):
@@ -287,6 +310,8 @@ class Registers:
                         "company": int(c["id"]) if c else None, "company_name": c["name"] if c else None, "ticker": c["ticker"] if c else None,
                         "name": name or "Checkout", "rule": RULES[ri][0] if c else "owner", "cut": cut, "self": selfc,
                         "delivery": deliver, "fee": fee})
+            # set up in a public area only because of a street vendor permit: the stall opens on the permit's days
+            reg["vendor"] = now_plot.get("kind") == "area" and not p2.is_op and not self.plugin.plots.bypasses(p2, now_plot)
             self.regs[k] = reg
             self.save()
             who = {"cashier": "employees with \"Cashier\" in their job title", "team": "your whole team", "owner": "only you"}[reg["rule"]]

@@ -620,6 +620,8 @@ export async function companyIncome(env, sql, companyId, cents, kind, memo, ref 
   const acct = await companyAccount(sql, Number(c.id), c.name);
   const bal = await credit(sql, acct.id, cents, kind, memo, ref);
   if (bal === null) return true;   // already counted (same ref)
+  // a franchise pays its brand the royalty share first (industry.js)
+  if (kind !== "royalty") await import("./industry.js").then((m) => m.takeRoyalty(sql, Number(c.id), cents, kind, acct.id)).catch((e) => console.error("royalty failed", e));
   const [loan] = await sql`SELECT * FROM bank_loans WHERE company_id = ${Number(c.id)} AND kind = 'business' AND status <> 'paid' ORDER BY id LIMIT 1`;
   if (loan) await payLoan(env, sql, loan, acct.id, Math.floor((cents * BIZ_SALES_SHARE_BP) / 10_000), `${BIZ_SALES_SHARE_BP / 100}% of a sale to loan #${loan.id}`).catch((e) => console.error("loan share failed", e));
   return true;
@@ -827,7 +829,8 @@ export async function pluginCards(request, env) {
   const sql = await pluginOnly(request, env);
   const body = await readJson(request, 65536);
   const xuids = (Array.isArray(body.xuids) ? body.xuids : []).map(String).filter((x) => /^\d{1,20}$/.test(x)).slice(0, 200);
-  if (!xuids.length) return json({ ok: true, cards: {}, lists: {}, unbanked: await unbankedCompanies(sql) });
+  const industry = await import("./industry.js").then((m) => m.pluginInfo(sql)).catch((e) => { console.error("license info failed", e); return {}; });
+  if (!xuids.length) return json({ ok: true, cards: {}, lists: {}, unbanked: await unbankedCompanies(sql), ...industry });
   const cfg = await settings(sql);
   const [rows, checks] = await Promise.all([
     sql`SELECT c.*, b.name AS bank_name, n.name AS network_name, (SELECT balance_cents FROM bank_accounts a WHERE a.kind = 'company' AND a.company_id = c.company_id) AS company_balance,
@@ -845,7 +848,7 @@ export async function pluginCards(request, env) {
     (lists[c.xuid] ||= []).push(one);
     if (!cards[c.xuid]) cards[c.xuid] = one;
   }
-  return json({ ok: true, cards, lists, unbanked: await unbankedCompanies(sql) });
+  return json({ ok: true, cards, lists, unbanked: await unbankedCompanies(sql), ...industry });
 }
 
 // POST /api/plugin/bank/card-charges { charges: [{ ref, xuid, last4, cents, merchant }] } -> { done: [refs] }

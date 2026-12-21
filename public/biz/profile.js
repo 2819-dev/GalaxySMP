@@ -62,6 +62,11 @@ export function profilePage(page, { id, toast, biz }) {
       root.append(sbox);
       import("/biz/commerce.js").then(async (m) => { const el = sbox.lastChild; await m.mountStorefront(el, { company: { id }, toast }); if (!el.children.length) sbox.remove(); }).catch(() => sbox.remove());
     }
+    if (d.company.status === "active" && !root.querySelector(".bp-industry")) {
+      const ibox = h("div", { class: "bp-industry" });
+      root.append(ibox);
+      import("/biz/industry.js").then((m) => m.mountCompanyExtras(ibox, { id, toast })).catch(() => ibox.remove());
+    }
     if (!rep) return;
     try {
       const m = await import("/biz/rep.js");
@@ -158,13 +163,9 @@ export function profilePage(page, { id, toast, biz }) {
   }
 
   function careers() {
-    const apply = (j) => {
-      const msg = h("textarea", { class: "input", rows: 3, maxlength: 140, placeholder: "Why would you be great? (optional)" });
-      openDialog({ title: `Apply: ${j.title}`, body: h("div", { class: "form" }, field("Message", msg)),
-        actions: [{ label: "Cancel" }, { label: "Send", kind: "primary", onClick: async () => { const r = await postJson(`/api/stocks/${id}/jobs/apply`, { id: j.id, message: msg.value }); toast(r.message); await load(); } }] });
-    };
+    const apply = (j) => import("/biz/industry.js").then((m) => m.applyDialog(j, id, async (r) => { toast(r.message); await load(); }));
     return h("div", { class: "bp-card" }, h("h2", { text: "Open positions" }),
-      bz.jobs.length ? h("div", { class: "bp-list" }, ...bz.jobs.map((j) => h("div", {}, h("span", {}, h("b", { text: j.title }), h("br"), h("small", { class: "text-3", text: `${money(j.wage)} per payday${j.description ? ` · ${j.description}` : ""}` })),
+      bz.jobs.length ? h("div", { class: "bp-list" }, ...bz.jobs.map((j) => h("div", {}, h("span", {}, h("b", { text: j.title }), h("br"), h("small", { class: "text-3", text: `${money(j.wage)} per payday${j.description ? ` · ${j.description}` : ""}${j.questions?.length ? ` · ${j.questions.length}-question form` : ""}` })),
         j.applied ? h("span", { class: "bp-pill", text: j.applied === "accepted" ? "Hired" : j.applied === "declined" ? "Declined" : "Applied" }) : bz.canApply ? h("button", { type: "button", class: "btn btn-secondary", text: "Apply", onclick: () => apply(j) }) : null))) : h("p", { class: "sx-empty", text: "No open positions right now." }));
   }
 

@@ -52,6 +52,14 @@ class Fuel:
     def cars(self):
         return self.plugin.cars
 
+    def licensed(self, st):
+        """A station sells fuel to drivers only when its company holds a Gas station license (while staff require
+        licenses: Galaxy Business > Licenses). The owner can always fill up their own cars at the wholesale price."""
+        bank = getattr(self.plugin, "bank", None)
+        if bank is None or not getattr(bank, "licenses_required", False):
+            return True
+        return bool(st.get("company")) and bank.licensed(st["company"], "gas_station")
+
     # ---------- the pump item ----------
     def buy_pump(self, player):
         if not self.eco.charge(player, self.PUMP_PRICE):
@@ -163,6 +171,10 @@ class Fuel:
                 st2["company"], st2["company_name"] = (int(c["id"]), c["name"]) if c else (None, None)
                 self.save()
                 ui.say(p3, "good", f"Sales go to {c['name']}'s bank account." if c else "Sales go to your own balance.")
+                if not self.licensed(st2):
+                    ui.say(p3, "warn", (f"{c['name']} needs a Gas station license before drivers can buy fuel here."
+                                        if c else "To sell fuel, link the station to a company with a Gas station license.")
+                           + " Apply in /business > your company > Licenses.")
             p2.send_form(ModalForm(title=ui.title("Station owner", "money"), controls=[
                 Dropdown("Who gets the sales?", names, cur)], submit_button="Save", on_submit=submit))
         biz.ask(p, "GET", "/api/stocks", None, got, busy=False)
@@ -188,6 +200,11 @@ class Fuel:
                  ui.kv("Price", f"{money.fmt(price)} per 1%" + (" §7(wholesale, it's your station)" if owner else ""))]
         if owner:
             lines.append(ui.kv("Sold", f"{st.get('sold', 0)}%") + "\n" + ui.kv("Profit", money.fmt(st.get("profit", 0))))
+            if not self.licensed(st):
+                lines.append("§cDrivers can't buy fuel here yet: link the station to a company with a Gas station license"
+                             " (/business > your company > Licenses).")
+        elif not self.licensed(st):
+            lines.append("§cThis station is closed: it doesn't have a gas station license.")
         if not cars:
             lines.append("§7Park your car within a few blocks of the pump, then tap it again.")
         form = ActionForm(title=ui.title("Gas station", "money"), content=ui.page(lines))
@@ -245,6 +262,8 @@ class Fuel:
         if pct < 1:
             return ui.say(p, "info", "The tank is full.")
         owner = st["owner"] == str(p.xuid)
+        if not owner and not self.licensed(st):
+            return ui.say(p, "bad", "This station is closed: it doesn't have a gas station license.")
         price = WHOLESALE if owner else st["price"]
         total, profit = sale_split(price, pct)
         if not self.eco.charge(p, total):

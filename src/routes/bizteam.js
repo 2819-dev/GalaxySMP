@@ -471,7 +471,7 @@ export async function referralsView(request, env, ctx, url, params) {
     sql`SELECT id, title, wage_cents, referral_cents, description FROM company_jobs WHERE company_id = ${id}::bigint AND open ORDER BY id DESC`,
     sql`SELECT r.*, j.title AS job FROM company_referrals r LEFT JOIN company_jobs j ON j.id = r.job_id WHERE r.company_id = ${id}::bigint AND r.referrer_xuid = ${who.xuid}::text ORDER BY r.id DESC LIMIT 30`,
     manager ? sql`SELECT r.*, j.title AS job FROM company_referrals r LEFT JOIN company_jobs j ON j.id = r.job_id WHERE r.company_id = ${id}::bigint ORDER BY r.id DESC LIMIT 60` : [],
-    perms.has("applications") ? sql`SELECT a.id, a.name, a.message, j.title, j.referral_cents, r.referrer_name, r.id AS ref_id
+    perms.has("applications") ? sql`SELECT a.id, a.name, a.message, a.answers, j.title, j.referral_cents, r.referrer_name, r.id AS ref_id
                                       FROM company_applications a JOIN company_jobs j ON j.id = a.job_id
                                       LEFT JOIN company_referrals r ON r.job_id = a.job_id AND r.referee_xuid = a.xuid AND r.status = 'open' AND r.created_at > now() - interval '30 days'
                                      WHERE a.company_id = ${id}::bigint AND a.status = 'pending' ORDER BY a.id` : [],
@@ -480,7 +480,7 @@ export async function referralsView(request, env, ctx, url, params) {
     ok: true, isFounder, canManage: manager, holdDays: REFERRAL_HOLD_DAYS, maxBonus: MAX_REFERRAL_BONUS,
     jobs: jobs.map((j) => ({ id: Number(j.id), title: j.title, wage: Number(j.wage_cents), bonus: Number(j.referral_cents || 0), description: j.description })),
     mine: mine.map(refRow), all: manager ? all.map(refRow) : null,
-    applications: perms.has("applications") ? apps.map((a) => ({ id: Number(a.id), name: a.name, message: a.message, job: a.title, referredBy: a.referrer_name || "", bonus: a.referrer_name ? Number(a.referral_cents || 0) : 0 })) : null,
+    applications: perms.has("applications") ? apps.map((a) => ({ id: Number(a.id), name: a.name, message: a.message, answers: Array.isArray(a.answers) ? a.answers : [], job: a.title, referredBy: a.referrer_name || "", bonus: a.referrer_name ? Number(a.referral_cents || 0) : 0 })) : null,
   });
 }
 // POST /api/biz/team/:id/referrals { jobId, name, note }   (anyone who can see the company)
