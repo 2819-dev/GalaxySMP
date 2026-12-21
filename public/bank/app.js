@@ -5,6 +5,7 @@ import { h, getJson, postJson } from "/js/dialog.js";
 import { toast } from "/js/site.js";
 import { mountBank, TABS } from "/js/bank.js";
 import { icon } from "/js/bank-icons.js";
+import { networkMark } from "/js/network-marks.js";
 
 const app = document.getElementById("app");
 const MAIN = /(^|\.)galaxymc\.us$/.test(location.hostname) ? "https://galaxymc.us" : "";
@@ -17,10 +18,14 @@ let me = null, runs = false, bank = null, current = "home";
 
 if ("serviceWorker" in navigator && location.hostname.startsWith("bank.")) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
+// the Galaxy Bank wordmark (white, takes the text colour)
+function wordmark(cls) { const el = h("span", { class: cls, role: "img", "aria-label": "Galaxy Bank" }); el.innerHTML = networkMark("Galaxy Bank"); return el; }
+const logoLink = () => h("a", { class: "gb-brand", href: "#/home", "aria-label": "Galaxy Bank home" }, h("img", { src: "/bank/icon-192.png", alt: "", width: 34, height: 34 }), wordmark("gb-brandlogo"));
+
 function signIn(msg = "") {
   app.replaceChildren(h("div", { class: "gb-auth" }, h("div", { class: "gb-auth-card" },
     h("img", { class: "gb-logo", src: "/bank/icon-192.png", alt: "", width: 56, height: 56 }),
-    h("h1", { text: "Galaxy Bank" }),
+    wordmark("gb-authlogo"),
     h("p", { text: "Your accounts, cards, loans and credit score, and business banking, in one app." }),
     msg ? h("p", { class: "form-error", role: "alert", text: msg }) : null,
     h("a", { class: "btn btn-primary", href: `${MAIN}/id?to=bank`, text: "Sign in with Galaxy ID" }),
@@ -44,7 +49,7 @@ const known = (k) => navItems().some(([x]) => x === k) || k in SUBPAGES;
 
 function shell() {
   const side = h("nav", { class: "gb-side", "aria-label": "Galaxy Bank" },
-    h("a", { class: "gb-brand", href: "#/home" }, h("img", { src: "/bank/icon-192.png", alt: "", width: 34, height: 34 }), h("span", {}, h("b", { text: "Galaxy Bank" }), h("small", { text: "GalaxySMP" }))),
+    logoLink(),
     h("div", { class: "gb-links" }, ...[...new Set(navItems().map((x) => x[3]))].map((g) => h("div", { class: "gb-group" }, h("span", { class: "gb-group-name", text: g }),
       ...navItems().filter((x) => x[3] === g).map(([k, ic, l]) => h("a", { class: "gb-link", href: `#/${k}`, "data-r": k }, icon(ic, 19), h("span", { text: l })))))),
     h("div", { class: "gb-me" },

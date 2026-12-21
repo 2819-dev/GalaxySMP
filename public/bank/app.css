@@ -72,3 +72,6 @@ button.gb-link, button.gb-tab { border: 0; background: none; font: inherit; curs
 .gb-sheet-card { width: 100%; display: grid; gap: 2px; padding: 12px 12px calc(84px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #0d1330; border-top: 1px solid rgba(255, 255, 255, .08); }
 @media (max-width: 860px) { button.gb-tab { font: 600 .68rem var(--font, inherit); text-align: center; width: auto; } }
 @media (min-width: 861px) { .gb-sheet { display: none !important; } }
+.gb-brandlogo svg { display: block; height: 30px; width: 127px; }
+.gb-authlogo { color: #fff; }
+.gb-authlogo svg { display: block; height: 52px; width: 220px; margin: 4px auto; }

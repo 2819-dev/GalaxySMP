@@ -1625,6 +1625,11 @@ Find it at galaxymc.us/partner.`,
     title: "Space Express has a new look",
     body: `The Space Express card network has its own wordmark: SPACE in bold, wide letters with EXPRESS set small underneath. It now appears on every Space Express card in #Bank and the Galaxy Bank app, in place of the plain network name. The contactless mark on cards now also shows on light designs.`,
   },
+  {
+    id: "2026-12-21-galaxy-bank-logo",
+    title: "Galaxy Bank has a new logo",
+    body: `Galaxy Bank has its own logo: GALAXY in bold, wide letters, with BANK set small underneath. It now appears on every Galaxy Bank card, on your balance in #Bank, and across the Galaxy Bank app, in the same style as the Space Express mark.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

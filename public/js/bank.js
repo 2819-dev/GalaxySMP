@@ -4,7 +4,7 @@ import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
 import { loanQuote, BANDS, SCORE_MIN, SCORE_MAX, CONTRACT_DAYS } from "/js/bank-math.js";
 import { icon } from "/js/bank-icons.js";
-import { networkMark } from "/js/network-marks.js";
+import { networkMark, markRatio } from "/js/network-marks.js";
 import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, CARD_STARTS, renderCard, cardStyle as cardStyleOf } from "/js/card-designs.js";
 
 // [view, icon, label, group]: the app's sidebar puts them under their group
@@ -110,7 +110,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     const main = (data.cards || [])[0];
     view.append(
       h("section", { class: "bk-hero", style: `--cc:${data.bank.color}` },
-        h("div", { class: "bk-hero-top" }, h("span", { class: "bk-hero-bank" }, h("i", { "aria-hidden": "true" }), h("b", { text: data.bank.name })),
+        h("div", { class: "bk-hero-top" }, h("span", { class: "bk-hero-bank" }, ...(networkMark(data.bank.name) ? [bankEl(data.bank.name, "bk-herologo")] : [h("i", { "aria-hidden": "true" }), h("b", { text: data.bank.name })])),
           h("span", { class: "bk-hero-links" }, bare ? null : h("a", { class: "bk-link", href: "https://bank.galaxymc.us/", target: "_blank", rel: "noopener", text: "Open the app" }),
             h("button", { type: "button", class: "bk-link", text: "Change bank", onclick: goBanks }))),
         h("span", { class: "sx-k", text: "Total in the bank" }),
@@ -240,6 +240,14 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     el.innerHTML = svg; // our own fixed artwork
     return el;
   };
+  // a bank's logo when it has one (sized by --mh, the height), otherwise its name in capitals
+  const bankEl = (bank, cls = "bk-brand") => {
+    const svg = networkMark(bank);
+    if (!svg) return h("span", { class: cls, text: (bank || "Bank").toUpperCase() });
+    const el = h("span", { class: `${cls} bk-bankmark`, title: bank, role: "img", "aria-label": bank, style: `--mr:${markRatio(bank).toFixed(3)}` });
+    el.innerHTML = svg; // our own fixed artwork
+    return el;
+  };
   const cardArt = (c, small = false) => {
     const look = c.design ? renderCard(c.design, c.bank || "") : null;
     const st = look?.style || {};
@@ -257,7 +265,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     }
     const num = st.number === "none" ? "" : st.number === "last4" || small ? `•••• ${c.last4}` : `•••• •••• •••• ${c.last4}`;
     el.append(
-      h("span", { class: "bk-ctop" }, h("span", { class: "bk-brand", text: (c.bank || "Bank").toUpperCase() }),
+      h("span", { class: "bk-ctop" }, bankEl(c.bank),
         c.frozen ? h("span", { class: "bk-flag", text: "Frozen" }) : c.primary && !small ? h("span", { class: "bk-flag", text: "Main card" }) : null),
       small || st.chip === false ? (small ? null : h("i", { class: "bk-chip bk-chip-off", "aria-hidden": "true" })) : h("span", { class: "bk-chiprow" }, h("i", { class: "bk-chip", "aria-hidden": "true" }),
         st.contactless === false ? null : h("i", { class: "bk-nfc", "aria-hidden": "true" })),
