@@ -174,6 +174,48 @@ house["listing"] = {"type": "rent", "price": 1000, "maxDays": 7, "at": 0}
 plugin.economy.bal["200"] = 10000
 pp.from_website({"op": "rent", "id": house["id"], "xuid": "200", "days": 2, "price": 1000, "agent": agent, "req": "d"})
 ok(sent[-1]["ok"] and sent[-1]["commission"] == 0 and plugin.economy.bal["300"] == 52000, "an agent hired by the old owner gets nothing")
+# ---------- roommates ----------
+plots.give_tool = lambda p, k: None
+apt = plots.new_apartment(plots.apartment_box("Overworld", 0, 0, 9, 9, 80, 5)[0], "Tower 3A", "all", 0, 900, "staff")
+apt["status"] = "ready"
+cat, dan, eve = Player("Cat", "300"), Player("Dan", "400"), Player("Eve", "500")
+plugin.server.online_players = [cat, dan, eve]
+plugin.economy.bal.update({"300": 10 ** 6, "400": 1000, "500": 0})
+plots.claim(cat, apt["id"], days=1)
+plots.accept(dan, apt["id"], "300")
+ok("400" in apt["roommates"] and plots.role(dan, apt) == "builder", "a roommate who moves in can build and use the chests")
+ok(plots.roommate_of("400") == [apt], "the apartment shows as their home")
+plots.accept(bob, apt["id"], "999")
+ok("200" not in apt["roommates"], "an invite from someone who isn't the owner does nothing")
+ok(plots.rent_shares(900, {"a": 1}) == (450, 450) and plots.rent_shares(1000, {"a": 1, "b": 1}) == (333, 334), "rent is split evenly")
+apt["lease"]["until"] = time.time() - 5
+before = plugin.economy.bal["300"]
+plots.lease_tick()
+ok(plugin.economy.bal["400"] == 550 and before - plugin.economy.bal["300"] == 450, "each pays their half of a day's rent")
+plugin.economy.bal["400"] = 0
+apt["lease"]["until"] = time.time() - 5
+before = plugin.economy.bal["300"]
+plots.lease_tick()
+ok(before - plugin.economy.bal["300"] == 900 and apt["lease"]["until"] > time.time(), "a roommate who can't pay: the owner covers it")
+plots.accept(eve, apt["id"], "300")
+plugin.economy.bal.update({"300": 100, "400": 1000, "500": 1000})
+apt["lease"]["until"] = time.time() - 5
+plots.lease_tick()
+ok(plugin.economy.bal["400"] == 1000 and plugin.economy.bal["500"] == 1000 and apt["lease"]["until"] < time.time(),
+   "the owner can't pay their part: nobody is charged and the rent is overdue")
+plots.remove_roommate(eve, apt["id"], "500")
+ok("500" not in apt["roommates"] and "400" in apt["roommates"], "a roommate can move out")
+plots.unclaim(cat, apt["id"], by_admin=True, quiet=True)
+ok(apt["roommates"] == {} and plots.roommate_of("400") == [], "when the apartment is freed, roommates go too")
+
+# ---------- furniture ----------
+from endstone_galaxylink import furniture as F
+ok(F.other_half(F.FRIDGE, {}, 1, 64, 1) == (1, 65, 1) and F.other_half(F.FRIDGE, {F.PART: True}, 1, 65, 1) == (1, 64, 1), "a fridge's top half is above it")
+ok(F.other_half(F.BED, {F.FACING: "north"}, 0, 64, 0) == (0, 64, 1), "a bed facing north (toward the player) has its head to the south")
+ok(F.other_half(F.BED, {F.FACING: "east", F.PART: True}, 4, 64, 0) == (5, 64, 0), "...and the head finds its foot again")
+ok(F.COOK["minecraft:beef"] == "minecraft:cooked_beef" and "minecraft:cooked_beef" in F.FOOD and "minecraft:diamond" not in F.FOOD,
+   "the oven cooks raw food; only food goes in the fridge")
+ok(F.cook_time(1) < F.cook_time(64) <= 30 + 64 * 3, "bigger stacks take a little longer")
 
 print("\n" + ("All passed." if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)

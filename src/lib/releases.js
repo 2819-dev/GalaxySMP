@@ -1730,6 +1730,17 @@ The budget shows the government's balance, money in and out over the last 8 week
 - **Airports:** check in at an airport desk or type **/airport** at the airport, pick a destination on the departures board, pay the fare and fly across the map. The fare depends on how far you go.
 - **Needs the update:** this uses **icons pack 1.59.0** and **blocks pack 1.0.61** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.147.0**.`,
   },
+  {
+    id: "2026-12-21-home-furniture-roommates",
+    title: "Home Furniture, working appliances and roommates",
+    body: `Apartments now feel like home.
+- **Home Furniture:** a Sofa, an Armchair, a Coffee Table, a Bed, a Floor Lamp, a Kitchen Counter, a Kitchen Sink, an Oven and a Fridge. Craft them at a crafting table.
+- **Sit and sleep:** tap a sofa or armchair to sit down (sneak to stand up). The Bed is two blocks long: place the foot and the head is added behind it. Tap it to make it your respawn point.
+- **Working kitchen:** hold raw meat, fish, potatoes or kelp and tap the Oven to cook the whole stack. Tap the Sink with an empty bucket or bottle to fill it with water. The Fridge is two blocks tall and keeps up to 27 stacks of food and drinks, shared by everyone who lives there.
+- **The TV works:** tap the Flat-screen TV for channels: The Galaxy Gazette, top players, the time, and music for everyone in the room.
+- **Roommates:** apartment owners can invite up to 3 roommates in the Plot Manager. Roommates can build, open the chests and share the fridge, and server rent is split evenly between everyone. If a roommate can't pay their share, the owner covers it.
+- **Needs the update:** this uses **icons pack 1.60.0**, **blocks pack 1.0.62** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.148.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

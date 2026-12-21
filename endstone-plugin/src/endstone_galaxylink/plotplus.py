@@ -183,7 +183,7 @@ class PlotPlus:
         sc = getattr(self.plugin, "shopchests", None)
         if plot.get("shop") and sc is not None:
             sc.close_plot(pid, old)
-        plot.update({"owner": str(p.xuid), "owner_name": p.name, "members": {}, "listing": None, "rental": None, "public": False, "claimed_at": time.time()})
+        plot.update({"owner": str(p.xuid), "owner_name": p.name, "members": {}, "roommates": {}, "listing": None, "rental": None, "public": False, "claimed_at": time.time()})
         self.plots.save(pid)
         self.push()
         if not self.plots.has_tool(p, "manager"):

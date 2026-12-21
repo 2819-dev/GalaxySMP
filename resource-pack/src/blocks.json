@@ -137,5 +137,32 @@
   },
   "galaxysmp:tuning_station": {
     "sound": "metal"
+  },
+  "galaxysmp:sofa": {
+    "sound": "cloth"
+  },
+  "galaxysmp:armchair": {
+    "sound": "cloth"
+  },
+  "galaxysmp:coffee_table": {
+    "sound": "wood"
+  },
+  "galaxysmp:home_bed": {
+    "sound": "wood"
+  },
+  "galaxysmp:floor_lamp": {
+    "sound": "wood"
+  },
+  "galaxysmp:kitchen_counter": {
+    "sound": "wood"
+  },
+  "galaxysmp:kitchen_sink": {
+    "sound": "metal"
+  },
+  "galaxysmp:oven": {
+    "sound": "metal"
+  },
+  "galaxysmp:fridge": {
+    "sound": "metal"
   }
 }

@@ -1,0 +1,37 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "galaxysmp:kitchen_sink"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "I I",
+      "QCQ",
+      "PPP"
+    ],
+    "key": {
+      "I": {
+        "item": "minecraft:iron_ingot"
+      },
+      "Q": {
+        "item": "minecraft:quartz_slab"
+      },
+      "C": {
+        "item": "minecraft:cauldron"
+      },
+      "P": {
+        "item": "minecraft:birch_planks"
+      }
+    },
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
+    "result": {
+      "item": "galaxysmp:kitchen_sink",
+      "count": 1
+    }
+  }
+}

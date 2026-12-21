@@ -139,6 +139,33 @@
     },
     "galaxysmp_tuning_station": {
       "textures": "textures/blocks/galaxysmp_tuning_station"
+    },
+    "galaxysmp_sofa": {
+      "textures": "textures/blocks/galaxysmp_sofa"
+    },
+    "galaxysmp_armchair": {
+      "textures": "textures/blocks/galaxysmp_armchair"
+    },
+    "galaxysmp_coffee_table": {
+      "textures": "textures/blocks/galaxysmp_coffee_table"
+    },
+    "galaxysmp_home_bed": {
+      "textures": "textures/blocks/galaxysmp_home_bed"
+    },
+    "galaxysmp_floor_lamp": {
+      "textures": "textures/blocks/galaxysmp_floor_lamp"
+    },
+    "galaxysmp_kitchen_counter": {
+      "textures": "textures/blocks/galaxysmp_kitchen_counter"
+    },
+    "galaxysmp_kitchen_sink": {
+      "textures": "textures/blocks/galaxysmp_kitchen_sink"
+    },
+    "galaxysmp_oven": {
+      "textures": "textures/blocks/galaxysmp_oven"
+    },
+    "galaxysmp_fridge": {
+      "textures": "textures/blocks/galaxysmp_fridge"
     }
   }
 }

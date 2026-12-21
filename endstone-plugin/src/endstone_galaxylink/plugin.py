@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.147.0"
+VERSION = "2.148.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -368,6 +368,8 @@ class GalaxyLink(Plugin):
         self.elevators = Elevators(self)
         from endstone_galaxylink.glassdoor import GlassDoors
         self.glassdoors = GlassDoors(self)
+        from endstone_galaxylink.furniture import Furniture
+        self.furniture = Furniture(self)  # Home Furniture: sofas, beds, fridges, ovens, sinks, the TV
         from endstone_galaxylink.registers import Registers
         self.registers = Registers(self)
         from endstone_galaxylink.postoffice import PostOffice
@@ -849,6 +851,7 @@ class GalaxyLink(Plugin):
             self.jobs.on_break(event.player, event.block)
             self.glassdoors.on_break(event)  # the other half of a Glass Door goes too
             self.police.on_break(event)  # a removed Jail Bunk, desk or bench is forgotten
+            self.furniture.on_break(event)  # ...and of a Bed or Fridge (and the fridge's food)
 
     @event_handler
     def on_block_place(self, event: BlockPlaceEvent):
@@ -868,6 +871,7 @@ class GalaxyLink(Plugin):
         self.blocklog.log_place(event)
         if not event.cancelled:
             self.police.on_place(event)  # police and court furniture registers itself
+            self.furniture.on_placed(event)  # a Bed's head or a Fridge's top half
             self.progress.on_place(event.player)
             self.jobs.on_place(event.player, event.block)
 
@@ -913,6 +917,7 @@ class GalaxyLink(Plugin):
             return
         self.plots.on_interact(event)
         self.glassdoors.on_interact(event)  # Glass Door: open/close and its top half (after the plot rules)
+        self.furniture.on_interact(event)  # Home Furniture: sit, sleep, fridge, oven, sink, TV (after the plot rules)
 
     @event_handler
     def on_actor_explode(self, event: ActorExplodeEvent):
