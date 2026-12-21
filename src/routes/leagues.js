@@ -121,6 +121,10 @@ async function maybeFinish(env, sql, leagueId) {
       await sendRewards(env, sql).catch(() => {});
     }
   }
+  if (top) {
+    const { postTimeline } = await import("./feed.js");
+    await postTimeline(sql, { kind: "league", name: top.name, title: `won ${l.name} (season ${l.season})`, detail: num(l.prize_cents) ? `They share the ${dollars(num(l.prize_cents))} prize.` : "", icon: "trophy", dedupe: `league:${l.id}:${l.season}` });
+  }
   const ids = await teamUserIds(sql, full.teams.map((t) => t.id));
   if (ids.length && top) await notify(env, ids, "leagues", { title: `${l.name}: ${top.name} are the champions!`, body: `Season ${l.season} is over.${num(l.prize_cents) && top ? ` The ${dollars(num(l.prize_cents))} prize is shared by the team.` : ""}`, url: URL(l.id), tag: `league-${l.id}` }).catch(() => {});
   return true;

@@ -298,6 +298,7 @@ async function loadPoll(sql, pid, user) {
 }
 
 // Galaxy+ and Galaxy Pro+ members (and staff) can make polls in chat channels.
+const FREE_CHAT_POLLS = 1; // polls a day for players without Galaxy+
 async function canMakeChatPoll(sql, user) {
   if (can(user, "chat_polls")) return true;
   const [row] = await sql`SELECT s.plan FROM users u JOIN players p ON p.uuid = u.mc_uuid JOIN subscriptions s ON s.xuid = p.xuid
@@ -321,7 +322,11 @@ export async function chatPollCreate(request, env) {
   const user = await requireUser(request, env);
   canPost(user, "post");
   const sql = getDb(env);
-  if (!(await canMakeChatPoll(sql, user))) throw new HttpError(403, "Polls in chat are a Galaxy+ and Galaxy Pro+ perk.");
+  if (!(await canMakeChatPoll(sql, user))) {
+    // everyone gets one poll a day; Galaxy+ and Galaxy Pro+ (and staff with the permission) have no limit
+    const [{ n }] = await sql`SELECT count(*)::int AS n FROM polls WHERE author_id = ${user.id} AND channel_id IS NOT NULL AND created_at > now() - interval '24 hours'`;
+    if (n >= FREE_CHAT_POLLS) throw new HttpError(429, "You've posted your poll for today. Galaxy+ and Galaxy Pro+ members can post as many as they like.");
+  }
   await rateLimit(env, "POLL_LIMITER", `chatpoll:${user.id}`);
   const body = await readJson(request);
   const { question, opts, closesAt } = pollInput(body);

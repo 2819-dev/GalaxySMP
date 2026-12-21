@@ -85,3 +85,6 @@ tile.galaxysmp:kitchen_counter.name=Kitchen Counter
 tile.galaxysmp:kitchen_sink.name=Kitchen Sink
 tile.galaxysmp:oven.name=Oven
 tile.galaxysmp:fridge.name=Fridge
+tile.galaxysmp:logo_sign.name=Logo Sign
+tile.galaxysmp:logo_banner.name=Logo Banner
+tile.galaxysmp:hanging_logo_sign.name=Hanging Logo Sign

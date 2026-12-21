@@ -169,6 +169,15 @@
     },
     "galaxysmp_cooking_stove": {
       "textures": "textures/blocks/galaxysmp_cooking_stove"
+    },
+    "galaxysmp_logo_sign": {
+      "textures": "textures/blocks/galaxysmp_logo_sign"
+    },
+    "galaxysmp_logo_banner": {
+      "textures": "textures/blocks/galaxysmp_logo_banner"
+    },
+    "galaxysmp_hanging_logo_sign": {
+      "textures": "textures/blocks/galaxysmp_hanging_logo_sign"
     }
   }
 }

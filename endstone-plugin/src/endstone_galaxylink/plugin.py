@@ -420,6 +420,8 @@ class GalaxyLink(Plugin):
         self.furniture = Furniture(self)  # Home Furniture: sofas, beds, fridges, ovens, sinks, the TV
         from endstone_galaxylink.registers import Registers
         self.registers = Registers(self)
+        from endstone_galaxylink.logosigns import LogoSigns
+        self.logosigns = LogoSigns(self)  # Logo Signs, Banners and Hanging Signs: a logo or picture on a wall
         from endstone_galaxylink.postoffice import PostOffice
         self.postoffice = PostOffice(self)  # Mailboxes: letters and parcels to any player, even offline
         from endstone_galaxylink.phone import Phone
@@ -497,6 +499,8 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("plates.tick", self.plates.tick), delay=40, period=4)
         self.server.scheduler.run_task(self, self._watched("setting up the map item", self.galaxymap.setup), delay=200)
         self.server.scheduler.run_task(self, self._watched("drawing printed photos", self.phone.setup), delay=220)
+        self.server.scheduler.run_task(self, self._watched("drawing logo signs", self.logosigns.setup), delay=230)
+        self.server.scheduler.run_task(self, self._safe("logosigns.tick", self.logosigns.tick), delay=260, period=10)
         self.server.scheduler.run_task(self, self._safe("phone.tick", self.phone.tick), delay=40, period=1)  # photos being taken
         self.server.scheduler.run_task(self, self._safe("parkour.tick", self.parkour.tick), delay=40, period=4)
         self.server.scheduler.run_task(self, self._safe("arcade.tick", self.arcade.tick), delay=40, period=5)  # Spleef and races
@@ -898,6 +902,8 @@ class GalaxyLink(Plugin):
         self.shopchests.on_break(event)
         if event.cancelled:
             return
+        if self.logosigns.on_break(event):  # a Logo Sign (and the wall that holds it) comes down through its menu
+            return
         self.registers.on_break(event)  # a set-up Cash Register: only its owner may remove it
         if event.cancelled:
             return
@@ -941,6 +947,7 @@ class GalaxyLink(Plugin):
         self.blocklog.log_place(event)
         if not event.cancelled:
             self.police.on_place(event)  # police and court furniture registers itself
+            self.logosigns.on_placed(event)  # a Logo Sign, Banner or Hanging Sign asks what goes on it
             self.furniture.on_placed(event)  # a Bed's head or a Fridge's top half
             self.progress.on_place(event.player)
             self.jobs.on_place(event.player, event.block)
@@ -969,6 +976,8 @@ class GalaxyLink(Plugin):
             return
         if self.crates.on_interact(event) or self.shopchests.on_interact(event):  # crates and shop chests
             return
+        if self.logosigns.on_interact(event):  # Logo Signs: tap to change (nobody can turn or empty the frames)
+            return
         if self.registers.on_interact(event):  # Cash Registers (shop checkout, cashiers)
             return
         if self.postoffice.on_interact(event):  # Mailboxes (Post Office)
@@ -996,11 +1005,13 @@ class GalaxyLink(Plugin):
     @event_handler
     def on_actor_explode(self, event: ActorExplodeEvent):
         self.buildcontest.on_explode(event)
+        self.logosigns.on_explode(event)
         self.plots.on_explode(event)
 
     @event_handler
     def on_block_explode(self, event: BlockExplodeEvent):
         self.buildcontest.on_explode(event)
+        self.logosigns.on_explode(event)
         self.plots.on_explode(event)
 
     if BlockPistonExtendEvent is not None:

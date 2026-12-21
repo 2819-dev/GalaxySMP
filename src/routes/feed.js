@@ -31,10 +31,19 @@ const out = (p, me) => ({
   canDelete: can(me, "remove_timeline"),
 });
 
-// GET /api/feed?before=<id>
+// The filter chips on #Timeline (?show=)
+const FEED_FILTERS = {
+  players: ["first_join", "achievement", "streak", "rank", "plan", "potw", "anniversary", "friend_streak", "wrapped"],
+  business: ["business", "sale"],
+  towns: ["town", "election", "club"],
+  events: ["event", "league", "botw", "contest", "bw_champion"],
+};
+
+// GET /api/feed?before=<id>&show=players|business|towns|events
 export async function listFeed(request, env, ctx, url) {
   const me = await requireUser(request, env);
   const before = Number(url.searchParams.get("before")) || null;
+  const kinds = FEED_FILTERS[url.searchParams.get("show")] || null;
   const sql = getDb(env);
   const rows = await sql`
     SELECT t.*, pl.xuid AS p_xuid, pl.head_at, pl.gamerpic_at,
@@ -43,7 +52,7 @@ export async function listFeed(request, env, ctx, url) {
            (SELECT count(*) FROM timeline_comments c WHERE c.post_id = t.id AND c.deleted_at IS NULL) AS comments,
            (SELECT i.id FROM build_images i WHERE i.build_id = t.build_id ORDER BY i.position LIMIT 1) AS image_id
       FROM timeline_posts t LEFT JOIN players pl ON pl.xuid = t.xuid
-     WHERE t.deleted_at IS NULL AND (${before}::bigint IS NULL OR t.id < ${before})
+     WHERE t.deleted_at IS NULL AND (${before}::bigint IS NULL OR t.id < ${before}) AND (${kinds}::text[] IS NULL OR t.kind = ANY(${kinds}::text[]))
      ORDER BY t.id DESC LIMIT 20`;
   return json({ ok: true, posts: rows.map((p) => out(p, me)), more: rows.length === 20 });
 }

@@ -5564,3 +5564,11 @@ body.map-picking #map-view { cursor: crosshair; }
   .qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .qa-txt small { display: none; }
 }
+.tl-filters { padding: 0 0 12px; border-bottom: 0; }
+.ms-group { margin-top: 12px; }
+.dash-plan { grid-column: 1 / -1; }
+.dash-plan .dash-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 18px; }
+.dash-plan .dash-item, .dash-plan .dash-item:first-child { border-top: 1px solid var(--border); padding: 8px 0; }
+.dash-plan-ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); flex: none; }
+.dash-plan-ic svg { width: 15px; height: 15px; }
+.dash-plan .dash-item.urgent .dash-plan-ic { background: var(--accent-tint); color: var(--accent-text); }

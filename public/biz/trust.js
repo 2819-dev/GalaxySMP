@@ -301,7 +301,7 @@ export async function mountBrandKit(el, ctx = {}) {
   [hf, bf, tag, about].forEach((x) => x.addEventListener("input", draw));
   [hf, bf, tag, about].forEach((x) => { x.disabled = !d.canEdit; });
   draw();
-  const logoBtn = btn(k.logoUrl ? "Change logo" : "Upload a logo", async (e) => { await act(e.currentTarget, async () => { const r = await pickImage({ maxEdge: 600 }); if (r) { k.logoImage = r.id; k.logoUrl = r.url; draw(); logoBtn.textContent = "Change logo"; } }, { errBox: err }); }, "secondary", { disabled: !d.canEdit });
+  const logoBtn = btn(k.logoImage ? "Change invoice logo" : "Use a different logo on invoices", async (e) => { await act(e.currentTarget, async () => { const r = await pickImage({ maxEdge: 600 }); if (r) { k.logoImage = r.id; k.logoUrl = r.url; draw(); logoBtn.textContent = "Change invoice logo"; } }, { errBox: err }); }, "secondary", { disabled: !d.canEdit });
   const save = btn("Save brand kit", async (e) => {
     await act(e.currentTarget, async () => { const r = await postJson(`/api/biz/brandkit/${id}`, { logoImageId: k.logoImage, colors: k.colors, headingFont: hf.value, bodyFont: bf.value, tagline: tag.value, boilerplate: about.value }); ctx.toast?.(r.message || "Saved."); }, { errBox: err });
   }, "primary");

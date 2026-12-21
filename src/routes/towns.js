@@ -179,6 +179,7 @@ async function finish(env, sql, e, winner, how, results = []) {
     await sql`UPDATE town_members SET role = 'mayor' WHERE town_id = ${e.town_id} AND xuid = ${winner.xuid}`;
     if (old?.mayor_xuid) await sql`UPDATE town_members SET role = 'official' WHERE town_id = ${e.town_id} AND xuid = ${old.mayor_xuid}`;
     line = how === "unopposed" ? `${winner.name} was the only candidate and is the new mayor.` : `${winner.name} won the election and is the new mayor!`;
+    { const { postTimeline } = await import("./feed.js"); await postTimeline(sql, { kind: "election", xuid: winner.xuid, name: winner.name, title: `is the new mayor of ${e.name}`, detail: how === "unopposed" ? "The only candidate in the election." : "Won the town election.", icon: "crown", dedupe: `mayor:${e.id}` }); }
     const uid = await userIdOf(sql, winner.xuid);
     if (uid) await notify(env, [uid], "towns", { title: `You're the mayor of ${e.name}!`, body: "You can now add citizens and officials and run the town.", url: townUrl(e.town_id), tag: `town-election-${e.id}` }).catch(() => {});
   } else if (winner) {
@@ -412,6 +413,7 @@ export async function act(request, env) {
       await sql`INSERT INTO town_members (town_id, xuid, role) VALUES (${nt.id}, ${me.xuid}, 'mayor')`;
       await sql`DELETE FROM town_requests WHERE xuid = ${me.xuid}`;
       await systemLine(sql, nt.id, `${me.gamertag} founded ${name} and is its first mayor.`);
+      { const { postTimeline } = await import("./feed.js"); await postTimeline(sql, { kind: "town", xuid: me.xuid, name: me.gamertag, title: `founded the town of ${name}`, detail: motto || "", icon: "homes", dedupe: `town:${nt.id}` }); }
       return done(`${name} is founded. You're the mayor!`, { townId: Number(nt.id) });
     }
     case "edit": {
