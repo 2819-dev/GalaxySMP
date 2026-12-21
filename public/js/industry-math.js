@@ -2,20 +2,40 @@
 // Numbers shared by the website (src/routes/industry.js) and the pages (public/biz/industry.js). Money is in cents.
 
 // ---------- business licenses (issued by the government: staff who manage the economy) ----------
-// A license lasts LICENSE_DAYS and can be renewed (no new review) while it is active or up to 7 days after it ran out.
+// The owner approves every license and every renewal. A license lasts LICENSE_DAYS; a renewal can be asked for in the last RENEW_DAYS, while it is active or up to 7 days after it ran out.
 export const LICENSE_DAYS = 30;
 export const RENEW_GRACE_DAYS = 7;
+export const RENEW_DAYS = 10;
 export const LICENSES = {
   factory: { name: "Factory", fee: 250_000, blurb: "Build factories and run production." },
   gas_station: { name: "Gas station", fee: 200_000, blurb: "Sell fuel at Fuel Pumps linked to this company." },
   insurance: { name: "Insurance", fee: 500_000, blurb: "Sell car insurance plans as this company." },
   restaurant: { name: "Restaurant", fee: 100_000, blurb: "Run a restaurant, café or food stall." },
   franchise: { name: "Franchising", fee: 300_000, blurb: "Let other players open franchises of this brand." },
-  mall: { name: "Mall", fee: 250_000, blurb: "Rent out stores in a mall to other companies." },
+  mall: { name: "Mall", fee: 250_000, blurb: "Run a mall: its buildings, levels and stores, and rent to other companies." },
   hotel: { name: "Hotel", fee: 150_000, blurb: "Run a hotel or resort with rooms for guests." },
   entertainment: { name: "Entertainment", fee: 150_000, blurb: "Run an arcade, theater, arena or theme park." },
 };
 export const LICENSE_KINDS = Object.keys(LICENSES);
+
+// ---------- what a company manages, by its industry (the management card in the HQ) ----------
+// license: the license its tools are locked behind. tools: [name, what it's for, workspace tab, number to show (from src/routes/bizmanage.js)].
+export const INDUSTRY_TOOLS = {
+  mall: { title: "Mall management", license: "mall", tools: [["Buildings and stores", "Levels, stores, rent and applications", "mall", "stores"], ["Your stores' requests", "Repairs, cleaning and changes", "mall", "requests"], ["Mall team", "Mall Manager, Leasing Agent and Mall Operations", "team", "team"]] },
+  food: { title: "Restaurant management", license: "restaurant", tools: [["Menu and orders", "Dishes, prices and orders", "store", "products"], ["Kitchen and staff", "Roles, schedule and pay", "team", "team"], ["Ingredients", "Buy and store goods", "goods", "listings"], ["Locations", "More restaurants and mall stores", "locations", "branches"]] },
+  factory: { title: "Factory management", license: "factory", tools: [["Factories and warehouse", "Production, stock and orders", "goods", "factories"], ["Wholesale", "Sell what you make to companies", "goods", "listings"], ["Workers", "Roles, schedule and pay", "team", "team"]] },
+  hotel: { title: "Hotel management", license: "hotel", tools: [["Rooms and bookings", "List rooms with prices, and see orders", "store", "products"], ["Hotel staff", "Roles, schedule and pay", "team", "team"], ["Locations", "Your other hotels", "locations", "branches"]] },
+  entertainment: { title: "Venue management", license: "entertainment", tools: [["Tickets and orders", "What you sell, and orders", "store", "products"], ["Shows and permits", "Live show, event and fireworks permits", "licenses", "permits"], ["Crew", "Roles, schedule and pay", "team", "team"], ["Venues", "Your other places", "locations", "branches"]] },
+  fuel: { title: "Gas station management", license: "gas_station", tools: [["Stations", "Every place you run", "locations", "branches"], ["Shop and orders", "Snacks and supplies you sell", "store", "products"], ["Staff", "Roles, schedule and pay", "team", "team"]] },
+  insurance: { title: "Insurance management", license: "insurance", tools: [["Money and invoices", "What came in and what's owed", "money", ""], ["Agents", "Roles, schedule and pay", "team", "team"], ["Offices", "Your other places", "locations", "branches"]] },
+  retail: { title: "Store management", tools: [["Products and orders", "Prices, coupons and orders", "store", "products"], ["Stock", "Warehouse and wholesale", "goods", "listings"], ["Store staff", "Roles, schedule and pay", "team", "team"], ["Locations", "Branches and mall stores you rent", "locations", "branches"]] },
+  farming: { title: "Farm management", tools: [["Harvest and stock", "Warehouse and wholesale", "goods", "listings"], ["Farm shop", "Products and orders", "store", "products"], ["Farmhands", "Roles, schedule and pay", "team", "team"]] },
+  mining: { title: "Mine management", tools: [["Ore and stock", "Warehouse and wholesale", "goods", "listings"], ["Miners", "Roles, schedule and pay", "team", "team"], ["Mines", "Your other places", "locations", "branches"]] },
+  building: { title: "Construction management", tools: [["Building permits", "Construction, demolition and street closures", "licenses", "permits"], ["Projects", "Tasks and planning", "tools", "tasks"], ["Invoices", "Bill your customers", "money", ""], ["Builders", "Roles, schedule and pay", "team", "team"]] },
+  tech: { title: "Tech management", tools: [["Products and orders", "What you sell", "store", "products"], ["Projects", "Tasks and planning", "tools", "tasks"], ["Team", "Roles, schedule and pay", "team", "team"]] },
+  gaming: { title: "Game studio management", tools: [["Games and orders", "What you sell", "store", "products"], ["Events and permits", "Host a public event", "licenses", "permits"], ["Team", "Roles, schedule and pay", "team", "team"]] },
+  finance: { title: "Finance management", tools: [["Money and invoices", "What came in and what's owed", "money", ""], ["Investors", "Shares and dividends", "invest", ""], ["Team", "Roles, schedule and pay", "team", "team"]] },
+};
 
 // ---------- permits (one-off, for dates you choose, up to PERMIT_MAX_DAYS) ----------
 export const PERMIT_MAX_DAYS = 30;

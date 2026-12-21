@@ -208,9 +208,11 @@ Tap the sign to change its picture, size or look (whole picture or fill, backgro
     body: `Some businesses need a **license** from the government, and some activities need a **permit**.
 
 ## Licenses
-- Apply from your company's **Licenses** tab. The fee is held until staff decide.
-- A license lasts for a set number of days. Renew it before it runs out.
-- A mall needs a **Mall** license to sign new stores. There are also licenses for hotels and entertainment, such as arcades and theaters.
+- Apply from your company's **Licenses** tab. The fee is held until the owner approves it, and you get it back if the answer is no.
+- With a Business licensing agency, the fees go to it. See **Government, laws and petitions**.
+- A license lasts 30 days. Ask to renew it in the last 10 days: renewals need approval too.
+- Your company's **HQ** has a management card for its **industry** (mall, restaurant, hotel, factory and more). If that industry needs a license, the card stays locked until it's approved.
+- A mall needs a **Mall** license. There are also licenses for hotels and entertainment, such as arcades and theaters.
 
 ## Permits
 - **Street vendor**, **Pop-up store** and **Market day** permits let the Founder and Co-Founders set up a Cash Register in a public area.
@@ -222,16 +224,21 @@ You get a **Licenses & permits** notification in the bell as soon as the governm
   { id: "malls", group: "Money and business", icon: "briefcase", title: "Running a mall",
     summary: "Stores, weekly rent, applications, requests and announcements for malls.",
     keywords: "mall store unit rent lease tenant landlord application announcement repair request floor directory shopping",
-    body: `Any company can be a mall. Open it on **biz.galaxymc.us**, then **Companies**, your company, **Mall**.
+    body: `Set your company's industry to **Mall** in **Settings**, then apply for a **Mall license**. The **Mall** tab stays locked until the owner approves it.
+
+## Buildings and levels
+- Add each **building** (B1, B2 and so on) and how many levels it has. Pick a building to see its stores, level by level.
+- Tap a level to fold it up, or use the search box to find a store or a company in any building.
 
 ## Set up your stores
-- **Add stores** adds one store or a whole row at once (A1, A2, A3 and so on). Pick the floor, size, kind and weekly rent.
+- **Add stores** adds one store, a whole row, or the same number on **every level** at once. Stores get numbers by themselves: B2-301 is the first store on level 3 of B2.
+- **Change free stores** sets the rent, size or kind for every free store on a level, or in the whole building.
 - A store can be for rent, run by the mall itself, given to a player without a company, or closed.
-- Your company page shows a **store directory** with every floor.
+- Your company page shows a **store directory** with every building and level.
 
 ## Rent stores out
 - Companies can **apply** on your company page, or you can **offer** a store to one. A private company isn't listed, so use offers or make it public in **Settings**.
-- You need a **Mall** license to sign new stores, and a **bank account** for the rent.
+- You need a **bank account** for the rent. If your license runs out, stores you already have carry on, but you can't change stores or sign new ones until it's renewed.
 - The first week is paid when the store is signed. After that, rent is taken from the store's bank account every week.
 - If an account is short, the rent stays owed and is tried again. You can also collect it, send a reminder or forgive it.
 - A new rent starts after at least 7 days of notice. If you end a lease early, the unused days are paid back.
@@ -320,11 +327,37 @@ At an airport, **/airport** shows the departures board. Pick a destination, pay 
 - **Driving School**: free, needed before your driver's license at the DMV.
 
 You pay a course fee once. If you don't pass, try again after a few minutes.` },
+  { id: "government", group: "City life", icon: "gavel", title: "Government, laws and petitions",
+    summary: "Agencies like the DMV, official papers, votes on laws, petitions and taxes.",
+    keywords: "government agency dmv department president official law vote petition paper document permit license notice budget tax salary director",
+    body: `The government is in **#Bank > Banks** on the website and in the Galaxy Bank app. In game, use **/government** or the Government app on your phone.
+
+## Agencies and papers
+- Each agency does one job, like the DMV, the police, the courts or public works. Open one to see its hours, office, notices and jobs.
+- Ask for a paper with **Apply**. The fee is held until a person at the agency approves it, and you get it back if they say no.
+- An approved paper has a number, like DMV-00012. Anyone can type it in **Check a paper** to see if it's real.
+
+## Laws
+- Officials write laws and players vote yes or no. A law passes with more yes than no and at least 3 votes. The President can also sign one without a vote.
+- A law can carry a fine or jail time. Police pick the law when they write a fine.
+
+## Petitions
+Start a petition to ask for something, and other players can sign it. The government answers where everyone can read it. You can have one open at a time.
+
+## Taxes and the budget
+- The President can set a **sales tax** on what companies sell (0% unless they change it, 10% at most) and the property tax rate.
+- **Budget** shows where the money comes from and every payment.
+
+## Running it
+- The President opens agencies, picks a **director** for each, and appoints officials with a title, powers and a salary. It's all under **Run it**.
+- Directors answer applications, set the fees and hours, post notices and hire people in Galaxy Business. In game, stand at the office and use **/government** to set its location.
+- What an agency collects (driver's licenses for the DMV, fines for the police, tickets for aviation) goes into its account. It pays its team from there, and the government can fund it from the budget.
+- Staff can give an NPC the **Government** action with **/shopnpc**. Name it like an agency and it opens that agency.` },
   { id: "police", group: "City life", icon: "gavel", title: "Police and courts",
     summary: "Fines, jail, reporting crimes, court cases and rulings.",
     keywords: "police fine jail bail wanted report crime court case judge ruling witness contest record",
     body: `## Police
-- **Police Officers** can fine and jail players who break the law. Staff appoint them.
+- **Police Officers** can fine and jail players who break the law. Staff appoint them. When the government has laws, the officer picks which one was broken.
 - **/police** lets you pay or contest a fine, report a crime, see the Wanted Board and your record.
 - Unpaid fines become overdue and can be taken from your money. Jail time only counts while you're online.
 

@@ -8,6 +8,7 @@
 //   applyDialog(job, companyId, done)   the application form (also used by the company page)
 import { h, getJson, postJson, field, select, openDialog } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
+import { LICENSES, LICENSE_DAYS } from "/js/industry-math.js";
 
 function css() {
   for (const [k, href] of [["tm", "/biz/team.css"], ["ind", "/biz/industry.css"]]) {
@@ -25,6 +26,7 @@ const fine = (text) => h("p", { class: "tm-fine", text });
 const date = (iso) => (iso ? new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" }) : "");
 const day = (iso) => new Date(`${String(iso).slice(0, 10)}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", timeZone: "UTC" });
 const pretty = (id) => String(id || "").replace(/^minecraft:/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+const icon = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: 28, height: 28, fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) s.setAttribute(k, v); s.innerHTML = '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'; return s; };
 const input = (attrs) => h("input", { class: "input", ...attrs });
 const today = () => new Date().toISOString().slice(0, 10);
 const plusDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -219,15 +221,15 @@ export function mountLicenses(el, ctx) {
     out.push(card("Business licenses", null,
       list(Object.entries(R.licenses).map(([k, L]) => {
         const l = byKind.get(k);
-        const soon = l && ["active", "lapsed"].includes(l.status) && new Date(l.expiresAt).getTime() - Date.now() < 10 * 864e5;
-        const sub = l ? (l.status === "active" ? `Until ${date(l.expiresAt)}` : l.status === "pending" ? `Applied ${date(l.at)} by ${l.appliedBy}` : l.staffNote || `${l.status} ${date(l.decidedAt)}`) : L.blurb;
+        const soon = l && !l.renewing && ["active", "lapsed"].includes(l.status) && new Date(l.expiresAt).getTime() - Date.now() < 10 * 864e5;
+        const sub = l ? (l.status === "active" ? `Until ${date(l.expiresAt)}${l.renewing ? " · renewal waiting for approval" : ""}` : l.status === "pending" ? `Applied ${date(l.at)} by ${l.appliedBy}` : l.staffNote || `${l.status} ${date(l.decidedAt)}`) : L.blurb;
         return h("div", { class: "tm-row" }, h("div", { class: "tm-who" }, h("div", {}, h("b", { text: L.name }), h("small", { text: `${sub} · ${money(L.fee)} for ${R.licenseDays} days` }))),
           h("div", { class: "tm-btns" }, l && !d.institution ? status(l.status) : d.institution ? status("active") : null,
             d.lead && !d.institution && (!l || ["denied", "revoked", "expired"].includes(l.status)) ? btn("Apply", () => applyLicense(api, k, L), "primary") : null,
-            d.lead && l?.status === "pending" ? btn("Withdraw", () => api.act(`${base}/licenses/withdraw`, { id: l.id })) : null,
+            d.lead && (l?.status === "pending" || l?.renewing) ? btn(l.renewing ? "Take back renewal" : "Withdraw", () => api.act(`${base}/licenses/withdraw`, { id: l.id })) : null,
             d.lead && soon ? btn(`Renew (${money(L.fee)})`, () => api.act(`${base}/licenses/renew`, { kind: k }), "primary") : null));
       })),
-      fine("The government (staff) reviews every application. The fee comes from the company's bank account and is held until they decide: you get it back if they say no. A license is renewed without a new review in its last 10 days, or up to 7 days after it runs out.")));
+      fine("Paying isn't enough: the owner approves every license and every renewal. The fee is held from the company's bank account until then, and you get it back if the answer is no. You can ask to renew in the last 10 days, or up to 7 days after it runs out.")));
     out.push(card("Your permits", null,
       d.permits.length ? list(d.permits.map((p) => h("div", { class: "tm-row" }, h("div", { class: "tm-who" }, h("div", {}, h("b", { text: `${p.kindName}: ${p.title}` }), h("small", { text: [p.startsOn === p.endsOn ? day(p.startsOn) : `${day(p.startsOn)} to ${day(p.endsOn)}`, p.place, p.where ? `${p.where.x}, ${p.where.y}, ${p.where.z}` : "", p.staffNote].filter(Boolean).join(" · ") }))),
         h("div", { class: "tm-btns" }, status(p.status), p.status === "pending" ? btn("Withdraw", () => api.act(`/api/industry/permits/${p.id}/withdraw`)) : null)))) : empty("No permits yet."),
@@ -238,9 +240,19 @@ export function mountLicenses(el, ctx) {
     return out;
   });
 }
+// What you see instead of tools that need a license: what it is, where the application stands, and Apply.
+// api = { cid, act }, lead = may apply
+export function licenseGate(api, kind, state, lead) {
+  const L = LICENSES[kind], waiting = state === "pending", out = state === "active" || state === "expired";
+  return h("div", { class: "ind-gate" }, icon(),
+    h("b", { text: waiting ? `Your ${L.name} license is waiting for approval` : out ? `Your ${L.name} license ran out` : `This needs a ${L.name} license` }),
+    h("p", { text: waiting ? "Everything here opens as soon as the owner approves it. You'll get a notification."
+      : `${state === "denied" ? "The last application was denied. " : state === "revoked" ? "The last license was revoked. " : ""}It costs ${money(L.fee)} for ${LICENSE_DAYS} days from the company's bank account, and the owner has to approve it. You get the money back if the answer is no.` }),
+    waiting || !lead ? null : state === "active" ? h("a", { class: "btn btn-primary", href: `#/m/${api.cid}/licenses`, text: "Renew it" }) : btn("Apply for the license", () => applyLicense(api, kind, L), "primary"));
+}
 function applyLicense(api, kind, L) {
   const note = h("textarea", { class: "input", rows: 3, maxlength: 300, placeholder: "Tell the government about this business (optional)" });
-  openDialog({ title: `Apply for a ${L.name} license`, body: h("div", { class: "form" }, h("p", { class: "text-2", style: "margin:0", text: `${L.blurb} ${moneyExact(L.fee)} is held from the company's bank account until staff decide.` }), field("Note", note)),
+  openDialog({ title: `Apply for a ${L.name} license`, body: h("div", { class: "form" }, h("p", { class: "text-2", style: "margin:0", text: `${L.blurb} ${moneyExact(L.fee)} is held from the company's bank account until the owner approves or denies it.` }), field("Note", note)),
     actions: [{ label: "Cancel" }, { label: "Apply", kind: "primary", onClick: () => api.act(`/api/industry/${api.cid}/licenses`, { kind, note: note.value }, true) }] });
 }
 // also used without a company (a player's own permit)
@@ -315,22 +327,24 @@ export function mountLicenseAdmin(el, ctx) {
       const note = h("textarea", { class: "input", rows: 2, maxlength: 300, placeholder: "Note for them (optional)" });
       openDialog({ title: label, body: h("div", { class: "form" }, field("Note", note)), actions: [{ label: "Cancel" }, { label, kind: action === "approve" ? "primary" : "danger", onClick: async () => { const r = await postJson(path, { action, note: note.value }); toast(r.message); await load(); } }] });
     };
-    const pendL = d.licenses.filter((l) => l.status === "pending"), actL = d.licenses.filter((l) => l.status !== "pending");
+    const waits = (l) => l.status === "pending" || l.renewing;
+    const pendL = d.licenses.filter(waits), actL = d.licenses.filter((l) => !waits(l));
     const pendP = d.permits.filter((p) => p.status === "pending"), actP = d.permits.filter((p) => p.status !== "pending");
-    const lrow = (l) => row(`${l.company.name} (${l.company.ticker}): ${l.name}`, [l.status === "pending" ? `Applied ${date(l.at)} by ${l.appliedBy}` : `Until ${date(l.expiresAt)}`, l.note].filter(Boolean).join(" · "),
-      l.status === "pending" ? btn("Approve", () => decide(`/api/industry/admin/licenses/${l.id}`, "approve", "Approve license"), "primary") : null,
-      l.status === "pending" ? btn("Deny", () => decide(`/api/industry/admin/licenses/${l.id}`, "deny", "Deny license")) : btn("Revoke", () => decide(`/api/industry/admin/licenses/${l.id}`, "revoke", "Revoke license")));
+    const lrow = (l) => row(`${l.company.name} (${l.company.ticker}): ${l.name}`, [l.renewing ? `Renewal asked ${date(l.renewAt)} · runs until ${date(l.expiresAt)}` : l.status === "pending" ? `Applied ${date(l.at)} by ${l.appliedBy}` : `Until ${date(l.expiresAt)}`, waits(l) ? (l.fee ? `Paid ${money(l.fee)}` : "No fee") : "", l.note].filter(Boolean).join(" · "),
+      !d.owner && waits(l) ? chip("Waiting for the owner") : null,
+      d.owner && waits(l) ? btn("Approve", () => decide(`/api/industry/admin/licenses/${l.id}`, "approve", l.renewing ? "Approve renewal" : "Approve license"), "primary") : null,
+      !d.owner ? null : waits(l) ? btn("Deny", () => decide(`/api/industry/admin/licenses/${l.id}`, "deny", l.renewing ? "Deny renewal" : "Deny license")) : btn("Revoke", () => decide(`/api/industry/admin/licenses/${l.id}`, "revoke", "Revoke license")));
     const prow = (p) => row(`${p.kindName}: ${p.title}`, [p.company ? p.company.name : p.by, p.startsOn === p.endsOn ? day(p.startsOn) : `${day(p.startsOn)} to ${day(p.endsOn)}`, p.place, p.where ? `${p.where.x}, ${p.where.y}, ${p.where.z}` : "", p.details].filter(Boolean).join(" · "),
       p.status === "pending" ? btn("Approve", () => decide(`/api/industry/admin/permits/${p.id}`, "approve", "Approve permit"), "primary") : null,
       p.status === "pending" ? btn("Deny", () => decide(`/api/industry/admin/permits/${p.id}`, "deny", "Deny permit")) : btn("Revoke", () => decide(`/api/industry/admin/permits/${p.id}`, "revoke", "Revoke permit")));
-    const req = h("input", { type: "checkbox", checked: d.settings.licensesRequired, onchange: async (e) => { try { const r = await postJson("/api/industry/admin/settings", { licensesRequired: e.target.checked }); toast(r.message); } catch (x) { toast(x.message); e.target.checked = !e.target.checked; } } });
+    const req = h("input", { type: "checkbox", checked: d.settings.licensesRequired, disabled: d.owner ? null : "", onchange: async (e) => { try { const r = await postJson("/api/industry/admin/settings", { licensesRequired: e.target.checked }); toast(r.message); } catch (x) { toast(x.message); e.target.checked = !e.target.checked; } } });
     el.replaceChildren(h("div", { class: "tm ind" },
-      h("label", { class: "ind-switch" }, req, h("span", { text: "Require licenses (gas stations, insurance, factories, franchising and signing new mall stores need one)" })),
+      h("label", { class: "ind-switch" }, req, h("span", { text: "Require licenses (malls, factories, gas stations, insurance, franchising, restaurants, hotels and entertainment)" })),
       h("h3", { class: "biz-h3", text: `Waiting for a decision · ${pendL.length + pendP.length}` }),
       pendL.length || pendP.length ? list([...pendL.map(lrow), ...pendP.map(prow)]) : empty("Nothing is waiting."),
       h("h3", { class: "biz-h3", text: "Active licenses" }), actL.length ? list(actL.map(lrow)) : empty("No active licenses."),
       h("h3", { class: "biz-h3", text: "Approved permits (today and later)" }), actP.length ? list(actP.map(prow)) : empty("No permits."),
-      fine("Fees are held while an application waits. Approving sends the fee to the government's account; denying gives it back. Revoking gives nothing back.")));
+      fine("Only the owner approves licenses and renewals. Staff who manage the economy decide permits. Fees are held while an application waits. Approving sends the fee to the government's account; denying gives it back. Revoking gives nothing back.")));
   };
   load();
 }

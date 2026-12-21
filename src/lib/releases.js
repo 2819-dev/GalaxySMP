@@ -1985,6 +1985,18 @@ Logos you already made stay as they are, and you can open them in the new editor
 
 If you rent a store in a mall, you find it in your company's **Locations** tab.`,
   },
+  {
+    id: "2026-12-21-mall-buildings-industries",
+    title: "Mall buildings, and tools for every industry",
+    body: `Running a mall is better organized, and every industry has its own management card.
+- **Buildings and levels:** a mall now has buildings, each with its own levels. Pick a building and see its stores level by level.
+- **Faster setup:** add stores to every level at once, with numbers like B2-301 given for you, and change the rent of a whole level in one go.
+- **Find any store:** search by store number or company name.
+- **Made for your industry:** your company's HQ shows the tools for what it does, such as **Mall management**, **Restaurant management** or **Hotel management**. New industries: Mall, Manufacturing, Hotels, Entertainment, Gas stations and Insurance.
+- **Licenses need approval:** paying isn't enough. The owner approves every license and every renewal, and the fee comes back if the answer is no. Tools that need a license stay locked until then.
+
+Set your industry in your company's **Settings**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
@@ -2324,6 +2336,20 @@ Also new: holiday greetings and decorations on the Main Menu, a notice when a se
     id: "2026-12-21-trades-money-items",
     title: "Trades: offer money and ask for items",
     body: `Trades in **#Marketplace** do more now. Offer an item, some money or both, and ask for money, an item (like 16 diamonds) or both back. Leave the ask empty to give a gift. Money offers work while you're offline. Everything is held safely until the other player accepts, declines, or 24 hours pass. The new options start working after the next server update.`,
+  },
+  {
+    id: "2026-12-21-government",
+    title: "A full government",
+    body: `The government now has its own page in **#Bank > Banks** and the Galaxy Bank app.
+
+- **Agencies**: the government can open its own agencies, like a DMV, a police department, courts, schools, an aviation authority or public works. Each has a director, a team, an office, hours and its own account.
+- **Papers**: apply to an agency for a certificate or permit. A person there approves it, and you get your fee back if the answer is no. Every paper has a number that anyone can check.
+- **Laws**: officials propose laws and players vote on them.
+- **Petitions**: ask the government for something and collect signatures. It answers in public.
+- **Officials**: the President appoints officials with a title, powers and a salary.
+- **Taxes and budget**: the President can set the sales tax and property tax, and every payment stays public.
+
+**Needs the update:** /government in game, police fines by law, and DMV, court, school and airport fees going to their agencies need **GalaxyLink 2.164.0**.`,
   },
 ];
 

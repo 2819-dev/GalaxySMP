@@ -1,6 +1,6 @@
 // Galaxy Business company HQ: everything a company's team needs to run it, on one screen.
 //   GET /api/biz/manage        every company you run or work at, with how many things need you in each
-//   GET /api/biz/manage/:id/access   what your role lets you do here, and if the company is a mall (which tabs to show)
+//   GET /api/biz/manage/:id/access   what your role lets you do here, and if its industry is Mall (which tabs to show)
 //   GET /api/biz/manage/:id    one company: key numbers, a to-do list built from real data, a setup checklist,
 //                              the team (with payroll) and recent activity. Founders and Co-Founders see money; employees see their own work.
 // Read-only: every button in the HQ opens the tool that already does the job (team, money, store, licenses, tasks).
@@ -9,6 +9,8 @@ import { json, HttpError } from "../lib/http.js";
 import { me, roleOf } from "./stocks.js";
 import { headUrlFor } from "./heads.js";
 import { permsOf } from "./bizteam.js";
+import { hasLicense } from "./industry.js";
+import { LICENSES, INDUSTRY_TOOLS } from "../../public/js/industry-math.js";
 
 const n = (v) => Number(v || 0);
 
@@ -85,6 +87,23 @@ export async function list(request, env) {
     needs: needs.get(Number(r.id)) || [] })) });
 }
 
+// The management card for the company's industry: its license (tools are locked without one) and a number for each tool.
+async function industryCard(sql, c, team) {
+  const T = INDUSTRY_TOOLS[c.industry];
+  if (!T || c.institution) return null;
+  const id = Number(c.id);
+  const [[lic], open, [k]] = await Promise.all([
+    T.license ? sql`SELECT status, expires_at, renew_at FROM biz_licenses WHERE company_id = ${id} AND kind = ${T.license} ORDER BY id DESC LIMIT 1` : [],
+    T.license ? hasLicense(sql, id, T.license) : true,
+    sql`SELECT (SELECT count(*) FROM company_products WHERE company_id = ${id})::int AS products, (SELECT count(*) FROM biz_factories WHERE company_id = ${id})::int AS factories,
+               (SELECT count(*) FROM biz_wholesale WHERE company_id = ${id} AND open)::int AS listings, (SELECT count(*) FROM biz_branches WHERE company_id = ${id})::int AS branches,
+               (SELECT count(*) FROM biz_permits WHERE company_id = ${id} AND status IN ('pending', 'approved') AND ends_on >= current_date)::int AS permits,
+               (SELECT count(*) FROM biz_tasks WHERE company_id = ${id} AND status <> 'done')::int AS tasks, (SELECT count(*) FROM biz_mall_units WHERE mall_id = ${id})::int AS stores,
+               (SELECT count(*) FROM biz_mall_requests r JOIN biz_mall_leases l ON l.id = r.lease_id WHERE l.mall_id = ${id} AND l.status = 'active' AND r.status = 'open')::int AS requests`,
+  ]);
+  return { industry: c.industry, open: Boolean(open), license: T.license ? { kind: T.license, name: LICENSES[T.license].name, fee: LICENSES[T.license].fee, status: lic?.status || "none", until: lic?.expires_at || null, renewing: Boolean(lic?.renew_at) } : null, counts: { ...k, team } };
+}
+
 // GET /api/biz/manage/:id
 export async function hq(request, env, ctx, url, params) {
   const sql = getDb(env);
@@ -130,6 +149,7 @@ export async function hq(request, env, ctx, url, params) {
       stars: k.stars == null ? null : Number(k.stars), reviews: k.reviews, tasksOpen: k.tasks_open, licenses: k.licenses, autoPayroll: Boolean(c.auto_payroll), lastPayroll: c.last_payroll_at }
       : { team: team.length, jobs: k.jobs, followers: k.followers, stars: k.stars == null ? null : Number(k.stars), reviews: k.reviews, tasksOpen: k.tasks_open },
     needs: needs.get(id) || [],
+    industry: lead ? await industryCard(sql, c, team.length) : null,
     setup: lead ? { done: steps.filter((s) => s.done).length, total: steps.length, steps } : null,
     team: team.map((e) => ({ xuid: e.xuid, name: e.name, title: e.title || "Employee", wage: lead ? n(e.wage_cents) : null, since: e.hired_at, head: headUrlFor(e),
       online: Boolean(e.last_seen && Date.now() - new Date(e.last_seen).getTime() < 10 * 60 * 1000) })),
@@ -146,8 +166,7 @@ export async function access(request, env, ctx, url, params) {
   if (!c) throw new HttpError(404, "That company isn't here.");
   const p = await permsOf(sql, c, who.xuid);
   if (!["founder", "cofounder", "employee"].includes(p.role)) throw new HttpError(403, "Only the company's team can open its HQ.");
-  const [m] = await sql`SELECT 1 AS x FROM biz_malls WHERE company_id = ${id}`;
-  return json({ ok: true, role: p.role, jobRole: p.jobRoleName, perms: [...p.perms], mall: Boolean(m) });
+  return json({ ok: true, role: p.role, jobRole: p.jobRoleName, perms: [...p.perms], mall: c.industry === "mall" });
 }
 
 export const routes = [

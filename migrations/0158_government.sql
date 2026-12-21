@@ -17,4 +17,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS gov_petitions_one_open ON gov_petitions (gov_i
 CREATE TABLE IF NOT EXISTS gov_petition_signs (petition_id bigint NOT NULL REFERENCES gov_petitions(id) ON DELETE CASCADE, xuid text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (petition_id, xuid));
 CREATE TABLE IF NOT EXISTS gov_notices (id bigserial PRIMARY KEY, gov_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, agency_id bigint REFERENCES gov_agencies(company_id) ON DELETE CASCADE, title text NOT NULL, body text NOT NULL, by_name text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS gov_notices_gov ON gov_notices (gov_id, id DESC);
-INSERT INTO schema_migrations (version) VALUES ('0157_government') ON CONFLICT DO NOTHING;
+INSERT INTO schema_migrations (version) VALUES ('0158_government') ON CONFLICT DO NOTHING;

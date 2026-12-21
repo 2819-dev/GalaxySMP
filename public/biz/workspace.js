@@ -1,6 +1,7 @@
 // A company's workspace: one place to run it. Tabs depend on your job: Founders and Co-Founders see everything,
 // employees see their own job. Each tab is a feature module loaded on demand.
-import { h, getJson } from "/js/dialog.js";
+import { h, getJson, postJson } from "/js/dialog.js";
+import { INDUSTRY_TOOLS } from "/js/industry-math.js";
 import { manageDialog, mountManage } from "/js/company-manage.js";
 import { safeMount, loadCss, logoInto } from "/biz/kit.js";
 
@@ -33,6 +34,18 @@ const GROUPS = [
   ["Growth", [["posts", "Posts", "Share updates"], ["brand", "Logo and brand", "Logo maker and pictures"], ["rep", "Reputation", "Reviews and verification"], ["insights", "Insights", "Views, sales and trends"]]],
 ];
 
+// "Mall management", "Restaurant management" and so on: the tools for the company's industry, locked until its license is approved.
+function industryCard(ind, card, go, ctx) {
+  const T = INDUSTRY_TOOLS[ind.industry], lic = ind.license, cid = Number(ctx.company.id), box = h("div", {});
+  const until = lic?.until ? new Date(lic.until).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+  if (ind.open) box.append(h("div", { class: "biz-list" }, ...T.tools.map(([name, sub, tab, count]) => h("a", { class: "biz-row", href: go(tab) }, h("div", {}, h("b", { text: name }), h("small", { text: sub })), h("span", { text: count && ind.counts[count] ? String(ind.counts[count]) : "›" })))));
+  else {
+    loadCss("industry");
+    import("/biz/industry.js").then((m) => box.append(m.licenseGate({ cid, act: async (path, body) => { const r = await postJson(path, body); ctx.toast(r.message); ctx.reload(); return r; } }, lic.kind, lic.status, true)));
+  }
+  return card(T.title, lic && ind.open && lic.status === "active" ? h("a", { class: "biz-soft", href: go("licenses"), text: lic.renewing ? "Renewal waiting" : `Licensed until ${until}` }) : null, box);
+}
+
 export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
   let alive = true, cleanup = null;
   const root = h("div", { class: "biz-ws" });
@@ -54,7 +67,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
   function draw(c, access) {
     cleanup?.(); cleanup = null;
     const lead = ["founder", "cofounder"].includes(c.role);
-    const allowed = lead ? TABS : TABS.filter(([k]) => ["overview", "team", "tools", "chat", "goods", "posts"].includes(k)
+    const allowed = lead ? TABS.filter(([k]) => k !== "mall" || access.mall) : TABS.filter(([k]) => ["overview", "team", "tools", "chat", "goods", "posts"].includes(k)
       || (k === "mall" && access.mall && (access.perms.includes("leasing") || access.perms.includes("mallops"))) || (k === "locations" && access.perms.includes("locations")));
     const main = access.mall ? [...MAIN, "mall"] : MAIN;
     if (!allowed.some(([k]) => k === tab)) tab = "overview";
@@ -113,11 +126,12 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
       parts.push(card("Needs you", d.needs.length ? h("span", { class: "biz-hq-count", text: String(d.needs.length) }) : null,
         d.needs.length ? h("div", { class: "biz-list" }, ...d.needs.map((x) => h("a", { class: `biz-row${x.urgent ? " urgent" : ""}`, href: go(x.tab) }, h("b", { text: x.text }), h("span", { text: "Open →" }))))
           : h("p", { class: "biz-soft", text: "You're all caught up. Nothing needs you right now." })));
+      if (d.industry) parts.push(industryCard(d.industry, card, go, ctx));
       if (lead) parts.push(card("Quick actions", null, h("div", { class: "biz-hq-actions" },
-        ...[["👥", "Hire", "team"], ["💸", "Send an invoice", "money"], ["🛍️", "Add a product", "store"], ["✅", "Add a task", "tools"], ["📣", "Post an update", "posts"], ["🎨", "Logo maker", "brand"], ...(ctx.access.mall ? [["🏬", "Manage the mall", "mall"]] : []), ["📄", "Get a permit", "licenses"]]
+        ...[["👥", "Hire", "team"], ["💸", "Send an invoice", "money"], ["🛍️", "Add a product", "store"], ["✅", "Add a task", "tools"], ["📣", "Post an update", "posts"], ["🎨", "Logo maker", "brand"], ["📄", "Get a permit", "licenses"]]
           .map(([icon, label, tab]) => h("a", { class: "biz-hq-action", href: go(tab) }, h("span", { "aria-hidden": "true", text: icon }), h("b", { text: label }))),
         h("button", { type: "button", class: "biz-hq-action", onclick: ctx.openSettings }, h("span", { "aria-hidden": "true", text: "⚙️" }), h("b", { text: "Storefront and settings" })))));
-      if (lead) parts.push(card("All tools", null, h("div", { class: "biz-tools" }, ...GROUPS.map(([name, tools]) => h("div", {}, h("h3", { text: name }),
+      if (lead) parts.push(card("All tools", null, h("div", { class: "biz-tools" }, ...GROUPS.map(([name, tools]) => [name, tools.filter(([k]) => k !== "mall" || ctx.access.mall)]).map(([name, tools]) => h("div", {}, h("h3", { text: name }),
         h("div", { class: "biz-list" }, ...tools.map(([k, label, sub]) => h("a", { class: "biz-row", href: go(k) }, h("div", {}, h("b", { text: label }), h("small", { text: sub })), h("span", { "aria-hidden": "true", text: "›" })))))))));
       if (d.setup && d.setup.done < d.setup.total) parts.push(card("Set up your company", h("span", { class: "biz-soft", text: `${d.setup.done} of ${d.setup.total} done` }),
         h("div", { class: "biz-hq-bar" }, h("i", { style: `width:${Math.round((d.setup.done / d.setup.total) * 100)}%` })),

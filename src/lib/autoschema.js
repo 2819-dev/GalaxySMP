@@ -1254,8 +1254,21 @@ export const PENDING = [
     "INSERT INTO biz_licenses (company_id, kind, status, note, applied_by, decided_by, decided_at, expires_at) SELECT company_id, 'mall', 'active', 'Open before Mall licenses started', 'GalaxySMP', 'GalaxySMP', now(), now() + interval '30 days' FROM biz_malls ON CONFLICT DO NOTHING",
     "INSERT INTO schema_migrations (version) VALUES ('0156_mall') ON CONFLICT DO NOTHING",
   ]],
+  // Mall buildings and levels, malls found by their industry, and licenses the owner approves (renewals too).
+  // Mall licenses that were given out by themselves wait for the owner's approval.
+  ["0157_mall_buildings", [
+    "CREATE TABLE IF NOT EXISTS biz_mall_buildings (id bigserial PRIMARY KEY, mall_id bigint NOT NULL REFERENCES biz_malls(company_id) ON DELETE CASCADE, name text NOT NULL, levels integer NOT NULL DEFAULT 1, basements integer NOT NULL DEFAULT 0, note text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())",
+    "CREATE UNIQUE INDEX IF NOT EXISTS biz_mall_buildings_name_idx ON biz_mall_buildings (mall_id, lower(name))",
+    "ALTER TABLE biz_mall_units ADD COLUMN IF NOT EXISTS building_id bigint REFERENCES biz_mall_buildings(id)",
+    "INSERT INTO biz_mall_buildings (mall_id, name, levels) SELECT m.company_id, v.name, v.levels FROM biz_malls m JOIN companies c ON c.id = m.company_id AND c.name = 'Galaxy Mall' CROSS JOIN (VALUES ('B1', 3), ('B2', 5)) v(name, levels) ON CONFLICT DO NOTHING",
+    "UPDATE companies SET industry = 'mall' WHERE id IN (SELECT company_id FROM biz_malls)",
+    "ALTER TABLE biz_licenses ADD COLUMN IF NOT EXISTS renew_fee_cents bigint",
+    "ALTER TABLE biz_licenses ADD COLUMN IF NOT EXISTS renew_at timestamptz",
+    "UPDATE biz_licenses SET status = 'pending', note = 'Open before Mall licenses started', decided_by = '', decided_at = NULL, expires_at = NULL WHERE kind = 'mall' AND status = 'active' AND decided_by = 'GalaxySMP'",
+    "INSERT INTO schema_migrations (version) VALUES ('0157_mall_buildings') ON CONFLICT DO NOTHING",
+  ]],
   // The government: agencies, services, officials, laws, petitions and notices (src/routes/government.js).
-  ["0157_government", [
+  ["0158_government", [
     "ALTER TABLE companies DROP CONSTRAINT IF EXISTS companies_institution_check",
     "ALTER TABLE companies ADD CONSTRAINT companies_institution_check CHECK (institution IN ('bank', 'network', 'government', 'agency'))",
     "CREATE TABLE IF NOT EXISTS gov_agencies (company_id bigint PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE, gov_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, kind text NOT NULL DEFAULT 'custom', open boolean NOT NULL DEFAULT true, hours text NOT NULL DEFAULT '', place text NOT NULL DEFAULT '', dim text, x integer, y integer, z integer, head_xuid text, head_name text NOT NULL DEFAULT '', keeps_income boolean NOT NULL DEFAULT true, funding_cents bigint NOT NULL DEFAULT 0 CHECK (funding_cents >= 0), last_funded_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())",
@@ -1274,7 +1287,7 @@ export const PENDING = [
     "CREATE TABLE IF NOT EXISTS gov_petition_signs (petition_id bigint NOT NULL REFERENCES gov_petitions(id) ON DELETE CASCADE, xuid text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (petition_id, xuid))",
     "CREATE TABLE IF NOT EXISTS gov_notices (id bigserial PRIMARY KEY, gov_id bigint NOT NULL REFERENCES companies(id) ON DELETE CASCADE, agency_id bigint REFERENCES gov_agencies(company_id) ON DELETE CASCADE, title text NOT NULL, body text NOT NULL, by_name text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())",
     "CREATE INDEX IF NOT EXISTS gov_notices_gov ON gov_notices (gov_id, id DESC)",
-    "INSERT INTO schema_migrations (version) VALUES ('0157_government') ON CONFLICT DO NOTHING",
+    "INSERT INTO schema_migrations (version) VALUES ('0158_government') ON CONFLICT DO NOTHING",
   ]],
 ];
 

@@ -1,9 +1,9 @@
 /* Galaxy Business malls (public/biz/mall.js). Builds on team.css. */
 .mall [hidden], .form [hidden] { display: none; }
 .mall-floor { display: grid; gap: 8px; margin-top: 12px; }
-.mall-floor h3 { margin: 0; font-size: .84rem; font-weight: 600; color: var(--text-3); }
-.mall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
-.mall-tile { display: grid; gap: 4px; align-content: start; justify-items: start; min-width: 0; min-height: 96px; padding: 12px; border-radius: 12px; text-align: left; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; }
+.mall-floor h4 { margin: 0; font-size: .84rem; font-weight: 600; color: var(--text-3); }
+.mall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 8px; }
+.mall-tile { display: grid; gap: 4px; align-content: start; justify-items: start; min-width: 0; padding: 12px; border-radius: 12px; text-align: left; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; }
 .mall-tile.free { background: none; border-style: dashed; border-color: var(--border-strong); }
 .mall-tile.closed { opacity: .65; }
 .mall-tile.static { cursor: default; }
@@ -17,3 +17,22 @@
 .mall-text { margin: 4px 0; color: var(--text-2); font-size: .9rem; overflow-wrap: anywhere; }
 .mall-face { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--surface-2); font-weight: 700; overflow: hidden; }
 .mall-face img { width: 100%; height: 100%; object-fit: contain; }
+.mall-bname { margin: 6px 0 0; font-size: 1.02rem; }
+.mall-buildings { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.mall-building { display: grid; gap: 2px; align-content: start; justify-items: start; min-height: 64px; padding: 12px; text-align: left; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+.mall-building small { color: var(--text-3); font-size: .8rem; }
+.mall-building[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.mall-building.add { place-content: center; justify-items: center; background: none; border-style: dashed; }
+.mall-building:focus-visible, .mall-level summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mall-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.mall-bar span { display: grid; min-width: 0; }
+.mall-bar small { color: var(--text-3); }
+.mall-levels { display: grid; gap: 8px; }
+.mall-level { border: 1px solid var(--border); border-radius: 12px; padding: 0 12px; }
+.mall-level[open] { padding-bottom: 12px; }
+.mall-level summary { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; list-style: none; }
+.mall-level summary::-webkit-details-marker { display: none; }
+.mall-level summary small { color: var(--text-3); }
+.mall-level summary::after { content: "›"; margin-left: auto; color: var(--text-3); font-size: 1.2rem; }
+.mall-level[open] summary::after { transform: rotate(90deg); }
+.mall-level > .tm-btns { margin-top: 10px; }
