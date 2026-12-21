@@ -15,7 +15,7 @@ const TABS = [
   ["licenses", "Licenses", "industry"],
   ["chat", "Chat", "social"],
   ["report", "Weekly report", "social"],
-  ["brand", "Brand", "trust"],
+  ["brand", "Logo and brand", "logos"],
   ["rep", "Reputation", "rep"],
   ["insights", "Insights", "insights"],
   ["invest", "Investors", "invest"],
@@ -65,7 +65,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
     else if (tab === "posts") { loadCss("linked"); import("/biz/linked.js").then((m) => { cleanup = m.mountCompanyPosts(body, { companyId: id, canPost: lead, toast }); }).catch(() => body.append(h("p", { class: "biz-soft", text: "Posts couldn't load." }))); }
     else {
       const [, , mod] = TABS.find(([k]) => k === tab);
-      const fn = { money: "mountMoney", team: "mountTeam", rep: "mountReputation", insights: "mountCompanyInsights", invest: "mountInvest", tools: "mountTools", store: "mountCommerceAdmin", goods: "mountGoods", locations: "mountLocations", licenses: "mountLicenses", brand: "mountBrandKit", chat: "mountTeamChat", report: "mountWeeklyReport" }[tab];
+      const fn = { money: "mountMoney", team: "mountTeam", rep: "mountReputation", insights: "mountCompanyInsights", invest: "mountInvest", tools: "mountTools", store: "mountCommerceAdmin", goods: "mountGoods", locations: "mountLocations", licenses: "mountLicenses", brand: "mountBrand", chat: "mountTeamChat", report: "mountWeeklyReport" }[tab];
       loadCss(mod);
       safeMount(body, mod, fn, ctx).then((stop) => { cleanup = stop; });
     }
@@ -100,7 +100,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
         d.needs.length ? h("div", { class: "biz-list" }, ...d.needs.map((x) => h("a", { class: `biz-row${x.urgent ? " urgent" : ""}`, href: go(x.tab) }, h("b", { text: x.text }), h("span", { text: "Open →" }))))
           : h("p", { class: "biz-soft", text: "You're all caught up. Nothing needs you right now." })));
       if (lead) parts.push(card("Quick actions", null, h("div", { class: "biz-hq-actions" },
-        ...[["👥", "Hire", "team"], ["💸", "Send an invoice", "money"], ["🛍️", "Add a product", "store"], ["✅", "Add a task", "tools"], ["📣", "Post an update", "posts"], ["📄", "Licenses", "licenses"], ["🏭", "Goods and factories", "goods"], ["📈", "Insights", "insights"]]
+        ...[["👥", "Hire", "team"], ["💸", "Send an invoice", "money"], ["🛍️", "Add a product", "store"], ["✅", "Add a task", "tools"], ["📣", "Post an update", "posts"], ["🎨", "Logo maker", "brand"], ["📄", "Licenses", "licenses"], ["🏭", "Goods and factories", "goods"], ["📈", "Insights", "insights"]]
           .map(([icon, label, tab]) => h("a", { class: "biz-hq-action", href: go(tab) }, h("span", { "aria-hidden": "true", text: icon }), h("b", { text: label }))),
         h("button", { type: "button", class: "biz-hq-action", onclick: ctx.openSettings }, h("span", { "aria-hidden": "true", text: "⚙️" }), h("b", { text: "Storefront and settings" })))));
       if (d.setup && d.setup.done < d.setup.total) parts.push(card("Set up your company", h("span", { class: "biz-soft", text: `${d.setup.done} of ${d.setup.total} done` }),

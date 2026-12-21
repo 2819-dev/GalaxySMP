@@ -45,8 +45,8 @@ const NAV_ICON = { network: "people", post: "post" };
 // pages that live in their own module: route -> [file, css, export]
 const MODULE_PAGES = { home: ["linked", "linked", "mountHome"], new: ["linked", "linked", "mountHome"], network: ["linked", "linked", "mountNetwork"], jobs: ["linked", "linked", "mountJobs"],
   companies: ["linked", "linked", "mountCompanies"], in: ["linked", "linked", "mountProfile"], post: ["linked", "linked", "mountPost"], feed: ["linked", "linked", "mountPersonFeed"],
-  exports: ["social", "social", "mountExports"], plans: ["plans", "plans", "mountPlans"], purchases: ["commerce", "commerce", "mountMyPurchases"] };
-const TITLES = { home: "Home", new: "Home", network: "My Network", jobs: "Jobs", companies: "Companies", in: "Profile", post: "Post", feed: "Posts", exports: "Export my data", purchases: "My purchases",
+  exports: ["social", "social", "mountExports"], plans: ["plans", "plans", "mountPlans"], purchases: ["commerce", "commerce", "mountMyPurchases"], logos: ["logos", "logos", "mountLogos"] };
+const TITLES = { home: "Home", new: "Home", network: "My Network", jobs: "Jobs", companies: "Companies", in: "Profile", post: "Post", feed: "Posts", exports: "Export my data", purchases: "My purchases", logos: "Logo maker",
   portfolio: "My shares", partners: "Business partners", plans: "Plans", c: "Company", m: "Manage", inbox: "Notifications", admin: "Staff tools", "market-more": "Activity and rankings", more: "Settings", search: "Search" };
 // old addresses (links in notifications and bookmarks) and where they go now
 const MOVED = { talent: (a) => (a && a !== "shortlist" ? `#/in/${a}` : "#/network"), showcase: (a) => (/^\d+$/.test(a || "") ? `#/post/${a}` : "#/home"),

@@ -17,6 +17,7 @@ export function morePage(page, { me, biz, toast, isStaff, signOut, install, canI
     h("div", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: "Your account" })), h("div", { class: "biz-list" },
       link("My profile", "Headline, about, skills and experience", "#/in/me"),
       link("My shares", "Shares you own and dividends", "#/portfolio"),
+      link("Logo maker", "Make a logo, or upload pictures for your signs in game", "#/logos"),
       link("My purchases", "Orders, refunds and reorders", "#/purchases"),
       link("Export my data", "Download your sales, invoices and more", "#/exports"))),
     h("div", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: "Settings" })), h("div", { class: "biz-list" },

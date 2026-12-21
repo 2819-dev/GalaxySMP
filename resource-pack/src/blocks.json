@@ -167,5 +167,14 @@
   },
   "galaxysmp:cooking_stove": {
     "sound": "metal"
+  },
+  "galaxysmp:logo_sign": {
+    "sound": "wood"
+  },
+  "galaxysmp:logo_banner": {
+    "sound": "cloth"
+  },
+  "galaxysmp:hanging_logo_sign": {
+    "sound": "wood"
   }
 }

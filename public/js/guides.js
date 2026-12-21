@@ -122,6 +122,22 @@ A plot with a mortgage can't be sold or rented out until it's paid off. See your
 - Link a **Cash Register** in your plot to the company. Cashiers bill customers from the plot's shop chests.
 - Sell to other companies with invoices and wholesale.
 - Sell shares on the **stock exchange** to raise money.` },
+  { id: "logos-and-signs", group: "Money and business", icon: "image", title: "Logos and logo signs",
+    summary: "Make a logo for your business and put it on banners and signs of any size.",
+    keywords: "logo maker brand branding design picture image banner sign hanging logo sign logo banner business storefront",
+    body: `## Make a logo
+Open **Galaxy Business > Companies > your company > Logo and brand**, or **Settings > Logo maker**.
+- Pick an icon, a layout, a font and colors, or tap through the ready-made ideas. You can also upload a picture.
+- **Save** keeps it in your designs (up to 40). Founders and Co-Founders can set one as the company's logo, and it then shows on the company page and its invoices.
+
+## Put it up in game
+There are three: the **Logo Sign**, the **Logo Banner** and the **Hanging Logo Sign**. Buy them in **/business > Logo signs**, or craft them.
+1. Place it where the **top right corner** should be, as you look at the wall. The Hanging Logo Sign goes under a ceiling or in the open, and shows its picture on both sides.
+2. Choose the size in blocks, up to **6 high by 10 long**.
+3. Choose the picture: a company logo, one of your designs or a photo from your phone. It is scaled to fit.
+
+## Change it later
+Tap the sign to change its picture, size or look (whole picture or fill, background, lit up), or to take it down and get the item back. Only you and staff can change or break your signs. You can have up to 40.` },
   { id: "biz-app", group: "Money and business", icon: "briefcase", title: "The Galaxy Business app",
     summary: "Your professional profile, network, jobs and companies on biz.galaxymc.us.",
     keywords: "galaxy business biz app profile headline network follow post feed jobs apply companies linkedin open to work experience endorse endorsement recommendation who viewed analytics repost reaction celebrate hq manage hiring",

@@ -33,6 +33,9 @@ export const ALLOWED = [
   ["POST", /^\/api\/industry\/\d{1,12}\/(factories\/\d{1,12}\/(orders|close)|orders\/\d{1,12}\/cancel|wholesale\/\d{1,12}\/close|branches\/\d{1,12}\/close)$/],
   ["POST", /^\/api\/industry\/admin\/(licenses|permits)\/\d{1,12}$/],          // staff: the government (the route checks the rank)
   ["GET", /^\/api\/industry\/admin$/],                    // staff: change any company's settings (the route checks the rank)
+  // logos and pictures for Logo Signs (logosigns.py)
+  ["GET", /^\/api\/biz\/designs$/],
+  ["GET", /^\/api\/biz\/designs\/[a-z0-9-]{4,48}\/game$/],
   // Galaxy Bank (/bank in game)
   ["GET", /^\/api\/bank$/],
   ["GET", /^\/api\/bank\/company\/\d{1,12}$/],
