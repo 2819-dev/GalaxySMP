@@ -1,5 +1,5 @@
-// Bank card designs: clean, real-bank looks. A design is three choices: a finish (the card's material and colour),
-// one quiet accent (or none) and a metal for the chip, logo and accent lines. Banks design each card type; every card
+// Bank card designs: clean, real-bank looks. A design is a finish (the card's material and colour, or your own two
+// colours), a texture, one accent, a metal for the chip and lines, and the layout (number, chip, contactless, lettering, edge). Banks design each card type; every card
 // of that type looks the same. Used by the website (#Bank, Galaxy Bank app) and the server (to check a design before saving it).
 
 export const LABEL_MAX = 24;   // characters in a card's name
@@ -18,6 +18,20 @@ export const FINISHES = [
   { id: "ocean", name: "Deep teal", bg: "linear-gradient(135deg, #04323f 0%, #0a6678 100%)", ink: "#effbfd", color: "#0a6678" },
   { id: "burgundy", name: "Burgundy", bg: "linear-gradient(135deg, #36091a 0%, #761a33 100%)", ink: "#fff3f5", color: "#761a33" },
   { id: "plum", name: "Royal plum", bg: "linear-gradient(135deg, #1f0f38 0%, #48237c 100%)", ink: "#f7f1ff", color: "#48237c" },
+  { id: "sky", name: "Sky blue", bg: "linear-gradient(135deg, #2a7fd4 0%, #6bb8f2 100%)", ink: "#ffffff", color: "#4a9be3" },
+  { id: "mint", name: "Mint", bg: "linear-gradient(135deg, #7fd6b8 0%, #c4f0de 100%)", ink: "#0f2e24", color: "#9fe3c9" },
+  { id: "forest", name: "Forest", bg: "linear-gradient(135deg, #12241a 0%, #2f4a33 100%)", ink: "#eef6ef", color: "#2f4a33" },
+  { id: "crimson", name: "Crimson", bg: "linear-gradient(135deg, #8a0f1f 0%, #d1263b 100%)", ink: "#ffffff", color: "#b81c30" },
+  { id: "coral", name: "Coral", bg: "linear-gradient(135deg, #e5604f 0%, #f7a38a 100%)", ink: "#2b0f0a", color: "#ee7f6a" },
+  { id: "sunset", name: "Sunset", bg: "linear-gradient(135deg, #ff7a59 0%, #f2477a 50%, #7b3fe4 100%)", ink: "#ffffff", color: "#f2477a" },
+  { id: "aurora", name: "Aurora", bg: "linear-gradient(135deg, #0b1d3a 0%, #126a73 45%, #57c48c 100%)", ink: "#f2fff8", color: "#126a73" },
+  { id: "nebula", name: "Nebula", bg: "radial-gradient(120% 140% at 85% 10%, #6b3fd6 0%, #2a1660 45%, #0b0b26 100%)", ink: "#f6f1ff", color: "#4a2aa0" },
+  { id: "lavender", name: "Lavender", bg: "linear-gradient(135deg, #b9a7e8 0%, #e3dbf7 100%)", ink: "#221a3a", color: "#c9bdf0" },
+  { id: "sand", name: "Sand", bg: "linear-gradient(135deg, #cdb894 0%, #efe3cc 100%)", ink: "#2c2414", color: "#dccaa7" },
+  { id: "copper", name: "Copper", bg: "linear-gradient(135deg, #8a4a28 0%, #d08a5c 50%, #96502c 100%)", ink: "#fff4ec", color: "#b56c41" },
+  { id: "titanium", name: "Titanium", bg: "linear-gradient(135deg, #5d636b 0%, #9aa1aa 50%, #646a73 100%)", ink: "#ffffff", color: "#80868f" },
+  { id: "holo", name: "Holographic", bg: "linear-gradient(120deg, #c9d8ff 0%, #f3c9f1 25%, #c9f5e9 50%, #fde9b8 75%, #c9d8ff 100%)", ink: "#1d1f33", color: "#e2d4f7" },
+  { id: "custom", name: "Your colours", bg: "", ink: "#ffffff", color: "#2457eb", custom: true },
 ];
 
 // Metals: the chip, and the colour of the accent lines.
@@ -26,7 +40,27 @@ export const METALS = [
   { id: "gold", name: "Gold", tone: "#e2c27a", chip: "linear-gradient(135deg, #f7e2a1, #c99a2e 55%, #f3d98b)" },
   { id: "rose", name: "Rose gold", tone: "#ecbcae", chip: "linear-gradient(135deg, #f6d6cd, #c08476 55%, #f0c9be)" },
   { id: "white", name: "White", tone: "#ffffff", chip: "linear-gradient(135deg, #ffffff, #cfd5dd 55%, #f4f6f8)" },
+  { id: "copper", name: "Copper", tone: "#e09a6b", chip: "linear-gradient(135deg, #f1c3a2, #a85d32 55%, #e8b08a)" },
+  { id: "black", name: "Black", tone: "#16171a", chip: "linear-gradient(135deg, #3a3c41, #0d0e10 55%, #2d2f33)" },
+  { id: "blue", name: "Blue steel", tone: "#9cc0ff", chip: "linear-gradient(135deg, #cfe0ff, #5b7fc4 55%, #b9d1ff)" },
 ];
+// Textures: the feel of the card's surface, under the accent. t = a light or dark line colour that reads on the finish.
+export const TEXTURES = [
+  { id: "none", name: "Smooth", svg: () => "" },
+  { id: "brushed", name: "Brushed metal", svg: (t, uid) => `<defs><pattern id="${uid}" width="856" height="6" patternUnits="userSpaceOnUse"><rect width="856" height="1" fill="${t}" fill-opacity=".07"/><rect y="3" width="856" height="1" fill="${t}" fill-opacity=".04"/></pattern></defs><rect width="856" height="540" fill="url(#${uid})"/>` },
+  { id: "carbon", name: "Carbon fibre", svg: (t, uid) => `<defs><pattern id="${uid}" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="${t}" fill-opacity=".07"/><rect x="8" y="8" width="8" height="8" fill="${t}" fill-opacity=".07"/></pattern></defs><rect width="856" height="540" fill="url(#${uid})"/>` },
+  { id: "dots", name: "Dot grid", svg: (t, uid) => `<defs><pattern id="${uid}" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.6" fill="${t}" fill-opacity=".14"/></pattern></defs><rect width="856" height="540" fill="url(#${uid})"/>` },
+  { id: "linen", name: "Linen", svg: (t, uid) => `<defs><pattern id="${uid}" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8 L8 0" stroke="${t}" stroke-opacity=".07" stroke-width="1"/><path d="M0 0 L8 8" stroke="${t}" stroke-opacity=".05" stroke-width="1"/></pattern></defs><rect width="856" height="540" fill="url(#${uid})"/>` },
+  { id: "hex", name: "Hexagons", svg: (t, uid) => `<defs><pattern id="${uid}" width="42" height="72.7" patternUnits="userSpaceOnUse"><path d="M21 0 L42 12.1 L42 36.4 L21 48.5 L0 36.4 L0 12.1 Z M21 48.5 L21 72.7" fill="none" stroke="${t}" stroke-opacity=".08" stroke-width="1.5"/></pattern></defs><rect width="856" height="540" fill="url(#${uid})"/>` },
+  { id: "stripes", name: "Pinstripes", svg: (t, uid) => `<defs><pattern id="${uid}" width="18" height="540" patternUnits="userSpaceOnUse"><rect width="1.5" height="540" fill="${t}" fill-opacity=".08"/></pattern></defs><rect width="856" height="540" fill="url(#${uid})"/>` },
+  { id: "grain", name: "Matte grain", svg: (t, uid) => `<defs><filter id="${uid}"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .18 0"/></filter></defs><rect width="856" height="540" filter="url(#${uid})"/>` },
+];
+// The rest of the look: card number, chip, contactless mark, lettering, edge and how strong the accent is.
+export const NUMBERS = [{ id: "full", name: "Full number" }, { id: "last4", name: "Last 4 only" }, { id: "none", name: "Numberless" }];
+export const FONTS = [{ id: "sans", name: "Modern" }, { id: "serif", name: "Classic serif" }, { id: "mono", name: "Typewriter" }, { id: "wide", name: "Wide" }];
+export const EDGES = [{ id: "none", name: "No edge" }, { id: "metal", name: "Metal edge" }, { id: "glow", name: "Soft glow" }];
+export const STRENGTHS = [{ id: "soft", name: "Subtle" }, { id: "normal", name: "Normal" }, { id: "bold", name: "Bold" }];
+export const ANGLES = [{ id: "135", name: "Diagonal" }, { id: "90", name: "Left to right" }, { id: "180", name: "Top to bottom" }, { id: "radial", name: "Glow" }];
 
 // Accents: one quiet detail, drawn on an 856 by 540 card. m = the metal colour.
 export const ACCENTS = [
@@ -35,6 +69,14 @@ export const ACCENTS = [
   { id: "lines", name: "Fine lines", svg: (m) => [0, 1, 2, 3].map((i) => `<path d="M ${500 + i * 34} 540 C ${560 + i * 34} 360, ${700 + i * 30} 260, 856 ${170 - i * 26}" fill="none" stroke="${m}" stroke-opacity=".32" stroke-width="2"/>`).join("") },
   { id: "rings", name: "Rings", svg: (m) => `<circle cx="760" cy="430" r="250" fill="none" stroke="${m}" stroke-opacity=".22" stroke-width="2"/><circle cx="760" cy="430" r="170" fill="none" stroke="${m}" stroke-opacity=".16" stroke-width="2"/>` },
   { id: "band", name: "Side band", svg: (m) => `<rect x="676" y="0" width="96" height="540" fill="${m}" fill-opacity=".10"/><rect x="676" y="0" width="2" height="540" fill="${m}" fill-opacity=".35"/>` },
+  { id: "orbit", name: "Orbit", svg: (m) => `<ellipse cx="640" cy="250" rx="300" ry="110" transform="rotate(-18 640 250)" fill="none" stroke="${m}" stroke-opacity=".3" stroke-width="2"/><circle cx="905" cy="170" r="0" fill="${m}"/><circle cx="388" cy="330" r="7" fill="${m}" fill-opacity=".6"/>` },
+  { id: "stars", name: "Stars", svg: (m) => [[560, 90, 3], [690, 150, 2], [780, 70, 2.5], [620, 220, 1.6], [740, 280, 3], [820, 200, 1.6], [500, 180, 1.8], [800, 360, 2.2], [660, 400, 1.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${m}" fill-opacity=".7"/>`).join("") + `<path d="M720 120 l6 18 18 6 -18 6 -6 18 -6 -18 -18 -6 18 -6z" fill="${m}" fill-opacity=".8"/>` },
+  { id: "chevron", name: "Chevrons", svg: (m) => [0, 1, 2].map((i) => `<path d="M ${600 + i * 60} 0 L ${780 + i * 60} 270 L ${600 + i * 60} 540" fill="none" stroke="${m}" stroke-opacity="${0.3 - i * 0.07}" stroke-width="22"/>`).join("") },
+  { id: "topo", name: "Contours", svg: (m) => [0, 1, 2, 3, 4].map((i) => `<path d="M ${420 + i * 22} 540 C ${460 + i * 20} 420, ${560 + i * 18} ${400 - i * 30}, ${640 + i * 10} ${300 - i * 30} S ${820 - i * 6} ${120 - i * 18}, 856 ${80 - i * 20}" fill="none" stroke="${m}" stroke-opacity=".22" stroke-width="1.6"/>`).join("") },
+  { id: "split", name: "Two-tone", svg: (m) => `<polygon points="520,0 856,0 856,540 360,540" fill="${m}" fill-opacity=".12"/>` },
+  { id: "corner", name: "Corner arc", svg: (m) => `<path d="M 856 260 A 280 280 0 0 0 576 540" fill="none" stroke="${m}" stroke-opacity=".45" stroke-width="3"/><path d="M 856 330 A 210 210 0 0 0 646 540" fill="none" stroke="${m}" stroke-opacity=".25" stroke-width="3"/>` },
+  { id: "diagonal", name: "Diagonal stripes", svg: (m) => [0, 1, 2, 3].map((i) => `<rect x="${560 + i * 46}" y="-200" width="16" height="1000" transform="rotate(30 ${560 + i * 46} 270)" fill="${m}" fill-opacity=".14"/>`).join("") },
+  { id: "monogram", name: "Big initial", svg: (m, uid, letter) => `<text x="830" y="500" text-anchor="end" font-family="Georgia, serif" font-weight="700" font-size="460" fill="${m}" fill-opacity=".12">${letter || "G"}</text>` },
   { id: "wave", name: "Soft wave", svg: (m) => `<path d="M0 420 C 220 340, 420 500, 856 380 L 856 540 L 0 540 Z" fill="${m}" fill-opacity=".10"/><path d="M0 420 C 220 340, 420 500, 856 380" fill="none" stroke="${m}" stroke-opacity=".3" stroke-width="2"/>` },
 ];
 
@@ -50,6 +92,14 @@ export const CARD_STARTS = [
   { id: "reserve", name: "Reserve", style: { finish: "burgundy", accent: "band", metal: "gold" } },
   { id: "plum", name: "Plum", style: { finish: "plum", accent: "wave", metal: "silver" } },
   { id: "graphite", name: "Graphite", style: { finish: "graphite", accent: "rings", metal: "silver" } },
+  { id: "titanium", name: "Titanium", style: { finish: "titanium", texture: "brushed", accent: "none", metal: "black", font: "wide", number: "none" } },
+  { id: "carbon", name: "Carbon", style: { finish: "black", texture: "carbon", accent: "corner", metal: "silver", edge: "metal" } },
+  { id: "nebula", name: "Nebula", style: { finish: "nebula", accent: "stars", metal: "silver", number: "last4" } },
+  { id: "aurora", name: "Aurora", style: { finish: "aurora", accent: "topo", metal: "white" } },
+  { id: "sunset", name: "Sunset", style: { finish: "sunset", accent: "wave", metal: "white", font: "wide" } },
+  { id: "holo", name: "Holo", style: { finish: "holo", texture: "linen", accent: "none", metal: "silver", number: "none" } },
+  { id: "heritage", name: "Heritage", style: { finish: "forest", texture: "linen", accent: "monogram", metal: "gold", font: "serif" } },
+  { id: "copper", name: "Copper", style: { finish: "copper", texture: "brushed", accent: "sheen", metal: "copper", edge: "metal" } },
 ];
 
 const pick = (list, id) => list.find((x) => x.id === id);
@@ -63,27 +113,52 @@ function fromOld(v) {
   return { finish: OLD_BG[v.bg] || "navy", accent, metal: OLD_FOIL[v.foil] || "silver" };
 }
 
+const HEX = /^#[0-9a-f]{6}$/i;
+const one = (list, id, d) => (pick(list, id) || pick(list, d) || list[0]).id;
 // A valid design from anything, or null (no design: the card uses its plain colour).
 export function cardStyle(v) {
   if (!v || typeof v !== "object") return null;
   if (!v.finish && v.bg) v = fromOld(v);
   const finish = pick(FINISHES, v.finish);
   if (!finish) return null;
-  return { finish: finish.id, accent: (pick(ACCENTS, v.accent) || ACCENTS[0]).id, metal: (pick(METALS, v.metal) || METALS[0]).id };
+  const out = { finish: finish.id, accent: one(ACCENTS, v.accent, "none"), metal: one(METALS, v.metal, "silver"), texture: one(TEXTURES, v.texture, "none"),
+    strength: one(STRENGTHS, v.strength, "normal"), number: one(NUMBERS, v.number, "full"), font: one(FONTS, v.font, "sans"), edge: one(EDGES, v.edge, "none"),
+    chip: v.chip !== false, contactless: v.contactless !== false };
+  if (finish.custom) {
+    out.c1 = HEX.test(String(v.c1 || "")) ? String(v.c1).toLowerCase() : "#1b2a6b";
+    out.c2 = HEX.test(String(v.c2 || "")) ? String(v.c2).toLowerCase() : "#2457eb";
+    out.angle = one(ANGLES, v.angle, "135");
+    out.ink = v.ink === "dark" ? "dark" : "light";
+  }
+  return out;
 }
 
-// What to draw: background, text colour, chip, and the accent as SVG.
-export function renderCard(v) {
+// light or dark lines for textures, from the text colour
+const isLight = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+const STRENGTH = { soft: 0.55, normal: 1, bold: 1.8 };
+
+// What to draw: background, text colour, chip, and the texture and accent as SVG. letter = the bank's initial (Big initial accent).
+export function renderCard(v, letter = "") {
   const s = cardStyle(v);
   if (!s) return null;
-  const f = pick(FINISHES, s.finish), m = pick(METALS, s.metal), a = pick(ACCENTS, s.accent);
-  // every drawing gets its own gradient id: Safari can't use a gradient defined in a hidden part of the page
-  const inner = a.svg(m.tone, `gbsh${++drawn}`);
-  return { bg: f.bg, ink: f.ink, chip: m.chip, tone: m.tone, svg: inner ? `<svg viewBox="0 0 856 540" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${inner}</svg>` : "" };
+  const f = pick(FINISHES, s.finish), m = pick(METALS, s.metal), a = pick(ACCENTS, s.accent), t = pick(TEXTURES, s.texture);
+  let bg = f.bg, ink = f.ink;
+  if (f.custom) {
+    bg = s.angle === "radial" ? `radial-gradient(120% 140% at 85% 10%, ${s.c2} 0%, ${s.c1} 70%)` : `linear-gradient(${s.angle}deg, ${s.c1} 0%, ${s.c2} 100%)`;
+    ink = s.ink === "dark" ? "#14182a" : "#ffffff";
+  }
+  // every drawing gets its own ids: Safari can't use a gradient or pattern defined in a hidden part of the page
+  const uid = `gbsh${++drawn}`;
+  const lines = isLight(ink) ? "#ffffff" : "#000000";
+  const tex = t.svg(lines, `${uid}t`), acc = a.svg(m.tone, uid, String(letter || "").slice(0, 1).toUpperCase().replace(/[^A-Z0-9]/, ""));
+  const inner = (tex ? `<g>${tex}</g>` : "") + (acc ? `<g opacity="${Math.min(1, STRENGTH[s.strength])}">${s.strength === "bold" ? acc + acc : acc}</g>` : "");
+  return { style: s, bg, ink, chip: m.chip, tone: m.tone,
+    svg: inner ? `<svg viewBox="0 0 856 540" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${inner}</svg>` : "" };
 }
 
 // The colour that stands for a design (the in-game card's name colour).
 export function styleColor(style) {
   const s = cardStyle(style);
-  return s ? pick(FINISHES, s.finish).color : null;
+  if (!s) return null;
+  return pick(FINISHES, s.finish).custom ? s.c2 : pick(FINISHES, s.finish).color;
 }

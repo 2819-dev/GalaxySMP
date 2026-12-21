@@ -520,3 +520,40 @@ a.bk-link { text-decoration: none; }
 .bk-dtile { height: 48px; aspect-ratio: auto; position: relative; }
 .bk-dtile svg { position: absolute; inset: 0; }
 .bk-cardart > .bk-cardsvg svg { position: absolute; inset: 0; }
+
+/* card layout options */
+.bk-chiprow { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+.bk-chip-off { visibility: hidden; }
+.bk-nfc { width: 22px; height: 22px; opacity: .8; background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8.5 7.5a6 6 0 0 1 0 9'/%3E%3Cpath d='M12 5a9.5 9.5 0 0 1 0 14'/%3E%3Cpath d='M15.5 2.5a13 13 0 0 1 0 19'/%3E%3C/svg%3E"); }
+.bk-designed .bk-nfc { filter: var(--nfc-filter, none); }
+.bk-cnum-off { visibility: hidden; }
+.bk-font-serif .bk-brand, .bk-font-serif .bk-cname, .bk-font-serif .bk-net { font-family: Georgia, "Times New Roman", serif; letter-spacing: .1em; }
+.bk-font-serif .bk-cnum { font-family: Georgia, serif; }
+.bk-font-mono .bk-brand, .bk-font-mono .bk-cname, .bk-font-mono .bk-net { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; }
+.bk-font-wide .bk-brand { letter-spacing: .38em; font-weight: 600; }
+.bk-font-wide .bk-cname, .bk-font-wide .bk-net { letter-spacing: .22em; font-weight: 500; }
+.bk-edge-metal { box-shadow: inset 0 0 0 2px var(--tone, #dfe3e8), 0 10px 30px rgba(7,14,48,.35); }
+.bk-edge-glow { box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone, #fff) 60%, transparent), 0 0 28px color-mix(in srgb, var(--tone, #fff) 35%, transparent); }
+
+/* designer: folding sections, pills, custom colours */
+.bk-dcustom { display: grid; gap: 8px; }
+.bk-dsec { border: 1px solid var(--border); border-radius: 14px; }
+.bk-dsec > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.bk-dsec > summary::-webkit-details-marker { display: none; }
+.bk-dsec > summary::after { content: "›"; transform: rotate(90deg); color: var(--muted); font-size: 1.2rem; transition: transform .15s; }
+.bk-dsec[open] > summary::after { transform: rotate(-90deg); }
+.bk-dsecbody { display: grid; gap: 12px; padding: 0 14px 14px; }
+.bk-dpill { display: block; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; font: 600 .78rem var(--font); color: var(--text-2); }
+.bk-dopts-pills { gap: 6px; }
+.bk-dopts-pills .bk-dopt { padding: 0; border-radius: 999px; }
+.bk-dopts-pills .bk-dopt[aria-pressed="true"] { outline: none; }
+.bk-dopts-pills .bk-dopt[aria-pressed="true"] .bk-dpill { background: var(--accent, #2457eb); border-color: var(--accent, #2457eb); color: #fff; }
+.bk-dsw-custom { display: grid; place-items: center; background: conic-gradient(#f43f5e, #f59e0b, #22c55e, #06b6d4, #6366f1, #d946ef, #f43f5e); color: #fff; }
+.bk-dcustombox { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.bk-dcolors { display: flex; gap: 14px; }
+.bk-dcolors label { display: grid; gap: 4px; justify-items: center; font-size: .74rem; color: var(--text-2); }
+.bk-dcolor { width: 54px; height: 36px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: none; cursor: pointer; }
+.bk-dtoggle { display: flex; align-items: center; justify-content: space-between; font-size: .88rem; }
+.bk-designer2 > * { flex: none; min-height: auto; }
+.bk-dstage { flex: none; }
+.bk-dstage .bk-cardart { width: min(300px, 78vw); height: auto; flex: none; }

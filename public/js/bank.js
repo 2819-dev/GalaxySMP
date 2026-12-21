@@ -4,7 +4,7 @@ import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
 import { loanQuote, BANDS, SCORE_MIN, SCORE_MAX, CONTRACT_DAYS } from "/js/bank-math.js";
 import { icon } from "/js/bank-icons.js";
-import { FINISHES, ACCENTS, METALS, CARD_STARTS, renderCard, cardStyle as cardStyleOf } from "/js/card-designs.js";
+import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, CARD_STARTS, renderCard, cardStyle as cardStyleOf } from "/js/card-designs.js";
 
 // [view, icon, label, group]: the app's sidebar puts them under their group
 export const TABS = [["home", "bank", "Home", "Personal"], ["card", "card", "Cards", "Personal"], ["loans", "loans", "Credit", "Personal"],
@@ -232,8 +232,9 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
   // ---------- Cards ----------
   // A card: its bank's design for that card type (background, artwork, foil), or a plain gradient in the card's color.
   const cardArt = (c, small = false) => {
-    const look = c.design ? renderCard(c.design) : null;
-    const el = clean(h("div", { class: `bk-cardart ${small ? "bk-cardart-sm" : ""} ${c.frozen ? "bk-frozen" : ""} ${look ? "bk-designed" : ""}`, style: `--cc:${c.color || "#2457eb"}` }));
+    const look = c.design ? renderCard(c.design, c.bank || "") : null;
+    const st = look?.style || {};
+    const el = clean(h("div", { class: `bk-cardart ${small ? "bk-cardart-sm" : ""} ${c.frozen ? "bk-frozen" : ""} ${look ? "bk-designed" : ""} ${st.font ? `bk-font-${st.font}` : ""} ${st.edge && st.edge !== "none" ? `bk-edge-${st.edge}` : ""}`, style: `--cc:${c.color || "#2457eb"}` }));
     if (look) {
       el.style.background = look.bg;
       el.style.color = look.ink;
@@ -245,11 +246,13 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         el.append(art);
       }
     }
+    const num = st.number === "none" ? "" : st.number === "last4" || small ? `•••• ${c.last4}` : `•••• •••• •••• ${c.last4}`;
     el.append(
       h("span", { class: "bk-ctop" }, h("span", { class: "bk-brand", text: (c.bank || "Bank").toUpperCase() }),
         c.frozen ? h("span", { class: "bk-flag", text: "Frozen" }) : c.primary && !small ? h("span", { class: "bk-flag", text: "Main card" }) : null),
-      small ? null : h("i", { class: "bk-chip", "aria-hidden": "true" }),
-      h("span", { class: "bk-cnum", text: `•••• ${small ? "" : "•••• •••• "}${c.last4}` }),
+      small || st.chip === false ? (small ? null : h("i", { class: "bk-chip bk-chip-off", "aria-hidden": "true" })) : h("span", { class: "bk-chiprow" }, h("i", { class: "bk-chip", "aria-hidden": "true" }),
+        st.contactless === false ? null : h("i", { class: "bk-nfc", "aria-hidden": "true" })),
+      h("span", { class: `bk-cnum${num ? "" : " bk-cnum-off"}`, text: num || "\u00a0" }),
       h("span", { class: "bk-cfoot" }, h("span", { class: "bk-cname", text: small ? c.label : `${data?.name || ""}`.toUpperCase() || c.label }),
         h("span", { class: "bk-net", text: c.network || c.kindName || "" })));
     return el;
@@ -309,43 +312,65 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     });
   }
   // The card designer, for a bank's card types (players don't design cards: every card of a type looks the same, like a real bank's).
-  // The card designer: a ready-made look, or three simple choices (finish, accent, metal). One live preview.
+  // The card designer: a ready-made look, or customize everything in tidy, folding sections. One live preview.
   function designDialog(c, { product, onSave }) {
-    const style = { ...(cardStyleOf(c.design) || CARD_STARTS[0].style) };
-    const fixed = (x) => ({ ...x });
+    const style = { ...(cardStyleOf(c.design) || cardStyleOf(CARD_STARTS[0].style)) };
     const preview = h("div", { class: "bk-dpreview" });
     const paints = [];
-    const paint = () => { preview.replaceChildren(cardArt({ ...c, design: fixed(style), frozen: false, primary: false })); paints.forEach((f) => f()); };
-    const set = (patch) => { Object.assign(style, patch); paint(); };
+    const paint = () => { preview.replaceChildren(cardArt({ ...c, design: { ...style }, frozen: false, primary: false })); paints.forEach((f) => f()); };
+    const set = (patch) => { Object.assign(style, patch); Object.assign(style, cardStyleOf(style)); paint(); };
+    const nameOf = (list, id) => list.find((x) => x.id === id)?.name || "";
     const named = h("span", { class: "bk-dname" });
-    paints.push(() => { named.textContent = [FINISHES.find((f) => f.id === style.finish)?.name, ACCENTS.find((a) => a.id === style.accent)?.name, METALS.find((m) => m.id === style.metal)?.name].join(" · "); });
-    const choose = (key, items, render, cls) => {
+    paints.push(() => { named.textContent = [nameOf(FINISHES, style.finish), style.texture !== "none" ? nameOf(TEXTURES, style.texture) : "", style.accent !== "none" ? nameOf(ACCENTS, style.accent) : "", nameOf(METALS, style.metal)].filter(Boolean).join(" · "); });
+    // a row of choices; render(item) draws each one
+    const choose = (key, items, render, cls = "") => {
       const el = h("div", { class: `bk-dopts ${cls}` }, ...items.map((it) => h("button", { type: "button", class: "bk-dopt", "data-id": it.id, title: it.name, "aria-label": it.name, onclick: () => set({ [key]: it.id }) }, render(it))));
-      paints.push(() => el.querySelectorAll("[data-id]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === style[key]))));
+      paints.push(() => el.querySelectorAll("[data-id]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === String(style[key])))));
       return el;
     };
-    const looks = h("div", { class: "bk-dlooks" }, ...CARD_STARTS.map((t) => {
-      const b = h("button", { type: "button", class: "bk-dlook", "data-look": t.id, onclick: () => set({ ...t.style }) }, cardArt({ bank: c.bank, last4: c.last4 || "0000", label: t.name, network: "", design: t.style }, true), h("span", { text: t.name }));
-      return b;
-    }));
-    paints.push(() => looks.querySelectorAll("[data-look]").forEach((b) => { const t = CARD_STARTS.find((x) => x.id === b.dataset.look).style; b.setAttribute("aria-pressed", String(t.finish === style.finish && t.accent === style.accent && t.metal === style.metal)); }));
-    const finishDot = (f) => { const x = h("span", { class: "bk-dsw" }); x.style.background = f.bg; return x; };
-    const metalDot = (m) => { const x = h("span", { class: "bk-dsw bk-dsw-sm" }); x.style.background = m.chip; return x; };
-    const accentTile = (a) => { const r = renderCard({ ...style, finish: "navy", accent: a.id, metal: "silver" }); const x = h("span", { class: "bk-dtile" }); x.style.background = r.bg; x.innerHTML = r.svg; return h("span", { class: "bk-dtilewrap" }, x, h("small", { text: a.name })); };
-    paint();
+    const pills = (key, items) => choose(key, items, (it) => h("span", { class: "bk-dpill", text: it.name }), "bk-dopts-pills");
+    const toggleRow = (key, label) => { const b = h("button", { type: "button", class: "bk-switch", role: "switch", "aria-label": label, onclick: () => set({ [key]: !style[key] }) }, h("i"));
+      paints.push(() => b.setAttribute("aria-checked", String(style[key] !== false))); return h("div", { class: "bk-dtoggle" }, h("span", { text: label }), b); };
+    const finishDot = (f) => { const x = h("span", { class: `bk-dsw${f.custom ? " bk-dsw-custom" : ""}` }); if (f.custom) x.append(icon("plus", 16)); else x.style.background = f.bg; return x; };
+    const metalDot = (m) => { const x = h("span", { class: "bk-dsw bk-dsw-sm" }); x.style.background = m.chip; return h("span", { class: "bk-dmetal" }, x, h("small", { text: m.name })); };
+    // small previews of a texture or accent on the current finish
+    const mini = (patch, label) => { const holder = h("span", { class: "bk-dtile" }); const draw = () => { const r = renderCard({ ...style, ...patch, strength: "normal" }, c.bank || ""); holder.style.background = r.bg; holder.innerHTML = r.svg; }; draw(); paints.push(draw); return h("span", { class: "bk-dtilewrap" }, holder, h("small", { text: label })); };
+    const sec = (title, open, ...kids) => { const d = h("details", { class: "bk-dsec" }, h("summary", {}, h("b", { text: title }), h("span", { class: "bk-dsum" })), h("div", { class: "bk-dsecbody" }, ...kids)); d.open = open; return d; };
+    const c1 = h("input", { type: "color", class: "bk-dcolor", value: style.c1 || "#1b2a6b", "aria-label": "First colour" });
+    const c2 = h("input", { type: "color", class: "bk-dcolor", value: style.c2 || "#2457eb", "aria-label": "Second colour" });
+    c1.addEventListener("input", () => set({ finish: "custom", c1: c1.value, c2: c2.value }));
+    c2.addEventListener("input", () => set({ finish: "custom", c1: c1.value, c2: c2.value }));
+    const customBox = h("div", { class: "bk-dcustombox" },
+      h("div", { class: "bk-dcolors" }, h("label", {}, c1, h("small", { text: "Colour 1" })), h("label", {}, c2, h("small", { text: "Colour 2" }))),
+      h("div", { class: "bk-drow" }, h("b", { text: "Direction" }), pills("angle", ANGLES)),
+      h("div", { class: "bk-drow" }, h("b", { text: "Text" }), pills("ink", [{ id: "light", name: "Light text" }, { id: "dark", name: "Dark text" }])));
+    paints.push(() => { customBox.hidden = style.finish !== "custom"; });
+    const looks = h("div", { class: "bk-dlooks" }, ...CARD_STARTS.map((t) => h("button", { type: "button", class: "bk-dlook", "data-look": t.id, onclick: () => set({ ...cardStyleOf(t.style) }) },
+      cardArt({ bank: c.bank, last4: c.last4 || "0000", label: t.name, network: "", design: t.style }, true), h("span", { text: t.name }))));
+    paints.push(() => looks.querySelectorAll("[data-look]").forEach((b) => { const t = cardStyleOf(CARD_STARTS.find((x) => x.id === b.dataset.look).style); b.setAttribute("aria-pressed", String(Object.keys(t).every((k) => t[k] === style[k]))); }));
+    const random = () => { const r = (l) => l[Math.floor(Math.random() * l.length)].id; set({ finish: r(FINISHES.filter((f) => !f.custom)), texture: Math.random() < 0.5 ? "none" : r(TEXTURES), accent: r(ACCENTS), metal: r(METALS), font: r(FONTS), edge: Math.random() < 0.6 ? "none" : r(EDGES) }); };
+    const custom = h("div", { class: "bk-dcustom" },
+      sec("Colour and finish", true, choose("finish", FINISHES, finishDot, "bk-dopts-dots"), customBox),
+      sec("Texture", false, choose("texture", TEXTURES, (t) => mini({ texture: t.id, accent: "none" }, t.name), "bk-dopts-tiles")),
+      sec("Accent", false, choose("accent", ACCENTS, (a) => mini({ accent: a.id, texture: "none" }, a.name), "bk-dopts-tiles"), h("div", { class: "bk-drow" }, h("b", { text: "Strength" }), pills("strength", STRENGTHS))),
+      sec("Metal", false, choose("metal", METALS, metalDot, "bk-dopts-metals")),
+      sec("Layout and lettering", false,
+        h("div", { class: "bk-drow" }, h("b", { text: "Card number" }), pills("number", NUMBERS)),
+        h("div", { class: "bk-drow" }, h("b", { text: "Lettering" }), pills("font", FONTS)),
+        h("div", { class: "bk-drow" }, h("b", { text: "Edge" }), pills("edge", EDGES)),
+        toggleRow("chip", "Chip"), toggleRow("contactless", "Contactless mark")),
+      h("div", { class: "sx-extra" }, btn("Surprise me", random), btn("Start over", () => set({ ...cardStyleOf(CARD_STARTS[0].style) }))));
+    custom.hidden = true;
     const tabs = h("div", { class: "bk-dtabs", role: "tablist" });
-    const panes = { looks: h("div", {}, looks),
-      custom: h("div", { class: "bk-dcustom", hidden: true },
-        h("div", { class: "bk-drow" }, h("b", { text: "Finish" }), choose("finish", FINISHES, finishDot, "bk-dopts-dots")),
-        h("div", { class: "bk-drow" }, h("b", { text: "Accent" }), choose("accent", ACCENTS, accentTile, "bk-dopts-tiles")),
-        h("div", { class: "bk-drow" }, h("b", { text: "Metal" }), choose("metal", METALS, (m) => h("span", { class: "bk-dmetal" }, metalDot(m), h("small", { text: m.name })), "bk-dopts-metals"))) };
+    const panes = { looks, custom };
     [["looks", "Ready-made"], ["custom", "Customize"]].forEach(([k, l], i) => tabs.append(h("button", { type: "button", role: "tab", class: "bk-dtab", "aria-selected": String(i === 0), text: l,
       onclick: (e) => { tabs.querySelectorAll(".bk-dtab").forEach((t) => t.setAttribute("aria-selected", String(t === e.currentTarget))); Object.entries(panes).forEach(([pk, el]) => { el.hidden = pk !== k; }); } })));
+    paint();
     openDialog({
       title: `Design ${product}`,
-      body: h("div", { class: "bk-designer2" }, h("div", { class: "bk-dstage" }, preview, named), tabs, panes.looks, panes.custom,
+      body: h("div", { class: "bk-designer2" }, h("div", { class: "bk-dstage" }, preview, named), tabs, looks, custom,
         h("p", { class: "sx-note", text: "Every card of this type looks like this, new ones and ones already out. Save the card type to keep it." })),
-      actions: [{ label: "Cancel" }, { label: "Use this design", kind: "primary", onClick: () => onSave(fixed(style)) }],
+      actions: [{ label: "Cancel" }, { label: "Use this design", kind: "primary", onClick: () => onSave(cardStyleOf(style)) }],
     });
   }
   const cardActivityFor = (id) => (data.cardActivity || []).filter((t) => t.card === id || (t.card == null && id === data.cards?.[0]?.id));

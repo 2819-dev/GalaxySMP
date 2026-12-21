@@ -1609,6 +1609,17 @@ Find it at galaxymc.us/partner.`,
 - **Or customize in three steps:** a finish (navy, matte black, brushed silver, champagne gold, pearl white and more), one quiet accent (sheen, fine lines, rings, a side band or a soft wave, or none) and a metal for the chip and lines.
 - **Existing cards updated:** cards made with the old designs switch to the closest new look automatically.`,
   },
+  {
+    id: "2026-12-21-card-designer-more-options",
+    title: "Many more ways to design a bank card",
+    body: `The card designer has a lot more options, tucked into folding sections so it stays tidy.
+- **Colour and finish:** 26 finishes, from matte black and brushed titanium to aurora, nebula and holographic, or pick your own two colours, a direction and light or dark text.
+- **Texture:** brushed metal, carbon fibre, dot grid, linen, hexagons, pinstripes or matte grain.
+- **Accent:** 16 accents, including stars, orbit, chevrons, contours, two-tone and a big initial of the bank, each subtle, normal or bold.
+- **Metal:** silver, gold, rose gold, white, copper, black or blue steel for the chip and lines.
+- **Layout and lettering:** full number, last 4 or numberless; modern, serif, typewriter or wide lettering; a metal edge or soft glow; and the chip and contactless mark on or off.
+- **More ready-made looks,** plus Surprise me for a random design.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
