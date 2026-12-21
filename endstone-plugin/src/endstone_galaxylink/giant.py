@@ -63,6 +63,8 @@ class Giant:
         self.held = {}      # giant's unique id -> {"victim": unique id, "since": time, "name": victim name}
         self.eaten = {}     # victim's unique id -> giant's name (for the death message)
         self.eating = set() # victims being killed right now (their damage isn't cancelled)
+        from endstone_galaxylink.giant_hunt import GiantHunt
+        self.hunt = GiantHunt(plugin, self)   # the Giant Hunt minigame
 
     def save(self):
         self.plugin.economy.set_config(CONFIG, sorted(self.giants))
@@ -76,7 +78,7 @@ class Giant:
             return False
 
     def may(self, player):
-        if self.is_owner(player):
+        if self.is_owner(player) or self.hunt.is_hunt_giant(player):
             return True
         try:
             return bool(player.has_permission(PERMISSION))
@@ -155,11 +157,14 @@ class Giant:
         self._run(f"camera {who} clear")
         self._run(f"controlscheme {who} clear")
 
-    def grow(self, player):
+    def grow(self, player, hunt=False):
         self.giants.add(str(player.xuid))
         self.save()
         self._event(player, "galaxy:giant")
         self.camera_on(player)
+        if hunt:
+            player.send_message("§6§lYou're the giant! §r§7RT/LT a survivor to pick them up, RT/LT again to eat them.")
+            return
         player.send_message("§6§lYou're a giant! §r§7RT/LT a player to pick them up, RT/LT again to eat them, crouch to put them down. "
                             "§f/giant view§7 to change how you see (top, third person, normal). §f/giant§7 again to shrink.")
         try:
@@ -230,6 +235,7 @@ class Giant:
             self._event(player, "galaxy:normal")   # the game remembers the size; make sure a non-giant is normal
 
     def on_quit(self, player):
+        self.hunt.on_quit(player)
         uid = str(player.unique_id)
         self.held.pop(uid, None)                    # a giant who leaves drops whoever they held
         for g, h in list(self.held.items()):        # a held player who leaves is gone from the giant's hand
@@ -239,12 +245,13 @@ class Giant:
         self.eating.discard(uid)
 
     def check_permissions(self):
-        """Every second: someone whose rank lost the giant command shrinks back."""
+        """Every second: someone whose rank lost the giant command shrinks back. (And the Giant Hunt's clock.)"""
+        self.hunt.tick()
         for p in list(self.plugin.server.online_players):
             if self.is_giant(p) and not self.may(p):
                 self.shrink(p, quiet=True)
                 p.send_message("§eYou're back to normal size (your rank no longer has /giant).")
-            elif self.is_giant(p) and self.busy(p):
+            elif self.is_giant(p) and self.busy(p) and not self.hunt.in_game(p):
                 self.shrink(p, quiet=True)
                 p.send_message("§eGiants shrink back in minigames and dungeons.")
 
@@ -254,7 +261,10 @@ class Giant:
         return next((g for g, h in self.held.items() if h["victim"] == uid), None)
 
     def pick_up(self, giant, victim):
-        if self.busy(giant) or self.busy(victim):
+        if self.hunt.in_game(giant) or self.hunt.in_game(victim):   # in the Giant Hunt: only its giant, only its survivors
+            if not (self.hunt.is_hunt_giant(giant) and self.hunt.is_survivor(victim)):
+                return
+        elif self.busy(giant) or self.busy(victim):
             giant.send_message("§cYou can't pick up players in a minigame or a dungeon.")
             return
         if self.holder_of(victim) is not None:
@@ -288,6 +298,13 @@ class Giant:
     def eat(self, giant):
         victim = self.drop(giant, gently=False)
         if victim is None:
+            return
+        if self.hunt.is_hunt_giant(giant) and self.hunt.is_survivor(victim):
+            self.hunt.out(victim, "eaten")      # the hunt: out, not dead
+            try:
+                giant.play_sound(giant.location, "random.burp", 1.0, 0.6)
+            except Exception:
+                pass
             return
         uid = str(victim.unique_id)
         self.eaten[uid] = giant.name
@@ -365,7 +382,7 @@ class Giant:
         except Exception:
             return False
         if src is None or not hasattr(src, "xuid") or not self.is_giant(src):
-            return False
+            return self.hunt.on_damage(event)
         giant = self.plugin.server.get_player(src.unique_id) if hasattr(src, "unique_id") else None
         if giant is None:
             return False
@@ -377,7 +394,7 @@ class Giant:
             self._press(giant, actor)
             event.cancel()
             return True
-        return False
+        return self.hunt.on_damage(event)
 
     def on_interact_actor(self, event):
         """LT on a player: pick up / eat."""
@@ -400,7 +417,9 @@ class Giant:
         return False
 
     def on_command(self, event):
-        """Held players can't teleport (or anything else) out of the giant's hand."""
+        """Held players can't teleport (or anything else) out of the giant's hand. Giant Hunt players: only a few commands."""
+        if self.hunt.on_command(event):
+            return True
         if self.holder_of(event.player) is not None:
             event.player.send_message("§cYou can't use commands while a giant is holding you.")
             event.cancel()
@@ -408,6 +427,7 @@ class Giant:
         return False
 
     def on_death(self, event):
+        self.hunt.on_death(event.player)
         uid = str(event.player.unique_id)
         name = self.eaten.pop(uid, None)
         for g, h in list(self.held.items()):

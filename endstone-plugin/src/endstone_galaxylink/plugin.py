@@ -54,7 +54,7 @@ from endstone_galaxylink.shop import Shop
 from endstone_galaxylink.teleport import Teleports
 from endstone_galaxylink.voice import VoiceLink
 
-VERSION = "2.126.0"
+VERSION = "2.127.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -148,7 +148,7 @@ class GalaxyLink(Plugin):
         "chatfilter": _cmd("Turn the chat filter on or off for everyone.", "/chatfilter [state: message]", "galaxylink.command.chatfilter"),
         "minigames": _cmd("The Minigame Center: host, join or watch minigames.", "/minigames", "galaxylink.command.minigames", ["minigame", "mg"]),
         "bedwars": _cmd("Play Bedwars.", "/bedwars [action: message]", "galaxylink.command.bedwars", ["bw"]),
-        "leave": _cmd("Leave Bedwars, PvP or a Build Contest and get your own items back.", "/leave", "galaxylink.command.bedwars"),
+        "leave": _cmd("Leave Bedwars, PvP, a Build Contest or the Giant Hunt.", "/leave", "galaxylink.command.bedwars"),
         "pvp": _cmd("PvP: free-for-all, duels, ranked, party fights and events.", "/pvp [action: message]", "galaxylink.command.pvp"),
         "raid": _cmd("Join a boss raid. Staff: /raid setspot, start, stop.", "/raid [action: message]", "galaxylink.command.raid"),
         "dungeon": _cmd("Co-op dungeons with your party. /dungeon leave to go back.", "/dungeon [action: message]", "galaxylink.command.dungeon", ["dungeons"]),
@@ -1125,7 +1125,7 @@ class GalaxyLink(Plugin):
             "parkour": lambda: self.parkour.command(sender, args),
             "minigames": lambda: self.minigames.open(sender),
             "bedwars": lambda: self.bedwars.command(sender, args),
-            "leave": lambda: self.buildcontest.leave(sender) or self.bedwars.leave(sender) or self.pvp.leave_command(sender) or self.dungeons.leave_command(sender),
+            "leave": lambda: (isinstance(sender, Player) and self.giant.hunt.leave(sender)) or self.buildcontest.leave(sender) or self.bedwars.leave(sender) or self.pvp.leave_command(sender) or self.dungeons.leave_command(sender),
             "pvp": lambda: self.pvp.command(sender, args),
             "raid": lambda: self.raids.command(sender, args),
             "dungeon": lambda: self.dungeons.command(sender, args),

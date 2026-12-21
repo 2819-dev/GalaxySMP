@@ -145,6 +145,9 @@ class Minigames:
         if bw is not None:
             state = ("game running" if bw.game else f"{len(bw.queue)} waiting") if bw.ready() else "coming soon"
             form.add_button(ui.button("Bedwars", state, "§c"), icon="textures/ui/gsmp_mi_bed", on_click=bw.menu)
+        giant = getattr(self.plugin, "giant", None)
+        if giant is not None:
+            giant.hunt.menu_button(form, player)   # only while a Giant Hunt is on
         locked = "" if self.plan_level(player) >= 1 or player.is_op else " §c(Galaxy+)"
         form.add_button(ui.button(f"Host a Minigame{locked}", "Ask staff to run your own game"), icon="textures/ui/gsmp_mi_crown",
                         on_click=self.host_form)
@@ -169,6 +172,9 @@ class Minigames:
         form.add_button(f"§lHost requests ({p})§r\n§7Accept or decline", icon="textures/ui/gsmp_mi_mail", on_click=self.review_menu)
         form.add_button("§lManage minigames§r\n§7Rooms, close sign-ups, end a game", icon="textures/ui/gsmp_mi_settings",
                         on_click=self.manage_menu)
+        giant = getattr(self.plugin, "giant", None)
+        if giant is not None:
+            giant.hunt.staff_button(form)
         if player.is_op:
             form.add_button("§6§lSet up minigames§r\n§7Names, backstage rooms, entrances", icon="textures/ui/gsmp_mi_build",
                             on_click=self.setup_menu)

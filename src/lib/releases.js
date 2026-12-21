@@ -1439,6 +1439,18 @@ Find it at galaxymc.us/partner.`,
 - **Every menu:** the dashed line under a menu's description is gone, so menus look cleaner.
 - **Needs the update:** this uses **icons pack 1.51.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.126.0**.`,
   },
+  {
+    id: "2026-12-21-giant-hunt",
+    title: "New minigame: Giant Hunt",
+    body: `A new minigame: one player becomes a giant, and everyone else tries not to get eaten.
+- **How to join:** when a Giant Hunt is announced, open the **Minigame Center** (/minigames) and tap **Giant Hunt** before sign-ups close.
+- **Head start:** survivors get to the arena first and have 10 seconds to scatter before the giant arrives.
+- **The giant:** picks survivors up and eats them with the usual giant controls (RT/LT). Being eaten just puts you out of the round: you go back to where you were and lose nothing.
+- **Winning:** the giant wins by eating everyone. If time runs out, every survivor still standing wins. Staff can add a money prize for each winner.
+- **Fair play:** players can't hurt each other during the hunt, and leaving the arena pulls you back in. Type **/leave** to drop out.
+- **For staff:** start one from **Minigame Center > Minigame Staff > Giant Hunt**. The arena is where you stand, and you choose the giant (or a random player), the sign-up time, the length and the prize.
+- **Needs:** **GalaxyLink 2.127.0** and the giant size add-on.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
