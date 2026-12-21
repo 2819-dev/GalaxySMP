@@ -1413,6 +1413,15 @@ Find it at galaxymc.us/partner.`,
 - **Cash Registers for any business:** a register can be linked to any company you run, not only shops. Staff can link a register to any company on the server.
 - **Needs the update:** the in-game part uses **GalaxyLink 2.123.0**.`,
   },
+  {
+    id: "2026-12-21-faster-main-menu",
+    title: "A faster Main Menu when you join",
+    body: `Getting into the game from the Main Menu is quicker and simpler.
+- **Play in one tap:** the big **Play** button now takes you straight into GalaxySMP.
+- **Everything else in one place:** other servers, your homes and warps are under **Servers, Homes & Warps**.
+- **Less waiting:** the Main Menu shows up sooner after you join, its animations are quicker, and the joining screen takes about a second instead of two and a half.
+- **Needs the update:** this uses **icons pack 1.49.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.124.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

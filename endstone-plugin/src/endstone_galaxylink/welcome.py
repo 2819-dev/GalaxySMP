@@ -43,7 +43,7 @@ PRESETS = ("galaxysmp", "event", "bedwars", "parkour", "build")
 MENU_ITEM = "galaxysmp:menu"
 HOLIDAY_CODES = {"rosh": "1", "sukkot": "2", "chanukah": "3", "tubishvat": "4", "purim": "5", "pesach": "6", "lagbaomer": "7", "shavuot": "8",
                  "newyear": "9", "spring": "a", "summer": "b", "autumn": "c", "winter": "d"}
-JOIN_TICKS = 50          # the joining animation (about 2.5 seconds)
+JOIN_TICKS = 24          # the joining animation (about 1.2 seconds)
 # Home icons (Play > Homes): name and the picture shown in the list
 HOME_ICONS = [("House", "textures/ui/gsmp_mi_home"), ("Bed", "textures/ui/gsmp_mi_bed"), ("Diamond", "textures/ui/gsmp_mi_gem"),
               ("Farm", "textures/ui/gsmp_mi_wheat"), ("Mine", "textures/ui/gsmp_mi_pickaxe"), ("Shop", "textures/ui/gsmp_mi_store"),
@@ -385,7 +385,9 @@ class Welcome:
         form.add_button("§j§c§f" + self.mail_label(player), on_click=lambda p: self.go(p, "mail"))
         form.add_button("§j§c§f§lProfile", on_click=lambda p: self.go(p, "profile"))
         form.add_button("§j§r" + self.restart_line(), on_click=lambda p: self.show(p))
-        form.add_button("§p§f§lPlay", on_click=lambda p: self.go(p, "play", st.get("ptab", 2)))
+        # Play goes straight in (one tap); everything else about where to go is one button under it
+        form.add_button("§p§f§lPlay", on_click=lambda p: self.join(p, self.main_server()))
+        form.add_button("Servers, Homes & Warps", on_click=lambda p: self.go(p, "play", st.get("ptab", 2)))
         form.add_button("Settings", on_click=lambda p: self.go(p, "settings"))
         form.add_button("Tutorial & Commands", on_click=lambda p: self.go(p, "guide"))
         form.add_button("Help", on_click=lambda p: self.ask_help(p))
@@ -666,6 +668,11 @@ class Welcome:
     def servers(self):
         return [s for s in (self.data.get("servers") or []) if s.get("name") and s.get("enabled", True)][:10]
 
+    def main_server(self):
+        """Which Featured Server the big Play button joins: the first one that is the survival world itself."""
+        servers = self.servers() or []
+        return next((i for i, v in enumerate(servers) if (v.get("action") or "play") == "play"), 0)
+
     def players_on(self, s):
         server = self.plugin.server
         if (s.get("action") or "play") == "play":
@@ -793,7 +800,7 @@ class Welcome:
                                   ("textures/ui/gsmp_mi_edit", lambda p, n=h["name"]: self.home_name_form(p, rename=n)),
                                   ("textures/ui/gsmp_mi_move", lambda p, n=h["name"]: self.move_home(p, n))],
                             text=(f"§l§fHome: {h['name']}§r\n\n§7Teleport takes you straight there.\n\n"
-                                  f"§c■§7 Delete  §e■§7 Rename  §b■§7 Move it to where you are now\n\n"
+                                  f"§7The small buttons: delete, rename, or move it to where you are now.\n\n"
                                   f"§7You have §f{len(homes)}/{limit}§7 homes. §8You can also use /home {h['name']}."))
             else:
                 view.update(name="§lNo homes yet", strip="§7Tap §a+ Set a home here§7 or type /sethome",

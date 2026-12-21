@@ -110,5 +110,14 @@ for k, v in d.items():
 for k in [k for k in d if k.startswith("gsmp_back@")]:
     d[k]["$button_text"] = "Back"
 
+# 2.116: a quicker Main Menu and joining screen (the same animations, about twice as fast)
+SPEED = {"gsmp_in_fade": 0.25, "gsmp_in_logo": 0.3, "gsmp_in_buttons": 0.22, "gsmp_in_tiles": 0.3, "gsmp_in_player": 0.35,
+         "gsmp_in_social": 0.28, "gsmp_in_mail": 0.28, "gsmp_in_profile": 0.3, "gsmp_in_fade_quick": 0.15, "gsmp_in_pop": 0.15,
+         "gsmp_name_wait": 0.15, "gsmp_name_in": 0.25, "gsmp_bar_grow": 1.1}
+for k, v in SPEED.items():
+    d[k]["duration"] = v
+d["gsmp_in_logo"]["easing"] = "out_cubic"   # no overshoot bounce
+d["gsmp_join_flip"]["fps"] = 20             # 24 frames in 1.2 seconds (the plugin waits 24 ticks)
+
 open(P, "w").write(head + json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 print("app-style forms written")
