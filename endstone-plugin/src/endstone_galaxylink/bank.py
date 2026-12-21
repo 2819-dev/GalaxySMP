@@ -224,12 +224,14 @@ class Bank:
                               "owner": str(owner), "owner_name": str(owner_name or "")[:32], "at": time.time()})
         self.save()
 
-    def government_income(self, cents, memo):
+    def government_income(self, cents, memo, agency=None, player=None):
         """Money for the government (police fines, bail, court fees): into its bank account through the website.
+        `agency` is the job it was for ("dmv", "police", "courts"...): the agency that does it gets the money, when there is one.
+        `player` is who paid; operators never pay, so nothing is sent for them.
         When the server has no government yet, the website takes it out of the economy."""
-        if cents <= 0:
+        if cents <= 0 or (player is not None and player.is_op):
             return
-        self.deposits.append({"ref": uuid.uuid4().hex, "company": "government", "cents": int(cents), "memo": str(memo)[:120],
+        self.deposits.append({"ref": uuid.uuid4().hex, "company": "government", "agency": agency, "cents": int(cents), "memo": str(memo)[:120],
                               "owner": "", "owner_name": "", "at": time.time()})
         self.save()
 
@@ -327,7 +329,7 @@ class Bank:
                     if st == 200:
                         out["charged"] = a.get("done") or []
                 if deposits:
-                    st, a = self.plugin._request("/api/plugin/bank/deposits", {"deposits": [{k: d[k] for k in ("ref", "company", "cents", "memo")} for d in deposits]})
+                    st, a = self.plugin._request("/api/plugin/bank/deposits", {"deposits": [{k: d.get(k) for k in ("ref", "company", "agency", "cents", "memo")} for d in deposits]})
                     if st == 200:
                         out["deposited"] = a.get("done") or []
                         out["rejected"] = a.get("rejected") or []
@@ -340,6 +342,8 @@ class Bank:
                         out["cards"] = lists
                         if a.get("unbanked") is not None:
                             out["unbanked"] = a.get("unbanked")
+                        if a.get("government") is not None:
+                            out["government"] = a.get("government")
                         if a.get("licenses") is not None:
                             out["licenses"] = {"required": bool(a.get("licensesRequired")), "map": a.get("licenses") or {}, "vendors": a.get("vendors") or []}
                 if places is not None:
@@ -360,6 +364,8 @@ class Bank:
             self.charges = [c for c in self.charges if c["ref"] not in done]
         if out.get("unbanked") is not None:
             self.unbanked = {int(x) for x in out["unbanked"] if str(x).isdigit()}
+        if out.get("government") is not None and getattr(self.plugin, "gov", None) is not None:
+            self.plugin.gov.update(out["government"])   # the laws in force and the agencies (gov.py)
         if out.get("licenses") is not None:
             lic = out["licenses"]
             self.licenses_required = lic["required"]

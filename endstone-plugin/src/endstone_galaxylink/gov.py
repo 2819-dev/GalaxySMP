@@ -1,0 +1,359 @@
+"""The government in game (2.164): /government (or /gov), and NPCs with the "Government" action.
+
+Everything is decided by the website (src/routes/government.js), through the same routes the Government page in Galaxy Bank
+uses (POST /api/plugin/biz, see business.py):
+
+  Agencies    what each one does, ask for a paper (a person there approves it), GPS to its office.
+  Laws        the laws in force, and voting on new ones.
+  Petitions   start one, sign one, read the answers.
+  My papers   what you asked for, with the numbers that prove they're real. Check a paper: type a number.
+  At work     people who work at an agency answer requests; its director can open or close it and set the office where they
+              stand; officials open new agencies and write laws.
+
+The website also sends the open agencies and the laws with the bank's card refresh (bank.py): `info`. Police pick a law from it
+when they write a fine, and an NPC named like an agency opens that agency.
+"""
+import json
+import re
+
+from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
+
+from endstone_galaxylink import money, ui
+
+ICON = "textures/ui/gsmp_mi_"
+API = "/api/government"
+STATUS = {"pending": "§6waiting§r", "approved": "§aapproved§r", "denied": "§cdenied§r", "expired": "§7expired§r", "revoked": "§ctaken back§r",
+          "withdrawn": "§7withdrawn§r", "accepted": "§aaccepted§r", "declined": "§cdeclined§r", "open": "§6open§r", "valid": "§avalid§r"}
+# the same kinds as AGENCY_KINDS in public/js/gov-math.js: (key, what it does, a name, a short code)
+KINDS = [("dmv", "Motor vehicles (DMV)", "Department of Motor Vehicles", "DMV"), ("police", "Police", "Police Department", "GPD"),
+         ("courts", "Courts", "Supreme Court", "COURT"), ("school", "Education", "Department of Education", "EDU"),
+         ("airport", "Aviation", "Aviation Authority", "FLY"), ("licensing", "Business licensing", "Business Bureau", "BIZB"),
+         ("utilities", "Power and water", "Power and Water Department", "PWR"), ("housing", "Housing", "Housing Department", "HUD"),
+         ("works", "Public works", "Department of Public Works", "DPW"), ("parks", "Parks", "Parks Department", "PARK"),
+         ("custom", "Something else", "", "")]
+CATEGORIES = [("traffic", "Traffic"), ("safety", "Safety"), ("property", "Property"), ("business", "Business"), ("public", "Public places"), ("other", "Other")]
+VOTE_DAYS = (1, 2, 3, 5, 7)
+
+
+def plain(text):
+    """A name without colours or symbols, for matching an NPC with an agency."""
+    return re.sub(r"[^a-z0-9]+", " ", re.sub(r"§.", "", str(text)).lower()).strip()
+
+
+def values(data, n):
+    """What was typed in a form, or None when it's broken."""
+    try:
+        v = json.loads(data)
+    except (TypeError, ValueError):
+        return None
+    return v if isinstance(v, list) and len(v) >= n else None
+
+
+def cents_of(text):
+    """'$1,250.50' -> 125050; empty is 0; None when it isn't money."""
+    t = str(text or "").replace("$", "").replace(",", "").strip()
+    if not t:
+        return 0
+    try:
+        c = round(float(t) * 100)
+    except (ValueError, OverflowError):
+        return None
+    return c if c >= 0 else None
+
+
+def penalty(law):
+    parts = [f"{money.fmt(law['fine'])} fine" if law.get("fine") else "", f"{law['jail']} min in jail" if law.get("jail") else ""]
+    return " and ".join(p for p in parts if p)
+
+
+def time_left(iso_end):
+    from endstone_galaxylink.industry import mins_left
+    return mins_left(iso_end)
+
+
+class Government:
+    def __init__(self, plugin):
+        self.plugin = plugin
+        self.info = {"name": "", "laws": [], "agencies": []}   # from the website, refreshed with the bank cards
+
+    @property
+    def biz(self):
+        return self.plugin.business
+
+    def update(self, info):
+        if isinstance(info, dict):
+            self.info = {"name": str(info.get("name") or ""), "laws": [x for x in info.get("laws") or [] if isinstance(x, dict)],
+                         "agencies": [x for x in info.get("agencies") or [] if isinstance(x, dict)]}
+
+    def laws(self):
+        """The laws an officer can pick in a fine."""
+        return self.info["laws"]
+
+    def load(self, player, path, then):
+        def got(p, d):
+            if not self.biz.failed(p, d):
+                then(p, d)
+        self.biz.ask(player, "GET", path, None, got)
+
+    # ---------- /government ----------
+    def command(self, player, args=None):
+        self.open(player)
+
+    def open(self, player):
+        self.load(player, API, self.home)
+
+    def open_named(self, player, name):
+        """An NPC: straight to the agency it's named after, or the main page."""
+        want = plain(name)
+        hit = next((a for a in self.info["agencies"] if want and plain(a.get("name")) == want), None)
+        if hit:
+            self.agency(player, hit["id"])
+        else:
+            self.open(player)
+
+    def home(self, player, d):
+        g = d.get("government")
+        if not g:
+            return ui.say(player, "info", "There's no government yet.")
+        me = d.get("me") or {}
+        powers = me.get("powers") or []
+        laws = d.get("laws") or []
+        voting = [x for x in laws if x.get("status") == "voting"]
+        to_vote = sum(1 for x in voting if x.get("myVote") is None)
+        waiting = sum(int(a.get("waiting") or 0) for a in d.get("agencies") or [])
+        tax = d.get("taxes") or {}
+        lines = [ui.intro(g.get("slogan") or "Agencies, laws, petitions and your papers."),
+                 "\n".join([ui.kv("President", g.get("president") or "-"), ui.kv("Budget", money.fmt(g.get("balance") or 0)),
+                            ui.kv("Sales tax", f"{(tax.get('sales') or 0) / 100:g}%")] + ([ui.kv("You", me["title"])] if me.get("title") else []))]
+        notices = d.get("notices") or []
+        if notices:
+            lines.append(ui.section("Notices") + "\n" + "\n".join(f"§f§l{n['title']}§r §7{n['body'][:160]}" for n in notices[:3]))
+        form = ActionForm(title=ui.title(g["name"]), content=ui.page(lines))
+        form.add_button(ui.button("Agencies", f"{len(d.get('agencies') or [])} open" + (f" · {waiting} waiting for you" if waiting else "")), icon=ICON + "business", on_click=lambda p: self.agencies(p, d))
+        form.add_button(ui.button("Laws", f"{to_vote} to vote on" if to_vote else f"{sum(1 for x in laws if x.get('status') == 'active')} in force"), icon=ICON + "gavel", on_click=lambda p: self.law_list(p, d))
+        form.add_button(ui.button("Petitions", "Ask for something, sign others"), icon=ICON + "write", on_click=lambda p: self.petitions(p, d))
+        form.add_button(ui.button("My papers", f"{len(d.get('requests') or [])}"), icon=ICON + "license", on_click=lambda p: self.papers(p, d))
+        form.add_button(ui.button("Check a paper", "Is it real?"), icon=ICON + "search", on_click=self.check_form)
+        if "petitions" in powers:
+            form.add_button(ui.button("Post a notice", "Everyone sees it"), icon=ICON + "edit", on_click=self.notice_form)
+        ui.close(form)
+        player.send_form(form)
+
+    # ---------- agencies ----------
+    def agencies(self, player, d):
+        rows = d.get("agencies") or []
+        form = ActionForm(title=ui.title("Agencies"), content=ui.intro("Tap one to ask for a paper or find its office." if rows else "No agencies are open yet."))
+        for a in rows[:40]:
+            sub = f"{a['waiting']} waiting for you" if a.get("waiting") else ("Open" if a.get("open") else "Closed") + (f" · {a['hours']}" if a.get("hours") else "")
+            form.add_button(ui.button(a["name"], sub), on_click=lambda p, i=a["id"]: self.agency(p, i))
+        if "agencies" in ((d.get("me") or {}).get("powers") or []):
+            taken = {a.get("kind") for a in rows}
+            form.add_button(ui.button("Open a new agency", "DMV, police, courts, anything"), icon=ICON + "add", on_click=lambda p: self.create_form(p, taken))
+        ui.back(form, self.open)
+        player.send_form(form)
+
+    def create_form(self, player, taken=()):
+        kinds = [k for k in KINDS if k[0] == "custom" or k[0] not in taken]
+
+        def submit(p, data):
+            v = values(data, 3)
+            if v is None:
+                return
+            key, _, example, code = kinds[int(v[0])]
+            name, ticker = str(v[1]).strip() or example, (str(v[2]).strip() or code).upper()
+            if not name or not ticker:
+                return ui.say(p, "bad", "Type a name and a short code.")
+            self.biz.act(p, f"{API}/agencies", {"kind": key, "name": name, "ticker": ticker}, self.open)
+        player.send_form(ModalForm(title=ui.title("Open a new agency"), controls=[
+            Dropdown("What does it do?", [k[1] for k in kinds], 0),
+            TextInput("Name (empty: the usual name)", "Department of Motor Vehicles", ""),
+            TextInput("Short code, 3 to 5 letters (empty: the usual one)", "DMV", "")], submit_button="Open it", on_submit=submit))
+
+    def agency(self, player, aid):
+        self.load(player, f"{API}/agencies/{int(aid)}", self.agency_page)
+
+    def agency_page(self, player, d):
+        a, role = d["agency"], d.get("role")
+        aid = a["id"]
+        rows = [ui.kv("Right now", "Open" if a.get("open") else "Closed")]
+        for label, key in (("Hours", "hours"), ("Where", "place"), ("Director", "head")):
+            if a.get(key):
+                rows.append(ui.kv(label, a[key]))
+        if role:
+            rows.append(ui.kv("Its account", money.fmt(a.get("balance") or 0)))
+        lines = [ui.intro(a.get("description") or a.get("kindName") or ""), "\n".join(rows)]
+        notices = d.get("notices") or []
+        if notices:
+            lines.append(ui.section("Notices") + "\n" + "\n".join(f"§f§l{n['title']}§r §7{n['body'][:160]}" for n in notices[:3]))
+        form = ActionForm(title=ui.title(a["name"]), content=ui.page(lines))
+        if role:
+            wait = [r for r in d.get("requests") or [] if r.get("status") == "pending"]
+            form.add_button(ui.button("Answer requests", f"{len(wait)} waiting"), icon=ICON + "check", on_click=lambda p: self.inbox(p, a, wait))
+        for s in (d.get("services") or [])[:12]:
+            form.add_button(ui.button(s["name"], money.fmt(s["fee"]) if s.get("fee") else "Free"), icon=ICON + "license", on_click=lambda p, s=s: self.apply_form(p, a, s))
+        o = a.get("office")
+        if o:
+            form.add_button(ui.button("Take me there", "GPS to the office"), icon=ICON + "map",
+                            on_click=lambda p: self.plugin.gps.go(p, {"label": a["name"], "dim": o["dim"], "x": o["x"], "y": o["y"], "z": o["z"], "box": None}))
+        if role == "lead":
+            form.add_button(ui.button("Close for now" if a.get("open") else "Open", "Stop taking requests" if a.get("open") else "Take requests again"), icon=ICON + ("lock" if a.get("open") else "unlock"),
+                            on_click=lambda p: self.biz.act(p, f"{API}/agencies/{aid}", {"open": not a.get("open")}, lambda q: self.agency(q, aid)))
+            form.add_button(ui.button("The office is here", "Where you stand now"), icon=ICON + "move", on_click=lambda p: self.set_office(p, aid))
+            form.add_button(ui.button("Post a notice", "Everyone sees it"), icon=ICON + "edit", on_click=lambda p: self.notice_form(p, aid))
+        ui.back(form, self.open)
+        player.send_form(form)
+
+    def set_office(self, player, aid):
+        l = player.location
+        self.biz.act(player, f"{API}/agencies/{aid}", {"office": {"dim": player.dimension.name, "x": int(l.x // 1), "y": int(l.y // 1), "z": int(l.z // 1)}}, lambda p: self.agency(p, aid))
+
+    def apply_form(self, player, a, s):
+        def submit(p, data):
+            v = values(data, 1)
+            if v is not None:
+                self.biz.act(p, f"{API}/services/{s['id']}/apply", {"note": str(v[-1] or "").strip()}, self.open)
+        fee = f"{money.fmt(s['fee'])}, back if they say no" if s.get("fee") else "free"
+        valid = f"valid for {s['days']} days" if s.get("days") else "doesn't expire"
+        player.send_form(ModalForm(title=ui.title(s["name"]), controls=[TextInput(f"{s.get('about') or s['name']}\n§7{fee} · {valid} · a person at {a['name']} approves it§r\n\nMessage", "Anything they should know", "")],
+                                   submit_button="Send", on_submit=submit, on_close=lambda p: self.agency(p, a["id"])))
+
+    def inbox(self, player, a, rows):
+        form = ActionForm(title=ui.title("Answer requests"), content=ui.intro("Oldest last. Fees of denied requests go back." if rows else "Nothing is waiting."))
+        for r in rows[:40]:
+            form.add_button(ui.button(f"{r['name']}: {r['service']}", (r.get("note") or "No message")[:60]), on_click=lambda p, r=r: self.answer_form(p, a, r))
+        ui.back(form, lambda p: self.agency(p, a["id"]))
+        player.send_form(form)
+
+    def answer_form(self, player, a, r):
+        def submit(p, data):
+            v = values(data, 2)
+            if v is None:
+                return
+            self.biz.act(p, f"{API}/requests/{r['id']}", {"action": ("approve", "deny")[int(v[-2])], "answer": str(v[-1] or "").strip()}, lambda q: self.agency(q, a["id"]))
+        player.send_form(ModalForm(title=ui.title(r["service"]), controls=[
+            Dropdown(f"§l{r['name']}§r asks for {r['service']}.\n§7{r.get('note') or 'No message'}§r\n\nYour answer", ["Approve", "Deny"], 0),
+            TextInput("Message to them", "Tell them why if you deny it", "")], submit_button="Send", on_submit=submit, on_close=lambda p: self.agency(p, a["id"])))
+
+    # ---------- papers ----------
+    def papers(self, player, d):
+        rows = d.get("requests") or []
+        out = [f"§f§l{r['service']}§r {STATUS.get(r['status'], r['status'])}\n§7{r.get('agency') or ''}" + (f" · §b{r['number']}§7" if r.get("number") else "")
+               + (f"\n§7Answer: {r['answer']}" if r.get("answer") else "") for r in rows[:15]]
+        form = ActionForm(title=ui.title("My papers"), content=ui.page([ui.intro("Show the number to prove a paper is real." if rows else "You haven't asked for any papers. Open an agency to see what it offers."), *out]))
+        for r in [r for r in rows if r.get("status") == "pending"][:5]:
+            form.add_button(ui.button(f"Withdraw: {r['service']}", "Your fee comes back"), icon=ICON + "close",
+                            on_click=lambda p, r=r: self.biz.act(p, f"{API}/requests/{r['id']}", {"action": "withdraw"}, self.open))
+        ui.back(form, self.open)
+        player.send_form(form)
+
+    def check_form(self, player):
+        def submit(p, data):
+            v = values(data, 1)
+            number = str(v[0] or "").strip().upper() if v else ""
+            if not re.fullmatch(r"[A-Z]{3,5}-\d{1,12}", number):
+                return ui.say(p, "bad", "Paper numbers look like DMV-00012.")
+
+            def show(q, a):
+                doc = a["document"]
+                form = ActionForm(title=ui.title(doc["number"]), content=ui.page([ui.intro(f"{doc['service']} from {doc['agency']}"), "\n".join([
+                    ui.kv("Belongs to", doc["name"]), f"§7Status  {STATUS.get(doc['status'], doc['status'])}", ui.kv("Valid until", doc.get("expires") or "it doesn't expire")])]))
+                ui.back(form, self.open)
+                q.send_form(form)
+            self.load(p, f"{API}/documents/{number}", show)
+        player.send_form(ModalForm(title=ui.title("Check a paper"), controls=[TextInput("Paper number", "DMV-00012", "")], submit_button="Check", on_submit=submit))
+
+    # ---------- laws ----------
+    def law_list(self, player, d):
+        laws = [x for x in d.get("laws") or [] if x.get("status") in ("voting", "active")]
+        form = ActionForm(title=ui.title("Laws"), content=ui.intro("Officials write laws, players vote on them." if laws else "There are no laws yet."))
+        for x in laws[:60]:
+            sub = ("Vote now" if x.get("myVote") is None else "You voted") + f" · {time_left(x['endsAt'])} left" if x["status"] == "voting" else x.get("categoryName") or ""
+            form.add_button(ui.button(x["title"], sub), on_click=lambda p, x=x: self.law_page(p, d, x))
+        if "laws" in ((d.get("me") or {}).get("powers") or []):
+            form.add_button(ui.button("Write a law", "Players vote on it"), icon=ICON + "add", on_click=self.law_form)
+        ui.back(form, self.open)
+        player.send_form(form)
+
+    def law_page(self, player, d, x):
+        lines = [ui.intro(f"{x.get('categoryName') or 'Law'} · by {x.get('by') or 'the government'}"), f"§f{x['body']}"]
+        if penalty(x):
+            lines.append(ui.kv("Breaking it", penalty(x)))
+        voting = x["status"] == "voting"
+        if voting:
+            lines.append(f"§a{x['yes']} yes§7 · §c{x['no']} no§7 · {time_left(x['endsAt'])} left")
+        form = ActionForm(title=ui.title(x["title"]), content=ui.page(lines))
+        if voting:
+            for yes, label, icon in ((True, "Vote yes", "check"), (False, "Vote no", "close")):
+                form.add_button(ui.button(label, "Your vote now" if x.get("myVote") is yes else ""), icon=ICON + icon,
+                                on_click=lambda p, yes=yes: self.biz.act(p, f"{API}/laws/{x['id']}/vote", {"yes": yes}, self.open))
+        ui.back(form, lambda p: self.law_list(p, d))
+        player.send_form(form)
+
+    def law_form(self, player):
+        def submit(p, data):
+            v = values(data, 6)
+            if v is None:
+                return
+            fine = cents_of(v[3])
+            jail = str(v[4]).strip() or "0"
+            if fine is None or not jail.isdigit():
+                return ui.say(p, "bad", "The fine is an amount like 250, and jail is a number of minutes.")
+            self.biz.act(p, f"{API}/laws", {"title": str(v[0]).strip(), "body": str(v[1]).strip(), "category": CATEGORIES[int(v[2])][0], "fine": fine, "jail": int(jail),
+                                            "mode": "vote", "days": VOTE_DAYS[int(v[5])]}, self.open)
+        player.send_form(ModalForm(title=ui.title("Write a law"), controls=[
+            TextInput("Title", "No racing in town", ""), TextInput("The law", "Say what is and isn't allowed", ""), Dropdown("About", [c[1] for c in CATEGORIES], 0),
+            TextInput("Fine (empty: none)", "250", ""), TextInput("Jail, in minutes", "0", "0"),
+            Dropdown("How long players vote", [f"{n} day{'s' if n != 1 else ''}" for n in VOTE_DAYS], 1)], submit_button="Start the vote", on_submit=submit))
+
+    # ---------- petitions and notices ----------
+    def petitions(self, player, d):
+        rows = d.get("petitions") or []
+        form = ActionForm(title=ui.title("Petitions"), content=ui.intro("Ask the government for something and collect signatures. It answers in public."))
+        if not any(x.get("mine") and x.get("status") == "open" for x in rows):
+            form.add_button(ui.button("Start a petition", "One at a time"), icon=ICON + "add", on_click=self.petition_form)
+        for x in rows[:40]:
+            sub = f"{x['signs']} signature{'s' if x['signs'] != 1 else ''}" + (" · signed" if x.get("signed") else "") if x["status"] == "open" else x["status"].capitalize()
+            form.add_button(ui.button(x["title"], sub), on_click=lambda p, x=x: self.petition_page(p, d, x))
+        ui.back(form, self.open)
+        player.send_form(form)
+
+    def petition_page(self, player, d, x):
+        lines = [ui.intro(f"by {x['by']} · {x['signs']} signature{'s' if x['signs'] != 1 else ''}"), f"§f{x['body']}"]
+        if x.get("answer"):
+            lines.append(f"{STATUS.get(x['status'], '')} §7{x.get('answeredBy') or ''}: §f{x['answer']}")
+        form = ActionForm(title=ui.title(x["title"]), content=ui.page(lines))
+        path = f"{API}/petitions/{x['id']}"
+        if x["status"] == "open":
+            if not x.get("mine"):
+                form.add_button(ui.button("Take my name off" if x.get("signed") else "Sign it"), icon=ICON + ("close" if x.get("signed") else "write"),
+                                on_click=lambda p: self.biz.act(p, path, {"action": "unsign" if x.get("signed") else "sign"}, self.open))
+            if "petitions" in ((d.get("me") or {}).get("powers") or []):
+                form.add_button(ui.button("Answer it", "Accept or decline"), icon=ICON + "check", on_click=lambda p: self.petition_answer(p, x))
+        ui.back(form, lambda p: self.petitions(p, d))
+        player.send_form(form)
+
+    def petition_answer(self, player, x):
+        def submit(p, data):
+            v = values(data, 2)
+            if v is not None:
+                self.biz.act(p, f"{API}/petitions/{x['id']}", {"action": ("accept", "decline")[int(v[0])], "answer": str(v[1]).strip()}, self.open)
+        player.send_form(ModalForm(title=ui.title("Answer the petition"), controls=[Dropdown("Answer", ["Accept", "Decline"], 0), TextInput("Why (everyone can read it)", "", "")],
+                                   submit_button="Answer", on_submit=submit))
+
+    def petition_form(self, player):
+        def submit(p, data):
+            v = values(data, 2)
+            if v is not None:
+                self.biz.act(p, f"{API}/petitions", {"title": str(v[0]).strip(), "body": str(v[1]).strip()}, self.open)
+        player.send_form(ModalForm(title=ui.title("Start a petition"), controls=[TextInput("What do you want?", "A bridge to the harbor", ""), TextInput("Why?", "", "")],
+                                   submit_button="Start it", on_submit=submit))
+
+    def notice_form(self, player, aid=None):
+        def submit(p, data):
+            v = values(data, 2)
+            if v is not None:
+                body = {"title": str(v[0]).strip(), "body": str(v[1]).strip()}
+                if aid:
+                    body["agency"] = aid
+                self.biz.act(p, f"{API}/notices", body, (lambda q: self.agency(q, aid)) if aid else self.open)
+        player.send_form(ModalForm(title=ui.title("Post a notice"), controls=[TextInput("Title", "Closed on Friday", ""), TextInput("Notice", "", "")], submit_button="Post it", on_submit=submit))

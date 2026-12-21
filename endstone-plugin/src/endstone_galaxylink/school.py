@@ -411,7 +411,7 @@ class School:
             bank = getattr(self.plugin, "bank", None)
             if bank is not None:
                 try:
-                    bank.government_income(c["fee"], f"School fee: {c['name']} ({player.name})")
+                    bank.government_income(c["fee"], f"School fee: {c['name']} ({player.name})", "school")
                 except Exception:
                     pass
         self.rows[(x, course)] = {"name": player.name, "status": "enrolled", "lesson": 0, "paid": c["fee"], "enrolled": time.time(), "tries": 0}

@@ -12,7 +12,7 @@ const cents = (v) => Math.round(Number(String(v || 0).replace(/[$,\s]/g, "")) * 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const pct = (bp) => `${(bp / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
 const STATUS = { pending: ["Waiting for approval", "wait"], approved: ["Approved", "good"], valid: ["Valid", "good"], denied: ["Denied", "bad"], expired: ["Expired", "off"], revoked: ["Taken back", "bad"], withdrawn: ["Withdrawn", "off"],
-  voting: ["Voting now", "wait"], active: ["In force", "good"], failed: ["Voted down", "off"], repealed: ["Repealed", "off"], open: ["Open", "wait"], accepted: ["Accepted", "good"], declined: ["Declined", "bad"] };
+  voting: ["Voting now", "wait"], active: ["In force", "good"], rejected: ["Voted down", "off"], repealed: ["Repealed", "off"], open: ["Open", "wait"], accepted: ["Accepted", "good"], declined: ["Declined", "bad"] };
 
 function timeLeft(d) {
   const min = Math.max(0, Math.round((new Date(d) - Date.now()) / 60_000));
@@ -243,7 +243,7 @@ export function governmentPage({ toast, redraw, goBanks, budget }) {
   }
   const vote = (l, yes) => h("button", { type: "button", class: `btn btn-${l.myVote === yes ? "primary" : "secondary"}`, "aria-pressed": String(l.myVote === yes), text: `${l.myVote === yes ? "✓ " : ""}${yes ? "Yes" : "No"}`, onclick: () => tap(`/laws/${l.id}/vote`, { yes }) });
   function laws(el) {
-    const list = (status) => gov.laws.filter((l) => status.includes(l.status)), voting = list(["voting"]), active = list(["active"]), old = list(["failed", "withdrawn", "repealed"]);
+    const list = (status) => gov.laws.filter((l) => status.includes(l.status)), voting = list(["voting"]), active = list(["active"]), old = list(["rejected", "withdrawn", "repealed"]);
     el.append(h("p", { class: "sx-desc", text: `Officials write laws and players vote on them. A law passes with more yes than no and at least ${MIN_VOTES} votes. Police can pick a law when they write a fine.` }),
       acts(has("laws") ? btn("Write a law", lawDialog, "primary") : null));
     if (voting.length) el.append(section("Voting now", h("div", { class: "sx-list" }, ...voting.map(lawCard))));

@@ -194,6 +194,8 @@ class Airports:
             return ui.say(player, "bad", "You can't fly from a minigame.")
         if not free and cost and not self.eco.charge(player, cost):
             return ui.say(player, "bad", f"The ticket is {money.fmt(cost)}.")
+        if not free and cost and getattr(self.plugin, "bank", None) is not None:
+            self.plugin.bank.government_income(cost, f"Plane ticket ({player.name})", "airport", player)
         self.flying[x] = now
         prog = getattr(self.plugin, "progress", None)
         if prog is not None:

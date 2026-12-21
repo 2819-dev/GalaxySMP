@@ -177,6 +177,9 @@ class Phone:
         form.add_button(ui.button("Community", "Chat in the website's channels"), icon=ICON["community"], on_click=self.community)
         form.add_button(ui.button("Biz", "Your businesses, jobs and shares"), icon=ICON["biz"], on_click=self.biz)
         form.add_button(ui.button("Bank", "Accounts, cards, loans and transfers"), icon=ICON["bank"], on_click=self.bank)
+        gov = getattr(self.plugin, "gov", None)
+        if gov is not None:
+            form.add_button(ui.button("Government", "Agencies, laws, petitions and your papers"), icon="textures/ui/gsmp_mi_gavel", on_click=gov.open)
         gps = getattr(self.plugin, "gps", None)
         if gps is not None:
             trip = gps.trips.get(str(player.unique_id))

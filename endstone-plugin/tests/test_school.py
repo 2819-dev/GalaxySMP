@@ -96,7 +96,7 @@ class Player:
 class Bank:
     def __init__(self):
         self.gov = []
-    def government_income(self, c, memo):
+    def government_income(self, c, memo, agency=None, player=None):
         self.gov.append((c, memo))
 
 class Server:
@@ -249,7 +249,7 @@ sch.take("4", "flight")
 ok(jobs.info(bob) is None, "losing the Pilot license ends the Pilot job")
 
 # the DMV needs Driving School
-fake = types.SimpleNamespace(plugin=plugin, eco=eco, licenses={}, license=lambda x: None, save_license=lambda x: None,
+fake = types.SimpleNamespace(dmv_income=lambda *a: None, plugin=plugin, eco=eco, licenses={}, license=lambda x: None, save_license=lambda x: None,
                              celebrate=lambda *a: None)
 C.Cars.issue_license(fake, amy)
 ok(not fake.licenses and "Driving School" in amy.msgs[-1], "no driver's license without Driving School")

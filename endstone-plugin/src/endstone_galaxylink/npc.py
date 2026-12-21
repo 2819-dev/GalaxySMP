@@ -56,6 +56,7 @@ ACTIONS = [
     ("dmv", "DMV", "textures/ui/gsmp_mi_car"),
     ("airport", "Airport check-in", "textures/ui/gsmp_mi_plane"),
     ("school", "School", "textures/ui/gsmp_mi_library"),
+    ("gov", "Government", "textures/ui/gsmp_mi_business"),   # named like an agency: opens that agency
 ]
 
 
@@ -257,7 +258,7 @@ class NpcManager:
             event.is_cancelled = True
 
     # ---------- using an NPC ----------
-    def run_action(self, player, key):
+    def run_action(self, player, key, name=""):
         p = self.plugin
         if key == "shop":
             p.shop.open(player)
@@ -273,6 +274,8 @@ class NpcManager:
             p.airports.open(player)
         elif key == "school":
             p.school.open(player)
+        elif key == "gov":
+            p.gov.open_named(player, name)
         elif key == "balance":
             player.send_message(f"§7Your balance: §e{p.economy.balance_text(player)}")
 
@@ -280,11 +283,11 @@ class NpcManager:
         rec = self.npcs[nid]
         actions = [a for a in ACTIONS if a[0] in rec["actions"]]
         if len(actions) == 1 and not rec["dialog"].strip():
-            self.run_action(player, actions[0][0])
+            self.run_action(player, actions[0][0], rec["name"])
             return
         form = ActionForm(title=ui.title(rec["name"], "staff"), content=rec["dialog"] or " ")
         for key, label, icon in actions:
-            form.add_button(label, icon=icon, on_click=lambda pl, key=key: self.run_action(pl, key))
+            form.add_button(label, icon=icon, on_click=lambda pl, key=key: self.run_action(pl, key, rec["name"]))
         ui.close(form, "Goodbye")
         player.send_form(form)
 

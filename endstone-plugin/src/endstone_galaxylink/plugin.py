@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.163.0"
+VERSION = "2.164.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -147,6 +147,7 @@ class GalaxyLink(Plugin):
         "dm": _cmd("Send a direct message to a community member (website and game).", "/dm <player: message>", "galaxylink.command.dm", ["msgweb"]),
         "tc": _cmd("Talk to your team (teams are made on galaxymc.us).", "/tc [message: message]", "galaxylink.command.dm", ["teamchat"]),
         "restaurant": _cmd("Restaurants: order food, run your restaurant, the Food guide and Kitchen guide.", "/restaurant", "galaxylink.command.dm", ["restaurants", "food"]),
+        "government": _cmd("The government: agencies and papers, laws and votes, petitions.", "/government", "galaxylink.command.dm", ["gov"]),
         "farmers": _cmd("The Farmers Market: sell crops to restaurants and stores, or buy crops.", "/farmers", "galaxylink.command.dm", ["farmersmarket"]),
         "paper": _cmd("The Galaxy Gazette, the daily server newspaper: read today's paper or write an article.", "/paper", "galaxylink.command.dm", ["newspaper", "gazette"]),
         "town": _cmd("Your town: who's online, or talk in the town chat (towns are made on galaxymc.us).", "/town [message: message]", "galaxylink.command.dm", ["townchat"]),
@@ -323,6 +324,8 @@ class GalaxyLink(Plugin):
         self.trades = Trades(self)
         from endstone_galaxylink.business import Business
         self.business = Business(self)
+        from endstone_galaxylink.gov import Government
+        self.gov = Government(self)  # /government: agencies, laws, petitions, papers (website: routes/government.js)
         from endstone_galaxylink.industry import Industry
         self.industry = Industry(self)  # /business > Goods, Licenses, Locations; Find a job (website: routes/industry.js)
         from endstone_galaxylink.bank import Bank
@@ -1277,7 +1280,7 @@ class GalaxyLink(Plugin):
         player_only = {"pay", "shop", "sell", "ah", "baltop", "shopnpc", "ranks", "tpa", "tpahere", "tpaccept",
                        "tpdeny", "spawn", "setspawn", "home", "sethome", "delhome", "homes", "back", "plan", "plot", "plotaxe", "minigames", "tpd", "plate",
                        "report", "mod", "inspect", "rollback", "daily", "quests", "achievements", "stats", "leaderboard", "jobs", "crates", "elevator",
-                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call", "pet", "business", "phone", "gps", "street"}
+                       "shift", "whois", "support", "map", "parkour", "warp", "setwarp", "delwarp", "goal", "votecomputer", "menu", "party", "p", "call", "pet", "business", "government", "phone", "gps", "street"}
         if name in player_only and not isinstance(sender, Player):
             sender.send_message(f"/{name} can only be used in game.")
             return True
@@ -1359,6 +1362,7 @@ class GalaxyLink(Plugin):
             "town": lambda: self.towns.command(sender, args),
             "paper": lambda: self.newspaper.command(sender, args),
             "restaurant": lambda: self.restaurants.command(sender, args),
+            "government": lambda: self.gov.command(sender, args),
             "farmers": lambda: self.restaurants.market(sender) if isinstance(sender, Player) else sender.send_message("Players only."),
             "events": lambda: self.playerevents.command(sender, args),
             "league": lambda: self.leagues.command(sender, args),

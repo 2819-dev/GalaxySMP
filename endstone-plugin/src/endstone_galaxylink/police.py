@@ -411,18 +411,18 @@ class Police:
                 continue
         return False
 
-    def to_government(self, cents, memo):
+    def to_government(self, cents, memo, agency="police", player=None):
         bank = getattr(self.plugin, "bank", None)
         if bank is not None and cents > 0:
             try:
-                bank.government_income(cents, memo)
+                bank.government_income(cents, memo, agency, player)
             except Exception:
                 pass
 
     def pay_out(self, fine, cents):
         """Money from a paid fine goes where it's owed: the government, or the player a judge said to pay."""
         if fine["payee"] == "government":
-            self.to_government(cents, f"Fine #{fine['id']}: {fine.get('reason') or ''}"[:120])
+            self.to_government(cents, f"Fine #{fine['id']}: {fine.get('reason') or ''}"[:120], "courts" if fine.get("case_id") else "police")
         else:
             self.eco.add(fine["payee"], fine.get("payee_name"), cents)
             self.tell(fine["payee"], fine.get("payee_name") or "", f"§a{fine['name']} paid you {money.fmt(cents)} as the court ordered (case #{fine.get('case_id')}).",
@@ -792,7 +792,7 @@ class Police:
             return
         if not self.eco.charge(player, bail, "Bail"):
             return ui.say(player, "bad", f"You need {money.fmt(bail)} for bail.")
-        self.to_government(bail, f"Bail for {player.name}")
+        self.to_government(bail, f"Bail for {player.name}", "police", player)
         self.release(player.xuid, "bailed")
 
     # ---------- fines (the player) ----------
@@ -983,12 +983,22 @@ class Police:
         return None
 
     def fine_form(self, player, xuid, name):
+        gov = getattr(self.plugin, "gov", None)
+        laws = [x for x in (gov.laws() if gov is not None else [])][:60]   # the government's laws in force (gov.py)
+
         def submit(p, data):
             try:
                 v = json.loads(data)
             except ValueError:
                 return
+            law = None
+            if laws:
+                pick = int(v.pop(0) or 0)
+                law = laws[pick - 1] if 0 < pick <= len(laws) else None
             cents, reason = parse_money(v[0]), clean(v[1], 120)
+            if law:   # the law says how much, unless the officer typed another amount
+                cents = cents or min(int(law.get("fine") or 0), int(self.rules["max_fine"]))
+                reason = clean(f"{law['title']}{': ' + reason if reason else ''}", 120)
             target = self.online(xuid)
             why = self.can_act(p, target, FINE_RANGE)
             if why:
@@ -1008,9 +1018,10 @@ class Police:
             except Exception:
                 pass
             self.sound(target, "note.bass", 0.7)
-        player.send_form(ModalForm(title=ui.title(f"Fine {name}", "staff"), controls=[
-            TextInput(f"Amount (up to {money.fmt(self.rules['max_fine'])})", "e.g. 250", ""),
-            TextInput("Reason", "e.g. Speeding in spawn", "")], submit_button="Give fine", on_submit=submit))
+        by_law = [Dropdown("Which law?", ["None, I'll type a reason"] + [f"{x['title']} ({money.fmt(x['fine'])})" if x.get("fine") else str(x["title"]) for x in laws], 0)] if laws else []
+        player.send_form(ModalForm(title=ui.title(f"Fine {name}", "staff"), controls=by_law + [
+            TextInput(f"Amount (up to {money.fmt(self.rules['max_fine'])}{', empty: what the law says' if laws else ''})", "e.g. 250", ""),
+            TextInput("Reason" + (" (optional with a law)" if laws else ""), "e.g. Speeding in spawn", "")], submit_button="Give fine", on_submit=submit))
 
     def arrest_form(self, player, xuid, name):
         top = max(1, int(self.rules["max_jail"])) if not self.is_staff(player) else max(int(self.rules["max_jail"]), int(self.rules["court_max_jail"]))
@@ -1171,7 +1182,7 @@ class Police:
             if fee and not self.eco.charge(p, fee, "Court filing fee"):
                 return ui.say(p, "bad", f"Filing a case costs {money.fmt(fee)}.")
             if fee:
-                self.to_government(fee, f"Court filing fee from {p.name}")
+                self.to_government(fee, f"Court filing fee from {p.name}", "courts", p)
             plaintiff = f"Police ({p.name})" if as_police else p.name
             cid = self.store.add_case(kind, p.xuid, plaintiff, target[0], target[1], desc, claim or 0)
             if report:

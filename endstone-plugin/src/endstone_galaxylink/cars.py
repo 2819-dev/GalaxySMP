@@ -225,6 +225,12 @@ class Cars:
             return f"§aValid §7No. §f{lic['number']}"
         return "§cSuspended"
 
+    def dmv_income(self, player, cents, what):
+        """What a player pays the DMV goes to the government's DMV agency (or the government). Buying a car doesn't."""
+        bank = getattr(self.plugin, "bank", None)
+        if bank is not None and hasattr(bank, "government_income"):
+            bank.government_income(cents, f"DMV: {what} ({player.name})", "dmv", player)
+
     def issue_license(self, player):
         x = str(player.xuid)
         lic = self.license(x)
@@ -236,6 +242,7 @@ class Cars:
             return ui.say(player, "bad", "Pass Driving School first. It's free: type /school or visit the school.")
         if not self.eco.charge(player, LICENSE_FEE):
             return ui.say(player, "bad", f"A driver's license costs {money.fmt(LICENSE_FEE)}.")
+        self.dmv_income(player, LICENSE_FEE, "Driver's license")
         taken = {l.get("number") for l in self.licenses.values()}
         number = next(n for n in (f"GS-{random.randrange(100000, 1000000)}" for _ in range(1000)) if n not in taken)
         self.licenses[x] = {"name": player.name, "number": number, "issued": time.time(), "status": "valid"}
@@ -886,6 +893,7 @@ class Cars:
             return self.reg_page(player, cid)
         if not self.eco.charge(player, REPAINT_FEE):
             return ui.say(player, "bad", f"A repaint costs {money.fmt(REPAINT_FEE)}.")
+        self.dmv_income(player, REPAINT_FEE, "Repaint")
         car["color"] = c
         self.save_car(cid)
         if cid in self.out:
@@ -926,6 +934,7 @@ class Cars:
             return self.plate_form(player, cid)
         if not self.eco.charge(player, PLATE_FEE):
             return ui.say(player, "bad", f"A custom plate costs {money.fmt(PLATE_FEE)}.")
+        self.dmv_income(player, PLATE_FEE, "Custom plate")
         car["plate"] = plate
         self.save_car(cid)
         out = self.out.get(cid)
@@ -1136,6 +1145,7 @@ class Cars:
         share, insurer = self.split(car, TOW_FEE)
         if share and not self.eco.charge(player, share):
             return ui.say(player, "bad", f"The tow costs you {money.fmt(share)}.")
+        self.dmv_income(player, share, "Tow")
         self.pay_claim(car, TOW_FEE - share, insurer, "tow")
         if cid in self.out:
             self.put_away(cid, quiet=True)
@@ -1154,6 +1164,7 @@ class Cars:
         share, insurer = self.split(car, cost)
         if share and not self.eco.charge(player, share):
             return ui.say(player, "bad", f"The repair costs you {money.fmt(share)}.")
+        self.dmv_income(player, share, "Repair")
         self.pay_claim(car, cost - share, insurer, "repair")
         car.pop("broken", None)
         car.pop("at_dmv", None)

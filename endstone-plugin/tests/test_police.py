@@ -115,7 +115,7 @@ class Player:
 class Bank:
     def __init__(self):
         self.gov = []
-    def government_income(self, c, memo):
+    def government_income(self, c, memo, agency=None, player=None):
         self.gov.append((c, memo))
 
 class Server:
@@ -182,6 +182,15 @@ ok(len(fines) == 1 and fines[0]["cents"] == 25000 and fines[0]["status"] == "due
 fid = fines[0]["id"]
 pol.pay_fine(bob, fid)
 ok(pol.store.fine(fid)["status"] == "paid" and eco.get(bob.xuid) == 75000 and plugin.bank.gov[-1][0] == 25000, "paying a fine: money to the government")
+
+# a law from the government (gov.py): the officer picks it, and it says how much
+plugin.gov = types.SimpleNamespace(laws=lambda: [{"id": 1, "title": "No racing", "fine": 30000}])
+pol.fine_form(cop, bob.xuid, bob.name)
+submit(cop, [1, "", ""])
+f = pol.store.open_fines(bob.xuid)[-1]
+ok(f["cents"] == 30000 and f["reason"] == "No racing", "a fine by law: the law's amount and name")
+pol.store.set_fine(f["id"], "cancelled")
+plugin.gov = None
 
 # overdue fines
 fid2 = pol.store.add_fine(amy.xuid, amy.name, cop.xuid, cop.name, 500000, "Griefing", 3)
