@@ -1997,6 +1997,15 @@ If you rent a store in a mall, you find it in your company's **Locations** tab.`
 
 Set your industry in your company's **Settings**.`,
   },
+  {
+    id: "2026-12-21-licenses-control-panel",
+    title: "Licenses and permits in the Control Panel",
+    body: `Business licenses and permits are now decided in the **Control Panel**, under **Economy**.
+- The **Overview** shows how many are waiting, and the Economy tab has a number next to it.
+- Notifications about new applications open the right place.
+
+Companies still apply the same way, in their **Licenses** tab in Galaxy Business.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

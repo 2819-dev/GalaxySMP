@@ -28,3 +28,5 @@ button.ind-kind:hover { border-color: var(--accent); }
 .ind-gate { display: grid; justify-items: center; gap: 10px; padding: 28px 18px; text-align: center; border: 1px dashed var(--border-strong); border-radius: 14px; }
 .ind-gate svg { color: var(--text-3); }
 .ind-gate p { margin: 0; max-width: 46ch; color: var(--text-2); font-size: .92rem; }
+/* also shown in the Control Panel (Economy), which has bigger headings of its own */
+.tm.ind h3.biz-h3 { margin: 6px 0 0; font-size: .95rem; font-weight: 600; }

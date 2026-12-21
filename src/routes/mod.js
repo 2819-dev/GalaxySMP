@@ -7,6 +7,7 @@
 //   Admins:     everything, including bans and role changes
 // Staff can only act on people with a LOWER role than their own, and the owners listed in
 // OWNER_USERNAMES can never be muted, banned or demoted from the website.
+import { decisionsWaiting } from "./industry.js";
 import { can } from "../lib/perms.js";
 import { LOG_ACTIONS } from "./staffroom.js";
 import { getDb } from "../lib/db.js";
@@ -479,7 +480,7 @@ export async function staffSummary(request, env) {
   const power = Number(user.role_power);
   const owner = isOwner(env, user.username, user.platform === "bedrock");
   const panel = owner ? "Control Panel" : power >= ADMIN ? "Admin Panel" : "Staff Panel";
-  return json({ ok: true, power, owner, panel, openReports: await openReportCount(sql), openTickets: await openTicketCount(sql), muteOptions: MUTE_OPTIONS });
+  return json({ ok: true, power, owner, panel, openReports: await openReportCount(sql), openTickets: await openTicketCount(sql), decisions: owner || can(user, "manage_economy") ? await decisionsWaiting(sql, owner) : 0, muteOptions: MUTE_OPTIONS });
 }
 
 // ---------- Word filter on/off (one switch for the game and the website) ----------

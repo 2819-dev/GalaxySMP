@@ -748,6 +748,15 @@ let ecoShop = null;
 let ecoDirty = false;
 let ecoSearchTimer;
 
+// Licenses and permits (shared with Galaxy Business). Mounted once: it reloads itself after every decision.
+let licensesOn = false;
+function loadLicenses() {
+  if (licensesOn) return;
+  licensesOn = true;
+  import("/biz/industry.js").then((m) => m.mountLicenseAdmin($("eco-licenses"), { toast, onCount: (n) => setBadge("economy", n) }))
+    .catch(() => { licensesOn = false; $("eco-licenses").replaceChildren(h("p", { class: "text-3 small", text: "Licenses couldn't load. Open this tab again." })); });
+}
+
 loaders.economy = async () => {
   const q = $("eco-search").value.trim();
   ecoData = await getJson(`/api/mod/economy?q=${encodeURIComponent(q)}`);
@@ -755,6 +764,7 @@ loaders.economy = async () => {
   $("eco-server").className = `small ${ecoData.serverOnline ? "text-3" : "text-warn"}`;
   renderEcoPlayers();
   if (!ecoDirty) { ecoShop = structuredClone(ecoData.shop); renderShop(); }
+  loadLicenses();
   import("/js/bank-panel.js").then((m) => m.loadBankPanel($("eco-bank"), toast)).catch(() => {});
 };
 $("eco-search").addEventListener("input", () => { clearTimeout(ecoSearchTimer); ecoSearchTimer = setTimeout(loaders.economy, 300); });
@@ -1142,6 +1152,7 @@ $("welcome-reset").addEventListener("click", () => openDialog({
   $("staff-intro").textContent = `Signed in as ${user.username}. ${summary.owner ? "You have full control of everything here." : "You see the tools your rank's permissions allow."}`;
   $("staff-app").hidden = false;
   setBadge("tickets", summary.openTickets);
+  setBadge("economy", summary.decisions);
   setupPanel({ loaders, power, owner: Boolean(summary.owner), selectTab, toast, setBadge });
   setupAppeals({ loaders, toast, setBadge });
   if (has("promo_codes")) setupPromos({ loaders, toast });

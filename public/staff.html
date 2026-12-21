@@ -69,7 +69,7 @@
           <div class="cp-group">
             <h2 class="cp-group-name">Server</h2>
             <button type="button" data-tab="serverctl" aria-selected="false" hidden>Server control</button>
-            <button type="button" data-tab="economy" aria-selected="false" hidden>Economy</button>
+            <button type="button" data-tab="economy" aria-selected="false" hidden>Economy <span class="count-badge" id="tab-economy-count"></span></button>
             <button type="button" data-tab="help" aria-selected="false" hidden>Help menu</button>
             <button type="button" data-tab="emoji" aria-selected="false" hidden>Emoji</button>
             <button type="button" data-tab="rooms" aria-selected="false" hidden>Voice rooms</button>
@@ -216,6 +216,10 @@
         </section>
 
         <section data-panel="economy" hidden>
+          <div class="panel" style="margin-bottom:16px">
+            <div class="voice-head"><h2>Licenses and permits</h2></div>
+            <div id="eco-licenses"><p class="text-3 small">Loading…</p></div>
+          </div>
           <div class="panel" style="margin-bottom:16px">
             <div class="voice-head"><h2>Player money</h2></div>
             <p id="eco-server" class="small text-3" style="margin:0 0 12px"></p>

@@ -45,9 +45,9 @@ export function inboxPage(page, ctx) {
 export function adminPage(page, { toast }) {
   const ctx = { toast };
   const stops = [];
-  // what waits for a decision comes first
-  const first = h("div", {}); page.append(first);
-  mountInto(first, "Licenses and permits (government)", "industry", "mountLicenseAdmin", ctx, { wide: true });
+  const lic = section("Licenses and permits");
+  lic.body.append(h("div", { class: "biz-list" }, h("a", { class: "biz-row", href: "https://galaxymc.us/staff#economy" }, h("div", {}, h("b", { text: "Open the Control Panel" }), h("small", { text: "Licenses and permits are approved in Control Panel > Economy" })), h("span", { "aria-hidden": "true", text: "›" }))));
+  page.append(lic.card);
   const { card, body } = section("Overview");
   page.append(card);
   (async () => {

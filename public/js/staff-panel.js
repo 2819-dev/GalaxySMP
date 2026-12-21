@@ -47,6 +47,7 @@ const ICONS = {
   shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>',
   server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
   scale: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
+  scroll: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9.5 12h6M9.5 16h4"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
   wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 13.5h.01"/>',
   bank: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
@@ -99,6 +100,7 @@ export function setupPanel({ loaders, power, owner, selectTab, toast, setBadge }
       stat("star", "Paid plans", c.plans, "Galaxy+ and Pro+", admin ? "players" : null),
       stat("shield", "Punishments", c.punishmentsWeek, "in game, last 7 days", "players"),
       d.can?.appeals ? stat("scale", "Ban appeals", c.openAppeals, c.openAppeals ? "waiting for an answer" : "none waiting", "appeals", c.openAppeals ? "warn" : "") : null,
+      c.decisions != null ? stat("scroll", "Licenses and permits", c.decisions, c.decisions ? "waiting for your decision" : "none waiting", "economy", c.decisions ? "warn" : "") : null,
       stat("ban", "Banned now", (d.bans?.game || 0) + (d.bans?.website || 0), `${d.bans?.game || 0} in game · ${d.bans?.website || 0} on the website`));
 
     // quick controls

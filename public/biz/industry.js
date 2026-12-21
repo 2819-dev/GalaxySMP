@@ -4,7 +4,7 @@
 //   mountLicenses(el, ctx)       workspace tab "Licenses": business licenses and permits
 //   mountOpenings(el, ctx)       Home: companies hiring (apply with the job's form)
 //   mountCompanyExtras(el, ctx)  company page: licenses, locations, open a franchise
-//   mountLicenseAdmin(el, ctx)   Staff tools: the government's licenses and permits
+//   mountLicenseAdmin(el, ctx)   Control Panel > Economy (public/js/staff.js): licenses and permits to decide
 //   applyDialog(job, companyId, done)   the application form (also used by the company page)
 import { h, getJson, postJson, field, select, openDialog } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
@@ -330,6 +330,7 @@ export function mountLicenseAdmin(el, ctx) {
     const waits = (l) => l.status === "pending" || l.renewing;
     const pendL = d.licenses.filter(waits), actL = d.licenses.filter((l) => !waits(l));
     const pendP = d.permits.filter((p) => p.status === "pending"), actP = d.permits.filter((p) => p.status !== "pending");
+    ctx.onCount?.((d.owner ? pendL.length : 0) + pendP.length);
     const lrow = (l) => row(`${l.company.name} (${l.company.ticker}): ${l.name}`, [l.renewing ? `Renewal asked ${date(l.renewAt)} · runs until ${date(l.expiresAt)}` : l.status === "pending" ? `Applied ${date(l.at)} by ${l.appliedBy}` : `Until ${date(l.expiresAt)}`, waits(l) ? (l.fee ? `Paid ${money(l.fee)}` : "No fee") : "", l.note].filter(Boolean).join(" · "),
       !d.owner && waits(l) ? chip("Waiting for the owner") : null,
       d.owner && waits(l) ? btn("Approve", () => decide(`/api/industry/admin/licenses/${l.id}`, "approve", l.renewing ? "Approve renewal" : "Approve license"), "primary") : null,

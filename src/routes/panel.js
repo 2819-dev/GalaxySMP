@@ -1,6 +1,7 @@
 // The staff panel (Control Panel for owners, Admin Panel for admins, Staff Panel for staff):
 // the Overview tab (live numbers + quick controls) and player management (one card per player
 // with everything about them, staff notes and in-game actions).
+import { decisionsWaiting } from "./industry.js";
 import { can } from "../lib/perms.js";
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
@@ -90,6 +91,7 @@ export async function overview(request, env) {
       activeToday: counts.active_today, openTickets: counts.open_tickets, urgentTickets: counts.urgent_tickets,
       reports: counts.game_reports + counts.chat_reports, punishmentsWeek: counts.punishments_week, plans: counts.plans,
       openAppeals: counts.open_appeals,
+      decisions: user.owner || can(user, "manage_economy") ? await decisionsWaiting(sql, user.owner) : null,
     },
     can: { appeals: user.owner || can(user, "review_appeals"), reports: user.owner || can(user, "handle_reports"), tickets: user.owner || can(user, "answer_tickets") },
     bans,

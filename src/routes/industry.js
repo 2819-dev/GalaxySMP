@@ -100,7 +100,7 @@ async function tellOwner(env, sql, title, body, tag) {
   try {
     const users = await sql`SELECT id, username, platform FROM users WHERE NOT banned AND username_lower = ANY(${String(env.OWNER_USERNAMES || "").split(",").map((x) => x.trim().replace(/^\./, "").toLowerCase()).filter(Boolean)}::text[])`;
     const ids = users.filter((u) => isOwner(env, u.username, u.platform === "bedrock")).map((u) => Number(u.id));
-    if (ids.length) await notify(env, ids, "permits", { title, body, url: "/biz/#/admin", tag });
+    if (ids.length) await notify(env, ids, "permits", { title, body, url: "/staff#economy", tag });
   } catch (e) { console.error("owner notification failed", e); }
 }
 async function expireLicenses(sql) {
@@ -783,6 +783,11 @@ async function staffStart(request, env) {
   const who = await me(request, env, sql);
   if (!isStaff(who.user)) throw new HttpError(403, "Only staff who manage the economy can do that.");
   return { sql, who };
+}
+// How many licenses, renewals and permits wait for this person's decision (the Control Panel's badge and Overview).
+export async function decisionsWaiting(sql, owner) {
+  const [r] = await sql`SELECT (SELECT count(*) FROM biz_licenses WHERE status = 'pending' OR (status = 'active' AND renew_at IS NOT NULL))::int AS licenses, (SELECT count(*) FROM biz_permits WHERE status = 'pending')::int AS permits`;
+  return (owner ? r.licenses : 0) + r.permits;
 }
 // GET /api/industry/admin
 export async function adminView(request, env) {
