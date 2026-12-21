@@ -139,9 +139,10 @@ export const MAX_PRODUCTS = 12;               // card types one bank can offer
 
 // Card types. Each says where a purchase is paid from.
 export const CARD_KINDS = {
-  combo: { name: "Galaxy Card", from: "Checking first, then a credit line" },
+  combo: { name: "Bank Card", from: "Checking first, then a credit line" },
   debit: { name: "Debit", from: "Your checking account" },
   credit: { name: "Credit", from: "A credit line you pay off each week" },
+  charge: { name: "Charge", from: "A high spending line, paid in full every week" },
   prepaid: { name: "Prepaid", from: "Money you load onto the card" },
   business: { name: "Business", from: "A company account you run" },
 };
@@ -149,12 +150,19 @@ export const CARD_KINDS = {
 export function cardSpend(kind, { checking = 0, limit = 0, owed = 0, balance = 0, company = 0 } = {}) {
   const credit = Math.max(0, limit - owed);
   if (kind === "debit") return Math.max(0, checking);
-  if (kind === "credit") return credit;
+  if (kind === "credit" || kind === "charge") return credit;
   if (kind === "prepaid") return Math.max(0, balance);
   if (kind === "business") return Math.max(0, company);
   return Math.max(0, checking) + credit;   // combo
 }
-export const hasCredit = (kind) => kind === "combo" || kind === "credit";
+export const hasCredit = (kind) => kind === "combo" || kind === "credit" || kind === "charge";
+// A charge card (like a black card) has no interest, but its statement must be paid in full: if it isn't, a late fee
+// of 5% of what's left (at least $25) is added and the card is frozen until it's paid.
+export const CHARGE_LATE_BP = 500;
+export const CHARGE_LATE_MIN = 2_500;
+export const PRODUCT_KINDS = ["debit", "credit", "charge", "prepaid", "business"];
+// A holder can cap what a card spends in a day (up to $1,000,000).
+export const DAILY_LIMIT_MAX = 100_000_000;
 
 // ---------- standing orders ----------
 export const STANDING_DAYS = [1, 7, 14, 30];

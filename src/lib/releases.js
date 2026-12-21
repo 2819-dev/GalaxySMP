@@ -1545,6 +1545,17 @@ Find it at galaxymc.us/partner.`,
 - **At the DMV:** buy a car, repaint it, order a custom plate or sell it back for half of what you paid.
 - **Needs the update:** this uses **icons pack 1.55.0** and **blocks pack 1.0.57** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.136.0**.`,
   },
+  {
+    id: "2026-12-21-galaxy-bank-black-card",
+    title: "Galaxy Bank, Space Express and the Galaxy Black card",
+    body: `Banking now runs on the server's own bank and card network.
+- **Galaxy Bank is the main bank:** everyone who hasn't picked a bank now banks with Galaxy Bank. Your money and account numbers stay the same.
+- **Space Express:** Galaxy Bank's cards run on the Space Express card network.
+- **Charge cards:** a new card type with high spending power and no preset limit. Pay it in full every week, or it's frozen with a late fee until it's paid.
+- **Invite-only cards:** some cards can only be opened with an invite from the bank, starting with the **Galaxy Black** card (3% back). If you're invited, it shows up in **#Bank > Cards > Get a card**.
+- **Daily limits:** set the most each card can spend in a day.
+- **Card benefits:** cards can list their perks, shown on the card in #Bank.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

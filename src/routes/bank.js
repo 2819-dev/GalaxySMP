@@ -74,6 +74,8 @@ export async function playerAccounts(sql, xuid) {
   if (rows.length < 2) {
     await insertAccount(sql, { xuid, kind: "checking", name: "Checking" });
     await insertAccount(sql, { xuid, kind: "savings", name: "Savings" });
+    const { primaryBank } = await settings(sql);   // new accounts open at the server's main bank
+    if (primaryBank) await sql`UPDATE bank_accounts SET bank_id = ${Number(primaryBank)}::bigint WHERE xuid = ${xuid} AND kind IN ('checking', 'savings') AND bank_id IS NULL`;
     rows = await sql`SELECT * FROM bank_accounts WHERE xuid = ${xuid} AND kind IN ('checking', 'savings')`;
   }
   return { checking: rows.find((r) => r.kind === "checking"), savings: rows.find((r) => r.kind === "savings") };
@@ -249,10 +251,10 @@ export async function overview(request, env) {
   return json({
     ...base,
     bank: bank ? { id: bank.id, name: bank.name, ticker: bank.ticker, color: bank.settings.color, slogan: bank.settings.slogan, savingsBp: bank.settings.savingsBp, atmFee: bank.settings.atmFee }
-      : { id: null, name: "Galaxy Bank", ticker: null, color: "#2457eb", slogan: "", savingsBp: cfg.savingsBp, atmFee: 0 },
+      : { id: null, name: "Bank", ticker: null, color: "#2457eb", slogan: "", savingsBp: cfg.savingsBp, atmFee: 0 },
     accounts: { checking: shapeAccount(checking), savings: shapeAccount(savings) },
     score: { score: score.score, band: b.name, parts: score.parts, history: score.history, bands: BANDS.map((x) => ({ min: x.min, name: x.name })) },
-    offers: { loan: cfg.loansOn ? Math.min(b.loan, lend.available) : 0, bandLoan: b.loan, rateBp: lend.rateBp, terms: LOAN_TERMS, min: LOAN_MIN, card: b.card, maxLoans: MAX_PERSONAL_LOANS, lender: lend.bank ? lend.bank.name : "Galaxy Bank" },
+    offers: { loan: cfg.loansOn ? Math.min(b.loan, lend.available) : 0, bandLoan: b.loan, rateBp: lend.rateBp, terms: LOAN_TERMS, min: LOAN_MIN, card: b.card, maxLoans: MAX_PERSONAL_LOANS, lender: lend.bank ? lend.bank.name : "the bank" },
     cards: shaped,
     card: shaped[0] || null,
     cardActivity: cardTx.map((t) => ({ kind: t.kind, cents: num(t.cents), fromChecking: num(t.from_checking), onCredit: num(t.on_credit), merchant: t.merchant, at: t.created_at, card: t.card_id ? Number(t.card_id) : null, last4: t.last4, label: t.label })),
@@ -413,7 +415,7 @@ export async function takeLoan(request, env) {
   const q = loanQuote(principal, days, lend.rateBp);
   const { checking } = await playerAccounts(sql, who.xuid);
   const l = await openLoan(sql, lend, { kind: "personal", xuid: who.xuid, name: who.name, company: null, q, days, to: checking.id });
-  return json({ ok: true, message: `${dollars(q.principal)} from ${lend.bank ? lend.bank.name : "Galaxy Bank"} is in your checking. You'll pay back ${dollars(q.total)}: about ${dollars(q.daily)} a day for ${days} days, taken from your checking automatically.` });
+  return json({ ok: true, message: `${dollars(q.principal)} from ${lend.bank ? lend.bank.name : "the bank"} is in your checking. You'll pay back ${dollars(q.total)}: about ${dollars(q.daily)} a day for ${days} days, taken from your checking automatically.` });
 }
 
 // Puts money toward a loan from an account (up to what's owed). Closes the loan when it's paid. Returns how much went in.
@@ -486,7 +488,7 @@ export async function companyView(request, env, ctx, url, params) {
   return json({
     ok: true, company: { id: c.id, name: c.name, ticker: c.ticker, founder: c.founder, ownerName: c.owner_name, institution: c.institution || null },
     account: shapeAccount(acct), income30: inc, activity: tx.map(shapeTx), loans: loans.map(shapeLoan),
-    offer: { max: cfg.loansOn ? Math.min(bizLoanMax(score, inc), lend.available) : 0, rateBp: lend.rateBp, lender: lend.bank ? lend.bank.name : "Galaxy Bank", terms: BIZ_LOAN_TERMS, min: LOAN_MIN, salesShareBp: BIZ_SALES_SHARE_BP, founderScore: score },
+    offer: { max: cfg.loansOn ? Math.min(bizLoanMax(score, inc), lend.available) : 0, rateBp: lend.rateBp, lender: lend.bank ? lend.bank.name : "the bank", terms: BIZ_LOAN_TERMS, min: LOAN_MIN, salesShareBp: BIZ_SALES_SHARE_BP, founderScore: score },
     profitShare: { pct: num(c.profit_share_bp) / 100, maxPct: PROFIT_SHARE_MAX_BP / 100, lastAt: c.profit_shared_at, shareholders: holders[0]?.n || 0 },
   });
 }
@@ -727,7 +729,7 @@ async function profitCron(env, sql) {
       paidOut += cut; paidTo += 1;
       await tell(env, sql, h.xuid, "Profit share", `${c.name} paid you ${dollars(cut)}: your cut of this week's profits for ${Number(h.shares).toLocaleString("en-US")} shares.`);
     }
-    if (paidOut) await logCo(sql, Number(c.id), "Galaxy Bank", "profit share", `${dollars(paidOut)} to ${paidTo} shareholder${paidTo === 1 ? "" : "s"}`);
+    if (paidOut) await logCo(sql, Number(c.id), "Bank", "profit share", `${dollars(paidOut)} to ${paidTo} shareholder${paidTo === 1 ? "" : "s"}`);
   }
 }
 // A company that closed: whatever is left in its account goes to its Founder's checking.
@@ -764,7 +766,8 @@ export async function pluginCards(request, env) {
   if (!xuids.length) return json({ ok: true, cards: {}, lists: {} });
   const cfg = await settings(sql);
   const [rows, checks] = await Promise.all([
-    sql`SELECT c.*, b.name AS bank_name, n.name AS network_name, (SELECT balance_cents FROM bank_accounts a WHERE a.kind = 'company' AND a.company_id = c.company_id) AS company_balance
+    sql`SELECT c.*, b.name AS bank_name, n.name AS network_name, (SELECT balance_cents FROM bank_accounts a WHERE a.kind = 'company' AND a.company_id = c.company_id) AS company_balance,
+               (SELECT COALESCE(sum(t.cents), 0) FROM bank_card_tx t WHERE t.card_id = c.id AND t.kind = 'charge' AND t.created_at >= date_trunc('day', now())) AS spent_today
           FROM bank_cards c LEFT JOIN companies b ON b.id = c.bank_id LEFT JOIN companies n ON n.id = c.network_id
          WHERE c.xuid = ANY(${xuids}::text[]) AND c.closed_at IS NULL ORDER BY c.is_primary DESC, c.id`,
     sql`SELECT xuid, balance_cents FROM bank_accounts WHERE kind = 'checking' AND xuid = ANY(${xuids}::text[])`,
@@ -774,7 +777,7 @@ export async function pluginCards(request, env) {
   for (const c of rows) {
     const off = c.frozen || !cfg.cardsOn;
     const one = { id: Number(c.id), last4: c.last4, mode: c.mode, frozen: Boolean(off), available: off ? 0 : spendOf(c, checking.get(c.xuid) || 0),
-                  label: c.label, kind: c.kind, color: c.color, bank: c.bank_name || "Galaxy Bank", network: c.network_name || "", primary: c.is_primary };
+                  label: c.label, kind: c.kind, color: c.color, bank: c.bank_name || "Bank", network: c.network_name || "", primary: c.is_primary };
     (lists[c.xuid] ||= []).push(one);
     if (!cards[c.xuid]) cards[c.xuid] = one;
   }
@@ -865,6 +868,7 @@ export async function adminSettings(request, env) {
     loansOn: b.loansOn === undefined ? cur.loansOn : Boolean(b.loansOn),
     cardsOn: b.cardsOn === undefined ? cur.cardsOn : Boolean(b.cardsOn),
     cashAtAtm: b.cashAtAtm === undefined ? cur.cashAtAtm : Boolean(b.cashAtAtm),
+    primaryBank: cur.primaryBank || null,
   };
   await sql`INSERT INTO economy_config (key, value, updated_by) VALUES ('bank', ${JSON.stringify(next)}::jsonb, ${who.user.username}::text)
             ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`;

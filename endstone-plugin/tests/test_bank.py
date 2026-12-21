@@ -1,4 +1,4 @@
-"""Galaxy Bank in game (/bank, the Galaxy Card, company sales) with a stand-in website and a stand-in Endstone, so this runs
+"""The bank in game (/bank, bank cards, company sales) with a stand-in website and a stand-in Endstone, so this runs
 anywhere.  Run from endstone-plugin/:  PYTHONPATH=src python3 tests/test_bank.py"""
 import json
 import pathlib
@@ -120,7 +120,8 @@ CARD = {"id": 5, "last4": "4242", "available": 30000, "mode": "backup", "frozen"
         "bank": "Nova Bank", "network": "Orbit", "primary": True, "owed": 0, "limit": 30000, "balance": 0}
 lists = {"11": [CARD]}
 INST = {"ok": True, "banks": [{"id": 3, "name": "Nova Bank", "runs": False, "atmFee": 200, "products": [
-    {"id": 9, "name": "Nova Platinum", "kind": "credit", "kindName": "Credit", "active": True, "minScore": 600, "weeklyFee": 500, "cashbackBp": 200, "network": {"id": 4, "name": "Orbit"}}]}]}
+    {"id": 9, "name": "Nova Platinum", "kind": "credit", "kindName": "Credit", "active": True, "minScore": 600, "weeklyFee": 500, "cashbackBp": 200, "network": {"id": 4, "name": "Orbit"}},
+    {"id": 10, "name": "Nova Black", "kind": "charge", "kindName": "Charge", "active": True, "minScore": 300, "weeklyFee": 2500, "cashbackBp": 300, "inviteOnly": True, "invited": False}]}]}
 web = {"charges": [], "deposits": [], "places": None}
 
 
@@ -171,8 +172,8 @@ next(b for b in f.buttons if plain(b[0]).startswith("Cards"))[2](me)
 ok("Get a card" in plain(me.last.buttons[0][0]), "no card yet: offer one")
 me.last.buttons[0][2](me)
 names = [plain(b[0]).split("\n")[0] for b in me.last.buttons]
-ok(names[:3] == ["Galaxy Card", "Galaxy Debit", "Nova Platinum"], "card choices: Galaxy Bank's and the banks' (" + ", ".join(names) + ")")
-me.last.buttons[2][2](me)
+ok(names[:2] == ["Bank Card", "Nova Platinum"] and "Nova Black" not in names, "card choices: basic card, the banks' cards, no uninvited black card (" + ", ".join(names) + ")")
+me.last.buttons[1][2](me)
 ok(calls[-2][1]["data"] == {"action": "open", "product": "9"} and bank.holding(me, "4242"), "getting a card puts it in the inventory")
 item = next(x for x in me.inventory.slots if x)
 ok(plain(item.item_meta.display_name) == "Nova Platinum" and "Nova Bank · Credit · Orbit" in plain(item.item_meta.lore[1]), "the item shows the card, its bank and network")

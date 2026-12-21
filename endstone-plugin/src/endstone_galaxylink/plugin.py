@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.138.0"
+VERSION = "2.139.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -223,7 +223,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.raid": _perm("Allows /raid (setting up the raid spot and starting raids needs operator).", True),
         "galaxylink.command.trade": _perm("Allows /trade.", True),
         "galaxylink.command.business": _perm("Allows /business (Galaxy Business in game).", True),
-        "galaxylink.command.bank": _perm("Allows /bank (Galaxy Bank in game).", True),
+        "galaxylink.command.bank": _perm("Allows /bank (the bank in game).", True),
         "galaxylink.command.report": _perm("Allows /report.", True),
         "galaxylink.command.shift": _perm("Allows /shift (the website decides who is staff).", True),
         "galaxylink.command.whois": _perm("Allows /whois.", True),

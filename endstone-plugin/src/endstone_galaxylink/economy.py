@@ -91,7 +91,7 @@ class Economy:
 
     def charge(self, player, cents, what="Purchase in game"):
         """Takes money from a player for a purchase. Operators have infinite money.
-        A player carrying their Galaxy Card (bank.py) pays with it when their cash is short, or first if they chose that."""
+        A player carrying a bank card (bank.py) pays with it when their cash is short, or first if they chose that."""
         if player.is_op:
             return True
         bank = getattr(self.plugin, "bank", None)

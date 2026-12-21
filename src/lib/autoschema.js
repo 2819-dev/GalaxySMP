@@ -965,7 +965,7 @@ export const PENDING = [
   ]],
   ["0135_bank", [
     "DO $$ DECLARE def text; BEGIN SELECT pg_get_constraintdef(oid) INTO def FROM pg_constraint WHERE conname = 'channels_kind_check'; IF def IS NOT NULL AND position('''bank''' IN def) = 0 THEN ALTER TABLE channels DROP CONSTRAINT channels_kind_check; EXECUTE 'ALTER TABLE channels ADD CONSTRAINT channels_kind_check ' || regexp_replace(def, '::text\\]\\)', '::text, ''bank''::text])'); END IF; END $$",
-    "INSERT INTO channels (category_id, slug, name, topic, position, min_post_power, kind) SELECT (SELECT id FROM categories WHERE name = 'Market'), 'bank', 'Bank', 'Galaxy Bank: your accounts, the Galaxy Card, loans, your credit score, company accounts, contracts and property tax.', 2, 100, 'bank' WHERE EXISTS (SELECT 1 FROM categories WHERE name = 'Market') ON CONFLICT (slug) DO NOTHING",
+    "INSERT INTO channels (category_id, slug, name, topic, position, min_post_power, kind) SELECT (SELECT id FROM categories WHERE name = 'Market'), 'bank', 'Bank', 'Banking: your accounts, cards, loans, your credit score, company accounts, contracts and property tax.', 2, 100, 'bank' WHERE EXISTS (SELECT 1 FROM categories WHERE name = 'Market') ON CONFLICT (slug) DO NOTHING",
     "CREATE TABLE IF NOT EXISTS bank_accounts (id bigserial PRIMARY KEY, xuid text, company_id bigint REFERENCES companies(id) ON DELETE SET NULL, kind text NOT NULL CHECK (kind IN ('checking', 'savings', 'company')), name text NOT NULL DEFAULT '', number text NOT NULL UNIQUE, balance_cents bigint NOT NULL DEFAULT 0 CHECK (balance_cents >= 0), interest_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())",
     "CREATE UNIQUE INDEX IF NOT EXISTS bank_accounts_player ON bank_accounts (xuid, kind) WHERE kind <> 'company'",
     "CREATE UNIQUE INDEX IF NOT EXISTS bank_accounts_company ON bank_accounts (company_id) WHERE kind = 'company'",
@@ -1018,6 +1018,15 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS bank_standing_due ON bank_standing (next_at) WHERE active",
     "CREATE INDEX IF NOT EXISTS bank_standing_xuid ON bank_standing (xuid)",
     "INSERT INTO schema_migrations (version) VALUES ('0136_banks') ON CONFLICT DO NOTHING",
+  ]],
+  ["0137_bank_cards_more", [
+    "DO $$ DECLARE def text; BEGIN SELECT pg_get_constraintdef(oid) INTO def FROM pg_constraint WHERE conname = 'bank_card_products_kind_check'; IF def IS NOT NULL AND position('''charge''' IN def) = 0 THEN ALTER TABLE bank_card_products DROP CONSTRAINT bank_card_products_kind_check; ALTER TABLE bank_card_products ADD CONSTRAINT bank_card_products_kind_check CHECK (kind IN ('debit', 'credit', 'charge', 'prepaid', 'business')); END IF; END $$",
+    "ALTER TABLE bank_card_products ADD COLUMN IF NOT EXISTS invite_only boolean NOT NULL DEFAULT false",
+    "ALTER TABLE bank_card_products ADD COLUMN IF NOT EXISTS perks text NOT NULL DEFAULT ''",
+    "ALTER TABLE bank_cards ADD COLUMN IF NOT EXISTS daily_limit_cents bigint",
+    "CREATE TABLE IF NOT EXISTS bank_card_invites (id bigserial PRIMARY KEY, product_id bigint NOT NULL REFERENCES bank_card_products(id) ON DELETE CASCADE, xuid text NOT NULL, name text NOT NULL DEFAULT '', invited_by text NOT NULL DEFAULT '', used_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (product_id, xuid))",
+    "CREATE INDEX IF NOT EXISTS bank_card_invites_xuid ON bank_card_invites (xuid)",
+    "INSERT INTO schema_migrations (version) VALUES ('0137_bank_cards_more') ON CONFLICT DO NOTHING",
   ]],
 ];
 

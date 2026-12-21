@@ -43,7 +43,7 @@ PLACES_SECONDS = 300       # tell the website where the ATMs and counters are (a
 PLACE_SECONDS = 180        # a menu opened at an ATM counts as "at the ATM" for 3 minutes
 ICON = "textures/ui/gsmp_mi_coins"
 WEB = "galaxymc.us #Bank"
-KIND_NAMES = {"combo": "Galaxy Card", "debit": "Debit", "credit": "Credit", "prepaid": "Prepaid", "business": "Business"}
+KIND_NAMES = {"combo": "Bank Card", "debit": "Debit", "credit": "Credit", "charge": "Charge", "prepaid": "Prepaid", "business": "Business"}
 
 
 def parse_amount(text):
@@ -152,7 +152,7 @@ class Bank:
         """Puts a card in the player's inventory (taking away their card items that no longer work)."""
         from endstone.inventory import ItemStack
         if isinstance(card, str):   # (older callers pass just the number)
-            card = {"last4": card, "label": "Galaxy Card", "bank": "Galaxy Bank", "kind": "combo", "color": "#2457eb"}
+            card = {"last4": card, "label": "Bank Card", "bank": "Bank", "kind": "combo", "color": "#2457eb"}
         live = {c["last4"] for c in self.cards.get(str(player.xuid), [])} | {card["last4"]}
         try:
             inv = player.inventory
@@ -173,7 +173,7 @@ class Bank:
         stack = ItemStack(CARD_ITEM, 1)
         meta = stack.item_meta
         meta.display_name = f"{hex_code(card.get('color'))}§l{card.get('label') or 'Card'}"
-        bank = card.get("bank") or "Galaxy Bank"
+        bank = card.get("bank") or "Bank"
         net = f" · {card['network']}" if card.get("network") else ""
         meta.lore = [f"§f•••• •••• •••• {card['last4']}", f"§7{bank} · {KIND_NAMES.get(card.get('kind'), 'Card')}{net}", f"§7{player.name}",
                      "§7Keep it in your inventory to pay with it.", f"{CARD_MARK}{player.xuid}:{card['last4']}"]
@@ -298,7 +298,7 @@ class Bank:
                     st, a = self.plugin._request("/api/plugin/bank/places", {"places": places})
                     out["places"] = st == 200
             except Exception as e:
-                self.plugin.logger.warning(f"Galaxy Bank: couldn't reach the website ({e}). Will try again.")
+                self.plugin.logger.warning(f"Bank: couldn't reach the website ({e}). Will try again.")
 
             def back():
                 self.busy = False
@@ -373,7 +373,7 @@ class Bank:
             return ui.say(player, "warn", "Link your account first: open /menu and pick Link Account.")
         a, s = d["accounts"], d["score"]
         pl = self.place_of(player)
-        bank = d.get("bank") or {"name": "Galaxy Bank"}
+        bank = d.get("bank") or {"name": "Bank"}
         cash_here = d["settings"].get("cashHere", True)
         title = f"{pl['name'] or 'Bank'} branch" if pl and pl["kind"] == "branch" else bank["name"]
         lines = [ui.intro(title),
@@ -521,7 +521,7 @@ class Bank:
             sub = f"{money.exact(c['available'])} to spend" + (" · frozen" if c["frozen"] else "") + (" · main" if c.get("primary") else "")
             form.add_button(ui.button(f"{c.get('label', 'Card')} ••{c['last4']}", sub), icon="textures/ui/gsmp_mi_tag", on_click=lambda p, c=c: self.card_page(p, c, d))
         if d["settings"].get("cardsOn", True) and len(cards) < 6:
-            form.add_button(ui.button("Get a card", "Debit, credit, prepaid and more"), icon="textures/ui/gsmp_mi_add",
+            form.add_button(ui.button("Get a card", "Debit, credit, charge, prepaid and more"), icon="textures/ui/gsmp_mi_add",
                             on_click=lambda p: self.ask(p, "GET", "/api/bank/institutions", None, lambda p2, x: self.new_card_page(p2, x, d)))
         ui.back(form, self.open)
         player.send_form(form)
@@ -532,15 +532,15 @@ class Bank:
         cards = d.get("cards") or []
         bank = d.get("bank") or {}
         opts = []
-        if not any(c.get("bank") == "Galaxy Bank" and c.get("kind") == "combo" for c in cards):
-            opts.append(("galaxy", "Galaxy Card", f"Galaxy Bank · checking, then {money.exact(d['offers']['card'])} credit · free"))
-        if not bank.get("id") and not any(c.get("bank") == "Galaxy Bank" and c.get("kind") == "debit" for c in cards):
-            opts.append(("galaxy-debit", "Galaxy Debit", "Galaxy Bank · pays from checking · free"))
+        if not bank.get("id") and not any(c.get("kind") == "combo" for c in cards):
+            opts.append(("galaxy", "Bank Card", f"Checking, then {money.exact(d['offers']['card'])} credit · free"))
         for b in x.get("banks", []):
             for p in b.get("products", []):
                 if not p.get("active") or p["kind"] == "business" or (p["kind"] == "debit" and bank.get("id") != b["id"]) or d["score"]["score"] < p["minScore"]:
                     continue
-                perks = [f"{p['cashbackBp'] / 100:g}% back" if p["cashbackBp"] else "", f"{money.exact(p['weeklyFee'])}/week" if p["weeklyFee"] else "free"]
+                if p.get("inviteOnly") and not p.get("invited"):
+                    continue
+                perks = ["invited" if p.get("inviteOnly") else "", f"{p['cashbackBp'] / 100:g}% back" if p["cashbackBp"] else "", f"{money.exact(p['weeklyFee'])}/week" if p["weeklyFee"] else "free"]
                 opts.append((str(p["id"]), p["name"], f"{b['name']} · {p['kindName']}" + (f" · {p['network']['name']}" if p.get("network") else "") + " · " + " · ".join(x for x in perks if x)))
         form = ActionForm(title=ui.title("Get a card"), content=ui.page([ui.intro("Pick a card"),
                                                                         "§7Business cards are on galaxymc.us #Bank. A weekly fee comes from your checking."]))
@@ -573,10 +573,11 @@ class Bank:
 
     def card_page(self, player, c, d):
         lines = [ui.intro(f"{c.get('label', 'Card')} ••{c['last4']}" + (" · frozen" if c["frozen"] else "")),
-                 "\n".join(x for x in [ui.kv("Bank", c.get("bank") or "Galaxy Bank"), ui.kv("Type", c.get("kindName") or KIND_NAMES.get(c.get("kind"), "Card")),
+                 "\n".join(x for x in [ui.kv("Bank", c.get("bank") or "Bank"), ui.kv("Type", c.get("kindName") or KIND_NAMES.get(c.get("kind"), "Card")),
                                        ui.kv("Can spend", money.exact(c["available"])),
-                                       ui.kv("Owed", money.exact(c["owed"])) if c.get("owed") or c.get("kind") in ("combo", "credit") else "",
-                                       ui.kv("Credit limit", money.exact(c["limit"])) if c.get("limit") else "",
+                                       ui.kv("Owed", money.exact(c["owed"])) if c.get("owed") or c.get("kind") in ("combo", "credit", "charge") else "",
+                                       ui.kv("Spending power" if c.get("kind") == "charge" else "Credit limit", money.exact(c["limit"])) if c.get("limit") else "",
+                                       ui.kv("Daily limit", f"{money.exact(c.get('spentToday') or 0)} of {money.exact(c['dailyLimit'])} used") if c.get("dailyLimit") is not None else "",
                                        ui.kv("On the card", money.exact(c.get("balance", 0))) if c.get("kind") == "prepaid" else ""] if x)]
         if c.get("dueAt"):
             lines.append(ui.kv("Statement due", f"{money.exact(max(0, c['statement'] - c['statementPaid']))} (minimum {money.exact(c['minimum'])})"))
