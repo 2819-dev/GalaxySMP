@@ -1731,6 +1731,22 @@ The budget shows the government's balance, money in and out over the last 8 week
 - **Needs the update:** this uses **icons pack 1.59.0** and **blocks pack 1.0.61** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.147.0**.`,
   },
   {
+    id: "2026-12-21-seasonal-fashion",
+    title: "Seasonal Fashion and clothing stores",
+    body: `Every season now has its own limited fashion collection: three outfits, each with a hat, a top, bottoms and shoes. You wear them in your armor slots. They're cosmetic only and give no protection. Type **/fashion** in game to see this season's lookbook.
+
+- **Winter (December to February):** Northern Lights, Cozy Cabin and Midnight Gala.
+- **Spring (March to May):** Cherry Blossom, Rainy Day and Garden Party.
+- **Summer (June to August):** Beach Day, Festival and Ocean Sailor.
+- **Fall (September to November):** Harvest, Varsity and Pumpkin Spice.
+
+**Clothing stores:** if you're the Founder or Co-Founder of a business, open **/fashion > Stock my store** (or **/business > Seasonal Fashion**) to buy the season's pieces at wholesale. Then sell them at your own price in shop chests, at a Cash Register or by trade. Every store that stocks the collection is listed in /fashion. The Galaxy Fashion outlet sells each piece at twice the wholesale price, so stores can always offer a better deal.
+
+**Limited:** when the season ends, its collection leaves the shelves until the same season next year. Pieces you already own are yours to keep or resell.
+
+- **Needs the update:** Seasonal Fashion needs **GalaxyLink 2.148.0** and the new add-on (icons pack 1.60.0, blocks pack 1.0.62).`,
+  },
+  {
     id: "2026-12-21-home-furniture-roommates",
     title: "Home Furniture, working appliances and roommates",
     body: `Apartments now feel like home.
@@ -1739,7 +1755,7 @@ The budget shows the government's balance, money in and out over the last 8 week
 - **Working kitchen:** hold raw meat, fish, potatoes or kelp and tap the Oven to cook the whole stack. Tap the Sink with an empty bucket or bottle to fill it with water. The Fridge is two blocks tall and keeps up to 27 stacks of food and drinks, shared by everyone who lives there.
 - **The TV works:** tap the Flat-screen TV for channels: The Galaxy Gazette, top players, the time, and music for everyone in the room.
 - **Roommates:** apartment owners can invite up to 3 roommates in the Plot Manager. Roommates can build, open the chests and share the fridge, and server rent is split evenly between everyone. If a roommate can't pay their share, the owner covers it.
-- **Needs the update:** this uses **icons pack 1.60.0**, **blocks pack 1.0.62** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.148.0**.`,
+- **Needs the update:** this uses **icons pack 1.61.0**, **blocks pack 1.0.63** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.149.0**.`,
   },
 ];
 

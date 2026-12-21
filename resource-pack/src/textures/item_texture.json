@@ -31,6 +31,150 @@
   },
   "galaxysmp_car_horn": {
    "textures": "textures/items/galaxysmp_car_horn"
+  },
+  "galaxysmp_fashion_aurora_head": {
+   "textures": "textures/items/galaxysmp_fashion_aurora_head"
+  },
+  "galaxysmp_fashion_aurora_chest": {
+   "textures": "textures/items/galaxysmp_fashion_aurora_chest"
+  },
+  "galaxysmp_fashion_aurora_legs": {
+   "textures": "textures/items/galaxysmp_fashion_aurora_legs"
+  },
+  "galaxysmp_fashion_aurora_feet": {
+   "textures": "textures/items/galaxysmp_fashion_aurora_feet"
+  },
+  "galaxysmp_fashion_cabin_head": {
+   "textures": "textures/items/galaxysmp_fashion_cabin_head"
+  },
+  "galaxysmp_fashion_cabin_chest": {
+   "textures": "textures/items/galaxysmp_fashion_cabin_chest"
+  },
+  "galaxysmp_fashion_cabin_legs": {
+   "textures": "textures/items/galaxysmp_fashion_cabin_legs"
+  },
+  "galaxysmp_fashion_cabin_feet": {
+   "textures": "textures/items/galaxysmp_fashion_cabin_feet"
+  },
+  "galaxysmp_fashion_gala_head": {
+   "textures": "textures/items/galaxysmp_fashion_gala_head"
+  },
+  "galaxysmp_fashion_gala_chest": {
+   "textures": "textures/items/galaxysmp_fashion_gala_chest"
+  },
+  "galaxysmp_fashion_gala_legs": {
+   "textures": "textures/items/galaxysmp_fashion_gala_legs"
+  },
+  "galaxysmp_fashion_gala_feet": {
+   "textures": "textures/items/galaxysmp_fashion_gala_feet"
+  },
+  "galaxysmp_fashion_blossom_head": {
+   "textures": "textures/items/galaxysmp_fashion_blossom_head"
+  },
+  "galaxysmp_fashion_blossom_chest": {
+   "textures": "textures/items/galaxysmp_fashion_blossom_chest"
+  },
+  "galaxysmp_fashion_blossom_legs": {
+   "textures": "textures/items/galaxysmp_fashion_blossom_legs"
+  },
+  "galaxysmp_fashion_blossom_feet": {
+   "textures": "textures/items/galaxysmp_fashion_blossom_feet"
+  },
+  "galaxysmp_fashion_rainy_head": {
+   "textures": "textures/items/galaxysmp_fashion_rainy_head"
+  },
+  "galaxysmp_fashion_rainy_chest": {
+   "textures": "textures/items/galaxysmp_fashion_rainy_chest"
+  },
+  "galaxysmp_fashion_rainy_legs": {
+   "textures": "textures/items/galaxysmp_fashion_rainy_legs"
+  },
+  "galaxysmp_fashion_rainy_feet": {
+   "textures": "textures/items/galaxysmp_fashion_rainy_feet"
+  },
+  "galaxysmp_fashion_garden_head": {
+   "textures": "textures/items/galaxysmp_fashion_garden_head"
+  },
+  "galaxysmp_fashion_garden_chest": {
+   "textures": "textures/items/galaxysmp_fashion_garden_chest"
+  },
+  "galaxysmp_fashion_garden_legs": {
+   "textures": "textures/items/galaxysmp_fashion_garden_legs"
+  },
+  "galaxysmp_fashion_garden_feet": {
+   "textures": "textures/items/galaxysmp_fashion_garden_feet"
+  },
+  "galaxysmp_fashion_beach_head": {
+   "textures": "textures/items/galaxysmp_fashion_beach_head"
+  },
+  "galaxysmp_fashion_beach_chest": {
+   "textures": "textures/items/galaxysmp_fashion_beach_chest"
+  },
+  "galaxysmp_fashion_beach_legs": {
+   "textures": "textures/items/galaxysmp_fashion_beach_legs"
+  },
+  "galaxysmp_fashion_beach_feet": {
+   "textures": "textures/items/galaxysmp_fashion_beach_feet"
+  },
+  "galaxysmp_fashion_festival_head": {
+   "textures": "textures/items/galaxysmp_fashion_festival_head"
+  },
+  "galaxysmp_fashion_festival_chest": {
+   "textures": "textures/items/galaxysmp_fashion_festival_chest"
+  },
+  "galaxysmp_fashion_festival_legs": {
+   "textures": "textures/items/galaxysmp_fashion_festival_legs"
+  },
+  "galaxysmp_fashion_festival_feet": {
+   "textures": "textures/items/galaxysmp_fashion_festival_feet"
+  },
+  "galaxysmp_fashion_sailor_head": {
+   "textures": "textures/items/galaxysmp_fashion_sailor_head"
+  },
+  "galaxysmp_fashion_sailor_chest": {
+   "textures": "textures/items/galaxysmp_fashion_sailor_chest"
+  },
+  "galaxysmp_fashion_sailor_legs": {
+   "textures": "textures/items/galaxysmp_fashion_sailor_legs"
+  },
+  "galaxysmp_fashion_sailor_feet": {
+   "textures": "textures/items/galaxysmp_fashion_sailor_feet"
+  },
+  "galaxysmp_fashion_harvest_head": {
+   "textures": "textures/items/galaxysmp_fashion_harvest_head"
+  },
+  "galaxysmp_fashion_harvest_chest": {
+   "textures": "textures/items/galaxysmp_fashion_harvest_chest"
+  },
+  "galaxysmp_fashion_harvest_legs": {
+   "textures": "textures/items/galaxysmp_fashion_harvest_legs"
+  },
+  "galaxysmp_fashion_harvest_feet": {
+   "textures": "textures/items/galaxysmp_fashion_harvest_feet"
+  },
+  "galaxysmp_fashion_varsity_head": {
+   "textures": "textures/items/galaxysmp_fashion_varsity_head"
+  },
+  "galaxysmp_fashion_varsity_chest": {
+   "textures": "textures/items/galaxysmp_fashion_varsity_chest"
+  },
+  "galaxysmp_fashion_varsity_legs": {
+   "textures": "textures/items/galaxysmp_fashion_varsity_legs"
+  },
+  "galaxysmp_fashion_varsity_feet": {
+   "textures": "textures/items/galaxysmp_fashion_varsity_feet"
+  },
+  "galaxysmp_fashion_spice_head": {
+   "textures": "textures/items/galaxysmp_fashion_spice_head"
+  },
+  "galaxysmp_fashion_spice_chest": {
+   "textures": "textures/items/galaxysmp_fashion_spice_chest"
+  },
+  "galaxysmp_fashion_spice_legs": {
+   "textures": "textures/items/galaxysmp_fashion_spice_legs"
+  },
+  "galaxysmp_fashion_spice_feet": {
+   "textures": "textures/items/galaxysmp_fashion_spice_feet"
   }
  }
 }

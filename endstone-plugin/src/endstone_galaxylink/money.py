@@ -188,6 +188,7 @@ def rebuild(snap):
 
 
 GIVE_HOOK = None  # (older single hook; kept working)
+STACK_DECOR = []  # fn(item id, stack): adds lines to new stacks (seasonal fashion pieces get their collection lore)
 GIVE_HOOKS = []   # minigames (Build Contest, Bedwars): items for a player whose real inventory is put away are kept for later
 
 
@@ -240,6 +241,12 @@ def make_stacks(item, count):
     out = []
     while count > 0:
         n = min(size, count)
-        out.append(ItemStack(item, n))
+        stack = ItemStack(item, n)
+        for fn in STACK_DECOR:
+            try:
+                fn(item, stack)
+            except Exception:
+                pass
+        out.append(stack)
         count -= n
     return out

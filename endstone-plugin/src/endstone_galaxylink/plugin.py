@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.148.0"
+VERSION = "2.149.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -129,6 +129,8 @@ class GalaxyLink(Plugin):
                        "galaxylink.command.winter", ["advent"]),
         "holiday": _cmd("Holiday events: daily gifts, the holiday game and the Holiday Shop.", "/holiday [auto|off|holiday: message]",
                         "galaxylink.command.holiday", ["holidays"]),
+        "fashion": _cmd("Seasonal Fashion: limited outfits sold in clothing stores; stock your own store.", "/fashion [season: message]",
+                        "galaxylink.command.fashion", ["clothes", "clothing"]),
         "quests": _cmd("See today's quests.", "/quests", "galaxylink.command.quests", ["quest"]),
         "achievements": _cmd("See your achievements.", "/achievements", "galaxylink.command.achievements", ["ach"]),
         "stats": _cmd("See your stats, or another player's.", "/stats [player: message]", "galaxylink.command.stats"),
@@ -255,6 +257,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.airport": _perm("Allows /airport at an airport (setting airports up is for operators).", True),
         "galaxylink.command.winter": _perm("Allows /winter (turning the event on or off is for operators).", True),
         "galaxylink.command.holiday": _perm("Allows /holiday (starting or stopping a holiday is for operators).", True),
+        "galaxylink.command.fashion": _perm("Allows /fashion (changing the season is for operators).", True),
         "galaxylink.command.quests": _perm("Allows /quests.", True),
         "galaxylink.command.achievements": _perm("Allows /achievements.", True),
         "galaxylink.command.stats": _perm("Allows /stats.", True),
@@ -404,6 +407,8 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.pvp import PvP
         self.winter = Winter(self)    # the winter event: daily gifts, Snowball Fight, Winter Shop
         self.holidays = Holidays(self)  # holiday events all year: gifts, a holiday game, the Holiday Shop
+        from endstone_galaxylink.fashion import Fashion
+        self.fashion = Fashion(self)  # seasonal fashion: limited outfits sold in clothing stores
         from endstone_galaxylink.cars import Cars
         self.cars = Cars(self)        # cars and the DMV (licenses, buying, keys, crashes, insurance, fuel)
         from endstone_galaxylink.fuel import Fuel
@@ -1254,6 +1259,7 @@ class GalaxyLink(Plugin):
             "daily": lambda: self.progress.daily_menu(sender),
             "winter": lambda: self.winter.command(sender, args),
             "holiday": lambda: self.holidays.command(sender, args),
+            "fashion": lambda: self.fashion.command(sender, args),
             "car": lambda: self.cars.command(sender, args),
             "police": lambda: self.police.command(sender, args),
             "court": lambda: self.police.court_command(sender, args),

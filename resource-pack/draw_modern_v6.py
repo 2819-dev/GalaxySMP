@@ -167,6 +167,7 @@ ICONS = {
     "car": ("car", SKY), "license": ("id-card", SKY), "key": ("key", AMBER), "fuel": ("fuel", AMBER),
     "gavel": ("hammer", AMBER),
     "plane": ("plane", SKY), "wrench": ("wrench", SLATE),
+    "shirt": ("shirt", PINK),
 }
 
 GLYPHS = {"play": "play", "servers": "map", "settings": "settings", "guide": "book-open", "help": "circle-question-mark"}
