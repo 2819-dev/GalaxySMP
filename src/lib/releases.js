@@ -1387,6 +1387,15 @@ Find it at galaxymc.us/partner.`,
 - **Right-sized:** a giant's hitbox and name tag now match the giant body exactly, instead of being far too tall.
 - **Needs the update:** this uses **blocks pack 1.0.51** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.120.0**.`,
   },
+  {
+    id: "2026-12-21-glass-double-doors",
+    title: "Simpler Glass Doors that pair up into double doors",
+    body: `The Glass Door is now a plain, modern glass door, and two of them join up like normal Minecraft doors.
+- **New look:** a slim light frame, clear glass right down to the floor and a slim pull handle. No more heavy dark frame or bottom panel.
+- **Double doors:** place a Glass Door right next to another one facing the same way, and it becomes its mirror image, hinged on the outside. Opening either door opens both, and closing one closes both.
+- **Softer edges:** the rest of the Shop Furniture has gentler edge shading, closer to normal blocks.
+- **Needs the update:** this uses **blocks pack 1.0.52** and **icons pack 1.47.0** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.121.0**. Doors placed before this update keep working as single doors.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
