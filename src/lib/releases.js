@@ -1645,6 +1645,11 @@ Find it at galaxymc.us/partner.`,
     title: "Maple International has a new logo",
     body: `Maple International now has its own logo: a two-tone orange maple leaf next to MAPLE in bold letters, with INTERNATIONAL set small underneath. It appears on every Maple International card and on your balance in #Bank and the Galaxy Bank app when Maple International is your bank.`,
   },
+  {
+    id: "2026-12-21-maple-international-wordmark",
+    title: "Maple International wordmark refreshed",
+    body: `Maple International's logo has new lettering: "Maple" in bold title case with INTERNATIONAL spelled out in orange underneath, so it has a look of its own next to the other banks.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
