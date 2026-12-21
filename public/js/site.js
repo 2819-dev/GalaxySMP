@@ -390,6 +390,8 @@ try { const v = localStorage.getItem("gx_skin"); if (v) document.documentElement
 // ---------- Light / dark mode: Auto (follows the device), Light or Dark. Saved in this browser. ----------
 export function themePref() { try { return localStorage.getItem("gx_theme") || "dark"; } catch { return "dark"; } }
 function applyTheme() {
+  // the Galaxy Business app (biz.galaxymc.us) runs its own light and dark mode (/biz/theme.js); leave its colours alone
+  if (document.documentElement.dataset.themeOwner === "biz") { swapRankIcons(); return; }
   const pref = themePref();
   const light = pref === "light" || (pref === "auto" && window.matchMedia?.("(prefers-color-scheme: light)").matches);
   document.documentElement.dataset.theme = light ? "light" : "dark";

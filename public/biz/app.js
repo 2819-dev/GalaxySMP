@@ -56,12 +56,18 @@ const MOVED = { talent: (a) => (a && a !== "shortlist" ? `#/in/${a}` : "#/networ
 let me = null, biz = null, stop = null, deferredInstall = null;
 
 // ---- theme ----
-const theme = () => { try { return localStorage.getItem("biz_theme") || "light"; } catch { return "light"; } };
-function applyTheme(t) {
-  document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f5f6fb" : "#0b0e1a");
-  try { localStorage.setItem("biz_theme", t); } catch { /* ignore */ }
+// "auto" (the default) follows the device's light or dark setting and switches when the device does; Light and Dark stay put.
+// /biz/theme.js sets the first colours before the page paints.
+const THEME_NAMES = { auto: "Automatic", light: "Light", dark: "Dark" };
+const theme = () => { try { const t = localStorage.getItem("biz_appearance"); return THEME_NAMES[t] ? t : "auto"; } catch { return "auto"; } };
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme(t = theme()) {
+  const shown = t === "auto" ? (darkQuery.matches ? "dark" : "light") : t;
+  document.documentElement.dataset.theme = shown;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", shown === "light" ? "#f5f6fb" : "#0b0e1a");
+  try { if (t === "auto") localStorage.removeItem("biz_appearance"); else localStorage.setItem("biz_appearance", t); } catch { /* ignore */ }
 }
+darkQuery.addEventListener?.("change", () => { if (theme() === "auto") applyTheme("auto"); });
 applyTheme(theme());
 
 // ---- install as an app ----
@@ -144,7 +150,10 @@ function shell() {
     installBtn,
     h("button", { type: "button", class: "biz-menu-item", id: "biz-hap", text: delight.haptics ? "Haptics: on" : "Haptics: off", onclick: (e) => { delight.haptics = !delight.haptics; e.target.textContent = delight.haptics ? "Haptics: on" : "Haptics: off"; } }),
     h("button", { type: "button", class: "biz-menu-item", text: delight.sounds ? "Sounds: on" : "Sounds: off", onclick: (e) => { delight.sounds = !delight.sounds; e.target.textContent = delight.sounds ? "Sounds: on" : "Sounds: off"; } }),
-    h("button", { type: "button", class: "biz-menu-item", text: "Switch light and dark", onclick: () => applyTheme(theme() === "dark" ? "light" : "dark") }),
+    h("button", { type: "button", class: "biz-menu-item", text: `Appearance: ${THEME_NAMES[theme()]}`, onclick: (e) => {
+      const next = { auto: "light", light: "dark", dark: "auto" }[theme()];
+      applyTheme(next); e.target.textContent = `Appearance: ${THEME_NAMES[next]}`;
+    } }),
     h("button", { type: "button", class: "biz-menu-item", text: "Sign out", onclick: signOut }));
   const toggle = (e) => { e?.stopPropagation(); menu.hidden = !menu.hidden; };
   addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });

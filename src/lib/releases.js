@@ -1889,6 +1889,11 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
     title: "A new icon for Galaxy Business",
     body: `The Galaxy Business app has a new icon: a pixel briefcase in GalaxySMP blue with the creeper face. If you added the app to your home screen before, remove it and add it again to see the new icon.`,
   },
+  {
+    id: "2026-12-21-biz-auto-dark-mode",
+    title: "Galaxy Business follows your light or dark mode",
+    body: `The Galaxy Business app now switches between light and dark by itself, matching your phone or computer. Prefer one look? Tap **Me > Appearance** and choose Automatic, Light or Dark.`,
+  },
 
   {
     id: "2026-12-21-economy-balance",

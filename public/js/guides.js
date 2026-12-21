@@ -187,6 +187,10 @@ Tap the sign to change its picture, size or look (whole picture or fill, backgro
 ## On the website
 - **Community > #Business** sends you to the app (**Take me there**). In the installed GalaxySMP app it shows **Get it**, so you can add Galaxy Business to your home screen too.
 
+## Light and dark mode
+- The app follows your device: light during the day and dark at night if your phone or computer switches by itself.
+- To keep one look, tap **Me > Appearance** to choose **Automatic**, **Light** or **Dark**.
+
 ## Plans and add-ons
 - **BIZ+** and **BIZ Pro+** come with Galaxy+ and Galaxy Pro+.
 - **BIZ Studio** and **BIZ Creator** are bought in the **Store** (Shop > Business plans), for 30 days or a year. Buying again adds time.
