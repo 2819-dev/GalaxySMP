@@ -402,11 +402,22 @@ Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` }
 Addresses that exist in the game can be typed in chat, in game and on the website. On the website they open the map. **Never share your real-life address**: those stay blocked.` },
   { id: "restaurants", group: "City life", icon: "flame", title: "Restaurants and the Farmers Market",
     summary: "Order food, run a restaurant with Chefs and Waiters, sell crops.",
-    keywords: "restaurant food dish cook chef waiter menu tip hunger cooking stove farmers market crops",
+    keywords: "pizza slice pie tray soda cola drink ingredients cheese flour restaurant food dish cook chef waiter menu tip hunger cooking stove farmers market crops",
     body: `- **/restaurant** inside a restaurant shows the menu. Dishes fill more hunger than normal food.
 - Run your own: link it to your company, set a menu and prices, hire **Chefs** and **Waiters**.
 - Dishes are cooked on a **Cooking Stove**. Customers pay up front and can tip.
-- **/farmers** opens the Farmers Market: sell crops to restaurants and stores, or post what you want to buy.` },
+- **/farmers** opens the Farmers Market: sell crops to restaurants and stores, or post what you want to buy.
+
+## Ingredients
+Dishes are cooked from ingredients: flour, pizza dough, pizza sauce, cheese, pepperoni, sausage, buns, pasta and tortillas. Ingredients **can't be crafted**. Factories make them, stores sell them, and the Shop has them under **Groceries** at a higher price.
+
+## Pizza
+- Cook **pizza slices** at the stove from dough, sauce and cheese. Add pepperoni or a brown mushroom for the other kinds.
+- Place a **Pizza Tray** and tap it with a slice to put it on. Sneak and tap to add all the slices you're holding. **8 slices** make a whole pie, all of one kind.
+- Tap the tray with an empty hand to take **one slice**, then eat it like any food.
+
+## Drinks
+Crafty Cola, Berry Soda, Citrus Soda, Root Beer, Apple Juice and Milkshakes come from factories and stores only.` },
   { id: "fashion", group: "City life", icon: "sparkles", title: "Seasonal fashion",
     summary: "Limited outfits each season, sold by clothing stores.",
     keywords: "fashion outfit clothes season store wear hat shoes",

@@ -1,0 +1,26 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "galaxysmp:cook_grilled_cheese"
+    },
+    "tags": [
+      "galaxysmp_stove"
+    ],
+    "ingredients": [
+      {
+        "item": "minecraft:bread"
+      },
+      {
+        "item": "galaxysmp:cheese"
+      }
+    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
+    "result": {
+      "item": "galaxysmp:grilled_cheese",
+      "count": 1
+    }
+  }
+}

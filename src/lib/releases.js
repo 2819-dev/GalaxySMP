@@ -2360,6 +2360,19 @@ Also new: holiday greetings and decorations on the Main Menu, a notice when a se
 
 **Needs the update:** /government in game, police fines by law, and DMV, court, school and airport fees going to their agencies need **GalaxyLink 2.164.0**.`,
   },
+  {
+    id: "2026-12-21-pizza-drinks",
+    title: "Pizza, Crafty Cola and real ingredients",
+    body: `Food in GalaxySMP now starts with ingredients.
+
+- **Ingredients:** flour, pizza dough, pizza sauce, cheese, pepperoni, sausage, buns, pasta and tortillas. They can't be crafted: factories make them and stores sell them. The Shop also has them under Groceries, at a higher price.
+- **Pizza:** cook cheese, pepperoni or veggie slices at a Cooking Stove. Put slices on the new **Pizza Tray**, and 8 of them make a whole pie. Tap the pie to take one slice at a time and eat it.
+- **Drinks:** Crafty Cola, Berry Soda, Citrus Soda, Root Beer, Apple Juice and Milkshakes, from factories and stores only.
+- **New dishes:** Hot Dog, Grilled Cheese and Donut. Burgers, spaghetti, tacos, pancakes and fried chicken now use the new ingredients too.
+- **Factories:** 20 new recipes for ingredients, ready food and drinks. Milk buckets come back empty.
+
+**Needs the update:** this uses **icons pack 1.66.0** and **blocks pack 1.0.68** (both in the new GalaxySMP.mcaddon) with **GalaxyLink 2.165.0**.`,
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).

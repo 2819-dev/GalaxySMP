@@ -41,3 +41,13 @@ test("the game reaches the industry routes it needs, and not the plugin-only one
   assert.ok(!allowed("POST", "/api/industry/admin/settings"));
   assert.ok(!allowed("POST", "/api/industry/12/factories/3/orders/../../close"));
 });
+
+test("milk gives its bucket back, and ingredients lead to ready food", () => {
+  for (const r of RECIPES) {
+    const milk = r.in.find(([i]) => i === "minecraft:milk_bucket");
+    if (milk) assert.deepEqual(r.back, ["minecraft:bucket", milk[1]], r.id);
+  }
+  const made = new Set(RECIPES.map((r) => r.out[0]));
+  for (const r of RECIPES) for (const [i] of r.in) if (i.startsWith("galaxysmp:")) assert.ok(made.has(i), `${r.id} needs ${i}`);
+  assert.ok(!ITEM_RE.test("galaxysmp:phone") && !ITEM_RE.test("galaxysmp:pizza_tray"));   // only food goes in a warehouse
+});

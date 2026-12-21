@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.164.0"
+VERSION = "2.165.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -422,6 +422,8 @@ class GalaxyLink(Plugin):
         self.elevators = Elevators(self)
         from endstone_galaxylink.glassdoor import GlassDoors
         self.glassdoors = GlassDoors(self)
+        from endstone_galaxylink.groceries import PizzaTrays
+        self.pizzatrays = PizzaTrays(self)  # the Pizza Tray: add slices, take them one at a time
         from endstone_galaxylink.furniture import Furniture
         self.furniture = Furniture(self)  # Home Furniture: sofas, beds, fridges, ovens, sinks, the TV
         from endstone_galaxylink.registers import Registers
@@ -941,6 +943,7 @@ class GalaxyLink(Plugin):
             self.jobs.on_break(event.player, event.block)
             self.glassdoors.on_break(event)  # the other half of a Glass Door goes too
             self.police.on_break(event)  # a removed Jail Bunk, desk or bench is forgotten
+            self.pizzatrays.on_break(event)  # a Pizza Tray's slices go to whoever broke it
             self.furniture.on_break(event)  # ...and of a Bed or Fridge (and the fridge's food)
 
     @event_handler
@@ -1017,6 +1020,7 @@ class GalaxyLink(Plugin):
             return
         self.plots.on_interact(event)
         self.glassdoors.on_interact(event)  # Glass Door: open/close and its top half (after the plot rules)
+        self.pizzatrays.on_interact(event)  # Pizza Tray (after the plot rules)
         self.furniture.on_interact(event)  # Home Furniture: sit, sleep, fridge, oven, sink, TV (after the plot rules)
 
     @event_handler

@@ -22,6 +22,8 @@ import time
 from endstone.form import ActionForm
 
 from endstone_galaxylink import money, ui
+from endstone_galaxylink.groceries import INGREDIENTS
+from endstone_galaxylink.restaurants import FOODS
 
 SOFA, ARMCHAIR, BED, LAMP = "galaxysmp:sofa", "galaxysmp:armchair", "galaxysmp:home_bed", "galaxysmp:floor_lamp"
 FRIDGE, OVEN, SINK, TV = "galaxysmp:fridge", "galaxysmp:oven", "galaxysmp:kitchen_sink", "galaxysmp:tv"
@@ -47,7 +49,7 @@ FOOD = set(COOK) | set(COOK.values()) | {
     "minecraft:tropical_fish", "minecraft:pufferfish", "minecraft:chorus_fruit", "minecraft:egg", "minecraft:sugar",
     "minecraft:wheat", "minecraft:pumpkin", "minecraft:melon_block", "minecraft:cocoa_beans", "minecraft:poisonous_potato",
     "minecraft:rotten_flesh", "minecraft:spider_eye", "minecraft:honeycomb", "minecraft:sea_pickle",
-}
+} | set(FOODS) | set(INGREDIENTS)
 DISCS = ["record.cat", "record.blocks", "record.chirp", "record.far", "record.mall", "record.mellohi", "record.stal",
          "record.strad", "record.ward", "record.wait", "record.otherside", "record.relic", "record.creator", "record.precipice"]
 ICON = "textures/ui/gsmp_mi_home"

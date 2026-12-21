@@ -19,8 +19,11 @@ import uuid
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
 
 from endstone_galaxylink import money, ui
+from endstone_galaxylink.groceries import DRINKS, INGREDIENTS
+from endstone_galaxylink.restaurants import DISHES
 from endstone_galaxylink.safety import alive
 
+GROCERIES = set(INGREDIENTS) | set(DRINKS) | set(DISHES)   # GalaxySMP food a warehouse takes (industry-math.js GROCERIES)
 MAX_MOVE = 36 * 64           # items moved in one go (the website's limit too)
 STATUS = {"pending": "§6waiting§r", "active": "§aactive§r", "lapsed": "§cran out§r", "denied": "§cdenied§r", "revoked": "§crevoked§r",
           "expired": "§cexpired§r", "approved": "§aapproved§r", "ended": "§7ended§r", "cancelled": "§7withdrawn§r"}
@@ -49,7 +52,7 @@ def number(text, low, high):
 
 
 def inventory_counts(player):
-    """{item id: count} of plain vanilla items in the inventory (named, enchanted or damaged items are left out)."""
+    """{item id: count} of plain vanilla items and GalaxySMP food in the inventory (named, enchanted or damaged items are left out)."""
     out = {}
     inv = player.inventory
     for i in range(36):
@@ -57,7 +60,7 @@ def inventory_counts(player):
         if s is None or money.is_special(s):
             continue
         item = money.item_id(s)
-        if not str(item).startswith("minecraft:"):
+        if not str(item).startswith("minecraft:") and item not in GROCERIES:
             continue
         out[item] = out.get(item, 0) + s.amount
     return out
@@ -231,7 +234,7 @@ class Industry:
                 money.give(p2, money.make_stacks(s["item"], n))
                 ui.say(p2, "good", a.get("message") or f"Took {n:,} {s['name']} out.")
                 self.goods(p2, c)
-            self.secret_call(p, {"op": "withdraw", "company": int(c["id"]), "item": s["item"], "count": n, "ref": uuid.uuid4().hex}, done)
+            self.secret_call(p, {"op": "withdraw", "company": int(c["id"]), "item": s["item"], "count": n, "ref": uuid.uuid4().hex, "groceries": True}, done)
         player.send_form(ModalForm(title=ui.title(f"Take out {s['name']}", "money"),
                                    controls=[TextInput(f"How many? (up to {most:,} fit)", str(most), str(most))],
                                    submit_button="Take out", on_submit=submit, on_close=lambda p: self.goods(p, c)))

@@ -9,16 +9,13 @@
     ],
     "ingredients": [
       {
-        "item": "minecraft:bread"
+        "item": "galaxysmp:pizza_dough"
       },
       {
-        "item": "minecraft:beetroot"
+        "item": "galaxysmp:pizza_sauce"
       },
       {
-        "item": "minecraft:brown_mushroom"
-      },
-      {
-        "item": "minecraft:cooked_porkchop"
+        "item": "galaxysmp:cheese"
       }
     ],
     "unlock": {

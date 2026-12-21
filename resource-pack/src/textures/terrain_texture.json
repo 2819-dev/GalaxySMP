@@ -184,6 +184,15 @@
     },
     "galaxysmp_street_pole": {
       "textures": "textures/blocks/galaxysmp_street_pole"
+    },
+    "galaxysmp_pizza_tray_cheese": {
+      "textures": "textures/blocks/galaxysmp_pizza_tray_cheese"
+    },
+    "galaxysmp_pizza_tray_pepperoni": {
+      "textures": "textures/blocks/galaxysmp_pizza_tray_pepperoni"
+    },
+    "galaxysmp_pizza_tray_veggie": {
+      "textures": "textures/blocks/galaxysmp_pizza_tray_veggie"
     }
   }
 }

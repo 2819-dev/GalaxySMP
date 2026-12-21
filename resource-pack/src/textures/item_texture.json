@@ -214,6 +214,66 @@
   },
   "galaxysmp_steak_dinner": {
    "textures": "textures/items/galaxysmp_steak_dinner"
+  },
+  "galaxysmp_pepperoni_pizza_slice": {
+   "textures": "textures/items/galaxysmp_pepperoni_pizza_slice"
+  },
+  "galaxysmp_veggie_pizza_slice": {
+   "textures": "textures/items/galaxysmp_veggie_pizza_slice"
+  },
+  "galaxysmp_hot_dog": {
+   "textures": "textures/items/galaxysmp_hot_dog"
+  },
+  "galaxysmp_grilled_cheese": {
+   "textures": "textures/items/galaxysmp_grilled_cheese"
+  },
+  "galaxysmp_donut": {
+   "textures": "textures/items/galaxysmp_donut"
+  },
+  "galaxysmp_flour": {
+   "textures": "textures/items/galaxysmp_flour"
+  },
+  "galaxysmp_pizza_dough": {
+   "textures": "textures/items/galaxysmp_pizza_dough"
+  },
+  "galaxysmp_pizza_sauce": {
+   "textures": "textures/items/galaxysmp_pizza_sauce"
+  },
+  "galaxysmp_cheese": {
+   "textures": "textures/items/galaxysmp_cheese"
+  },
+  "galaxysmp_pepperoni": {
+   "textures": "textures/items/galaxysmp_pepperoni"
+  },
+  "galaxysmp_sausage": {
+   "textures": "textures/items/galaxysmp_sausage"
+  },
+  "galaxysmp_bun": {
+   "textures": "textures/items/galaxysmp_bun"
+  },
+  "galaxysmp_pasta": {
+   "textures": "textures/items/galaxysmp_pasta"
+  },
+  "galaxysmp_tortilla": {
+   "textures": "textures/items/galaxysmp_tortilla"
+  },
+  "galaxysmp_crafty_cola": {
+   "textures": "textures/items/galaxysmp_crafty_cola"
+  },
+  "galaxysmp_berry_soda": {
+   "textures": "textures/items/galaxysmp_berry_soda"
+  },
+  "galaxysmp_citrus_soda": {
+   "textures": "textures/items/galaxysmp_citrus_soda"
+  },
+  "galaxysmp_root_beer": {
+   "textures": "textures/items/galaxysmp_root_beer"
+  },
+  "galaxysmp_apple_juice": {
+   "textures": "textures/items/galaxysmp_apple_juice"
+  },
+  "galaxysmp_milkshake": {
+   "textures": "textures/items/galaxysmp_milkshake"
   }
  }
 }

@@ -1,0 +1,26 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "galaxysmp:cook_hot_dog"
+    },
+    "tags": [
+      "galaxysmp_stove"
+    ],
+    "ingredients": [
+      {
+        "item": "galaxysmp:bun"
+      },
+      {
+        "item": "galaxysmp:sausage"
+      }
+    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
+    "result": {
+      "item": "galaxysmp:hot_dog",
+      "count": 1
+    }
+  }
+}

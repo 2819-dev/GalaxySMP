@@ -9,13 +9,13 @@
     ],
     "ingredients": [
       {
-        "item": "minecraft:bread"
+        "item": "galaxysmp:bun"
       },
       {
         "item": "minecraft:cooked_beef"
       },
       {
-        "item": "minecraft:beetroot"
+        "item": "galaxysmp:cheese"
       }
     ],
     "unlock": {

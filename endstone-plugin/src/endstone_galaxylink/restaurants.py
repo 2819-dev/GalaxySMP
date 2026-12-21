@@ -7,7 +7,7 @@ Food that counts
   filled. The Food guide (/restaurant > Food guide) lists every dish and common vanilla food, most filling first.
 
 Cooking
-  Dishes are cooked at a Cooking Stove (its own 3 x 3 crafting grid, recipes only it knows; the Kitchen guide lists them).
+  Dishes are cooked from ingredients (groceries.py: factories make them, stores sell them) at a Cooking Stove (its own 3 x 3 crafting grid, recipes only it knows; the Kitchen guide lists them).
   Anyone can cook at their own stove. In a restaurant's plot, its Chefs may use the stoves even if they aren't plot members.
 
 Running a restaurant (/restaurant while standing in your own plot)
@@ -35,6 +35,7 @@ import uuid
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput, Toggle
 
 from endstone_galaxylink import money, ui
+from endstone_galaxylink.groceries import DRINKS, INGREDIENTS
 
 STOVE = "galaxysmp:cooking_stove"
 ICON = "textures/ui/gsmp_mi_store"
@@ -52,15 +53,20 @@ MAX_WANT = 2304            # items in one request (36 stacks)
 # GalaxySMP dishes: id -> (name, hunger filled, saturation modifier, cooked from, how many it makes).
 # Keep in step with resource-pack/draw_restaurant.py DISHES.
 DISHES = {
-    "galaxysmp:burger": ("Burger", 10, 0.8, ["bread", "cooked_beef", "beetroot"], 1),
-    "galaxysmp:pizza_slice": ("Pizza Slice", 6, 0.6, ["bread", "beetroot", "brown_mushroom", "cooked_porkchop"], 4),
-    "galaxysmp:spaghetti": ("Spaghetti", 8, 0.7, ["bowl", "wheat", "beetroot", "cooked_beef"], 1),
-    "galaxysmp:taco": ("Taco", 6, 0.6, ["wheat", "cooked_chicken", "carrot"], 2),
+    "galaxysmp:burger": ("Burger", 10, 0.8, ["galaxysmp:bun", "cooked_beef", "galaxysmp:cheese"], 1),
+    "galaxysmp:pizza_slice": ("Pizza Slice", 6, 0.6, ["galaxysmp:pizza_dough", "galaxysmp:pizza_sauce", "galaxysmp:cheese"], 4),
+    "galaxysmp:pepperoni_pizza_slice": ("Pepperoni Pizza Slice", 7, 0.7, ["galaxysmp:pizza_dough", "galaxysmp:pizza_sauce", "galaxysmp:cheese", "galaxysmp:pepperoni"], 4),
+    "galaxysmp:veggie_pizza_slice": ("Veggie Pizza Slice", 6, 0.7, ["galaxysmp:pizza_dough", "galaxysmp:pizza_sauce", "galaxysmp:cheese", "brown_mushroom"], 4),
+    "galaxysmp:hot_dog": ("Hot Dog", 7, 0.6, ["galaxysmp:bun", "galaxysmp:sausage"], 1),
+    "galaxysmp:grilled_cheese": ("Grilled Cheese", 7, 0.6, ["bread", "galaxysmp:cheese"], 1),
+    "galaxysmp:donut": ("Donut", 3, 0.3, ["galaxysmp:flour", "sugar", "cocoa_beans"], 2),
+    "galaxysmp:spaghetti": ("Spaghetti", 8, 0.7, ["bowl", "galaxysmp:pasta", "galaxysmp:pizza_sauce", "cooked_beef"], 1),
+    "galaxysmp:taco": ("Taco", 6, 0.6, ["galaxysmp:tortilla", "cooked_chicken", "galaxysmp:cheese"], 2),
     "galaxysmp:sushi": ("Sushi", 5, 0.6, ["salmon", "dried_kelp", "dried_kelp"], 2),
     "galaxysmp:fries": ("Fries", 3, 0.4, ["baked_potato", "baked_potato"], 2),
     "galaxysmp:salad": ("Salad", 4, 0.6, ["bowl", "carrot", "beetroot", "sweet_berries"], 1),
-    "galaxysmp:pancakes": ("Pancakes", 6, 0.5, ["wheat", "egg", "sugar"], 2),
-    "galaxysmp:fried_chicken": ("Fried Chicken", 8, 0.8, ["cooked_chicken", "wheat", "egg"], 1),
+    "galaxysmp:pancakes": ("Pancakes", 6, 0.5, ["galaxysmp:flour", "egg", "sugar"], 2),
+    "galaxysmp:fried_chicken": ("Fried Chicken", 8, 0.8, ["cooked_chicken", "galaxysmp:flour", "egg"], 1),
     "galaxysmp:ice_cream": ("Ice Cream", 3, 0.3, ["snowball", "sugar", "cocoa_beans"], 2),
     "galaxysmp:hot_cocoa": ("Hot Cocoa", 2, 0.4, ["glass_bottle", "cocoa_beans", "sugar"], 1),
     "galaxysmp:steak_dinner": ("Steak Dinner", 12, 1.0, ["bowl", "cooked_beef", "baked_potato", "carrot"], 1),
@@ -79,7 +85,7 @@ VANILLA = {
     "minecraft:cookie": ("Cookie", 2, 0.1), "minecraft:melon_slice": ("Melon Slice", 2, 0.3),
     "minecraft:sweet_berries": ("Sweet Berries", 2, 0.1), "minecraft:dried_kelp": ("Dried Kelp", 1, 0.3),
 }
-FOODS = {**{k: v[:3] for k, v in DISHES.items()}, **VANILLA}
+FOODS = {**{k: v[:3] for k, v in DISHES.items()}, **DRINKS, **VANILLA}
 
 # What the Farmers Market trades: crops and farm goods (everything a kitchen cooks with).
 CROPS = {
@@ -92,6 +98,7 @@ CROPS = {
     "minecraft:beef": "Raw Beef", "minecraft:porkchop": "Raw Porkchop", "minecraft:chicken": "Raw Chicken",
     "minecraft:mutton": "Raw Mutton", "minecraft:salmon": "Raw Salmon", "minecraft:cod": "Raw Cod",
     "minecraft:cooked_beef": "Steak", "minecraft:cooked_chicken": "Cooked Chicken", "minecraft:cooked_porkchop": "Cooked Porkchop",
+    "minecraft:milk_bucket": "Milk Bucket", **INGREDIENTS,
 }
 
 
@@ -129,7 +136,7 @@ def recipe_text(item):
     parts = {}
     for i in d[3]:
         parts[i] = parts.get(i, 0) + 1
-    out = ", ".join(f"{n}x {money.pretty_id('minecraft:' + i)}" if n > 1 else money.pretty_id("minecraft:" + i) for i, n in parts.items())
+    out = ", ".join(f"{n}x {money.pretty_id(i)}" if n > 1 else money.pretty_id(i) for i, n in parts.items())
     return out + (f"  (makes {d[4]})" if d[4] > 1 else "")
 
 
@@ -342,13 +349,14 @@ class Restaurants:
     def food_guide(self, p, back):
         lines = [ui.intro("Different foods fill different amounts. A full hunger bar is 20 (10 drumsticks).")]
         for k in guide_order():
-            lines.append(f"§f{food_name(k)}§r  §a{FOODS[k][1]}§7 · {staying_power(k)}" + ("  §8(GalaxySMP dish)" if k in DISHES else ""))
+            lines.append(f"§f{food_name(k)}§r  §a{FOODS[k][1]}§7 · {staying_power(k)}" + ("  §8(GalaxySMP dish)" if k in DISHES else "  §8(drink)" if k in DRINKS else ""))
         form = ActionForm(title=ui.title("Food guide", "shop"), content=ui.page([lines[0], "\n".join(lines[1:])]))
         ui.back(form, back)
         p.send_form(form)
 
     def kitchen_guide(self, p, back):
-        lines = [ui.intro("Cook these at a Cooking Stove (crafted from 5 iron, a furnace and 3 smooth stone). Put the ingredients anywhere in its grid.")]
+        lines = [ui.intro("Cook these at a Cooking Stove (crafted from 5 iron, a furnace and 3 smooth stone). Put the ingredients anywhere in its grid. "
+            "Flour, dough, cheese and other groceries come from stores and factories: they can't be crafted.")]
         lines.append("\n".join(f"§f§l{d[0]}§r §7· fills {d[1]}\n§8{recipe_text(k)}" for k, d in DISHES.items()))
         form = ActionForm(title=ui.title("Kitchen guide", "shop"), content=ui.page(lines))
         ui.back(form, back)

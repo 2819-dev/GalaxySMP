@@ -44,7 +44,7 @@ for k, d in D.DISHES.items():
     pd = R.DISHES[f"galaxysmp:{k}"]
     ok(food["nutrition"] == pd[1] == d[1] and food["saturation_modifier"] == pd[2] == d[2], f"{k}: same hunger numbers")
     rec = json.load(open(os.path.join(bp, "recipes", f"cook_{k}.json")))["minecraft:recipe_shapeless"]
-    ok(rec["tags"] == ["galaxysmp_stove"] and [i["item"] for i in rec["ingredients"]] == [f"minecraft:{i}" for i in pd[3]]
+    ok(rec["tags"] == ["galaxysmp_stove"] and [i["item"] for i in rec["ingredients"]] == [(i if ":" in i else f"minecraft:{i}") for i in pd[3]]
        and rec["result"]["count"] == pd[4], f"{k}: cooked only at the stove, same recipe")
     ok(os.path.exists(os.path.join(rp, "textures", "items", f"galaxysmp_{k}.png")), f"{k}: has an icon")
 ok(len({d[1] for d in R.DISHES.values()}) >= 6, "dishes fill different amounts")

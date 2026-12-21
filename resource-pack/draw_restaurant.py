@@ -29,15 +29,20 @@ TAG = "galaxysmp_stove"
 # id: (name, nutrition, saturation modifier, recipe ingredients (cooked at the stove), how many it makes, extras)
 #   extras: "bowl" (gives the bowl back), "bottle" (a drink: gives the glass bottle back), "snack" (can eat when full)
 DISHES = {
-    "burger":        ("Burger", 10, 0.8, ["bread", "cooked_beef", "beetroot"], 1, ""),
-    "pizza_slice":   ("Pizza Slice", 6, 0.6, ["bread", "beetroot", "brown_mushroom", "cooked_porkchop"], 4, ""),
-    "spaghetti":     ("Spaghetti", 8, 0.7, ["bowl", "wheat", "beetroot", "cooked_beef"], 1, "bowl"),
-    "taco":          ("Taco", 6, 0.6, ["wheat", "cooked_chicken", "carrot"], 2, ""),
+    "burger":        ("Burger", 10, 0.8, ["galaxysmp:bun", "cooked_beef", "galaxysmp:cheese"], 1, ""),
+    "pizza_slice":   ("Pizza Slice", 6, 0.6, ["galaxysmp:pizza_dough", "galaxysmp:pizza_sauce", "galaxysmp:cheese"], 4, ""),
+    "pepperoni_pizza_slice": ("Pepperoni Pizza Slice", 7, 0.7, ["galaxysmp:pizza_dough", "galaxysmp:pizza_sauce", "galaxysmp:cheese", "galaxysmp:pepperoni"], 4, ""),
+    "veggie_pizza_slice": ("Veggie Pizza Slice", 6, 0.7, ["galaxysmp:pizza_dough", "galaxysmp:pizza_sauce", "galaxysmp:cheese", "brown_mushroom"], 4, ""),
+    "hot_dog":       ("Hot Dog", 7, 0.6, ["galaxysmp:bun", "galaxysmp:sausage"], 1, ""),
+    "grilled_cheese": ("Grilled Cheese", 7, 0.6, ["bread", "galaxysmp:cheese"], 1, ""),
+    "donut":         ("Donut", 3, 0.3, ["galaxysmp:flour", "sugar", "cocoa_beans"], 2, "snack"),
+    "spaghetti":     ("Spaghetti", 8, 0.7, ["bowl", "galaxysmp:pasta", "galaxysmp:pizza_sauce", "cooked_beef"], 1, "bowl"),
+    "taco":          ("Taco", 6, 0.6, ["galaxysmp:tortilla", "cooked_chicken", "galaxysmp:cheese"], 2, ""),
     "sushi":         ("Sushi", 5, 0.6, ["salmon", "dried_kelp", "dried_kelp"], 2, ""),
     "fries":         ("Fries", 3, 0.4, ["baked_potato", "baked_potato"], 2, ""),
     "salad":         ("Salad", 4, 0.6, ["bowl", "carrot", "beetroot", "sweet_berries"], 1, "bowl"),
-    "pancakes":      ("Pancakes", 6, 0.5, ["wheat", "egg", "sugar"], 2, ""),
-    "fried_chicken": ("Fried Chicken", 8, 0.8, ["cooked_chicken", "wheat", "egg"], 1, ""),
+    "pancakes":      ("Pancakes", 6, 0.5, ["galaxysmp:flour", "egg", "sugar"], 2, ""),
+    "fried_chicken": ("Fried Chicken", 8, 0.8, ["cooked_chicken", "galaxysmp:flour", "egg"], 1, ""),
     "ice_cream":     ("Ice Cream", 3, 0.3, ["snowball", "sugar", "cocoa_beans"], 2, "snack"),
     "hot_cocoa":     ("Hot Cocoa", 2, 0.4, ["glass_bottle", "cocoa_beans", "sugar"], 1, "bottle snack"),
     "steak_dinner":  ("Steak Dinner", 12, 1.0, ["bowl", "cooked_beef", "baked_potato", "carrot"], 1, "bowl"),
@@ -263,6 +268,67 @@ ICONS = {
 }
 
 
+# The three pizza slices share one shape: plain cheese, pepperoni, and mushrooms with peppers.
+_PAL, _SLICE = ICONS["pizza_slice"]
+ICONS["pepperoni_pizza_slice"] = (_PAL, _SLICE)
+ICONS["pizza_slice"] = ({**_PAL, "r": "#f9de7e", "g": "#e0b23e"}, _SLICE)
+ICONS["veggie_pizza_slice"] = ({**_PAL, "r": "#a98a6a", "g": "#3f8a2a"}, _SLICE)
+ICONS.update({
+    "hot_dog": ({"o": "#5a3416", "b": "#d99a4a", "B": "#b97a33", "l": "#eab869", "s": "#b0452c", "S": "#8a3220", "m": "#f4cf3a"}, [
+        "................",
+        "................",
+        "................",
+        "..........ooo...",
+        "........oollbo..",
+        "......oollbsso..",
+        "....oollbsmsSbo.",
+        "...olllsmssSbBo.",
+        "..ollssmsSSbBo..",
+        ".osssmsSSbbBo...",
+        ".osmssSbbBBo....",
+        "..oSSbbBBoo.....",
+        "..obbBBoo.......",
+        "...oooo.........",
+        "................",
+        "................"]),
+    "grilled_cheese": ({"o": "#5a3416", "b": "#dca050", "B": "#b97a33", "l": "#ecc07a", "g": "#8f5722", "y": "#f8c93a", "Y": "#dfa722"}, [
+        "................",
+        "................",
+        "................",
+        "...oooooooooo...",
+        "..ollllllllllo..",
+        "..olbgbbgbbgbBo.",
+        "..olgbbgbbgbbBo.",
+        "..olbbgbbgbbgBo.",
+        "..oBBBBBBBBBBBo.",
+        "..yyyyyyyyyyyyY.",
+        "..oyYbbyybbbyBo.",
+        "..obYbbYbbbbYBo.",
+        "..oBBBBBBBBBBBo.",
+        "...ooooooooooo..",
+        "................",
+        "................"]),
+    "donut": ({"o": "#4a2410", "c": "#6b3a20", "C": "#54290f", "l": "#8a5230", "d": "#d99a4a", "D": "#b97a33", "r": "#e8556a",
+               "y": "#f4cf5a", "b": "#5aa8e0"}, [
+        "................",
+        "................",
+        ".....oooooo.....",
+        "...oollclccoo...",
+        "..olcrccycccCo..",
+        ".olccccccccbcCo.",
+        ".occycoooocccCo.",
+        ".occcoo..oocrCo.",
+        ".ocbccoooocccCo.",
+        ".oCcccccccyccCo.",
+        ".odCcrccbcccCDo.",
+        "..oddCCCCCCdDo..",
+        "...ooDDDDDDoo...",
+        ".....oooooo.....",
+        "................",
+        "................"]),
+})
+
+
 def icon(key):
     pal, rows = ICONS[key]
     im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
@@ -299,7 +365,7 @@ def dish_recipe(key):
     name, _, _, ings, count, _ = DISHES[key]
     return {"format_version": "1.20.10", "minecraft:recipe_shapeless": {
         "description": {"identifier": f"galaxysmp:cook_{key}"}, "tags": [TAG],
-        "ingredients": [{"item": f"minecraft:{i}"} for i in ings],
+        "ingredients": [{"item": i if ":" in i else f"minecraft:{i}"} for i in ings],
         "unlock": {"context": "AlwaysUnlocked"},
         "result": {"item": f"galaxysmp:{key}", "count": count}}}
 
@@ -394,7 +460,7 @@ def main():
     with open(lang_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lang) + "\n")
     if prev_path:
-        sheet = Image.new("RGBA", (16 * 6 * 12 + 8 * 13, 16 * 12 * 2 + 30), (198, 214, 226, 255))
+        sheet = Image.new("RGBA", (16 * 6 * 12 + 8 * 13, (16 * 12 + 8) * ((len(DISHES) + 5) // 6) + 30), (198, 214, 226, 255))
         for i, key in enumerate(DISHES):
             big = icon(key).resize((16 * 12, 16 * 12), Image.NEAREST)
             sheet.alpha_composite(big, (8 + (i % 6) * (16 * 12 + 8) + 0, 8 + (i // 6) * (16 * 12 + 8)))

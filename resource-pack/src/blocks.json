@@ -182,5 +182,8 @@
   },
   "galaxysmp:street_pole": {
     "sound": "metal"
+  },
+  "galaxysmp:pizza_tray": {
+    "sound": "metal"
   }
 }

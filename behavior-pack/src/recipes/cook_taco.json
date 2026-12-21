@@ -9,13 +9,13 @@
     ],
     "ingredients": [
       {
-        "item": "minecraft:wheat"
+        "item": "galaxysmp:tortilla"
       },
       {
         "item": "minecraft:cooked_chicken"
       },
       {
-        "item": "minecraft:carrot"
+        "item": "galaxysmp:cheese"
       }
     ],
     "unlock": {

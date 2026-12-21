@@ -309,6 +309,7 @@ export async function settle(sql, companyId) {
     await stockAdd(sql, companyId, r.out[0], n);
     await sql`UPDATE biz_factories SET made = made + ${n}::int WHERE id = ${Number(o.factory_id)}`;
     await goodsLog(sql, companyId, "made", r.out[0], n, "Factory", `${o.batches} × ${r.name}`);
+    if (r.back) await stockAdd(sql, companyId, r.back[0], r.back[1] * Number(o.batches));
   }
   return done.length;
 }
@@ -510,6 +511,8 @@ export async function pluginGoods(request, env) {
   }
   if (body.op === "withdraw") {
     if (!lead) return json({ ok: false, error: "Only the Founder and Co-Founders can take items out." });
+    // a server without GalaxyLink 2.165.0 and its add-on can't make these items: keep them safe in the warehouse
+    if (item.startsWith("galaxysmp:") && !body.groceries) return json({ ok: false, error: "The server needs its next update before this food can be taken out. It stays safe in the warehouse." });
     if (!(await stockTake(sql, id, item, n))) return json({ ok: false, error: `The warehouse doesn't have ${n.toLocaleString()} ${prettyItem(item)}.` });
     await goodsLog(sql, id, "out", item, n, p.gamertag, "Taken out, in game", ref);
     return json({ ok: true, message: `Took ${n.toLocaleString()} ${prettyItem(item)} out of ${c.name}'s warehouse.` });

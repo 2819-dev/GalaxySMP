@@ -68,11 +68,18 @@ export const WORKER_BOOST = 0.15;           // +15% speed for each one
 export const MAX_WORKERS = 4;               // up to +60%
 export const MAX_ITEM_STOCK = 100_000;      // of one item in a company's warehouse
 export const MAX_ITEM_KINDS = 60;           // different items in one warehouse
-export const ITEM_RE = /^minecraft:[a-z0-9_]{2,48}$/;
+// GalaxySMP food a warehouse takes: ingredients, drinks and dishes (the game's lists: groceries.py and restaurants.py).
+export const GROCERIES = ["flour", "pizza_dough", "pizza_sauce", "cheese", "pepperoni", "sausage", "bun", "pasta", "tortilla",
+  "crafty_cola", "berry_soda", "citrus_soda", "root_beer", "apple_juice", "milkshake",
+  "burger", "pizza_slice", "pepperoni_pizza_slice", "veggie_pizza_slice", "hot_dog", "grilled_cheese", "donut", "spaghetti", "taco", "sushi",
+  "fries", "salad", "pancakes", "fried_chicken", "ice_cream", "hot_cocoa", "steak_dinner"];
+export const ITEM_RE = new RegExp(`^(minecraft:[a-z0-9_]{2,48}|galaxysmp:(${GROCERIES.join("|")}))$`);
 
 // Recipes. Factories turn raw materials into goods with a better yield than crafting by hand and no fuel.
 // in: [[item, count], ...] for ONE batch; out: [item, count]; secs: one batch at normal speed.
+// back: [item, count] that also comes out when the order is done (the empty buckets from milk).
 const m = (id) => `minecraft:${id}`;
+const g = (id) => `galaxysmp:${id}`;
 export const RECIPES = [
   // Smelter
   { id: "iron", line: "Smelter", name: "Iron ingots", in: [[m("raw_iron"), 8]], out: [m("iron_ingot"), 9], secs: 40 },
@@ -95,6 +102,29 @@ export const RECIPES = [
   { id: "porkchop", line: "Kitchen", name: "Cooked porkchops", in: [[m("porkchop"), 8]], out: [m("cooked_porkchop"), 8], secs: 30 },
   { id: "chicken", line: "Kitchen", name: "Cooked chicken", in: [[m("chicken"), 8]], out: [m("cooked_chicken"), 8], secs: 30 },
   { id: "baked_potato", line: "Kitchen", name: "Baked potatoes", in: [[m("potato"), 8]], out: [m("baked_potato"), 8], secs: 25 },
+  // Ingredients: dishes are cooked from these, and they can't be crafted
+  { id: "flour", line: "Ingredients", name: "Flour", in: [[m("wheat"), 4]], out: [g("flour"), 6], secs: 15 },
+  { id: "pizza_dough", line: "Ingredients", name: "Pizza dough", in: [[g("flour"), 6]], out: [g("pizza_dough"), 6], secs: 20 },
+  { id: "pizza_sauce", line: "Ingredients", name: "Pizza sauce", in: [[m("beetroot"), 6], [m("sugar"), 1]], out: [g("pizza_sauce"), 8], secs: 20 },
+  { id: "cheese", line: "Ingredients", name: "Cheese", in: [[m("milk_bucket"), 1]], out: [g("cheese"), 8], back: [m("bucket"), 1], secs: 25 },
+  { id: "pepperoni", line: "Ingredients", name: "Pepperoni", in: [[m("porkchop"), 2]], out: [g("pepperoni"), 6], secs: 25 },
+  { id: "sausage", line: "Ingredients", name: "Sausages", in: [[m("porkchop"), 3]], out: [g("sausage"), 6], secs: 25 },
+  { id: "bun", line: "Ingredients", name: "Buns", in: [[g("flour"), 4]], out: [g("bun"), 6], secs: 20 },
+  { id: "pasta", line: "Ingredients", name: "Pasta", in: [[g("flour"), 4], [m("egg"), 1]], out: [g("pasta"), 6], secs: 20 },
+  { id: "tortilla", line: "Ingredients", name: "Tortillas", in: [[g("flour"), 4]], out: [g("tortilla"), 8], secs: 20 },
+  // Ready food
+  { id: "pizza_slice", line: "Ready food", name: "Pizza slices", in: [[g("pizza_dough"), 4], [g("pizza_sauce"), 4], [g("cheese"), 4]], out: [g("pizza_slice"), 20], secs: 40 },
+  { id: "pepperoni_pizza_slice", line: "Ready food", name: "Pepperoni pizza slices", in: [[g("pizza_dough"), 4], [g("pizza_sauce"), 4], [g("cheese"), 4], [g("pepperoni"), 4]], out: [g("pepperoni_pizza_slice"), 20], secs: 45 },
+  { id: "veggie_pizza_slice", line: "Ready food", name: "Veggie pizza slices", in: [[g("pizza_dough"), 4], [g("pizza_sauce"), 4], [g("cheese"), 4], [m("brown_mushroom"), 4]], out: [g("veggie_pizza_slice"), 20], secs: 45 },
+  { id: "hot_dog", line: "Ready food", name: "Hot dogs", in: [[g("bun"), 8], [g("sausage"), 8]], out: [g("hot_dog"), 10], secs: 35 },
+  { id: "donut", line: "Ready food", name: "Donuts", in: [[g("flour"), 4], [m("sugar"), 4], [m("cocoa_beans"), 2]], out: [g("donut"), 10], secs: 30 },
+  // Drinks
+  { id: "crafty_cola", line: "Drinks", name: "Crafty Cola", in: [[m("sugar"), 4], [m("cocoa_beans"), 2], [m("iron_ingot"), 1]], out: [g("crafty_cola"), 12], secs: 30 },
+  { id: "berry_soda", line: "Drinks", name: "Berry Soda", in: [[m("sugar"), 4], [m("sweet_berries"), 6], [m("iron_ingot"), 1]], out: [g("berry_soda"), 12], secs: 30 },
+  { id: "citrus_soda", line: "Drinks", name: "Citrus Soda", in: [[m("sugar"), 4], [m("glow_berries"), 4], [m("iron_ingot"), 1]], out: [g("citrus_soda"), 12], secs: 30 },
+  { id: "root_beer", line: "Drinks", name: "Root Beer", in: [[m("sugar"), 4], [m("beetroot"), 4], [m("glass_bottle"), 8]], out: [g("root_beer"), 8], secs: 30 },
+  { id: "apple_juice", line: "Drinks", name: "Apple Juice", in: [[m("apple"), 6], [m("glass_bottle"), 8]], out: [g("apple_juice"), 8], secs: 25 },
+  { id: "milkshake", line: "Drinks", name: "Milkshakes", in: [[m("milk_bucket"), 1], [m("sugar"), 2], [m("sweet_berries"), 4], [m("paper"), 4]], out: [g("milkshake"), 4], back: [m("bucket"), 1], secs: 25 },
   // Workshop
   { id: "glass_pane", line: "Workshop", name: "Glass panes", in: [[m("glass"), 6]], out: [m("glass_pane"), 20], secs: 20 },
   { id: "wool", line: "Workshop", name: "White wool", in: [[m("string"), 8]], out: [m("white_wool"), 3], secs: 20 },
@@ -108,7 +138,7 @@ export const workersBoost = (workers) => Math.min(MAX_WORKERS, Math.max(0, Math.
 export function orderSecs(recipe, batches, workers = 0) {
   return Math.max(1, Math.ceil((recipe.secs * batches) / (1 + workersBoost(workers))));
 }
-export const prettyItem = (id) => String(id || "").replace(/^minecraft:/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+export const prettyItem = (id) => String(id || "").replace(/^(minecraft|galaxysmp):/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 // ---------- wholesale ----------
 export const MAX_LISTINGS = 10;             // open wholesale listings per company
