@@ -1640,6 +1640,11 @@ Find it at galaxymc.us/partner.`,
     title: "PM Bank logo redrawn",
     body: `The PM Bank monogram has been redrawn in bold, blocky shapes: a square P whose bowl leads straight into the M. It replaces the earlier rounded version everywhere PM Bank's logo appears.`,
   },
+  {
+    id: "2026-12-21-maple-international-logo",
+    title: "Maple International has a new logo",
+    body: `Maple International now has its own logo: a two-tone orange maple leaf next to MAPLE in bold letters, with INTERNATIONAL set small underneath. It appears on every Maple International card and on your balance in #Bank and the Galaxy Bank app when Maple International is your bank.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
