@@ -21,23 +21,28 @@ import { me, linked, clean, debit, dollars } from "./stocks.js";
 import { sendRewards } from "./rewards.js";
 import { notify } from "./notify.js";
 import { voiceStub } from "./voice.js";
+import { gamePlace } from "./bizgame.js";
+import {
+  cardsOf, shapeCard, spendOf, cardCron, applyCharge, cashRule, atmFee, lender, bankOf, government, bankSavingsCron, standingCron, shapeStanding, instSettings,
+} from "./banks.js";
 import {
   creditScore, band, BANDS, EVENT_POINTS, EVENT_NAMES, LOAN_TERMS, BIZ_LOAN_TERMS, LOAN_MIN, MAX_PERSONAL_LOANS, loanQuote, bizLoanMax,
   dueByNow, LATE_FEE_BP, DEFAULT_AFTER_DAYS, BIZ_SALES_SHARE_BP, CARD_STATEMENT_DAYS, CARD_GRACE_DAYS, CARD_INTEREST_BP, CARD_LATE_FEE,
-  cardMinimum, cardAvailable, savingsDaily, SAVINGS_WEEKLY_BP, TAX_DEFAULTS, plotTax, plotArea, TAX_DUE_DAYS, PROFIT_SHARE_MAX_BP,
+  savingsDaily, SAVINGS_WEEKLY_BP, TAX_DEFAULTS, plotTax, plotArea, TAX_DUE_DAYS, PROFIT_SHARE_MAX_BP,
 } from "../../public/js/bank-math.js";
 
 const DAY = 864e5;
-const num = (v) => Number(v || 0);
-const MAX_AMOUNT = 1_000_000_000;      // $10,000,000 in one move
-const amountOf = (v, label = "Amount", min = 1) => {
+export const num = (v) => Number(v || 0);
+export const MAX_AMOUNT = 1_000_000_000;      // $10,000,000 in one move
+export const amountOf = (v, label = "Amount", min = 1) => {
   const c = Math.round(Number(v));
   if (!(c >= min && c <= MAX_AMOUNT)) throw new HttpError(400, `${label} must be between ${dollars(min)} and ${dollars(MAX_AMOUNT)}.`);
   return c;
 };
 
 // ---------- settings (Control Panel > Economy > Bank) ----------
-export const DEFAULT_SETTINGS = { taxOn: TAX_DEFAULTS.on, taxFreeArea: TAX_DEFAULTS.freeArea, taxRate: TAX_DEFAULTS.ratePerBlock, savingsBp: SAVINGS_WEEKLY_BP, loansOn: true, cardsOn: true };
+// cashAtAtm: once there is at least one ATM or bank branch in the world, cash goes in and out of the bank only there.
+export const DEFAULT_SETTINGS = { taxOn: TAX_DEFAULTS.on, taxFreeArea: TAX_DEFAULTS.freeArea, taxRate: TAX_DEFAULTS.ratePerBlock, savingsBp: SAVINGS_WEEKLY_BP, loansOn: true, cardsOn: true, cashAtAtm: true };
 export async function settings(sql) {
   const [r] = await sql`SELECT value FROM economy_config WHERE key = 'bank'`;
   return { ...DEFAULT_SETTINGS, ...(r?.value && typeof r.value === "object" ? r.value : {}) };
@@ -150,7 +155,7 @@ async function nameOf(sql, xuid) {
   const [p] = await sql`SELECT gamertag FROM players WHERE xuid = ${xuid}`;
   return p?.gamertag || "Player";
 }
-async function addEvent(sql, xuid, kind, memo = "") {
+export async function addEvent(sql, xuid, kind, memo = "") {
   await sql`INSERT INTO bank_credit_events (xuid, kind, points, memo) VALUES (${xuid}::text, ${kind}::text, ${EVENT_POINTS[kind] || 0}::int, ${String(memo).slice(0, 140)}::text)`;
 }
 
@@ -158,7 +163,7 @@ export async function scoreOf(sql, xuid) {
   const [[acc], events, [card], [tax]] = await Promise.all([
     sql`SELECT min(created_at) AS opened FROM bank_accounts WHERE xuid = ${xuid} AND kind <> 'company'`,
     sql`SELECT kind, points, memo, created_at FROM bank_credit_events WHERE xuid = ${xuid} AND created_at > now() - interval '365 days' ORDER BY id DESC LIMIT 200`,
-    sql`SELECT limit_cents, owed_cents FROM bank_cards WHERE xuid = ${xuid}`,
+    sql`SELECT COALESCE(sum(limit_cents) FILTER (WHERE kind IN ('combo', 'credit')), 0)::bigint AS limit_cents, COALESCE(sum(owed_cents), 0)::bigint AS owed_cents FROM bank_cards WHERE xuid = ${xuid} AND closed_at IS NULL`,
     sql`SELECT count(*)::int AS n FROM bank_tax_bills WHERE xuid = ${xuid} AND status = 'overdue'`,
   ]);
   const now = Date.now();
@@ -173,11 +178,11 @@ export async function scoreOf(sql, xuid) {
 // The companies a player runs (Founder or Co-Founder).
 async function myCompanies(sql, xuid) {
   return sql`
-    SELECT c.id, c.name, c.ticker, c.owner_xuid, c.owner_name, c.profit_share_bp, c.profit_shared_at, (c.owner_xuid = ${xuid}::text) AS founder FROM companies c
+    SELECT c.id, c.name, c.ticker, c.owner_xuid, c.owner_name, c.profit_share_bp, c.profit_shared_at, c.institution, (c.owner_xuid = ${xuid}::text) AS founder FROM companies c
      WHERE c.status = 'active' AND (c.owner_xuid = ${xuid}::text OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${xuid}::text AND m.role = 'cofounder'))
      ORDER BY c.name`;
 }
-async function runsCompany(sql, who, id, founderOnly = false) {
+export async function runsCompany(sql, who, id, founderOnly = false) {
   const [c] = await sql`SELECT * FROM companies WHERE id = ${Math.floor(Number(id) || 0)}::bigint AND status = 'active'`;
   if (!c) throw new HttpError(404, "That company isn't active.");
   const founder = c.owner_xuid === who.xuid;
@@ -190,7 +195,7 @@ async function runsCompany(sql, who, id, founderOnly = false) {
   return { ...c, id: Number(c.id), founder };
 }
 
-async function start(request, env, write = "") {
+export async function start(request, env, write = "") {
   const sql = getDb(env);
   const who = linked(await me(request, env, sql));
   if (write) await rateLimit(env, "POLL_LIMITER", `bank:${write}:${who.user.id}`);
@@ -210,45 +215,48 @@ function shapeLoan(l) {
     endsAt: new Date(new Date(l.created_at).getTime() + l.term_days * DAY).toISOString(), at: l.created_at, closedAt: l.closed_at,
   };
 }
-function shapeCard(c, checking) {
-  if (!c) return null;
-  const owed = num(c.owed_cents), limit = num(c.limit_cents);
-  return {
-    last4: c.last4, limit, owed, mode: c.mode, frozen: c.frozen, available: c.frozen ? 0 : cardAvailable(checking, limit, owed), creditLeft: Math.max(0, limit - owed),
-    statement: num(c.statement_cents), statementPaid: num(c.statement_paid_cents), dueAt: c.statement_due_at, minimum: c.statement_due_at ? Math.max(0, cardMinimum(num(c.statement_cents)) - num(c.statement_paid_cents)) : 0,
-    nextStatement: c.next_statement_at, opened: c.created_at,
-  };
-}
-
 // ---------- the overview ----------
 // GET /api/bank
 export async function overview(request, env) {
   const sql = getDb(env);
   const who = await me(request, env, sql);
   const cfg = await settings(sql);
-  const base = { ok: true, linked: Boolean(who.xuid), name: who.name, wallet: who.balance, settings: { taxOn: cfg.taxOn, taxFreeArea: cfg.taxFreeArea, taxRate: cfg.taxRate, savingsBp: cfg.savingsBp, loansOn: cfg.loansOn, cardsOn: cfg.cardsOn } };
+  const place = gamePlace.get(request) || null;
+  const [[{ places }]] = await Promise.all([sql`SELECT count(*)::int AS places FROM bank_places`]);
+  const cashHere = Boolean(place) || cfg.cashAtAtm === false || !places;
+  const base = { ok: true, linked: Boolean(who.xuid), name: who.name, wallet: who.balance, place,
+    settings: { taxOn: cfg.taxOn, taxFreeArea: cfg.taxFreeArea, taxRate: cfg.taxRate, savingsBp: cfg.savingsBp, loansOn: cfg.loansOn, cardsOn: cfg.cardsOn, cashHere, atms: places } };
   if (!who.xuid) return json(base);
   const { checking, savings } = await playerAccounts(sql, who.xuid);
-  const [score, [card], loans, taxes, companies, tx, cardTx, [taxStart]] = await Promise.all([
+  const [score, cards, loans, taxes, companies, tx, cardTx, [taxStart], standing, bank] = await Promise.all([
     scoreOf(sql, who.xuid),
-    sql`SELECT * FROM bank_cards WHERE xuid = ${who.xuid}`,
+    cardsOf(sql, who.xuid),
     sql`SELECT * FROM bank_loans WHERE xuid = ${who.xuid} AND (status <> 'paid' OR closed_at > now() - interval '14 days') ORDER BY id DESC LIMIT 20`,
     sql`SELECT * FROM bank_tax_bills WHERE xuid = ${who.xuid} ORDER BY week DESC LIMIT 8`,
     myCompanies(sql, who.xuid),
     sql`SELECT * FROM bank_tx WHERE account_id IN (${Number(checking.id)}::bigint, ${Number(savings.id)}::bigint) ORDER BY id DESC LIMIT 40`,
-    sql`SELECT kind, cents, from_checking, on_credit, merchant, created_at FROM bank_card_tx WHERE xuid = ${who.xuid} ORDER BY id DESC LIMIT 20`,
+    sql`SELECT t.kind, t.cents, t.from_checking, t.on_credit, t.merchant, t.created_at, t.card_id, c.last4, c.label FROM bank_card_tx t LEFT JOIN bank_cards c ON c.id = t.card_id
+         WHERE t.xuid = ${who.xuid} ORDER BY t.id DESC LIMIT 30`,
     sql`SELECT value FROM economy_config WHERE key = 'bank_tax_start'`,
+    sql`SELECT * FROM bank_standing WHERE xuid = ${who.xuid} AND active ORDER BY id`,
+    bankOf(sql, who.xuid),
   ]);
   const b = score.band;
+  const lend = await lender(sql, who.xuid, b);
   const coAccounts = companies.length ? await sql`SELECT company_id, balance_cents, number FROM bank_accounts WHERE kind = 'company' AND company_id = ANY(${companies.map((c) => Number(c.id))}::bigint[])` : [];
   const plots = await myPlots(env, who.xuid).catch(() => []);
+  const shaped = cards.map((c) => shapeCard(c, num(checking.balance_cents)));
   return json({
     ...base,
+    bank: bank ? { id: bank.id, name: bank.name, ticker: bank.ticker, color: bank.settings.color, slogan: bank.settings.slogan, savingsBp: bank.settings.savingsBp, atmFee: bank.settings.atmFee }
+      : { id: null, name: "Galaxy Bank", ticker: null, color: "#2457eb", slogan: "", savingsBp: cfg.savingsBp, atmFee: 0 },
     accounts: { checking: shapeAccount(checking), savings: shapeAccount(savings) },
     score: { score: score.score, band: b.name, parts: score.parts, history: score.history, bands: BANDS.map((x) => ({ min: x.min, name: x.name })) },
-    offers: { loan: cfg.loansOn ? b.loan : 0, rateBp: b.rateBp, terms: LOAN_TERMS, min: LOAN_MIN, card: b.card, maxLoans: MAX_PERSONAL_LOANS },
-    card: shapeCard(card, num(checking.balance_cents)),
-    cardActivity: cardTx.map((t) => ({ kind: t.kind, cents: num(t.cents), fromChecking: num(t.from_checking), onCredit: num(t.on_credit), merchant: t.merchant, at: t.created_at })),
+    offers: { loan: cfg.loansOn ? Math.min(b.loan, lend.available) : 0, bandLoan: b.loan, rateBp: lend.rateBp, terms: LOAN_TERMS, min: LOAN_MIN, card: b.card, maxLoans: MAX_PERSONAL_LOANS, lender: lend.bank ? lend.bank.name : "Galaxy Bank" },
+    cards: shaped,
+    card: shaped[0] || null,
+    cardActivity: cardTx.map((t) => ({ kind: t.kind, cents: num(t.cents), fromChecking: num(t.from_checking), onCredit: num(t.on_credit), merchant: t.merchant, at: t.created_at, card: t.card_id ? Number(t.card_id) : null, last4: t.last4, label: t.label })),
+    standing: standing.map(shapeStanding),
     loans: loans.map(shapeLoan),
     taxes: {
       bills: taxes.map((t) => ({ id: Number(t.id), week: t.week, area: t.area, plots: t.plots, cents: num(t.cents), paid: num(t.paid_cents), status: t.status, dueAt: t.due_at })),
@@ -257,7 +265,7 @@ export async function overview(request, env) {
     },
     companies: companies.map((c) => {
       const a = coAccounts.find((x) => Number(x.company_id) === Number(c.id));
-      return { id: Number(c.id), name: c.name, ticker: c.ticker, founder: Boolean(c.founder), balance: num(a?.balance_cents), number: a?.number || null };
+      return { id: Number(c.id), name: c.name, ticker: c.ticker, founder: Boolean(c.founder), institution: c.institution || null, balance: num(a?.balance_cents), number: a?.number || null };
     }),
     activity: tx.map(shapeTx),
   });
@@ -287,6 +295,7 @@ export async function deposit(request, env) {
   const body = await readJson(request);
   const cents = amountOf(body.amount);
   const acc = pickOwn(await playerAccounts(sql, who.xuid), body.to || "checking");
+  await cashRule(sql, gamePlace.get(request) || null);
   await debit(env, who.xuid, cents, `Bank deposit to ${acc.name}`);
   try {
     const bal = await credit(sql, acc.id, cents, "deposit", "Deposit from your in-game balance");
@@ -304,9 +313,25 @@ export async function withdraw(request, env) {
   const body = await readJson(request);
   const cents = amountOf(body.amount);
   const acc = pickOwn(await playerAccounts(sql, who.xuid), body.from || "checking");
-  const left = await payOut(env, sql, acc.id, who.xuid, who.name, cents, "Withdrawal to your in-game balance", `Bank: withdrawal from ${acc.name}`);
-  if (left === null) throw new HttpError(409, `${acc.name} doesn't have ${dollars(cents)}.`);
-  return json({ ok: true, balance: left, message: `Withdrew ${dollars(cents)}. It's added to your in-game balance (next time you're online if you aren't now).` });
+  const place = gamePlace.get(request) || null;
+  await cashRule(sql, place);
+  // another bank's ATM charges its fee first (to that bank's account)
+  const { fee, bank } = await atmFee(sql, place, who.xuid);
+  if (fee > 0) {
+    if (num(acc.balance_cents) < cents + fee) throw new HttpError(409, `${acc.name} needs ${dollars(cents + fee)}: ${dollars(cents)} plus ${bank.name}'s ${dollars(fee)} ATM fee for other banks' customers.`);
+    const bankAcct = await companyAccount(sql, Number(bank.id), bank.name);
+    const ok = await transfer(sql, acc.id, bankAcct.id, fee, { kindOut: "atm fee", kindIn: "atm fee", memoOut: `${bank.name} ATM fee`, memoIn: `ATM fee from ${who.name}` });
+    if (ok === null) throw new HttpError(409, `${acc.name} doesn't have ${dollars(cents + fee)}.`);
+  }
+  const left = await payOut(env, sql, acc.id, who.xuid, who.name, cents, place?.kind === "atm" ? "ATM withdrawal" : "Withdrawal to your in-game balance", `Bank: withdrawal from ${acc.name}`);
+  if (left === null) {
+    if (fee > 0) {   // give the fee back: nothing was paid out
+      const bankAcct = await companyAccount(sql, Number(bank.id), bank.name);
+      await transfer(sql, bankAcct.id, acc.id, fee, { kindOut: "atm fee", kindIn: "atm fee", memoOut: "ATM fee refund", memoIn: "ATM fee refund" });
+    }
+    throw new HttpError(409, `${acc.name} doesn't have ${dollars(cents)}.`);
+  }
+  return json({ ok: true, balance: left, message: `Withdrew ${dollars(cents)}${fee ? ` (${bank.name} ATM fee ${dollars(fee)})` : ""}. It's added to your cash${place ? "" : " (next time you're online if you aren't now)"}.` });
 }
 // POST /api/bank/move { amount, from, to }: between your own checking and savings
 export async function move(request, env) {
@@ -347,68 +372,28 @@ export async function send(request, env) {
   return json({ ok: true, message: `Sent ${dollars(cents)} to ${toName}.` });
 }
 
-// ---------- the Galaxy Card ----------
-// POST /api/bank/card { action: "open" | "mode" | "freeze" | "unfreeze" | "replace", mode }
-export async function cardAction(request, env) {
-  const { sql, who } = await start(request, env, "card");
-  const body = await readJson(request);
-  const cfg = await settings(sql);
-  const action = String(body.action || "");
-  await playerAccounts(sql, who.xuid);
-  const [card] = await sql`SELECT * FROM bank_cards WHERE xuid = ${who.xuid}`;
-  if (action === "open") {
-    if (!cfg.cardsOn) throw new HttpError(403, "The bank isn't giving out new cards right now.");
-    if (card) return json({ ok: true, last4: card.last4, message: "You already have a Galaxy Card." });
-    const { band: b } = await scoreOf(sql, who.xuid);
-    const four = last4();
-    await sql`INSERT INTO bank_cards (xuid, name, last4, limit_cents) VALUES (${who.xuid}::text, ${who.name}::text, ${four}::text, ${b.card}::bigint) ON CONFLICT (xuid) DO NOTHING`;
-    return json({ ok: true, last4: four, message: `Your Galaxy Card ending ${four} is ready, with a ${dollars(b.card)} credit line. Get it in game with /bank > Galaxy Card.` });
-  }
-  if (!card) throw new HttpError(404, "You don't have a Galaxy Card yet.");
-  if (action === "mode") {
-    const mode = body.mode === "first" ? "first" : "backup";
-    await sql`UPDATE bank_cards SET mode = ${mode}::text WHERE xuid = ${who.xuid}`;
-    return json({ ok: true, message: mode === "first" ? "Your card now pays first, before your in-game cash." : "Your card now pays only when your in-game cash runs short." });
-  }
-  if (action === "freeze" || action === "unfreeze") {
-    await sql`UPDATE bank_cards SET frozen = ${action === "freeze"}::boolean WHERE xuid = ${who.xuid}`;
-    return json({ ok: true, message: action === "freeze" ? "Card frozen. Nothing can be paid with it until you unfreeze it." : "Card unfrozen." });
-  }
-  if (action === "replace") {
-    const four = last4();
-    await sql`UPDATE bank_cards SET last4 = ${four}::text WHERE xuid = ${who.xuid}`;
-    return json({ ok: true, last4: four, message: `New card number ending ${four}. Your old card no longer works. Get the new one in game with /bank > Galaxy Card.` });
-  }
-  throw new HttpError(400, "Unknown card action.");
-}
-
-// Pays the card from checking (up to `cents`, or everything owed). Returns how much was paid.
-async function payCard(sql, xuid, cents, memo) {
-  const [card] = await sql`SELECT * FROM bank_cards WHERE xuid = ${xuid}`;
-  if (!card || num(card.owed_cents) <= 0) return 0;
-  const { checking } = await playerAccounts(sql, xuid);
-  const want = Math.min(num(card.owed_cents), cents ?? num(card.owed_cents));
-  const [r] = await sql`
-    WITH cur AS (SELECT a.id, LEAST(a.balance_cents, ${want}::bigint, (SELECT owed_cents FROM bank_cards WHERE xuid = ${xuid}::text)) AS amt FROM bank_accounts a WHERE a.id = ${Number(checking.id)}::bigint FOR UPDATE),
-    a AS (UPDATE bank_accounts b SET balance_cents = b.balance_cents - cur.amt FROM cur WHERE b.id = cur.id AND cur.amt > 0 RETURNING b.id, b.balance_cents, cur.amt),
-    t AS (INSERT INTO bank_tx (account_id, cents, balance_after, kind, memo) SELECT id, -amt, balance_cents, 'card payment', ${memo}::text FROM a RETURNING 1),
-    c AS (UPDATE bank_cards SET owed_cents = owed_cents - (SELECT amt FROM a), statement_paid_cents = CASE WHEN statement_due_at IS NULL THEN 0 ELSE statement_paid_cents + (SELECT amt FROM a) END
-           WHERE xuid = ${xuid}::text AND EXISTS (SELECT 1 FROM a) RETURNING 1),
-    l AS (INSERT INTO bank_card_tx (xuid, kind, cents, merchant) SELECT ${xuid}::text, 'payment', amt, ${memo}::text FROM a RETURNING 1)
-    SELECT COALESCE((SELECT amt FROM a), 0)::bigint AS paid`;
-  return num(r?.paid);
-}
-// POST /api/bank/card/pay { amount }   (empty amount: pay everything owed)
-export async function cardPay(request, env) {
-  const { sql, who } = await start(request, env, "cpay");
-  const body = await readJson(request);
-  const cents = body.amount == null || body.amount === "" ? null : amountOf(body.amount);
-  const paid = await payCard(sql, who.xuid, cents, "Card payment");
-  if (!paid) throw new HttpError(409, "Nothing was paid: either the card owes nothing, or your checking is empty.");
-  return json({ ok: true, message: `Paid ${dollars(paid)} toward your Galaxy Card.` });
-}
-
 // ---------- loans ----------
+// Opens a loan and pays it out: a bank lends from its own account (in one statement, so it can never lend money it
+// doesn't have); Galaxy Bank lends new money from the server.
+async function openLoan(sql, lend, { kind, xuid, name, company, q, days, to }) {
+  const memo = kind === "business" ? "Business loan" : "Personal loan";
+  if (lend.bank) {
+    const [r] = await sql`
+      WITH d AS (UPDATE bank_accounts SET balance_cents = balance_cents - ${q.principal}::bigint WHERE id = ${Number(lend.account.id)}::bigint AND balance_cents >= ${q.principal}::bigint RETURNING id, balance_cents),
+      l AS (INSERT INTO bank_loans (kind, xuid, name, company_id, principal_cents, interest_cents, total_cents, term_days, rate_bp, checked_at, bank_id)
+            SELECT ${kind}::text, ${xuid}::text, ${name}::text, ${company}::bigint, ${q.principal}::bigint, ${q.interest}::bigint, ${q.total}::bigint, ${days}::int, ${q.rateBp}::int, now(), ${lend.bank.id}::bigint FROM d RETURNING id),
+      t1 AS (INSERT INTO bank_tx (account_id, cents, balance_after, kind, memo) SELECT d.id, ${-q.principal}::bigint, d.balance_cents, 'loan out', ${`${memo} to ${name}`}::text || ' #' || l.id FROM d, l RETURNING 1),
+      c AS (UPDATE bank_accounts SET balance_cents = balance_cents + ${q.principal}::bigint WHERE id = ${Number(to)}::bigint AND EXISTS (SELECT 1 FROM l) RETURNING id, balance_cents),
+      t2 AS (INSERT INTO bank_tx (account_id, cents, balance_after, kind, memo) SELECT c.id, ${q.principal}::bigint, c.balance_cents, 'loan', ${`${memo} from ${lend.bank.name}`}::text || ' #' || l.id FROM c, l RETURNING 1)
+      SELECT (SELECT id FROM l) AS id`;
+    if (!r?.id) throw new HttpError(409, `${lend.bank.name} can't lend that much right now (it lends from its own money).`);
+    return { id: Number(r.id) };
+  }
+  const [l] = await sql`INSERT INTO bank_loans (kind, xuid, name, company_id, principal_cents, interest_cents, total_cents, term_days, rate_bp, checked_at)
+                         VALUES (${kind}::text, ${xuid}::text, ${name}::text, ${company}::bigint, ${q.principal}::bigint, ${q.interest}::bigint, ${q.total}::bigint, ${days}::int, ${q.rateBp}::int, now()) RETURNING id`;
+  await credit(sql, to, q.principal, "loan", `${memo} #${l.id}`);
+  return { id: Number(l.id) };
+}
 // POST /api/bank/loans { amount, days }: a personal loan into checking
 export async function takeLoan(request, env) {
   const { sql, who } = await start(request, env, "loan");
@@ -424,12 +409,11 @@ export async function takeLoan(request, env) {
   if (bad) throw new HttpError(403, "You have a loan in default. Pay it off first.");
   if (n >= MAX_PERSONAL_LOANS) throw new HttpError(403, `You can have ${MAX_PERSONAL_LOANS} personal loans at a time. Pay one off first.`);
   if (principal + num(owed) > b.loan) throw new HttpError(400, `With a ${b.name} score (${score}) you can borrow up to ${dollars(b.loan)} in total${num(owed) ? `, and you still owe ${dollars(num(owed))}` : ""}.`);
-  const q = loanQuote(principal, days, b.rateBp);
+  const lend = await lender(sql, who.xuid, b);
+  const q = loanQuote(principal, days, lend.rateBp);
   const { checking } = await playerAccounts(sql, who.xuid);
-  const [l] = await sql`INSERT INTO bank_loans (kind, xuid, name, principal_cents, interest_cents, total_cents, term_days, rate_bp, checked_at)
-                         VALUES ('personal', ${who.xuid}::text, ${who.name}::text, ${q.principal}::bigint, ${q.interest}::bigint, ${q.total}::bigint, ${days}::int, ${q.rateBp}::int, now()) RETURNING id`;
-  await credit(sql, checking.id, q.principal, "loan", `Personal loan #${l.id}`);
-  return json({ ok: true, message: `${dollars(q.principal)} is in your checking. You'll pay back ${dollars(q.total)}: about ${dollars(q.daily)} a day for ${days} days, taken from your checking automatically.` });
+  const l = await openLoan(sql, lend, { kind: "personal", xuid: who.xuid, name: who.name, company: null, q, days, to: checking.id });
+  return json({ ok: true, message: `${dollars(q.principal)} from ${lend.bank ? lend.bank.name : "Galaxy Bank"} is in your checking. You'll pay back ${dollars(q.total)}: about ${dollars(q.daily)} a day for ${days} days, taken from your checking automatically.` });
 }
 
 // Puts money toward a loan from an account (up to what's owed). Closes the loan when it's paid. Returns how much went in.
@@ -445,6 +429,10 @@ async function payLoan(env, sql, loan, accountId, cents, memo) {
            RETURNING id, total_cents + fees_cents - paid_cents AS remaining, missed, status)
     SELECT COALESCE((SELECT amt FROM a), 0)::bigint AS paid, (SELECT remaining FROM u) AS remaining, (SELECT missed FROM u) AS missed, (SELECT status FROM u) AS status`;
   const paid = num(r?.paid);
+  if (paid && loan.bank_id) {   // a bank's loan: every repayment goes back into the bank's account
+    const [bk] = await sql`SELECT id, name FROM companies WHERE id = ${Number(loan.bank_id)} AND status = 'active'`;
+    if (bk) await credit(sql, (await companyAccount(sql, Number(bk.id), bk.name)).id, paid, "loan repaid", `Loan #${loan.id} repayment from ${loan.name || "a customer"}`);
+  }
   if (paid && r.remaining !== null && num(r.remaining) <= 0) {
     const [closed] = await sql`UPDATE bank_loans SET status = 'paid', closed_at = now() WHERE id = ${Number(loan.id)} AND status <> 'paid' RETURNING id`;
     if (closed) {
@@ -494,10 +482,11 @@ export async function companyView(request, env, ctx, url, params) {
     sql`SELECT count(*) FILTER (WHERE xuid <> ${c.owner_xuid})::int AS n FROM stock_holdings WHERE company_id = ${c.id} AND shares > 0`,
   ]);
   const cfg = await settings(sql);
+  const lend = await lender(sql, c.owner_xuid, band(score));
   return json({
-    ok: true, company: { id: c.id, name: c.name, ticker: c.ticker, founder: c.founder, ownerName: c.owner_name },
+    ok: true, company: { id: c.id, name: c.name, ticker: c.ticker, founder: c.founder, ownerName: c.owner_name, institution: c.institution || null },
     account: shapeAccount(acct), income30: inc, activity: tx.map(shapeTx), loans: loans.map(shapeLoan),
-    offer: { max: cfg.loansOn ? bizLoanMax(score, inc) : 0, rateBp: band(score).rateBp, terms: BIZ_LOAN_TERMS, min: LOAN_MIN, salesShareBp: BIZ_SALES_SHARE_BP, founderScore: score },
+    offer: { max: cfg.loansOn ? Math.min(bizLoanMax(score, inc), lend.available) : 0, rateBp: lend.rateBp, lender: lend.bank ? lend.bank.name : "Galaxy Bank", terms: BIZ_LOAN_TERMS, min: LOAN_MIN, salesShareBp: BIZ_SALES_SHARE_BP, founderScore: score },
     profitShare: { pct: num(c.profit_share_bp) / 100, maxPct: PROFIT_SHARE_MAX_BP / 100, lastAt: c.profit_shared_at, shareholders: holders[0]?.n || 0 },
   });
 }
@@ -539,10 +528,10 @@ export async function companyLoan(request, env, ctx, url, params) {
   const max = bizLoanMax(score, await income30(sql, acct.id));
   const principal = amountOf(body.amount, "The loan", LOAN_MIN);
   if (principal > max) throw new HttpError(400, `${c.name} can borrow up to ${dollars(max)} right now (from your credit score and the company's sales in the last 30 days).`);
-  const q = loanQuote(principal, days, b.rateBp);
-  const [l] = await sql`INSERT INTO bank_loans (kind, xuid, name, company_id, principal_cents, interest_cents, total_cents, term_days, rate_bp, checked_at)
-                         VALUES ('business', ${who.xuid}::text, ${who.name}::text, ${c.id}::bigint, ${q.principal}::bigint, ${q.interest}::bigint, ${q.total}::bigint, ${days}::int, ${q.rateBp}::int, now()) RETURNING id`;
-  await credit(sql, acct.id, q.principal, "loan", `Business loan #${l.id}`);
+  const lend = await lender(sql, who.xuid, b);
+  if (lend.bank && lend.bank.id === c.id) throw new HttpError(400, "A bank can't lend to itself.");
+  const q = loanQuote(principal, days, lend.rateBp);
+  await openLoan(sql, lend, { kind: "business", xuid: who.xuid, name: who.name, company: c.id, q, days, to: acct.id });
   await logCo(sql, c.id, who.name, "business loan", `${dollars(q.principal)} for ${days} days`);
   return json({ ok: true, message: `${dollars(q.principal)} is in ${c.name}'s account. ${BIZ_SALES_SHARE_BP / 100}% of every sale goes to the loan until ${dollars(q.total)} is paid back, and anything behind schedule is taken from the account once a day.` });
 }
@@ -597,6 +586,8 @@ async function collectTax(env, sql, bill) {
     paid += took; need -= took;
   }
   if (paid) {
+    const gov = await government(sql);   // property tax goes to the government's account, when there is one
+    if (gov) await credit(sql, (await companyAccount(sql, gov.id, gov.name)).id, paid, "property tax", `Property tax from ${bill.name || "a player"}`).catch((e) => console.error("tax to government failed", e));
     await sql`UPDATE bank_tax_bills SET paid_cents = paid_cents + ${paid}::bigint, status = CASE WHEN paid_cents + ${paid}::bigint >= cents THEN 'paid' ELSE status END,
                 paid_at = CASE WHEN paid_cents + ${paid}::bigint >= cents THEN now() ELSE paid_at END WHERE id = ${Number(bill.id)}`;
   }
@@ -702,45 +693,9 @@ async function loanCron(env, sql) {
     }
   }
 }
-async function cardCron(env, sql) {
-  // new statements
-  await sql`UPDATE bank_cards SET next_statement_at = now() + make_interval(days => ${CARD_STATEMENT_DAYS}::int) WHERE next_statement_at <= now() AND statement_due_at IS NULL AND owed_cents <= 0`;
-  const fresh = await sql`UPDATE bank_cards SET statement_cents = owed_cents, statement_paid_cents = 0, statement_due_at = now() + make_interval(days => ${CARD_GRACE_DAYS}::int), next_statement_at = now() + make_interval(days => ${CARD_STATEMENT_DAYS}::int)
-                            WHERE next_statement_at <= now() AND statement_due_at IS NULL AND owed_cents > 0 RETURNING xuid, statement_cents`;
-  for (const c of fresh) await tell(env, sql, c.xuid, "Galaxy Card statement", `Your statement is ${dollars(num(c.statement_cents))}, due in ${CARD_GRACE_DAYS} days. It's paid from your checking on the due date.`);
-  // due dates: autopay from checking, then interest and fees
-  const due = await sql`SELECT * FROM bank_cards WHERE statement_due_at IS NOT NULL AND statement_due_at <= now() LIMIT 40`;
-  for (const c of due) {
-    const left = Math.max(0, num(c.statement_cents) - num(c.statement_paid_cents));
-    if (left > 0) await payCard(sql, c.xuid, left, "Card autopay");
-    const [now] = await sql`SELECT * FROM bank_cards WHERE xuid = ${c.xuid}`;
-    const paidTotal = num(now.statement_paid_cents), st = num(now.statement_cents);
-    const remainder = Math.max(0, Math.min(num(now.owed_cents), st - paidTotal));
-    let extra = 0, kind = null;
-    if (paidTotal >= st) kind = "card_paid";
-    else {
-      extra = Math.round((remainder * CARD_INTEREST_BP) / 10_000);
-      if (paidTotal < cardMinimum(st)) { extra += CARD_LATE_FEE; kind = "card_late"; }
-    }
-    const [done] = await sql`UPDATE bank_cards SET owed_cents = owed_cents + ${extra}::bigint, statement_cents = 0, statement_paid_cents = 0, statement_due_at = NULL
-                              WHERE xuid = ${c.xuid} AND statement_due_at IS NOT NULL AND statement_due_at <= now() RETURNING xuid`;
-    if (!done) continue;
-    if (extra) await sql`INSERT INTO bank_card_tx (xuid, kind, cents, merchant) VALUES (${c.xuid}::text, ${kind === "card_late" ? "fee" : "interest"}::text, ${extra}::bigint, ${kind === "card_late" ? "Interest and late fee" : "Interest"}::text)`;
-    if (kind === "card_paid") {
-      const [recent] = await sql`SELECT 1 AS x FROM bank_credit_events WHERE xuid = ${c.xuid} AND kind = 'card_paid' AND created_at > now() - interval '6 days'`;
-      if (!recent) await addEvent(sql, c.xuid, "card_paid", `Statement of ${dollars(st)}`);
-    } else if (kind === "card_late") {
-      await addEvent(sql, c.xuid, "card_late", `Statement of ${dollars(st)}`);
-      await tell(env, sql, c.xuid, "Galaxy Card payment missed", `Your checking couldn't cover the minimum payment, so ${dollars(extra)} in interest and fees was added. Pay your card in #Bank.`);
-    }
-    // the credit line follows the score
-    const { band: b } = await scoreOf(sql, c.xuid);
-    await sql`UPDATE bank_cards SET limit_cents = ${b.card}::bigint WHERE xuid = ${c.xuid}`;
-  }
-}
 async function savingsCron(sql, cfg) {
   if (!(cfg.savingsBp > 0)) return;
-  const rows = await sql`SELECT id, balance_cents FROM bank_accounts WHERE kind = 'savings' AND balance_cents > 0 AND (interest_at IS NULL OR interest_at < now() - interval '1 day') LIMIT 200`;
+  const rows = await sql`SELECT id, balance_cents FROM bank_accounts WHERE kind = 'savings' AND bank_id IS NULL AND balance_cents > 0 AND (interest_at IS NULL OR interest_at < now() - interval '1 day') LIMIT 200`;
   for (const a of rows) {
     const [claim] = await sql`UPDATE bank_accounts SET interest_at = now() WHERE id = ${Number(a.id)} AND (interest_at IS NULL OR interest_at < now() - interval '1 day') RETURNING balance_cents`;
     if (!claim) continue;
@@ -788,7 +743,7 @@ async function closedCron(env, sql) {
 export async function cron(env) {
   const sql = getDb(env);
   const cfg = await settings(sql);
-  for (const job of [() => closedCron(env, sql), () => loanCron(env, sql), () => cardCron(env, sql), () => savingsCron(sql, cfg), () => taxCron(env, sql, cfg), () => profitCron(env, sql)]) {
+  for (const job of [() => closedCron(env, sql), () => loanCron(env, sql), () => cardCron(env, sql), () => savingsCron(sql, cfg), () => bankSavingsCron(sql), () => taxCron(env, sql, cfg), () => profitCron(env, sql), () => standingCron(env, sql)]) {
     try { await job(); } catch (e) { console.error("bank job failed", e); }
   }
 }
@@ -799,39 +754,34 @@ async function pluginOnly(request, env) {
   await checkSecret(request, env);
   return getDb(env);
 }
-// POST /api/plugin/bank/cards { xuids: [...] } -> { cards: { xuid: { last4, available, mode, frozen } } }
+// POST /api/plugin/bank/cards { xuids: [...] } -> { cards: { xuid: main card }, lists: { xuid: [every card] } }
 // The plugin keeps this for each online player who carries a card, so a purchase in game never waits for the website.
+// (`cards` is the shape plugins before 2.138 read: the player's main card.)
 export async function pluginCards(request, env) {
   const sql = await pluginOnly(request, env);
   const body = await readJson(request, 65536);
   const xuids = (Array.isArray(body.xuids) ? body.xuids : []).map(String).filter((x) => /^\d{1,20}$/.test(x)).slice(0, 200);
-  if (!xuids.length) return json({ ok: true, cards: {} });
+  if (!xuids.length) return json({ ok: true, cards: {}, lists: {} });
   const cfg = await settings(sql);
-  const rows = await sql`SELECT c.*, COALESCE(a.balance_cents, 0) AS checking FROM bank_cards c LEFT JOIN bank_accounts a ON a.xuid = c.xuid AND a.kind = 'checking' WHERE c.xuid = ANY(${xuids}::text[])`;
-  const cards = {};
+  const [rows, checks] = await Promise.all([
+    sql`SELECT c.*, b.name AS bank_name, n.name AS network_name, (SELECT balance_cents FROM bank_accounts a WHERE a.kind = 'company' AND a.company_id = c.company_id) AS company_balance
+          FROM bank_cards c LEFT JOIN companies b ON b.id = c.bank_id LEFT JOIN companies n ON n.id = c.network_id
+         WHERE c.xuid = ANY(${xuids}::text[]) AND c.closed_at IS NULL ORDER BY c.is_primary DESC, c.id`,
+    sql`SELECT xuid, balance_cents FROM bank_accounts WHERE kind = 'checking' AND xuid = ANY(${xuids}::text[])`,
+  ]);
+  const checking = new Map(checks.map((r) => [r.xuid, num(r.balance_cents)]));
+  const cards = {}, lists = {};
   for (const c of rows) {
     const off = c.frozen || !cfg.cardsOn;
-    cards[c.xuid] = { last4: c.last4, mode: c.mode, frozen: Boolean(off), available: off ? 0 : cardAvailable(num(c.checking), num(c.limit_cents), num(c.owed_cents)) };
+    const one = { id: Number(c.id), last4: c.last4, mode: c.mode, frozen: Boolean(off), available: off ? 0 : spendOf(c, checking.get(c.xuid) || 0),
+                  label: c.label, kind: c.kind, color: c.color, bank: c.bank_name || "Galaxy Bank", network: c.network_name || "", primary: c.is_primary };
+    (lists[c.xuid] ||= []).push(one);
+    if (!cards[c.xuid]) cards[c.xuid] = one;
   }
-  return json({ ok: true, cards });
+  return json({ ok: true, cards, lists });
 }
 
-// Puts one card purchase on the bank: from checking first, the rest on credit. The same ref never counts twice.
-async function applyCharge(sql, xuid, cents, merchant, ref) {
-  const { checking } = await playerAccounts(sql, xuid);
-  const [r] = await sql`
-    WITH cur AS (SELECT id, LEAST(balance_cents, ${cents}::bigint) AS amt FROM bank_accounts WHERE id = ${Number(checking.id)}::bigint
-                  AND EXISTS (SELECT 1 FROM bank_cards WHERE xuid = ${xuid}::text) FOR UPDATE),
-    a AS (UPDATE bank_accounts b SET balance_cents = b.balance_cents - cur.amt FROM cur WHERE b.id = cur.id AND cur.amt > 0 RETURNING b.id, b.balance_cents, cur.amt),
-    t AS (INSERT INTO bank_tx (account_id, cents, balance_after, kind, memo) SELECT id, -amt, balance_cents, 'card', ${`Galaxy Card: ${merchant}`.slice(0, 140)}::text FROM a RETURNING 1),
-    c AS (UPDATE bank_cards SET owed_cents = owed_cents + (${cents}::bigint - COALESCE((SELECT amt FROM a), 0)) WHERE xuid = ${xuid}::text RETURNING owed_cents),
-    l AS (INSERT INTO bank_card_tx (xuid, kind, cents, from_checking, on_credit, merchant, ref)
-          SELECT ${xuid}::text, 'charge', ${cents}::bigint, COALESCE((SELECT amt FROM a), 0), ${cents}::bigint - COALESCE((SELECT amt FROM a), 0), ${merchant.slice(0, 80)}::text, ${ref}::text
-           WHERE EXISTS (SELECT 1 FROM bank_cards WHERE xuid = ${xuid}::text) RETURNING 1)
-    SELECT (SELECT count(*) FROM c)::int AS ok`;
-  return Boolean(r?.ok);
-}
-// POST /api/plugin/bank/card-charges { charges: [{ ref, xuid, cents, merchant }] } -> { done: [refs] }
+// POST /api/plugin/bank/card-charges { charges: [{ ref, xuid, last4, cents, merchant }] } -> { done: [refs] }
 export async function pluginCharges(request, env) {
   const sql = await pluginOnly(request, env);
   const body = await readJson(request, 262144);
@@ -842,7 +792,7 @@ export async function pluginCharges(request, env) {
     const [seen] = await sql`SELECT 1 AS x FROM bank_card_tx WHERE ref = ${ref}`;
     if (seen) { done.push(ref); continue; }
     try {
-      await applyCharge(sql, xuid, cents, String(ch.merchant || "Purchase in game"), ref);   // (no card any more: nothing to put it on)
+      await applyCharge(sql, xuid, ch.last4 ? String(ch.last4).slice(0, 4) : null, cents, String(ch.merchant || "Purchase in game"), ref);   // (no card any more: nothing to put it on)
       done.push(ref);
     } catch (e) {
       if (/duplicate key/.test(String(e.message))) done.push(ref);
@@ -886,7 +836,8 @@ export async function adminView(request, env) {
     settings(sql),
     sql`SELECT COALESCE(sum(balance_cents) FILTER (WHERE kind <> 'company'), 0)::bigint AS players, COALESCE(sum(balance_cents) FILTER (WHERE kind = 'company'), 0)::bigint AS companies,
                (SELECT COALESCE(sum(total_cents + fees_cents - paid_cents), 0) FROM bank_loans WHERE status <> 'paid')::bigint AS loans,
-               (SELECT COALESCE(sum(owed_cents), 0) FROM bank_cards)::bigint AS cards, (SELECT count(*) FROM bank_cards)::int AS card_count FROM bank_accounts`,
+               (SELECT COALESCE(sum(owed_cents), 0) FROM bank_cards WHERE closed_at IS NULL)::bigint AS cards, (SELECT count(*) FROM bank_cards WHERE closed_at IS NULL)::int AS card_count,
+               (SELECT count(*) FROM bank_places)::int AS places FROM bank_accounts`,
     sql`SELECT id, xuid, name, week, area, cents, paid_cents, status, due_at FROM bank_tax_bills WHERE status IN ('due', 'overdue') ORDER BY status DESC, due_at LIMIT 100`,
     sql`SELECT * FROM bank_loans WHERE status <> 'paid' ORDER BY status DESC, id DESC LIMIT 100`,
     sql`SELECT k.*, c.name AS company, c.ticker FROM bank_contracts k JOIN companies c ON c.id = k.company_id WHERE k.status = 'disputed' ORDER BY k.submitted_at LIMIT 50`,
@@ -894,7 +845,7 @@ export async function adminView(request, env) {
   ]);
   return json({
     ok: true, settings: cfg, taxStartsAt: start?.value || null,
-    totals: { players: num(totals.players), companies: num(totals.companies), loans: num(totals.loans), cards: num(totals.cards), cardCount: totals.card_count },
+    totals: { players: num(totals.players), companies: num(totals.companies), loans: num(totals.loans), cards: num(totals.cards), cardCount: totals.card_count, places: totals.places },
     taxes: taxes.map((t) => ({ id: Number(t.id), name: t.name, week: t.week, area: t.area, cents: num(t.cents), paid: num(t.paid_cents), status: t.status, dueAt: t.due_at })),
     loans: loans.map((l) => ({ ...shapeLoan(l), name: l.name })),
     disputes: disputes.map((k) => ({ id: Number(k.id), company: k.company, ticker: k.ticker, title: k.title, pay: num(k.pay_cents), contractor: k.contractor_name, note: k.note, answer: k.answer, at: k.submitted_at })),
@@ -913,6 +864,7 @@ export async function adminSettings(request, env) {
     savingsBp: intIn(b.savingsBp, 0, 1000, cur.savingsBp),
     loansOn: b.loansOn === undefined ? cur.loansOn : Boolean(b.loansOn),
     cardsOn: b.cardsOn === undefined ? cur.cardsOn : Boolean(b.cardsOn),
+    cashAtAtm: b.cashAtAtm === undefined ? cur.cashAtAtm : Boolean(b.cashAtAtm),
   };
   await sql`INSERT INTO economy_config (key, value, updated_by) VALUES ('bank', ${JSON.stringify(next)}::jsonb, ${who.user.username}::text)
             ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`;
@@ -933,8 +885,6 @@ export const routes = [
   ["POST", "/api/bank/withdraw", withdraw],
   ["POST", "/api/bank/move", move],
   ["POST", "/api/bank/send", send],
-  ["POST", "/api/bank/card", cardAction],
-  ["POST", "/api/bank/card/pay", cardPay],
   ["POST", "/api/bank/loans", takeLoan],
   ["POST", "/api/bank/loans/:id/pay", loanPay],
   ["GET", "/api/bank/company/:id", companyView],

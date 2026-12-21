@@ -122,3 +122,41 @@ export const MAX_OPEN_CONTRACTS = 10;
 
 // ---------- profit sharing ----------
 export const PROFIT_SHARE_MAX_BP = 5000;    // a company can share up to 50% of its weekly income with shareholders
+
+// ---------- banks, card networks and the government ----------
+// Only the server owner founds these (they can hand one to another player afterwards). Players pick the bank that
+// holds their checking and savings; until they pick one they're with Galaxy Bank, the server's own basic bank.
+export const INSTITUTIONS = { bank: "Bank", network: "Card network", government: "Government" };
+export const ATM_FEE_MAX = 500;               // a bank charges other banks' customers up to $5 at its ATMs
+export const NETWORK_FEE_MAX_BP = 100;        // a card network takes up to 1% of every purchase, from the bank that issued the card
+export const LOAN_RATE_PCT = [50, 200];       // a bank lends at 50% to 200% of the usual rate for a score
+export const SAVINGS_BP_MAX = 150;            // a bank's savings rate: up to 1.5% a week
+export const PRODUCT_FEE_MAX = 10_000;        // a card's weekly fee: up to $100
+export const CASHBACK_MAX_BP = 500;           // up to 5% back on purchases, paid by the bank
+export const LIMIT_PCT = [25, 300];           // a credit card's limit: 25% to 300% of the score's usual card limit
+export const MAX_CARDS = 6;                   // cards one player can hold at once
+export const MAX_PRODUCTS = 12;               // card types one bank can offer
+
+// Card types. Each says where a purchase is paid from.
+export const CARD_KINDS = {
+  combo: { name: "Galaxy Card", from: "Checking first, then a credit line" },
+  debit: { name: "Debit", from: "Your checking account" },
+  credit: { name: "Credit", from: "A credit line you pay off each week" },
+  prepaid: { name: "Prepaid", from: "Money you load onto the card" },
+  business: { name: "Business", from: "A company account you run" },
+};
+// What a card can spend right now.
+export function cardSpend(kind, { checking = 0, limit = 0, owed = 0, balance = 0, company = 0 } = {}) {
+  const credit = Math.max(0, limit - owed);
+  if (kind === "debit") return Math.max(0, checking);
+  if (kind === "credit") return credit;
+  if (kind === "prepaid") return Math.max(0, balance);
+  if (kind === "business") return Math.max(0, company);
+  return Math.max(0, checking) + credit;   // combo
+}
+export const hasCredit = (kind) => kind === "combo" || kind === "credit";
+
+// ---------- standing orders ----------
+export const STANDING_DAYS = [1, 7, 14, 30];
+export const MAX_STANDING = 10;
+export const STANDING_FAILS = 3;              // stops after 3 payments in a row that couldn't be made

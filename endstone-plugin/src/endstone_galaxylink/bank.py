@@ -1,15 +1,22 @@
-"""/bank: Galaxy Bank in game (2.130), plus the two things the bank needs from the game server.
+"""/bank: the bank in game (2.130), plus what the bank needs from the game server (2.138: several cards, ATMs, branches).
 
-The bank lives on the website (galaxymc.us #Bank): checking and savings, the Galaxy Card, loans and the credit score,
-company accounts, contracts and property tax. The /bank menu asks the website for every page and action (through
-/api/plugin/biz, like /business), so the rules are exactly the website's.
+The bank lives on the website (galaxymc.us #Bank): checking and savings at the player's bank (Galaxy Bank, the server's
+own, or a bank the owner founded), cards, loans and the credit score, company accounts, contracts and property tax. The
+/bank menu asks the website for every page and action (through /api/plugin/biz, like /business), so the rules are
+exactly the website's.
 
-The Galaxy Card in game
-    A player who has a card gets a real card item (paper named "Galaxy Card", their number on it). While it's in their
-    inventory, purchases (/shop, shop chests, Cash Registers, anything that uses Economy.charge) can be paid with it:
-    by default only when their cash runs short, or always first if they chose that on the website. We keep each online
-    card holder's spending power (checking + credit left) from the website, take purchases from it right away, and send
-    the charges to the website in the background (each with a reference, so a retry never counts twice).
+Cards in game
+    Every card a player has is a real item (paper named after the card, its bank, network and number on it). While
+    one is in their inventory, purchases (/shop, shop chests, Cash Registers, anything that uses Economy.charge) are
+    paid with it: first, or only when their cash runs short (their choice per card). With several cards, the main
+    card pays first. We keep each online player's cards and what each can spend (from the website), take purchases
+    from it right away, and send the charges to the website in the background (each with a reference, so a retry
+    never counts twice).
+ATMs and bank branches
+    The ATM (galaxysmp:atm) and the Bank Counter (galaxysmp:bank_counter) are blocks with no crafting recipe: staff
+    place them (Creative inventory, or /give @s galaxysmp:atm). Tapping one opens the bank there. Staff, or whoever runs
+    a bank, link it to that bank. Once the world has one, cash goes in and out of the bank only at an ATM or a counter
+    (the website enforces it; we tell it where the player is). Another bank's ATM charges its fee.
 Company sales
     Sales at a Cash Register (or a shop chest in its plot) that's linked to a company go into the company's bank account
     instead of the owner's balance. They wait here (saved) until the website has them; if the company is gone, the money
@@ -25,16 +32,39 @@ from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
 from endstone_galaxylink import money, ui
 
 OUTBOX = "bank_outbox"
+PLACES = "bank_places"
 CARD_ITEM = "minecraft:paper"
 CARD_MARK = "§8galaxysmp card:"
+ATM = "galaxysmp:atm"
+COUNTER = "galaxysmp:bank_counter"
 FLUSH_TICKS = 200          # send waiting charges and company sales every 10 seconds
 REFRESH_SECONDS = 60       # re-read online card holders' spending power every minute
+PLACES_SECONDS = 300       # tell the website where the ATMs and counters are (and drop broken ones) every 5 minutes
+PLACE_SECONDS = 180        # a menu opened at an ATM counts as "at the ATM" for 3 minutes
 ICON = "textures/ui/gsmp_mi_coins"
 WEB = "galaxymc.us #Bank"
+KIND_NAMES = {"combo": "Galaxy Card", "debit": "Debit", "credit": "Credit", "prepaid": "Prepaid", "business": "Business"}
 
 
 def parse_amount(text):
     return money.parse(text)
+
+
+def place_key(block):
+    return f"{block.dimension.name}:{block.x}:{block.y}:{block.z}"
+
+
+def hex_code(color):
+    """The nearest chat colour code for a card's colour (for its name in game)."""
+    try:
+        r, g, b = int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16)
+    except (TypeError, ValueError, IndexError):
+        return "§b"
+    codes = {"§0": (0, 0, 0), "§1": (0, 0, 170), "§2": (0, 170, 0), "§3": (0, 170, 170), "§4": (170, 0, 0), "§5": (170, 0, 170), "§6": (255, 170, 0),
+             "§7": (170, 170, 170), "§8": (85, 85, 85), "§9": (85, 85, 255), "§a": (85, 255, 85), "§b": (85, 255, 255), "§c": (255, 85, 85),
+             "§d": (255, 85, 255), "§e": (255, 255, 85), "§f": (255, 255, 255), "§g": (221, 214, 5)}
+    code = min(codes, key=lambda k: sum((a - b) ** 2 for a, b in zip(codes[k], (r, g, b))))
+    return "§9" if code in ("§0", "§1", "§8") else code   # keep it readable on the dark tooltip
 
 
 class Bank:
@@ -44,24 +74,31 @@ class Bank:
         box = self.eco.get_config(OUTBOX) or {}
         self.charges = list(box.get("charges") or [])
         self.deposits = list(box.get("deposits") or [])
-        self.cards = {}            # xuid -> {last4, available, mode, frozen}
+        self.places = dict(self.eco.get_config(PLACES) or {})   # "dim:x:y:z" -> {kind, bank, bank_name}
+        self.cards = {}            # xuid -> [{id, last4, available, mode, frozen, label, kind, color, bank, network, primary}]
+        self.at = {}               # player uuid -> (place, time): the ATM or counter their menu was opened at
+        self.last_tap = {}
         self.busy = False
         self.refreshed = 0.0
+        self.places_sent = 0.0
+        self.places_dirty = True
         self._ticks = 0
         self.lock = threading.Lock()
 
     def save(self):
         self.eco.set_config(OUTBOX, {"charges": self.charges[-2000:], "deposits": self.deposits[-5000:]})
 
-    # ---------- the card ----------
-    def card_of(self, player):
-        c = self.cards.get(str(player.xuid))
-        if not c or c.get("frozen"):
-            return None
-        return c if self.holding(player, c["last4"]) else None
+    def save_places(self):
+        self.eco.set_config(PLACES, self.places)
+        self.places_dirty = True
 
-    def holding(self, player, last4):
-        mark = f"{CARD_MARK}{player.xuid}:{last4}"
+    # ---------- cards ----------
+    def held(self, player):
+        """The player's cards that are in their inventory (main card first), frozen ones left out."""
+        mine = [c for c in self.cards.get(str(player.xuid), []) if not c.get("frozen")]
+        if not mine:
+            return []
+        marks = set()
         try:
             inv = player.inventory
             for i in range(36):
@@ -69,30 +106,54 @@ class Bank:
                 if it is None or money.item_id(it) != CARD_ITEM:
                     continue
                 meta = it.item_meta
-                if meta.has_lore and any(mark in str(line) for line in meta.lore):
+                if meta.has_lore:
+                    for line in meta.lore:
+                        line = str(line)
+                        if line.startswith(f"{CARD_MARK}{player.xuid}:"):
+                            marks.add(line.rsplit(":", 1)[-1])
+        except Exception:
+            return []
+        return sorted([c for c in mine if c["last4"] in marks], key=lambda c: not c.get("primary"))
+
+    def holding(self, player, last4):
+        return any(c["last4"] == last4 for c in self.held(player)) or self._has_item(player, last4)
+
+    def _has_item(self, player, last4):
+        mark = f"{CARD_MARK}{player.xuid}:{last4}"
+        try:
+            inv = player.inventory
+            for i in range(36):
+                it = inv.get_item(i)
+                if it is not None and money.item_id(it) == CARD_ITEM and it.item_meta.has_lore and any(mark == str(l) for l in it.item_meta.lore):
                     return True
         except Exception:
             pass
         return False
 
     def wants_first(self, player):
-        c = self.card_of(player)
-        return bool(c and c.get("mode") == "first")
+        h = self.held(player)
+        return bool(h and h[0].get("mode") != "backup")
 
     def card_pay(self, player, cents, what="Purchase in game"):
-        """Pays with the player's Galaxy Card if they carry it and it can cover the whole amount. True if it paid."""
-        c = self.card_of(player)
-        if not c or cents <= 0 or c.get("available", 0) < cents:
+        """Pays with a card the player carries (main card first) that can cover the whole amount. True if one paid."""
+        if cents <= 0:
             return False
-        c["available"] -= cents
-        self.charges.append({"ref": uuid.uuid4().hex, "xuid": str(player.xuid), "cents": int(cents), "merchant": str(what)[:80], "at": time.time()})
-        self.save()
-        ui.say(player, "info", f"Paid {money.exact(cents)} with your Galaxy Card ••{c['last4']}.")
-        return True
+        for c in self.held(player):
+            if c.get("available", 0) < cents:
+                continue
+            c["available"] -= cents
+            self.charges.append({"ref": uuid.uuid4().hex, "xuid": str(player.xuid), "last4": c["last4"], "cents": int(cents), "merchant": str(what)[:80], "at": time.time()})
+            self.save()
+            ui.say(player, "info", f"Paid {money.exact(cents)} with your {c.get('label') or 'card'} ••{c['last4']}.")
+            return True
+        return False
 
-    def give_card(self, player, last4):
-        """Puts the card in the player's inventory (and takes away an old one with another number)."""
+    def give_card(self, player, card):
+        """Puts a card in the player's inventory (taking away their card items that no longer work)."""
         from endstone.inventory import ItemStack
+        if isinstance(card, str):   # (older callers pass just the number)
+            card = {"last4": card, "label": "Galaxy Card", "bank": "Galaxy Bank", "kind": "combo", "color": "#2457eb"}
+        live = {c["last4"] for c in self.cards.get(str(player.xuid), [])} | {card["last4"]}
         try:
             inv = player.inventory
             for i in range(36):
@@ -100,14 +161,22 @@ class Bank:
                 if it is None or money.item_id(it) != CARD_ITEM:
                     continue
                 meta = it.item_meta
-                if meta.has_lore and any(f"{CARD_MARK}{player.xuid}:" in str(line) for line in meta.lore):
-                    inv.set_item(i, None)
+                if not meta.has_lore:
+                    continue
+                for line in meta.lore:
+                    line = str(line)
+                    if line.startswith(f"{CARD_MARK}{player.xuid}:") and (line.rsplit(":", 1)[-1] not in live or line.rsplit(":", 1)[-1] == card["last4"]):
+                        inv.set_item(i, None)
+                        break
         except Exception:
             pass
         stack = ItemStack(CARD_ITEM, 1)
         meta = stack.item_meta
-        meta.display_name = "§b§lGalaxy Card"
-        meta.lore = [f"§f•••• •••• •••• {last4}", f"§7{player.name}", "§7Keep it in your inventory to pay with it.", f"{CARD_MARK}{player.xuid}:{last4}"]
+        meta.display_name = f"{hex_code(card.get('color'))}§l{card.get('label') or 'Card'}"
+        bank = card.get("bank") or "Galaxy Bank"
+        net = f" · {card['network']}" if card.get("network") else ""
+        meta.lore = [f"§f•••• •••• •••• {card['last4']}", f"§7{bank} · {KIND_NAMES.get(card.get('kind'), 'Card')}{net}", f"§7{player.name}",
+                     "§7Keep it in your inventory to pay with it.", f"{CARD_MARK}{player.xuid}:{card['last4']}"]
         stack.set_item_meta(meta)
         money.give(player, stack)
 
@@ -120,23 +189,97 @@ class Bank:
                               "owner": str(owner), "owner_name": str(owner_name or "")[:32], "at": time.time()})
         self.save()
 
+    # ---------- ATMs and counters ----------
+    def on_interact(self, event):
+        """Tapping an ATM or a Bank Counter opens the bank there. Runs before the plot rules. True when handled."""
+        from endstone.event import PlayerInteractEvent
+        if event.action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK or not getattr(event, "has_block", False):
+            return False
+        t = str(event.block.type)
+        if t not in (ATM, COUNTER):
+            return False
+        event.is_cancelled = True
+        p = event.player
+        now = time.time()
+        if now - self.last_tap.get(str(p.unique_id), 0) < 0.7:
+            return True
+        self.last_tap[str(p.unique_id)] = now
+        key = place_key(event.block)
+        kind = "atm" if t == ATM else "branch"
+        pl = self.places.get(key)
+        if not pl or pl.get("kind") != kind:
+            pl = {"kind": kind, "bank": None, "bank_name": ""}
+            self.places[key] = pl
+            self.save_places()
+        self.at[str(p.unique_id)] = ({"kind": kind, "bank": pl.get("bank"), "key": key, "name": pl.get("bank_name") or ""}, now)
+        if kind == "atm":
+            self.ask(p, "GET", "/api/bank", None, self.atm_home)
+        else:
+            self.ask(p, "GET", "/api/bank", None, self.home)
+        return True
+
+    def place_of(self, player):
+        v = self.at.get(str(player.unique_id))
+        if not v or time.time() - v[1] > PLACE_SECONDS:
+            return None
+        return v[0]
+
+    def check_places(self):
+        """Drops ATMs and counters that were broken (main thread). True if any went."""
+        gone = []
+        online = []
+        for p in self.plugin.server.online_players:
+            try:
+                online.append((p.dimension.name, p.location.x, p.location.z))
+            except Exception:
+                continue
+        for key, pl in list(self.places.items()):
+            try:
+                dim, x, y, z = key.rsplit(":", 3)
+                x, y, z = int(x), int(y), int(z)
+                # only where a player is near, so the chunk is loaded (an unloaded block can read as air)
+                if not any(d == dim and abs(px - x) < 48 and abs(pz - z) < 48 for d, px, pz in online):
+                    continue
+                t = str(self.plugin.server.level.get_dimension(dim).get_block_at(x, y, z).type)
+                if t not in (ATM, COUNTER):
+                    gone.append(key)
+            except Exception:
+                continue   # not loaded right now: keep it
+        for k in gone:
+            self.places.pop(k, None)
+        if gone:
+            self.save_places()
+        return bool(gone)
+
     # ---------- talking to the website (in the background) ----------
     def tick(self):
         self._ticks += 1
         if self.busy:
             return
         need_refresh = time.time() - self.refreshed > REFRESH_SECONDS
-        if not (self.charges or self.deposits or need_refresh):
+        need_places = self.places_dirty or time.time() - self.places_sent > PLACES_SECONDS
+        if not (self.charges or self.deposits or need_refresh or need_places):
             return
+        if need_places:
+            self.check_places()
         charges, deposits = list(self.charges[:200]), list(self.deposits[:200])
         xuids = [str(p.xuid) for p in self.plugin.server.online_players] if need_refresh else []
+        places = None
+        if need_places:
+            places = []
+            for key, pl in self.places.items():
+                try:
+                    dim, x, y, z = key.rsplit(":", 3)
+                    places.append({"key": key, "kind": pl.get("kind", "atm"), "bank": pl.get("bank"), "dim": dim, "x": int(x), "y": int(y), "z": int(z)})
+                except ValueError:
+                    continue
         self.busy = True
 
         def work():
-            out = {"charged": [], "deposited": [], "rejected": [], "cards": None}
+            out = {"charged": [], "deposited": [], "rejected": [], "cards": None, "places": False}
             try:
                 if charges:
-                    st, a = self.plugin._request("/api/plugin/bank/card-charges", {"charges": [{k: c[k] for k in ("ref", "xuid", "cents", "merchant")} for c in charges]})
+                    st, a = self.plugin._request("/api/plugin/bank/card-charges", {"charges": [{k: c.get(k) for k in ("ref", "xuid", "last4", "cents", "merchant")} for c in charges]})
                     if st == 200:
                         out["charged"] = a.get("done") or []
                 if deposits:
@@ -147,7 +290,13 @@ class Bank:
                 if xuids:
                     st, a = self.plugin._request("/api/plugin/bank/cards", {"xuids": xuids})
                     if st == 200:
-                        out["cards"] = a.get("cards") or {}
+                        lists = a.get("lists")
+                        if lists is None:   # (a website from before 2.138: one card each)
+                            lists = {x: [{**c, "primary": True}] for x, c in (a.get("cards") or {}).items()}
+                        out["cards"] = lists
+                if places is not None:
+                    st, a = self.plugin._request("/api/plugin/bank/places", {"places": places})
+                    out["places"] = st == 200
             except Exception as e:
                 self.plugin.logger.warning(f"Galaxy Bank: couldn't reach the website ({e}). Will try again.")
 
@@ -173,17 +322,26 @@ class Bank:
         if out["cards"] is not None:
             pending = {}
             for c in self.charges:
-                pending[c["xuid"]] = pending.get(c["xuid"], 0) + c["cents"]
-            self.cards = {x: {**c, "available": max(0, int(c.get("available") or 0) - pending.get(x, 0))} for x, c in out["cards"].items()}
+                k = (c["xuid"], c.get("last4"))
+                pending[k] = pending.get(k, 0) + c["cents"]
+            self.cards = {x: [{**c, "available": max(0, int(c.get("available") or 0) - pending.get((x, c.get("last4")), 0))} for c in cs]
+                          for x, cs in out["cards"].items()}
         if refreshed:
             self.refreshed = time.time()
+        if out.get("places"):
+            self.places_sent = time.time()
+            self.places_dirty = False
 
     def refresh_soon(self):
         self.refreshed = 0.0
 
+    def on_quit(self, player):
+        self.at.pop(str(player.unique_id), None)
+        self.last_tap.pop(str(player.unique_id), None)
+
     # ---------- the /bank menu ----------
     def ask(self, player, method, path, data, done):
-        self.plugin.business.ask(player, method, path, data, done)
+        self.plugin.business.ask(player, method, path, data, done, place=self.place_of(player))
 
     def failed(self, player, answer):
         return self.plugin.business.failed(player, answer)
@@ -201,39 +359,123 @@ class Bank:
     def command(self, player, args=None):
         if not hasattr(player, "xuid"):
             return player.send_message("Only players can use /bank.")
+        self.at.pop(str(player.unique_id), None)   # /bank is online banking: not at an ATM
         self.open(player)
 
     def open(self, player):
-        self.ask(player, "GET", "/api/bank", None, self.home)
+        pl = self.place_of(player)
+        self.ask(player, "GET", "/api/bank", None, self.atm_home if pl and pl["kind"] == "atm" else self.home)
 
     def home(self, player, d):
         if self.failed(player, d):
             return
         if not d.get("linked"):
             return ui.say(player, "warn", "Link your account first: open /menu and pick Link Account.")
-        a, s, card = d["accounts"], d["score"], d.get("card")
-        lines = [ui.intro("Galaxy Bank"),
+        a, s = d["accounts"], d["score"]
+        pl = self.place_of(player)
+        bank = d.get("bank") or {"name": "Galaxy Bank"}
+        cash_here = d["settings"].get("cashHere", True)
+        title = f"{pl['name'] or 'Bank'} branch" if pl and pl["kind"] == "branch" else bank["name"]
+        lines = [ui.intro(title),
                  "\n".join([ui.kv("Checking", money.exact(a["checking"]["balance"])), ui.kv("Savings", money.exact(a["savings"]["balance"])),
-                            ui.kv("In-game cash", self.eco.balance_text(player)), ui.kv("Credit score", f"{s['score']} ({s['band']})")])]
-        if card:
-            lines.append(ui.kv("Galaxy Card", f"••{card['last4']} · {money.exact(card['available'])} to spend" + (" · frozen" if card["frozen"] else "")))
+                            ui.kv("Cash", self.eco.balance_text(player)), ui.kv("Credit score", f"{s['score']} ({s['band']})")])]
+        cards = d.get("cards") or ([d["card"]] if d.get("card") else [])
+        if cards:
+            c = cards[0]
+            lines.append(ui.kv("Main card", f"{c.get('label', 'Card')} ••{c['last4']} · {money.exact(c['available'])} to spend" + (" · frozen" if c["frozen"] else "")))
+        if not cash_here:
+            lines.append("§7Cash goes in and out at an ATM or a bank branch.")
         open_tax = [b for b in d["taxes"]["bills"] if b["status"] in ("due", "overdue")]
         if open_tax:
             lines.append(f"§eProperty tax due: {money.exact(sum(b['cents'] - b['paid'] for b in open_tax))}")
         form = ActionForm(title=ui.title("Bank"), content=ui.page(lines))
-        form.add_button(ui.button("Deposit", "From your cash into the bank"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.money_form(p, "deposit", d))
-        form.add_button(ui.button("Withdraw", "From the bank to your cash"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.money_form(p, "withdraw", d))
+        if cash_here:
+            form.add_button(ui.button("Deposit cash", "From your cash into the bank"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.money_form(p, "deposit", d))
+            form.add_button(ui.button("Withdraw cash", "From the bank to your cash"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.money_form(p, "withdraw", d))
         form.add_button(ui.button("Send money", "To a player or a company"), icon="textures/ui/gsmp_mi_send", on_click=lambda p: self.send_form(p, d))
-        form.add_button(ui.button("Galaxy Card", f"••{card['last4']}" if card else "Pay in game with your bank money"), icon="textures/ui/gsmp_mi_tag", on_click=lambda p: self.card_page(p, d))
+        form.add_button(ui.button("Cards", f"{len(cards)} card{'s' if len(cards) != 1 else ''}" if cards else "Pay in game with your bank money"), icon="textures/ui/gsmp_mi_tag", on_click=lambda p: self.cards_page(p, d))
         loans = [l for l in d["loans"] if l["status"] != "paid" and l["kind"] == "personal"]
         form.add_button(ui.button("Loans", f"{len(loans)} open" if loans else f"Borrow up to {money.exact(d['offers']['loan'])}"), icon="textures/ui/gsmp_mi_up", on_click=lambda p: self.loans_page(p, d))
+        if pl and pl["kind"] == "branch" and pl.get("bank") and bank.get("id") != pl["bank"]:
+            form.add_button(ui.button(f"Bank with {pl['name'] or 'this bank'}", "Move your checking and savings here"), icon="textures/ui/gsmp_mi_home",
+                            on_click=lambda p: self.switch_confirm(p, pl))
         if open_tax or d["taxes"]["bills"]:
             form.add_button(ui.button("Property tax", f"{len(open_tax)} to pay" if open_tax else "All paid"), icon="textures/ui/gsmp_mi_home", on_click=lambda p: self.tax_page(p, d))
         if d.get("companies"):
             form.add_button(ui.button("Company accounts", f"{len(d['companies'])} compan{'ies' if len(d['companies']) != 1 else 'y'}"), icon="textures/ui/gsmp_mi_users", on_click=lambda p: self.companies_page(p, d))
         form.add_button(ui.button("Contracts", "Paid jobs from companies"), icon="textures/ui/gsmp_mi_write", on_click=self.contracts)
+        if pl:
+            self.place_admin_button(form, player, pl)
         ui.close(form)
         player.send_form(form)
+
+    def switch_confirm(self, player, pl):
+        form = ActionForm(title=ui.title("Change bank?"), content=ui.page([
+            ui.intro(f"Bank with {pl['name'] or 'this bank'}"),
+            "Your checking and savings move here. Your money and account numbers stay the same. Personal loans must be paid off first."]))
+        form.add_button(ui.button("Move my accounts"), icon="textures/ui/gsmp_mi_check", on_click=lambda p: self.act(p, "/api/bank/switch", {"bank": pl["bank"]}))
+        ui.back(form, self.open, "Cancel")
+        player.send_form(form)
+
+    # ---------- the ATM ----------
+    def atm_home(self, player, d):
+        if self.failed(player, d):
+            return
+        if not d.get("linked"):
+            return ui.say(player, "warn", "Link your account first: open /menu and pick Link Account.")
+        pl = self.place_of(player) or {"kind": "atm", "name": ""}
+        a = d["accounts"]
+        bank = d.get("bank") or {}
+        lines = [ui.intro(f"{pl['name']} ATM" if pl.get("name") else "ATM"),
+                 "\n".join([ui.kv("Checking", money.exact(a["checking"]["balance"])), ui.kv("Savings", money.exact(a["savings"]["balance"])),
+                            ui.kv("Cash", self.eco.balance_text(player))])]
+        if pl.get("bank") and bank.get("id") != pl.get("bank"):
+            lines.append("§7This ATM belongs to another bank, so it may charge a fee to take cash out.")
+        form = ActionForm(title=ui.title("ATM"), content=ui.page(lines))
+        form.add_button(ui.button("Withdraw cash", "From your bank to your cash"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.money_form(p, "withdraw", d))
+        form.add_button(ui.button("Deposit cash", "From your cash into the bank"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.money_form(p, "deposit", d))
+        for amt in (10_000, 50_000):
+            form.add_button(ui.button(f"Quick {money.exact(amt)}", "Withdraw from checking"), icon="textures/ui/gsmp_mi_coins",
+                            on_click=lambda p, amt=amt: self.act(p, "/api/bank/withdraw", {"amount": amt, "from": "checking"}, self.open))
+        form.add_button(ui.button("Send money", "To a player or a company"), icon="textures/ui/gsmp_mi_send", on_click=lambda p: self.send_form(p, d))
+        form.add_button(ui.button("Cards", "Pay, load or get your card"), icon="textures/ui/gsmp_mi_tag", on_click=lambda p: self.cards_page(p, d))
+        self.place_admin_button(form, player, pl)
+        ui.close(form)
+        player.send_form(form)
+
+    def place_admin_button(self, form, player, pl):
+        """Staff, and people who run a bank, can link this ATM or counter to a bank."""
+        if not pl.get("key"):
+            return
+        form.add_button(ui.button("Link to a bank", f"Now: {pl.get('name') or 'no bank'}"), icon="textures/ui/gsmp_mi_settings",
+                        on_click=lambda p: self.ask(p, "GET", "/api/bank/institutions", None, lambda p2, x: self.link_page(p2, x, pl)))
+
+    def link_page(self, player, x, pl):
+        if self.failed(player, x):
+            return
+        banks = [b for b in x.get("banks", []) if player.is_op or b.get("runs")]
+        if not banks:
+            return ui.say(player, "warn", "Only staff, or someone who runs a bank, can link this.")
+        what = "ATM" if pl["kind"] == "atm" else "counter"
+        form = ActionForm(title=ui.title("Link to a bank"), content=ui.page([ui.intro(f"Whose {what} is this?"),
+                                                                            "§7Its bank's customers use it free. Other banks' customers pay that bank's ATM fee."]))
+        for b in banks:
+            form.add_button(ui.button(b["name"], f"ATM fee {money.exact(b.get('atmFee') or 0)}"), icon="textures/ui/gsmp_mi_home",
+                            on_click=lambda p, b=b: self.link(p, pl, b["id"], b["name"]))
+        if player.is_op:
+            form.add_button(ui.button("No bank", "Anyone uses it free"), icon="textures/ui/gsmp_mi_close", on_click=lambda p: self.link(p, pl, None, ""))
+        ui.back(form, self.open)
+        player.send_form(form)
+
+    def link(self, player, pl, bank, name):
+        cur = self.places.get(pl["key"])
+        if cur is None:
+            return ui.say(player, "bad", "That ATM is gone.")
+        cur["bank"], cur["bank_name"] = bank, name
+        self.save_places()
+        self.at[str(player.unique_id)] = ({**pl, "bank": bank, "name": name}, time.time())
+        ui.say(player, "good", f"Linked to {name}." if bank else "Not linked to a bank any more.")
+        self.open(player)
 
     def money_form(self, player, kind, d):
         a = d["accounts"]
@@ -251,7 +493,7 @@ class Bank:
             body = {"amount": cents, "to": acct} if kind == "deposit" else {"amount": cents, "from": acct}
             self.act(p, f"/api/bank/{kind}", body)
         hint = f"You have {self.eco.balance_text(player)} in cash" if kind == "deposit" else "It arrives in your cash right away"
-        player.send_form(ModalForm(title=ui.title("Deposit" if kind == "deposit" else "Withdraw"), controls=[
+        player.send_form(ModalForm(title=ui.title("Deposit cash" if kind == "deposit" else "Withdraw cash"), controls=[
             TextInput(f"Amount ({hint})", "e.g. 500 or 2.5k"), Dropdown("Into" if kind == "deposit" else "From", options, 0)],
             submit_button="Deposit" if kind == "deposit" else "Withdraw", on_submit=submit))
 
@@ -270,46 +512,94 @@ class Bank:
             TextInput(f"Amount (from checking: {money.exact(d['accounts']['checking']['balance'])})", "e.g. 250"),
             TextInput("Note (optional)", "Rent for December")], submit_button="Send", on_submit=submit))
 
-    # ---------- card ----------
-    def card_page(self, player, d):
-        c = d.get("card")
-        if not c:
-            form = ActionForm(title=ui.title("Galaxy Card"), content=ui.page([
-                ui.intro("Pay in game with your bank money"),
-                f"The Galaxy Card spends your checking first, then a {money.exact(d['offers']['card'])} credit line from your credit score. "
-                "Carry it in your inventory and buy as usual: shops, shop chests and Cash Registers.",
-                "§7A statement comes every week and is paid from your checking on its due date."]))
+    # ---------- cards ----------
+    def cards_page(self, player, d):
+        cards = d.get("cards") or ([d["card"]] if d.get("card") else [])
+        lines = [ui.intro("Your cards"), "§7Keep a card in your inventory and buy as usual: shops, shop chests and Cash Registers. Your main card pays first."]
+        form = ActionForm(title=ui.title("Cards"), content=ui.page(lines))
+        for c in cards:
+            sub = f"{money.exact(c['available'])} to spend" + (" · frozen" if c["frozen"] else "") + (" · main" if c.get("primary") else "")
+            form.add_button(ui.button(f"{c.get('label', 'Card')} ••{c['last4']}", sub), icon="textures/ui/gsmp_mi_tag", on_click=lambda p, c=c: self.card_page(p, c, d))
+        if d["settings"].get("cardsOn", True) and len(cards) < 6:
+            form.add_button(ui.button("Get a card", "Debit, credit, prepaid and more"), icon="textures/ui/gsmp_mi_add",
+                            on_click=lambda p: self.ask(p, "GET", "/api/bank/institutions", None, lambda p2, x: self.new_card_page(p2, x, d)))
+        ui.back(form, self.open)
+        player.send_form(form)
 
-            def opened(p, answer):
-                if self.failed(p, answer):
-                    return
-                ui.say(p, "good", answer.get("message") or "Card ready.")
-                if answer.get("last4"):
-                    self.give_card(p, answer["last4"])
+    def new_card_page(self, player, x, d):
+        if self.failed(player, x):
+            return
+        cards = d.get("cards") or []
+        bank = d.get("bank") or {}
+        opts = []
+        if not any(c.get("bank") == "Galaxy Bank" and c.get("kind") == "combo" for c in cards):
+            opts.append(("galaxy", "Galaxy Card", f"Galaxy Bank · checking, then {money.exact(d['offers']['card'])} credit · free"))
+        if not bank.get("id") and not any(c.get("bank") == "Galaxy Bank" and c.get("kind") == "debit" for c in cards):
+            opts.append(("galaxy-debit", "Galaxy Debit", "Galaxy Bank · pays from checking · free"))
+        for b in x.get("banks", []):
+            for p in b.get("products", []):
+                if not p.get("active") or p["kind"] == "business" or (p["kind"] == "debit" and bank.get("id") != b["id"]) or d["score"]["score"] < p["minScore"]:
+                    continue
+                perks = [f"{p['cashbackBp'] / 100:g}% back" if p["cashbackBp"] else "", f"{money.exact(p['weeklyFee'])}/week" if p["weeklyFee"] else "free"]
+                opts.append((str(p["id"]), p["name"], f"{b['name']} · {p['kindName']}" + (f" · {p['network']['name']}" if p.get("network") else "") + " · " + " · ".join(x for x in perks if x)))
+        form = ActionForm(title=ui.title("Get a card"), content=ui.page([ui.intro("Pick a card"),
+                                                                        "§7Business cards are on galaxymc.us #Bank. A weekly fee comes from your checking."]))
+        for val, name, sub in opts:
+            form.add_button(ui.button(name, sub), icon="textures/ui/gsmp_mi_tag", on_click=lambda p, val=val: self.open_card(p, val))
+        if not opts:
+            form.add_button(ui.button("Nothing to get right now", "Check #Bank on the website"), icon="textures/ui/gsmp_mi_refresh", on_click=self.open)
+        ui.back(form, lambda p: self.cards_page(p, d))
+        player.send_form(form)
+
+    def open_card(self, player, product):
+        def opened(p, answer):
+            if self.failed(p, answer):
+                return
+            ui.say(p, "good", answer.get("message") or "Card ready.")
+            if answer.get("last4"):
+                # we know its look once the list refreshes; give it now with what we have
                 self.refresh_soon()
-            form.add_button(ui.button("Get a Galaxy Card", "Free"), icon="textures/ui/gsmp_mi_check",
-                            on_click=lambda p: self.ask(p, "POST", "/api/bank/card", {"action": "open"}, opened))
-            ui.back(form, self.open)
-            return player.send_form(form)
-        lines = [ui.intro(f"Galaxy Card ••{c['last4']}" + (" · frozen" if c["frozen"] else "")),
-                 "\n".join([ui.kv("Can spend", money.exact(c["available"])), ui.kv("Owed on credit", money.exact(c["owed"])),
-                            ui.kv("Credit limit", money.exact(c["limit"]))])]
+                self.ask(p, "GET", "/api/bank", None, lambda p2, d2: self._give_new(p2, d2, answer["last4"]))
+        self.ask(player, "POST", "/api/bank/card", {"action": "open", "product": product}, opened)
+
+    def _give_new(self, player, d, last4):
+        if self.failed(player, d):
+            return
+        card = next((c for c in d.get("cards") or [] if c["last4"] == last4), None)
+        if card:
+            self.cards[str(player.xuid)] = [{**c, "primary": c.get("primary")} for c in d.get("cards") or []]
+            self.give_card(player, card)
+            ui.say(player, "good", f"Your {card['label']} is in your inventory.")
+
+    def card_page(self, player, c, d):
+        lines = [ui.intro(f"{c.get('label', 'Card')} ••{c['last4']}" + (" · frozen" if c["frozen"] else "")),
+                 "\n".join(x for x in [ui.kv("Bank", c.get("bank") or "Galaxy Bank"), ui.kv("Type", c.get("kindName") or KIND_NAMES.get(c.get("kind"), "Card")),
+                                       ui.kv("Can spend", money.exact(c["available"])),
+                                       ui.kv("Owed", money.exact(c["owed"])) if c.get("owed") or c.get("kind") in ("combo", "credit") else "",
+                                       ui.kv("Credit limit", money.exact(c["limit"])) if c.get("limit") else "",
+                                       ui.kv("On the card", money.exact(c.get("balance", 0))) if c.get("kind") == "prepaid" else ""] if x)]
         if c.get("dueAt"):
             lines.append(ui.kv("Statement due", f"{money.exact(max(0, c['statement'] - c['statementPaid']))} (minimum {money.exact(c['minimum'])})"))
-        lines.append("§7Pays " + ("first, before your cash." if c["mode"] == "first" else "only when your cash runs short."))
-        form = ActionForm(title=ui.title("Galaxy Card"), content=ui.page(lines))
-        if not self.holding(player, c["last4"]):
-            form.add_button(ui.button("Get my card", "Put it in your inventory"), icon="textures/ui/gsmp_mi_tag",
-                            on_click=lambda p: (self.give_card(p, c["last4"]), self.refresh_soon(), ui.say(p, "good", "Your Galaxy Card is in your inventory.")))
-        if c["owed"] > 0:
+        lines.append("§7Pays " + ("only when your cash runs short." if c["mode"] == "backup" else "first, before your cash."))
+        form = ActionForm(title=ui.title("Card"), content=ui.page(lines))
+        back = lambda p: self.ask(p, "GET", "/api/bank", None, lambda p2, d2: self.cards_page(p2, d2))
+        if not self._has_item(player, c["last4"]):
+            form.add_button(ui.button("Get this card", "Put it in your inventory"), icon="textures/ui/gsmp_mi_tag",
+                            on_click=lambda p: (self.give_card(p, c), self.refresh_soon(), ui.say(p, "good", f"Your {c.get('label', 'card')} is in your inventory.")))
+        if c.get("owed", 0) > 0:
             form.add_button(ui.button("Pay card", f"{money.exact(c['owed'])} owed"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.pay_card_form(p, c))
-        other = "backup" if c["mode"] == "first" else "first"
+        if c.get("kind") == "prepaid":
+            form.add_button(ui.button("Load money", "From your checking"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.load_form(p, c))
+        if not c.get("primary"):
+            form.add_button(ui.button("Make main card", "It pays first"), icon="textures/ui/gsmp_mi_check",
+                            on_click=lambda p: self.act(p, "/api/bank/card", {"action": "primary", "card": c["id"]}, back))
+        other = "backup" if c["mode"] != "backup" else "first"
         form.add_button(ui.button("Pay first" if other == "first" else "Pay only when cash is short", "Change when the card pays"), icon="textures/ui/gsmp_mi_settings",
-                        on_click=lambda p: self.act(p, "/api/bank/card", {"action": "mode", "mode": other}))
+                        on_click=lambda p: self.act(p, "/api/bank/card", {"action": "mode", "card": c["id"], "mode": other}, back))
         form.add_button(ui.button("Unfreeze" if c["frozen"] else "Freeze card", "Stop it paying for anything" if not c["frozen"] else "Let it pay again"),
                         icon="textures/ui/gsmp_mi_unlock" if c["frozen"] else "textures/ui/gsmp_mi_lock",
-                        on_click=lambda p: self.act(p, "/api/bank/card", {"action": "unfreeze" if c["frozen"] else "freeze"}))
-        ui.back(form, self.open)
+                        on_click=lambda p: self.act(p, "/api/bank/card", {"action": "unfreeze" if c["frozen"] else "freeze", "card": c["id"]}, back))
+        ui.back(form, back)
         player.send_form(form)
 
     def pay_card_form(self, player, c):
@@ -321,9 +611,21 @@ class Bank:
             cents = parse_amount(text) if text else None
             if text and not cents:
                 return ui.say(p, "bad", "Type an amount, or leave it empty to pay it all.")
-            self.act(p, "/api/bank/card/pay", {"amount": cents} if cents else {})
+            body = {"card": c["id"], "amount": cents} if cents else {"card": c["id"]}
+            self.act(p, "/api/bank/card/pay", body)
         player.send_form(ModalForm(title=ui.title("Pay card"), controls=[TextInput(f"Amount (empty pays all {money.exact(c['owed'])}, from checking)", "")],
                                    submit_button="Pay", on_submit=submit))
+
+    def load_form(self, player, c):
+        def submit(p, data):
+            try:
+                cents = parse_amount(json.loads(data)[0])
+            except (TypeError, ValueError, IndexError):
+                return
+            if not cents:
+                return ui.say(p, "bad", "Type an amount.")
+            self.act(p, "/api/bank/card", {"action": "load", "card": c["id"], "amount": cents})
+        player.send_form(ModalForm(title=ui.title("Load money"), controls=[TextInput("Amount (from checking)", "e.g. 1k")], submit_button="Load", on_submit=submit))
 
     # ---------- loans ----------
     def loans_page(self, player, d):

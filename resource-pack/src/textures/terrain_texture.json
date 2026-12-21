@@ -103,6 +103,12 @@
     },
     "galaxysmp_cheesecake": {
       "textures": "textures/blocks/galaxysmp_cheesecake"
+    },
+    "galaxysmp_atm": {
+      "textures": "textures/blocks/galaxysmp_atm"
+    },
+    "galaxysmp_bank_counter": {
+      "textures": "textures/blocks/galaxysmp_bank_counter"
     }
   }
 }

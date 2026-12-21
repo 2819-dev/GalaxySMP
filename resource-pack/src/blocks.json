@@ -101,5 +101,11 @@
   },
   "galaxysmp:cheesecake": {
     "sound": "wood"
+  },
+  "galaxysmp:atm": {
+    "sound": "metal"
+  },
+  "galaxysmp:bank_counter": {
+    "sound": "stone"
   }
 }

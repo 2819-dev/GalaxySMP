@@ -203,6 +203,7 @@ export async function setVisibility(request, env, ctx, url, params) {
   const body = await readJson(request);
   const value = body.value === "private" ? "private" : "public";
   if (value === c.visibility) throw new HttpError(400, `It's already ${value}.`);
+  if (c.institution && value === "public") throw new HttpError(403, "Banks, card networks and the government stay off the stock market.");
   await debit(env, who.xuid, VISIBILITY_FEE, `${c.ticker} filing: make ${value}`);
   await sql`UPDATE companies SET visibility = ${value}::text, filing_cents = filing_cents + ${VISIBILITY_FEE}::bigint WHERE id = ${Number(c.id)}`;
   await logCo(sql, Number(c.id), who.name, "visibility", value);

@@ -4,12 +4,14 @@ import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
 import { loanQuote, BANDS, SCORE_MIN, SCORE_MAX, CONTRACT_DAYS } from "/js/bank-math.js";
 
-const TABS = [["home", "🏦", "Accounts"], ["card", "💳", "Card"], ["loans", "📈", "Loans"], ["business", "🏢", "Business"], ["contracts", "📝", "Contracts"]];
-const TITLES = { home: "Galaxy Bank", card: "Galaxy Card", loans: "Loans and credit", business: "Business banking", contracts: "Contracts" };
+const TABS = [["home", "🏦", "Accounts"], ["card", "💳", "Cards"], ["loans", "📈", "Loans"], ["business", "🏢", "Business"], ["banks", "🏛️", "Banks"], ["contracts", "📝", "Contracts"]];
+const TITLES = { home: "Bank", card: "Your cards", loans: "Loans and credit", business: "Business banking", banks: "Banks and networks", contracts: "Contracts" };
 const KIND_NAMES = {
   deposit: "Deposit", withdraw: "Withdrawal", transfer: "Move", sent: "Sent", received: "Received", card: "Card purchase", "card payment": "Card payment",
   loan: "Loan", "loan payment": "Loan payment", interest: "Interest", "property tax": "Property tax", sale: "Sale", invoice: "Invoice", payroll: "Payroll",
   "payroll refund": "Payroll refund", "owner draw": "To the Founder", contract: "Contract", "contract refund": "Contract refund", "profit share": "Profit share", closed: "Closed",
+  cashback: "Cashback", "card fee": "Card fee", "card load": "Prepaid card", "atm fee": "ATM fee", "network fee": "Network fee", "loan out": "Loan given",
+  "loan repaid": "Loan repaid", "interest paid": "Interest paid", "standing order": "Standing order",
 };
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
 const fmtWhen = (d) => (d ? new Date(d).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
@@ -20,12 +22,13 @@ export function mountBank(body, { toast, bare = false } = {}) {
   body.querySelectorAll(".bk").forEach((e) => e.remove());
   const root = h("div", { class: `sx bk${bare ? " sx-bare" : ""}` });
   body.append(root);
-  let tab = "home", data = null, contracts = null, companyId = null, company = null, alive = true;
+  let tab = "home", data = null, contracts = null, companyId = null, company = null, alive = true, inst = null, cardId = null;
 
   async function load() {
     try { data = await getJson("/api/bank"); }
     catch (e) { root.replaceChildren(h("p", { class: "sx-empty", text: e.message || "Couldn't load the bank." })); return; }
     if (tab === "contracts") contracts = await getJson("/api/bank/contracts").catch(() => null);
+    if (tab === "banks" || (tab === "card" && inst)) inst = await getJson("/api/bank/institutions").catch(() => inst);
     if (tab === "business" && companyId) company = await getJson(`/api/bank/company/${companyId}`).catch(() => null);
     draw();
   }
@@ -47,14 +50,14 @@ export function mountBank(body, { toast, bare = false } = {}) {
     parts.push(view);
     if (!bare) parts.push(h("nav", { class: "sx-nav", "aria-label": "Bank" }, ...TABS.map(([k, ic, l]) => h("button", {
       type: "button", class: "sx-nav-btn", "aria-current": String(tab === k),
-      onclick: async () => { tab = k; if (k === "contracts" && !contracts) contracts = await getJson("/api/bank/contracts").catch(() => null); draw(); root.closest("#channel-panel")?.scrollTo?.(0, 0); },
+      onclick: async () => { tab = k; if (k === "contracts" && !contracts) contracts = await getJson("/api/bank/contracts").catch(() => null); if (k === "banks" && !inst) inst = await getJson("/api/bank/institutions").catch(() => null); draw(); root.closest("#channel-panel")?.scrollTo?.(0, 0); },
     }, h("span", { class: "sx-nav-ic", "aria-hidden": "true", text: ic }), h("span", { text: l })))));
     root.replaceChildren(...parts);
     if (!data.linked) {
       view.append(h("p", { class: "sx-warn", text: "Link your Minecraft account first (Account > Link) to open your Galaxy Bank accounts." }));
       if (tab !== "contracts") return;
     }
-    ({ home: homeView, card: cardView, loans: loansView, business: businessView, contracts: contractsView })[tab](view);
+    ({ home: homeView, card: cardView, loans: loansView, business: businessView, banks: banksView, contracts: contractsView })[tab](view);
   }
   function goBack() {
     if (document.body.classList.contains("cx-app")) document.getElementById("open-channels")?.click();
@@ -67,18 +70,23 @@ export function mountBank(body, { toast, bare = false } = {}) {
   // ---------- Accounts ----------
   function homeView(view) {
     const a = data.accounts;
+    const cash = data.settings.cashHere;
     view.append(
+      h("div", { class: "bk-bankline", style: `--cc:${data.bank.color}` }, h("i", { "aria-hidden": "true" }), h("b", { text: data.bank.name }), data.bank.slogan ? h("span", { class: "sx-sub", text: data.bank.slogan }) : null,
+        btn(data.bank.id ? "Change bank" : "Choose a bank", async () => { tab = "banks"; inst = await getJson("/api/bank/institutions").catch(() => null); draw(); })),
       h("div", { class: "sx-cards" },
         card("Checking", money(a.checking.balance), a.checking.number),
-        card("Savings", money(a.savings.balance), `${pctOf(data.settings.savingsBp)} a week`),
-        card("In-game cash", data.wallet == null ? "–" : money(data.wallet), "Your balance on the server")),
+        card("Savings", money(a.savings.balance), `${pctOf(data.bank.savingsBp)} a week`),
+        card("Cash", data.wallet == null ? "–" : money(data.wallet), "Your money in game")),
       h("div", { class: "sx-extra" },
-        btn("Deposit", () => moneyDialog("deposit"), "primary"), btn("Withdraw", () => moneyDialog("withdraw")),
-        btn("Move", () => moneyDialog("move")), btn("Send money", sendDialog)),
+        cash ? btn("Deposit cash", () => moneyDialog("deposit"), "primary") : null, cash ? btn("Withdraw cash", () => moneyDialog("withdraw")) : null,
+        btn("Move", () => moneyDialog("move"), cash ? "secondary" : "primary"), btn("Send money", sendDialog), btn("Standing order", standingDialog)),
+      cash ? null : h("p", { class: "sx-note", text: "Cash goes in and out of the bank at an ATM or a bank branch in game. Sending money, standing orders and paying with your cards work anywhere." }),
+      standingBox(),
       scoreBox(),
       taxBox(),
       section("Recent activity", txList(data.activity, true)),
-      h("p", { class: "sx-note", text: "Your bank money is safe when you're offline and works even when the server is down. Deposits come from your in-game cash (the server must be online). Withdrawals arrive in game, right away if you're online. In game: /bank." }));
+      h("p", { class: "sx-note", text: "Your bank money is safe when you're offline and works even when the server is down. Cash is the money you carry in game; your cards pay from the bank. In game: /bank, or any ATM." }));
   }
   function txList(rows, showAcct = false) {
     if (!rows?.length) return h("p", { class: "sx-empty", text: "Nothing here yet." });
@@ -148,42 +156,218 @@ export function mountBank(body, { toast, bare = false } = {}) {
       h("p", { class: "sx-note", text: rule + (t.startsAt && new Date(t.startsAt) > new Date() ? ` The first bills come on ${fmtDate(t.startsAt)}.` : "") }));
   }
 
-  // ---------- Card ----------
+  function standingBox() {
+    if (!data.standing?.length) return null;
+    return section("Standing orders", h("div", { class: "bk-tx" }, ...data.standing.map((o) => h("div", { class: "bk-txrow" },
+      h("div", { class: "bk-txmain" }, h("b", { text: `${money(o.cents)} to ${o.to}` }), h("span", { class: "sx-sub", text: [`every ${o.every === 1 ? "day" : `${o.every} days`}`, o.memo, `next ${fmtDate(o.nextAt)}`, o.fails ? `${o.fails} missed` : ""].filter(Boolean).join(" · ") })),
+      btn("Cancel", () => confirmDo("Cancel this standing order?", `No more payments of ${money(o.cents)} to ${o.to}.`, () => act(`/api/bank/standing/${o.id}/cancel`, {})))))));
+  }
+  function standingDialog() {
+    const to = h("input", { class: "input", id: "bk-soto", placeholder: "Gamertag, or $TICKER for a company", autocomplete: "off" });
+    const amount = h("input", { class: "input", id: "bk-soamt", inputmode: "decimal", placeholder: "$0.00", autocomplete: "off" });
+    const every = h("select", { class: "input", id: "bk-soevery" }, h("option", { value: "1", text: "Every day" }), h("option", { value: "7", text: "Every week" }), h("option", { value: "14", text: "Every 2 weeks" }), h("option", { value: "30", text: "Every 30 days" }));
+    every.value = "7";
+    const memo = h("input", { class: "input", id: "bk-somemo", maxlength: 60, placeholder: "Rent, wages… (optional)" });
+    openDialog({
+      title: "Standing order",
+      body: h("div", { class: "bk-form" }, field("Pay", to), field("Amount", amount, "From your checking, starting today."), field("How often", every), field("Note", memo)),
+      actions: [{ label: "Cancel" }, { label: "Set it up", kind: "primary", onClick: async () => {
+        const cents = dollarsIn(amount.value);
+        if (!(cents > 0)) throw new Error("Type an amount.");
+        await act("/api/bank/standing", { to: to.value, amount: cents, every: Number(every.value), memo: memo.value });
+      } }],
+    });
+  }
+
+  // ---------- Cards ----------
+  const cardArt = (c, small = false) => h("div", { class: `bk-cardart ${small ? "bk-cardart-sm" : ""} ${c.frozen ? "bk-frozen" : ""}`, style: `--cc:${c.color || "#2457eb"}` },
+    h("span", { class: "bk-brand", text: (c.bank || "Galaxy Bank").toUpperCase() }),
+    h("span", { class: "bk-cnum", text: `•••• ${small ? "" : "•••• •••• "}${c.last4}` }),
+    h("span", { class: "bk-cfoot" }, h("span", { class: "bk-cname", text: `${c.label} · ${c.kindName}` }), c.network ? h("span", { class: "bk-net", text: c.network }) : null),
+    c.frozen ? h("span", { class: "bk-flag", text: "Frozen" }) : c.primary && !small ? h("span", { class: "bk-flag", text: "Main card" }) : null);
   function cardView(view) {
-    const c = data.card;
-    if (!c) {
-      view.append(h("div", { class: "bk-cardart bk-cardart-empty" }, h("span", { class: "bk-brand", text: "GALAXY BANK" }), h("span", { class: "bk-cnum", text: "•••• •••• •••• ••••" }), h("span", { class: "bk-cname", text: data.name })),
-        h("p", { class: "sx-desc", text: `The Galaxy Card pays in game with your bank money: shops, shop chests and Cash Registers. It spends your checking first, then a ${money(data.offers.card)} credit line (from your credit score). You get a statement every week and it's paid from your checking on the due date.` }),
-        data.settings.cardsOn ? btn("Get a Galaxy Card", () => act("/api/bank/card", { action: "open" }), "primary") : h("p", { class: "sx-warn", text: "The bank isn't giving out new cards right now." }));
+    const list = data.cards || [];
+    if (!list.length) {
+      view.append(h("div", { class: "bk-cardart bk-cardart-empty" }, h("span", { class: "bk-brand", text: data.bank.name.toUpperCase() }), h("span", { class: "bk-cnum", text: "•••• •••• •••• ••••" }), h("span", { class: "bk-cname", text: data.name })),
+        h("p", { class: "sx-desc", text: "Cards are the main way to pay in game: carry one in your inventory and buy as usual (shops, shop chests and Cash Registers). Banks offer debit, credit, prepaid and business cards; Galaxy Bank has the Galaxy Card (your checking, then a credit line)." }),
+        data.settings.cardsOn ? btn("Get a card", newCardDialog, "primary") : h("p", { class: "sx-warn", text: "The bank isn't giving out new cards right now." }));
       return;
     }
-    const mode = h("select", { class: "input", id: "bk-mode" }, h("option", { value: "backup", text: "Only when my cash runs short" }), h("option", { value: "first", text: "Always, before my cash" }));
+    if (!cardId || !list.some((c) => c.id === cardId)) cardId = list[0].id;
+    const c = list.find((x) => x.id === cardId);
+    view.append(h("div", { class: "bk-wallet" }, ...list.map((x) => h("button", { type: "button", class: "bk-walletbtn", "aria-pressed": String(x.id === cardId), "aria-label": `${x.label} ending ${x.last4}`, onclick: () => { cardId = x.id; draw(); } }, cardArt(x, true))),
+      list.length < 6 && data.settings.cardsOn ? h("button", { type: "button", class: "bk-walletadd", onclick: newCardDialog }, h("span", { "aria-hidden": "true", text: "+" }), h("span", { text: "Get a card" })) : null));
+    const mode = h("select", { class: "input", id: "bk-mode" }, h("option", { value: "first", text: "Always, before my cash" }), h("option", { value: "backup", text: "Only when my cash runs short" }));
     mode.value = c.mode;
-    mode.addEventListener("change", () => act("/api/bank/card", { action: "mode", mode: mode.value }));
-    view.append(
-      h("div", { class: `bk-cardart ${c.frozen ? "bk-frozen" : ""}` }, h("span", { class: "bk-brand", text: "GALAXY BANK" }), h("span", { class: "bk-cnum", text: `•••• •••• •••• ${c.last4}` }), h("span", { class: "bk-cname", text: data.name }), c.frozen ? h("span", { class: "bk-flag", text: "Frozen" }) : null),
-      h("div", { class: "sx-cards" },
-        card("Can spend", money(c.available), "Checking plus credit left"),
-        card("Owed on credit", money(c.owed), `Limit ${money(c.limit)}`),
-        c.dueAt ? card("Statement", money(Math.max(0, c.statement - c.statementPaid)), `Due ${fmtDate(c.dueAt)} · minimum ${money(c.minimum)}`) : card("Next statement", fmtDate(c.nextStatement), "Every week")),
+    mode.addEventListener("change", () => act("/api/bank/card", { action: "mode", card: c.id, mode: mode.value }));
+    const facts = [card("Can spend", money(c.available), c.from)];
+    if (c.kind === "combo" || c.kind === "credit") facts.push(card("Owed on credit", money(c.owed), `Limit ${money(c.limit)}`));
+    else if (c.owed > 0) facts.push(card("Owed", money(c.owed), "Paid with the weekly statement"));
+    if (c.kind === "prepaid") facts.push(card("On the card", money(c.balance), "Load it from your checking"));
+    if (c.dueAt) facts.push(card("Statement", money(Math.max(0, c.statement - c.statementPaid)), `Due ${fmtDate(c.dueAt)} · minimum ${money(c.minimum)}`));
+    if (c.cashbackBp || c.weeklyFee) facts.push(card("Perks", c.cashbackBp ? `${pctOf(c.cashbackBp)} back` : "–", c.weeklyFee ? `${money(c.weeklyFee)} a week` : "No fee"));
+    const acts = cardActivityFor(c.id);
+    view.append(cardArt(c),
+      h("div", { class: "sx-cards" }, ...facts),
       h("div", { class: "sx-extra" },
-        c.owed > 0 ? btn("Pay card", payCardDialog, "primary") : null,
-        btn(c.frozen ? "Unfreeze" : "Freeze card", () => act("/api/bank/card", { action: c.frozen ? "unfreeze" : "freeze" })),
-        btn("Replace card", () => confirmDo("Replace your card?", "You get a new card number and the old card stops working. Get the new one in game with /bank.", () => act("/api/bank/card", { action: "replace" })))),
-      field("Pay with the card", mode, "In game, hold the card in your inventory and buy as usual. When it pays, chat shows which card was used."),
-      section("Card activity", data.cardActivity.length ? h("div", { class: "bk-tx" }, ...data.cardActivity.map((t) => h("div", { class: "bk-txrow" },
+        c.owed > 0 ? btn("Pay card", () => payCardDialog(c), "primary") : null,
+        c.kind === "prepaid" ? btn("Load money", () => loadDialog(c, "load"), c.owed > 0 ? "secondary" : "primary") : null,
+        c.kind === "prepaid" && c.balance > 0 ? btn("Move back", () => loadDialog(c, "unload")) : null,
+        !c.primary ? btn("Make main card", () => act("/api/bank/card", { action: "primary", card: c.id })) : null,
+        btn(c.frozen ? "Unfreeze" : "Freeze", () => act("/api/bank/card", { action: c.frozen ? "unfreeze" : "freeze", card: c.id })),
+        btn("Replace", () => confirmDo("Replace this card?", "You get a new card number and the old card stops working. Get the new one in game with /bank > Cards.", () => act("/api/bank/card", { action: "replace", card: c.id }))),
+        btn("Close", () => confirmDo(`Close ${c.label}?`, c.owed > 0 ? `Pay the ${money(c.owed)} owed first.` : c.balance > 0 ? `The ${money(c.balance)} on it goes back to your checking.` : "It stops working for good.", () => act("/api/bank/card", { action: "close", card: c.id })))),
+      field("Pay with this card", mode, "In game, keep the card in your inventory. Your main card pays first when you carry more than one."),
+      section("Card activity", acts.length ? h("div", { class: "bk-tx" }, ...acts.map((t) => h("div", { class: "bk-txrow" },
         h("div", { class: "bk-txmain" }, h("b", { text: t.kind === "charge" ? t.merchant : t.kind === "payment" ? "Payment" : t.merchant }),
           h("span", { class: "sx-sub", text: [t.kind === "charge" && t.onCredit ? `${money(t.onCredit)} on credit` : "", fmtWhen(t.at)].filter(Boolean).join(" · ") })),
-        h("b", { class: t.kind === "payment" ? "sx-up" : "", text: `${t.kind === "payment" ? "+" : "−"}${money(t.cents)}` })))) : h("p", { class: "sx-empty", text: "No purchases yet." })),
-      h("p", { class: "sx-note", text: `A statement that isn't paid in full by its due date costs 3% interest on what's left; missing even the minimum adds a $15 fee and lowers your credit score. Paying it in full raises your score.` }));
+        h("b", { class: t.kind === "payment" || t.kind === "load" ? "sx-up" : "", text: `${t.kind === "payment" || t.kind === "load" ? "+" : "−"}${money(t.cents)}` })))) : h("p", { class: "sx-empty", text: "No purchases yet." })),
+      h("p", { class: "sx-note", text: "Every card gets a weekly statement for anything it owes, paid from your checking on the due date. Not paying it in full costs 3% interest on what's left; missing even the minimum adds a $15 fee and lowers your credit score." }));
   }
-  function payCardDialog() {
-    const c = data.card;
+  const cardActivityFor = (id) => (data.cardActivity || []).filter((t) => t.card === id || (t.card == null && id === data.cards?.[0]?.id));
+  function payCardDialog(c) {
     const amount = h("input", { class: "input", id: "bk-cpay", inputmode: "decimal", placeholder: money(c.owed), autocomplete: "off" });
     openDialog({
-      title: "Pay your Galaxy Card",
+      title: `Pay ${c.label}`,
       body: h("div", { class: "bk-form" }, field("Amount", amount, `Leave it empty to pay everything (${money(c.owed)}). From your checking (${money(data.accounts.checking.balance)}).${c.dueAt ? ` Minimum due: ${money(c.minimum)}.` : ""}`)),
-      actions: [{ label: "Cancel" }, { label: "Pay", kind: "primary", onClick: () => act("/api/bank/card/pay", amount.value.trim() ? { amount: dollarsIn(amount.value) } : {}) }],
+      actions: [{ label: "Cancel" }, { label: "Pay", kind: "primary", onClick: () => act("/api/bank/card/pay", amount.value.trim() ? { card: c.id, amount: dollarsIn(amount.value) } : { card: c.id }) }],
+    });
+  }
+  function loadDialog(c, action) {
+    const amount = h("input", { class: "input", id: "bk-load", inputmode: "decimal", placeholder: "$0.00", autocomplete: "off" });
+    openDialog({
+      title: action === "load" ? `Load ${c.label}` : "Move back to checking",
+      body: h("div", { class: "bk-form" }, field("Amount", amount, action === "load" ? `From your checking (${money(data.accounts.checking.balance)}).` : `${money(c.balance)} is on the card.`)),
+      actions: [{ label: "Cancel" }, { label: action === "load" ? "Load" : "Move", kind: "primary", onClick: () => act("/api/bank/card", { action, card: c.id, amount: dollarsIn(amount.value) }) }],
+    });
+  }
+  async function newCardDialog() {
+    inst = await getJson("/api/bank/institutions").catch(() => inst);
+    const options = [];
+    const has = (pred) => (data.cards || []).some(pred);
+    if (!has((c) => c.bank === "Galaxy Bank" && c.kind === "combo")) options.push({ value: "galaxy", name: "Galaxy Card", bank: "Galaxy Bank", kind: "Checking first, then a credit line", fee: 0, color: "#2457eb", note: `Credit line ${money(data.offers.card)}` });
+    if (!data.bank.id && !has((c) => c.bank === "Galaxy Bank" && c.kind === "debit")) options.push({ value: "galaxy-debit", name: "Galaxy Debit", bank: "Galaxy Bank", kind: "Pays from your checking", fee: 0, color: "#2457eb" });
+    for (const b of inst?.banks || []) for (const p of b.products.filter((x) => x.active)) {
+      const blocked = p.kind === "debit" && data.bank.id !== b.id ? `Needs your accounts at ${b.name}` : data.score.score < p.minScore ? `Needs a score of ${p.minScore}` : "";
+      options.push({ value: String(p.id), name: p.name, bank: b.name, kind: `${p.kindName}${p.network ? ` · ${p.network.name}` : ""}`, fee: p.weeklyFee, cashback: p.cashbackBp, color: p.color, blocked, business: p.kind === "business",
+        note: p.kind === "credit" ? `Credit line ${money(Math.round((data.offers.card * p.limitPct) / 100))}` : "" });
+    }
+    let picked = options.find((o) => !o.blocked)?.value || null;
+    const company = h("select", { class: "input", id: "bk-cco" }, ...(data.companies || []).map((c) => h("option", { value: String(c.id), text: c.name })));
+    const coField = field("Company it pays from", company);
+    const paintCo = () => { coField.hidden = !options.find((o) => o.value === picked)?.business; };
+    const list = h("div", { class: "bk-offers", role: "radiogroup" }, ...options.map((o) => h("button", { type: "button", class: "bk-offer-row", role: "radio", disabled: Boolean(o.blocked), "aria-checked": String(o.value === picked), style: `--cc:${o.color}`,
+      onclick: (e) => { picked = o.value; list.querySelectorAll(".bk-offer-row").forEach((r) => r.setAttribute("aria-checked", String(r === e.currentTarget))); paintCo(); } },
+      h("i", { "aria-hidden": "true" }),
+      h("span", { class: "bk-offer-main" }, h("b", { text: o.name }), h("span", { class: "sx-sub", text: [o.bank, o.kind, o.note, o.blocked].filter(Boolean).join(" · ") })),
+      h("span", { class: "bk-offer-side", text: [o.cashback ? `${pctOf(o.cashback)} back` : "", o.fee ? `${money(o.fee)}/wk` : "Free"].filter(Boolean).join(" · ") }))));
+    paintCo();
+    openDialog({
+      title: "Get a card",
+      body: h("div", { class: "bk-form" }, options.length ? list : h("p", { class: "sx-empty", text: "There's no card you can get right now." }), coField,
+        h("p", { class: "sx-note", text: "A weekly fee is taken from your checking (the first week now). Cashback comes from the bank that made the card." })),
+      actions: [{ label: "Cancel" }, { label: "Get it", kind: "primary", onClick: async () => {
+        if (!picked) throw new Error("Pick a card.");
+        const r = await act("/api/bank/card", { action: "open", product: picked, company: Number(company.value) || undefined });
+        if (r.card) { cardId = r.card; draw(); }
+      } }],
+    });
+  }
+
+  // ---------- Banks ----------
+  function banksView(view) {
+    if (!inst) { view.append(h("p", { class: "sx-empty", text: "Loading…" })); getJson("/api/bank/institutions").then((r) => { inst = r; draw(); }).catch(() => {}); return; }
+    const reloadInst = async () => { inst = await getJson("/api/bank/institutions").catch(() => inst); await load(); };
+    view.append(h("p", { class: "sx-desc", text: `Your accounts are at ${data.bank.name}. A bank lends to its customers from its own money, pays their savings interest, makes its own cards and runs ATMs; moving your accounts keeps your money and account numbers.` }));
+    const bankCard = (b) => {
+      const mine = data.bank.id === b.id;
+      return h("div", { class: "bk-inst", style: `--cc:${b.color}` },
+        h("div", { class: "bk-loan-top" }, h("div", {}, h("b", { text: b.name }), h("span", { class: "sx-sub", text: [b.slogan, `${b.customers} customer${b.customers === 1 ? "" : "s"}`, b.atms ? `${b.atms} ATM${b.atms === 1 ? "" : "s"}` : "", b.branches ? `${b.branches} branch${b.branches === 1 ? "" : "es"}` : ""].filter(Boolean).join(" · ") })),
+          mine ? h("span", { class: "bk-band", text: "Your bank" }) : btn("Move my accounts here", () => confirmDo(`Bank with ${b.name}?`, "Your checking and savings move there (same money, same numbers). Personal loans must be paid off first.", () => act("/api/bank/switch", { bank: b.id }, reloadInst)), "primary")),
+        h("div", { class: "bk-parts" },
+          h("div", {}, h("span", { text: "Savings interest" }), h("b", { text: `${pctOf(b.savingsBp)} a week` })),
+          h("div", {}, h("span", { text: "Loan rates" }), h("b", { text: b.loanRatePct === 100 ? "Standard" : `${b.loanRatePct}% of standard` })),
+          h("div", {}, h("span", { text: "ATM fee (other banks' customers)" }), h("b", { text: b.atmFee ? money(b.atmFee) : "Free" }))),
+        b.products.length ? h("div", { class: "bk-prodlist" }, ...b.products.map((p) => h("span", { class: `bk-prod ${p.active ? "" : "bk-off"}`, style: `--cc:${p.color}`, text: `${p.name} · ${p.kindName}${p.network ? ` · ${p.network.name}` : ""}${p.weeklyFee ? ` · ${money(p.weeklyFee)}/wk` : ""}${p.cashbackBp ? ` · ${pctOf(p.cashbackBp)} back` : ""}` }))) : h("p", { class: "sx-sub", text: "No cards yet." }),
+        b.runs || inst.owner ? h("div", { class: "sx-extra" }, btn("Bank settings", () => instDialog(b, "bank", reloadInst)), btn("New card type", () => productDialog(b, null, reloadInst)),
+          ...b.products.map((p) => btn(`Edit ${p.name}`, () => productDialog(b, p, reloadInst))), b.founder || inst.owner ? btn("Hand it over", () => transferDialog(b, reloadInst)) : null) : null);
+    };
+    view.append(section("Banks", inst.banks.length ? h("div", { class: "sx-list" },
+      data.bank.id ? h("div", { class: "bk-inst", style: "--cc:#2457eb" }, h("div", { class: "bk-loan-top" }, h("div", {}, h("b", { text: "Galaxy Bank" }), h("span", { class: "sx-sub", text: "The server's basic bank" })), btn("Move back", () => act("/api/bank/switch", { bank: null }, reloadInst)))) : null,
+      ...inst.banks.map(bankCard)) : h("p", { class: "sx-empty", text: "No banks are open yet, so everyone banks with Galaxy Bank, the server's basic bank." })));
+    const simple = (x, kind, extra) => h("div", { class: "bk-inst", style: `--cc:${x.color}` },
+      h("div", { class: "bk-loan-top" }, h("div", {}, h("b", { text: x.name }), h("span", { class: "sx-sub", text: [x.slogan, `Run by ${x.owner}`, extra].filter(Boolean).join(" · ") }))),
+      x.runs || inst.owner ? h("div", { class: "sx-extra" }, btn("Settings", () => instDialog(x, kind, reloadInst)), x.founder || inst.owner ? btn("Hand it over", () => transferDialog(x, reloadInst)) : null) : null);
+    if (inst.networks.length || inst.owner) view.append(section("Card networks", inst.networks.length ? h("div", { class: "sx-list" }, ...inst.networks.map((n) => simple(n, "network", `${pctOf(n.feeBp)} of every purchase, from the card's bank`)))
+      : h("p", { class: "sx-empty", text: "No card networks yet." })));
+    if (inst.governments.length || inst.owner) view.append(section("Government", inst.governments.length ? h("div", { class: "sx-list" }, ...inst.governments.map((g) => simple(g, "government", "Property tax goes here")))
+      : h("p", { class: "sx-empty", text: "No government yet." })));
+    if (inst.owner) view.append(section("Found one (server owner)", h("p", { class: "sx-desc", text: "Only you can found banks, card networks and the government. You name them, and you can hand any of them to another player later. They're private companies off the stock market; their money is in their company account (Business tab)." }),
+      h("div", { class: "sx-extra" }, btn("Found a bank", () => foundDialog("bank", reloadInst), "primary"), btn("Found a card network", () => foundDialog("network", reloadInst)), btn("Set up the government", () => foundDialog("government", reloadInst)))));
+  }
+  function foundDialog(type, after) {
+    const name = h("input", { class: "input", id: "bk-iname", maxlength: 28, placeholder: { bank: "Bank name", network: "Network name", government: "Government name" }[type] });
+    const ticker = h("input", { class: "input", id: "bk-itick", maxlength: 5, placeholder: "ABCD", autocomplete: "off" });
+    const color = h("input", { class: "input", id: "bk-icol", type: "color", value: "#2457eb" });
+    const about = h("input", { class: "input", id: "bk-iabout", maxlength: 200, placeholder: "One line about it (optional)" });
+    openDialog({
+      title: { bank: "Found a bank", network: "Found a card network", government: "Set up the government" }[type],
+      body: h("div", { class: "bk-form" }, field("Name", name), field("Short code", ticker, "3 to 5 capital letters, like a ticker."), field("Colour", color, "Used on its cards and in #Bank."), field("About", about)),
+      actions: [{ label: "Cancel" }, { label: "Found it", kind: "primary", onClick: () => act("/api/bank/institutions", { type, name: name.value, ticker: ticker.value.toUpperCase(), color: color.value, description: about.value }, after) }],
+    });
+  }
+  function instDialog(x, kind, after) {
+    const color = h("input", { class: "input", id: "bk-scol", type: "color", value: x.color || "#2457eb" });
+    const slogan = h("input", { class: "input", id: "bk-sslo", maxlength: 60, value: x.slogan || "", placeholder: "A short line under the name" });
+    const r = inst.rules;
+    const num = (id, v, min, max, step = 1) => h("input", { class: "input", id, type: "number", min, max, step, value: String(v) });
+    const atm = num("bk-satm", (x.atmFee || 0) / 100, 0, r.atmFeeMax / 100, 0.25);
+    const rate = num("bk-srate", x.loanRatePct || 100, r.loanRatePct[0], r.loanRatePct[1]);
+    const sav = num("bk-ssav", (x.savingsBp ?? 50) / 100, 0, r.savingsBpMax / 100, 0.05);
+    const fee = num("bk-sfee", (x.feeBp || 0) / 100, 0, r.networkFeeMaxBp / 100, 0.05);
+    const fields = [field("Colour", color), field("Slogan", slogan)];
+    if (kind === "bank") fields.push(field("ATM fee for other banks' customers ($)", atm, `Up to ${money(r.atmFeeMax)}. Your own customers never pay it.`),
+      field("Loan rates (% of the standard rate)", rate, `${r.loanRatePct[0]}% to ${r.loanRatePct[1]}%. Loans come out of the bank's account, and repayments go back in.`),
+      field("Savings interest (% a week)", sav, `Up to ${r.savingsBpMax / 100}%. Paid daily from the bank's account.`));
+    if (kind === "network") fields.push(field("Fee on every purchase (%)", fee, `Up to ${r.networkFeeMaxBp / 100}%. The bank that made the card pays it.`));
+    openDialog({
+      title: `${x.name} settings`,
+      body: h("div", { class: "bk-form" }, ...fields),
+      actions: [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: () => act(`/api/bank/institutions/${x.id}/settings`, {
+        color: color.value, slogan: slogan.value, atmFee: Math.round(Number(atm.value) * 100), loanRatePct: Number(rate.value), savingsBp: Math.round(Number(sav.value) * 100), feeBp: Math.round(Number(fee.value) * 100) }, after) }],
+    });
+  }
+  function productDialog(b, p, after) {
+    const r = inst.rules;
+    const name = h("input", { class: "input", id: "bk-pname", maxlength: 28, value: p?.name || "", placeholder: "Platinum, Gold, Student…" });
+    const kind = h("select", { class: "input", id: "bk-pkind", disabled: Boolean(p) }, ...["debit", "credit", "prepaid", "business"].map((k) => h("option", { value: k, text: `${r.kinds[k].name}: ${r.kinds[k].from.toLowerCase()}` })));
+    kind.value = p?.kind || "credit";
+    const net = h("select", { class: "input", id: "bk-pnet" }, h("option", { value: "", text: "No network" }), ...inst.networks.map((n) => h("option", { value: String(n.id), text: n.name })));
+    net.value = p?.network ? String(p.network.id) : "";
+    const color = h("input", { class: "input", id: "bk-pcol", type: "color", value: p?.color || b.color || "#2457eb" });
+    const num = (id, v, min, max, step = 1) => h("input", { class: "input", id, type: "number", min, max, step, value: String(v) });
+    const fee = num("bk-pfee", (p?.weeklyFee || 0) / 100, 0, r.feeMax / 100, 0.5);
+    const cash = num("bk-pcash", (p?.cashbackBp || 0) / 100, 0, r.cashbackMaxBp / 100, 0.25);
+    const lim = num("bk-plim", p?.limitPct || 100, r.limitPct[0], r.limitPct[1], 5);
+    const min = num("bk-pmin", p?.minScore || 300, 300, 850);
+    const active = h("select", { class: "input", id: "bk-pact" }, h("option", { value: "1", text: "Offered" }), h("option", { value: "0", text: "Hidden (cards already out keep working)" }));
+    active.value = p && !p.active ? "0" : "1";
+    openDialog({
+      title: p ? `Edit ${p.name}` : `New card type at ${b.name}`,
+      body: h("div", { class: "bk-form" }, field("Card name", name), field("Type", kind, p ? "The type can't change." : "Debit cards are only for customers of this bank."), field("Network", net), field("Colour", color),
+        field("Weekly fee ($)", fee, "Paid to the bank from the holder's checking."), field("Cashback (%)", cash, "Paid by the bank on every purchase."),
+        field("Credit limit (% of the usual for the holder's score)", lim, "Credit cards only."), field("Lowest credit score", min), field("Offer it", active)),
+      actions: [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: () => act(`/api/bank/institutions/${b.id}/products`, {
+        id: p?.id, name: name.value, kind: kind.value, network: net.value ? Number(net.value) : null, color: color.value, weeklyFee: Math.round(Number(fee.value) * 100),
+        cashbackBp: Math.round(Number(cash.value) * 100), limitPct: Number(lim.value), minScore: Number(min.value), active: active.value === "1" }, after) }],
+    });
+  }
+  function transferDialog(x, after) {
+    const to = h("input", { class: "input", id: "bk-tto", placeholder: "Gamertag", autocomplete: "off" });
+    openDialog({
+      title: `Hand over ${x.name}`,
+      body: h("div", { class: "bk-form" }, field("New owner", to, "They become its Founder, with its account and everything in it. The server owner can still manage it.")),
+      actions: [{ label: "Cancel" }, { label: "Hand it over", kind: "primary", onClick: () => act(`/api/bank/institutions/${x.id}/transfer`, { to: to.value }, after) }],
     });
   }
   function confirmDo(title, text, fn) {
@@ -234,7 +418,8 @@ export function mountBank(body, { toast, bare = false } = {}) {
     if (!data.settings.loansOn) view.append(h("p", { class: "sx-warn", text: "The bank isn't lending right now." }));
     else if (bad) view.append(h("p", { class: "sx-warn", text: "You have a loan in default. Pay it off before you can borrow again." }));
     else if (open >= data.offers.maxLoans) view.append(h("p", { class: "sx-warn", text: `You have ${data.offers.maxLoans} loans. Pay one off to borrow again.` }));
-    else view.append(section(`Personal loan: up to ${money(data.offers.loan)} at ${pctOf(data.offers.rateBp)} a week`,
+    else if (!data.offers.loan) view.append(h("p", { class: "sx-warn", text: `${data.offers.lender} has no money to lend right now. Try again later, or move your accounts to another bank.` }));
+    else view.append(section(`Personal loan from ${data.offers.lender}: up to ${money(data.offers.loan)} at ${pctOf(data.offers.rateBp)} a week`,
       loanForm({ max: data.offers.loan, rateBp: data.offers.rateBp, terms: data.offers.terms, min: data.offers.min, path: "/api/bank/loans", note: "The money goes into your checking, and each day's payment is taken from your checking (then savings). A missed payment adds a late fee and lowers your score." })));
     view.append(section("Your loans", personal.length ? h("div", { class: "sx-list" }, ...personal.map((l) => loanCard(l))) : h("p", { class: "sx-empty", text: "No loans. Good for you." })));
     if (business.length) view.append(section("Business loans you took", h("div", { class: "sx-list" }, ...business.map((l) => loanCard(l)))));
@@ -271,7 +456,7 @@ export function mountBank(body, { toast, bare = false } = {}) {
     if (loan) loanBox.append(loanCard(loan, `/api/bank/loans/${loan.id}/pay`));
     else if (!co.company.founder) loanBox.append(h("p", { class: "sx-note", text: "Only the Founder can take a business loan." }));
     else if (!co.offer.max) loanBox.append(h("p", { class: "sx-note", text: "The bank isn't lending right now." }));
-    else loanBox.append(h("p", { class: "sx-desc", text: `Up to ${money(co.offer.max)} at ${pctOf(co.offer.rateBp)} a week (from your credit score of ${co.offer.founderScore} and the company's sales).` }),
+    else loanBox.append(h("p", { class: "sx-desc", text: `Up to ${money(co.offer.max)} from ${co.offer.lender || "Galaxy Bank"} at ${pctOf(co.offer.rateBp)} a week (from your credit score of ${co.offer.founderScore} and the company's sales).` }),
       loanForm({ max: co.offer.max, rateBp: co.offer.rateBp, terms: co.offer.terms, min: co.offer.min, path: `/api/bank/company/${co.company.id}/loan`,
         note: `It goes into the company account. ${co.offer.salesShareBp / 100}% of every sale pays it back automatically, and anything behind schedule is taken from the account once a day.`,
         after: async () => { company = await getJson(`/api/bank/company/${co.company.id}`).catch(() => null); await load(); } }));

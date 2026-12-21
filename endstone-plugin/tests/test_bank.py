@@ -114,10 +114,14 @@ OVERVIEW = {"ok": True, "linked": True, "name": "Alex", "wallet": 50000,
             "settings": {"taxOn": True, "taxFreeArea": 1024, "taxRate": 10, "savingsBp": 50, "loansOn": True, "cardsOn": True},
             "accounts": {"checking": {"id": 1, "balance": 120000}, "savings": {"id": 2, "balance": 5000}},
             "score": {"score": 690, "band": "Good"}, "offers": {"loan": 1500000, "rateBp": 700, "terms": [7, 14, 28], "card": 300000},
-            "card": None, "loans": [], "taxes": {"bills": [{"id": 4, "week": "2027-01-04", "cents": 2000, "paid": 0, "status": "due"}], "plots": []},
+            "card": None, "cards": [], "bank": {"id": None, "name": "Galaxy Bank"}, "loans": [], "taxes": {"bills": [{"id": 4, "week": "2027-01-04", "cents": 2000, "paid": 0, "status": "due"}], "plots": []},
             "companies": [{"id": 7, "name": "Diamond Diggers", "ticker": "DIGS", "founder": True, "balance": 90000}]}
-cards = {"11": {"last4": "4242", "available": 30000, "mode": "backup", "frozen": False}}
-web = {"charges": [], "deposits": []}
+CARD = {"id": 5, "last4": "4242", "available": 30000, "mode": "backup", "frozen": False, "label": "Nova Platinum", "kind": "credit", "color": "#c0c0c0",
+        "bank": "Nova Bank", "network": "Orbit", "primary": True, "owed": 0, "limit": 30000, "balance": 0}
+lists = {"11": [CARD]}
+INST = {"ok": True, "banks": [{"id": 3, "name": "Nova Bank", "runs": False, "atmFee": 200, "products": [
+    {"id": 9, "name": "Nova Platinum", "kind": "credit", "kindName": "Credit", "active": True, "minScore": 600, "weeklyFee": 500, "cashbackBp": 200, "network": {"id": 4, "name": "Orbit"}}]}]}
+web = {"charges": [], "deposits": [], "places": None}
 
 
 def request(path, body):
@@ -125,11 +129,17 @@ def request(path, body):
     if path == "/api/plugin/biz":
         if body["method"] == "GET" and body["path"] == "/api/bank":
             return 200, OVERVIEW
-        if body["path"] == "/api/bank/card":
-            return 200, {"ok": True, "last4": "4242", "message": "Card ready."}
+        if body["method"] == "GET" and body["path"] == "/api/bank/institutions":
+            return 200, INST
+        if body["path"] == "/api/bank/card" and body["data"].get("action") == "open":
+            OVERVIEW["cards"] = [CARD]
+            return 200, {"ok": True, "card": 5, "last4": "4242", "message": "Card ready."}
         return 200, {"ok": True, "message": "Done: " + body["path"]}
     if path == "/api/plugin/bank/cards":
-        return 200, {"ok": True, "cards": cards}
+        return 200, {"ok": True, "cards": {x: c[0] for x, c in lists.items()}, "lists": lists}
+    if path == "/api/plugin/bank/places":
+        web["places"] = body["places"]
+        return 200, {"ok": True}
     if path == "/api/plugin/bank/card-charges":
         web["charges"] += body["charges"]
         return 200, {"ok": True, "done": [c["ref"] for c in body["charges"]]}
@@ -157,21 +167,26 @@ ok(any(x.startswith("Company accounts") for x in labels) and labels[-1] == "Clos
 f.buttons[0][2](me)                                   # Deposit
 me.last.on_submit(me, json.dumps(["2.5k", 1]))
 ok(calls[-2][1]["path"] == "/api/bank/deposit" and calls[-2][1]["data"] == {"amount": 250000, "to": "savings"}, "deposit 2.5k into savings")
-next(b for b in f.buttons if plain(b[0]).startswith("Galaxy Card"))[2](me)
-ok("Get a Galaxy Card" in plain(me.last.buttons[0][0]), "no card yet: offer one")
+next(b for b in f.buttons if plain(b[0]).startswith("Cards"))[2](me)
+ok("Get a card" in plain(me.last.buttons[0][0]), "no card yet: offer one")
 me.last.buttons[0][2](me)
-ok(bank.holding(me, "4242"), "getting a card puts it in the inventory")
+names = [plain(b[0]).split("\n")[0] for b in me.last.buttons]
+ok(names[:3] == ["Galaxy Card", "Galaxy Debit", "Nova Platinum"], "card choices: Galaxy Bank's and the banks' (" + ", ".join(names) + ")")
+me.last.buttons[2][2](me)
+ok(calls[-2][1]["data"] == {"action": "open", "product": "9"} and bank.holding(me, "4242"), "getting a card puts it in the inventory")
+item = next(x for x in me.inventory.slots if x)
+ok(plain(item.item_meta.display_name) == "Nova Platinum" and "Nova Bank · Credit · Orbit" in plain(item.item_meta.lore[1]), "the item shows the card, its bank and network")
 
 # ---- paying with the card ----
 bank.tick()                                           # reads spending power
-ok(bank.cards.get("11", {}).get("available") == 30000, "spending power is read from the website")
+ok(bank.cards.get("11", [{}])[0].get("available") == 30000, "spending power is read from the website")
 ok(eco.charge(me, 500) and eco.get("11") == 500, "cash pays first when there's enough")
-ok(eco.charge(me, 2000, "Pickaxe") and eco.get("11") == 500 and bank.cards["11"]["available"] == 28000, "the card pays when cash is short")
-ok(any("Galaxy Card ••4242" in m for m in me.sent), "chat says the card paid")
+ok(eco.charge(me, 2000, "Pickaxe") and eco.get("11") == 500 and bank.cards["11"][0]["available"] == 28000, "the card pays when cash is short")
+ok(any("Nova Platinum ••4242" in m for m in me.sent), "chat says which card paid")
 ok(not eco.charge(me, 50000), "nothing pays when the card can't cover it")
 bank.refreshed = 1e18
 bank.tick()
-ok(len(web["charges"]) == 1 and web["charges"][0]["cents"] == 2000 and not bank.charges, "the charge reaches the website, then leaves the outbox")
+ok(len(web["charges"]) == 1 and web["charges"][0]["cents"] == 2000 and web["charges"][0]["last4"] == "4242" and not bank.charges, "the charge reaches the website, then leaves the outbox")
 me.inventory.slots = [None] * 36
 ok(not eco.charge(me, 1000), "without the card in the inventory it doesn't pay")
 
@@ -182,6 +197,28 @@ before = eco.get("11")
 bank.tick()
 ok(any(d["company"] == 7 and d["cents"] == 9000 for d in web["deposits"]) and not bank.deposits, "sales go to the company account")
 ok(eco.get("11") == before + 3000, "a sale for a company that's gone goes to the owner")
+
+# ---- ATMs ----
+class Act:
+    RIGHT_CLICK_BLOCK = 1
+event_mod = types.ModuleType("endstone.event")
+event_mod.PlayerInteractEvent = types.SimpleNamespace(Action=Act)
+sys.modules["endstone.event"] = event_mod
+blk = types.SimpleNamespace(type="galaxysmp:atm", x=5, y=64, z=-3, dimension=types.SimpleNamespace(name="Overworld"))
+ev = types.SimpleNamespace(action=1, has_block=True, block=blk, player=me, is_cancelled=False)
+n = len(calls)
+ok(bank.on_interact(ev) and ev.is_cancelled, "tapping an ATM opens it")
+ok(plain(me.last.title) == "ATM" and calls[n][1].get("place") == {"kind": "atm", "bank": None, "key": "Overworld:5:64:-3", "name": ""}, "the website hears it's from an ATM")
+labels = [plain(b[0]).split("\n")[0] for b in me.last.buttons]
+ok(labels[0] == "Withdraw cash" and "Link to a bank" in labels, "ATM: cash first, link button")
+bank.tick()
+ok(web["places"] and web["places"][0]["key"] == "Overworld:5:64:-3" and web["places"][0]["kind"] == "atm", "ATMs are reported to the website")
+me.is_op = True
+next(b for b in me.last.buttons if plain(b[0]).startswith("Link to a bank"))[2](me)
+me.last.buttons[0][2](me)
+ok(bank.places["Overworld:5:64:-3"]["bank"] == 3 and plain(me.last.title) == "ATM", "staff link the ATM to a bank")
+bank.command(me)
+ok(calls[-1][1].get("place") is None, "/bank is online banking: no place")
 
 print("ALL PASS" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

@@ -93,7 +93,7 @@ class Eco:
     def take(self, x, c):
         if self.get(x) < c: return False
         self.bal[str(x)] -= c; return True
-    def charge(self, p, c): return self.take(p.xuid, c)
+    def charge(self, p, c, what=None): return self.take(p.xuid, c)
     def balance_text(self, p): return money.exact(self.get(p.xuid))
 
 class Loc:

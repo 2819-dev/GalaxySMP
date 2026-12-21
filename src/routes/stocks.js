@@ -309,6 +309,7 @@ export async function buyShares(request, env, ctx, url, params) {
 async function runBuy(env, sql, who, { id, k, maxTotal }) {
   const body = { maxTotal };
   const c = await loadActive(sql, id);
+  if (c.institution) throw new HttpError(403, "Banks, card networks and the government aren't traded on the stock market.");
   if (!(await canSee(sql, c, who.xuid))) throw new HttpError(403, "This company is private. Ask its Founder for an invite to buy shares.");
   const scale = Number(c.share_scale || 1);
   const q = quoteBuyAt(Number(c.reserve_cents), Number(c.pool_shares), k, scale);
@@ -479,6 +480,7 @@ export async function placeOrder(request, env, ctx, url, params) {
   const target = Math.floor(Number(body.price));
   if (!(target >= 1)) throw new HttpError(400, "Choose a price.");
   const c = await loadActive(sql, id);
+  if (c.institution) throw new HttpError(403, "Banks, card networks and the government aren't traded on the stock market.");
   if (type === "limit_buy" && !(await canSee(sql, c, who.xuid))) throw new HttpError(403, "This company is private. Ask its Founder for an invite to buy shares.");
   const now = spot(Number(c.reserve_cents), Number(c.pool_shares));
   if (type === "limit_buy" && target >= now) throw new HttpError(400, "A limit buy waits for the price to fall to your price, so it has to be lower than the price now. To buy now, use Buy.");

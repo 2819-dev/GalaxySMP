@@ -28,12 +28,24 @@ export const ALLOWED = [
   ["GET", /^\/api\/bank$/],
   ["GET", /^\/api\/bank\/company\/\d{1,12}$/],
   ["GET", /^\/api\/bank\/contracts$/],
-  ["POST", /^\/api\/bank\/(deposit|withdraw|move|send|card|card\/pay|loans)$/],
+  ["POST", /^\/api\/bank\/(deposit|withdraw|move|send|card|card\/pay|loans|switch|standing)$/],
+  ["GET", /^\/api\/bank\/institutions$/],
+  ["POST", /^\/api\/bank\/standing\/\d{1,12}\/cancel$/],
+  ["POST", /^\/api\/bank\/institutions\/\d{1,12}\/(settings|products)$/],
   ["POST", /^\/api\/bank\/loans\/\d{1,12}\/pay$/],
   ["POST", /^\/api\/bank\/taxes\/\d{1,12}\/pay$/],
   ["POST", /^\/api\/bank\/company\/\d{1,12}\/(move|loan)$/],
   ["POST", /^\/api\/bank\/contracts\/\d{1,12}\/(accept|submit|drop|review)$/],
 ];
+
+// Where in the world the player is using the bank from (an ATM or a bank branch's counter), set only by the game server
+// (the plugin sends it with the request). bank.js reads it for cash in and out. A website request never has one.
+export const gamePlace = new WeakMap();
+export function parsePlace(p) {
+  if (!p || typeof p !== "object" || !["atm", "branch"].includes(p.kind)) return null;
+  const bank = Math.floor(Number(p.bank) || 0);
+  return { kind: p.kind, bank: bank > 0 ? bank : null };
+}
 
 export function allowed(method, path) {
   return ALLOWED.some(([m, re]) => m === method && re.test(path));
@@ -62,6 +74,8 @@ export async function pluginBiz(request, env, ctx, dispatch) {
       headers: { Cookie: `gsmp_session=${token}`, "Content-Type": "application/json", "User-Agent": "GalaxySMP game" },
       body: method === "POST" ? JSON.stringify(body.data && typeof body.data === "object" ? body.data : {}) : undefined,
     });
+    const place = parsePlace(body.place);
+    if (place) gamePlace.set(inner, place);
     const res = await dispatch(inner, env, ctx, url);
     const data = await res.json().catch(() => ({}));
     // errors come back as { ok: false, error } with an HTTP status; the plugin only needs the words

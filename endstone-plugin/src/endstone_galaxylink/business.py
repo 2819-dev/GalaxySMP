@@ -53,7 +53,7 @@ class Business:
         self.plugin = plugin
 
     # ---------- the website ----------
-    def ask(self, player, method, path, data, done, busy=True):
+    def ask(self, player, method, path, data, done, busy=True, place=None):
         """Runs a Business route for this player on a background thread; done(p, answer) runs on the main thread with a
         fresh player object (skipped if they left). answer is the website's JSON: {ok, ...} or {ok: False, error}."""
         uid = player.unique_id
@@ -62,7 +62,10 @@ class Business:
 
         def work():
             try:
-                status, answer = self.plugin._request("/api/plugin/biz", {"uuid": str(uid), "method": method, "path": path, "data": data or {}})
+                body = {"uuid": str(uid), "method": method, "path": path, "data": data or {}}
+                if place:   # where they stand: an ATM or a bank branch (bank.py)
+                    body["place"] = place
+                status, answer = self.plugin._request("/api/plugin/biz", body)
                 if status != 200 and not answer.get("error"):
                     answer = {"ok": False, "error": "The website didn't answer. Try again in a moment."}
             except Exception:

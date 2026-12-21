@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.137.0"
+VERSION = "2.138.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -166,7 +166,7 @@ class GalaxyLink(Plugin):
         "duel": _cmd("Duel a player: /duel <player> [kit], /duel accept, /duel deny.", "/duel [action: message]", "galaxylink.command.pvp"),
         "trade": _cmd("See trade offers to you (offer items at galaxymc.us/trades).", "/trade", "galaxylink.command.trade"),
         "business": _cmd("Your businesses: start one, hire a team, pay wages, trade shares.", "/business", "galaxylink.command.business", ["biz", "company"]),
-        "bank": _cmd("Galaxy Bank: your accounts, the Galaxy Card, loans, company accounts and contracts.", "/bank", "galaxylink.command.bank", ["atm"]),
+        "bank": _cmd("The bank: your accounts, cards, loans, company accounts and contracts.", "/bank", "galaxylink.command.bank", ["atm"]),
         "afk": _cmd("Mark yourself as away (AFK), or back.", "/afk", "galaxylink.command.afk"),
         "tpd": _cmd("Teleport where staff sent you (like an accepted minigame).", "/tpd", "galaxylink.command.tpd"),
         "plotaxe": _cmd("Get the Plot Axe to make plots and protected areas.", "/plotaxe", "galaxylink.command.plotaxe"),
@@ -657,7 +657,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "arcade.on_quit", "cars.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -865,6 +865,8 @@ class GalaxyLink(Plugin):
         if self.registers.on_interact(event):  # Cash Registers (shop checkout, cashiers)
             return
         if self.postoffice.on_interact(event):  # Mailboxes (Post Office)
+            return
+        if self.bank.on_interact(event):  # ATMs and Bank Counters
             return
         if self.elevators.on_interact(event):  # call buttons and the floor panel
             return

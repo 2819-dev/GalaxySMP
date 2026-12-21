@@ -50,3 +50,5 @@ tile.galaxysmp:seder_plate.name=Seder Plate
 tile.galaxysmp:cheesecake.name=Cheesecake
 entity.galaxysmp:car.name=Car
 action.interact.ride.galaxysmp_car=Get in
+tile.galaxysmp:atm.name=ATM
+tile.galaxysmp:bank_counter.name=Bank Counter

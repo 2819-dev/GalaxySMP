@@ -1856,6 +1856,17 @@ Also new: holiday greetings and decorations on the Main Menu, a notice when a se
 - **Contracts:** companies post paid jobs, such as "build us a house for $5,000". The pay is held by the bank from the start and goes to the player when the work is approved.
 - **Property tax:** plots larger than 32 by 32 blocks pay a small weekly tax on the extra area, so land doesn't sit empty. The first bills arrive in a week.`,
   },
+  {
+    id: "2026-12-21-banks-cards-atms",
+    title: "Banks, card types, ATMs and standing orders",
+    body: `The bank grew into a full banking system, with real banks, card networks and places to visit in game.
+- **Banks and card networks:** the server can now open banks and card networks, each run like a company. Pick the bank that holds your checking and savings in **#Bank > Banks**. Your money and account numbers move with you. Banks lend to their customers from their own money, pay savings interest and set their own rates.
+- **More card types:** banks design their own debit, credit, prepaid and business cards, with their own name, colour, network, cashback and weekly fee. You can carry up to 6 cards and choose a main card. Every card is a real item in game.
+- **Cards first, cash still works:** new cards pay before your cash, like in real life, and you can change that for each card. Cash is still the money you carry and can hand to other players.
+- **ATMs and bank branches:** ATMs and Bank Counters are now in game. Staff place them, so they can't be crafted. Once they're in the world, cash goes in and out of the bank there. Another bank's ATM may charge a small fee.
+- **Standing orders:** pay a player or a company automatically every day, week, 2 weeks or 30 days.
+- **Government:** property tax now goes into the government's account.`,
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).
