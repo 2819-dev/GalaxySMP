@@ -1660,6 +1660,27 @@ Find it at galaxymc.us/partner.`,
     title: "PM Bank has a new logo",
     body: `PM Bank's logo has been redesigned: a bold P set in front of an M so the two letters interlock, in two shades of green, next to the name PM Bank. It appears on every PM Bank card and on your balance in #Bank and the Galaxy Bank app when PM Bank is your bank.`,
   },
+  {
+    id: "2026-12-21-stock-exchange",
+    title: "The Stock Exchange: trade shares with other players",
+    body: `Every company page in #Business now has a Stock Exchange. Offer to buy or sell shares at the price you choose, and when a buyer's price meets a seller's price, they trade automatically. You can see the order book, the last exchange price and recent trades.
+
+Buy offers are paid from your bank checking (the money is held until the offer trades or you cancel it), and sales are paid into your checking. A 1% trading tax on each sale goes to the government. Offers last 30 days, and your open offers are listed under Portfolio. The instant market maker is still there if you'd rather trade right away.`,
+  },
+  {
+    id: "2026-12-21-real-estate-agents",
+    title: "New job: Real estate agent",
+    body: `Players can now work as real estate agents. Open Marketplace > Plots > Real estate agents to get your license (a one-time $1,000 fee to the government), set your commission between 0.5% and 10%, and write a short pitch.
+
+Plot and apartment owners can hire an agent for any of their plots. Once the agent accepts, they can list the plot for sale or rent, change the price and take it off the market. When it sells or rents, the agent's commission is paid out of the price automatically and the owner gets the rest. Listings show which agent is handling them, and either side can end a deal at any time.`,
+  },
+  {
+    id: "2026-12-21-public-budget",
+    title: "Public government budget",
+    body: `You can now see exactly where the government's money comes from and where it goes. Open #Bank > Banks and choose "See the public budget" (or "Where your tax goes" under Property tax).
+
+The budget shows the government's balance, money in and out over the last 8 weeks, income by source (property tax, the stock trading tax and agent licenses) and spending by category. Every payment is listed with who received it and why. Town mayors can ask the government to fund town projects, and every request and answer is public. Whoever runs the government handles payments and project requests in the Galaxy Bank app under Manage > Budget.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

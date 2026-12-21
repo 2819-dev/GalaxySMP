@@ -182,10 +182,10 @@ async function userIdsOf(sql, xuids) {
   if (!list.length) return [];
   return (await sql`SELECT u.id FROM players p JOIN users u ON u.mc_uuid = p.uuid WHERE p.xuid = ANY(${list}::text[]) AND NOT u.banned`).map((r) => Number(r.id));
 }
-export async function tell(env, sql, xuids, title, body, tag = "bank") {
+export async function tell(env, sql, xuids, title, body, tag = "bank", url = "/community#bank") {
   try {
     const ids = await userIdsOf(sql, Array.isArray(xuids) ? xuids : [xuids]);
-    if (ids.length) await notify(env, ids, "business", { title, body, url: "/community#bank", tag });
+    if (ids.length) await notify(env, ids, "business", { title, body, url, tag });
   } catch (e) { console.error("bank notify failed", e); }
 }
 async function nameOf(sql, xuid) {

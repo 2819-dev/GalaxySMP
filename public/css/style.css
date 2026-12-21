@@ -4815,6 +4815,11 @@ html[data-theme="light"] .mk-balance { color: rgb(160,110,8); }
 .mk-stock { color: var(--ok) !important; font-weight: 600; }
 .mk-stock.none { color: var(--bad) !important; }
 .mk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+.mk-agents { display: grid; gap: 10px; }
+.mk-h { margin: 6px 0 0; font-size: .95rem; }
+.mk-agent-me { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; }
+.mk-agent-me > div { display: grid; gap: 2px; min-width: 0; }
+.mk-deal-btns { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 50%; }
 .mk-subseg { flex: 0 1 auto; border-radius: 12px; }
 .mk-subseg button { flex: 0 0 auto; padding: 0 14px; height: 34px; white-space: nowrap; }
 .mk-subseg .count-badge:empty { display: none; }

@@ -510,7 +510,8 @@ export async function marketPlots(request, env) {
   const [p] = await sql`SELECT p.xuid FROM users u JOIN players p ON p.uuid = u.mc_uuid WHERE u.id = ${user.id}`;
   const data = await voiceStub(env).fetch("https://voice/internal/plots").then((r) => r.json()).catch(() => ({ plots: [] }));
   const mine = p ? String(p.xuid) : null;
-  return json({ ok: true, updated: data.at, plots: (data.plots || []).map(({ ownerXuid, ...x }) => ({ ...x, mine: Boolean(mine && ownerXuid === mine) })) });
+  const agents = await import("./realty.js").then((m) => m.agentsByPlot(sql, (data.plots || []).map((x) => Number(x.id)))).catch(() => new Map());
+  return json({ ok: true, updated: data.at, plots: (data.plots || []).map(({ ownerXuid, ...x }) => ({ ...x, mine: Boolean(mine && ownerXuid === mine), agent: agents.get(Number(x.id)) || null })) });
 }
 
 // POST /api/market/plots { op: "buy" | "rent", id, days }
@@ -519,9 +520,14 @@ export async function marketPlotAction(request, env) {
   await rateLimit(env, "AUTH_LIMITER", `mplot:${who.user.id}`);
   const b = await readJson(request);
   if (!["buy", "rent"].includes(b.op)) throw new HttpError(400, "Unknown action.");
+  // a plot with a real estate agent: the game server pays the agent's commission out of the price
+  const realty = await import("./realty.js");
+  const sql = getDb(env);
+  const agent = await realty.agentFor(sql, b.id).catch(() => null);
   const a = await voiceStub(env).fetch("https://voice/internal/ask", { method: "POST",
     body: JSON.stringify({ type: "plots_market", op: b.op, id: Number(b.id) || 0, days: Math.max(1, Math.min(30, Math.round(Number(b.days) || 1))), xuid: who.xuid,
-      price: Number.isInteger(Number(b.price)) ? Number(b.price) : null }) })
+      price: Number.isInteger(Number(b.price)) ? Number(b.price) : null, agent: agent ? { xuid: agent.xuid, name: agent.name, bp: agent.bp, owner: agent.owner } : null }) })
     .then((r) => r.json()).catch(() => ({ ok: false, message: "The server is offline right now." }));
+  if (a.ok && agent) await realty.recordSale(env, sql, agent, { op: b.op, price: a.paid, commission: a.commission, buyer: who.name }).catch((e) => console.error("realty sale failed", e));
   return answer(a);
 }

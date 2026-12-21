@@ -428,6 +428,8 @@ export async function runDividend(env, sql, who, { id, per }) {
 // Closes a company: every shareholder is paid their share of the pool's cash.
 export async function doDelist(env, sql, c, why, actorName) {
   const id = Number(c.id);
+  // open exchange offers first: their shares go back to the holders (so they're paid out below), their money to checking
+  await import("./exchange.js").then((m) => m.closeCompanyOffers(sql, id)).catch((e) => console.error("exchange offers on delist failed", e));
   const reason = `Stock market: ${c.ticker} ${why}, your payout`;
   const done = await sql`
     WITH cc AS (SELECT id, reserve_cents, pool_shares, shares_total FROM companies WHERE id = ${id} AND status = 'active' FOR UPDATE),

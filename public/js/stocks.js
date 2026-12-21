@@ -50,6 +50,7 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
 
   async function load() {
     history = null;
+    offers = null;
     try { data = await getJson("/api/stocks"); } catch (e) { root.replaceChildren(h("p", { class: "sx-empty", text: e.message || "Couldn't load the stock market." })); return; }
     draw();
   }
@@ -132,10 +133,16 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
     paint();
   }
 
+  let offers = null;
   function portfolioView(view) {
     const held = data.companies.filter((c) => c.held).sort((a, b) => b.held.value - a.held.value);
     const watch = data.companies.filter((c) => c.watched && !c.held);
-    view.append(
+    const offerBox = h("div");
+    const paintOffers = () => offerBox.replaceChildren(...(offers?.length ? [h("h3", { class: "sx-h", text: "Your exchange offers" }),
+      h("div", { class: "sx-holders" }, ...offers.map((o) => offerRow(o, () => { offers = null; })))] : []));
+    if (offers) paintOffers();
+    else getJson("/api/exchange/mine").then((r) => { offers = r.offers || []; paintOffers(); }).catch(() => {});
+    view.append(offerBox,
       h("h3", { class: "sx-h", text: "Your shares" }),
       held.length ? h("div", { class: "sx-list" }, held.map(row)) : h("p", { class: "sx-empty", text: "You don't own any shares yet. Open the Market tab to find a company." }),
       h("h3", { class: "sx-h", text: "★ Watchlist" }),
@@ -221,7 +228,8 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
   async function detail(id) {
     let d;
     let bz = null;
-    try { [d, bz] = await Promise.all([getJson(`/api/stocks/${id}`), getJson(`/api/stocks/${id}/business`).catch(() => null)]); } catch (e) { toast(e.message); return; }
+    let xc = null;
+    try { [d, bz, xc] = await Promise.all([getJson(`/api/stocks/${id}`), getJson(`/api/stocks/${id}/business`).catch(() => null), getJson(`/api/stocks/${id}/exchange`).catch(() => null)]); } catch (e) { toast(e.message); return; }
     const c = d.company;
     const t = tone(c.change24);
     const qty = h("input", { class: "input", type: "number", min: 1, max: 100, value: 1, inputmode: "numeric", "aria-label": "Number of shares" });
@@ -308,6 +316,8 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
           fact("Profit sharing", c.profitShare > 0 ? `${c.profitShare}% of weekly sales to shareholders` : "None"),
           fact("Founder", c.owner), fact("Shares for sale", `${c.pool} of ${c.total}`), fact("Company cash", money(c.reserve)),
           d.mine ? fact("You own", `${d.mine.shares} (${money(d.mine.cost)} paid)`) : null),
+        xc ? exchangeBlock(c, id, xc) : null,
+        h("b", { class: "sx-h", text: "Trade with the market maker (instant)" }),
         h("div", { class: "sx-sides" }, ...sideBtns),
         field("Order", whenSel), field("How many shares?", qty), targetField, preview,
         extra.length ? h("div", { class: "sx-extra" }, ...extra) : null,
@@ -354,6 +364,73 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
   }
 
   const fact = (label, value) => h("div", {}, h("span", { text: label }), h("b", { text: String(value) }));
+
+  // ---- the stock exchange: players trade with each other at prices they choose ----
+  function exchangeBlock(c, id, x) {
+    const bestAsk = x.asks[0], bestBid = x.bids[0];
+    const level = (l, cls) => h("div", { class: `sx-book-row ${cls}` }, h("span", { text: px(l.price) }), h("span", { text: `${l.shares.toLocaleString("en-US")} ${l.shares === 1 ? "share" : "shares"}` }));
+    const box = h("div", { class: "sx-xc" },
+      h("b", { class: "sx-h", text: "Stock exchange: trade with players" }),
+      h("p", { class: "sx-prev", style: "margin:0", text: "Players offer to buy or sell at their own price. When a buy price meets a sell price, they trade. Paid from and into your bank checking." }),
+      h("div", { class: "mk-facts" },
+        fact("Last exchange price", x.last == null ? "No trades yet" : px(x.last)),
+        fact("Best buy offer", bestBid ? px(bestBid.price) : "None"),
+        fact("Best sell offer", bestAsk ? px(bestAsk.price) : "None"),
+        fact(x.shares24 ? `Traded today (${x.shares24} shares)` : "Traded today", x.shares24 ? money(x.volume24) : "Nothing")),
+      x.asks.length || x.bids.length ? h("div", { class: "sx-book" },
+        h("div", {}, h("span", { class: "sx-k", text: "Selling (cheapest first)" }), ...(x.asks.length ? x.asks.map((l) => level(l, "sx-down")) : [h("p", { class: "sx-empty", text: "Nobody is selling." })])),
+        h("div", {}, h("span", { class: "sx-k", text: "Buying (highest first)" }), ...(x.bids.length ? x.bids.map((l) => level(l, "sx-up")) : [h("p", { class: "sx-empty", text: "Nobody is buying." })]))) : null,
+      x.mine.length ? h("div", { class: "sx-holders" }, h("b", { text: "Your offers" }), ...x.mine.map((o) => offerRow(o, () => detail(id)))) : null,
+      h("div", { class: "sx-extra" },
+        h("button", { type: "button", class: "btn btn-primary", text: "Offer to buy", onclick: () => offerDialog(c, id, x, "bid") }),
+        x.canSell > 0 ? h("button", { type: "button", class: "btn btn-secondary", text: "Offer to sell", onclick: () => offerDialog(c, id, x, "ask") }) : null),
+      x.trades.length ? h("div", { class: "sx-holders" }, h("b", { text: "Exchange trades" }),
+        ...x.trades.slice(0, 6).map((t) => h("div", {}, h("span", { text: `${t.buyer} bought ${t.shares} from ${t.seller}` }), h("span", { text: px(t.price) })))) : null);
+    return box;
+  }
+  function offerRow(o, after) {
+    return h("div", {}, h("span", { text: `${o.side === "ask" ? "Sell" : "Buy"} ${o.shares}${o.shares !== o.total ? ` of ${o.total}` : ""} ${o.ticker ? `${o.ticker} ` : ""}at ${px(o.price)}` }),
+      h("button", { type: "button", class: "sx-chip sx-mini", text: "Cancel", onclick: async () => {
+        try { const r = await postJson(`/api/exchange/offers/${o.id}/cancel`, {}); toast(r.message); } catch (e) { toast(e.message); }
+        after?.(); load();
+      } }));
+  }
+  function offerDialog(c, id, x, side) {
+    const sell = side === "ask";
+    const start = sell ? (x.bids[0]?.price || x.last || c.price) : (x.asks[0]?.price || x.last || c.price);
+    const qty = h("input", { class: "input", id: "sx-xqty", type: "number", min: 1, max: sell ? x.canSell : undefined, value: 1, inputmode: "numeric" });
+    const price = h("input", { class: "input", id: "sx-xprice", type: "number", min: 0.01, step: 0.01, inputmode: "decimal", value: (start / 100).toFixed(2) });
+    const prev = h("p", { class: "sx-prev" });
+    const upd = () => {
+      const k = Math.max(1, Math.floor(Number(qty.value) || 1)), p = Math.round(Number(price.value) * 100);
+      prev.className = "sx-prev";
+      if (!(p >= 1)) { prev.textContent = "Choose a price."; prev.classList.add("bad"); return; }
+      const total = k * p;
+      if (sell) {
+        if (k > x.canSell) { prev.textContent = x.founderLocked ? "Founders can't sell in the first days." : `You can offer up to ${x.canSell} shares${x.founderKeep ? ` (Founders keep ${x.founderKeep})` : ""}.`; prev.classList.add("bad"); return; }
+        const fee = Math.floor((total * x.feeBp) / 10000);
+        const now = x.bids[0] && x.bids[0].price >= p ? " Someone is already buying at that price or more, so some of it sells right away." : "";
+        prev.textContent = `You get ${moneyExact(total - fee)} in your checking when it all sells${fee ? ` (${moneyExact(fee)} trading tax to ${x.government})` : ""}. The shares wait in the offer until then.${now}`;
+      } else {
+        if (total > x.checking) { prev.textContent = `That's ${moneyExact(total)}, and your checking has ${moneyExact(x.checking)}. Add money in #Bank first.`; prev.classList.add("bad"); return; }
+        const now = x.asks[0] && x.asks[0].price <= p ? " Someone is already selling at that price or less, so some of it buys right away (and you pay their lower price)." : "";
+        prev.textContent = `${moneyExact(total)} is held from your checking until it trades. If you cancel, it comes back.${now}`;
+      }
+    };
+    qty.addEventListener("input", upd); price.addEventListener("input", upd); upd();
+    openDialog({
+      title: `${sell ? "Offer to sell" : "Offer to buy"} ${c.ticker}`,
+      body: h("div", { class: "form sx-sheet" },
+        field("How many shares?", qty), field("Your price ($ per share)", price), prev,
+        h("p", { class: "text-3 small", style: "margin:0", text: `Offers last ${x.days} days. You can have ${x.maxOffers} open at once and cancel any time.${sell ? " Shares in an open offer don't get profit sharing." : ""}` })),
+      actions: [{ label: "Cancel" }, { label: sell ? "Place sell offer" : "Place buy offer", kind: "primary", onClick: async () => {
+        if (!data.me?.linked) throw new Error("Link your Minecraft account first (Account > Link).");
+        const r = await postJson(`/api/stocks/${id}/offer`, { side, shares: Math.floor(Number(qty.value)), price: Math.round(Number(price.value) * 100) });
+        toast(r.message || "Offer placed.");
+        load(); detail(id);
+      } }],
+    });
+  }
 
   // ---- the company's small community: a board for shareholders ----
   async function communityDialog(c, id) {

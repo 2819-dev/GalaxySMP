@@ -154,5 +154,26 @@ ok(any("rent this apartment" in m for m in bob.msgs), "a rented apartment can't 
 a1["lease"] = None
 ok(P.amount("0") == 0 and P.amount("25k") == 2500000 and P.amount("abc") is None and P.plain(50000) == "500", "prices in forms")
 
+# ---------- real estate agents ----------
+sent = []
+plugin._voice = types.SimpleNamespace(ws=None, send_json=lambda m: sent.append(m))
+house = make(x1=300, z1=300, x2=315, z2=315, top=100, owner="200", owner_name="Bob")
+cara, dan = Player("Cara", "300"), Player("Dan", "400")
+plugin.server.online_players = [cara, bob]
+agent = {"xuid": "400", "name": "Dan", "bp": 500, "owner": "200"}
+pp.from_website({"op": "list", "id": house["id"], "owner": "999", "kind": "sell", "price": 100000, "by": "Dan", "req": "a"})
+ok(sent[-1]["ok"] is False and sent[-1].get("gone") and not house.get("listing"), "an agent can't list a plot the owner no longer has")
+pp.from_website({"op": "list", "id": house["id"], "owner": "200", "kind": "sell", "price": 100000, "by": "Dan", "req": "b"})
+ok(sent[-1]["ok"] and house["listing"]["price"] == 100000 and house["listing"]["agent"] == "Dan", "the agent lists it for the owner")
+plugin.economy.bal.update({"200": 0, "300": 150000, "400": 0})
+pp.from_website({"op": "buy", "id": house["id"], "xuid": "300", "price": 100000, "agent": agent, "req": "c"})
+ok(sent[-1]["ok"] and sent[-1]["commission"] == 5000 and sent[-1]["paid"] == 100000, "a sale tells the website the commission")
+ok(plugin.economy.bal["200"] == 95000 and plugin.economy.bal["400"] == 5000 and plugin.economy.bal["300"] == 50000 and house["owner"] == "300",
+   "5% to the agent, the rest to the owner, the plot to the buyer")
+house["listing"] = {"type": "rent", "price": 1000, "maxDays": 7, "at": 0}
+plugin.economy.bal["200"] = 10000
+pp.from_website({"op": "rent", "id": house["id"], "xuid": "200", "days": 2, "price": 1000, "agent": agent, "req": "d"})
+ok(sent[-1]["ok"] and sent[-1]["commission"] == 0 and plugin.economy.bal["300"] == 52000, "an agent hired by the old owner gets nothing")
+
 print("\n" + ("All passed." if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)

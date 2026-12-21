@@ -10,13 +10,15 @@ import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, 
 // [view, icon, label, group]: the app's sidebar puts them under their group
 export const TABS = [["home", "bank", "Home", "Personal"], ["card", "card", "Cards", "Personal"], ["loans", "loans", "Credit", "Personal"],
   ["business", "business", "Business", "Business"], ["contracts", "contracts", "Contracts", "Business"], ["banks", "banks", "Banks", "Banks"]];
-const TITLES = { home: "Bank", card: "Your cards", loans: "Credit and loans", business: "Business banking", banks: "Banks and networks", contracts: "Contracts", getcard: "Get a card", manage: "Manage" };
+const TITLES = { home: "Bank", card: "Your cards", loans: "Credit and loans", business: "Business banking", banks: "Banks and networks", contracts: "Contracts", getcard: "Get a card", manage: "Manage", budget: "Public budget" };
 const KIND_NAMES = {
   deposit: "Deposit", withdraw: "Withdrawal", transfer: "Move", sent: "Sent", received: "Received", card: "Card purchase", "card payment": "Card payment",
   loan: "Loan", "loan payment": "Loan payment", interest: "Interest", "property tax": "Property tax", sale: "Sale", invoice: "Invoice", payroll: "Payroll",
   "payroll refund": "Payroll refund", "owner draw": "To the Founder", contract: "Contract", "contract refund": "Contract refund", "profit share": "Profit share", closed: "Closed",
   cashback: "Cashback", "card fee": "Card fee", "card load": "Prepaid card", "atm fee": "ATM fee", "network fee": "Network fee", "loan out": "Loan given",
   "loan repaid": "Loan repaid", "interest paid": "Interest paid", "standing order": "Standing order",
+  exchange: "Stock exchange", "exchange sale": "Shares sold", "exchange refund": "Stock exchange refund", "trading tax": "Trading tax", "agent license": "Agent license",
+  budget: "Budget payment", government: "From the government",
 };
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
 const fmtWhen = (d) => (d ? new Date(d).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
@@ -55,15 +57,15 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     const view = clean(h("div", { class: "sx-view" }));
     parts.push(view);
     if (!bare) parts.push(h("nav", { class: "sx-nav", "aria-label": "Bank" }, ...TABS.map(([k, ic, l]) => h("button", {
-      type: "button", class: "sx-nav-btn", "aria-current": String(tab === k || (tab === "getcard" && k === "card")),
+      type: "button", class: "sx-nav-btn", "aria-current": String(tab === k || (tab === "getcard" && k === "card") || (tab === "budget" && k === "banks")),
       onclick: () => go(k),
     }, h("span", { class: "sx-nav-ic" }, icon(ic, 20)), h("span", { text: l })))));
     root.replaceChildren(...parts);
     if (!data.linked) {
       view.append(h("p", { class: "sx-warn", text: "Link your Minecraft account first (Account > Link) to open your bank accounts." }));
-      if (tab !== "contracts") return;
+      if (tab !== "contracts" && tab !== "budget") return;
     }
-    ({ home: homeView, card: cardView, loans: loansView, business: businessView, banks: banksView, contracts: contractsView, manage: manageView, getcard: getCardView })[tab](view);
+    ({ home: homeView, card: cardView, loans: loansView, business: businessView, banks: banksView, contracts: contractsView, manage: manageView, getcard: getCardView, budget: budgetView })[tab](view);
   }
   // append() that skips empty parts (null, undefined, false), like h() does
   function clean(el) { const add = el.append.bind(el); el.append = (...kids) => add(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false)); return el; }
@@ -73,6 +75,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     onTab?.(k);
     if (k === "contracts" && !contracts) contracts = await getJson("/api/bank/contracts").catch(() => null);
     if (k !== "getcard") shopPick = null; else myReqs = null;
+    if (k === "budget") budget = null;
     if (k === "banks" || k === "manage" || k === "getcard") inst = await getJson("/api/bank/institutions").catch(() => inst);
     if (data) draw();
     root.closest("#channel-panel")?.scrollTo?.(0, 0);
@@ -204,6 +207,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         h("div", {}, h("b", { text: `Week of ${fmtDate(b.week)}: ${money(b.cents - b.paid)} ${b.status === "overdue" ? "overdue" : "due"}` }), h("span", { class: "sx-sub", text: `${b.plots.length} plot${b.plots.length === 1 ? "" : "s"}, due ${fmtDate(b.dueAt)}` })),
         btn("Pay", () => act(`/api/bank/taxes/${b.id}/pay`, {}), "primary"))),
       taxed.length ? h("div", { class: "bk-parts" }, ...taxed.map((p) => h("div", {}, h("span", { text: `${p.label || "Plot"} · ${p.area.toLocaleString("en-US")} blocks` }), h("b", { text: `${money(p.tax)} a week` })))) : null,
+      h("div", { class: "sx-extra" }, btn("Where your tax goes", () => go("budget"))),
       howItWorks(rule + (t.startsAt && new Date(t.startsAt) > new Date() ? ` The first bills come on ${fmtDate(t.startsAt)}.` : "")));
   }
 
@@ -550,7 +554,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
   const M_TABS = {
     bank: [["overview", "Overview"], ["cards", "Card types"], ["customers", "Customers"], ["loans", "Loans"], ["places", "ATMs and branches"], ["settings", "Settings"]],
     network: [["overview", "Overview"], ["banks", "Banks using it"], ["settings", "Settings"]],
-    government: [["overview", "Overview"], ["settings", "Settings"]],
+    government: [["overview", "Overview"], ["budget", "Budget"], ["settings", "Settings"]],
   };
   const TYPE_NAMES = { bank: "Bank", network: "Card network", government: "Government" };
   const kpi = (label, value, sub, cls) => h("div", { class: `bk-kpi${cls ? ` ${cls}` : ""}` }, h("span", { text: label }), h("b", { text: value }), sub ? h("small", { text: sub }) : null);
@@ -616,7 +620,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         founder ? quick("send", "Hand over", () => transferDialog(x, refresh)) : null),
       h("div", { class: "bk-mtabs", role: "tablist" }, ...M_TABS[m.type].map(([k, l]) => h("button", { type: "button", role: "tab", class: "bk-mtab", "aria-selected": String(k === mtab), text: k === "cards" && (m.requests || []).some((r) => r.status === "pending") ? `${l} (${m.requests.filter((r) => r.status === "pending").length})` : l, onclick: () => { mtab = k; draw(); } }))));
     if (!M_TABS[m.type].some(([k]) => k === mtab)) mtab = "overview";
-    ({ overview: mOverview, cards: mCards, customers: mCustomers, loans: mLoans, places: mPlaces, banks: mNetBanks, settings: mSettings })[mtab](view, m, x, refresh);
+    ({ overview: mOverview, cards: mCards, customers: mCustomers, loans: mLoans, places: mPlaces, banks: mNetBanks, settings: mSettings, budget: mBudget })[mtab](view, m, x, refresh);
     if (overview.owner && mtab === "overview") view.append(section("Found another (server owner)", h("p", { class: "sx-desc", text: "Only you can found banks, card networks and the government. You name them, and you can hand any of them to a player later." }), foundBtns()));
   }
   const toggle = (label, sub, on, flip) => h("div", { class: "bk-toggle" }, h("div", {}, h("b", { text: label }), h("span", { class: "sx-sub", text: sub })),
@@ -801,7 +805,8 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       x.runs || inst.owner ? h("div", { class: "sx-extra" }, btn("Settings", () => instDialog(x, kind, reloadInst)), x.founder || inst.owner ? btn("Hand it over", () => transferDialog(x, reloadInst)) : null) : null);
     if (inst.networks.length || inst.owner) view.append(section("Card networks", inst.networks.length ? h("div", { class: "sx-list" }, ...inst.networks.map((n) => simple(n, "network", `${pctOf(n.feeBp)} of every purchase, from the card's bank`)))
       : h("p", { class: "sx-empty", text: "No card networks yet." })));
-    if (inst.governments.length || inst.owner) view.append(section("Government", inst.governments.length ? h("div", { class: "sx-list" }, ...inst.governments.map((g) => simple(g, "government", "Property tax goes here")))
+    if (inst.governments.length) view.append(h("div", { class: "sx-extra" }, btn("See the public budget: where tax money goes", () => go("budget"), "primary")));
+    if (inst.governments.length || inst.owner) view.append(section("Government", inst.governments.length ? h("div", { class: "sx-list" }, ...inst.governments.map((g) => simple(g, "government", "Taxes go here")))
       : h("p", { class: "sx-empty", text: "No government yet." })));
     if (inst.owner) view.append(section("Found one (server owner)", h("p", { class: "sx-desc", text: "Only you can found banks, card networks and the government. You name them, and you can hand any of them to another player later. They're private companies off the stock market; their money is in their company account (Business tab)." }),
       h("div", { class: "sx-extra" }, btn("Found a bank", () => foundDialog("bank", reloadInst), "primary"), btn("Found a card network", () => foundDialog("network", reloadInst)), btn("Set up the government", () => foundDialog("government", reloadInst)))));
@@ -893,6 +898,109 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       actions: [{ label: "Cancel" }, { label: "Hand it over", kind: "primary", onClick: () => act(`/api/bank/institutions/${x.id}/transfer`, { to: to.value }, after) }],
     });
   }
+  // ---------- Public budget: where the government's money comes from and where it goes ----------
+  let budget = null;
+  const loadBudget = async () => { try { budget = await getJson("/api/bank/budget"); } catch (e) { budget = { error: e.message }; } if (tab === "budget" || (tab === "manage" && mtab === "budget")) draw(); };
+  const budgetAct = async (path, payload) => { const r = await postJson(path, payload); toast?.(r.message || "Done."); budget = null; await loadBudget(); return r; };
+  const PROJECT_STATUS = { proposed: "Waiting for an answer", funded: "Funded, being built", declined: "Declined", done: "Built" };
+  function shareRows(rows, total, cls) {
+    if (!rows.length) return h("p", { class: "sx-empty", text: "Nothing in the last 30 days." });
+    return h("div", { class: "bk-bud" }, ...rows.map((r) => h("div", { class: "bk-bud-row" },
+      h("span", { class: "bk-bud-name", text: r.label }),
+      h("span", { class: "bk-bud-bar", "aria-hidden": "true" }, h("i", { class: cls, style: `width:${total ? Math.max(2, Math.round((r.cents / total) * 100)) : 0}%` })),
+      h("b", { text: money(r.cents) }))));
+  }
+  function projectRow(p, gov) {
+    const b = budget;
+    const btns = [];
+    if (gov && p.status === "proposed") btns.push(btn(`Fund ${money(p.cents)}`, () => answerProject(p, "fund"), "primary"), btn("Decline", () => answerProject(p, "decline")));
+    if (p.status === "funded" && (gov || (b.town?.mayor && b.town.id === p.townId))) btns.push(btn("Mark as built", () => confirmDo(`Is "${p.title}" built?`, "It shows as built on the public budget.", () => budgetAct(`/api/bank/budget/projects/${p.id}`, { action: "done" }))));
+    return h("div", { class: "bk-inst" },
+      h("div", { class: "bk-loan-top" }, h("div", {}, h("b", { text: `${p.title} · ${p.town}` }), h("span", { class: "sx-sub", text: `${money(p.cents)} · asked by ${p.by} · ${fmtDate(p.at)}` })),
+        h("span", { class: "bk-band", text: PROJECT_STATUS[p.status] || p.status })),
+      p.about ? h("p", { class: "sx-desc", text: p.about }) : null,
+      p.answer ? h("p", { class: "sx-sub", text: `Government: ${p.answer}` }) : null,
+      btns.length ? h("div", { class: "sx-extra" }, ...btns) : null);
+  }
+  function answerProject(p, action) {
+    const answer = h("input", { class: "input", id: "bk-pans", maxlength: 200, placeholder: action === "fund" ? "Optional: a note for the town" : "Why not? The mayor and everyone can see it." });
+    openDialog({
+      title: action === "fund" ? `Fund "${p.title}"?` : `Decline "${p.title}"?`,
+      body: h("div", { class: "bk-form" }, h("p", { class: "sx-desc", text: action === "fund" ? `${money(p.cents)} goes from the government's account to ${p.by}'s checking, for ${p.town}. It shows on the public budget.` : "The mayor is told, with your answer." }), field("Answer", answer)),
+      actions: [{ label: "Cancel" }, { label: action === "fund" ? "Fund it" : "Decline", kind: "primary", onClick: () => budgetAct(`/api/bank/budget/projects/${p.id}`, { action, answer: answer.value }) }],
+    });
+  }
+  function proposeDialog() {
+    const title = h("input", { class: "input", id: "bk-ptitle", maxlength: 60, placeholder: "e.g. A park by the town hall" });
+    const about = h("textarea", { class: "input", id: "bk-pabout", maxlength: 400, rows: 3, placeholder: "What you'll build and why it helps the town" });
+    const amount = h("input", { class: "input", id: "bk-pamt", inputmode: "decimal", placeholder: "$0.00", autocomplete: "off" });
+    openDialog({
+      title: `Ask ${budget.government.name} for a project`,
+      body: h("div", { class: "bk-form" }, field("Project", title), field("About it", about), field("How much it needs", amount, "If it's funded, the money goes to your checking, for the project. Everybody can see the request.")),
+      actions: [{ label: "Cancel" }, { label: "Send request", kind: "primary", onClick: () => budgetAct("/api/bank/budget/projects", { title: title.value, about: about.value, amount: dollarsIn(amount.value) }) }],
+    });
+  }
+  function spendDialog() {
+    const cats = (budget.categories || []).filter(([k]) => k !== "projects");
+    const cat = h("select", { class: "input", id: "bk-scat" }, ...cats.map(([k, l]) => h("option", { value: k, text: l })));
+    const to = h("select", { class: "input", id: "bk-sto" }, h("option", { value: "player", text: "A player" }), h("option", { value: "company", text: "A company" }));
+    const name = h("input", { class: "input", id: "bk-sname", maxlength: 32, placeholder: "Gamertag" });
+    to.addEventListener("change", () => { name.placeholder = to.value === "company" ? "Company name or ticker" : "Gamertag"; });
+    const amount = h("input", { class: "input", id: "bk-samt", inputmode: "decimal", placeholder: "$0.00", autocomplete: "off" });
+    const purpose = h("input", { class: "input", id: "bk-spur", maxlength: 120, placeholder: "e.g. First prize, winter build contest" });
+    openDialog({
+      title: "Pay from the budget",
+      body: h("div", { class: "bk-form" }, field("Category", cat), field("To", to), field("Who", name), field("Amount", amount, `The government has ${money(budget.government.balance)}.`),
+        field("What it's for", purpose, "Shown to everybody on the public budget.")),
+      actions: [{ label: "Cancel" }, { label: "Pay", kind: "primary", onClick: () => budgetAct("/api/bank/budget/spend", { category: cat.value, to: to.value, name: name.value, amount: dollarsIn(amount.value), purpose: purpose.value }) }],
+    });
+  }
+  function budgetView(view) {
+    if (!budget) { view.append(h("p", { class: "sx-empty", text: "Loading…" })); loadBudget(); return; }
+    if (budget.error) { view.append(h("p", { class: "sx-empty", text: budget.error })); return; }
+    const b = budget, g = b.government;
+    view.append(h("div", { class: "sx-extra" }, btn("← Banks and government", () => go("banks"))));
+    if (!g) { view.append(h("p", { class: "sx-empty", text: "There's no government yet. When the server owner sets one up, its budget shows here." })); return; }
+    const maxWk = Math.max(1, ...b.weeks.map((w) => Math.max(w.income, w.spent)));
+    view.append(
+      h("section", { class: "bk-hero" },
+        h("div", { class: "bk-hero-top" }, h("span", { class: "bk-hero-bank" }, h("i", { "aria-hidden": "true" }), h("b", { text: g.name })), h("span", { class: "sx-sub", text: `Run by ${g.owner}` })),
+        h("span", { class: "sx-k", text: "In the government's account" }),
+        h("b", { class: "bk-hero-num", title: moneyExact(g.balance), text: money(g.balance) }),
+        h("div", { class: "bk-hero-split" },
+          h("div", {}, h("span", { text: "In, 30 days" }), h("b", { class: "sx-up", text: money(b.month.income) })),
+          h("div", {}, h("span", { text: "Out, 30 days" }), h("b", { text: money(b.month.spent) })),
+          h("div", {}, h("span", { text: "All time in / out" }), h("b", { text: `${money(b.allTime.income)} / ${money(b.allTime.spent)}` })))),
+      section("The last 8 weeks",
+        h("div", { class: "bk-weeks", role: "img", "aria-label": b.weeks.map((w) => `Week of ${fmtDate(w.week)}: ${money(w.income)} in, ${money(w.spent)} out`).join("; ") },
+          ...b.weeks.map((w) => h("div", { class: "bk-week", title: `Week of ${fmtDate(w.week)}: ${money(w.income)} in, ${money(w.spent)} out` },
+            h("div", { class: "bk-week-bars" }, h("i", { class: "bk-in", style: `height:${Math.round((w.income / maxWk) * 100)}%` }), h("i", { class: "bk-out", style: `height:${Math.round((w.spent / maxWk) * 100)}%` })),
+            h("span", { text: fmtDate(w.week) })))),
+        h("div", { class: "bk-legend" }, h("span", {}, h("i", { class: "bk-in" }), "Money in"), h("span", {}, h("i", { class: "bk-out" }), "Money out"))),
+      section("Where the money comes from (30 days)", shareRows(b.income, b.month.income, "bk-in")),
+      section("Where it goes (30 days)", shareRows(b.spending, b.month.spent, "bk-out")),
+      section("Town projects",
+        h("p", { class: "sx-desc", text: "Mayors ask the government to fund projects for their town. Every request and answer is public." }),
+        b.town?.mayor ? h("div", { class: "sx-extra" }, btn(`Ask for a project for ${b.town.name}`, proposeDialog, "primary")) : null,
+        b.projects.length ? h("div", { class: "sx-list" }, ...b.projects.map((p) => projectRow(p, b.canManage))) : h("p", { class: "sx-empty", text: "No project requests yet." })),
+      section("Every payment",
+        b.payments.length ? h("div", { class: "bk-tx" }, ...b.payments.map((p) => h("div", { class: "bk-txrow" },
+          h("div", { class: "bk-txmain" }, h("b", { text: `${p.label}: ${p.purpose}` }), h("span", { class: "sx-sub", text: [`To ${p.to}`, p.by ? `by ${p.by}` : "", fmtWhen(p.at)].filter(Boolean).join(" · ") })),
+          h("b", { text: `−${money(p.cents)}` })))) : h("p", { class: "sx-empty", text: "The government hasn't spent anything yet." })),
+      b.canManage ? h("div", { class: "sx-extra" }, btn("Pay from the budget", spendDialog, "primary")) : null,
+      howItWorks("Property tax, the 1% trading tax on stock exchange sales and real estate agent licenses go into the government's account.",
+        "Whoever runs the government decides how to spend it. Every payment has a category and a reason, and shows here for everybody."));
+  }
+  function mBudget(view) {
+    if (!budget) { view.append(h("p", { class: "sx-empty", text: "Loading…" })); loadBudget(); return; }
+    if (budget.error || !budget.government) { view.append(h("p", { class: "sx-empty", text: budget.error || "No government." })); return; }
+    const open = budget.projects.filter((p) => p.status === "proposed");
+    view.append(
+      h("div", { class: "sx-extra" }, btn("Pay from the budget", spendDialog, "primary"), btn("Open the public budget", () => go("budget"))),
+      section(`Project requests${open.length ? ` (${open.length} waiting)` : ""}`, open.length ? h("div", { class: "sx-list" }, ...open.map((p) => projectRow(p, true))) : h("p", { class: "sx-empty", text: "No requests waiting. Mayors ask from the public budget page." })),
+      section("Where it goes (30 days)", shareRows(budget.spending, budget.month.spent, "bk-out")));
+  }
+
   function confirmDo(title, text, fn) {
     openDialog({ title, body: h("p", { text }), actions: [{ label: "Cancel" }, { label: "Yes", kind: "primary", onClick: fn }] });
   }
