@@ -300,8 +300,8 @@ async function takeInputs(sql, companyId, recipe, batches) {
 
 // ---------- factories ----------
 // Moves every finished order's goods into the warehouse. One statement claims the finished orders, so two readers can't both count them.
-export async function settle(sql, companyId) {
-  const done = await sql`UPDATE biz_factory_orders SET status = 'done' WHERE company_id = ${companyId}::bigint AND status = 'queued' AND ends_at <= now() RETURNING id, factory_id, recipe, batches`;
+export async function settle(sql, companyId, env = null) {
+  const done = await sql`UPDATE biz_factory_orders SET status = 'done' WHERE company_id = ${companyId}::bigint AND status = 'queued' AND ends_at <= now() RETURNING id, factory_id, recipe, batches, repeat, by_name`;
   for (const o of done) {
     const r = RECIPE[o.recipe];
     if (!r) continue;
@@ -310,8 +310,37 @@ export async function settle(sql, companyId) {
     await sql`UPDATE biz_factories SET made = made + ${n}::int WHERE id = ${Number(o.factory_id)}`;
     await goodsLog(sql, companyId, "made", r.out[0], n, "Factory", `${o.batches} × ${r.name}`);
     if (r.back) await stockAdd(sql, companyId, r.back[0], r.back[1] * Number(o.batches));
+    if (o.repeat) await again(sql, env, companyId, o, r);
   }
   return done.length;
+}
+// "Keep making this": a finished order that repeats queues the same order again, if the factory still stands, the warehouse has
+// the materials and room, and the license is still in force. Otherwise it stops and tells the Founder and Co-Founders why.
+async function again(sql, env, companyId, o, r) {
+  const batches = Number(o.batches);
+  const stop = async (why) => {
+    try {
+      const c = await loadActive(sql, companyId);
+      if (env) await tell(env, sql, await leadsOf(sql, c), `${c.name}: a factory stopped`, `${r.name} stopped repeating: ${why}`, `factory-stop-${o.factory_id}`, `/biz/#/m/${companyId}/goods`);
+    } catch (e) { console.error("factory stop notice failed", e?.message || e); }
+  };
+  const [f] = await sql`SELECT id FROM biz_factories WHERE id = ${Number(o.factory_id)}`;
+  if (!f) return;
+  const c = await loadActive(sql, companyId).catch(() => null);
+  if (!c) return;
+  try { await needLicense(sql, c, "factory"); } catch { return stop("the Factory license isn't active."); }
+  const queue = await sql`SELECT ends_at FROM biz_factory_orders WHERE factory_id = ${Number(o.factory_id)} AND status = 'queued' ORDER BY ends_at DESC`;
+  if (queue.length >= MAX_QUEUE) return;
+  const [{ have }] = await sql`SELECT COALESCE((SELECT count FROM biz_stock WHERE company_id = ${companyId} AND item = ${r.out[0]}), 0)::int AS have`;
+  if (have + r.out[1] * batches > MAX_ITEM_STOCK) return stop(`the warehouse is full of ${prettyItem(r.out[0])}. Sell some, then start it again.`);
+  try { await takeInputs(sql, companyId, r, batches); }
+  catch (e) { return stop(`not enough materials. ${String(e.message || "").split(". Bring")[0]}.`); }
+  const secs = orderSecs(r, batches, await workersOf(sql, companyId));
+  const startsAt = Math.max(Date.now(), queue.length ? new Date(queue[0].ends_at).getTime() : 0);
+  await sql`INSERT INTO biz_factory_orders (factory_id, company_id, recipe, batches, secs, starts_at, ends_at, by_name, repeat)
+            VALUES (${Number(o.factory_id)}::bigint, ${companyId}::bigint, ${r.id}::text, ${batches}::int, ${secs}::int, ${new Date(startsAt).toISOString()}::timestamptz,
+                    ${new Date(startsAt + secs * 1000).toISOString()}::timestamptz, ${o.by_name || "Repeat"}::text, true)`;
+  for (const [item, n] of r.in) await goodsLog(sql, companyId, "used", item, n * batches, "Repeat", `${batches} × ${r.name}`);
 }
 async function workersOf(sql, companyId) {
   const rows = await sql`SELECT title FROM company_employees WHERE company_id = ${companyId}::bigint`;
@@ -349,7 +378,7 @@ export async function factoryBuild(request, env, ctx, url, params) {
 export async function factoryClose(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "factory");
   const { id } = await company(sql, who, params.id, "founder");
-  await settle(sql, id);
+  await settle(sql, id, env);
   const [busy] = await sql`SELECT 1 AS x FROM biz_factory_orders WHERE factory_id = ${int(params.fid)}::bigint AND status = 'queued' LIMIT 1`;
   if (busy) throw new HttpError(409, "Finish or cancel its orders first.");
   const done = await sql`DELETE FROM biz_factories WHERE id = ${int(params.fid)}::bigint AND company_id = ${id} RETURNING name`;
@@ -374,7 +403,7 @@ export async function orderStart(request, env, ctx, url, params) {
   if (!(batches >= 1 && batches <= MAX_BATCHES)) throw new HttpError(400, `Make 1 to ${MAX_BATCHES} batches at a time.`);
   const [f] = await sql`SELECT * FROM biz_factories WHERE id = ${int(params.fid)}::bigint AND company_id = ${id}`;
   if (!f) throw new HttpError(404, "That factory isn't yours.");
-  await settle(sql, id);
+  await settle(sql, id, env);
   const queue = await sql`SELECT ends_at FROM biz_factory_orders WHERE factory_id = ${Number(f.id)} AND status = 'queued' ORDER BY ends_at DESC`;
   if (queue.length >= MAX_QUEUE) throw new HttpError(400, `${f.name} already has ${MAX_QUEUE} orders. Wait for one to finish.`);
   const out = recipe.out[1] * batches;
@@ -384,18 +413,29 @@ export async function orderStart(request, env, ctx, url, params) {
   const workers = await workersOf(sql, id);
   const secs = orderSecs(recipe, batches, workers);
   const startsAt = Math.max(Date.now(), queue.length ? new Date(queue[0].ends_at).getTime() : 0);
-  await sql`INSERT INTO biz_factory_orders (factory_id, company_id, recipe, batches, secs, starts_at, ends_at, by_name)
-            VALUES (${Number(f.id)}::bigint, ${id}::bigint, ${recipe.id}::text, ${batches}::int, ${secs}::int, ${new Date(startsAt).toISOString()}::timestamptz, ${new Date(startsAt + secs * 1000).toISOString()}::timestamptz, ${who.name}::text)`;
+  const repeat = Boolean(body.repeat);
+  await sql`INSERT INTO biz_factory_orders (factory_id, company_id, recipe, batches, secs, starts_at, ends_at, by_name, repeat)
+            VALUES (${Number(f.id)}::bigint, ${id}::bigint, ${recipe.id}::text, ${batches}::int, ${secs}::int, ${new Date(startsAt).toISOString()}::timestamptz, ${new Date(startsAt + secs * 1000).toISOString()}::timestamptz, ${who.name}::text, ${repeat}::boolean)`;
   for (const [item, n] of recipe.in) await goodsLog(sql, id, "used", item, n * batches, who.name, `${batches} × ${recipe.name}`);
   const mins = Math.ceil(secs / 60);
-  return json({ ok: true, message: `${f.name} is making ${out.toLocaleString()} ${prettyItem(recipe.out[0])}. Ready in about ${mins} minute${mins === 1 ? "" : "s"}${queue.length ? " after the orders before it" : ""}.` });
+  return json({ ok: true, message: `${f.name} is making ${out.toLocaleString()} ${prettyItem(recipe.out[0])}. Ready in about ${mins} minute${mins === 1 ? "" : "s"}${queue.length ? " after the orders before it" : ""}.${repeat ? " It starts again by itself each time it finishes, while there are materials." : ""}` });
+}
+
+// POST /api/industry/:id/orders/:oid/repeat { on }   (Founder, Co-Founders, Goods role): keep making it after it finishes, or stop after this one
+export async function orderRepeat(request, env, ctx, url, params) {
+  const { sql, who } = await start(request, env, "order");
+  const { id } = await company(sql, who, params.id, "lead", "goods");
+  const on = Boolean((await readJson(request)).on);
+  const [o] = await sql`UPDATE biz_factory_orders SET repeat = ${on}::boolean WHERE id = ${int(params.oid)}::bigint AND company_id = ${id} AND status = 'queued' RETURNING recipe`;
+  if (!o) throw new HttpError(404, "That order is already finished.");
+  return json({ ok: true, message: on ? `${RECIPE[o.recipe]?.name || "It"} will start again each time it finishes.` : "It stops after this order." });
 }
 
 // POST /api/industry/:id/orders/:oid/cancel   (Founder or Co-Founder): the raw materials go back to the warehouse
 export async function orderCancel(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "order");
   const { id } = await company(sql, who, params.id, "lead", "goods");
-  await settle(sql, id);
+  await settle(sql, id, env);
   const [o] = await sql`UPDATE biz_factory_orders SET status = 'cancelled' WHERE id = ${int(params.oid)}::bigint AND company_id = ${id} AND status = 'queued' RETURNING *`;
   if (!o) throw new HttpError(404, "That order is already finished.");
   const r = RECIPE[o.recipe];
@@ -478,6 +518,99 @@ export async function buy(request, env, ctx, url, params) {
   const seller = await loadActive(sql, Number(l.company_id)).catch(() => null);
   if (seller) await tell(env, sql, await leadsOf(sql, seller), `${c.name} bought ${count.toLocaleString()} ${prettyItem(l.item)}`, `${dollars(total)} is in ${seller.name}'s bank account.`, `wholesale-${l.id}`, `/biz/#/m/${seller.id}/goods`);
   return json({ ok: true, message: `Bought ${count.toLocaleString()} ${prettyItem(l.item)} for ${dollars(total)}. They're in ${c.name}'s warehouse: take them out in game to stock your shop.` });
+}
+
+// ---------- wholesale "wanted": buy orders ----------
+// A company posts what it wants to buy (item, price for one, how many). The whole amount is held from its bank account right away,
+// so sellers are always paid. Any company with the goods in its warehouse fills part or all of it; the money goes to the seller
+// (as company income) and the goods move warehouse to warehouse. Closing gives back what's still held.
+const MAX_WANTS = 5;
+const shapeWant = (w) => ({ id: Number(w.id), item: w.item, itemName: prettyItem(w.item), unit: Number(w.unit_cents), want: Number(w.want_count), left: Number(w.left_count),
+  open: w.open, at: w.created_at, by: w.by_name, buyer: w.name ? { id: Number(w.company_id), name: w.name, ticker: w.ticker, emoji: w.emoji || "" } : undefined });
+
+// POST /api/industry/:id/wanted { item, unit (cents), count }   (Founder, Co-Founders, Goods role)
+export async function wantAdd(request, env, ctx, url, params) {
+  const { sql, who } = await start(request, env, "wholesale");
+  const { c, id } = await company(sql, who, params.id, "lead", "goods");
+  const body = await readJson(request);
+  const item = String(body.item || "").trim().toLowerCase();
+  if (!ITEM_RE.test(item)) throw new HttpError(400, "Pick an item from the list.");
+  const count = int(body.count), unit = Math.round(Number(body.unit));
+  if (!(count >= 1 && count <= MAX_ITEM_STOCK)) throw new HttpError(400, `Ask for 1 to ${MAX_ITEM_STOCK.toLocaleString()}.`);
+  if (!(unit >= MIN_UNIT && unit <= MAX_UNIT)) throw new HttpError(400, `The price of one is between $0.01 and ${dollars(MAX_UNIT)}.`);
+  const total = count * unit;
+  if (total > 1_000_000_000) throw new HttpError(400, "That's too much for one order. Ask for fewer.");
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM biz_wholesale_wants WHERE company_id = ${id} AND open`;
+  if (n >= MAX_WANTS) throw new HttpError(400, `A company can have ${MAX_WANTS} buy orders open.`);
+  const acct = await companyAccount(sql, id, c.name);
+  if ((await take(sql, acct.id, total, "wholesale", `Held for a buy order: ${count}× ${prettyItem(item)}`)) === null) throw new HttpError(409, `${c.name}'s bank account needs ${dollars(total)} to hold for this order.`);
+  await sql`INSERT INTO biz_wholesale_wants (company_id, item, unit_cents, want_count, left_count, held_cents, by_name)
+            VALUES (${id}::bigint, ${item}::text, ${unit}::bigint, ${count}::int, ${count}::int, ${total}::bigint, ${who.name}::text)`;
+  await logCo(sql, id, who.name, "buy order", `${count}× ${prettyItem(item)} at ${dollars(unit)}`);
+  return json({ ok: true, message: `Posted: ${c.name} wants ${count.toLocaleString()} ${prettyItem(item)} at ${dollars(unit)} each. ${dollars(total)} is held from the bank account until it's filled or you close it.` });
+}
+
+// POST /api/industry/:id/wanted/:wid/close   (the buyer): what's still held goes back to the bank account
+export async function wantClose(request, env, ctx, url, params) {
+  const { sql, who } = await start(request, env, "wholesale");
+  const { c, id } = await company(sql, who, params.id, "lead", "goods");
+  const [w] = await sql`WITH old AS (SELECT id, held_cents FROM biz_wholesale_wants WHERE id = ${int(params.wid)}::bigint AND company_id = ${id} AND open FOR UPDATE)
+                        UPDATE biz_wholesale_wants x SET open = false, closed_at = now(), held_cents = 0, left_count = 0 FROM old WHERE x.id = old.id AND x.open RETURNING x.item, old.held_cents AS back`;
+  if (!w) throw new HttpError(404, "That buy order is already closed.");
+  const back = Number(w.back || 0);
+  if (back > 0) { const acct = await companyAccount(sql, id, c.name); await credit(sql, acct.id, back, "wholesale", `Buy order closed: ${prettyItem(w.item)}`, `want-close:${params.wid}`); }
+  return json({ ok: true, message: back > 0 ? `Closed. ${dollars(back)} went back to ${c.name}'s bank account.` : "Closed." });
+}
+
+// POST /api/industry/:id/wanted/:wid/fill { count }   (the SELLING company :id; Founder, Co-Founders, Goods role)
+export async function wantFill(request, env, ctx, url, params) {
+  const { sql, who } = await start(request, env, "wholesale");
+  const { c, id } = await company(sql, who, params.id, "lead", "goods");
+  const count = int((await readJson(request)).count);
+  const [w] = await sql`SELECT w.*, b.name AS buyer_name FROM biz_wholesale_wants w JOIN companies b ON b.id = w.company_id
+                         WHERE w.id = ${int(params.wid)}::bigint AND w.open AND b.status = 'active'`;
+  if (!w) throw new HttpError(404, "That buy order is filled or closed.");
+  if (Number(w.company_id) === id) throw new HttpError(400, "That's your own buy order.");
+  if (!(count >= 1 && count <= Number(w.left_count))) throw new HttpError(400, `Sell 1 to ${Number(w.left_count).toLocaleString()}.`);
+  if (!(await companyBank(sql, id)).banked) throw new HttpError(409, `${c.name} needs a bank account to be paid. Open one in #Bank > Business.`);
+  const [{ have }] = await sql`SELECT COALESCE((SELECT count FROM biz_stock WHERE company_id = ${Number(w.company_id)} AND item = ${w.item}), 0)::int AS have`;
+  if (have + count > MAX_ITEM_STOCK) throw new HttpError(409, `${w.buyer_name}'s warehouse has no room for that many.`);
+  const total = count * Number(w.unit_cents);
+  if (!(await stockTake(sql, id, w.item, count))) throw new HttpError(409, `Your warehouse doesn't have ${count.toLocaleString()} ${prettyItem(w.item)}.`);
+  // claim the share of the order (and its held money) in one statement
+  const got = await sql`UPDATE biz_wholesale_wants SET left_count = left_count - ${count}::int, held_cents = held_cents - ${total}::bigint,
+                          open = (left_count - ${count}::int) > 0, closed_at = CASE WHEN left_count - ${count}::int > 0 THEN NULL ELSE now() END
+                         WHERE id = ${Number(w.id)} AND open AND left_count >= ${count}::int AND held_cents >= ${total}::bigint RETURNING left_count`;
+  if (!got.length) { await stockAdd(sql, id, w.item, count); throw new HttpError(409, "Someone else filled it first. Nothing was taken."); }
+  await stockAdd(sql, Number(w.company_id), w.item, count);
+  const [sale] = await sql`INSERT INTO biz_wholesale_sales (listing_id, seller_id, buyer_id, item, count, total_cents, by_name)
+                           VALUES (NULL, ${id}::bigint, ${Number(w.company_id)}::bigint, ${w.item}::text, ${count}::int, ${total}::bigint, ${who.name}::text) RETURNING id`;
+  await goodsLog(sql, id, "sold", w.item, count, who.name, `To ${w.buyer_name}'s buy order for ${dollars(total)}`);
+  await goodsLog(sql, Number(w.company_id), "bought", w.item, count, who.name, `From ${c.name} (buy order) for ${dollars(total)}`);
+  const { companyIncome } = await import("./bank.js");
+  await companyIncome(env, sql, id, total, "wholesale", `Wholesale: ${count}× ${prettyItem(w.item)} to ${w.buyer_name}`, `want-sale:${sale.id}`);
+  const buyer = await loadActive(sql, Number(w.company_id)).catch(() => null);
+  if (buyer) await tell(env, sql, await leadsOf(sql, buyer), `${c.name} sold you ${count.toLocaleString()} ${prettyItem(w.item)}`,
+    Number(got[0].left_count) > 0 ? `${Number(got[0].left_count).toLocaleString()} still wanted.` : "Your buy order is complete.", `want-${w.id}`, `/biz/#/m/${Number(w.company_id)}/goods`);
+  return json({ ok: true, message: `Sold ${count.toLocaleString()} ${prettyItem(w.item)} to ${w.buyer_name} for ${dollars(total)}. The money is in ${c.name}'s bank account.` });
+}
+
+// GET /api/industry/wanted?q=   every open buy order (public companies)
+export async function wanted(request, env, ctx, url) {
+  const sql = getDb(env);
+  await me(request, env, sql);
+  const q = String(url.searchParams.get("q") || "").trim().toLowerCase().replace(/[^a-z0-9 _]/g, "").slice(0, 40).replace(/ /g, "_");
+  const rows = await sql`SELECT w.*, c.name, c.ticker, c.emoji FROM biz_wholesale_wants w JOIN companies c ON c.id = w.company_id
+                          WHERE w.open AND w.left_count > 0 AND c.status = 'active' AND c.frozen_at IS NULL AND c.visibility = 'public'
+                            AND (${q} = '' OR w.item LIKE ${`%${q}%`}) ORDER BY w.item, w.unit_cents DESC, w.id LIMIT 100`;
+  return json({ ok: true, wants: rows.map(shapeWant) });
+}
+
+// Every few minutes: finish factory orders while nobody looks, so "keep making" goes on and goods arrive on time.
+export async function cron(env) {
+  const sql = getDb(env);
+  const due = await sql`SELECT DISTINCT company_id FROM biz_factory_orders WHERE status = 'queued' AND ends_at <= now() LIMIT 50`.catch(() => []);
+  for (const r of due) { try { await settle(sql, Number(r.company_id), env); } catch (e) { console.error("factory settle failed", e?.message || e); } }
 }
 
 // ---------- the in-game warehouse door (plugin secret) ----------
@@ -693,9 +826,9 @@ export async function takeRoyalty(sql, companyId, cents, kind, acctId) {
 export async function view(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env);
   const { c, id, role, lead } = await company(sql, who, params.id, "team");
-  await settle(sql, id);
+  await settle(sql, id, env);
   await expireLicenses(sql);
-  const [cfg, lic, permits, factories, orders, stock, listings, log, branches, franchises, apps, brand, workers, sales] = await Promise.all([
+  const [cfg, lic, permits, factories, orders, stock, listings, log, branches, franchises, apps, brand, workers, sales, wants] = await Promise.all([
     settings(sql),
     sql`SELECT * FROM biz_licenses WHERE company_id = ${id} AND (status IN ('pending', 'active') OR created_at > now() - interval '60 days') ORDER BY id DESC`,
     sql`SELECT p.*, c.name AS company_name, c.ticker FROM biz_permits p LEFT JOIN companies c ON c.id = p.company_id WHERE p.company_id = ${id} ORDER BY p.id DESC LIMIT 30`,
@@ -711,6 +844,7 @@ export async function view(request, env, ctx, url, params) {
     workersOf(sql, id),
     sql`SELECT s.*, b.name AS buyer, se.name AS seller FROM biz_wholesale_sales s LEFT JOIN companies b ON b.id = s.buyer_id LEFT JOIN companies se ON se.id = s.seller_id
          WHERE s.seller_id = ${id} OR s.buyer_id = ${id} ORDER BY s.id DESC LIMIT 20`,
+    sql`SELECT * FROM biz_wholesale_wants WHERE company_id = ${id} AND (open OR closed_at > now() - interval '14 days') ORDER BY open DESC, id DESC LIMIT 20`.catch(() => []),
   ]);
   const held = (await licensesOf(sql, [id])).get(id) || new Set();
   const { perms } = await permsOf(sql, c, who.xuid);
@@ -723,9 +857,9 @@ export async function view(request, env, ctx, url, params) {
         const r = RECIPE[o.recipe] || { name: o.recipe, out: ["", 0] };
         const s = new Date(o.starts_at).getTime(), e = new Date(o.ends_at).getTime();
         return { id: Number(o.id), recipe: o.recipe, name: r.name, batches: Number(o.batches), out: r.out[1] * Number(o.batches), item: r.out[0], startsAt: o.starts_at, endsAt: o.ends_at,
-          running: s <= now, progress: s <= now ? Math.min(1, (now - s) / Math.max(1, e - s)) : 0, by: o.by_name };
+          running: s <= now, progress: s <= now ? Math.min(1, (now - s) / Math.max(1, e - s)) : 0, by: o.by_name, repeat: Boolean(o.repeat) };
       }) })),
-    stock, listings: listings.map(shapeListing), log: log.map((l) => ({ kind: l.kind, item: l.item, itemName: prettyItem(l.item), count: Number(l.count), actor: l.actor, memo: l.memo, at: l.created_at })),
+    stock, listings: listings.map(shapeListing), wants: wants.map(shapeWant), log: log.map((l) => ({ kind: l.kind, item: l.item, itemName: prettyItem(l.item), count: Number(l.count), actor: l.actor, memo: l.memo, at: l.created_at })),
     sales: sales.map((s) => ({ item: prettyItem(s.item), count: Number(s.count), total: Number(s.total_cents), sold: Number(s.seller_id) === id, other: Number(s.seller_id) === id ? s.buyer : s.seller, at: s.created_at })),
     branches: branches.map((b) => ({ id: Number(b.id), name: b.name, place: b.place, where: b.x != null ? { dim: b.dim, x: b.x, y: b.y, z: b.z } : null, manager: b.manager_name, at: b.created_at })),
     franchising: { open: Boolean(c.franchise_open), royalty: Number(c.royalty_bp) / 100, fee: Number(c.franchise_fee_cents), pitch: c.franchise_pitch },
@@ -734,7 +868,7 @@ export async function view(request, env, ctx, url, params) {
     brand: brand[0] ? { id: Number(brand[0].id), name: brand[0].name, ticker: brand[0].ticker, emoji: brand[0].emoji || "", royalty: Number(brand[0].royalty_bp) / 100, since: c.franchise_since } : null,
     workers, boost: workersBoost(workers),
     rules: { licenses: LICENSES, permits: PERMITS, licenseDays: LICENSE_DAYS, permitMaxDays: PERMIT_MAX_DAYS, permitAheadDays: PERMIT_AHEAD_DAYS, factoryPrice: FACTORY_PRICE, maxFactories: MAX_FACTORIES,
-      maxQueue: MAX_QUEUE, maxBatches: MAX_BATCHES, maxListings: MAX_LISTINGS, maxBranches: MAX_BRANCHES, maxRoyalty: MAX_ROYALTY_BP / 100, maxFranchiseFee: MAX_FRANCHISE_FEE, maxWorkers: MAX_WORKERS },
+      maxQueue: MAX_QUEUE, maxBatches: MAX_BATCHES, maxListings: MAX_LISTINGS, maxWants: MAX_WANTS, maxBranches: MAX_BRANCHES, maxRoyalty: MAX_ROYALTY_BP / 100, maxFranchiseFee: MAX_FRANCHISE_FEE, maxWorkers: MAX_WORKERS },
     recipes: RECIPES,
   });
 }
@@ -901,6 +1035,7 @@ export const routes = [
   ["GET", "/api/industry/me", mine],
   ["GET", "/api/industry/openings", openings],
   ["GET", "/api/industry/wholesale", market],
+  ["GET", "/api/industry/wanted", wanted],
   ["GET", "/api/industry/franchises", brands],
   ["GET", "/api/industry/admin", adminView],
   ["POST", "/api/industry/admin/settings", adminSettings],
@@ -917,8 +1052,12 @@ export const routes = [
   ["POST", "/api/industry/:id/factories/:fid/close", factoryClose],
   ["POST", "/api/industry/:id/factories/:fid/orders", orderStart],
   ["POST", "/api/industry/:id/orders/:oid/cancel", orderCancel],
+  ["POST", "/api/industry/:id/orders/:oid/repeat", orderRepeat],
   ["POST", "/api/industry/:id/wholesale", listingAdd],
   ["POST", "/api/industry/:id/wholesale/buy", buy],
+  ["POST", "/api/industry/:id/wanted", wantAdd],
+  ["POST", "/api/industry/:id/wanted/:wid/close", wantClose],
+  ["POST", "/api/industry/:id/wanted/:wid/fill", wantFill],
   ["POST", "/api/industry/:id/wholesale/:lid/close", listingClose],
   ["POST", "/api/industry/:id/branches", branchSave],
   ["POST", "/api/industry/:id/branches/:bid/close", branchClose],

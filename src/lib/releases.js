@@ -2075,6 +2075,14 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
     title: "Change many card types at once",
     body: `Banks can now update several card types in one go. In #Bank > Manage > Card types, tap Change many at once, pick what to change (the back, the layout, colours, the accent, lettering, or metal and shine), copy it from one of your card types or a new design, and choose which card types get it. Only the parts you pick change; everything else stays as each card was designed. You see every card before and after, and can undo the change right after.`,
   },
+  {
+    id: "2026-12-22-biz-run-it-remotely",
+    title: "Galaxy Business: Run your company from anywhere",
+    body: `You can do more with your company in Galaxy Business when you're not in game:
+- **While you were away:** the HQ shows what happened since you last looked, like orders, invoices paid, factory output and new applications.
+- **Keep making this:** factory orders can repeat by themselves while the warehouse has the materials. You get a notification if one stops.
+- **Buy orders:** post what your company needs at your price, and other companies sell it to you. The money is held safely until it's filled or you close the order. You can also sell your goods into other companies' buy orders.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

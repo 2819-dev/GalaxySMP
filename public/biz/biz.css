@@ -271,3 +271,4 @@ body.biz .sx-role-founder { background: var(--btn-grad); color: #fff; }
 .biz-shift small { color: var(--text-3); font-size: 12.5px; }
 .biz-shift.now { border-color: #16a34a; }
 .biz-next { margin: 10px 0 0; font-weight: 600; font-size: 14px; }
+.biz-away-ic { display: inline-block; width: 1.6em; }

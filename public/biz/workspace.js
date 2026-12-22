@@ -202,6 +202,11 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
       const card = (title, aside, ...kids) => h("section", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: title }), aside || null), ...kids);
       const parts = [];
       const toSection = (sec) => toolsSection(id, sec);
+      if (d.away && d.away.lines.length) {
+        const ago = Math.round((Date.now() - new Date(d.away.since).getTime()) / 3600000);
+        parts.push(card("While you were away", h("span", { class: "biz-soft", text: ago >= 48 ? `last ${Math.round(ago / 24)} days` : `last ${Math.max(1, ago)} hours` }),
+          h("div", { class: "biz-list" }, ...d.away.lines.map((x) => h("a", { class: "biz-row", href: go(x.tab) }, h("b", {}, h("span", { class: "biz-away-ic", "aria-hidden": "true", text: x.icon }), x.text), h("span", { "aria-hidden": "true", text: "›" }))))));
+      }
       parts.push(card("Needs you", d.needs.length ? h("span", { class: "biz-hq-count", text: String(d.needs.length) }) : null,
         d.needs.length ? h("div", { class: "biz-list" }, ...d.needs.map((x) => h("a", { class: `biz-row${x.urgent ? " urgent" : ""}`, href: go(x.tab), onclick: () => toSection(x.section) }, h("b", { text: x.text }), h("span", { text: "Open →" }))))
           : h("p", { class: "biz-soft", text: "You're all caught up. Nothing needs you right now." })));

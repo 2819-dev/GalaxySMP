@@ -85,9 +85,9 @@ export function mountGoods(el, ctx) {
         h("div", { class: "ind-factory-head" }, h("div", {}, h("b", { text: f.name }), h("small", { text: `${f.made.toLocaleString()} items made · ${busy ? `${busy} order${busy === 1 ? "" : "s"}` : "idle"}` })),
           h("div", { class: "tm-btns" }, factoryOk && busy < R.maxQueue ? btn("Start an order", () => orderDialog(api, f), "primary") : null, d.isFounder && !busy ? btn("Close", () => closeFactory(api, f)) : null)),
         busy ? list(f.orders.map((o) => h("div", { class: "tm-row col" },
-          h("div", { class: "tm-who" }, h("div", {}, h("b", { text: `${o.out.toLocaleString()} ${pretty(o.item)}` }), h("small", { text: `${o.batches} × ${o.name} · ${o.running ? `ready in ${left(o.endsAt)}` : `starts in ${left(o.startsAt)}`} · by ${o.by}` }))),
+          h("div", { class: "tm-who" }, h("div", {}, h("b", { text: `${o.out.toLocaleString()} ${pretty(o.item)}` }), h("small", { text: `${o.batches} × ${o.name} · ${o.running ? `ready in ${left(o.endsAt)}` : `starts in ${left(o.startsAt)}`} · by ${o.by}${o.repeat ? " · keeps making" : ""}` }))),
           o.running ? h("div", { class: "ind-bar", role: "progressbar", "aria-valuenow": String(Math.round(o.progress * 100)), "aria-valuemin": "0", "aria-valuemax": "100" }, h("i", { style: `width:${Math.round(o.progress * 100)}%` })) : null,
-          goodsOk(d) ? h("div", { class: "tm-btns" }, btn("Cancel", () => api.act(`${base}/orders/${o.id}/cancel`))) : null))) : null);
+          goodsOk(d) ? h("div", { class: "tm-btns" }, btn(o.repeat ? "Stop repeating" : "Keep making", () => api.act(`${base}/orders/${o.id}/repeat`, { on: !o.repeat })), btn("Cancel", () => api.act(`${base}/orders/${o.id}/cancel`))) : null))) : null);
     });
     out.push(card("Factories", d.lead && factoryOk && d.factories.length < R.maxFactories ? btn(`Build a factory (${money(R.factoryPrice)})`, () => buildDialog(api), "primary") : null,
       !factoryOk ? h("div", { class: "tm-note" }, h("b", { text: "You need a Factory license" }), h("span", { text: "The government issues it. Apply in the Licenses tab, then build your first factory here." }), h("a", { class: "btn btn-primary", href: `#/m/${api.cid}/licenses`, text: "Open Licenses" })) : null,
@@ -105,6 +105,12 @@ export function mountGoods(el, ctx) {
       mine.length ? list(mine.map((l) => row(`${l.left.toLocaleString()} ${l.itemName}`, `${moneyExact(l.unit)} each${l.minBuy > 1 ? ` · at least ${l.minBuy}` : ""} · ${l.sold.toLocaleString()} sold`, goodsOk(d) ? btn("Close", () => api.act(`${base}/wholesale/${l.id}/close`)) : null)))
         : empty("Nothing listed. Sell goods from your warehouse to shops: tap Sell wholesale next to an item."),
       fine("Shops buy with their company's bank account. The money goes into yours and the goods go into their warehouse.")));
+    const wants = (d.wants || []).filter((w) => w.open);
+    out.push(card("Your buy orders", goodsOk(d) ? h("span", { class: "tm-btns" }, btn("Sell to buy orders", () => wantedDialog(api)), wants.length < R.maxWants ? btn("Post a buy order", () => wantDialog(api), "primary") : null) : null,
+      wants.length ? list(wants.map((w) => row(`${w.left.toLocaleString()} of ${w.want.toLocaleString()} ${w.itemName} wanted`, `${moneyExact(w.unit)} each · ${moneyExact(w.left * w.unit)} held · by ${w.by}`,
+        w.left < w.want ? chip(`${(w.want - w.left).toLocaleString()} bought`, "ok") : null, goodsOk(d) ? btn("Close", () => api.act(`${base}/wanted/${w.id}/close`)) : null)))
+        : empty("No buy orders. Post what you need and other companies sell it to you, even while you're offline."),
+      fine("The money for a buy order is held from your company's bank account when you post it, so sellers are always paid. What isn't bought comes back when you close it.")));
     if (d.sales.length) out.push(card("Wholesale history", null, list(d.sales.map((s) => row(`${s.sold ? "Sold" : "Bought"} ${s.count.toLocaleString()} ${s.item}`, `${s.sold ? "to" : "from"} ${s.other || "a company"} · ${date(s.at)}`, chip(money(s.total), s.sold ? "ok" : ""))))));
     if (d.log.length) out.push(card("Warehouse log", null, list(d.log.slice(0, 20).map((l) => row(`${{ in: "In", out: "Out", made: "Made", used: "Used", listed: "Listed", returned: "Back", bought: "Bought", sold: "Sold" }[l.kind] || l.kind}: ${l.count.toLocaleString()} ${l.itemName}`, `${l.actor} · ${l.memo} · ${date(l.at)}`)))));
     return out;
@@ -135,8 +141,10 @@ function orderDialog(api, f) {
     info.textContent = `Uses ${r.in.map(([i, k]) => `${(k * n).toLocaleString()} ${pretty(i)} (have ${(have.get(i) || 0).toLocaleString()})`).join(" and ")}. Makes ${(r.out[1] * n).toLocaleString()} ${pretty(r.out[0])} in about ${Math.ceil(secs / 60)} min.`;
   };
   pick.addEventListener("change", show); batches.addEventListener("input", show); show();
-  openDialog({ title: `Start an order at ${f.name}`, body: h("div", { class: "form" }, field("Make", pick), field("Batches", batches, `1 to ${d.rules.maxBatches}`), info),
-    actions: [{ label: "Cancel" }, { label: "Start", kind: "primary", onClick: () => api.act(`/api/industry/${api.cid}/factories/${f.id}/orders`, { recipe: pick.value, batches: Number(batches.value) }, true) }] });
+  const repeat = h("input", { type: "checkbox" });
+  openDialog({ title: `Start an order at ${f.name}`, body: h("div", { class: "form" }, field("Make", pick), field("Batches", batches, `1 to ${d.rules.maxBatches}`), info,
+      h("label", { class: "ind-check" }, repeat, h("span", {}, h("b", { text: "Keep making this" }), h("small", { text: "When it finishes, the same order starts again by itself while the warehouse has the materials. You get a notification if it stops." })))),
+    actions: [{ label: "Cancel" }, { label: "Start", kind: "primary", onClick: () => api.act(`/api/industry/${api.cid}/factories/${f.id}/orders`, { recipe: pick.value, batches: Number(batches.value), repeat: repeat.checked }, true) }] });
 }
 function listDialog(api, s) {
   const count = input({ type: "number", min: 1, max: s.count, value: String(s.count) });
@@ -166,6 +174,50 @@ function buyDialog(api, l) {
   n.addEventListener("input", show); show();
   openDialog({ title: `Buy ${l.itemName} from ${l.seller.name}`, body: h("div", { class: "form" }, field(`How many (${l.minBuy} to ${l.left.toLocaleString()})`, n), total),
     actions: [{ label: "Cancel" }, { label: "Buy", kind: "primary", onClick: () => api.act(`/api/industry/${api.cid}/wholesale/buy`, { listing: l.id, count: Number(n.value) }, true) }] });
+}
+
+// every item a buy order can ask for: what the recipes use and make, and what's in the warehouse
+function itemChoices(d) {
+  const ids = new Set(d.stock.map((s) => s.item));
+  for (const r of d.recipes) { for (const [i] of r.in) ids.add(i); ids.add(r.out[0]); }
+  return [...ids].sort((a, b) => pretty(a).localeCompare(pretty(b))).map((i) => [i, pretty(i)]);
+}
+function wantDialog(api) {
+  const choices = itemChoices(api.data);
+  const item = select("ind-want-item", choices, choices[0]?.[0]);
+  const count = input({ type: "number", min: 1, value: "64" }), unit = input({ type: "number", min: 0.01, step: "0.01", value: "1" });
+  const total = h("p", { class: "text-2", style: "margin:0" });
+  const show = () => { total.textContent = `${moneyExact(Math.max(0, Math.floor(Number(count.value) || 0)) * Math.round((Number(unit.value) || 0) * 100))} is held from your company's bank account now.`; };
+  count.addEventListener("input", show); unit.addEventListener("input", show); show();
+  openDialog({ title: "Post a buy order", body: h("div", { class: "form" }, field("Item", item), h("div", { class: "ind-two" }, field("How many", count), field("Price for one, in dollars", unit)), total,
+      fine("Companies that have it sell to you from their warehouse. The goods land in yours.")),
+    actions: [{ label: "Cancel" }, { label: "Post", kind: "primary", onClick: () => api.act(`/api/industry/${api.cid}/wanted`, { item: item.value, count: Number(count.value), unit: Math.round(Number(unit.value) * 100) }, true) }] });
+}
+async function wantedDialog(api) {
+  const have = new Map(api.data.stock.map((s) => [s.item, s.count]));
+  const q = input({ type: "search", placeholder: "Search items, like iron or bread", maxlength: 40 });
+  const box = h("div", { class: "tm-list ind-market" }, empty("Loading…"));
+  const load = async () => {
+    try {
+      const d = await getJson(`/api/industry/wanted?q=${encodeURIComponent(q.value)}`);
+      const rows = d.wants.filter((w) => w.buyer.id !== api.cid).sort((a, b) => (have.get(b.item) || 0 ? 1 : 0) - (have.get(a.item) || 0 ? 1 : 0));
+      box.replaceChildren(...(rows.length ? rows.map((w) => row(`${w.itemName} · ${moneyExact(w.unit)} each`,
+        `${w.buyer.emoji ? `${w.buyer.emoji} ` : ""}${w.buyer.name} wants ${w.left.toLocaleString()} · you have ${(have.get(w.item) || 0).toLocaleString()}`,
+        have.get(w.item) ? btn("Sell", () => fillDialog(api, w, have.get(w.item)), "primary") : null)) : [empty("Nobody is asking for that right now.")]));
+    } catch (e) { box.replaceChildren(empty(e.message || "Couldn't load.")); }
+  };
+  let t = null; q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(load, 300); });
+  openDialog({ title: "Buy orders from other companies", body: h("div", { class: "form" }, q, box, fine("Sell from your warehouse straight into another company's buy order. You're paid into your company's bank account right away.")), actions: [{ label: "Done" }] });
+  load();
+}
+function fillDialog(api, w, mine) {
+  const max = Math.min(w.left, mine);
+  const n = input({ type: "number", min: 1, max, value: String(max) });
+  const total = h("p", { class: "text-2", style: "margin:0" });
+  const show = () => { total.textContent = `You get ${moneyExact(Math.max(0, Math.floor(Number(n.value) || 0)) * w.unit)}.`; };
+  n.addEventListener("input", show); show();
+  openDialog({ title: `Sell ${w.itemName} to ${w.buyer.name}`, body: h("div", { class: "form" }, field(`How many (1 to ${max.toLocaleString()})`, n), total),
+    actions: [{ label: "Cancel" }, { label: "Sell", kind: "primary", onClick: () => api.act(`/api/industry/${api.cid}/wanted/${w.id}/fill`, { count: Number(n.value) }, true) }] });
 }
 
 // ======================= Locations =======================
