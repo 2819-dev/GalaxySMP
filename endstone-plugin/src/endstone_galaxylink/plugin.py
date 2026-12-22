@@ -326,6 +326,8 @@ class GalaxyLink(Plugin):
         self.business = Business(self)
         from endstone_galaxylink.gov import Government
         self.gov = Government(self)  # /government: agencies, laws, petitions, papers (website: routes/government.js)
+        from endstone_galaxylink.govrecords import Records
+        self.govrecords = Records(self)  # licenses, cars and fines for the Government app
         from endstone_galaxylink.industry import Industry
         self.industry = Industry(self)  # /business > Goods, Licenses, Locations; Find a job (website: routes/industry.js)
         from endstone_galaxylink.bank import Bank
@@ -558,6 +560,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, lambda: self.server.dispatch_command(self.server.command_sender, "gamerule showdaysplayed false"), delay=40)
         self.server.scheduler.run_task(self, self._safe("economy.tick", self.economy.tick), delay=HUD_TICKS, period=HUD_TICKS)
         self.server.scheduler.run_task(self, self._safe("bank.tick", self.bank.tick), delay=300, period=200)
+        self.server.scheduler.run_task(self, self._safe("govrecords.tick", self.govrecords.tick), delay=600, period=200)
         self.server.scheduler.run_task(self, self._safe("police.tick", self.police.tick), delay=100, period=20)  # prisoners, overdue fines
         self.server.scheduler.run_task(self, self._safe("npcs.tick", self.npcs.tick), delay=HOLD_TICKS, period=HOLD_TICKS)
         self.server.scheduler.run_task(self, self._safe("plans.tick", self.plans.tick), delay=CHECK_TICKS, period=CHECK_TICKS)
