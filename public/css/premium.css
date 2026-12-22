@@ -738,3 +738,22 @@ a.bk-link { text-decoration: none; }
 .bk-backnote-xl { font-size: max(5.5px, 2cqw); line-height: 1.28; max-width: 100%; }
 .bk-dnotebox { resize: vertical; min-height: 70px; font: inherit; }
 .bk-dsecbody > .sx-sub { white-space: normal; }
+
+/* Change many card types at once */
+.bk-cardshead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.bk-cardshead > .sx-desc { flex: 1 1 260px; margin: 0; }
+.bk-bulk { display: grid; gap: 18px; min-width: 0; }
+.bk-bulkstep { display: grid; gap: 8px; }
+.bk-bulkchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bk-bulkprevhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bk-bulkgrid { display: grid; gap: 12px; max-height: 46vh; overflow: auto; padding-right: 4px; }
+.bk-bulkrow { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; }
+.bk-bulkpair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.bk-bulkpair small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.bk-bulkarrow { color: var(--muted); }
+.bk-bulkcard { overflow: hidden; border-radius: 12px; }
+.bk-bulkin { width: 360px; transform-origin: 0 0; }
+.bk-bulkin > .bk-cardart { width: 100%; max-width: none; }
+.bk-bulkin > .bk-cardback { display: flex; }
+.bk-bulkundo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel, transparent); }
+.bk-bulkundo > span { flex: 1 1 200px; }

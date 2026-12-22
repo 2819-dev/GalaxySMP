@@ -176,6 +176,25 @@ export const PARTS = [
   { key: "corners", group: "Card shape", label: "Corners", def: "round", opts: [{ id: "round", name: "Rounded" }, { id: "sharp", name: "Sharp" }, { id: "soft", name: "Extra round" }] },
 ];
 
+// Groups of a design that a bank can copy onto many card types at once (#Bank > Manage > Card types > Change many).
+export const DESIGN_GROUPS = [
+  { id: "back", name: "Back of the card", keys: ["back"] },
+  { id: "layout", name: "Layout (where parts go, sizes, corners)", keys: null },   // null = every key in PARTS
+  { id: "colour", name: "Colour, finish and texture", keys: ["finish", "c1", "c2", "c3", "angle", "ink", "texture"] },
+  { id: "accent", name: "Accent", keys: ["accent", "accentColor", "strength"] },
+  { id: "lettering", name: "Lettering and number style", keys: ["font", "textColor", "number"] },
+  { id: "metal", name: "Metal, chip, edge and shine", keys: ["metal", "chip", "contactless", "edge", "gloss"] },
+];
+// A design with only the picked groups taken from `from`; everything else stays as `base` had it.
+export function mergeGroups(base, from, groups) {
+  const out = { ...(cardStyle(base) || {}) }, src = cardStyle(from) || {};
+  for (const g of DESIGN_GROUPS) {
+    if (!groups.includes(g.id)) continue;
+    for (const k of g.keys || PARTS.map((p) => p.key)) { if (src[k] === undefined) delete out[k]; else out[k] = src[k]; }
+  }
+  return cardStyle(out);
+}
+
 // The back of the card. A design without a `back` gets the default back: the front's colour and texture, no accent,
 // a black stripe, a signature strip and the bank's usual words.
 export const STRIPES = [

@@ -2070,6 +2070,11 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
     title: "Design every part of a card",
     body: `The card designer has a new Layout section: put the card number on the front, the back or both sides; change its size, style (flat, raised, glow, spaced out) and alignment; move the bank logo left, centre or right and resize it; put the chip on either side; hide or resize the name; move the network logo to the top; mirror or resize the accent; and pick sharp or extra-round corners. You can also choose your own colours for the lettering on each side and for the accent, and there are four new letterings (Display, Grotesk, Script and Pixel). The words on the back can now be up to 300 characters. Cards already designed look exactly the same.`,
   },
+  {
+    id: "2026-12-22-card-bulk-changes",
+    title: "Change many card types at once",
+    body: `Banks can now update several card types in one go. In #Bank > Manage > Card types, tap Change many at once, pick what to change (the back, the layout, colours, the accent, lettering, or metal and shine), copy it from one of your card types or a new design, and choose which card types get it. Only the parts you pick change; everything else stays as each card was designed. You see every card before and after, and can undo the change right after.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
