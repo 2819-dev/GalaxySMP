@@ -552,6 +552,12 @@ a.bk-link { text-decoration: none; }
 .bk-font-mono .bk-brand, .bk-font-mono .bk-cname, .bk-font-mono .bk-net { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; }
 .bk-font-wide .bk-brand { letter-spacing: .38em; font-weight: 600; }
 .bk-font-wide .bk-cname, .bk-font-wide .bk-net { letter-spacing: .22em; font-weight: 500; }
+.bk-font-round .bk-brand, .bk-font-round .bk-cname, .bk-font-round .bk-net, .bk-font-round .bk-cnum { font-family: "Nunito", "Varela Round", ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-weight: 700; }
+.bk-font-tall .bk-brand, .bk-font-tall .bk-cname, .bk-font-tall .bk-net { font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif; font-stretch: condensed; letter-spacing: .02em; font-weight: 700; }
+.bk-font-tall .bk-cnum { font-stretch: condensed; letter-spacing: .04em; }
+.bk-edge-line { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone, #fff) 55%, transparent), 0 10px 30px rgba(7,14,48,.35); outline: 1px solid color-mix(in srgb, var(--tone, #fff) 30%, transparent); outline-offset: -7px; }
+.bk-edge-double { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tone, #fff) 70%, transparent), inset 0 0 0 5px transparent, inset 0 0 0 6px color-mix(in srgb, var(--tone, #fff) 40%, transparent), 0 10px 30px rgba(7,14,48,.35); }
+.bk-dmid { cursor: pointer; align-self: center; }
 .bk-edge-metal { box-shadow: inset 0 0 0 2px var(--tone, #dfe3e8), 0 10px 30px rgba(7,14,48,.35); }
 .bk-edge-glow { box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone, #fff) 60%, transparent), 0 0 28px color-mix(in srgb, var(--tone, #fff) 35%, transparent); }
 

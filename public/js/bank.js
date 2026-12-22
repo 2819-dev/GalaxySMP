@@ -6,7 +6,7 @@ import { loanQuote, BANDS, SCORE_MIN, SCORE_MAX, CONTRACT_DAYS } from "/js/bank-
 import { icon } from "/js/bank-icons.js";
 import { governmentPage, governmentCard } from "/js/government.js";
 import { networkMark, markRatio } from "/js/network-marks.js";
-import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, CARD_STARTS, renderCard, cardStyle as cardStyleOf } from "/js/card-designs.js";
+import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, GLOSSES, CARD_STARTS, renderCard, cardStyle as cardStyleOf } from "/js/card-designs.js";
 
 // [view, icon, label, group]: the app's sidebar puts them under their group
 export const TABS = [["home", "bank", "Home", "Personal"], ["card", "card", "Cards", "Personal"], ["loans", "loans", "Credit", "Personal"],
@@ -361,17 +361,23 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     const sec = (title, open, ...kids) => { const d = h("details", { class: "bk-dsec" }, h("summary", {}, h("b", { text: title }), h("span", { class: "bk-dsum" })), h("div", { class: "bk-dsecbody" }, ...kids)); d.open = open; return d; };
     const c1 = h("input", { type: "color", class: "bk-dcolor", value: style.c1 || "#1b2a6b", "aria-label": "First colour" });
     const c2 = h("input", { type: "color", class: "bk-dcolor", value: style.c2 || "#2457eb", "aria-label": "Second colour" });
-    c1.addEventListener("input", () => set({ finish: "custom", c1: c1.value, c2: c2.value }));
-    c2.addEventListener("input", () => set({ finish: "custom", c1: c1.value, c2: c2.value }));
+    const c3 = h("input", { type: "color", class: "bk-dcolor", value: style.c3 || "#7a3cf0", "aria-label": "Middle colour" });
+    const withMid = () => (style.c3 ? { c3: c3.value } : {});
+    c1.addEventListener("input", () => set({ finish: "custom", c1: c1.value, c2: c2.value, ...withMid() }));
+    c2.addEventListener("input", () => set({ finish: "custom", c1: c1.value, c2: c2.value, ...withMid() }));
+    c3.addEventListener("input", () => set({ finish: "custom", c1: c1.value, c2: c2.value, c3: c3.value }));
+    const midLabel = h("label", {}, c3, h("small", { text: "Middle" }));
+    const midBtn = h("button", { type: "button", class: "bk-dpill bk-dmid", onclick: () => { if (style.c3) { delete style.c3; set({}); } else set({ finish: "custom", c1: c1.value, c2: c2.value, c3: c3.value }); } });
+    paints.push(() => { midLabel.hidden = !style.c3; midBtn.textContent = style.c3 ? "Remove middle colour" : "Add a middle colour"; });
     const customBox = h("div", { class: "bk-dcustombox" },
-      h("div", { class: "bk-dcolors" }, h("label", {}, c1, h("small", { text: "Colour 1" })), h("label", {}, c2, h("small", { text: "Colour 2" }))),
+      h("div", { class: "bk-dcolors" }, h("label", {}, c1, h("small", { text: "Colour 1" })), midLabel, h("label", {}, c2, h("small", { text: "Colour 2" })), midBtn),
       h("div", { class: "bk-drow" }, h("b", { text: "Direction" }), pills("angle", ANGLES)),
       h("div", { class: "bk-drow" }, h("b", { text: "Text" }), pills("ink", [{ id: "light", name: "Light text" }, { id: "dark", name: "Dark text" }])));
     paints.push(() => { customBox.hidden = style.finish !== "custom"; });
     const looks = h("div", { class: "bk-dlooks" }, ...CARD_STARTS.map((t) => h("button", { type: "button", class: "bk-dlook", "data-look": t.id, onclick: () => set({ ...cardStyleOf(t.style) }) },
       cardArt({ bank: c.bank, last4: c.last4 || "0000", label: t.name, network: c.network || "", design: t.style }, true), h("span", { text: t.name }))));
     paints.push(() => looks.querySelectorAll("[data-look]").forEach((b) => { const t = cardStyleOf(CARD_STARTS.find((x) => x.id === b.dataset.look).style); b.setAttribute("aria-pressed", String(Object.keys(t).every((k) => t[k] === style[k]))); }));
-    const random = () => { const r = (l) => l[Math.floor(Math.random() * l.length)].id; set({ finish: r(FINISHES.filter((f) => !f.custom)), texture: Math.random() < 0.5 ? "none" : r(TEXTURES), accent: r(ACCENTS), metal: r(METALS), font: r(FONTS), edge: Math.random() < 0.6 ? "none" : r(EDGES) }); };
+    const random = () => { const r = (l) => l[Math.floor(Math.random() * l.length)].id; set({ finish: r(FINISHES.filter((f) => !f.custom)), texture: Math.random() < 0.5 ? "none" : r(TEXTURES), accent: r(ACCENTS), metal: r(METALS), font: r(FONTS), edge: Math.random() < 0.6 ? "none" : r(EDGES), gloss: Math.random() < 0.6 ? "none" : r(GLOSSES) }); };
     const custom = h("div", { class: "bk-dcustom" },
       sec("Colour and finish", true, choose("finish", FINISHES, finishDot, "bk-dopts-dots"), customBox),
       sec("Texture", false, choose("texture", TEXTURES, (t) => mini({ texture: t.id, accent: "none" }, t.name), "bk-dopts-tiles")),
@@ -381,6 +387,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         h("div", { class: "bk-drow" }, h("b", { text: "Card number" }), pills("number", NUMBERS)),
         h("div", { class: "bk-drow" }, h("b", { text: "Lettering" }), pills("font", FONTS)),
         h("div", { class: "bk-drow" }, h("b", { text: "Edge" }), pills("edge", EDGES)),
+        h("div", { class: "bk-drow" }, h("b", { text: "Shine" }), pills("gloss", GLOSSES)),
         toggleRow("chip", "Chip"), toggleRow("contactless", "Contactless mark")),
       h("div", { class: "sx-extra" }, btn("Surprise me", random), btn("Start over", () => set({ ...cardStyleOf(CARD_STARTS[0].style) }))));
     custom.hidden = true;

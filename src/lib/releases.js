@@ -2050,6 +2050,11 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
     title: "Get a card is now organized by bank",
     body: `On the Get a card page, cards now sit under the bank that offers them, with your own bank first. A new row of bank filters shows one bank's cards at a time, alongside the card type filters.`,
   },
+  {
+    id: "2026-12-22-more-card-designs",
+    title: "More ways to design bank cards",
+    body: `The bank card designer has more to choose from: nine new finishes (Sapphire, Ruby, Amber, Slate blue, Ivory, Ice, Obsidian, Olive and White marble), three new metals, four new textures, eight new accents, two new letterings, two new edges, a Shine setting (gloss, frosted or dark corners), and an optional middle colour for your own colours. There are eight new ready-made looks too. Cards that are already designed look exactly as before.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
