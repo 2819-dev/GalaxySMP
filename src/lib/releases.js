@@ -2040,6 +2040,11 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
     title: "Complete and Complete Network have new logos",
     body: `Complete bank cards now show the COMPLETE wordmark, with a glowing orange orb as the O. Cards on the Complete Network carry the same wordmark with NETWORK spaced out underneath, in place of the plain network name.`,
   },
+  {
+    id: "2026-12-22-delete-card-types",
+    title: "Banks can now retire a card for everyone",
+    body: `Whoever runs a bank can delete one of its card types from bank management (open the card type, then Delete for everyone). Every card of that type closes, and money loaded on a card goes back to its holder's checking. A card that still owes money stops working right away and closes by itself once it's paid off, so no debt is lost. Holders are told by message.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

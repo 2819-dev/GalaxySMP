@@ -99,6 +99,7 @@ Cash is what you carry in game. Your bank account is separate: see the **Galaxy 
 - Banks offer debit, credit, prepaid and business cards. Get one in **#Bank > Cards**.
 - When you buy something in game, your cards pay before your cash.
 - Credit cards send a statement every week. Pay it on time to avoid fees and grow your score.
+- A bank can stop one of its cards for everyone. Money loaded on it comes back to your checking. If you still owe on it, it stops working and closes once you pay it off.
 
 ## Credit score
 Your score goes from 300 to 850. It grows with account age, savings, active banking and paying cards and loans on time. A better score means bigger loans and better cards.

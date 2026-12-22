@@ -271,7 +271,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     const num = st.number === "none" ? "" : st.number === "last4" || small ? `•••• ${c.last4}` : `•••• •••• •••• ${c.last4}`;
     el.append(
       h("span", { class: "bk-ctop" }, bankEl(c.bank),
-        c.frozen ? h("span", { class: "bk-flag", text: "Frozen" }) : c.primary && !small ? h("span", { class: "bk-flag", text: "Main card" }) : null),
+        c.retired ? h("span", { class: "bk-flag", text: "Stopped" }) : c.frozen ? h("span", { class: "bk-flag", text: "Frozen" }) : c.primary && !small ? h("span", { class: "bk-flag", text: "Main card" }) : null),
       small || st.chip === false ? (small ? null : h("i", { class: "bk-chip bk-chip-off", "aria-hidden": "true" })) : h("span", { class: "bk-chiprow" }, h("i", { class: "bk-chip", "aria-hidden": "true" }),
         st.contactless === false ? null : h("i", { class: "bk-nfc", "aria-hidden": "true" })),
       h("span", { class: `bk-cnum${num ? "" : " bk-cnum-off"}`, text: num || "\u00a0" }),
@@ -304,14 +304,15 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     mode.addEventListener("change", () => act("/api/bank/card", { action: "mode", card: c.id, mode: mode.value }));
     view.append(
       h("div", { class: "bk-stage" }, cardArt(c), h("p", { class: "bk-about", text: about })),
-      h("div", { class: "bk-qas" },
+      c.retired ? h("p", { class: "bk-note bk-late", text: `${c.bank} stopped this card. It can't be used any more, and it closes by itself once the ${money(c.owed)} owed is paid off.` }) : null,
+      c.retired ? h("div", { class: "bk-qas" }, c.owed > 0 ? quick("check", "Pay", () => payCardDialog(c)) : null) : h("div", { class: "bk-qas" },
         c.owed > 0 ? quick("check", "Pay", () => payCardDialog(c)) : null,
         c.kind === "prepaid" ? quick("plus", "Load", () => loadDialog(c, "load")) : null,
         quick(c.frozen ? "unfreeze" : "freeze", c.frozen ? "Unfreeze" : "Freeze", () => act("/api/bank/card", { action: c.frozen ? "unfreeze" : "freeze", card: c.id })),
         quick("settings", "Settings", () => cardSettings(c))),
       h("div", { class: "sx-cards bk-two" }, ...facts),
       c.perks ? h("p", { class: "bk-perks", text: c.perks }) : null,
-      field("Pay with this card", mode),
+      c.retired ? null : field("Pay with this card", mode),
       section("Card activity", acts.length ? h("div", { class: "bk-tx" }, ...acts.map((t) => h("div", { class: "bk-txrow" },
         h("div", { class: "bk-txmain" }, h("b", { text: t.kind === "payment" ? "Payment" : t.merchant }),
           h("span", { class: "sx-sub", text: [t.kind === "charge" && t.onCredit ? `${money(t.onCredit)} on credit` : "", fmtWhen(t.at)].filter(Boolean).join(" · ") })),
@@ -876,9 +877,24 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         field("Weekly fee ($)", fee, "Paid to the bank from the holder's checking."), field("Cashback (%)", cash, "Paid by the bank on every purchase."),
         field("Credit limit (% of the usual for the holder's score)", lim, "Credit cards: the limit. Charge cards: spending power (no preset limit, paid in full every week)."), field("Lowest credit score", min), field("Offer it", active),
         field("Who can get it", invite, "Invite-only cards are hidden from everyone you haven't invited, like a black card."), field("Benefits", perks, "Shown on the card.")),
-      actions: [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: () => act(`/api/bank/institutions/${b.id}/products`, {
+      actions: [...(p ? [{ label: "Delete for everyone", kind: "danger", onClick: () => setTimeout(() => deleteProduct(b, p, after), 0) }] : []),
+        { label: "Cancel" }, { label: "Save", kind: "primary", onClick: () => act(`/api/bank/institutions/${b.id}/products`, {
         id: p?.id, name: name.value, kind: kind.value, network: net.value ? Number(net.value) : null, color: color.value, weeklyFee: Math.round(Number(fee.value) * 100),
         cashbackBp: Math.round(Number(cash.value) * 100), limitPct: Number(lim.value), minScore: Number(min.value), active: active.value === "1", inviteOnly: invite.value === "1", perks: perks.value, design }, after) }],
+    });
+  }
+  // The bank stops a card type: every card of it closes. Money loaded on a card goes back to its holder; a card that still owes
+  // money stops working and closes by itself once it's paid off.
+  function deleteProduct(b, p, after) {
+    openDialog({
+      title: `Delete ${p.name} for everyone?`,
+      body: h("div", { class: "bk-form" },
+        h("p", { text: `Every ${p.name} card closes and nobody can get one again. This can't be undone.` }),
+        h("ul", { class: "bk-list" },
+          h("li", { text: "Money loaded on a card goes back to its holder's checking." }),
+          h("li", { text: "A card that still owes money stops working right away, keeps its weekly bill, and closes once it's paid off. No debt is wiped." }),
+          h("li", { text: "Holders get a message, and open requests and invites for it end." }))),
+      actions: [{ label: "Cancel" }, { label: "Delete for everyone", kind: "danger", onClick: () => act(`/api/bank/institutions/${b.id}/products/${p.id}/delete`, {}, after) }],
     });
   }
   function inviteDialog(b, p, after) {

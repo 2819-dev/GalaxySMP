@@ -82,7 +82,7 @@ export async function listInstitutions(request, env) {
   const [rows, products, places, customers, mine, invites, cfg] = await Promise.all([
     sql`SELECT c.*, (SELECT count(*) FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${who.xuid || ""}::text AND m.role = 'cofounder')::int AS cof
           FROM companies c WHERE c.institution IN ('bank', 'network', 'government') AND c.status = 'active' ORDER BY c.institution, c.name`,
-    sql`SELECT p.*, n.name AS network_name FROM bank_card_products p LEFT JOIN companies n ON n.id = p.network_id ORDER BY p.bank_id, p.kind, p.weekly_fee_cents, p.id`,
+    sql`SELECT p.*, n.name AS network_name FROM bank_card_products p LEFT JOIN companies n ON n.id = p.network_id WHERE p.deleted_at IS NULL ORDER BY p.bank_id, p.kind, p.weekly_fee_cents, p.id`,
     sql`SELECT bank_id, kind, count(*)::int AS n FROM bank_places WHERE bank_id IS NOT NULL GROUP BY bank_id, kind`,
     sql`SELECT bank_id, count(*)::int AS n FROM bank_accounts WHERE kind = 'checking' AND bank_id IS NOT NULL GROUP BY bank_id`,
     who.xuid ? bankOf(sql, who.xuid) : null,
@@ -181,7 +181,7 @@ export async function instManage(request, env, ctx, url, params) {
           FROM bank_accounts a LEFT JOIN players p ON p.xuid = a.xuid
          WHERE a.bank_id = ${id} AND a.xuid IS NOT NULL GROUP BY a.xuid, p.gamertag ORDER BY sum(a.balance_cents) DESC LIMIT 200`,
     sql`SELECT key, kind, dim, x, y, z, updated_at FROM bank_places WHERE bank_id = ${id} ORDER BY kind, updated_at DESC`,
-    sql`SELECT p.id, p.name, (SELECT count(*)::int FROM bank_cards k WHERE k.product_id = p.id AND k.closed_at IS NULL) AS out FROM bank_card_products p WHERE p.bank_id = ${id} ORDER BY p.id`,
+    sql`SELECT p.id, p.name, (SELECT count(*)::int FROM bank_cards k WHERE k.product_id = p.id AND k.closed_at IS NULL) AS out FROM bank_card_products p WHERE p.bank_id = ${id} AND p.deleted_at IS NULL ORDER BY p.id`,
     sql`SELECT count(*)::int AS n, COALESCE(sum(cents), 0)::bigint AS volume FROM bank_card_tx t JOIN bank_cards k ON k.id = t.card_id WHERE k.network_id = ${id} AND t.kind = 'charge' AND t.created_at > now() - interval '30 days'`,
     sql`SELECT COALESCE(sum(cents) FILTER (WHERE cents > 0), 0)::bigint AS inc, COALESCE(-sum(cents) FILTER (WHERE cents < 0), 0)::bigint AS out FROM bank_tx WHERE account_id = ${Number(acct.id)}::bigint AND created_at > now() - interval '30 days'`,
   ]);
@@ -302,10 +302,10 @@ export async function saveProduct(request, env, ctx, url, params) {
   if (c.institution !== "bank") throw new HttpError(400, "Only banks issue cards.");
   const b = await readJson(request);
   const pid = Math.floor(Number(b.id) || 0);
-  const [cur] = pid ? await sql`SELECT * FROM bank_card_products WHERE id = ${pid} AND bank_id = ${c.id}` : [];
+  const [cur] = pid ? await sql`SELECT * FROM bank_card_products WHERE id = ${pid} AND bank_id = ${c.id} AND deleted_at IS NULL` : [];
   if (pid && !cur) throw new HttpError(404, "That card type isn't this bank's.");
   if (!cur) {
-    const [{ n }] = await sql`SELECT count(*)::int AS n FROM bank_card_products WHERE bank_id = ${c.id}`;
+    const [{ n }] = await sql`SELECT count(*)::int AS n FROM bank_card_products WHERE bank_id = ${c.id} AND deleted_at IS NULL`;
     if (n >= MAX_PRODUCTS) throw new HttpError(400, `A bank can offer up to ${MAX_PRODUCTS} card types. Change or hide one instead.`);
   }
   const kind = cur ? cur.kind : String(b.kind || "");
@@ -341,11 +341,59 @@ export async function saveProduct(request, env, ctx, url, params) {
   return json({ ok: true, message: `${name} (${CARD_KINDS[kind].name.toLowerCase()}) is now offered by ${c.name}.` });
 }
 
+// Closes one card of a deleted card type, if nothing is owed on it: whatever is loaded on it goes back to the holder's
+// checking (or the company's account for a business card) in the same statement. Returns true when it closed.
+async function closeRetired(env, sql, cardId) {
+  const [c] = await sql`SELECT c.*, p.name AS product_name, b.name AS bank_name FROM bank_cards c LEFT JOIN bank_card_products p ON p.id = c.product_id
+                         LEFT JOIN companies b ON b.id = c.bank_id WHERE c.id = ${cardId}::bigint AND c.closed_at IS NULL AND c.owed_cents <= 0`;
+  if (!c) return false;
+  const bal = num(c.balance_cents);
+  const to = c.kind === "business" && c.company_id ? (await companyAccount(sql, Number(c.company_id))).id : (await playerAccounts(sql, c.xuid)).checking.id;
+  const named = `${c.label} ••${c.last4}`;
+  const [r] = await sql`
+    WITH u AS (UPDATE bank_cards SET closed_at = now(), is_primary = false, frozen = true, balance_cents = 0 WHERE id = ${cardId}::bigint AND closed_at IS NULL AND owed_cents <= 0 AND balance_cents = ${bal}::bigint RETURNING 1),
+    d AS (UPDATE bank_accounts SET balance_cents = balance_cents + ${bal}::bigint WHERE id = ${Number(to)}::bigint AND ${bal}::bigint > 0 AND EXISTS (SELECT 1 FROM u) RETURNING id, balance_cents),
+    t AS (INSERT INTO bank_tx (account_id, cents, balance_after, kind, memo) SELECT id, ${bal}::bigint, balance_cents, 'card load', ${`Left on ${named} (closed by the bank)`}::text FROM d RETURNING 1)
+    SELECT count(*)::int AS ok FROM u`;
+  if (!r?.ok) return false;
+  await sql`UPDATE bank_cards SET is_primary = true WHERE id = (SELECT id FROM bank_cards WHERE xuid = ${c.xuid} AND closed_at IS NULL ORDER BY id LIMIT 1)
+            AND NOT EXISTS (SELECT 1 FROM bank_cards WHERE xuid = ${c.xuid} AND closed_at IS NULL AND is_primary)`;
+  await tell(env, sql, c.xuid, `${c.label} closed`, `${c.bank_name || "The bank"} stopped the ${c.product_name || c.label}, so your ${named} is closed.${bal ? ` The ${dollars(bal)} on it is back in your ${c.kind === "business" ? "company's account" : "checking"}.` : ""}`);
+  return true;
+}
+
+// POST /api/bank/institutions/:id/products/:pid/delete: the bank stops a card type for everyone. Cards that owe nothing close
+// now (money loaded on them goes back to the holder). Cards with money owed can't be used any more, keep their statements
+// and close by themselves once paid off, so no debt disappears. Pending requests and unused invites end.
+export async function deleteProduct(request, env, ctx, url, params) {
+  const { sql, c } = await managed(request, env, params.id);
+  if (c.institution !== "bank") throw new HttpError(400, "Only banks issue cards.");
+  const pid = Math.floor(Number(params.pid) || 0);
+  const [p] = await sql`UPDATE bank_card_products SET deleted_at = now(), active = false WHERE id = ${pid}::bigint AND bank_id = ${c.id} AND deleted_at IS NULL RETURNING id, name`;
+  if (!p) throw new HttpError(404, "That card type isn't this bank's, or it's already deleted.");
+  await sql`UPDATE bank_card_requests SET status = 'declined', decided_at = now() WHERE product_id = ${pid}::bigint AND status = 'pending'`;
+  await sql`DELETE FROM bank_card_invites WHERE product_id = ${pid}::bigint AND used_at IS NULL`;
+  const cards = await sql`SELECT id, xuid, label, last4, owed_cents FROM bank_cards WHERE product_id = ${pid}::bigint AND closed_at IS NULL`;
+  let closed = 0, owing = 0;
+  for (const k of cards) {
+    if (num(k.owed_cents) <= 0 && (await closeRetired(env, sql, Number(k.id)))) { closed++; continue; }
+    await sql`UPDATE bank_cards SET frozen = true, is_primary = false WHERE id = ${Number(k.id)}::bigint AND closed_at IS NULL`;
+    await sql`UPDATE bank_cards SET is_primary = true WHERE id = (SELECT id FROM bank_cards WHERE xuid = ${k.xuid} AND closed_at IS NULL AND NOT frozen ORDER BY id LIMIT 1)
+              AND NOT EXISTS (SELECT 1 FROM bank_cards WHERE xuid = ${k.xuid} AND closed_at IS NULL AND is_primary)`;
+    await tell(env, sql, k.xuid, `${k.label} stopped`, `${c.name} stopped the ${p.name}. Your ${k.label} ••${k.last4} can't be used any more. It still owes ${dollars(num(k.owed_cents))}: pay it off as usual and the card closes by itself.`);
+    owing++;
+  }
+  const parts = [];
+  if (closed) parts.push(`${closed} card${closed === 1 ? "" : "s"} closed`);
+  if (owing) parts.push(`${owing} still owe${owing === 1 ? "s" : ""} money: ${owing === 1 ? "it's" : "they're"} stopped and close${owing === 1 ? "s" : ""} once paid off`);
+  return json({ ok: true, message: `${p.name} is deleted for everyone.${parts.length ? ` ${parts.join("; ")}.` : " Nobody had it."}` });
+}
+
 // POST /api/bank/institutions/:id/invites { product, to: gamertag, remove }: invite a player to an invite-only card.
 export async function inviteCard(request, env, ctx, url, params) {
   const { sql, who, c } = await managed(request, env, params.id);
   const b = await readJson(request);
-  const [p] = await sql`SELECT * FROM bank_card_products WHERE id = ${Math.floor(Number(b.product) || 0)}::bigint AND bank_id = ${c.id}`;
+  const [p] = await sql`SELECT * FROM bank_card_products WHERE id = ${Math.floor(Number(b.product) || 0)}::bigint AND bank_id = ${c.id} AND deleted_at IS NULL`;
   if (!p) throw new HttpError(404, "That card type isn't this bank's.");
   const target = String(b.to || "").trim().replace(/^@/, "");
   const [pl] = await sql`SELECT xuid, gamertag FROM players WHERE lower(gamertag) = lower(${target}) LIMIT 1`;
@@ -468,7 +516,7 @@ export async function switchBank(request, env) {
 
 // ---------- cards ----------
 export async function cardsOf(sql, xuid) {
-  return sql`SELECT c.*, b.name AS bank_name, n.name AS network_name, co.name AS company_name, p.cashback_bp, p.weekly_fee_cents, p.limit_pct, p.perks, p.design AS product_design, p.name AS product_name,
+  return sql`SELECT c.*, b.name AS bank_name, n.name AS network_name, co.name AS company_name, p.cashback_bp, p.weekly_fee_cents, p.limit_pct, p.perks, p.design AS product_design, p.name AS product_name, p.deleted_at AS retired_at,
                     (SELECT COALESCE(sum(t.cents), 0) FROM bank_card_tx t WHERE t.card_id = c.id AND t.kind = 'charge' AND t.created_at >= date_trunc('day', now())) AS spent_today,
                     (SELECT balance_cents FROM bank_accounts a WHERE a.kind = 'company' AND a.company_id = c.company_id) AS company_balance
                FROM bank_cards c LEFT JOIN companies b ON b.id = c.bank_id LEFT JOIN companies n ON n.id = c.network_id
@@ -491,6 +539,7 @@ export function shapeCard(c, checking) {
     statement: num(c.statement_cents), statementPaid: num(c.statement_paid_cents), dueAt: c.statement_due_at,
     minimum: c.statement_due_at ? Math.max(0, cardMinimum(num(c.statement_cents)) - num(c.statement_paid_cents)) : 0,
     nextStatement: c.next_statement_at, opened: c.created_at,
+    retired: Boolean(c.retired_at),   // the bank deleted this card type: it can't be used, and closes once nothing is owed
   };
 }
 async function freshLast4(sql, xuid) {
@@ -525,6 +574,8 @@ export async function cardAction(request, env) {
   const c = await myCard(sql, who.xuid, body.card);
   const id = Number(c.id);
   const named = `${c.label} ••${c.last4}`;
+  if (c.retired_at && !["close", "unload"].includes(action))
+    throw new HttpError(409, `${c.bank_name || "The bank"} stopped the ${c.product_name || c.label}. Pay off what's owed and it closes by itself.`);
   if (action === "mode") {
     const mode = body.mode === "backup" ? "backup" : "first";
     await sql`UPDATE bank_cards SET mode = ${mode}::text WHERE id = ${id}`;
@@ -657,7 +708,10 @@ export async function cardPay(request, env) {
   const cents = body.amount == null || body.amount === "" ? null : amountOf(body.amount);
   const paid = await payCard(sql, c, cents, `${c.label} payment`);
   if (!paid) throw new HttpError(409, "Nothing was paid: either the card owes nothing, or your checking is empty.");
-  if (c.kind === "charge" && c.frozen) await sql`UPDATE bank_cards SET frozen = false WHERE id = ${Number(c.id)} AND owed_cents <= 0`;
+  if (c.retired_at) {
+    const closed = await closeRetired(env, sql, Number(c.id));
+    if (closed) return json({ ok: true, message: `Paid ${dollars(paid)}. ${c.label} ••${c.last4} is paid off and now closed.` });
+  } else if (c.kind === "charge" && c.frozen) await sql`UPDATE bank_cards SET frozen = false WHERE id = ${Number(c.id)} AND owed_cents <= 0`;
   return json({ ok: true, message: `Paid ${dollars(paid)} toward your ${c.label} ••${c.last4}.` });
 }
 
@@ -728,6 +782,10 @@ async function afterCharge(sql, c, cents) {
 
 // Every few minutes: statements, autopay, interest and fees, weekly card fees, and limits that follow the score.
 export async function cardCron(env, sql) {
+  // cards of a deleted card type close once they owe nothing
+  const paidOff = await sql`SELECT c.id FROM bank_cards c JOIN bank_card_products p ON p.id = c.product_id
+                             WHERE c.closed_at IS NULL AND p.deleted_at IS NOT NULL AND c.owed_cents <= 0 LIMIT 50`;
+  for (const r of paidOff) await closeRetired(env, sql, Number(r.id));
   await sql`UPDATE bank_cards SET next_statement_at = now() + make_interval(days => ${CARD_STATEMENT_DAYS}::int) WHERE closed_at IS NULL AND next_statement_at <= now() AND statement_due_at IS NULL AND owed_cents <= 0`;
   const fresh = await sql`UPDATE bank_cards SET statement_cents = owed_cents, statement_paid_cents = 0, statement_due_at = now() + make_interval(days => ${CARD_GRACE_DAYS}::int), next_statement_at = now() + make_interval(days => ${CARD_STATEMENT_DAYS}::int)
                             WHERE closed_at IS NULL AND next_statement_at <= now() AND statement_due_at IS NULL AND owed_cents > 0 RETURNING xuid, label, last4, statement_cents`;
@@ -769,7 +827,7 @@ export async function cardCron(env, sql) {
   }
   // weekly fees: from checking to the bank (owed on the card when checking is short)
   const fees = await sql`SELECT c.id, c.xuid, c.label, c.last4, c.bank_id, p.weekly_fee_cents FROM bank_cards c JOIN bank_card_products p ON p.id = c.product_id
-                          WHERE c.closed_at IS NULL AND p.weekly_fee_cents > 0 AND (c.fee_at IS NULL OR c.fee_at <= now() - interval '7 days') LIMIT 50`;
+                          WHERE c.closed_at IS NULL AND p.deleted_at IS NULL AND p.weekly_fee_cents > 0 AND (c.fee_at IS NULL OR c.fee_at <= now() - interval '7 days') LIMIT 50`;
   for (const f of fees) {
     const [claim] = await sql`UPDATE bank_cards SET fee_at = now() WHERE id = ${Number(f.id)} AND (fee_at IS NULL OR fee_at <= now() - interval '7 days') RETURNING id`;
     if (!claim) continue;
@@ -926,6 +984,7 @@ export const routes = [
   ["POST", "/api/bank/institutions/:id/settings", instSettingsSave],
   ["POST", "/api/bank/institutions/:id/transfer", instTransfer],
   ["POST", "/api/bank/institutions/:id/products", saveProduct],
+  ["POST", "/api/bank/institutions/:id/products/:pid/delete", deleteProduct],
   ["POST", "/api/bank/institutions/:id/invites", inviteCard],
   ["POST", "/api/bank/primary", setPrimary],
   ["POST", "/api/bank/switch", switchBank],

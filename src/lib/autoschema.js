@@ -1315,6 +1315,11 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS biz_sales_buyer_co ON biz_sales (company_id, buyer_xuid)",
     "INSERT INTO schema_migrations (version) VALUES ('0163_customer_coupons') ON CONFLICT DO NOTHING",
   ]],
+  // A bank can delete a card type for everyone (banks.js deleteProduct).
+  ["0164_card_type_delete", [
+    "ALTER TABLE bank_card_products ADD COLUMN IF NOT EXISTS deleted_at timestamptz",
+    "INSERT INTO schema_migrations (version) VALUES ('0164_card_type_delete') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;
