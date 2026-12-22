@@ -1,17 +1,18 @@
 // Galaxy ID: checks whether you're already signed in on galaxymc.us and, if so, signs you in to the Galaxy Business app
-// (or the Galaxy Bank app with ?to=bank)
+// (or Galaxy Bank with ?to=bank, the Government app with ?to=gov)
 // straight away (a one-time code, no password). Nothing to type or confirm.
 import { h, getJson, postJson } from "/js/dialog.js";
 
 const app = document.getElementById("app");
 const onMain = /(^|\.)galaxymc\.us$/.test(location.hostname);
-const TO_BANK = new URLSearchParams(location.search).get("to") === "bank";
-const BIZ = TO_BANK ? (onMain ? "https://bank.galaxymc.us/" : "/bank/") : (onMain ? "https://biz.galaxymc.us/" : "/biz/");
-const APP = TO_BANK ? "Galaxy Bank" : "Galaxy Business";
+const APPS = { bank: "Galaxy Bank", gov: "Galaxy Government", biz: "Galaxy Business" };
+const TO = new URLSearchParams(location.search).get("to"), KEY = Object.hasOwn(APPS, TO || "") ? TO : "biz";
+const BIZ = onMain ? `https://${KEY}.galaxymc.us/` : `/${KEY}/`;
+const APP = APPS[KEY];
 
 function card(...kids) {
   app.replaceChildren(h("div", { class: "biz-auth" }, h("div", { class: "biz-auth-card" },
-    h("img", { class: "biz-logo", src: TO_BANK ? "/bank/icon-192.png" : "/biz/icon-192.png", alt: "", width: 44, height: 44 }),
+    h("img", { class: "biz-logo", src: `/${KEY}/icon-192.png`, alt: "", width: 44, height: 44 }),
     h("h1", { text: "Galaxy ID" }), ...kids.filter(Boolean))));
 }
 

@@ -4,7 +4,7 @@ import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
 import { loanQuote, BANDS, SCORE_MIN, SCORE_MAX, CONTRACT_DAYS } from "/js/bank-math.js";
 import { icon } from "/js/bank-icons.js";
-import { governmentPage, governmentCard } from "/js/government.js";
+import { governmentCard, GOV_APP } from "/js/government.js";
 import { networkMark, markRatio } from "/js/network-marks.js";
 import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, GLOSSES, CARD_STARTS, STRIPES, BACK_DEFAULT, BACK_NOTE_MAX, PARTS, DESIGN_GROUPS, mergeGroups, renderCard, renderBack, cardStyle as cardStyleOf } from "/js/card-designs.js";
 
@@ -66,7 +66,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       view.append(h("p", { class: "sx-warn", text: "Link your Minecraft account first (Account > Link) to open your bank accounts." }));
       if (tab !== "contracts" && tab !== "budget") return;
     }
-    ({ home: homeView, card: cardView, loans: loansView, business: businessView, banks: banksView, contracts: contractsView, manage: manageView, getcard: getCardView, budget: govPage.view })[tab](view);
+    ({ home: homeView, card: cardView, loans: loansView, business: businessView, banks: banksView, contracts: contractsView, manage: manageView, getcard: getCardView, budget: budgetView })[tab](view);
   }
   // append() that skips empty parts (null, undefined, false), like h() does
   function clean(el) { const add = el.append.bind(el); el.append = (...kids) => add(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false)); return el; }
@@ -76,7 +76,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     onTab?.(k);
     if (k === "contracts" && !contracts) contracts = await getJson("/api/bank/contracts").catch(() => null);
     if (k !== "getcard") shopPick = null; else myReqs = null;
-    if (k === "budget") { budget = null; govPage.reset(); govPage.open("home"); }
+    if (k === "budget") budget = null;
     if (k === "banks" || k === "manage" || k === "getcard") inst = await getJson("/api/bank/institutions").catch(() => inst);
     if (data) draw();
     root.closest("#channel-panel")?.scrollTo?.(0, 0);
@@ -208,7 +208,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         h("div", {}, h("b", { text: `Week of ${fmtDate(b.week)}: ${money(b.cents - b.paid)} ${b.status === "overdue" ? "overdue" : "due"}` }), h("span", { class: "sx-sub", text: `${b.plots.length} plot${b.plots.length === 1 ? "" : "s"}, due ${fmtDate(b.dueAt)}` })),
         btn("Pay", () => act(`/api/bank/taxes/${b.id}/pay`, {}), "primary"))),
       taxed.length ? h("div", { class: "bk-parts" }, ...taxed.map((p) => h("div", {}, h("span", { text: `${p.label || "Plot"} · ${p.area.toLocaleString("en-US")} blocks` }), h("b", { text: `${money(p.tax)} a week` })))) : null,
-      h("div", { class: "sx-extra" }, btn("Where your tax goes", () => goGov("budget"))),
+      h("div", { class: "sx-extra" }, btn("Where your tax goes", () => go("budget"))),
       howItWorks(rule + (t.startsAt && new Date(t.startsAt) > new Date() ? ` The first bills come on ${fmtDate(t.startsAt)}.` : "")));
   }
 
@@ -747,7 +747,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         quick("deposit", "Add money", () => moveDialog("in")),
         x.founder ? quick("withdraw", "Take out", () => moveDialog("out")) : null,
         m.type === "bank" ? quick("card", "New card type", () => productDialog(x, null, refresh)) : null,
-        m.type === "government" ? quick("banks", "Run it", () => goGov("desk")) : null,
+        m.type === "government" ? quick("banks", "Run it", () => window.open(`${GOV_APP}#/desk`, "_blank", "noopener")) : null,
         quick("settings", "Settings", () => { mtab = "settings"; draw(); }),
         founder ? quick("send", "Hand over", () => transferDialog(x, refresh)) : null),
       h("div", { class: "bk-mtabs", role: "tablist" }, ...M_TABS[m.type].map(([k, l]) => h("button", { type: "button", role: "tab", class: "bk-mtab", "aria-selected": String(k === mtab), text: k === "cards" && (m.requests || []).some((r) => r.status === "pending") ? `${l} (${m.requests.filter((r) => r.status === "pending").length})` : l, onclick: () => { mtab = k; draw(); } }))));
@@ -919,7 +919,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     if (!inst) { view.append(h("p", { class: "sx-empty", text: "Loading…" })); getJson("/api/bank/institutions").then((r) => { inst = r; draw(); }).catch(() => {}); return; }
     const reloadInst = async () => { inst = await getJson("/api/bank/institutions").catch(() => inst); await load(); };
     view.append(h("p", { class: "sx-desc", text: `Your accounts are at ${data.bank.name}. A bank lends to its customers from its own money, pays their savings interest, makes its own cards and runs ATMs; moving your accounts keeps your money and account numbers.` }));
-    if (inst.governments.length) view.append(governmentCard(inst.governments[0].name, inst.governments[0].color, () => go("budget")));
+    if (inst.governments.length) view.append(governmentCard(inst.governments[0].name, inst.governments[0].color));
     const bankCard = (b) => {
       const mine = data.bank.id === b.id;
       return h("div", { class: "bk-inst", style: `--cc:${b.color}` },
@@ -1142,14 +1142,12 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       howItWorks("Taxes, police fines, court fees and licenses go into the government's account. When an agency does that job, its fees go to the agency first.",
         "Whoever runs the government decides how to spend it. Every payment has a category and a reason, and shows here for everybody."));
   }
-  const govPage = governmentPage({ toast, redraw: () => { if (tab === "budget") draw(); }, goBanks: () => go("banks"), budget: budgetView });
-  const goGov = async (sub) => { await go("budget"); govPage.open(sub); draw(); };
   function mBudget(view) {
     if (!budget) { view.append(h("p", { class: "sx-empty", text: "Loading…" })); loadBudget(); return; }
     if (budget.error || !budget.government) { view.append(h("p", { class: "sx-empty", text: budget.error || "No government." })); return; }
     const open = budget.projects.filter((p) => p.status === "proposed");
     view.append(
-      h("div", { class: "sx-extra" }, btn("Pay from the budget", spendDialog, "primary"), btn("Open the public budget", () => goGov("budget"))),
+      h("div", { class: "sx-extra" }, btn("Pay from the budget", spendDialog, "primary"), btn("Open the public budget", () => go("budget"))),
       section(`Project requests${open.length ? ` (${open.length} waiting)` : ""}`, open.length ? h("div", { class: "sx-list" }, ...open.map((p) => projectRow(p, true))) : h("p", { class: "sx-empty", text: "No requests waiting. Mayors ask from the public budget page." })),
       section("Where it goes (30 days)", shareRows(budget.spending, budget.month.spent, "bk-out")));
   }

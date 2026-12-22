@@ -1,7 +1,8 @@
 // Stocks tab inside the Marketplace: browse companies and shops, buy and sell shares, start your own.
+import { startCompany } from "/js/company-form.js";
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
-import { quoteBuyAt, quoteSellAt, FOUNDER_SHARES, TOTAL_SHARES, INDUSTRIES, filingFee } from "/js/stock-math.js";
+import { quoteBuyAt, quoteSellAt, FOUNDER_SHARES, TOTAL_SHARES, INDUSTRIES } from "/js/stock-math.js";
 import { manageDialog } from "/js/company-manage.js";
 import { mountB2B } from "/js/company-b2b.js";
 
@@ -575,42 +576,7 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
     });
   }
 
-  function foundDialog() {
-    if (!data.me?.linked) { toast("Link your Minecraft account first (Account > Link)."); return; }
-    const r = data.rules;
-    if (r.maxCompanies != null && r.companies >= r.maxCompanies) {
-      openDialog({ title: "No company slots left", body: h("div", { class: "form" },
-        h("p", { class: "text-2", style: "margin:0", text: `You're running ${r.companies} of your ${r.maxCompanies} ${r.maxCompanies === 1 ? "company slot" : "company slots"}.` }),
-        h("p", { class: "text-2", style: "margin:0", text: "Free players get 1 company, Galaxy+ gets 3 and Galaxy Pro+ gets 5. You can also buy extra slots in the Store from $1.00, with bundle deals." }),
-        h("a", { class: "btn btn-primary", href: "/store", text: "Open the Store" })), actions: [{ label: "Close" }] });
-      return;
-    }
-    const name = h("input", { class: "input", maxlength: 28, placeholder: "Star Bakery" });
-    const ticker = h("input", { class: "input", maxlength: 5, placeholder: "STAR", autocapitalize: "characters" });
-    const kindSel = h("select", { class: "input" }, h("option", { value: "company", text: "Company" }), h("option", { value: "shop", text: "Shop" }));
-    const desc = h("input", { class: "input", maxlength: 200, placeholder: "What do you do? (optional)" });
-    const seed = h("input", { class: "input", type: "number", min: r.seedMin / 100, max: r.seedMax / 100, step: 1, value: 1000, inputmode: "numeric" });
-    const indSel = h("select", { class: "input" }, ...INDUSTRIES.map(([k, l]) => h("option", { value: k, text: l })));
-    const visSel = h("select", { class: "input" }, h("option", { value: "public", text: "Public: anyone can find and buy shares" }), h("option", { value: "private", text: "Private: only people you invite" }));
-    const info = h("p", { class: "sx-prev" });
-    const upd = () => {
-      const cents = Math.round(Number(seed.value) * 100) || 0;
-      info.replaceChildren("Your starting money of ", h("b", { text: moneyExact(cents) }), " goes into the company. The filing fee is ", h("b", { text: moneyExact(filingFee(cents)) }), " (2%, minimum $50), so you pay ", h("b", { text: moneyExact(cents + filingFee(cents)) }), " in total. The fee isn't part of the company.", h("br"), ` You keep ${FOUNDER_SHARES} of ${TOTAL_SHARES} shares and the other ${TOTAL_SHARES - FOUNDER_SHARES} go on sale. Starting price: `, h("b", { text: px(cents / (TOTAL_SHARES - FOUNDER_SHARES)) }), ".");
-    };
-    seed.addEventListener("input", upd); upd();
-    openDialog({
-      title: "Start a company",
-      body: h("div", { class: "form" },
-        field("Name", name), field("Ticker (3 to 5 capital letters)", ticker), field("Type", kindSel), field("Industry", indSel), field("Who can see it?", visSel), field("Description", desc),
-        field(`Starting money (${money(r.seedMin)} to ${money(r.seedMax)})`, seed), info,
-        h("p", { class: "text-3 small", style: "margin:0", text: `You can't sell for ${r.lockDays} days and must always keep 30% of your shares. ${r.maxCompanies == null ? "You have unlimited company slots." : `You're using ${r.companies} of ${r.maxCompanies} company ${r.maxCompanies === 1 ? "slot" : "slots"}.`} If the game server is offline, it starts when the server is back.` })),
-      actions: [{ label: "Cancel" }, { label: "Start", kind: "primary", onClick: async () => {
-        const res = await postJson("/api/stocks", { name: name.value.trim(), ticker: ticker.value.trim().toUpperCase(), kind: kindSel.value, industry: indSel.value, visibility: visSel.value, description: desc.value.trim(), seed: Math.round(Number(seed.value) * 100) });
-        toast(res.message || "Started."); await load();
-        if (res.id) open(res.id);
-      } }],
-    });
-  }
+  const foundDialog = () => startCompany({ toast, after: async (res) => { await load(); if (res.id) open(res.id); } });
 
   const loaded = load();
   const timer = setInterval(() => { if (document.visibilityState === "visible" && !document.querySelector("dialog[open]")) load(); }, 30000);

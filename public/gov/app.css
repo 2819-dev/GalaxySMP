@@ -1,0 +1,42 @@
+/* Galaxy Government app: the shell is /bank/app.css; here are the ID cards, companies and the small parts. */
+.gb-body .sx-view { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.gb-link .gv-count { margin-left: auto; }
+.gb-tab { position: relative; }
+.gb-tab .gv-count { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 5px; font-size: .64rem; }
+[data-count][hidden] { display: none; }
+
+.gid-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+.gid-cell { display: grid; gap: 10px; min-width: 0; }
+.gid { position: relative; overflow: hidden; display: grid; gap: 14px; min-height: 178px; align-content: start; padding: 16px 18px; box-sizing: border-box; border-radius: 18px; color: #fff;
+  border: 1px solid rgba(255, 255, 255, .16); background: linear-gradient(135deg, #1b3fae, #2457eb 60%, #4a83ff); box-shadow: 0 14px 34px rgba(4, 10, 40, .4); }
+.gid-dl { background: linear-gradient(135deg, #0c5a5c, #0f8a83 60%, #2db7a3); }
+.gid::after { content: ""; position: absolute; right: -46px; bottom: -58px; width: 190px; height: 190px; border-radius: 50%; border: 26px solid rgba(255, 255, 255, .07); pointer-events: none; }
+.gid-off { filter: grayscale(.85) brightness(.8); }
+.gid-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: .78rem; letter-spacing: .08em; }
+.gid-top span { padding: 2px 9px; border-radius: 999px; background: rgba(255, 255, 255, .2); font-weight: 700; letter-spacing: 0; }
+.gid-row { display: flex; gap: 14px; align-items: flex-start; }
+.gid-pic { flex: none; border-radius: 12px; background: rgba(255, 255, 255, .15); image-rendering: pixelated; object-fit: cover; }
+.gid-main { display: grid; gap: 4px; min-width: 0; }
+.gid-main strong { font-size: 1.15rem; line-height: 1.2; overflow-wrap: anywhere; }
+.gid-no { font: 700 1rem ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .05em; }
+.gid-facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 4px; }
+.gid-facts div { display: grid; }
+.gid-facts span { font-size: .7rem; opacity: .8; }
+.gid-facts b { font-size: .86rem; }
+.gid-none { background: rgba(255, 255, 255, .03); border: 1px dashed rgba(255, 255, 255, .22); box-shadow: none; align-content: center; gap: 6px; }
+.gid-none::after { display: none; }
+.gid-none p { margin: 0; color: #a9b4d6; font-size: .9rem; line-height: 1.45; }
+.gid-plate { flex: none; padding: 3px 10px; border-radius: 6px; background: #f4f6ff; color: #10183a; font: 800 .82rem ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; }
+.gid-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.gid-plain { margin-top: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+
+.gco-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.gco-head .sx-desc { flex: 1 1 240px; }
+.gco-logo { flex: none; width: 46px; height: 46px; border-radius: 12px; object-fit: contain; background: #fff; }
+.gco-badge { margin-top: 5px; }
+a.gv-agency { text-decoration: none; }
+.gco-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.gco-kinds .gv-card { align-content: start; }
+.gco-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: .86rem; line-height: 1.4; }
+.gco-due { align-content: start; }
+.gco-late { border-color: #e5484d; }

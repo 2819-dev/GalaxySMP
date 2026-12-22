@@ -32,7 +32,7 @@ import { onCompanyEnd } from "./bizteam.js";
 import { ENTITIES } from "../../public/js/entity-math.js";
 
 const DAY = 864e5;
-const URL_GOV = "/community#bank";
+const URL_GOV = "/gov#/government";
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
 const siteOwner = (env, user) => Boolean(user) && isOwner(env, user.username, user.platform === "bedrock");
 const intIn = (v, lo, hi, d) => { const n = Math.round(Number(v)); return v !== "" && v != null && Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
@@ -285,7 +285,7 @@ export async function agencyHead(request, env, ctx, url, params) {
   if (!p) return json({ ok: true, message: `${a.name} has no director now.` });
   if (p.xuid !== a.owner_xuid) await sql`INSERT INTO company_members (company_id, xuid, name, role) VALUES (${a.id}::bigint, ${p.xuid}::text, ${p.gamertag}::text, 'cofounder') ON CONFLICT (company_id, xuid) DO NOTHING`;
   await logCo(sql, a.id, who.name, "director", p.gamertag);
-  await tell(env, sql, p.xuid, `You're the director of ${a.name}`, `${gov.name} put you in charge of ${a.name}. Run it in Government (Galaxy Bank app) or with /government in game.`, `gov-head-${a.id}`, URL_GOV);
+  await tell(env, sql, p.xuid, `You're the director of ${a.name}`, `${gov.name} put you in charge of ${a.name}. Run it in the Government app or with /government in game.`, `gov-head-${a.id}`, URL_GOV);
   return json({ ok: true, message: `${p.gamertag} is now the director of ${a.name}.` });
 }
 // POST /api/government/agencies/:id/money { action: "fund" | "return", amount }
@@ -396,6 +396,16 @@ export async function serviceApply(request, env, ctx, url, params) {
   const staff = await sql`SELECT xuid FROM company_employees WHERE company_id = ${a.id}`;
   await tell(env, sql, [...new Set([a.head_xuid || a.owner_xuid, ...staff.map((e) => e.xuid)])].filter((v) => v && v !== who.xuid), `${a.name}: new request`, `${who.name} asks for: ${s.name}.${note ? ` "${note}"` : ""}`, `gov-req-${a.id}`, URL_GOV);
   return json({ ok: true, message: `Sent to ${a.name}.${fee ? ` ${dollars(fee)} is held until they answer. You get it back if they say no.` : " You'll hear back when they answer."}` });
+}
+// GET /api/government/desk: requests waiting at every agency this person works for (or all of them)
+export async function desk(request, env) {
+  const { sql, who, gov, access } = await start(request, env);
+  if (!gov) return json({ ok: true, requests: [] });
+  const all = access.powers.has("agencies"), x = who.xuid || "";
+  const rows = await sql`
+    SELECT r.*, c.name AS agency FROM gov_requests r JOIN gov_agencies a ON a.company_id = r.agency_id JOIN companies c ON c.id = a.company_id
+     WHERE a.gov_id = ${gov.id} AND c.status = 'active' AND r.status = 'pending' AND (${all}::boolean OR (${x} <> '' AND (a.head_xuid = ${x} OR EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.xuid = ${x})))) ORDER BY r.id LIMIT 100`;
+  return json({ ok: true, requests: rows.map((r) => ({ ...shapeRequest(r), locked: r.xuid === x && !access.leader })) });
 }
 // POST /api/government/requests/:id { action: "approve" | "deny" | "revoke" | "withdraw", answer }
 export async function requestAction(request, env, ctx, url, params) {
@@ -677,6 +687,7 @@ export async function cron(env) {
 
 export const routes = [
   ["GET", "/api/government", view],
+  ["GET", "/api/government/desk", desk],
   ["POST", "/api/government/agencies", agencyCreate],
   ["GET", "/api/government/agencies/:id", agencyView],
   ["POST", "/api/government/agencies/:id", agencySave],

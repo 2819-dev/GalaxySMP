@@ -19,7 +19,7 @@ import { voiceStub } from "./voice.js";
 import { queueReward, sendRewards } from "./rewards.js";
 import {
   TOTAL_SHARES, FOUNDER_SHARES, POOL_START, FOUNDER_MIN_KEEP, FOUNDER_LOCK_DAYS, SEED_MIN, SEED_MAX, MAX_COMPANIES_PER_PLAYER,
-  TICKER_RE, filingFee, INDUSTRIES, BIZ_TIERS, quoteBuy, quoteSell, spot, maxBuy, MAX_PER_TRADE,
+  TICKER_RE, INDUSTRIES, BIZ_TIERS, quoteBuy, quoteSell, spot, maxBuy, MAX_PER_TRADE,
   quoteBuyAt, quoteSellAt, maxBuyAt, founderMinKeepAt,
 } from "../../public/js/stock-math.js";
 import { entityOf, filingNumber, PERIOD_DAYS, MAX_OPEN_FILINGS } from "../../public/js/entity-math.js";

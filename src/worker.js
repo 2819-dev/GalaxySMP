@@ -687,7 +687,7 @@ export default {
     // Shared weekly company report cards: the plain public page lives under the API path
     { const rm = /^\/biz-report\/([\w-]{10,100})$/.exec(url.pathname); if (rm) return Response.redirect(`${url.origin}/api/biz/report-page/${rm[1]}`, 302); }
     // The Control Panel lives on the main site: links to it from the Business and Bank apps go there (the #tab is kept)
-    if (url.pathname === "/staff" && ["biz.galaxymc.us", "bank.galaxymc.us"].includes(url.hostname)) return Response.redirect("https://galaxymc.us/staff", 302);
+    if (url.pathname === "/staff" && ["biz.galaxymc.us", "bank.galaxymc.us", "gov.galaxymc.us"].includes(url.hostname)) return Response.redirect("https://galaxymc.us/staff", 302);
     // biz.galaxymc.us is the standalone Galaxy Business app (a separate installable app). It is the same site and data, with its own pages from /biz.
     // The app opens at "/", and any page-like address (a path with no file ending) opens the app. galaxymc.us/biz also opens it.
     if (!url.pathname.startsWith("/api/") && (url.hostname === "biz.galaxymc.us" || url.pathname === "/biz" || url.pathname === "/biz/")) {
@@ -706,6 +706,16 @@ export default {
       if (url.hostname === "bank.galaxymc.us") {
         if (url.pathname === "/manifest.webmanifest") path = "/bank/manifest.webmanifest";
         else if (url.pathname === "/sw.js") path = "/bank/sw.js";
+        else if (/\.[a-z0-9]+$/i.test(url.pathname) && url.pathname !== "/") path = url.pathname;
+      }
+      request = new Request(new URL(path + url.search, url), request);
+    }
+    // gov.galaxymc.us is the standalone Government app (installable), with its own pages from /gov. galaxymc.us/gov opens it too.
+    if (!url.pathname.startsWith("/api/") && (url.hostname === "gov.galaxymc.us" || url.pathname === "/gov" || url.pathname === "/gov/")) {
+      let path = "/gov/index.html";
+      if (url.hostname === "gov.galaxymc.us") {
+        if (url.pathname === "/manifest.webmanifest") path = "/gov/manifest.webmanifest";
+        else if (url.pathname === "/sw.js") path = "/gov/sw.js";
         else if (/\.[a-z0-9]+$/i.test(url.pathname) && url.pathname !== "/") path = url.pathname;
       }
       request = new Request(new URL(path + url.search, url), request);

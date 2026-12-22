@@ -14,7 +14,8 @@
     { "pattern": "www.galaxymc.us", "custom_domain": true },
     { "pattern": "cube.galaxymc.us", "custom_domain": true },
     { "pattern": "biz.galaxymc.us", "custom_domain": true },
-    { "pattern": "bank.galaxymc.us", "custom_domain": true }
+    { "pattern": "bank.galaxymc.us", "custom_domain": true },
+    { "pattern": "gov.galaxymc.us", "custom_domain": true }
   ],
   "preview_urls": false,
 

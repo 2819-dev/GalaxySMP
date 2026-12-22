@@ -13,6 +13,7 @@ import { me, linked, clean } from "./stocks.js";
 import { tell } from "./bank.js";
 import { government } from "./banks.js";
 import { govAccess } from "./budget.js";
+import { headUrlFor } from "./heads.js";
 import { ID_FEE } from "../../public/js/entity-math.js";
 
 const WALLET = "/gov#/home";
@@ -58,10 +59,11 @@ async function start(request, env, write = "") {
 export async function mine(request, env) {
   const { sql, who } = await start(request, env);
   const x = who.xuid || "";
-  const [[id], [r], desk, see] = await Promise.all([
+  const [[p], [id], [r], desk, see] = await Promise.all([
+    x ? sql`SELECT xuid, head_at, gamerpic_at FROM players WHERE xuid = ${x}` : [],
     x ? sql`SELECT * FROM gov_ids WHERE xuid = ${x}` : [], x ? sql`SELECT data, updated_at FROM gov_records WHERE xuid = ${x}` : [], idDeskOpen(sql), clerk(env, sql, who),
   ]);
-  return json({ ok: true, linked: Boolean(x), name: who.name, id: shapeId(id), idNeeded: desk, idFee: ID_FEE, record: r?.data || null, updatedAt: r?.updated_at || null, canLookUp: see.dmv || see.police });
+  return json({ ok: true, linked: Boolean(x), name: who.name, head: headUrlFor(p), id: shapeId(id), idNeeded: desk, idFee: ID_FEE, record: r?.data || null, updatedAt: r?.updated_at || null, canLookUp: see.dmv || see.police });
 }
 
 // GET /api/government/records?name=: look a player up (DMV, police and court teams, and the government)
@@ -78,13 +80,14 @@ export async function lookUp(request, env, ctx, url) {
     UNION ALL SELECT r.xuid, p.gamertag FROM gov_records r JOIN players p ON p.xuid = r.xuid WHERE r.data->'license'->>'number' = upper(${name}) OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(r.data->'cars', '[]'::jsonb)) c WHERE upper(c->>'plate') = upper(${name}))
     LIMIT 1`;
   if (!p) throw new HttpError(404, "Nobody has that gamertag, ID number, license number or plate.");
-  const [[id], [r], waiting] = await Promise.all([
+  const [[h], [id], [r], waiting] = await Promise.all([
+    sql`SELECT xuid, head_at, gamerpic_at FROM players WHERE xuid = ${p.xuid}`,
     sql`SELECT * FROM gov_ids WHERE xuid = ${p.xuid}`, sql`SELECT data, updated_at FROM gov_records WHERE xuid = ${p.xuid}`,
     sql`SELECT action, by_name, created_at FROM gov_license_actions WHERE xuid = ${p.xuid} AND done_at IS NULL ORDER BY id`,
   ]);
   const d = r?.data || {};
   const record = { license: d.license || null, cars: d.cars || [], school: see.dmv ? d.school || [] : undefined, fines: see.police ? d.fines || [] : undefined, police: see.police ? d.police || null : undefined };
-  return json({ ok: true, person: { xuid: p.xuid, name: p.gamertag, id: shapeId(id), record, updatedAt: r?.updated_at || null, waiting: waiting.map((w) => w.action) }, can: { dmv: see.dmv, police: see.police, self: p.xuid === who.xuid && !see.boss } });
+  return json({ ok: true, person: { xuid: p.xuid, name: p.gamertag, head: headUrlFor(h), id: shapeId(id), record, updatedAt: r?.updated_at || null, waiting: waiting.map((w) => w.action) }, can: { dmv: see.dmv, police: see.police, self: p.xuid === who.xuid && !see.boss } });
 }
 
 async function dmvAct(request, env) {

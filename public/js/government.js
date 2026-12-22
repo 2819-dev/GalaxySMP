@@ -1,4 +1,4 @@
-// The Government page (inside #Bank and the Galaxy Bank app): agencies and their services, laws and votes, petitions,
+// The government pages of the Government app (public/gov/app.js has the shell, IDs and companies): agencies and their services, laws and votes, petitions,
 // your papers, the budget, and the desk where officials run it all. Rules come from /js/gov-math.js, the file the server uses.
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
@@ -21,8 +21,8 @@ function timeLeft(d) {
   return `${plural(Math.round(min / 1440), "day")} left`;
 }
 
-// ctx: { toast, redraw(), goBanks(), budget(view) = draws the public budget }
-export function governmentPage({ toast, redraw, goBanks, budget }) {
+// ctx: { toast, redraw(), go(page) = opens a page of the app, budget(view) = draws the public budget }
+export function governmentPage({ toast, redraw, go, budget }) {
   let gov = null, sub = "home", agencyId = null, agency = null;
 
   const btn = (text, onclick, kind = "secondary") => h("button", { type: "button", class: `btn btn-${kind} btn-sm`, text, onclick });
@@ -54,30 +54,21 @@ export function governmentPage({ toast, redraw, goBanks, budget }) {
   }
   // buttons outside a dialog show the server's answer as a toast when it says no
   const tap = (path, body) => act(path, body).catch((e) => toast?.(e.message));
-  const go = (k) => { sub = k; agencyId = null; agency = null; redraw(); };
   async function openAgency(id) { agencyId = id; agency = null; redraw(); await loadAgency(); redraw(); }
   const ask = (title, text, label, path, body = {}, kind = "primary") => openDialog({ title, body: h("p", { text }), actions: [{ label: "Cancel" }, { label, kind, onClick: () => act(path, body) }] });
   const form = (title, fields, label, onClick) => openDialog({ title, body: h("div", { class: "bk-form" }, ...fields.filter(Boolean)), actions: [{ label: "Cancel" }, { label, kind: "primary", onClick }] });
 
   // ---------- the page ----------
   function view(el) {
-    el.append(h("div", { class: "sx-extra" }, btn("← Banks", goBanks)));
     if (!gov) { el.append(empty("Loading…")); load(); return; }
     if (gov.error) { el.append(empty(gov.error)); return; }
     if (!gov.government) {
-      el.append(empty(gov.owner ? "There's no government yet. Set one up in Banks (Found one), then open its agencies here." : "There's no government yet. When the server owner sets one up, it shows here."));
+      el.append(empty(gov.owner ? "There's no government yet. Set one up in Galaxy Bank (Banks > Found one), then open its agencies here." : "There's no government yet. When the server owner sets one up, it shows here."));
       return;
     }
     if (agencyId) { agencyView(el); return; }
-    const desk = gov.me.powers.length > 0 || gov.agencies.some((a) => a.role);
-    const waiting = gov.agencies.reduce((n, a) => n + (a.waiting || 0), 0);
-    const voting = gov.laws.filter((l) => l.status === "voting" && l.myVote === null).length;
-    const tabs = [["home", "Overview"], ["agencies", "Agencies"], ["laws", "Laws", voting], ["petitions", "Petitions"], ["papers", "My papers"], ["budget", "Budget"], ...(desk ? [["desk", "Run it", waiting]] : [])];
-    if (!tabs.some(([k]) => k === sub)) sub = "home";
-    el.append(h("div", { class: "gv-tabs", role: "tablist", "aria-label": "Government" }, ...tabs.map(([k, label, n]) => h("button", { type: "button", role: "tab", class: "sx-chip", "aria-selected": String(sub === k), "aria-pressed": String(sub === k), onclick: () => go(k) },
-      label, n ? h("span", { class: "gv-count", text: String(n) }) : null))));
     if (!gov.linked && sub !== "budget") el.append(h("p", { class: "sx-warn", text: "Link your Minecraft account to vote, sign petitions and ask for papers." }));
-    ({ home, agencies, laws, petitions, papers, budget, desk: deskView })[sub](el);
+    ({ home, agencies, laws, petitions, budget })[sub](el);
   }
 
   function home(el) {
@@ -139,7 +130,7 @@ export function governmentPage({ toast, redraw, goBanks, budget }) {
   }
 
   function agencyView(el) {
-    el.replaceChildren(h("div", { class: "sx-extra" }, btn("← Government", () => { agencyId = null; agency = null; redraw(); })));
+    el.replaceChildren(h("div", { class: "sx-extra" }, btn("← Agencies", () => { agencyId = null; agency = null; redraw(); })));
     if (!agency) { el.append(empty("Loading…")); return; }
     const a = agency.agency, id = a.id, lead = agency.role === "lead", top = agency.me.powers.includes("agencies"), purse = agency.me.powers.includes("budget");
     el.append(h("section", { class: "bk-hero", style: `--cc:${a.color}` },
@@ -283,12 +274,6 @@ export function governmentPage({ toast, redraw, goBanks, budget }) {
     if (done.length) el.append(section("Answered", h("div", { class: "sx-list" }, ...done.map(petitionCard))));
   }
 
-  function papers(el) {
-    el.append(h("p", { class: "sx-desc", text: "Everything you asked an agency for. Show the number to prove a paper is real." }),
-      gov.requests.length ? h("div", { class: "sx-list" }, ...gov.requests.map((r) => requestCard(r))) : empty("You haven't asked for any papers. Open an agency to see what it offers."),
-      acts(btn("See the agencies", () => go("agencies"))));
-  }
-
   // ---------- the officials' desk ----------
   function deskView(el) {
     const mine = gov.agencies.filter((a) => a.role), g = gov.government;
@@ -302,7 +287,7 @@ export function governmentPage({ toast, redraw, goBanks, budget }) {
       h("div", { class: "gv-top" }, h("b", { text: o.name }), h("span", { class: "gv-badge gv-off", text: o.title })), h("p", { class: "gv-text", text: o.powers.length ? o.powers.map((k) => POWERS[k]).join(", ") : "No powers, just the title" }),
       small(o.salary ? `${money(o.salary)} a week` : "Not paid", `since ${fmtDate(o.since)}`),
       gov.me.leader ? acts(btn("Edit", () => officialDialog(o)), btn("Remove", () => ask(`Remove ${o.name}?`, `They stop being ${o.title}.`, "Remove", "/officials", { name: o.name, remove: true }))) : null)))
-      : empty("No officials yet. The President does everything alone."), gov.me.leader ? h("p", { class: "gv-sub", text: "To make someone else President, hand the government over in Banks > Manage." }) : null));
+      : empty("No officials yet. The President does everything alone."), gov.me.leader ? h("p", { class: "gv-sub", text: "To make someone else President, hand the government over in Galaxy Bank > Manage." }) : null));
   }
   function officialDialog(o) {
     const name = input("gv-oname", { placeholder: "Gamertag", value: o?.name, disabled: Boolean(o) }), title = input("gv-otitle", { maxlength: 32, value: o?.title, list: "gv-titles", placeholder: "Vice President" }), salary = dollarsField("gv-osal", o?.salary);
@@ -321,11 +306,19 @@ export function governmentPage({ toast, redraw, goBanks, budget }) {
       () => act("/taxes", { sales: Math.round(Number(sales.value) * 100), propertyRate: Math.round(Number(rate.value) * 100) }));
   }
 
-  return { view, reset() { gov = null; agencyId = null; agency = null; }, open(k) { sub = k; } };
+  const ready = () => Boolean(gov?.government);
+  return {
+    view, reset() { gov = null; agencyId = null; agency = null; }, open(k) { sub = k; agencyId = null; agency = null; }, load, data: () => gov,
+    // parts other pages of the app show: what I asked the agencies for (My ID), and the officials' tools (Desk)
+    papersInto(el) { if (ready()) el.append(section("Papers I asked for", ...(gov.requests.length ? [h("div", { class: "sx-list" }, ...gov.requests.map((r) => requestCard(r)))] : [empty("None yet. The agencies offer papers like permits and inspections."), acts(btn("See the agencies", () => go("agencies")))]))); },
+    deskInto(el) { if (ready()) deskView(el); },
+  };
 }
 
-// The card that leads here from Banks and Home
-export function governmentCard(name, color, onclick) {
-  return h("button", { type: "button", class: "gv-agency gv-lead", style: `--cc:${color || "#2457eb"}`, onclick }, h("span", { class: "gv-tile" }, icon("bank", 22)),
-    h("span", { class: "gv-main" }, h("b", { text: name || "Government" }), h("span", { class: "gv-sub", text: "Agencies and papers, laws and votes, petitions, and the public budget" })));
+// Where the Government app lives (galaxymc.us/gov is the same app, where you're already signed in)
+export const GOV_APP = /^(biz|bank)\.galaxymc\.us$/.test(location.hostname) ? "https://gov.galaxymc.us/" : "/gov";
+// The card that leads to the app from Banks and Home
+export function governmentCard(name, color) {
+  return h("a", { class: "gv-agency gv-lead", style: `--cc:${color || "#2457eb"}`, href: `${GOV_APP}#/government`, target: "_blank", rel: "noopener" }, h("span", { class: "gv-tile" }, icon("bank", 22)),
+    h("span", { class: "gv-main" }, h("b", { text: name || "Government" }), h("span", { class: "gv-sub", text: "Opens the Government app: your ID, license and cars, companies, laws and agencies" })));
 }
