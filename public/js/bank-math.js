@@ -140,7 +140,7 @@ export const savingsDaily = (balance, weeklyBp = SAVINGS_WEEKLY_BP) =>
   Math.floor((Math.min(Math.max(0, balance), SAVINGS_INTEREST_CAP) * weeklyBp) / 10_000 / 7);
 
 // ---------- property tax ----------
-export const TAX_DEFAULTS = { on: true, freeArea: 1024, ratePerBlock: 10 };   // 32x32 blocks free, then $0.10 per block a week
+export const TAX_DEFAULTS = { on: true, freeArea: 1024, ratePerBlock: 3 };    // 32x32 blocks free, then $0.03 per block a week
 export function plotTax(area, { freeArea = TAX_DEFAULTS.freeArea, ratePerBlock = TAX_DEFAULTS.ratePerBlock } = {}) {
   return Math.max(0, Math.round(area) - freeArea) * ratePerBlock;
 }

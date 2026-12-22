@@ -35,7 +35,7 @@ PICK = "Pick an answer"
 # key -> course. Each question is (question, right answer, wrong answers...). Answers are shown in a random order.
 COURSES = {
     "police": {
-        "name": "Police Academy", "license": "Police license", "fee": 50000, "icon": "textures/ui/gsmp_mi_shield",
+        "name": "Police Academy", "license": "Police license", "fee": 25000, "icon": "textures/ui/gsmp_mi_shield",
         "unlocks": "Police Officer and Police Chief",
         "about": "Learn how fines, arrests and the Wanted Board work, and what officers may and may not do.",
         "lessons": [
@@ -66,7 +66,7 @@ COURSES = {
         ],
     },
     "law": {
-        "name": "Law School", "license": "Law degree", "fee": 100000, "icon": "textures/ui/gsmp_mi_gavel",
+        "name": "Law School", "license": "Law degree", "fee": 50000, "icon": "textures/ui/gsmp_mi_gavel",
         "unlocks": "Judge",
         "about": "Learn how cases reach the court and how a judge hears both sides and makes a fair ruling.",
         "lessons": [
@@ -88,7 +88,7 @@ COURSES = {
         ],
     },
     "flight": {
-        "name": "Flight School", "license": "Pilot license", "fee": 75000, "icon": "textures/ui/gsmp_mi_orbit",
+        "name": "Flight School", "license": "Pilot license", "fee": 40000, "icon": "textures/ui/gsmp_mi_orbit",
         "unlocks": "the Pilot job in /jobs",
         "about": "Learn to fly an elytra safely, then earn money as a Pilot for every block you fly.",
         "lessons": [

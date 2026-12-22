@@ -24,7 +24,7 @@ from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
 from endstone_galaxylink import camera, money, ui
 
 PHONE_ITEM = "galaxysmp:phone"
-PRICE = 250_00
+PRICE = 150_00
 MAX_PHOTOS = 30
 MAX_NOTES = 50
 NOTE_MAX = 1500

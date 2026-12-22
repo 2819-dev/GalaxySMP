@@ -2083,6 +2083,17 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
 - **Keep making this:** factory orders can repeat by themselves while the warehouse has the materials. You get a notification if one stops.
 - **Buy orders:** post what your company needs at your price, and other companies sell it to you. The money is held safely until it's filled or you close the order. You can also sell your goods into other companies' buy orders.`,
   },
+  {
+    id: "2026-12-22-fair-prices",
+    title: "Fairer prices across GalaxySMP",
+    body: `Every price on the server now sits on one scale, so money feels worth earning. An hour of mixed play earns about $250, and a big goal takes about a week.
+
+- Shop items, cars, gas, tuning, phones, crate keys, flights, plot upgrades, school courses and clothing all cost less and make sense next to each other.
+- Rare gear like elytra, beacons and netherite is still a real goal.
+- Business licenses, permits, the realtor license, town levels, utilities and property tax were lowered to match.
+
+See "What things cost" in the Help Center for the full list.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

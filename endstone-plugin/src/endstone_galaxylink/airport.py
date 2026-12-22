@@ -23,9 +23,9 @@ CONFIG = "airports"
 PRICES = "airport_prices"
 ICON = "textures/ui/gsmp_mi_plane"
 CHECKIN_RANGE = 48           # /airport works this close to an airport's gate (or near a check-in NPC)
-DEFAULT_BASE = 10000         # $100 a ticket...
+DEFAULT_BASE = 2500          # $25 a ticket...
 DEFAULT_PER_1000 = 5000      # ...plus $50 for every 1,000 blocks
-OTHER_DIM = 200000           # flights between dimensions: a flat $2,000 on top of the base
+OTHER_DIM = 25000            # flights between dimensions: a flat $250 on top of the base
 FLIGHT_TICKS = 70            # about 3.5 seconds in the air
 COOLDOWN = 10
 

@@ -20,16 +20,16 @@ import { toPlugin } from "./economy.js";
 // Levels: cost to reach the level (paid from the treasury), how many people fit, the perks and the utility discount.
 export const LEVELS = [
   { level: 1, cost: 0, people: 20, discount: 0, perks: ["Town chat, shared plots and elections"] },
-  { level: 2, cost: 500000, people: 35, discount: 0, perks: ["Town warp: the mayor sets it with /town setwarp, everyone uses /town warp"] },
-  { level: 3, cost: 1500000, people: 60, discount: 10, perks: ["10% off utility bills"] },
-  { level: 4, cost: 4000000, people: 100, discount: 20, perks: ["Town announcements: /town announce shows on every citizen's screen", "20% off utility bills"] },
-  { level: 5, cost: 10000000, people: 150, discount: 30, perks: ["Capital: a Capital badge on the website and the map", "30% off utility bills"] },
+  { level: 2, cost: 200000, people: 35, discount: 0, perks: ["Town warp: the mayor sets it with /town setwarp, everyone uses /town warp"] },
+  { level: 3, cost: 600000, people: 60, discount: 10, perks: ["10% off utility bills"] },
+  { level: 4, cost: 1500000, people: 100, discount: 20, perks: ["Town announcements: /town announce shows on every citizen's screen", "20% off utility bills"] },
+  { level: 5, cost: 4000000, people: 150, discount: 30, perks: ["Capital: a Capital badge on the website and the map", "30% off utility bills"] },
 ];
 const levelOf = (n) => LEVELS[Math.min(LEVELS.length, Math.max(1, Number(n) || 1)) - 1];
 // Utilities: a daily bill per shared plot (at least one), for each service that's switched on.
-// Dec 2026 balance: $25 a day for both on one plot, so a small town can keep the lights on without one citizen paying
-// for everything (it was $65).
-export const UTILITY_RATES = { power: 1500, water: 1000 };
+// Dec 2026 balance: $13 a day for both on one plot, so a small town can keep the lights on without one citizen paying
+// for everything (it was $65, then $25).
+export const UTILITY_RATES = { power: 800, water: 500 };
 const CUT_AFTER_DAYS = 2;
 // Local laws a town votes on. They apply on the town's shared plots in game (towns.py, plots.py).
 export const LAWS = {

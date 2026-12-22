@@ -27,9 +27,9 @@ RANGE = 8                       # a car this close to the station can be worked 
 DEFAULT_MARKUP = 25             # percent on top of the parts
 MAX_MARKUP = 200
 ENGINE_PARTS = [0.08, 0.15, 0.25]   # Stage 1/2/3 parts, as a share of the car's price
-PAINT_PARTS = 100000            # $1,000 any colour
-SPECIAL_PAINT_PARTS = 150000    # $1,500 a special paint
-HORN_PARTS = 25000              # $250
+PAINT_PARTS = 25000             # $250 any colour
+SPECIAL_PAINT_PARTS = 40000     # $400 a special paint
+HORN_PARTS = 7500               # $75
 
 
 def key_of(block):
@@ -56,7 +56,7 @@ def paint_parts(c):
 
 
 class Tuning:
-    STATION_PRICE = 500000      # $5,000 at the DMV
+    STATION_PRICE = 150000      # $1,500 at the DMV
 
     def __init__(self, plugin):
         self.plugin = plugin

@@ -71,6 +71,14 @@ The Help Center below has the full list under **All commands**.` },
 ## Spreading your time
 No single activity is the best way to earn. Jobs, PvP and the Shop each top out every day, so a mix of a job, your quests, a minigame, fishing and your business earns the most.
 
+## What things cost
+Prices follow one scale: an hour of mixed play earns about **$250**, and a week of playing an hour a day about **$2,000**.
+- **Everyday** (minutes): food, fuel, flight tickets.
+- **About an hour**: a phone ($150), a crate key ($250), a School course ($250 to $500), a driver's license ($150).
+- **A few days**: a Golf Cart ($1,000), a plot upgrade ($1,000), business licenses ($300 to $1,500).
+- **About a week**: a Sedan ($2,500), a factory ($2,500).
+- **A month or more**: a Sports Car ($8,000), an elytra ($30,000), a beacon ($20,000).
+
 ## Skills
 **/skills** shows five skills that grow from what you do, whatever your job: **Mining** (Haste from level 10), **Farming** (a chance of an extra crop), **Cooking** (food fills more), **Driving** (less fuel) and **Fishing** (a chance of a bonus fish). Levels go from 1 to 20.
 
@@ -300,7 +308,7 @@ Plot photos you add show on the Server Map and in the **Gallery**.` },
 ## The town government
 - **Mayors** are elected. Citizens can run, then everyone votes.
 - The **treasury** pays for town levels and utilities. Higher levels unlock a town warp, discounts and announcements.
-- **Power and water** are billed daily for shared town plots ($15 and $10 a plot, less at higher levels). Unpaid bills cut them off.
+- **Power and water** are billed daily for shared town plots ($8 and $5 a plot, less at higher levels). Unpaid bills cut them off.
 - Citizens vote on **town laws** like No PvP, Curfew and No fire.
 
 ## Building permits
@@ -319,12 +327,12 @@ Mayors can require building permits on shared plots. A permit needs both the may
     keywords: "car drive license dmv driving school fuel gas station insurance crash tuning airport flight fare",
     body: `## Getting on the road
 - Take **Driving School** at the school (**/school**), then get your **driver's license** at the DMV desk.
-- Buy a car at the DMV: the Golf Cart is $3,000, the Sedan $10,000, the Pickup $12,500 and the Sports Car $30,000. A license is $500.
+- Buy a car at the DMV: the Golf Cart is $1,000, the Sedan $2,500, the Pickup $3,000 and the Sports Car $8,000. A license is $150.
 - **/car** brings it to you, puts it away, locks it and gives friends a key.
 
 ## Fuel, crashes and insurance
 - Cars use fuel. Fill up at a gas station's Fuel Pump.
-- After a crash, the car won't start until it's fixed at the DMV. **Insurance** pays for tows and repairs. Galaxy Insurance at the DMV costs 1.5% of the car's price a week (at least $50); banks and companies can sell their own plans.
+- After a crash, the car won't start until it's fixed at the DMV. **Insurance** pays for tows and repairs. Galaxy Insurance at the DMV costs 1.5% of the car's price a week (at least $15); banks and companies can sell their own plans.
 - **Tuning Stations** add engine stages, special paints and horns.
 
 ## Airports
