@@ -2055,6 +2055,11 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
     title: "More ways to design bank cards",
     body: `The bank card designer has more to choose from: nine new finishes (Sapphire, Ruby, Amber, Slate blue, Ivory, Ice, Obsidian, Olive and White marble), three new metals, four new textures, eight new accents, two new letterings, two new edges, a Shine setting (gloss, frosted or dark corners), and an optional middle colour for your own colours. There are eight new ready-made looks too. Cards that are already designed look exactly as before.`,
   },
+  {
+    id: "2026-12-22-better-card-accents",
+    title: "Better and more card accents",
+    body: `The card designer has 33 accents now. Twelve are new: Light beam, Silk, Art deco, Bubbles, Ocean waves, Horizon grid, Comet, Big sparkle, Soft glow, Petals, Ripple and Sound bars. Sixteen others got finer, more detailed drawings with soft fades, including Rings, Orbit, Stars, Contours, Rosette, Globe, Mountains and Crest frame. Accents already used on saved cards keep their exact look.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
