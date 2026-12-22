@@ -30,3 +30,12 @@ button.ind-kind:hover { border-color: var(--accent); }
 .ind-gate p { margin: 0; max-width: 46ch; color: var(--text-2); font-size: .92rem; }
 /* also shown in the Control Panel (Economy), which has bigger headings of its own */
 .tm.ind h3.biz-h3 { margin: 6px 0 0; font-size: .95rem; font-weight: 600; }
+
+/* factory "Keep making" and buy orders */
+.ind-check { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+.ind-check input { margin-top: 3px; flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
+.ind-check span { display: grid; gap: 2px; }
+.ind-check small { color: var(--text-3); }
+.ind-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 420px) { .ind-two { grid-template-columns: 1fr; } }
+.tm-card h2 { flex-wrap: wrap; }

@@ -171,6 +171,39 @@ function boardOf(anns, shifts, xuid, teamSize) {
   };
 }
 
+// "While you were away": what happened at a company since this person last opened its HQ (Founder and Co-Founders; up to 7 days back).
+// The visit time only moves on once it's 30 minutes old, so a refresh doesn't wipe the summary.
+async function awayOf(sql, id, xuid) {
+  const [v] = await sql`SELECT seen_at FROM biz_hq_visits WHERE company_id = ${id} AND xuid = ${xuid}`.catch(() => []);
+  await sql`INSERT INTO biz_hq_visits (company_id, xuid) VALUES (${id}, ${xuid}) ON CONFLICT (company_id, xuid)
+            DO UPDATE SET seen_at = now() WHERE biz_hq_visits.seen_at < now() - interval '30 minutes'`.catch(() => {});
+  if (!v) return null;
+  const since = new Date(Math.max(new Date(v.seen_at).getTime(), Date.now() - 7 * 864e5)).toISOString();
+  if (Date.now() - new Date(since).getTime() < 30 * 60 * 1000) return null;
+  const [r] = await sql`SELECT
+      (SELECT count(*) FROM biz_sales WHERE company_id = ${id} AND status IN ('paid', 'delivered') AND created_at > ${since}::timestamptz)::int AS orders,
+      (SELECT COALESCE(sum(net_cents), 0) FROM biz_sales WHERE company_id = ${id} AND status IN ('paid', 'delivered') AND created_at > ${since}::timestamptz)::bigint AS order_cents,
+      (SELECT count(*) FROM company_invoices WHERE from_id = ${id} AND status = 'paid' AND settled_at > ${since}::timestamptz)::int AS paid,
+      (SELECT COALESCE(sum(amount_cents - fee_cents), 0) FROM company_invoices WHERE from_id = ${id} AND status = 'paid' AND settled_at > ${since}::timestamptz)::bigint AS paid_cents,
+      (SELECT COALESCE(sum(count), 0) FROM biz_goods_log WHERE company_id = ${id} AND kind = 'made' AND created_at > ${since}::timestamptz)::bigint AS made,
+      (SELECT count(*) FROM biz_wholesale_sales WHERE seller_id = ${id} AND created_at > ${since}::timestamptz)::int AS sold,
+      (SELECT COALESCE(sum(total_cents), 0) FROM biz_wholesale_sales WHERE seller_id = ${id} AND created_at > ${since}::timestamptz)::bigint AS sold_cents,
+      (SELECT count(*) FROM company_applications WHERE company_id = ${id} AND created_at > ${since}::timestamptz)::int AS apps,
+      (SELECT count(*) FROM company_reviews WHERE company_id = ${id} AND created_at > ${since}::timestamptz)::int AS reviews,
+      (SELECT count(*) FROM biz_follows WHERE kind = 'company' AND target = ${String(id)} AND created_at > ${since}::timestamptz)::int AS follows`.catch(() => [null]);
+  if (!r) return null;
+  const usd = (c) => `$${Math.round(n(c) / 100).toLocaleString("en-US")}`;
+  const lines = [];
+  if (r.orders) lines.push({ icon: "🛍️", text: `${r.orders} store ${r.orders === 1 ? "order" : "orders"} (${usd(r.order_cents)} to you)`, tab: "store" });
+  if (r.paid) lines.push({ icon: "💸", text: `${r.paid} ${r.paid === 1 ? "invoice" : "invoices"} paid to you (${usd(r.paid_cents)})`, tab: "money" });
+  if (n(r.made)) lines.push({ icon: "🏭", text: `Your factories made ${n(r.made).toLocaleString("en-US")} items`, tab: "goods" });
+  if (r.sold) lines.push({ icon: "📦", text: `${r.sold} wholesale ${r.sold === 1 ? "sale" : "sales"} (${usd(r.sold_cents)})`, tab: "goods" });
+  if (r.apps) lines.push({ icon: "📝", text: `${r.apps} new job ${r.apps === 1 ? "application" : "applications"}`, tab: "team" });
+  if (r.reviews) lines.push({ icon: "⭐", text: `${r.reviews} new ${r.reviews === 1 ? "review" : "reviews"}`, tab: "insights" });
+  if (r.follows) lines.push({ icon: "➕", text: `${r.follows} new ${r.follows === 1 ? "follower" : "followers"}`, tab: "posts" });
+  return { since, lines };
+}
+
 export async function hq(request, env, ctx, url, params) {
   const sql = getDb(env);
   const who = await me(request, env, sql);
@@ -229,6 +262,7 @@ export async function hq(request, env, ctx, url, params) {
     activity: lead ? log.map((l) => ({ actor: l.actor, action: l.action, detail: l.detail, at: l.created_at })) : [],
     trend: lead ? await weeklyTrend(sql, id) : null,
     board: boardOf(anns, shifts, who.xuid, team.length + 1),
+    away: lead && who.xuid ? await awayOf(sql, id, who.xuid) : null,
   });
 }
 

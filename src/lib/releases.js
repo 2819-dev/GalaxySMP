@@ -2070,6 +2070,14 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
     title: "Design every part of a card",
     body: `The card designer has a new Layout section: put the card number on the front, the back or both sides; change its size, style (flat, raised, glow, spaced out) and alignment; move the bank logo left, centre or right and resize it; put the chip on either side; hide or resize the name; move the network logo to the top; mirror or resize the accent; and pick sharp or extra-round corners. You can also choose your own colours for the lettering on each side and for the accent, and there are four new letterings (Display, Grotesk, Script and Pixel). The words on the back can now be up to 300 characters. Cards already designed look exactly the same.`,
   },
+  {
+    id: "2026-12-22-biz-run-it-remotely",
+    title: "Galaxy Business: Run your company from anywhere",
+    body: `You can do more with your company in Galaxy Business when you're not in game:
+- **While you were away:** the HQ shows what happened since you last looked, like orders, invoices paid, factory output and new applications.
+- **Keep making this:** factory orders can repeat by themselves while the warehouse has the materials. You get a notification if one stops.
+- **Buy orders:** post what your company needs at your price, and other companies sell it to you. The money is held safely until it's filled or you close the order. You can also sell your goods into other companies' buy orders.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
