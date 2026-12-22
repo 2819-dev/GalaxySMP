@@ -40,7 +40,7 @@ test("the card, savings and property tax", () => {
   assert.equal(savingsDaily(700_000, 50), 500);
   assert.equal(savingsDaily(10_000_000, 50), savingsDaily(2_000_000, 50));
   assert.equal(plotArea({ x1: 0, z1: 0, x2: 63, z2: 63 }), 4096);
-  assert.equal(plotTax(4096), (4096 - 1024) * 10);
+  assert.equal(plotTax(4096), (4096 - 1024) * 3);
   assert.equal(plotTax(900), 0);
 });
 

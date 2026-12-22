@@ -7,11 +7,11 @@ export const LICENSE_DAYS = 30;
 export const RENEW_GRACE_DAYS = 7;
 export const RENEW_DAYS = 10;
 export const LICENSES = {
-  factory: { name: "Factory", fee: 250_000, blurb: "Build factories and run production." },
-  gas_station: { name: "Gas station", fee: 200_000, blurb: "Sell fuel at Fuel Pumps linked to this company." },
-  insurance: { name: "Insurance", fee: 500_000, blurb: "Sell car insurance plans as this company." },
-  restaurant: { name: "Restaurant", fee: 100_000, blurb: "Run a restaurant, café or food stall." },
-  franchise: { name: "Franchising", fee: 300_000, blurb: "Let other players open franchises of this brand." },
+  factory: { name: "Factory", fee: 75_000, blurb: "Build factories and run production." },
+  gas_station: { name: "Gas station", fee: 60_000, blurb: "Sell fuel at Fuel Pumps linked to this company." },
+  insurance: { name: "Insurance", fee: 150_000, blurb: "Sell car insurance plans as this company." },
+  restaurant: { name: "Restaurant", fee: 30_000, blurb: "Run a restaurant, café or food stall." },
+  franchise: { name: "Franchising", fee: 100_000, blurb: "Let other players open franchises of this brand." },
   mall: { name: "Mall", fee: 250_000, blurb: "Run a mall: its buildings, levels and stores, and rent to other companies." },
   hotel: { name: "Hotel", fee: 150_000, blurb: "Run a hotel or resort with rooms for guests." },
   entertainment: { name: "Entertainment", fee: 150_000, blurb: "Run an arcade, theater, arena or theme park." },
@@ -41,8 +41,8 @@ export const INDUSTRY_TOOLS = {
 export const PERMIT_MAX_DAYS = 30;
 export const PERMIT_AHEAD_DAYS = 60;      // how far ahead a permit can start
 export const PERMITS = {
-  event: { name: "Event", fee: 25_000, blurb: "Host a public event: a party, a market day, a race or a show." },
-  vendor: { name: "Street vendor", fee: 50_000, blurb: "Set up a Cash Register in a public city area, like a food cart.", register: true },
+  event: { name: "Event", fee: 7_500, blurb: "Host a public event: a party, a market day, a race or a show." },
+  vendor: { name: "Street vendor", fee: 15_000, blurb: "Set up a Cash Register in a public city area, like a food cart.", register: true },
   popup: { name: "Pop-up store", fee: 40_000, blurb: "Run a small store with a Cash Register in a public area for a while.", register: true },
   market: { name: "Market day", fee: 60_000, blurb: "Hold a public market with stalls. Includes a Cash Register in a public area.", register: true },
   construction: { name: "Construction", fee: 30_000, blurb: "Build or expand something big in or next to a public place." },
@@ -51,15 +51,15 @@ export const PERMITS = {
   performance: { name: "Live show", fee: 20_000, blurb: "Put on a concert, a play or a show in public." },
   fireworks: { name: "Fireworks", fee: 15_000, blurb: "Set off fireworks in a public place." },
   filming: { name: "Filming", fee: 15_000, blurb: "Record a video or take photos on a set in a public place." },
-  advertising: { name: "Advertising", fee: 20_000, blurb: "Put up a sign or billboard in a public place." },
-  other: { name: "Other", fee: 10_000, blurb: "Anything else the government should approve." },
+  advertising: { name: "Advertising", fee: 5_000, blurb: "Put up a sign or billboard in a public place." },
+  other: { name: "Other", fee: 2_500, blurb: "Anything else the government should approve." },
 };
 export const PERMIT_KINDS = Object.keys(PERMITS);
 // permits that let the company's leads set up a Cash Register in a public area while they're in force
 export const REGISTER_PERMITS = PERMIT_KINDS.filter((k) => PERMITS[k].register);
 
 // ---------- factories ----------
-export const FACTORY_PRICE = 1_000_000;     // $10,000 to build one (paid from the company's bank account to the government)
+export const FACTORY_PRICE = 250_000;       // $2,500 to build one (paid from the company's bank account to the government)
 export const MAX_FACTORIES = 3;
 export const MAX_QUEUE = 5;                 // orders waiting in one factory (the running one included)
 export const MAX_BATCHES = 64;              // batches in one order

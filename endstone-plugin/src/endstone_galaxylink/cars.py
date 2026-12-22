@@ -44,12 +44,13 @@ KEY_ICON = "textures/ui/gsmp_mi_key"
 
 # model index (the add-on's galaxysmp:model) -> (name, price in cents, seats, speed 1-4, one line)
 MODELS = [
-# Prices (Dec 2026 balance): a Golf Cart is a few days of normal play, a Sedan about a week and a half, the Sports
-# Car a goal for regulars. Cars bought before keep what was paid (selling back uses that).
-    ("Golf Cart", 300000, 2, 1, "Small and easy. Great for spawn and the Shop District."),
-    ("Sedan", 1000000, 4, 3, "The everyday car. Room for four."),
-    ("Sports Car", 3000000, 2, 4, "The fastest car on the server. Convertible."),
-    ("Pickup", 1250000, 4, 2, "Two in the cab, two in the back."),
+# Prices (Dec 22 2026 rescale, one scale for the whole server: an hour of mixed play is about $250, a week of an hour a
+# day about $2,000): a Golf Cart is a few days, a Sedan about a week, the Sports Car about a month.
+# Cars bought before keep what was paid (selling back uses that).
+    ("Golf Cart", 100000, 2, 1, "Small and easy. Great for spawn and the Shop District."),
+    ("Sedan", 250000, 4, 3, "The everyday car. Room for four."),
+    ("Sports Car", 800000, 2, 4, "The fastest car on the server. Convertible."),
+    ("Pickup", 300000, 4, 2, "Two in the cab, two in the back."),
 ]
 COLORS = ["Galaxy Blue", "Red", "Black", "White", "Silver", "Green", "Yellow", "Purple",
           # special paints: only from a tuning shop (tuning.py)
@@ -66,27 +67,27 @@ HORNS = {
     "melody": ("Melody", "note.pling", 1.0),
     "bell": ("Bell", "note.bell", 1.2),
 }
-LICENSE_FEE = 50000            # $500
-REPAINT_FEE = 75000            # $750
-PLATE_FEE = 200000             # $2,000 for a custom plate
+LICENSE_FEE = 15000            # $150
+REPAINT_FEE = 15000            # $150
+PLATE_FEE = 50000              # $500 for a custom plate
 SELL_BACK = 0.5                # the DMV buys a car back for half of what was paid
 MAX_CARS = 3
 DMV_RANGE = 16                 # blocks from a DMV desk (NPC) where /dmv works
 DRIVER_RANGE = 4.0             # the driver walked further than this from the car: engine off
-TOW_FEE = 25000                # $250
+TOW_FEE = 7500                 # $75
 REPAIR_PCT = 10                # a repair costs 10% of the car's price
 CRASH_SPEED = 7.0              # blocks a second (25 km/h): stopping dead from this fast into a block is a crash
 BLOCKS_PER_PCT = [60, 45, 35, 40]   # how far each model goes on 1% of its tank
 EMERGENCY_PCT = 10             # emergency fuel: 10% of a tank...
-EMERGENCY_FEE = 15000          # ...for $150
+EMERGENCY_FEE = 4000           # ...for $40
 WEEK = 7 * 86400
 SERVER_PLAN = "galaxy"         # Galaxy Insurance, the server's own plan (sold at the DMV)
-SERVER_WEEKLY = 40000          # $400 a week (shown when no car is picked; a car's own price is below)
+SERVER_WEEKLY = 10000          # $100 a week (shown when no car is picked; a car's own price is below)
 SERVER_WEEKLY_BP = 150         # Galaxy Insurance costs 1.5% of the car's price a week...
-SERVER_WEEKLY_MIN = 5000       # ...and at least $50 (a Golf Cart $50, a Sedan $150, a Sports Car $450)
+SERVER_WEEKLY_MIN = 1500       # ...and at least $15 (a Golf Cart $15, a Sedan $37.50, a Sports Car $120)
 SERVER_COVER = 80              # pays 80% of a claim
 COVER_CHOICES = [25, 50, 75, 80, 90, 100]
-MAX_WEEKLY = 500000            # $5,000
+MAX_WEEKLY = 100000            # $1,000
 LETTERS = "ABCDEFGHJKLMNPRSTUVWXYZ"   # no I, O or Q on plates (they look like 1 and 0)
 
 

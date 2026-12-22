@@ -98,6 +98,73 @@ def add_laptop(shop):
     return add_decor_items(shop, [LAPTOP])
 
 
+# The Dec 2026 price rescale: (buy, sell) in dollars before it. A price list saved on the server that still has these
+# exact prices gets the new ones (shop_default.json); anything staff changed by hand is left alone.
+OLD_PRICES_2612 = {
+    "minecraft:quartz_block": (60, None),
+    "minecraft:obsidian": (150, 25),
+    "minecraft:glowstone": (40, 8),
+    "minecraft:sea_lantern": (80, None),
+    "minecraft:copper_ingot": (20, 3),
+    "minecraft:iron_ingot": (60, 10),
+    "minecraft:gold_ingot": (80, 15),
+    "minecraft:amethyst_shard": (30, 5),
+    "minecraft:emerald": (300, 50),
+    "minecraft:diamond": (1500, 250),
+    "minecraft:ancient_debris": (None, 2000),
+    "minecraft:netherite_scrap": (12000, 2000),
+    "minecraft:netherite_ingot": (50000, 8000),
+    "minecraft:golden_carrot": (120, 15),
+    "minecraft:cake": (120, None),
+    "minecraft:golden_apple": (2500, 300),
+    "minecraft:enchanted_golden_apple": (250000, None),
+    "minecraft:gunpowder": (20, 4),
+    "minecraft:leather": (15, 3),
+    "minecraft:slime_ball": (40, 8),
+    "minecraft:ender_pearl": (150, 25),
+    "minecraft:blaze_rod": (300, 40),
+    "minecraft:phantom_membrane": (300, 50),
+    "minecraft:ghast_tear": (500, 80),
+    "minecraft:shulker_shell": (25000, 4000),
+    "minecraft:firework_rocket": (50, None),
+    "minecraft:experience_bottle": (100, None),
+    "minecraft:shield": (300, None),
+    "minecraft:bow": (400, None),
+    "minecraft:name_tag": (1500, None),
+    "minecraft:saddle": (2000, None),
+    "minecraft:diamond_sword": (5000, None),
+    "minecraft:diamond_pickaxe": (7500, None),
+    "minecraft:ender_chest": (15000, None),
+    "minecraft:totem_of_undying": (75000, 10000),
+    "minecraft:undyed_shulker_box": (100000, None),
+    "minecraft:netherite_sword": (120000, None),
+    "minecraft:netherite_pickaxe": (150000, None),
+    "minecraft:trident": (750000, None),
+    "minecraft:beacon": (2500000, None),
+    "minecraft:elytra": (25000000, None),
+    "galaxysmp:desktop_computer": (500, None),
+    "galaxysmp:laptop": (900, None),
+    "galaxysmp:tv": (1200, None),
+    "galaxysmp:console": (1000, None),
+    "galaxysmp:tablet": (700, None),
+    "galaxysmp:speaker": (600, None)
+}
+
+
+def rescale_prices(shop):
+    new = {it["id"]: it for c in default_shop()["categories"] for it in c.get("items", [])}
+    changed = 0
+    for c in (shop or {}).get("categories", []):
+        for it in c.get("items", []):
+            was = OLD_PRICES_2612.get(it.get("id"))
+            if was is None or it["id"] not in new:
+                continue
+            if (it.get("buy"), it.get("sell")) == was:
+                it["buy"], it["sell"] = new[it["id"]]["buy"], new[it["id"]]["sell"]
+                changed += 1
+    return shop, changed
+
+
 def add_modern_blocks(shop):
     """The TV, Game Console, Tablet and Smart Speaker (2.108)."""
     return add_decor_items(shop, MODERN_BLOCKS)
@@ -120,6 +187,10 @@ class Shop:
             saved = add_modern_blocks(saved)
             self.eco.set_config("shop", saved)
         self.eco.set_config("shop_added_modern_blocks", True)
+        if saved and not self.eco.get_config("shop_rescale_2612"):
+            saved, _ = rescale_prices(saved)
+            self.eco.set_config("shop", saved)
+        self.eco.set_config("shop_rescale_2612", True)
         self.set_shop(saved or default_shop(), save=False)
 
     # ---------- prices ----------

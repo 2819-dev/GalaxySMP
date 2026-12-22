@@ -32,11 +32,11 @@ KINDS = {   # kind -> (name, minutes, weight)
 MARKET_CATEGORIES = {"ores": "Ores", "farming": "Farming", "mobdrops": "Mob drops", "blocks": "Building blocks", "food": "Food"}
 # (item, how many, price in cents): about 40% below the Shop, so the merchant is money leaving the economy, not entering it
 MERCHANT = [
-    ("minecraft:name_tag", 1, 90_000), ("minecraft:saddle", 1, 120_000), ("minecraft:ender_chest", 1, 900_000),
-    ("minecraft:totem_of_undying", 1, 4_500_000), ("minecraft:experience_bottle", 32, 190_000),
-    ("minecraft:golden_apple", 2, 300_000), ("minecraft:heart_of_the_sea", 1, 2_000_000), ("minecraft:nautilus_shell", 4, 600_000),
-    ("minecraft:shulker_shell", 2, 3_000_000), ("minecraft:blaze_rod", 8, 150_000), ("minecraft:ender_pearl", 8, 72_000),
-    ("minecraft:diamond", 4, 360_000), ("minecraft:netherite_scrap", 1, 720_000), ("minecraft:music_disc_pigstep", 1, 250_000),
+    ("minecraft:name_tag", 1, 9_000), ("minecraft:saddle", 1, 12_000), ("minecraft:ender_chest", 1, 72_000),
+    ("minecraft:totem_of_undying", 1, 150_000), ("minecraft:experience_bottle", 32, 38_000),
+    ("minecraft:golden_apple", 2, 30_000), ("minecraft:heart_of_the_sea", 1, 60_000), ("minecraft:nautilus_shell", 4, 24_000),
+    ("minecraft:shulker_shell", 2, 180_000), ("minecraft:blaze_rod", 8, 29_000), ("minecraft:ender_pearl", 8, 19_000),
+    ("minecraft:diamond", 4, 36_000), ("minecraft:netherite_scrap", 1, 90_000), ("minecraft:music_disc_pigstep", 1, 25_000),
 ]
 OFFERS = 4
 GAP_MINUTES = (90, 180)

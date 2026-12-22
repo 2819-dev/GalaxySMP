@@ -180,9 +180,10 @@ ev.stop(quiet=True)
 ev.start("merchant")
 offers = ev.state["event"]["offers"]
 ok(len(offers) == WE.OFFERS, "the merchant brings 4 offers")
-shop_price = {"minecraft:name_tag": 150000, "minecraft:saddle": 200000, "minecraft:ender_chest": 1500000,
-              "minecraft:totem_of_undying": 7500000, "minecraft:golden_apple": 250000, "minecraft:diamond": 150000}
-ok(all(p < shop_price[i] * n for i, n, p in WE.MERCHANT if i in shop_price), "merchant prices are below the Shop")
+shop = json.load(open(os.path.join(src, "shop_default.json")))
+shop_price = {it["id"]: round(it["buy"] * 100) for c in shop["categories"] for it in c["items"] if it.get("buy")}
+ok(all(p < shop_price[i] * n for i, n, p in WE.MERCHANT if i in shop_price) and sum(i in shop_price for i, _, _ in WE.MERCHANT) >= 8,
+   "merchant prices are below the Shop")
 M.make_stacks = lambda item, n: [types.SimpleNamespace(type=item, amount=n)]
 M.give = lambda p, s: 0
 eco.bal["3"] = 10 ** 9

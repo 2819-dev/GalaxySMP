@@ -24,7 +24,7 @@ from endstone_galaxylink import money
 from endstone_galaxylink import ui
 from endstone_galaxylink.plots import MAX_SIZE, TILE, TOP_LIMIT
 
-DEFAULT_UPGRADE = 500_000     # $5,000 for the first upgrade, then doubling
+DEFAULT_UPGRADE = 100_000     # $1,000 for the first upgrade, then doubling
 MAX_RENT_DAYS = 30
 STEPS = {"wider": ("x", 4), "longer": ("z", 4), "taller": ("y", 16)}
 
