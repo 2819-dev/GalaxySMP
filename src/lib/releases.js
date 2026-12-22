@@ -2045,6 +2045,11 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
     title: "Banks can now retire a card for everyone",
     body: `Whoever runs a bank can delete one of its card types from bank management (open the card type, then Delete for everyone). Every card of that type closes, and money loaded on a card goes back to its holder's checking. A card that still owes money stops working right away and closes by itself once it's paid off, so no debt is lost. Holders are told by message.`,
   },
+  {
+    id: "2026-12-22-get-card-by-bank",
+    title: "Get a card is now organized by bank",
+    body: `On the Get a card page, cards now sit under the bank that offers them, with your own bank first. A new row of bank filters shows one bank's cards at a time, alongside the card type filters.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

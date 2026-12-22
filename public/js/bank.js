@@ -422,7 +422,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     });
   }
   // ---------- Get a card: a page of its own. 1 choose (filter by type), 2 check the details, 3 get it ----------
-  let shopKind = "all", shopPick = null, myReqs = null;
+  let shopKind = "all", shopBank = "all", shopPick = null, myReqs = null;
   const KIND_HELP = {
     all: "Every card the banks offer. Tap one to see the details before you get it.",
     debit: "Spends the money in your checking. No bills and no debt. Needs your accounts at the same bank.",
@@ -477,15 +477,29 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     shopPick = null;
     const kinds = ["all", ...["debit", "credit", "charge", "prepaid", "business", "combo"].filter((k) => offers.some((x) => x.kind === k))];
     if (!kinds.includes(shopKind)) shopKind = "all";
-    const shown = offers.filter((x) => shopKind === "all" || x.kind === shopKind);
+    // banks that offer cards, your own bank first, then by name
+    const banks = [...new Set(offers.map((x) => x.bank))].sort((a, b) => (b === data.bank.name) - (a === data.bank.name) || a.localeCompare(b));
+    if (!banks.includes(shopBank)) shopBank = "all";
+    const shown = offers.filter((x) => (shopKind === "all" || x.kind === shopKind) && (shopBank === "all" || x.bank === shopBank));
+    // with every bank shown, cards sit under their bank's name
+    const grid = (list) => {
+      const here = banks.filter((b) => list.some((x) => x.bank === b));
+      if (shopBank !== "all" || here.length < 2) return h("div", { class: "bk-shopgrid" }, ...list.map(offerTile));
+      return h("div", { class: "bk-bankgroups" }, ...here.map((b) => h("div", { class: "bk-bankgroup" },
+        h("button", { type: "button", class: "bk-bankhead", title: `Only ${b}`, onclick: () => { shopBank = b; draw(); } }, bankEl(b, "bk-bankhead-name"),
+          h("span", { class: "sx-sub", text: `${list.filter((x) => x.bank === b).length} card${list.filter((x) => x.bank === b).length === 1 ? "" : "s"}${b === data.bank.name ? " · your bank" : ""}` })),
+        h("div", { class: "bk-shopgrid" }, ...list.filter((x) => x.bank === b).map(offerTile)))));
+    };
     const ok = shown.filter((x) => !x.blocked), later = shown.filter((x) => x.blocked && x.fix !== "have"), mine = shown.filter((x) => x.fix === "have");
     view.append(
       h("div", { class: "sx-filters", role: "tablist" }, ...kinds.map((k) => h("button", { type: "button", class: "sx-chip", role: "tab", "aria-pressed": String(k === shopKind), text: k === "all" ? "All cards" : (k === "combo" ? "Bank Card" : `${k[0].toUpperCase()}${k.slice(1)}`),
         onclick: () => { shopKind = k; draw(); } }))),
+      banks.length > 1 ? h("div", { class: "sx-filters bk-bankfilter", role: "tablist", "aria-label": "Bank" }, ...["all", ...banks].map((b) => h("button", { type: "button", class: "sx-chip", role: "tab", "aria-pressed": String(b === shopBank),
+        text: b === "all" ? "All banks" : b, onclick: () => { shopBank = b; draw(); } }))) : null,
       h("p", { class: "sx-desc", text: KIND_HELP[shopKind] }),
-      section(`You can get${ok.length ? ` (${ok.length})` : ""}`, ok.length ? h("div", { class: "bk-shopgrid" }, ...ok.map(offerTile)) : h("p", { class: "sx-empty", text: "None of these yet. See below for what they need." })),
-      later.length ? section("Not yet", h("div", { class: "bk-shopgrid" }, ...later.map(offerTile))) : null,
-      mine.length ? section("Cards you already have", h("div", { class: "bk-shopgrid" }, ...mine.map(offerTile))) : null,
+      section(`You can get${ok.length ? ` (${ok.length})` : ""}`, ok.length ? grid(ok) : h("p", { class: "sx-empty", text: "None of these yet. See below for what they need." })),
+      later.length ? section("Not yet", grid(later)) : null,
+      mine.length ? section("Cards you already have", grid(mine)) : null,
       (myReqs || []).filter((r) => r.status === "pending").length ? section("Your card requests", h("div", { class: "bk-tx" }, ...myReqs.filter((r) => r.status === "pending").map((r) => {
         const last = r.messages[r.messages.length - 1];
         return h("button", { type: "button", class: "bk-txrow bk-reqrow", onclick: () => { shopPick = String(r.productId); draw(); } },
