@@ -885,22 +885,24 @@ export async function pnl(request, env, ctx, url) {
   for (let i = 0; i < MONTHS; i++) {
     const d = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + i, 1));
     months.push({ month: monthKey(d), label: d.toLocaleString("en-US", { month: "short", timeZone: "UTC" }), year: d.getUTCFullYear(),
-      income: { invoices: 0, interest: 0 }, expenses: { invoices: 0, payroll: 0, dividends: 0, interest: 0 }, fees: 0, incomeTotal: 0, expenseTotal: 0, net: 0 });
+      income: { invoices: 0, interest: 0, books: 0 }, expenses: { invoices: 0, payroll: 0, dividends: 0, interest: 0, books: 0 }, fees: 0, incomeTotal: 0, expenseTotal: 0, net: 0 });
   }
   const at = Object.fromEntries(months.map((m) => [m.month, m]));
   const since = first.toISOString();
-  const [recv, paid, ledger, payroll, divs] = await Promise.all([
+  const [recv, paid, ledger, payroll, divs, books] = await Promise.all([
     sql`SELECT to_char(settled_at AT TIME ZONE 'UTC', 'YYYY-MM') AS m, sum(amount_cents - fee_cents)::bigint AS net, sum(fee_cents)::bigint AS fee FROM company_invoices WHERE from_id = ${id} AND status = 'paid' AND settled_at >= ${since}::timestamptz GROUP BY 1`,
     sql`SELECT to_char(settled_at AT TIME ZONE 'UTC', 'YYYY-MM') AS m, sum(amount_cents)::bigint AS total FROM company_invoices WHERE to_id = ${id} AND status = 'paid' AND settled_at >= ${since}::timestamptz GROUP BY 1`,
     sql`SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM') AS m, category, sum(amount_cents)::bigint AS total FROM company_ledger WHERE company_id = ${id} AND created_at >= ${since}::timestamptz GROUP BY 1, 2`,
     sql`SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM') AS m, detail FROM company_log WHERE company_id = ${id} AND action = 'payroll' AND created_at >= ${since}::timestamptz`,
     sql`SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM') AS m, sum(cents)::bigint AS total FROM stock_trades WHERE company_id = ${id} AND side = 'dividend' AND created_at >= ${since}::timestamptz GROUP BY 1`,
+    sql`SELECT to_char(day, 'YYYY-MM') AS m, kind, sum(amount_cents)::bigint AS total FROM biz_expenses WHERE company_id = ${id} AND day >= ${since.slice(0, 10)}::date GROUP BY 1, 2`.catch(() => []),
   ]);
   for (const r of recv) if (at[r.m]) { at[r.m].income.invoices += Number(r.net); at[r.m].fees += Number(r.fee); }
   for (const r of paid) if (at[r.m]) at[r.m].expenses.invoices += Number(r.total);
   for (const r of ledger) if (at[r.m] && r.category === "loan_interest") { const t = Number(r.total); if (t >= 0) at[r.m].income.interest += t; else at[r.m].expenses.interest += -t; }
   for (const r of payroll) if (at[r.m]) at[r.m].expenses.payroll += parseDollars(r.detail);
   for (const r of divs) if (at[r.m]) at[r.m].expenses.dividends += Number(r.total);
+  for (const r of books) if (at[r.m]) at[r.m][r.kind === "income" ? "income" : "expenses"].books += Number(r.total);   // costs and income the team logged in Books
   const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   for (const m of months) { m.incomeTotal = sum(m.income); m.expenseTotal = sum(m.expenses); m.net = m.incomeTotal - m.expenseTotal; }
   const total = (f) => months.reduce((a, m) => a + f(m), 0);

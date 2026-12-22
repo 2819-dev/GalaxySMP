@@ -17,14 +17,15 @@ import { LICENSES, INDUSTRY_TOOLS } from "../../public/js/industry-math.js";
 const n = (v) => Number(v || 0);
 const dollars = (detail) => { const m = /\$([\d,]+(?:\.\d+)?)\s*$/.exec(String(detail || "")); return m ? Math.round(Number(m[1].replace(/,/g, "")) * 100) : 0; };
 
-// money in and out for the last 8 weeks (Monday to Sunday, UTC): paid invoices in; paid bills and payroll out
+// money in and out for the last 8 weeks (Monday to Sunday, UTC): paid invoices in; paid bills and payroll out; plus what the team logged in Books
 async function weeklyTrend(sql, id) {
-  const [inn, out, pay] = await Promise.all([
+  const [inn, out, pay, books] = await Promise.all([
     sql`SELECT date_trunc('week', settled_at AT TIME ZONE 'UTC')::date AS w, sum(amount_cents - fee_cents)::bigint AS c FROM company_invoices
          WHERE from_id = ${id} AND status = 'paid' AND settled_at > now() - interval '56 days' GROUP BY 1`,
     sql`SELECT date_trunc('week', settled_at AT TIME ZONE 'UTC')::date AS w, sum(amount_cents)::bigint AS c FROM company_invoices
          WHERE to_id = ${id} AND status = 'paid' AND settled_at > now() - interval '56 days' GROUP BY 1`,
     sql`SELECT date_trunc('week', created_at AT TIME ZONE 'UTC')::date AS w, detail FROM company_log WHERE company_id = ${id} AND action = 'payroll' AND created_at > now() - interval '56 days'`,
+    sql`SELECT date_trunc('week', day)::date AS w, kind, sum(amount_cents)::bigint AS c FROM biz_expenses WHERE company_id = ${id} AND day > current_date - 56 GROUP BY 1, 2`.catch(() => []),
   ]);
   const key = (d) => new Date(d).toISOString().slice(0, 10);
   const weeks = [];
@@ -34,13 +35,14 @@ async function weeklyTrend(sql, id) {
   for (const r of inn) if (at[key(r.w)]) at[key(r.w)].in += n(r.c);
   for (const r of out) if (at[key(r.w)]) at[key(r.w)].out += n(r.c);
   for (const r of pay) if (at[key(r.w)]) at[key(r.w)].out += dollars(r.detail);
+  for (const r of books) if (at[key(r.w)]) at[key(r.w)][r.kind === "income" ? "in" : "out"] += n(r.c);
   return weeks;
 }
 
 // the things that need someone, per company (leads see everything, employees only their own tasks)
 async function needsFor(sql, ids, xuid, leadIds) {
   if (!ids.length) return new Map();
-  const [apps, pay, orders, bills, lic, tasks, mall, rent] = await Promise.all([
+  const [apps, pay, orders, bills, lic, tasks, mall, rent, budgets] = await Promise.all([
     sql`SELECT company_id AS id, count(*)::int AS n FROM company_applications WHERE company_id = ANY(${leadIds}::bigint[]) AND status = 'pending' GROUP BY company_id`,
     sql`SELECT c.id FROM companies c WHERE c.id = ANY(${leadIds}::bigint[]) AND EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.wage_cents > 0)
           AND NOT c.auto_payroll AND (c.last_payroll_at IS NULL OR c.last_payroll_at < now() - interval '24 hours')`,
@@ -57,6 +59,10 @@ async function needsFor(sql, ids, xuid, leadIds) {
     // a store in a mall: offers to answer, rent owed
     sql`SELECT tenant_id AS id, count(*) FILTER (WHERE status = 'offered')::int AS offers, COALESCE(sum(owed_cents) FILTER (WHERE status = 'active'), 0)::bigint AS owed
           FROM biz_mall_leases WHERE tenant_id = ANY(${leadIds}::bigint[]) AND status IN ('offered', 'active') GROUP BY tenant_id`,
+    // Books: categories over their monthly budget
+    sql`SELECT b.company_id AS id, count(*)::int AS n FROM biz_budgets b
+          WHERE b.company_id = ANY(${leadIds}::bigint[]) AND b.limit_cents < (SELECT COALESCE(sum(e.amount_cents), 0) FROM biz_expenses e WHERE e.company_id = b.company_id
+            AND e.kind = 'expense' AND e.category = b.category AND e.day >= date_trunc('month', current_date)::date) GROUP BY b.company_id`.catch(() => []),
   ]);
   const out = new Map(ids.map((id) => [id, []]));
   const add = (id, item) => out.get(Number(id))?.push(item);
@@ -73,6 +79,7 @@ async function needsFor(sql, ids, xuid, leadIds) {
     if (n(r.owed) > 0) add(r.id, { kind: "rent", text: `Mall rent to pay ($${(n(r.owed) / 100).toLocaleString("en-US")})`, tab: "locations", urgent: true });
     if (r.offers) add(r.id, { kind: "rent", text: `${r.offers} mall ${r.offers === 1 ? "store is" : "stores are"} offered to you`, tab: "locations", urgent: false });
   }
+  for (const r of budgets) add(r.id, { kind: "budget", text: `${r.n} ${r.n === 1 ? "budget is" : "budgets are"} over the limit this month`, tab: "tools", section: "books", urgent: false });
   for (const r of lic) {
     const name = `${String(r.kind).replace(/_/g, " ")} license`;
     add(r.id, r.status === "expired" ? { kind: "license", text: `Your ${name} expired: renew it`, tab: "licenses", urgent: true }
@@ -147,6 +154,23 @@ async function industryCard(sql, c, team) {
 }
 
 // GET /api/biz/manage/:id
+// The team board on the HQ: announcements, who works today (weekday in UTC like Team > Schedule, Monday = 0) and your next shift.
+// Shift times are as entered (no time zone), so "next" only skips shifts that already ended today by the server clock.
+function boardOf(anns, shifts, xuid, teamSize) {
+  const now = new Date(), today = (now.getUTCDay() + 6) % 7, nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const online = (t) => Boolean(t && Date.now() - new Date(t).getTime() < 10 * 60 * 1000);
+  const mine = shifts.filter((s) => s.xuid === xuid).map((s) => ({ day: n(s.day), start: n(s.start_min), end: n(s.end_min), wait: ((n(s.day) - today + 7) % 7) * 1440 + n(s.start_min) - nowMin }))
+    .map((s) => ({ ...s, wait: s.wait < -(s.end - s.start) ? s.wait + 7 * 1440 : s.wait })).sort((a, b) => a.wait - b.wait);
+  return {
+    announcements: anns.map((a) => ({ id: n(a.id), title: a.title, body: String(a.body || "").slice(0, 240), pinned: a.pinned, needAck: a.need_ack, acked: Boolean(a.acked_at),
+      read: Boolean(a.read_at), author: a.author_name, at: a.created_at, acks: a.acks, team: teamSize })),
+    today: shifts.filter((s) => n(s.day) === today).map((s) => ({ name: s.name, xuid: s.xuid, start: n(s.start_min), end: n(s.end_min),
+      now: nowMin >= n(s.start_min) && nowMin < n(s.end_min), online: online(s.last_seen) })),
+    myNext: mine.length ? { day: mine[0].day, start: mine[0].start, end: mine[0].end, today: mine[0].day === today } : null,
+    shifts: shifts.length,
+  };
+}
+
 export async function hq(request, env, ctx, url, params) {
   const sql = getDb(env);
   const who = await me(request, env, sql);
@@ -156,7 +180,7 @@ export async function hq(request, env, ctx, url, params) {
   const role = await roleOf(sql, c, who.xuid);
   if (!["founder", "cofounder", "employee"].includes(role)) throw new HttpError(403, "Only the company's team can open its HQ.");
   const lead = role !== "employee";
-  const [needs, [k], team, log, [setup]] = await Promise.all([
+  const [needs, [k], team, log, [setup], anns, shifts] = await Promise.all([
     needsFor(sql, [id], who.xuid, lead ? [id] : []),
     sql`SELECT
           (SELECT COALESCE(sum(amount_cents), 0) FROM company_invoices WHERE from_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days')::bigint AS rev30,
@@ -175,6 +199,13 @@ export async function hq(request, env, ctx, url, params) {
     sql`SELECT (SELECT count(*) FROM company_products WHERE company_id = ${id})::int AS products,
                (SELECT count(*) FROM company_jobs WHERE company_id = ${id})::int AS jobs_ever,
                (SELECT count(*) FROM biz_posts WHERE company_id = ${id} AND status = 'live')::int AS posts`,
+    // team board: pinned announcements, then ones that still wait for you, then the newest
+    sql`SELECT a.id, a.title, a.body, a.pinned, a.need_ack, a.author_name, a.created_at, r.read_at, r.acked_at,
+               (SELECT count(*) FROM biz_announcement_reads x WHERE x.announcement_id = a.id AND x.acked_at IS NOT NULL)::int AS acks
+          FROM biz_announcements a LEFT JOIN biz_announcement_reads r ON r.announcement_id = a.id AND r.xuid = ${who.xuid}
+         WHERE a.company_id = ${id} ORDER BY a.pinned DESC, (a.need_ack AND r.acked_at IS NULL) DESC, a.id DESC LIMIT 3`.catch(() => []),
+    sql`SELECT s.xuid, s.day, s.start_min, s.end_min, e.name, p.last_seen FROM company_shifts s JOIN company_employees e ON e.company_id = s.company_id AND e.xuid = s.xuid
+          LEFT JOIN players p ON p.xuid = s.xuid WHERE s.company_id = ${id} ORDER BY s.day, s.start_min`.catch(() => []),
   ]);
   const payroll = team.reduce((s, e) => s + n(e.wage_cents), 0);
   const steps = [
@@ -197,6 +228,7 @@ export async function hq(request, env, ctx, url, params) {
       online: Boolean(e.last_seen && Date.now() - new Date(e.last_seen).getTime() < 10 * 60 * 1000) })),
     activity: lead ? log.map((l) => ({ actor: l.actor, action: l.action, detail: l.detail, at: l.created_at })) : [],
     trend: lead ? await weeklyTrend(sql, id) : null,
+    board: boardOf(anns, shifts, who.xuid, team.length + 1),
   });
 }
 

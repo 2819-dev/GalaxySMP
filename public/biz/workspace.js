@@ -29,7 +29,7 @@ const MAIN = ["overview", "posts", "team", "money", "store", "insights", "settin
 // every tool, grouped the way you'd look for it (the "All tools" card in the HQ)
 const GROUPS = [
   ["Run the business", [["mall", "Mall", "Stores, rent, applications and requests"], ["store", "Store", "Products, orders and coupons"], ["goods", "Goods", "Warehouse, factories and wholesale"], ["locations", "Locations", "Branches, franchises and mall stores you rent"], ["licenses", "Licenses and permits", "Apply, renew and see answers"]]],
-  ["People", [["team", "Team", "Hiring, roles, schedule and pay"], ["chat", "Chat", "Talk with your team"], ["tools", "Tools", "Tasks, notes and planning"]]],
+  ["People", [["team", "Team", "Hiring, roles, schedule and pay"], ["chat", "Chat", "Talk with your team"], ["tools", "Tools", "Tasks, books, budgets and announcements"]]],
   ["Money", [["money", "Money", "Invoices, orders and payments"], ["invest", "Investors", "Shares and dividends"], ["report", "Weekly report", "How the week went"]]],
   ["Growth", [["posts", "Posts", "Share updates"], ["brand", "Logo and brand", "Logo maker and pictures"], ["rep", "Reputation", "Reviews and verification"], ["insights", "Insights", "Views, sales and trends"]]],
 ];
@@ -54,10 +54,10 @@ function trendCard(weeks, card, usd, go) {
   const label = (w) => new Date(`${w.week}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
   const empty = weeks.every((w) => !w.in && !w.out);
   return card("Money, last 8 weeks", h("a", { class: "biz-soft", href: go("money"), text: "Profit and loss →" }),
-    empty ? h("p", { class: "biz-soft", text: "Nothing yet. Paid invoices, bills and paydays show up here week by week." }) : h("div", {},
+    empty ? h("p", { class: "biz-soft", text: "Nothing yet. Paid invoices, bills, paydays and Books entries show up here week by week." }) : h("div", {},
       h("div", { class: "biz-trend-top" },
         h("div", {}, h("small", { text: "This week in" }), h("b", { text: usd(now.in) }), h("small", { class: diff >= 0 ? "up" : "down", text: `${diff >= 0 ? "▲" : "▼"} ${usd(Math.abs(diff))} vs last week` })),
-        h("div", {}, h("small", { text: "This week out" }), h("b", { text: usd(now.out) }), h("small", { text: "bills and payroll" })),
+        h("div", {}, h("small", { text: "This week out" }), h("b", { text: usd(now.out) }), h("small", { text: "bills, payroll and costs" })),
         h("div", {}, h("small", { text: "Net" }), h("b", { class: net >= 0 ? "up" : "down", text: `${net < 0 ? "−" : ""}${usd(Math.abs(net))}` }))),
       h("div", { class: "biz-trend", role: "img", "aria-label": weeks.map((w) => `Week of ${label(w)}: in ${usd(w.in)}, out ${usd(w.out)}`).join(". ") },
         ...weeks.map((w) => h("div", { class: "biz-trend-wk", title: `Week of ${label(w)}\nIn: ${usd(w.in)}\nOut: ${usd(w.out)}` },
@@ -97,6 +97,31 @@ function automationsCard(cid, card, go, toast) {
       link("Low stock alerts", "You get an alert when a product runs low", go("store"), a.stockLow ? `${a.stockLow} low now` : a.stockTracked ? "Watching" : "Set stock"));
   }).catch((e) => box.replaceChildren(h("p", { class: "biz-soft", text: e.message || "Couldn't load automations." })));
   return card("Automations", null, box);
+}
+
+// open the Tools tab on one section (Books, Announcements...): the Tools tab remembers its section per company
+const toolsSection = (cid, section) => { if (section) try { localStorage.setItem(`biztools:${cid}`, section); } catch { /* private window */ } };
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;   // as entered in Team > Schedule (24 hour clock)
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+// Team board: announcements (acknowledge right here), who works today and your next shift. Everyone on the team sees it.
+function boardCard(cid, b, card, go, lead, toast, reload) {
+  const open = (section) => () => toolsSection(cid, section);
+  const anns = b.announcements.map((a) => h("div", { class: `biz-ann${a.pinned ? " pinned" : ""}${a.needAck && !a.acked ? " ack" : ""}` },
+    h("div", { class: "biz-ann-top" }, h("b", { text: `${a.pinned ? "📌 " : ""}${a.title}` }), h("small", { text: `${a.author} · ${new Date(a.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` })),
+    a.body ? h("p", { text: a.body }) : null,
+    a.needAck ? (a.acked ? h("small", { class: "biz-ann-ok", text: lead ? `✓ You acknowledged · ${a.acks} of ${a.team} have` : "✓ You acknowledged this" })
+      : h("button", { type: "button", class: "btn btn-primary btn-sm", text: "Acknowledge", onclick: async (ev) => {
+          ev.currentTarget.disabled = true;
+          try { const r = await postJson(`/api/biz/tools/${cid}/announcements/${a.id}/ack`, {}); toast?.(r.message || "Thanks, noted."); reload(); } catch (e) { toast?.(e.message); ev.currentTarget.disabled = false; }
+        } })) : (lead && a.acks ? h("small", { class: "biz-soft", text: `${a.acks} acknowledged` }) : null)));
+  const today = b.today.length ? h("div", { class: "biz-shifts" }, ...b.today.map((s) => h("a", { class: `biz-shift${s.online ? " now" : ""}`, href: `#/in/${encodeURIComponent(s.xuid)}` },
+      h("b", { text: s.name }), h("small", { text: `${hhmm(s.start)} to ${hhmm(s.end)}${s.online ? " · online now" : ""}` }))))
+    : h("p", { class: "biz-soft", text: b.shifts ? "Nobody has a shift today." : lead ? "No shifts planned yet. Set a weekly schedule in Team > Schedule." : "No shifts planned yet." });
+  const mine = b.myNext ? h("p", { class: "biz-next", text: `Your next shift: ${b.myNext.today ? "today" : DAYS[b.myNext.day]}, ${hhmm(b.myNext.start)} to ${hhmm(b.myNext.end)}.` }) : null;
+  return card("Team board", h("a", { class: "biz-soft", href: go("tools"), onclick: open("news"), text: lead ? "Post an announcement →" : "All announcements →" }),
+    anns.length ? h("div", { class: "biz-anns" }, ...anns) : h("p", { class: "biz-soft", text: lead ? "No announcements yet. Share news, rules or reminders with the whole team." : "No announcements yet." }),
+    h("h3", { class: "biz-sub", text: "Working today" }), today, mine);
 }
 
 export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
@@ -176,9 +201,11 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
         kpi("Followers", String(k.followers), k.stars != null ? `★ ${k.stars} from ${k.reviews} ${k.reviews === 1 ? "review" : "reviews"}` : "No reviews yet"));
       const card = (title, aside, ...kids) => h("section", { class: "biz-card" }, h("header", { class: "biz-card-head" }, h("h2", { text: title }), aside || null), ...kids);
       const parts = [];
+      const toSection = (sec) => toolsSection(id, sec);
       parts.push(card("Needs you", d.needs.length ? h("span", { class: "biz-hq-count", text: String(d.needs.length) }) : null,
-        d.needs.length ? h("div", { class: "biz-list" }, ...d.needs.map((x) => h("a", { class: `biz-row${x.urgent ? " urgent" : ""}`, href: go(x.tab) }, h("b", { text: x.text }), h("span", { text: "Open →" }))))
+        d.needs.length ? h("div", { class: "biz-list" }, ...d.needs.map((x) => h("a", { class: `biz-row${x.urgent ? " urgent" : ""}`, href: go(x.tab), onclick: () => toSection(x.section) }, h("b", { text: x.text }), h("span", { text: "Open →" }))))
           : h("p", { class: "biz-soft", text: "You're all caught up. Nothing needs you right now." })));
+      if (d.board) parts.push(boardCard(id, d.board, card, go, lead, ctx.toast, load));
       if (d.trend) parts.push(trendCard(d.trend, card, usd, go));
       if (d.industry) parts.push(industryCard(d.industry, card, go, ctx));
       if (lead) parts.push(automationsCard(id, card, go, ctx.toast));

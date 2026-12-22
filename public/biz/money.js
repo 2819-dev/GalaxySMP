@@ -467,22 +467,22 @@ export function mountMoney(el, ctx) {
         h("td", { text: x.month.endsWith("-01") || x === m[0] ? `${x.label} ${x.year}` : x.label }), h("td", { text: money(x.incomeTotal) }), h("td", { text: money(x.expenseTotal) }), h("td", { class: x.net > 0 ? "mn-pos" : x.net < 0 ? "mn-neg" : "", text: money(x.net) })),
       ...(open.has(x.month) ? breakdown(x) : [])]));
     const toggle = (k) => { open.has(k) ? open.delete(k) : open.add(k); drawTable(); };
-    const breakdown = (x) => [["Invoices and orders (after fees)", x.income.invoices, 1], ["Loan interest received", x.income.interest, 1], ["Invoices paid", x.expenses.invoices, -1], ["Payroll", x.expenses.payroll, -1], ["Dividends", x.expenses.dividends, -1], ["Loan interest paid", x.expenses.interest, -1]]
+    const breakdown = (x) => [["Invoices and orders (after fees)", x.income.invoices, 1], ["Loan interest received", x.income.interest, 1], ["Other income (Books)", x.income.books || 0, 1], ["Invoices paid", x.expenses.invoices, -1], ["Payroll", x.expenses.payroll, -1], ["Dividends", x.expenses.dividends, -1], ["Loan interest paid", x.expenses.interest, -1], ["Costs logged in Books", x.expenses.books || 0, -1]]
       .filter(([, v]) => v).map(([t, v, s]) => h("tr", { class: "sub" }, h("td", { text: t }), h("td", { colspan: 3, text: `${s > 0 ? "+" : "-"}${moneyExact(v)}` })));
     drawTable();
-    chartHost.append(active ? chart(m, readout) : empty("No activity yet", "Invoices, orders, payroll, dividends and loan interest from the last 12 months show up here."));
+    chartHost.append(active ? chart(m, readout) : empty("No activity yet", "Invoices, orders, payroll, dividends, loan interest and Books entries from the last 12 months show up here."));
     return h("div", { class: "mn-pane" },
       h("div", { class: "mn-cards" }, stat("Income, 12 months", money(d.totals.income), "", "mn-pos"), stat("Expenses, 12 months", money(d.totals.expenses), "", "mn-neg"), stat("Profit or loss", money(d.totals.net), active ? `Best month: ${best.label}` : "", d.totals.net >= 0 ? "mn-pos" : "mn-neg"), stat("Platform fees", money(d.totals.fees), "already taken off your income")),
       h("div", { class: "mn-head" }, h("h3", { text: "Profit and loss" }), btn("Download CSV", () => downloadCsv(d), "", { disabled: !active })),
       h("div", { class: "mn-chart-card" }, chartHost, active ? h("div", { class: "mn-legend" }, h("span", {}, h("i", { style: "background:var(--ok)" }), "Income"), h("span", {}, h("i", { style: "background:var(--bad)" }), "Expenses"), h("span", {}, h("i", { style: "background:var(--accent-text)" }), "Profit or loss")) : null, active ? readout : null),
       h("div", { class: "mn-tablewrap" }, h("table", { class: "mn-table" }, h("thead", {}, h("tr", {}, h("th", { text: "Month" }), h("th", { text: "Income" }), h("th", { text: "Expenses" }), h("th", { text: "Net" }))), tbody,
         h("tfoot", {}, h("tr", {}, h("td", { text: "Total" }), h("td", { text: money(d.totals.income) }), h("td", { text: money(d.totals.expenses) }), h("td", { class: d.totals.net >= 0 ? "mn-pos" : "mn-neg", text: money(d.totals.net) }))))),
-      h("p", { class: "mn-muted", text: "Built from invoices and orders you paid or received (income is after platform fees), loan interest, payroll runs and dividends. Tap a month for the details." }));
+      h("p", { class: "mn-muted", text: "Built from invoices and orders you paid or received (income is after platform fees), loan interest, payroll runs, dividends and what your team logged in Books (Tools > Books). Tap a month for the details." }));
   }
   function downloadCsv(d) {
-    const rows = [["Month", "Invoices and orders (net of fees)", "Loan interest received", "Total income", "Invoices paid", "Payroll", "Dividends", "Loan interest paid", "Total expenses", "Net", "Platform fees (already deducted)"]];
+    const rows = [["Month", "Invoices and orders (net of fees)", "Loan interest received", "Other income (Books)", "Total income", "Invoices paid", "Payroll", "Dividends", "Loan interest paid", "Costs logged in Books", "Total expenses", "Net", "Platform fees (already deducted)"]];
     const c = (v) => (v / 100).toFixed(2);
-    for (const x of d.months) rows.push([x.month, c(x.income.invoices), c(x.income.interest), c(x.incomeTotal), c(x.expenses.invoices), c(x.expenses.payroll), c(x.expenses.dividends), c(x.expenses.interest), c(x.expenseTotal), c(x.net), c(x.fees)]);
+    for (const x of d.months) rows.push([x.month, c(x.income.invoices), c(x.income.interest), c(x.income.books || 0), c(x.incomeTotal), c(x.expenses.invoices), c(x.expenses.payroll), c(x.expenses.dividends), c(x.expenses.interest), c(x.expenses.books || 0), c(x.expenseTotal), c(x.net), c(x.fees)]);
     rows.push(["Total", "", "", c(d.totals.income), "", "", "", "", c(d.totals.expenses), c(d.totals.net), c(d.totals.fees)]);
     const text = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
     const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/csv" })), download: `${(d.company.ticker || "company").toLowerCase()}-profit-and-loss.csv` });

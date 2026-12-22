@@ -888,7 +888,7 @@ async function spendByCategory(sql, id, month) {
   const rows = await sql`SELECT category, sum(amount_cents)::bigint AS c FROM biz_expenses WHERE company_id = ${id}::bigint AND kind = 'expense' AND day >= ${month + "-01"}::date AND day < ${addMonths(month, 1) + "-01"}::date GROUP BY category`;
   return new Map(rows.map((r) => [r.category, Number(r.c)]));
 }
-const expShape = (e) => ({ id: Number(e.id), kind: e.kind, cents: Number(e.amount_cents), category: e.category, note: e.note, day: dayText(e.day), by: e.created_by_name });
+const expShape = (e) => ({ id: Number(e.id), kind: e.kind, cents: Number(e.amount_cents), category: e.category, note: e.note, day: dayText(e.day), by: e.created_by_name, repeat: Boolean(e.repeat_monthly) });
 export const expensesView = R("finance", false, async (g) => {
   const month = monthOf(g.url.searchParams.get("month"));
   const first = month + "-01", next = addMonths(month, 1) + "-01", from6 = addMonths(month, -5) + "-01";
@@ -919,8 +919,8 @@ export const expenseAdd = R("finance", true, async (g) => {
   const amount = cents(b.cents, "Amount"), note = F.light(b.note, 120, "Note", { optional: true });
   const d = day(b.day || todayIso(), "Date", { optional: false, pastYears: 3, futureYears: 0 });
   if (d > new Date(Date.now() + DAY).toISOString().slice(0, 10)) throw new HttpError(400, "Date: entries can't be in the future.");
-  const [r] = await g.sql`INSERT INTO biz_expenses (company_id, kind, amount_cents, category, note, day, created_by, created_by_name)
-                           SELECT ${g.id}::bigint, ${kind}::text, ${amount}::bigint, ${category}::text, ${note}::text, ${d}::date, ${g.who.xuid}::text, ${g.who.name}::text
+  const [r] = await g.sql`INSERT INTO biz_expenses (company_id, kind, amount_cents, category, note, day, created_by, created_by_name, repeat_monthly)
+                           SELECT ${g.id}::bigint, ${kind}::text, ${amount}::bigint, ${category}::text, ${note}::text, ${d}::date, ${g.who.xuid}::text, ${g.who.name}::text, ${Boolean(b.repeat)}::boolean
                             WHERE (SELECT count(*) FROM biz_expenses WHERE company_id = ${g.id}::bigint) < ${LIMITS.expenses}::int RETURNING id`;
   if (!r) throw new HttpError(409, `The books hold ${LIMITS.expenses} entries. Export them as a CSV file and delete the old ones.`);
   await tlog(g.sql, g.id, "expense", r.id, g.who, kind === "income" ? "logged income" : "logged an expense", `${category} ${money(amount)}`, "finance");
@@ -939,7 +939,8 @@ export const expenseUpdate = R("finance", true, async (g) => {
   const category = has("category") ? pick(b.category, e.kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES, "Category") : e.category;
   const amount = has("cents") ? cents(b.cents, "Amount") : Number(e.amount_cents), note = has("note") ? F.light(b.note, 120, "Note", { optional: true }) : e.note;
   const d = has("day") ? day(b.day, "Date", { optional: false, pastYears: 3, futureYears: 0 }) : dayText(e.day);
-  await g.sql`UPDATE biz_expenses SET category = ${category}::text, amount_cents = ${amount}::bigint, note = ${note}::text, day = ${d}::date WHERE id = ${Number(e.id)}::bigint AND company_id = ${g.id}::bigint`;
+  const repeat = has("repeat") ? Boolean(b.repeat) : Boolean(e.repeat_monthly);
+  await g.sql`UPDATE biz_expenses SET category = ${category}::text, amount_cents = ${amount}::bigint, note = ${note}::text, day = ${d}::date, repeat_monthly = ${repeat}::boolean WHERE id = ${Number(e.id)}::bigint AND company_id = ${g.id}::bigint`;
   await tlog(g.sql, g.id, "expense", e.id, g.who, "changed an entry", `${category} ${money(amount)}`, "finance");
   return json({ ok: true });
 });
@@ -1051,8 +1052,21 @@ export async function cron(env) {
   done.due = await dueSoon(env, sql).catch((e) => { console.error("due-soon failed", e); return 0; });
   done.events = await eventReminders(env, sql).catch((e) => { console.error("event reminders failed", e); return 0; });
   done.metrics = await refreshMetrics(sql).catch((e) => { console.error("goal metrics failed", e); return 0; });
+  done.repeats = await repeatBooks(sql).catch((e) => { console.error("repeating books entries failed", e); return 0; });
   await sql`DELETE FROM biz_event_reminders WHERE occ < now() - interval '30 days'`.catch(() => {});
   return done;
+}
+
+// Books entries set to repeat every month: once the same day next month arrives, the repeat moves to a new copy on that day.
+// One statement claims the old entry and writes the copy, so running twice never doubles an entry. A long gap catches up one month per run.
+export async function repeatBooks(sql) {
+  const r = await sql`WITH due AS (
+      UPDATE biz_expenses SET repeat_monthly = false
+       WHERE id IN (SELECT id FROM biz_expenses WHERE repeat_monthly AND (day + interval '1 month')::date <= current_date ORDER BY id LIMIT 200)
+         AND repeat_monthly RETURNING *)
+    INSERT INTO biz_expenses (company_id, kind, amount_cents, category, note, day, created_by, created_by_name, repeat_monthly)
+    SELECT company_id, kind, amount_cents, category, note, (day + interval '1 month')::date, created_by, created_by_name, true FROM due RETURNING id`;
+  return r.length;
 }
 
 // A task that is due today or tomorrow (or already late) tells its assignee, once.

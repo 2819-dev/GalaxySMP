@@ -2021,6 +2021,13 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
 - **Invoice reminders:** companies that haven't paid your invoice get a reminder every few days (you pick how often, 3 reminders at most).
 - **Automatic payday**, **bills that pay themselves** and **low stock alerts** are now switched on and checked from the same place.`,
   },
+  {
+    id: "2026-12-22-biz-team-board-books",
+    title: "Galaxy Business: Team board and real profit",
+    body: `Two upgrades for running a company in Galaxy Business:
+- **Team board:** every company's HQ now shows the team's announcements (acknowledge them right there), who works today and your next shift.
+- **Real profit:** costs and income your team logs in **Books** now count in the HQ money chart and in Profit and loss. Books entries can repeat every month (like rent), and the HQ tells you when a budget goes over.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

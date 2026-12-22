@@ -255,3 +255,19 @@ body.biz .sx-role-founder { background: var(--btn-grad); color: #fff; }
 .biz-auto-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 4px 10px; border-bottom: 1px solid var(--border); }
 .biz-auto-sub[hidden] { display: none; }
 .biz-auto-sub select { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; }
+
+/* HQ team board */
+.biz-anns { display: grid; gap: 10px; }
+.biz-ann { padding: 12px; border-radius: 12px; background: var(--surface-2); display: grid; gap: 6px; }
+.biz-ann.ack { box-shadow: inset 3px 0 0 var(--accent); }
+.biz-ann-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
+.biz-ann-top small, .biz-ann-ok { color: var(--text-3); font-size: 12.5px; }
+.biz-ann p { margin: 0; font-size: 14px; color: var(--text-2, var(--text)); overflow-wrap: anywhere; }
+.biz-ann .btn { justify-self: start; }
+.biz-sub { font-size: 14px; margin: 16px 0 8px; }
+.biz-shifts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.biz-shift { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); color: var(--text); text-decoration: none; min-width: 0; }
+.biz-shift b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.biz-shift small { color: var(--text-3); font-size: 12.5px; }
+.biz-shift.now { border-color: #16a34a; }
+.biz-next { margin: 10px 0 0; font-weight: 600; font-size: 14px; }

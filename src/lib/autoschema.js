@@ -1306,6 +1306,10 @@ export const PENDING = [
     "ALTER TABLE company_invoices ADD COLUMN IF NOT EXISTS reminded_at timestamptz",
     "INSERT INTO schema_migrations (version) VALUES ('0161_biz_automations') ON CONFLICT DO NOTHING",
   ]],
+  ["0162_books_repeat", [
+    "ALTER TABLE biz_expenses ADD COLUMN IF NOT EXISTS repeat_monthly boolean NOT NULL DEFAULT false",
+    "INSERT INTO schema_migrations (version) VALUES ('0162_books_repeat') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

@@ -709,7 +709,7 @@ function booksView(box, S) {
         c.limit ? bar(Math.min(1, c.pct), c.state) : null))) : h("p", { class: "bwt-fine", text: "Add an expense or set a monthly budget for a category to see progress here." }),
         h("div", { class: "bwt-chiprow" }, ...d.categories.expense.filter((c) => !d.byCategory.some((x) => x.category === c && x.limit)).map((c) => h("button", { type: "button", class: "bwt-fchip add", onclick: () => budgetDialog(c, 0) }, icon("plus", 13), `Budget for ${c}`)))),
       h("section", { class: "bwt-panel" }, h("h3", { text: "Entries" }), d.entries.length ? h("div", { class: "bwt-entries" }, ...d.entries.map((e) => h("div", { class: "bwt-entry" },
-        h("div", {}, h("b", { text: e.note || e.category }), h("small", { text: `${niceDay(e.day)}, ${e.category}${e.note ? "" : ""}, ${e.by}` })),
+        h("div", {}, h("b", { text: e.note || e.category }), h("small", { text: `${niceDay(e.day)}, ${e.category}, ${e.by}${e.repeat ? " · repeats monthly" : ""}` })),
         h("span", { class: `bwt-amount ${e.kind}`, text: `${e.kind === "income" ? "+" : "-"}${moneyExact(e.cents)}` }), iconBtn("edit", "Edit entry", () => entryDialog(e)), iconBtn("trash", "Delete entry", () => confirmDialog({ title: "Delete this entry?", lines: [`${e.category} ${moneyExact(e.cents)} on ${niceDay(e.day)} will be removed from your books.`, "No money is moved."], confirm: "Delete entry", kind: "danger", onConfirm: async () => { await S.act(`/expenses/${e.id}/delete`, {}, { strict: true, quiet: true }); load(); } }))))) : empty("No entries this month", "Log what you spend and earn to see where the money goes.", btn("Add the first entry", "btn-primary", () => entryDialog(null)))));
   }
   const tile = (l, v, c) => h("div", { class: `bwt-tile ${c}` }, h("span", { text: l }), h("b", { text: v }));
@@ -717,12 +717,13 @@ function booksView(box, S) {
     let kind = e?.kind || "expense";
     const f = { amount: input("bwt-x-amount", e ? centsToInput(e.cents) : "", { inputmode: "decimal", placeholder: "0.00" }), category: select("bwt-x-cat", d.categories.expense.map((c) => [c, c]), e?.category || "Other"),
       day: input("bwt-x-day", e?.day || todayStr(), { type: "date", max: todayStr() }), note: input("bwt-x-note", e?.note || "", { maxlength: "120", placeholder: "What was it for? (optional)" }) };
+    const repeat = h("input", { type: "checkbox", id: "bwt-x-repeat" }); repeat.checked = Boolean(e?.repeat);
     const kinds = h("div", { class: "bwt-seg" }, ...[["expense", "Expense"], ["income", "Income"]].map(([k, l]) => h("button", { type: "button", class: "bwt-segbtn", disabled: Boolean(e), "aria-pressed": String(kind === k), text: l, onclick: () => { kind = k; kinds.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String((i === 0) === (k === "expense")))); f.category.replaceChildren(...d.categories[k].map((c) => h("option", { value: c, text: c }))); } })));
     if (kind === "income") f.category.replaceChildren(...d.categories.income.map((c) => h("option", { value: c, text: c, selected: c === e?.category })));
-    dialog({ title: e ? "Edit entry" : "Add entry", body: h("div", { class: "form bwt-form" }, kinds, h("div", { class: "bwt-two" }, field("Amount ($)", f.amount), field("Category", f.category)), field("Date", f.day), field("Note", f.note), h("p", { class: "bwt-fine", text: "Bookkeeping only. Nothing is paid or taken." })),
+    dialog({ title: e ? "Edit entry" : "Add entry", body: h("div", { class: "form bwt-form" }, kinds, h("div", { class: "bwt-two" }, field("Amount ($)", f.amount), field("Category", f.category)), field("Date", f.day), field("Note", f.note), h("label", { class: "bwt-checkrow" }, repeat, h("span", { text: "Repeat every month (like rent): it's logged again on the same day each month" })), h("p", { class: "bwt-fine", text: "Bookkeeping only. Nothing is paid or taken." })),
       actions: [{ label: "Cancel" }, { label: e ? "Save" : "Add entry", kind: "primary", onClick: async () => {
         const cents = dollarsToCents(f.amount.value); if (!Number.isInteger(cents) || cents < 1) throw new Error("Amount: enter an amount like 12.50.");
-        const p = { cents, category: f.category.value, day: f.day.value, note: f.note.value };
+        const p = { cents, category: f.category.value, day: f.day.value, note: f.note.value, repeat: repeat.checked };
         const r = e ? await S.act(`/expenses/${e.id}/update`, p, { strict: true, quiet: true }) : await S.act("/expenses", { ...p, kind }, { strict: true, quiet: true });
         S.toast(r.warning ? r.warning : e ? "Saved." : "Logged. Bookkeeping only, no money moved.");
         month = f.day.value.slice(0, 7); load();
