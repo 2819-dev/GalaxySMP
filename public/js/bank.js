@@ -6,7 +6,7 @@ import { loanQuote, BANDS, SCORE_MIN, SCORE_MAX, CONTRACT_DAYS } from "/js/bank-
 import { icon } from "/js/bank-icons.js";
 import { governmentPage, governmentCard } from "/js/government.js";
 import { networkMark, markRatio } from "/js/network-marks.js";
-import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, GLOSSES, CARD_STARTS, STRIPES, BACK_DEFAULT, BACK_NOTE_MAX, PARTS, renderCard, renderBack, cardStyle as cardStyleOf } from "/js/card-designs.js";
+import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, GLOSSES, CARD_STARTS, STRIPES, BACK_DEFAULT, BACK_NOTE_MAX, PARTS, DESIGN_GROUPS, mergeGroups, renderCard, renderBack, cardStyle as cardStyleOf } from "/js/card-designs.js";
 
 // [view, icon, label, group]: the app's sidebar puts them under their group
 export const TABS = [["home", "bank", "Home", "Personal"], ["card", "card", "Cards", "Personal"], ["loans", "loans", "Credit", "Personal"],
@@ -822,7 +822,12 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         r.status === "pending" ? h("div", { class: "sx-extra" },
           btn("Approve", () => act(`/api/bank/institutions/${m.id}/requests`, { request: r.id, approve: true }, refresh), "primary"),
           btn("Decline", () => confirmDo(`Decline ${r.name}?`, "They're told no, and can ask again in a week.", () => act(`/api/bank/institutions/${m.id}/requests`, { request: r.id, approve: false }, refresh)))) : null)))));
-    view.append(h("p", { class: "sx-desc", text: "Each card type has one design, made by the bank. Tap one to change its name, design, fee, cashback, credit line, the score it needs, or to hide it." }),
+    const undo = bulkUndo?.bank === m.id ? bulkUndo : null;
+    if (undo) view.append(h("div", { class: "bk-bulkundo", role: "status" }, h("span", { text: undo.message }),
+      btn("Undo", async () => { bulkUndo = null; await act(`/api/bank/institutions/${m.id}/products/bulk`, { restore: undo.list }, refresh); }),
+      btn("Hide", () => { bulkUndo = null; draw(); })));
+    view.append(h("div", { class: "bk-cardshead" }, h("p", { class: "sx-desc", text: "Each card type has one design, made by the bank. Tap one to change its name, design, fee, cashback, credit line, the score it needs, or to hide it." }),
+        prods.length > 1 ? btn("Change many at once", () => bulkDialog(m, prods, refresh)) : null),
       h("div", { class: "bk-prodgrid" }, ...prods.map((p) => h("button", { type: "button", class: "bk-prodtile", onclick: () => productDialog(x, p, refresh) },
         cardArt({ bank: m.name, last4: "0000", label: p.name, kindName: p.kindName, network: p.network?.name || "", color: p.color, design: p.design }, true),
         h("b", { text: p.name }),
@@ -1149,6 +1154,60 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       section("Where it goes (30 days)", shareRows(budget.spending, budget.month.spent, "bk-out")));
   }
 
+  // Change many card types of one bank at once: pick what to change (only those parts change), where the new look comes
+  // from, and which card types. Shows each card before and after, and the Manage page keeps an Undo.
+  let bulkUndo = null;
+  function bulkDialog(m, prods, after) {
+    const art = (p, design, back) => { const c = { bank: m.name, last4: "0000", label: p.name, kindName: p.kindName, network: p.network?.name || "", color: p.color, design };
+      // Drawn at full size and scaled down, so small previews look exactly like the real card.
+      const inner = h("div", { class: "bk-bulkin" }, back ? cardBack(c) : cardArt(c)), box = h("div", { class: "bk-bulkcard" }, inner);
+      new ResizeObserver(() => { const s = box.clientWidth / 360; inner.style.transform = `scale(${s})`; box.style.height = `${inner.offsetHeight * s}px`; }).observe(box);
+      return box; };
+    const groups = new Set(["back"]), picked = new Set(prods.map((p) => p.id));
+    let from = cardStyleOf(prods[0].design || CARD_STARTS[0].style), fromName = prods[0].name, side = "back";
+    const chips = (items, isOn, toggle) => h("div", { class: "sx-chips bk-bulkchips" }, ...items.map((it) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(isOn(it.id)), text: it.name,
+      onclick: (e) => { toggle(it.id); e.currentTarget.setAttribute("aria-pressed", String(isOn(it.id))); paint(); } })));
+    const groupChips = chips(DESIGN_GROUPS, (id) => groups.has(id), (id) => { groups.has(id) ? groups.delete(id) : groups.add(id); side = groups.has("back") && groups.size === 1 ? "back" : groups.has("back") ? side : "front"; });
+    const typeChips = () => chips(prods, (id) => picked.has(id), (id) => { picked.has(id) ? picked.delete(id) : picked.add(id); });
+    let typesEl = typeChips();
+    const allNone = h("div", { class: "sx-extra" }, btn("All", () => { prods.forEach((p) => picked.add(p.id)); const n = typeChips(); typesEl.replaceWith(n); typesEl = n; paint(); }),
+      btn("None", () => { picked.clear(); const n = typeChips(); typesEl.replaceWith(n); typesEl = n; paint(); }));
+    const fromLabel = h("b"), fromPick = h("select", { class: "input", "aria-label": "Copy from" },
+      ...prods.map((p) => h("option", { value: String(p.id), text: p.name })), h("option", { value: "new", text: "A new design (make it now)" }));
+    fromPick.addEventListener("change", () => {
+      if (fromPick.value === "new") return designDialog({ bank: m.name, last4: "0000", label: "Card", network: prods[0].network?.name || "", color: prods[0].color, design: from },
+        { product: "the new look", onSave: (d) => { from = d; fromName = "your new design"; paint(); } });
+      const p = prods.find((x) => String(x.id) === fromPick.value); from = cardStyleOf(p.design || CARD_STARTS[0].style); fromName = p.name; paint();
+    });
+    const sideTabs = h("div", { class: "bk-dside", role: "tablist" }, ...[["front", "Front"], ["back", "Back"]].map(([k, l]) => h("button", { type: "button", role: "tab", class: "sx-chip", "data-side": k, text: l, onclick: () => { side = k; paint(); } })));
+    const grid = h("div", { class: "bk-bulkgrid" }), sum = h("p", { class: "sx-note" });
+    const plan = () => prods.filter((p) => picked.has(p.id)).map((p) => ({ p, before: cardStyleOf(p.design), after: mergeGroups(p.design, from, [...groups]) }));
+    function paint() {
+      fromLabel.textContent = fromName;
+      sideTabs.querySelectorAll("[data-side]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.side === side)));
+      const list = plan(), changing = list.filter((x) => JSON.stringify(x.before) !== JSON.stringify(x.after));
+      sum.textContent = !groups.size ? "Pick at least one thing to change." : !list.length ? "Pick at least one card type."
+        : `${changing.length} of ${list.length} card type${list.length === 1 ? "" : "s"} will change${changing.length < list.length ? " (the rest already match)" : ""}. Everything you didn't pick stays as each card has it. Every card already out changes too.`;
+      grid.replaceChildren(...list.map(({ p, before, after: aft }) => h("div", { class: "bk-bulkrow" }, h("b", { text: p.name }),
+        h("div", { class: "bk-bulkpair" }, h("div", {}, h("small", { text: "Now" }), art(p, before, side === "back")), h("span", { class: "bk-bulkarrow", "aria-hidden": "true", text: "→" }), h("div", {}, h("small", { text: "After" }), art(p, aft, side === "back"))))));
+    }
+    paint();
+    openDialog({
+      title: `Change many ${m.name} card types`,
+      body: h("div", { class: "bk-bulk" },
+        h("div", { class: "bk-bulkstep" }, h("b", { text: "1. What to change" }), groupChips),
+        h("div", { class: "bk-bulkstep" }, h("b", { text: "2. Copy it from" }), fromPick, h("span", { class: "sx-sub" }, "Taking the picked parts from ", fromLabel, ".")),
+        h("div", { class: "bk-bulkstep" }, h("b", { text: "3. Which card types" }), typesEl, allNone),
+        h("div", { class: "bk-bulkstep" }, h("div", { class: "bk-bulkprevhead" }, h("b", { text: "4. Check it" }), sideTabs), sum, grid)),
+      actions: [{ label: "Cancel" }, { label: "Change them", kind: "primary", onClick: async () => {
+        if (!groups.size) throw new Error("Pick at least one thing to change.");
+        if (!picked.size) throw new Error("Pick at least one card type.");
+        const r = await postJson(`/api/bank/institutions/${m.id}/products/bulk`, { products: [...picked], from, groups: [...groups] });
+        bulkUndo = { bank: m.id, list: r.undo, message: `${r.message} Not what you wanted?` };
+        toast?.(r.message); await after();
+      } }],
+    });
+  }
   function confirmDo(title, text, fn) {
     openDialog({ title, body: h("p", { text }), actions: [{ label: "Cancel" }, { label: "Yes", kind: "primary", onClick: fn }] });
   }

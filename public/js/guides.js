@@ -99,6 +99,7 @@ Cash is what you carry in game. Your bank account is separate: see the **Galaxy 
 - Banks offer debit, credit, prepaid and business cards. Get one in **#Bank > Cards**, where you can filter by card type and by bank.
 - When you buy something in game, your cards pay before your cash.
 - Tap or drag a big card to flip it and see its back.
+- Run a bank? In **Manage > Card types**, **Change many at once** copies one part of a design (for example the back) onto several card types. You see every card before and after, and can undo it.
 - Credit cards send a statement every week. Pay it on time to avoid fees and grow your score.
 - A bank can stop one of its cards for everyone. Money loaded on it comes back to your checking. If you still owe on it, it stops working and closes once you pay it off.
 

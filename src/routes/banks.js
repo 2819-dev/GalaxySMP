@@ -18,7 +18,7 @@ import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { isOwner } from "../lib/names.js";
-import { cardStyle, styleColor } from "../../public/js/card-designs.js";
+import { cardStyle, styleColor, mergeGroups, DESIGN_GROUPS, BACK_NOTE_MAX } from "../../public/js/card-designs.js";
 import { me, linked, clean, dollars } from "./stocks.js";
 import {
   settings, playerAccounts, companyAccount, credit, transfer, tell, scoreOf, addEvent, runsCompany, amountOf, num, MAX_AMOUNT, assertBanked, companyBank,
@@ -388,6 +388,36 @@ export async function deleteProduct(request, env, ctx, url, params) {
   if (closed) parts.push(`${closed} card${closed === 1 ? "" : "s"} closed`);
   if (owing) parts.push(`${owing} still owe${owing === 1 ? "s" : ""} money: ${owing === 1 ? "it's" : "they're"} stopped and close${owing === 1 ? "s" : ""} once paid off`);
   return json({ ok: true, message: `${p.name} is deleted for everyone.${parts.length ? ` ${parts.join("; ")}.` : " Nobody had it."}` });
+}
+
+// POST /api/bank/institutions/:id/products/bulk: change many card types at once.
+// { products: [ids], from: design, groups: ["back", ...] } copies only those groups of `from` onto each card type, or
+// { restore: [{ id, design }] } puts designs back (Undo). Answers with the designs as they were, so it can be undone.
+export async function bulkProducts(request, env, ctx, url, params) {
+  const { sql, c } = await managed(request, env, params.id);
+  if (c.institution !== "bank") throw new HttpError(400, "Only banks issue cards.");
+  const b = await body(request);
+  const rows = await sql`SELECT id, name, design FROM bank_card_products WHERE bank_id = ${c.id} AND deleted_at IS NULL`;
+  const mine = new Map(rows.map((r) => [Number(r.id), r]));
+  let plan;
+  if (Array.isArray(b.restore)) {
+    plan = b.restore.slice(0, 200).filter((x) => mine.has(Number(x?.id))).map((x) => ({ id: Number(x.id), design: x.design ? cardStyle(x.design) : null }));
+  } else {
+    const groups = (Array.isArray(b.groups) ? b.groups : []).filter((g) => DESIGN_GROUPS.some((d) => d.id === g));
+    if (!groups.length) throw new HttpError(400, "Pick at least one thing to change.");
+    const ids = [...new Set((Array.isArray(b.products) ? b.products : []).map(Number))].filter((id) => mine.has(id));
+    if (!ids.length) throw new HttpError(400, "Pick at least one card type.");
+    const from = cardStyle(b.from || {});
+    plan = ids.map((id) => ({ id, design: mergeGroups(mine.get(id).design, from, groups) }));
+  }
+  const undo = [];
+  for (const x of plan) {
+    if (x.design?.back?.note) x.design.back.note = await clean(sql, x.design.back.note, BACK_NOTE_MAX, "Words on the back");
+    undo.push({ id: x.id, design: mine.get(x.id).design || null });
+    await sql`UPDATE bank_card_products SET design = ${x.design ? JSON.stringify(x.design) : null}::jsonb, color = COALESCE(${(x.design && styleColor(x.design)) || null}::text, color)
+              WHERE id = ${x.id}::bigint AND bank_id = ${c.id}`;
+  }
+  return json({ ok: true, undo, message: `${plan.length} card type${plan.length === 1 ? "" : "s"} ${b.restore ? "put back" : "changed"}.` });
 }
 
 // POST /api/bank/institutions/:id/invites { product, to: gamertag, remove }: invite a player to an invite-only card.
@@ -986,6 +1016,7 @@ export const routes = [
   ["POST", "/api/bank/institutions/:id/transfer", instTransfer],
   ["POST", "/api/bank/institutions/:id/products", saveProduct],
   ["POST", "/api/bank/institutions/:id/products/:pid/delete", deleteProduct],
+  ["POST", "/api/bank/institutions/:id/products/bulk", bulkProducts],
   ["POST", "/api/bank/institutions/:id/invites", inviteCard],
   ["POST", "/api/bank/primary", setPrimary],
   ["POST", "/api/bank/switch", switchBank],
