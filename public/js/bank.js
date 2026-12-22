@@ -6,7 +6,7 @@ import { loanQuote, BANDS, SCORE_MIN, SCORE_MAX, CONTRACT_DAYS } from "/js/bank-
 import { icon } from "/js/bank-icons.js";
 import { governmentPage, governmentCard } from "/js/government.js";
 import { networkMark, markRatio } from "/js/network-marks.js";
-import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, GLOSSES, CARD_STARTS, STRIPES, BACK_DEFAULT, BACK_NOTE_MAX, renderCard, renderBack, cardStyle as cardStyleOf } from "/js/card-designs.js";
+import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, GLOSSES, CARD_STARTS, STRIPES, BACK_DEFAULT, BACK_NOTE_MAX, PARTS, renderCard, renderBack, cardStyle as cardStyleOf } from "/js/card-designs.js";
 
 // [view, icon, label, group]: the app's sidebar puts them under their group
 export const TABS = [["home", "bank", "Home", "Personal"], ["card", "card", "Cards", "Personal"], ["loans", "loans", "Credit", "Personal"],
@@ -253,10 +253,13 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     el.innerHTML = svg; // our own fixed artwork
     return el;
   };
+  // classes for the layout choices that differ from the usual card (none at all for a usual card)
+  const partClasses = (st) => PARTS.filter((p) => st[p.key] && st[p.key] !== p.def).map((p) => ` bk-p-${p.key}-${st[p.key]}`).join("");
   const cardArt = (c, small = false) => {
     const look = c.design ? renderCard(c.design, c.bank || "") : null;
     const st = look?.style || {};
-    const el = clean(h("div", { class: `bk-cardart ${small ? "bk-cardart-sm" : ""} ${c.frozen ? "bk-frozen" : ""} ${look ? "bk-designed" : ""} ${st.font ? `bk-font-${st.font}` : ""} ${st.edge && st.edge !== "none" ? `bk-edge-${st.edge}` : ""}`, style: `--cc:${c.color || "#2457eb"}` }));
+    const parts = partClasses(st);
+    const el = clean(h("div", { class: `bk-cardart ${small ? "bk-cardart-sm" : ""} ${c.frozen ? "bk-frozen" : ""} ${look ? "bk-designed" : ""} ${st.font ? `bk-font-${st.font}` : ""} ${st.edge && st.edge !== "none" ? `bk-edge-${st.edge}` : ""}${parts}`, style: `--cc:${c.color || "#2457eb"}` }));
     if (look) {
       el.style.background = look.bg;
       el.style.color = look.ink;
@@ -268,7 +271,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         el.append(art);
       }
     }
-    const num = st.number === "none" ? "" : st.number === "last4" || small ? `•••• ${c.last4}` : `•••• •••• •••• ${c.last4}`;
+    const num = st.number === "none" || st.numSide === "back" ? "" : st.number === "last4" || small ? `•••• ${c.last4}` : `•••• •••• •••• ${c.last4}`;
     el.append(
       h("span", { class: "bk-ctop" }, bankEl(c.bank),
         c.retired ? h("span", { class: "bk-flag", text: "Stopped" }) : c.frozen ? h("span", { class: "bk-flag", text: "Frozen" }) : c.primary && !small ? h("span", { class: "bk-flag", text: "Main card" }) : null),
@@ -283,10 +286,11 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
   const cardBack = (c) => {
     const look = c.design ? renderBack(c.design, c.bank || "") : null;
     const b = look?.back || BACK_DEFAULT;
-    const el = clean(h("div", { class: `bk-cardart bk-cardback ${look ? "bk-designed" : ""} ${look?.style.font ? `bk-font-${look.style.font}` : ""}`, style: `--cc:${c.color || "#2457eb"}`, "aria-hidden": "true" }));
+    const st = look?.style || {};
+    const el = clean(h("div", { class: `bk-cardart bk-cardback ${look ? "bk-designed" : ""} ${st.font ? `bk-font-${st.font}` : ""}${partClasses(st)}`, style: `--cc:${c.color || "#2457eb"}`, "aria-hidden": "true" }));
     if (look) {
       el.style.background = look.bg;
-      el.style.color = look.ink;
+      el.style.color = b.textColor || look.ink;
       el.style.setProperty("--tone", look.tone);
       if (look.svg) { const art = h("div", { class: "bk-cardsvg" }); art.innerHTML = look.svg; el.append(art); }   // drawn from our own fixed parts list
     }
@@ -295,7 +299,8 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     const bank = c.bank || "the bank";
     el.append(
       b.sign ? h("span", { class: "bk-signrow" }, h("span", { class: "bk-sign" }, h("small", { text: "AUTHORIZED SIGNATURE" }), h("em", { text: data?.name || "" })), h("span", { class: "bk-cvv", text: "•••" })) : h("span", { class: "bk-signrow bk-signrow-off" }),
-      h("span", { class: "bk-backnote", text: b.note || `This card is issued by ${bank} and stays its property. If found, please return it to any ${bank} branch or ATM.` }),
+      st.numSide === "back" || st.numSide === "both" ? h("span", { class: "bk-cnum bk-backnum", text: st.number === "last4" ? `•••• ${c.last4}` : `•••• •••• •••• ${c.last4}` }) : null,
+      h("span", { class: `bk-backnote${(b.note || "").length > 200 ? " bk-backnote-xl" : (b.note || "").length > 110 ? " bk-backnote-l" : ""}`, text: b.note || `This card is issued by ${bank} and stays its property. If found, please return it to any ${bank} branch or ATM.` }),
       h("span", { class: "bk-backfoot" }, bankEl(c.bank, "bk-brand bk-backbank"), h("i", { class: "bk-holo" }), netEl(c.network, c.kindName)));
     return el;
   };
@@ -437,7 +442,10 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       cardArt({ bank: c.bank, last4: c.last4 || "0000", label: t.name, network: c.network || "", design: t.style }, true), h("span", { text: t.name }))));
     paints.push(() => looks.querySelectorAll("[data-look]").forEach((b) => { const t = cardStyleOf(CARD_STARTS.find((x) => x.id === b.dataset.look).style); b.setAttribute("aria-pressed", String(Object.keys(t).every((k) => t[k] === style[k]))); }));
     const random = () => { const r = (l) => l[Math.floor(Math.random() * l.length)].id; set({ finish: r(FINISHES.filter((f) => !f.custom)), texture: Math.random() < 0.5 ? "none" : r(TEXTURES), accent: r(ACCENTS), metal: r(METALS), font: r(FONTS), edge: Math.random() < 0.6 ? "none" : r(EDGES), gloss: Math.random() < 0.6 ? "none" : r(GLOSSES) }); };
-    const backNote = h("input", { class: "input", maxlength: BACK_NOTE_MAX, value: style.back?.note || "", placeholder: `This card is issued by ${c.bank || "the bank"}…` });
+    const backNote = h("textarea", { class: "input bk-dnotebox", maxlength: BACK_NOTE_MAX, rows: 3, placeholder: `This card is issued by ${c.bank || "the bank"}…` });
+    backNote.value = style.back?.note || "";
+    const noteCount = h("small", { class: "sx-sub" });
+    paints.push(() => { noteCount.textContent = `${backNote.value.length} / ${BACK_NOTE_MAX}`; });
     backNote.addEventListener("input", () => { style.back = { ...BACK_DEFAULT, ...(style.back || {}), note: backNote.value }; showBack = true; paint(); });
     const signBtn = h("button", { type: "button", class: "bk-switch", role: "switch", "aria-label": "Signature strip", onclick: () => setBack({ sign: !(style.back || BACK_DEFAULT).sign }) }, h("i"));
     paints.push(() => signBtn.setAttribute("aria-checked", String((style.back || BACK_DEFAULT).sign !== false)));
@@ -451,8 +459,31 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       h("div", { class: "bk-drow" }, h("b", { text: "Magnetic stripe" })),
       backChoose("stripe", STRIPES, (t) => h("span", { class: "bk-dpill", text: t.name }), "bk-dopts-pills"),
       h("div", { class: "bk-dtoggle" }, h("span", { text: "Signature strip and security code" }), signBtn),
-      h("label", { class: "bk-drow bk-dnote" }, h("b", { text: "Words on the back" }), backNote));
+      h("label", { class: "bk-drow bk-dnote" }, h("b", { text: "Words on the back" }), backNote, noteCount));
     backSec.addEventListener("toggle", () => { if (backSec.open && !showBack) { showBack = true; paint(); } });
+    // Layout: every part's place and size, from the PARTS list (the first choice of each is the usual card)
+    const partRow = (p) => {
+      const el = h("div", { class: "bk-dopts bk-dopts-pills" }, ...p.opts.map((o) => h("button", { type: "button", class: "bk-dopt", "data-id": o.id, onclick: () => { if (p.key === "numSide") showBack = o.id === "back"; if (o.id === p.def) { delete style[p.key]; set({}); } else set({ [p.key]: o.id }); } }, h("span", { class: "bk-dpill", text: o.name }))));
+      paints.push(() => el.querySelectorAll("[data-id]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === (style[p.key] || p.def)))));
+      return h("div", { class: "bk-drow bk-dpart" }, h("small", { text: p.label }), el);
+    };
+    const groups = [...new Set(PARTS.map((p) => p.group))];
+    // a colour you can pick, or leave on Auto (the finish or metal decides)
+    const colourPick = (label, get, put, fallback) => {
+      const inp = h("input", { type: "color", class: "bk-dcolor", "aria-label": label });
+      const auto = h("button", { type: "button", class: "bk-dpill bk-dauto", text: "Auto", onclick: () => put(null) });
+      inp.addEventListener("input", () => put(inp.value));
+      paints.push(() => { const v = get(); inp.value = v || fallback(); auto.setAttribute("aria-pressed", String(!v)); });
+      return h("div", { class: "bk-dcolorpick" }, h("small", { text: label }), inp, auto);
+    };
+    const colourSet = (key) => (v) => { if (v) set({ [key]: v }); else { delete style[key]; set({}); } };
+    const layoutSec = sec("Layout: move and resize parts", false,
+      h("p", { class: "sx-sub", text: "Pick where each part goes and how big it is. The card number can go on the front, the back or both." }),
+      ...groups.map((g) => h("div", { class: "bk-dgroup" }, h("b", { text: g }), ...PARTS.filter((p) => p.group === g).map(partRow))));
+    const coloursSec = sec("Colours of the lettering and accent", false,
+      colourPick("Lettering (front)", () => style.textColor, colourSet("textColor"), () => renderCard(style, c.bank || "").ink.slice(0, 7)),
+      colourPick("Accent", () => style.accentColor, colourSet("accentColor"), () => renderCard(style, c.bank || "").tone),
+      colourPick("Lettering (back)", () => style.back?.textColor, (v) => { const b = { ...BACK_DEFAULT, ...(style.back || {}) }; if (v) b.textColor = v; else delete b.textColor; showBack = true; style.back = b; set({}); }, () => renderCard(style, c.bank || "").ink.slice(0, 7)));
     const custom = h("div", { class: "bk-dcustom" },
       sec("Colour and finish", true, choose("finish", FINISHES, finishDot, "bk-dopts-dots"), customBox),
       sec("Texture", false, choose("texture", TEXTURES, (t) => mini({ texture: t.id, accent: "none" }, t.name), "bk-dopts-tiles")),
@@ -464,6 +495,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         h("div", { class: "bk-drow" }, h("b", { text: "Edge" }), pills("edge", EDGES)),
         h("div", { class: "bk-drow" }, h("b", { text: "Shine" }), pills("gloss", GLOSSES)),
         toggleRow("chip", "Chip"), toggleRow("contactless", "Contactless mark")),
+      layoutSec, coloursSec,
       backSec,
       h("div", { class: "sx-extra" }, btn("Surprise me", random), btn("Start over", () => set({ ...cardStyleOf(CARD_STARTS[0].style) }))));
     custom.hidden = true;

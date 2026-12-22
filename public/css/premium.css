@@ -683,3 +683,58 @@ a.bk-link { text-decoration: none; }
 .bk-dside { display: flex; gap: 6px; justify-content: center; }
 .bk-dnote { display: grid; gap: 6px; }
 .bk-cardback > * { flex: none; }
+
+/* Card layout choices (card-designs.js PARTS). Only cards that pick something other than the usual get these classes. */
+.bk-cardart:not(.bk-cardart-sm).bk-p-numSize-small .bk-cnum { font-size: .9rem; }
+.bk-cardart:not(.bk-cardart-sm).bk-p-numSize-large .bk-cnum { font-size: 1.45rem; }
+.bk-p-numStyle-raised .bk-cnum { text-shadow: 0 1px 0 rgba(255,255,255,.35), 0 -1px 0 rgba(0,0,0,.5), 0 2px 3px rgba(0,0,0,.35); }
+.bk-p-numStyle-glow .bk-cnum { text-shadow: 0 0 10px currentColor, 0 0 2px currentColor; }
+.bk-p-numStyle-spaced .bk-cnum { letter-spacing: .28em; }
+.bk-p-numAlign-center .bk-cnum { text-align: center; }
+.bk-p-numAlign-right .bk-cnum { text-align: right; }
+.bk-p-logoPos-center .bk-ctop { justify-content: center; }
+.bk-p-logoPos-center .bk-ctop .bk-flag { position: absolute; right: 0; }
+.bk-p-logoPos-right .bk-ctop { flex-direction: row-reverse; }
+.bk-cardart:not(.bk-cardart-sm).bk-p-logoSize-small .bk-ctop .bk-brand { font-size: .7rem; }
+.bk-cardart:not(.bk-cardart-sm).bk-p-logoSize-large .bk-ctop .bk-brand { font-size: 1.15rem; }
+.bk-cardart:not(.bk-cardart-sm).bk-p-logoSize-small .bk-ctop .bk-bankmark { --mh: 15px; }
+.bk-cardart:not(.bk-cardart-sm).bk-p-logoSize-large .bk-ctop .bk-bankmark { --mh: 32px; }
+.bk-p-chipPos-right .bk-chiprow { flex-direction: row-reverse; justify-content: flex-start; }
+.bk-cardart:not(.bk-cardart-sm).bk-p-chipSize-small .bk-chip { width: 32px; height: 24px; border-radius: 5px; }
+.bk-cardart:not(.bk-cardart-sm).bk-p-chipSize-large .bk-chip { width: 54px; height: 40px; border-radius: 9px; }
+.bk-p-nameShow-hide .bk-cname { visibility: hidden; }
+.bk-cardart:not(.bk-cardart-sm).bk-p-nameSize-small .bk-cname { font-size: .68rem; }
+.bk-cardart:not(.bk-cardart-sm).bk-p-nameSize-large .bk-cname { font-size: 1.05rem; }
+.bk-cardart:not(.bk-cardback).bk-p-netPos-top .bk-cfoot { position: static; }
+.bk-cardart:not(.bk-cardback).bk-p-netPos-top .bk-cfoot > .bk-net { position: absolute; top: 20px; right: 22px; z-index: 1; }
+.bk-cardart-sm.bk-p-netPos-top .bk-cfoot > .bk-net { top: 10px; right: 12px; }
+.bk-p-netPos-top .bk-ctop .bk-flag { display: none; }
+.bk-p-logoPos-right.bk-p-netPos-top:not(.bk-cardback) .bk-ctop { flex-direction: row; }
+.bk-cardart:not(.bk-cardart-sm).bk-p-netSize-small .bk-netmark svg { --nw: min(70px, calc(17px * var(--mr, 3.43))); }
+.bk-cardart:not(.bk-cardart-sm).bk-p-netSize-large .bk-netmark svg { --nw: min(140px, calc(34px * var(--mr, 3.43))); }
+.bk-cardart:not(.bk-cardart-sm).bk-p-netSize-small .bk-net:not(.bk-netmark) { font-size: .62rem; }
+.bk-cardart:not(.bk-cardart-sm).bk-p-netSize-large .bk-net:not(.bk-netmark) { font-size: 1rem; }
+.bk-p-corners-sharp { border-radius: 4px !important; }
+.bk-p-corners-soft { border-radius: 30px !important; }
+.bk-cardart-sm.bk-p-corners-soft { border-radius: 18px !important; }
+.bk-cardback .bk-backnum { margin: 0 0 2.4cqw; font-size: max(9px, 4.6cqw); }
+/* more lettering */
+.bk-font-display .bk-brand, .bk-font-display .bk-cname, .bk-font-display .bk-net { font-family: "Unbounded Variable", "Unbounded", sans-serif; letter-spacing: .06em; }
+.bk-font-grotesk .bk-brand, .bk-font-grotesk .bk-cname, .bk-font-grotesk .bk-net, .bk-font-grotesk .bk-cnum { font-family: "Space Grotesk Variable", "Space Grotesk", sans-serif; }
+.bk-font-script .bk-cname { font-family: "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive; text-transform: none; font-size: 1.1em; letter-spacing: .02em; }
+.bk-font-script .bk-brand { font-family: Georgia, serif; font-style: italic; letter-spacing: .08em; }
+.bk-font-pixel .bk-brand, .bk-font-pixel .bk-cname, .bk-font-pixel .bk-net, .bk-font-pixel .bk-cnum { font-family: "Jersey 15", monospace; letter-spacing: .06em; }
+.bk-font-pixel .bk-cnum { font-size: 1.4em; }
+.bk-dgroup { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--border); }
+.bk-dgroup:first-of-type { border-top: 0; }
+.bk-dgroup > b { font: 700 .78rem var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.bk-dpart { display: grid; gap: 4px; }
+.bk-dpart > small { color: var(--text-2); font-size: .74rem; }
+.bk-dcolorpick { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.bk-dcolorpick > small { flex: 1; font-size: .85rem; }
+.bk-dauto { cursor: pointer; }
+.bk-dauto[aria-pressed="true"] { background: var(--btn-grad, #2457eb); color: #04141f; }
+.bk-backnote-l { font-size: max(6px, 2.4cqw); line-height: 1.32; max-width: 100%; }
+.bk-backnote-xl { font-size: max(5.5px, 2cqw); line-height: 1.28; max-width: 100%; }
+.bk-dnotebox { resize: vertical; min-height: 70px; font: inherit; }
+.bk-dsecbody > .sx-sub { white-space: normal; }

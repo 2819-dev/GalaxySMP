@@ -73,7 +73,8 @@ export const TEXTURES = [
 ];
 // The rest of the look: card number, chip, contactless mark, lettering, edge and how strong the accent is.
 export const NUMBERS = [{ id: "full", name: "Full number" }, { id: "last4", name: "Last 4 only" }, { id: "none", name: "Numberless" }];
-export const FONTS = [{ id: "sans", name: "Modern" }, { id: "serif", name: "Classic serif" }, { id: "mono", name: "Typewriter" }, { id: "wide", name: "Wide" }, { id: "round", name: "Rounded" }, { id: "tall", name: "Condensed" }];
+export const FONTS = [{ id: "sans", name: "Modern" }, { id: "serif", name: "Classic serif" }, { id: "mono", name: "Typewriter" }, { id: "wide", name: "Wide" }, { id: "round", name: "Rounded" }, { id: "tall", name: "Condensed" },
+  { id: "display", name: "Display" }, { id: "grotesk", name: "Grotesk" }, { id: "script", name: "Script" }, { id: "pixel", name: "Pixel" }];
 export const EDGES = [{ id: "none", name: "No edge" }, { id: "metal", name: "Metal edge" }, { id: "glow", name: "Soft glow" }, { id: "line", name: "Inner line" }, { id: "double", name: "Double line" }];
 // A finish over everything: a glossy shine or a frosted, matte look. "none" leaves the card as it is.
 export const GLOSSES = [{ id: "none", name: "None" }, { id: "gloss", name: "Gloss" }, { id: "frost", name: "Frosted" }, { id: "vignette", name: "Dark corners" }];
@@ -154,6 +155,27 @@ const ADDED = [
   { id: "arcs", name: "Arc lines", svg: (m, uid) => `<defs><linearGradient id="${uid}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${m}" stop-opacity="0"/><stop offset="1" stop-color="${m}" stop-opacity=".5"/></linearGradient></defs>` + Array.from({ length: 12 }, (_, i) => `<path d="M ${380 + i * 26} 540 A ${520 - i * 22} ${520 - i * 22} 0 0 1 856 ${80 + i * 22}" fill="none" stroke="url(#${uid})" stroke-width="${i % 4 ? 0.9 : 1.8}"/>`).join("") },
 ];
 
+// Where each part of the card goes and how big it is. The first choice of each is how cards always looked, so a design
+// saved before these existed draws exactly as it did. The designer builds its Layout section from this list.
+const SML = [{ id: "small", name: "Small" }, { id: "normal", name: "Normal" }, { id: "large", name: "Large" }];
+export const PARTS = [
+  { key: "numSide", group: "Card number", label: "Goes on", def: "front", opts: [{ id: "front", name: "Front" }, { id: "back", name: "Back" }, { id: "both", name: "Both sides" }] },
+  { key: "numSize", group: "Card number", label: "Size", def: "normal", opts: SML },
+  { key: "numStyle", group: "Card number", label: "Style", def: "plain", opts: [{ id: "plain", name: "Flat" }, { id: "raised", name: "Raised" }, { id: "glow", name: "Glow" }, { id: "spaced", name: "Spaced out" }] },
+  { key: "numAlign", group: "Card number", label: "Line up", def: "left", opts: [{ id: "left", name: "Left" }, { id: "center", name: "Centre" }, { id: "right", name: "Right" }] },
+  { key: "logoPos", group: "Bank logo", label: "Position", def: "left", opts: [{ id: "left", name: "Left" }, { id: "center", name: "Centre" }, { id: "right", name: "Right" }] },
+  { key: "logoSize", group: "Bank logo", label: "Size", def: "normal", opts: SML },
+  { key: "chipPos", group: "Chip", label: "Side", def: "left", opts: [{ id: "left", name: "Left" }, { id: "right", name: "Right" }] },
+  { key: "chipSize", group: "Chip", label: "Size", def: "normal", opts: SML },
+  { key: "nameShow", group: "Name", label: "Show it", def: "show", opts: [{ id: "show", name: "Show" }, { id: "hide", name: "Hide" }] },
+  { key: "nameSize", group: "Name", label: "Size", def: "normal", opts: SML },
+  { key: "netPos", group: "Network logo", label: "Position", def: "bottom", opts: [{ id: "bottom", name: "Bottom corner" }, { id: "top", name: "Top corner" }] },
+  { key: "netSize", group: "Network logo", label: "Size", def: "normal", opts: SML },
+  { key: "accentSide", group: "Accent", label: "Side", def: "right", opts: [{ id: "right", name: "Right" }, { id: "left", name: "Left (mirrored)" }] },
+  { key: "accentSize", group: "Accent", label: "Size", def: "normal", opts: SML },
+  { key: "corners", group: "Card shape", label: "Corners", def: "round", opts: [{ id: "round", name: "Rounded" }, { id: "sharp", name: "Sharp" }, { id: "soft", name: "Extra round" }] },
+];
+
 // The back of the card. A design without a `back` gets the default back: the front's colour and texture, no accent,
 // a black stripe, a signature strip and the bank's usual words.
 export const STRIPES = [
@@ -163,7 +185,7 @@ export const STRIPES = [
   { id: "gold", name: "Gold", bg: "linear-gradient(180deg, #ecd593, #b08a3c 60%, #dcc07a)" },
   { id: "none", name: "No stripe", bg: "" },
 ];
-export const BACK_NOTE_MAX = 90;
+export const BACK_NOTE_MAX = 300;   // characters of words on the back
 export const BACK_DEFAULT = { finish: "same", accent: "none", stripe: "black", sign: true, note: "" };
 
 // Accents: one quiet detail, drawn on an 856 by 540 card. m = the metal colour.
@@ -245,9 +267,14 @@ export function cardStyle(v) {
   const out = { finish: finish.id, accent: one(ACCENTS, v.accent, "none"), metal: one(METALS, v.metal, "silver"), texture: one(TEXTURES, v.texture, "none"),
     strength: one(STRENGTHS, v.strength, "normal"), number: one(NUMBERS, v.number, "full"), font: one(FONTS, v.font, "sans"), edge: one(EDGES, v.edge, "none"),
     chip: v.chip !== false, contactless: v.contactless !== false, gloss: one(GLOSSES, v.gloss, "none") };
+  // layout parts and colour overrides: only kept when they differ from how cards always looked
+  for (const p of PARTS) { const id = one(p.opts, v[p.key], p.def); if (id !== p.def) out[p.key] = id; }
+  if (HEX.test(String(v.textColor || ""))) out.textColor = String(v.textColor).toLowerCase();
+  if (HEX.test(String(v.accentColor || ""))) out.accentColor = String(v.accentColor).toLowerCase();
   if (v.back && typeof v.back === "object") {
     const b = v.back, bf = pick(FINISHES, b.finish);
     out.back = { finish: bf && !bf.custom ? bf.id : "same", accent: one(ACCENTS, b.accent, "none"), stripe: one(STRIPES, b.stripe, "black"), sign: b.sign !== false,
+      ...(HEX.test(String(b.textColor || "")) ? { textColor: String(b.textColor).toLowerCase() } : {}),
       note: String(b.note || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, BACK_NOTE_MAX) };
   }
   if (finish.custom) {
@@ -281,10 +308,14 @@ export function renderCard(v, letter = "") {
       : (s.angle === "radial" ? `radial-gradient(120% 140% at 85% 10%, ${s.c2} 0%, ${s.c1} 70%)` : `linear-gradient(${s.angle}deg, ${s.c1} 0%, ${s.c2} 100%)`);
     ink = s.ink === "dark" ? "#14182a" : "#ffffff";
   }
+  if (s.textColor) ink = s.textColor;
   // every drawing gets its own ids: Safari can't use a gradient or pattern defined in a hidden part of the page
   const uid = `gbsh${++drawn}`;
   const lines = isLight(ink) ? "#ffffff" : "#000000";
-  const tex = t.svg(lines, `${uid}t`), acc = a.svg(m.tone, uid, String(letter || "").slice(0, 1).toUpperCase().replace(/[^A-Z0-9]/, ""));
+  const tex = t.svg(lines, `${uid}t`);
+  let acc = a.svg(s.accentColor || m.tone, uid, String(letter || "").slice(0, 1).toUpperCase().replace(/[^A-Z0-9]/, ""));
+  const k = { small: 0.7, large: 1.35 }[s.accentSize];
+  if (acc && (k || s.accentSide === "left")) acc = `<g transform="${s.accentSide === "left" ? "translate(856 0) scale(-1 1) " : ""}${k ? `translate(856 270) scale(${k}) translate(-856 -270)` : ""}">${acc}</g>`;
   const inner = (tex ? `<g>${tex}</g>` : "") + (acc ? `<g opacity="${Math.min(1, STRENGTH[s.strength])}">${s.strength === "bold" ? acc + acc : acc}</g>` : "") + (GLOSS_SVG[s.gloss]?.(`${uid}g`) || "");
   return { style: s, bg, ink, chip: m.chip, tone: m.tone,
     svg: inner ? `<svg viewBox="0 0 856 540" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${inner}</svg>` : "" };

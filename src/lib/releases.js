@@ -2065,6 +2065,11 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
     title: "Cards now have a back, and you can flip them",
     body: `Big cards in #Bank and the Galaxy Bank app are now 3D: tap a card, drag it sideways or press Flip card to turn it over. The back has a magnetic stripe, a signature strip with your name, the security code, the bank's words, a hologram and the network's logo. Banks can design the back in the card designer (its colour, accent, stripe colour, signature strip and the words on it); cards designed before get a back that matches their front. The designer also has ten new elegant accents: Filigree, Laurel, Damask, Deco frame, Fine pinstripe, Seal, Swirl, Crown, Jewel and Arc lines.`,
   },
+  {
+    id: "2026-12-22-card-layouts",
+    title: "Design every part of a card",
+    body: `The card designer has a new Layout section: put the card number on the front, the back or both sides; change its size, style (flat, raised, glow, spaced out) and alignment; move the bank logo left, centre or right and resize it; put the chip on either side; hide or resize the name; move the network logo to the top; mirror or resize the accent; and pick sharp or extra-round corners. You can also choose your own colours for the lettering on each side and for the accent, and there are four new letterings (Display, Grotesk, Script and Pixel). The words on the back can now be up to 300 characters. Cards already designed look exactly the same.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
