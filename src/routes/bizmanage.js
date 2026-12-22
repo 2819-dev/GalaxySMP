@@ -12,7 +12,10 @@ import { me, roleOf } from "./stocks.js";
 import { headUrlFor } from "./heads.js";
 import { permsOf } from "./bizteam.js";
 import { hasLicense } from "./industry.js";
+import { filingState } from "../../public/js/entity-math.js";
 import { LICENSES, INDUSTRY_TOOLS } from "../../public/js/industry-math.js";
+
+const GOV_APP = "https://gov.galaxymc.us";
 
 const n = (v) => Number(v || 0);
 const dollars = (detail) => { const m = /\$([\d,]+(?:\.\d+)?)\s*$/.exec(String(detail || "")); return m ? Math.round(Number(m[1].replace(/,/g, "")) * 100) : 0; };
@@ -42,7 +45,7 @@ async function weeklyTrend(sql, id) {
 // the things that need someone, per company (leads see everything, employees only their own tasks)
 async function needsFor(sql, ids, xuid, leadIds) {
   if (!ids.length) return new Map();
-  const [apps, pay, orders, bills, lic, tasks, mall, rent, budgets] = await Promise.all([
+  const [apps, pay, orders, bills, lic, tasks, mall, rent, budgets, papers] = await Promise.all([
     sql`SELECT company_id AS id, count(*)::int AS n FROM company_applications WHERE company_id = ANY(${leadIds}::bigint[]) AND status = 'pending' GROUP BY company_id`,
     sql`SELECT c.id FROM companies c WHERE c.id = ANY(${leadIds}::bigint[]) AND EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.wage_cents > 0)
           AND NOT c.auto_payroll AND (c.last_payroll_at IS NULL OR c.last_payroll_at < now() - interval '24 hours')`,
@@ -63,6 +66,7 @@ async function needsFor(sql, ids, xuid, leadIds) {
     sql`SELECT b.company_id AS id, count(*)::int AS n FROM biz_budgets b
           WHERE b.company_id = ANY(${leadIds}::bigint[]) AND b.limit_cents < (SELECT COALESCE(sum(e.amount_cents), 0) FROM biz_expenses e WHERE e.company_id = b.company_id
             AND e.kind = 'expense' AND e.category = b.category AND e.day >= date_trunc('month', current_date)::date) GROUP BY b.company_id`.catch(() => []),
+    sql`SELECT id, report_due_at, tax_due_at FROM companies WHERE id = ANY(${leadIds}::bigint[]) AND institution IS NULL`,
   ]);
   const out = new Map(ids.map((id) => [id, []]));
   const add = (id, item) => out.get(Number(id))?.push(item);
@@ -84,6 +88,12 @@ async function needsFor(sql, ids, xuid, leadIds) {
     const name = `${String(r.kind).replace(/_/g, " ")} license`;
     add(r.id, r.status === "expired" ? { kind: "license", text: `Your ${name} expired: renew it`, tab: "licenses", urgent: true }
       : { kind: "license", text: `Your ${name} expires ${new Date(r.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`, tab: "licenses", urgent: false });
+  }
+  // reports and income tax for the government, once they're due (the Government app files them)
+  for (const r of papers) for (const [due, what] of [[r.report_due_at, "report"], [r.tax_due_at, "income tax return"]]) {
+    const s = filingState(due);
+    if (s === "ok" || s === "open") continue;
+    add(r.id, { kind: "filing", text: s === "stopped" ? `Sales are stopped: file your ${what}` : s === "late" ? `Your ${what} is late: file it soon` : `Your ${what} is due`, tab: "overview", href: `${GOV_APP}/#/companies/${Number(r.id)}`, urgent: s !== "due" });
   }
   for (const r of tasks) {
     if (r.overdue) add(r.id, { kind: "tasks", text: `${r.overdue} of your tasks ${r.overdue === 1 ? "is" : "are"} overdue`, tab: "tools", urgent: true });
@@ -254,6 +264,7 @@ export async function hq(request, env, ctx, url, params) {
     numbers: lead ? { revenue30: n(k.rev30), revenuePrev: n(k.rev_prev), owed: n(k.owed), owedCount: k.owed_n, payroll, team: team.length, jobs: k.jobs, followers: k.followers,
       stars: k.stars == null ? null : Number(k.stars), reviews: k.reviews, tasksOpen: k.tasks_open, licenses: k.licenses, autoPayroll: Boolean(c.auto_payroll), lastPayroll: c.last_payroll_at }
       : { team: team.length, jobs: k.jobs, followers: k.followers, stars: k.stars == null ? null : Number(k.stars), reviews: k.reviews, tasksOpen: k.tasks_open },
+    filings: lead && !c.institution ? `${GOV_APP}/#/companies/${id}` : null,
     needs: needs.get(id) || [],
     industry: lead ? await industryCard(sql, c, team.length) : null,
     setup: lead ? { done: steps.filter((s) => s.done).length, total: steps.length, steps } : null,

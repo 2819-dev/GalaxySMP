@@ -3,15 +3,22 @@
 The game keeps these records (cars.py, school.py, police.py). Once a minute this sends the ones that changed to the website
 (POST /api/plugin/gov/records) and gets back what DMV staff decided there: suspend, restore or revoke a driver's license.
 Only in-game details are sent: license numbers, plates, fines. Never where a player is.
+
+IDs: everyone's number comes back from the website (`ids`). The DMV desk makes a new one (make_id). An ID is only asked for
+once a DMV desk exists on the server, and never while the website's list isn't here yet.
 """
 import hashlib
 import json
 import threading
 import time
 
+from endstone_galaxylink import money, ui
+from endstone_galaxylink.safety import alive
+
 EVERY = 60          # seconds between two calls
 BATCH = 100         # players in one call
 FINES = 10          # open fines listed for one player
+ID_FEE = 2_500      # $25 (public/js/entity-math.js)
 
 
 class Clerk:
@@ -31,6 +38,61 @@ class Records:
         self.done = []       # ids of decisions carried out, told to the website in the next call
         self.busy = False
         self.last = 0.0
+        self.ids = None      # xuid -> ID number, from the website (None: not here yet)
+        self.mark = ""       # which list of IDs that is
+        self.making = set()  # xuids whose ID is being made right now
+
+    # ---------- IDs ----------
+    def desk_open(self):
+        """Is there a DMV desk (an NPC with the DMV action) anywhere on the server?"""
+        npcs = getattr(self.plugin, "npcs", None)
+        return npcs is not None and any("dmv" in (rec.get("actions") or []) for rec in npcs.npcs.values())
+
+    def number(self, xuid):
+        return (self.ids or {}).get(str(xuid))
+
+    def needs_id(self, xuid):
+        return self.ids is not None and self.number(xuid) is None and self.desk_open()
+
+    def make_id(self, player, then=None):
+        """The DMV desk makes an ID: $25, given back if the website can't make it."""
+        x, uid, name = str(player.xuid), player.unique_id, player.name
+        if self.number(x):
+            return ui.say(player, "info", f"You already have an ID, No. {self.number(x)}.")
+        if x in self.making:
+            return
+        eco = self.plugin.economy
+        if not eco.charge(player, ID_FEE):
+            return ui.say(player, "bad", f"An ID costs {money.fmt(ID_FEE)}.")
+        self.making.add(x)
+        ui.say(player, "info", "Making your ID...")
+
+        def work():
+            try:
+                _, answer = self.plugin._request("/api/plugin/gov/id", {"xuid": x, "name": name})
+            except Exception:
+                answer = {}
+
+            def back():
+                self.making.discard(x)
+                made = bool(answer.get("ok") and answer.get("number"))
+                if made and self.ids is not None:
+                    self.ids[x] = answer["number"]
+                p = alive(self.plugin, uid)
+                if not (made and answer.get("fresh")):
+                    eco.credit(p, ID_FEE) if p is not None else eco.add(x, name, ID_FEE)
+                if made and answer.get("fresh"):
+                    self.plugin.cars.dmv_income(p or player, ID_FEE, "ID card")
+                if p is None:
+                    return
+                if not made:
+                    why = answer.get("error") or "The DMV's computers are down. Try again in a moment."
+                    return ui.say(p, "bad", why + " You got your money back.")
+                ui.say(p, "good", f"Here's your ID, No. {answer['number']}." if answer.get("fresh") else f"You already have an ID, No. {answer['number']}. You got your money back.")
+                if then:
+                    then(p)
+            self.plugin.server.scheduler.run_task(self.plugin, back)
+        threading.Thread(target=work, daemon=True).start()
 
     # ---------- what the game knows ----------
     def people(self):
@@ -76,14 +138,15 @@ class Records:
             return
         self.busy, self.last = True, time.time()
         try:
-            rows, done = self.changed(), list(self.done)
+            rows, done, desk = self.changed(), list(self.done), self.desk_open()
         except Exception:
             self.busy = False
             raise
 
         def work():
             try:
-                status, answer = self.plugin._request("/api/plugin/gov/records", {"players": [{"xuid": x, "data": d} for x, _, d in rows], "done": done})
+                status, answer = self.plugin._request("/api/plugin/gov/records", {"players": [{"xuid": x, "data": d} for x, _, d in rows], "done": done,
+                                                                                       "idDesk": desk, "idsMark": self.mark})
             except Exception:
                 status, answer = 0, {}
             self.plugin.server.scheduler.run_task(self.plugin, lambda: self.back(status, answer, rows, done))
@@ -95,6 +158,9 @@ class Records:
             return
         self.sent.update({x: mark for x, mark, _ in rows})
         self.done = [i for i in self.done if i not in done]
+        if isinstance(answer.get("ids"), dict):
+            self.ids = {str(x): str(n) for x, n in answer["ids"].items()}
+        self.mark = str(answer.get("idsMark") or "")
         if len(rows) >= BATCH:
             self.last = 0.0      # more to send: go again at the next tick
         for a in answer.get("actions") or []:

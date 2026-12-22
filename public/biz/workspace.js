@@ -208,7 +208,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
           h("div", { class: "biz-list" }, ...d.away.lines.map((x) => h("a", { class: "biz-row", href: go(x.tab) }, h("b", {}, h("span", { class: "biz-away-ic", "aria-hidden": "true", text: x.icon }), x.text), h("span", { "aria-hidden": "true", text: "›" }))))));
       }
       parts.push(card("Needs you", d.needs.length ? h("span", { class: "biz-hq-count", text: String(d.needs.length) }) : null,
-        d.needs.length ? h("div", { class: "biz-list" }, ...d.needs.map((x) => h("a", { class: `biz-row${x.urgent ? " urgent" : ""}`, href: go(x.tab), onclick: () => toSection(x.section) }, h("b", { text: x.text }), h("span", { text: "Open →" }))))
+        d.needs.length ? h("div", { class: "biz-list" }, ...d.needs.map((x) => h("a", { class: `biz-row${x.urgent ? " urgent" : ""}`, href: x.href || go(x.tab), onclick: () => { if (!x.href) toSection(x.section); } }, h("b", { text: x.text }), h("span", { text: "Open →" }))))
           : h("p", { class: "biz-soft", text: "You're all caught up. Nothing needs you right now." })));
       if (d.board) parts.push(boardCard(id, d.board, card, go, lead, ctx.toast, load));
       if (d.trend) parts.push(trendCard(d.trend, card, usd, go));
@@ -217,6 +217,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
       if (lead) parts.push(card("Quick actions", null, h("div", { class: "biz-hq-actions" },
         ...[["👥", "Hire", "team"], ["💸", "Send an invoice", "money"], ["🛍️", "Add a product", "store"], ["✅", "Add a task", "tools"], ["📣", "Post an update", "posts"], ["🎨", "Logo maker", "brand"], ["📄", "Get a permit", "licenses"]]
           .map(([icon, label, tab]) => h("a", { class: "biz-hq-action", href: go(tab) }, h("span", { "aria-hidden": "true", text: icon }), h("b", { text: label }))),
+        d.filings ? h("a", { class: "biz-hq-action", href: d.filings }, h("span", { "aria-hidden": "true", text: "🏛️" }), h("b", { text: "Reports and taxes" })) : null,
         h("button", { type: "button", class: "biz-hq-action", onclick: ctx.openSettings }, h("span", { "aria-hidden": "true", text: "⚙️" }), h("b", { text: "Storefront and settings" })))));
       if (lead) parts.push(card("All tools", null, h("div", { class: "biz-tools" }, ...GROUPS.map(([name, tools]) => [name, tools.filter(([k]) => k !== "mall" || ctx.access.mall)]).map(([name, tools]) => h("div", {}, h("h3", { text: name }),
         h("div", { class: "biz-list" }, ...tools.map(([k, label, sub]) => h("a", { class: "biz-row", href: go(k) }, h("div", {}, h("b", { text: label }), h("small", { text: sub })), h("span", { "aria-hidden": "true", text: "›" })))))))));

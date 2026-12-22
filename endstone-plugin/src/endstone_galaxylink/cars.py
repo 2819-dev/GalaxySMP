@@ -238,6 +238,8 @@ class Cars:
         if lic is not None:
             return ui.say(player, "info", "You already have a driver's license.") if lic.get("status") == "valid" else \
                 ui.say(player, "bad", "Your license is suspended. Talk to staff to get it back.")
+        if self.needs_id(player):
+            return ui.say(player, "bad", "Get an ID first. The DMV makes one for you right here.")
         school = getattr(self.plugin, "school", None)
         if school is not None and not player.is_op and not school.has(x, "driving"):
             return ui.say(player, "bad", "Pass Driving School first. It's free: type /school or visit the school.")
@@ -251,6 +253,30 @@ class Cars:
         player.send_message(f"§a§lYou passed!§r §fHere's your driver's license, §b{number}§f. §7Drive safe.")
         self.celebrate(player, "§bDriver's license", f"§fNo. {number}")
         return True
+
+    # ---------- IDs (govrecords.py) ----------
+    def id_number(self, xuid):
+        rec = getattr(self.plugin, "govrecords", None)
+        return rec.number(xuid) if rec is not None else None
+
+    def needs_id(self, player):
+        rec = getattr(self.plugin, "govrecords", None)
+        return rec is not None and rec.needs_id(player.xuid)
+
+    def id_page(self, player):
+        from endstone_galaxylink.govrecords import ID_FEE
+        number = self.id_number(player.xuid)
+        if number:
+            card = "\n".join(["§l§fGALAXYSMP ID§r", "", ui.kv("Name", player.name), ui.kv("No.", number)])
+            form = ActionForm(title=ui.title("ID", "money"), content=ui.page([card, "§7See it any time in the Government app: gov.galaxymc.us."]))
+        else:
+            form = ActionForm(title=ui.title("ID", "money"), content=ui.page([
+                ui.intro("Your ID shows your gamertag and a number. You need it for a driver's license, to start a company and for a bank loan."),
+                ui.kv("Fee", money.fmt(ID_FEE))]))
+            form.add_button(ui.button(f"Get my ID · {money.fmt(ID_FEE)}", "It's yours for good"), icon=LICENSE_ICON,
+                            on_click=lambda p: self.plugin.govrecords.make_id(p, self.id_page))
+        ui.back(form, self.dmv)
+        player.send_form(form)
 
     def driving_school_line(self, player):
         school = getattr(self.plugin, "school", None)
@@ -759,8 +785,11 @@ class Cars:
     def dmv(self, player):
         mine = self.mine(player.xuid)
         lines = [ui.intro("Department of Motor Vehicles: driver's licenses, car sales and registration."),
-                 ui.kv("Driver's license", self.license_line(player.xuid)) + "\n" + ui.kv("Your cars", f"{len(mine)}/{MAX_CARS}")]
+                 ui.kv("ID", f"§fNo. {self.id_number(player.xuid)}" if self.id_number(player.xuid) else "§7None") + "\n" + ui.kv("Driver's license", self.license_line(player.xuid)) + "\n" + ui.kv("Your cars", f"{len(mine)}/{MAX_CARS}")]
         form = ActionForm(title=ui.title("DMV", "money"), content=ui.page(lines))
+        if getattr(self.plugin, "govrecords", None) is not None:
+            have = self.id_number(player.xuid)
+            form.add_button(ui.button("My ID" if have else "Get an ID", f"No. {have}" if have else "For a license, a company or a loan"), icon=LICENSE_ICON, on_click=self.id_page)
         form.add_button(ui.button("Driver's license", "Needed to drive any car" if not self.license(player.xuid) else "See your license"),
                         icon=LICENSE_ICON, on_click=self.license_page)
         form.add_button(ui.button("Buy a car", "Golf Cart, Sedan, Sports Car, Pickup"), icon=ICON, on_click=self.showroom)
@@ -789,7 +818,7 @@ class Cars:
         if lic is None:
             form = ActionForm(title=ui.title("Driver's license", "money"), content=ui.page([
                 ui.intro("You need a license to drive any car, even your own. Passengers don't."),
-                ui.kv("Fee", money.fmt(LICENSE_FEE)) + "\n" + ui.kv("Driving School", self.driving_school_line(player)),
+                ui.kv("Fee", money.fmt(LICENSE_FEE)) + ("\n" + ui.kv("ID", "§eGet one first, at this desk") if self.needs_id(player) else "") + "\n" + ui.kv("Driving School", self.driving_school_line(player)),
                 "§7Drive safely: staff can suspend a license for reckless driving or running people over.",
             ]))
             form.add_button(ui.button(f"Get my license · {money.fmt(LICENSE_FEE)}", "It's yours for good"), icon=LICENSE_ICON,

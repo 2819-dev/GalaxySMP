@@ -168,5 +168,65 @@ ok(len(bank.deposits) == 1, "operators don't pay, so nothing is sent")
 js = open(os.path.join(os.path.dirname(__file__), "..", "..", "public", "js", "gov-math.js")).read()
 ok(all(f'  {k}: {{ name: "{label}"' in js and (not name or f'example: "{name}"' in js) for k, label, name, _ in G.KINDS), "agency kinds match the website")
 
+# ---------- my ID, companies' filings and approvals ----------
+CO = {"id": 9, "name": "Mike Motors", "ticker": "MOTO", "entityName": "LLC", "number": "LLC-00009", "standing": "late"}
+BUSINESS = {"ok": True, "companies": [CO], "filings": [{"id": 6, "company": "Dana Foods", "ticker": "DFD", "status": "pending", "kind": "formation"}],
+            "desk": {"boss": False, "waiting": [{"id": 5, "company": "Zoe Two", "ticker": "ZOO", "by": "Zoe", "kind": "formation", "entityName": "Corp.", "data": {"description": "Cakes"}}]}}
+ONE = {"ok": True, "canFile": True, "company": CO, "report": {"due": "2026-12-01T00:00:00Z", "state": "late", "late": 1875, "total": 9375},
+       "tax": {"due": "2027-01-01T00:00:00Z", "state": "open", "income": 300000, "costs": 50000, "profit": 250000, "tax": 7500, "late": 0, "total": 7500}}
+ME = {"ok": True, "name": "Hillel", "id": {"number": "ID-ABC234", "status": "valid"},
+      "record": {"license": {"number": "GS-1", "status": "suspended"}, "cars": [{"name": "Red Sedan", "plate": "ABC"}], "fines": [{"cents": 5000, "reason": "Speeding"}]}}
+did = []
+
+
+class Filing:
+    """The website, for the company pages."""
+    def found_form(self, p):
+        did.append("found")
+
+    def ask(self, p, method, path, data, done, busy=True):
+        done(p, ONE if "business/" in path else BUSINESS if path.endswith("business") else ME if path.endswith("/me") else MAIN)
+
+    def failed(self, p, d):
+        return False
+
+    def act(self, p, path, data, then=None):
+        did.append((path, data))
+
+
+q = Player("Hillel")
+g2 = G.Government(types.SimpleNamespace(business=Filing()))
+
+
+def tap(text):
+    next(cb for t, cb in q.forms[-1].buttons if text in t)(q)
+
+
+g2.my_id(q)
+ok(all(x in q.forms[-1].content for x in ("ID-ABC234", "suspended", "Red Sedan", "Speeding")), "My ID shows the ID, license, cars and fines")
+g2.open(q)
+tap("My companies")
+ok(any("New companies (1)" in t for t, _ in q.forms[-1].buttons), "officials see new companies waiting")
+tap("New companies")
+tap("Zoe Two")
+q.forms[-1].on_submit(q, json.dumps([1, "Too vague"]))
+ok(did[-1] == ("/api/government/filings/5", {"action": "deny", "answer": "Too vague"}), "a new company is answered")
+g2.companies(q)
+tap("Dana Foods")
+tap("Withdraw")
+ok(did[-1] == ("/api/government/filings/6", {"action": "withdraw"}), "an application can be withdrawn")
+g2.companies(q)
+tap("Mike Motors")
+ok("late fee" in q.forms[-1].content, "a late report shows its late fee")
+tap("File the report")
+ok(did[-1] == ("/api/government/business/9/report", {}), "the report is filed")
+tap("File the tax return")
+ok("$2.5K" in q.forms[-1].content, "the tax return is filled in")
+tap("File and pay")
+ok(did[-1] == ("/api/government/business/9/tax", {"expect": 7500}), "the tax return is filed")
+g2.companies(q)
+tap("Start a company")
+ok(did[-1] == "found", "starting a company opens the form")
+
 print("ALL PASS" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

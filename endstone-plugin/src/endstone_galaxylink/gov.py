@@ -7,6 +7,8 @@ uses (POST /api/plugin/biz, see business.py):
   Laws        the laws in force, and voting on new ones.
   Petitions   start one, sign one, read the answers.
   My papers   what you asked for, with the numbers that prove they're real. Check a paper: type a number.
+  My ID       your ID, license, cars and fines (the Government app shows the same).
+  Companies   file a company's report and income tax; officials approve new companies.
   At work     people who work at an agency answer requests; its director can open or close it and set the office where they
               stand; officials open new agencies and write laws.
 
@@ -24,6 +26,7 @@ ICON = "textures/ui/gsmp_mi_"
 API = "/api/government"
 STATUS = {"pending": "§6waiting§r", "approved": "§aapproved§r", "denied": "§cdenied§r", "expired": "§7expired§r", "revoked": "§ctaken back§r",
           "withdrawn": "§7withdrawn§r", "accepted": "§aaccepted§r", "declined": "§cdeclined§r", "open": "§6open§r", "valid": "§avalid§r"}
+STANDING = {"ok": "§aIn good standing§r", "open": "§6Filing open§r", "due": "§6Filing due§r", "late": "§cLate§r", "stopped": "§cSales stopped§r"}
 # the same kinds as AGENCY_KINDS in public/js/gov-math.js: (key, what it does, a name, a short code)
 KINDS = [("dmv", "Motor vehicles (DMV)", "Department of Motor Vehicles", "DMV"), ("police", "Police", "Police Department", "GPD"),
          ("courts", "Courts", "Supreme Court", "COURT"), ("school", "Education", "Department of Education", "EDU"),
@@ -132,6 +135,8 @@ class Government:
         form.add_button(ui.button("Agencies", f"{len(d.get('agencies') or [])} open" + (f" · {waiting} waiting for you" if waiting else "")), icon=ICON + "business", on_click=lambda p: self.agencies(p, d))
         form.add_button(ui.button("Laws", f"{to_vote} to vote on" if to_vote else f"{sum(1 for x in laws if x.get('status') == 'active')} in force"), icon=ICON + "gavel", on_click=lambda p: self.law_list(p, d))
         form.add_button(ui.button("Petitions", "Ask for something, sign others"), icon=ICON + "write", on_click=lambda p: self.petitions(p, d))
+        form.add_button(ui.button("My ID", "ID, license, cars and fines"), icon=ICON + "license", on_click=self.my_id)
+        form.add_button(ui.button("My companies", "Reports, taxes and new companies"), icon=ICON + "business", on_click=self.companies)
         form.add_button(ui.button("My papers", f"{len(d.get('requests') or [])}"), icon=ICON + "license", on_click=lambda p: self.papers(p, d))
         form.add_button(ui.button("Check a paper", "Is it real?"), icon=ICON + "search", on_click=self.check_form)
         if "petitions" in powers:
@@ -245,6 +250,98 @@ class Government:
                             on_click=lambda p, r=r: self.biz.act(p, f"{API}/requests/{r['id']}", {"action": "withdraw"}, self.open))
         ui.back(form, self.open)
         player.send_form(form)
+
+    # ---------- my ID and records ----------
+    def my_id(self, player):
+        def show(p, d):
+            i, r = d.get("id"), d.get("record") or {}
+            lic, cars, fines = r.get("license"), r.get("cars") or [], r.get("fines") or []
+            lines = ["\n".join([ui.kv("Name", d.get("name") or p.name), ui.kv("ID", f"No. {i['number']}{'' if i.get('status') == 'valid' else ' §c(cancelled)'}" if i else "§7None. Get one at the DMV."),
+                                ui.kv("Driver's license", (f"No. {lic['number']}" + ("" if lic.get("status") == "valid" else " §c(suspended)")) if lic else "§7None")])]
+            if cars:
+                lines.append(ui.section("Cars") + "\n" + "\n".join(f"§f{c.get('name')} §7{c.get('plate')}" for c in cars[:15]))
+            if fines:
+                lines.append(ui.section("Fines to pay") + "\n" + "\n".join(f"§f{money.fmt(int(f.get('cents') or 0))} §7{f.get('reason')}" for f in fines) + "\n§7Pay them with /police.")
+            form = ActionForm(title=ui.title("My ID"), content=ui.page(lines))
+            ui.back(form, self.open)
+            p.send_form(form)
+        self.load(player, f"{API}/me", show)
+
+    # ---------- companies: what they file, and new ones to approve ----------
+    def companies(self, player):
+        self.load(player, f"{API}/business", self.companies_page)
+
+    def companies_page(self, player, d):
+        rows = d.get("companies") or []
+        waiting = [f for f in (d.get("desk") or {}).get("waiting") or [] if not f.get("mine") or (d.get("desk") or {}).get("boss")]
+        mine = [f for f in d.get("filings") or [] if f.get("status") == "pending"]
+        form = ActionForm(title=ui.title("Companies"), content=ui.intro("Every company files a report and its income tax every 30 days."))
+        if waiting:
+            form.add_button(ui.button(f"§6New companies ({len(waiting)})", "Waiting for your answer"), icon=ICON + "mail", on_click=lambda p: self.filings(p, waiting))
+        for c in rows[:30]:
+            form.add_button(ui.button(f"{c['name']} ({c['ticker']})", STANDING.get(c.get("standing"), STANDING["ok"])), icon=ICON + "business", on_click=lambda p, i=c["id"]: self.company(p, i))
+        for f in mine[:5]:
+            form.add_button(ui.button(f"{f['company']} ({f['ticker']})", "Waiting for the government"), icon=ICON + "mail", on_click=lambda p, f=f: self.withdraw(p, f))
+        form.add_button(ui.button("Start a company", "Sole proprietorship, LLC or corporation"), icon=ICON + "add", on_click=self.biz.found_form)
+        ui.back(form, self.open)
+        player.send_form(form)
+
+    def withdraw(self, player, f):
+        form = ActionForm(title=ui.title(f["company"]), content=ui.intro("The government hasn't answered yet. If you withdraw it, all of your money comes back."))
+        form.add_button(ui.button("Withdraw it"), icon=ICON + "close", on_click=lambda p: self.biz.act(p, f"{API}/filings/{f['id']}", {"action": "withdraw"}, self.companies))
+        ui.back(form, self.companies)
+        player.send_form(form)
+
+    def company(self, player, cid):
+        self.load(player, f"{API}/business/{int(cid)}", self.company_page)
+
+    def company_page(self, player, d):
+        c, rep, tax, i = d["company"], d["report"], d["tax"], int(d["company"]["id"])
+        lines = [ui.kv("Kind", c.get("entityName") or "") + "\n" + ui.kv("No.", c.get("number") or "") + "\n" + ui.kv("Standing", STANDING.get(c.get("standing"), STANDING["ok"])),
+                 ui.section("Report") + "\n" + self.due_line(rep), ui.section("Income tax") + "\n" + self.due_line(tax)]
+        form = ActionForm(title=ui.title(c["name"]), content=ui.page(lines))
+        if d.get("canFile") and rep.get("state") != "ok":
+            form.add_button(ui.button(f"File the report · {money.fmt(rep['total'])}", "Confirms who runs it and what it does"), icon=ICON + "write",
+                            on_click=lambda p: self.biz.act(p, f"{API}/business/{i}/report", {}, lambda q: self.company(q, i)))
+        if d.get("canFile") and tax.get("state") != "ok":
+            form.add_button(ui.button(f"File the tax return · {money.fmt(tax['total'])}", "It's filled in already"), icon=ICON + "coins", on_click=lambda p: self.tax_page(p, d))
+        ui.back(form, self.companies)
+        player.send_form(form)
+
+    def due_line(self, x):
+        day = str(x.get("due") or "")[:10]
+        if x.get("state") == "ok":
+            return f"§aUp to date§r §7(next due {day})"
+        return f"§f{money.fmt(x['total'])} §7due {day}" + (f", with a {money.fmt(x['late'])} late fee" if x.get("late") else "")
+
+    def tax_page(self, player, d):
+        t, i = d["tax"], int(d["company"]["id"])
+        lines = [ui.intro("Your income tax return, filled in from the company's account."),
+                 "\n".join([ui.kv("Sales and other income", money.fmt(t["income"])), ui.kv("Wages, rent and other costs", money.fmt(t["costs"])), ui.kv("Profit", money.fmt(t["profit"])),
+                            ui.kv("Tax", money.fmt(t["tax"]))] + ([ui.kv("Late fee", money.fmt(t["late"]))] if t.get("late") else []) + [ui.kv("To pay", money.fmt(t["total"]))])]
+        form = ActionForm(title=ui.title("Income tax"), content=ui.page(lines))
+        form.add_button(ui.button(f"§aFile and pay {money.fmt(t['total'])}"), icon=ICON + "check",
+                        on_click=lambda p: self.biz.act(p, f"{API}/business/{i}/tax", {"expect": t["total"]}, lambda q: self.company(q, i)))
+        ui.back(form, lambda p: self.company(p, i))
+        player.send_form(form)
+
+    def filings(self, player, rows):
+        form = ActionForm(title=ui.title("New companies"), content=ui.intro("Tap one to answer. Money of denied ones goes back."))
+        for f in rows[:40]:
+            form.add_button(ui.button(f"{f['company']} ({f['ticker']})", f"{f.get('entityName') or ''} · {f['by']}"), on_click=lambda p, f=f: self.filing_form(p, f))
+        ui.back(form, self.companies)
+        player.send_form(form)
+
+    def filing_form(self, player, f):
+        def submit(p, data):
+            v = values(data, 2)
+            if v is None:
+                return
+            self.biz.act(p, f"{API}/filings/{f['id']}", {"action": ("approve", "deny")[int(v[-2])], "answer": str(v[-1] or "").strip()}, self.companies)
+        what = "wants to change it to" if f.get("kind") == "convert" else "wants to start it as"
+        player.send_form(ModalForm(title=ui.title(f["company"]), controls=[
+            Dropdown(f"§l{f['by']}§r {what}: {f.get('entityName')}.\n§7{(f.get('data') or {}).get('description') or 'No description'}§r\n\nYour answer", ["Approve", "Deny"], 0),
+            TextInput("Message to them", "Tell them why if you deny it", "")], submit_button="Send", on_submit=submit, on_close=self.companies))
 
     def check_form(self, player):
         def submit(p, data):

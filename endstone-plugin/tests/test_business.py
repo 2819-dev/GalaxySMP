@@ -152,14 +152,14 @@ ok([c for c in calls if c["path"] == "/api/stocks/9/jobs/apply"][-1]["data"] == 
 # starting a company
 biz.found_form(me)
 n = len(calls)
-me.last.on_submit(me, json.dumps(["Ok", "AB", 0, 0, "1k", 0, ""]))
+me.last.on_submit(me, json.dumps([0, "Ok", "AB", 0, 0, "1k", 0, ""]))
 ok(len(calls) == n and "3 characters" in me.sent[-1], "a short name is caught before asking the website")
-me.last.on_submit(me, json.dumps(["Glass Works", "glass", 1, 2, "2k", 1, "Windows"]))
+me.last.on_submit(me, json.dumps([1, "Glass Works", "glass", 1, 2, "2k", 1, "Windows"]))
 conf = me.last
-ok("$2.05K" in plain(conf.content) and "$50" in plain(conf.content), "the confirm page adds the $50 filing fee")
+ok("$2.5K" in plain(conf.content) and "$500" in plain(conf.content) and "held until" in plain(conf.content), "an LLC: the confirm page adds the $500 filing fee and says it waits")
 conf.buttons[0][2](me)
 found = [c for c in calls if c["path"] == "/api/stocks" and c["method"] == "POST"][-1]["data"]
-ok(found == {"name": "Glass Works", "ticker": "GLASS", "kind": "shop", "industry": "farming", "seed": 200000, "visibility": "private", "description": "Windows"},
+ok(found == {"entity": "llc", "name": "Glass Works", "ticker": "GLASS", "kind": "shop", "industry": "farming", "seed": 200000, "visibility": "private", "description": "Windows"},
    "starting a company sends what was typed")
 
 # errors from the website are shown

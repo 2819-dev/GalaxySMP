@@ -497,7 +497,7 @@ export function mountCompanies(el, ctx) {
         stat("Payroll", money(t.payroll), "each payday"),
         stat("Team", String(t.team), `${m.companies.reduce((a, c) => a + (c.role === "employee" ? 0 : c.online), 0)} online now`)),
       all.length ? h("div", {}, h("h3", { class: "li-sub", text: `Needs you (${all.length})` }),
-        h("div", { class: "li-needs" }, ...all.slice(0, 8).map((x) => h("a", { class: `li-need${x.urgent ? " urgent" : ""}`, href: `#/m/${x.c.id}/${x.tab}`, onclick: () => { if (x.section) try { localStorage.setItem(`biztools:${x.c.id}`, x.section); } catch { /* private window */ } } },
+        h("div", { class: "li-needs" }, ...all.slice(0, 8).map((x) => h("a", { class: `li-need${x.urgent ? " urgent" : ""}`, href: x.href || `#/m/${x.c.id}/${x.tab}`, onclick: () => { if (x.section) try { localStorage.setItem(`biztools:${x.c.id}`, x.section); } catch { /* private window */ } } },
           coLogo(x.c, 28), h("div", {}, h("b", { text: x.text }), h("small", { text: x.c.name })), h("span", { "aria-hidden": "true", text: "›" })))),
         all.length > 8 ? h("small", { class: "li-soft", text: `+ ${all.length - 8} more in your companies' HQs` }) : null)
         : h("p", { class: "li-soft", text: "✓ Nothing needs you right now." })));

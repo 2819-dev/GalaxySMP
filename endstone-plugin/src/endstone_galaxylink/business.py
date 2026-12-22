@@ -28,9 +28,11 @@ MAX_WAGE = 500_000                              # $5,000 per payday
 ROLE = {"founder": "Founder", "cofounder": "Co-Founder", "employee": "Employee", "shareholder": "Shareholder"}
 
 
-def filing_fee(seed):
-    """2% of the starting money, at least $50 and at most $2,000 (the same as the website)."""
-    return min(200_000, max(5_000, round(seed * 0.02)))
+# The kinds of companies (public/js/entity-math.js): key, name, filing fee, does the government approve it first, one line
+ENTITIES = [("sole", "Sole proprietorship", 10_000, False, "Just you and up to 2 employees. Starts right away."),
+            ("llc", "LLC", 50_000, True, "A real company with members you invite. The government approves it first."),
+            ("corp", "Corporation", 200_000, True, "Sells shares to everyone on the stock market. The government approves it first.")]
+KIND = {k: name for k, name, *_ in ENTITIES}
 
 
 def pct(x):
@@ -193,7 +195,8 @@ class Business:
         apps = biz.get("applications") or []
         team = biz.get("team") or []
         lines = [ui.intro(c.get("description") or f"A {'shop' if c.get('kind') == 'shop' else 'company'} run by {c.get('owner', '?')}.")]
-        rows = [ui.kv("Share price", f"{money.fmt(int(c.get('price') or 0))}  {pct(c.get('change24'))}"),
+        entity = c.get("entity")
+        rows = ([ui.kv("Kind", KIND[entity] + (f" · No. {c['entityNumber']}" if c.get("entityNumber") else ""))] if entity in KIND else []) + [ui.kv("Share price", f"{money.fmt(int(c.get('price') or 0))}  {pct(c.get('change24'))}"),
                 ui.kv("Company value", money.fmt(int(c.get("marketCap") or 0))),
                 ui.kv("Team", f"{len(team) + 1} (Founder {biz.get('founder') or c.get('owner', '?')})")]
         if role:
@@ -221,16 +224,21 @@ class Business:
         if regs is not None and regs.delivery_goods(cid):
             form.add_button(ui.button("Order for delivery", "A courier brings it to you"), icon="textures/ui/gsmp_mi_send",
                             on_click=lambda p: regs.order_menu(p, cid, back=lambda p2: self.company(p2, cid)))
+        gov = getattr(self.plugin, "gov", None)
+        if lead and entity and gov is not None:
+            form.add_button(ui.button("Reports and taxes", "§cSales are stopped: file now" if c.get("salesStopped") else "What it files with the government"), icon="textures/ui/gsmp_mi_gavel",
+                            on_click=lambda p: gov.company(p, cid))
         if apps:
             form.add_button(ui.button(f"Applications ({len(apps)})", "Hire or decline"), icon="textures/ui/gsmp_mi_mail", on_click=lambda p: self.applications(p, c, apps))
         if jobs and biz.get("canApply"):
             form.add_button(ui.button(f"Jobs ({len(jobs)})", "Apply to work here"), icon="textures/ui/gsmp_mi_write", on_click=lambda p: self.jobs(p, c, jobs))
-        form.add_button(ui.button("Buy shares", f"About {money.fmt(int(c.get('price') or 0))} each, plus 2%"), icon="textures/ui/gsmp_mi_add",
-                        on_click=lambda p: self.trade_form(p, c, "buy"))
+        if entity != "sole" and (entity != "llc" or role or c.get("invited")):   # only a corporation sells shares to everyone
+            form.add_button(ui.button("Buy shares", f"About {money.fmt(int(c.get('price') or 0))} each, plus 2%"), icon="textures/ui/gsmp_mi_add",
+                            on_click=lambda p: self.trade_form(p, c, "buy"))
         if held.get("shares"):
             form.add_button(ui.button("Sell shares", f"You have {held['shares']}"), icon="textures/ui/gsmp_mi_trash", on_click=lambda p: self.trade_form(p, c, "sell"))
-        if lead and c.get("visibility") == "private":
-            form.add_button(ui.button("Invite a player", "Private: only invited people see it"), icon="textures/ui/gsmp_mi_invite",
+        if lead and entity != "sole" and (c.get("visibility") == "private" or entity == "llc"):
+            form.add_button(ui.button("Invite a player", "Invited people can own a share"), icon="textures/ui/gsmp_mi_invite",
                             on_click=lambda p: self.invite_form(p, c))
         if (market.get("me") or {}).get("canStaff"):
             form.add_button(ui.button("Settings (staff)", f"{'Shop' if c.get('kind') == 'shop' else 'Company'} · {'private' if c.get('visibility') == 'private' else 'public'} · no fees"),
@@ -451,6 +459,7 @@ class Business:
                 v = json.loads(data)
             except ValueError:
                 return
+            entity = ENTITIES[max(0, min(len(ENTITIES) - 1, int(v.pop(0) or 0)))][0]
             name, ticker = str(v[0] or "").strip()[:28], str(v[1] or "").strip().upper()
             seed = money.parse(v[4])
             if len(name) < 3:
@@ -459,13 +468,14 @@ class Business:
                 return ui.say(p, "bad", "The ticker is 3 to 5 letters, like GLXY.")
             if seed is None or not (SEED_MIN <= seed <= SEED_MAX):
                 return ui.say(p, "bad", f"Put in between {money.fmt(SEED_MIN)} and {money.fmt(SEED_MAX)} to start.")
-            plan = {"name": name, "ticker": ticker, "kind": "shop" if int(v[2] or 0) == 1 else "company",
+            plan = {"entity": entity, "name": name, "ticker": ticker, "kind": "shop" if int(v[2] or 0) == 1 else "company",
                     "industry": INDUSTRIES[max(0, min(len(INDUSTRIES) - 1, int(v[3] or 0)))][0], "seed": seed,
                     "visibility": "private" if int(v[5] or 0) == 1 else "public", "description": str(v[6] or "").strip()[:200]}
             self.found_confirm(p, plan)
         player.send_form(ModalForm(title=ui.title("Start a business", "money"), controls=[
+            Dropdown("Kind of company\n" + "\n".join(f"§f{n}§7: {about}§r" for _, n, _, _, about in ENTITIES), [f"{n} ({money.fmt(f)})" for _, n, f, _, _ in ENTITIES], 0),
             TextInput("Name (3 to 28 characters)", "e.g. Diamond Diggers", ""),
-            TextInput("Ticker: 3 to 5 letters for the stock market", "e.g. DIGS", ""),
+            TextInput("Short code: 3 to 5 letters", "e.g. DIGS", ""),
             Dropdown("What is it?", ["A company", "A shop"], 0),
             Dropdown("Industry", [label for _, label in INDUSTRIES], 0),
             TextInput(f"Starting money ({money.fmt(SEED_MIN)} to {money.fmt(SEED_MAX)}). It goes into the company and sets the share price.", "e.g. 2k", ""),
@@ -474,14 +484,14 @@ class Business:
         ], submit_button="Next", on_submit=submit))
 
     def found_confirm(self, player, plan):
-        fee = filing_fee(plan["seed"])
+        _, kind, fee, waits, _ = next(e for e in ENTITIES if e[0] == plan["entity"])
         lines = [ui.intro("Check the details. The money comes out of your balance."),
-                 "\n".join([ui.kv("Name", f"{plan['name']} ({plan['ticker']})"), ui.kv("Type", "Shop" if plan["kind"] == "shop" else "Company"),
+                 "\n".join([ui.kv("Name", f"{plan['name']} ({plan['ticker']})"), ui.kv("Kind", kind), ui.kv("Type", "Shop" if plan["kind"] == "shop" else "Company"),
                             ui.kv("Industry", dict(INDUSTRIES)[plan["industry"]]), ui.kv("Visible to", "Everyone" if plan["visibility"] == "public" else "Invited people"),
                             ui.kv("Starting money", money.fmt(plan["seed"])), ui.kv("Filing fee", money.fmt(fee)), ui.kv("You pay", money.fmt(plan["seed"] + fee))]),
-                 "§7You keep 600 of its 1,000 shares. The other 400 can be bought by anyone."]
+                 "§7Your money is held until the government answers. You get all of it back if they say no." if waits else "§7It opens right away. Every 30 days it files a report and its income tax."]
         form = ActionForm(title=ui.title("Start a business", "money"), content=ui.page(lines))
-        form.add_button(ui.button(f"§aStart it for {money.fmt(plan['seed'] + fee)}"), icon="textures/ui/gsmp_mi_check",
+        form.add_button(ui.button(f"§a{'Send it' if waits else 'Start it'} for {money.fmt(plan['seed'] + fee)}"), icon="textures/ui/gsmp_mi_check",
                         on_click=lambda p: self.act(p, "/api/stocks", plan, self.open))
         ui.back(form, self.found_form, "Change something")
         player.send_form(form)

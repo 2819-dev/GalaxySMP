@@ -1,7 +1,7 @@
 // Companies: the ones I run and what they have to file, starting one, and looking any company up.
 import { h, getJson, postJson, openDialog, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
-import { ENTITIES, ENTITY_KEYS, PERIOD_DAYS, LATE_DAYS, STOP_DAYS, TAX_FREE, TAX_RATE_BP } from "/js/entity-math.js";
+import { ENTITIES, ENTITY_KEYS, PERIOD_DAYS, EARLY_DAYS, LATE_DAYS, STOP_DAYS, TAX_FREE, TAX_RATE_BP } from "/js/entity-math.js";
 import { startCompany, kindPicker } from "/js/company-form.js";
 import { date, section, empty, badge, btn, fact } from "/gov/me.js";
 
@@ -48,7 +48,7 @@ export function companiesPage({ toast, redraw, go }) {
     return h("article", { class: `gv-card gco-due${x.state === "late" || x.state === "stopped" ? " gco-late" : ""}` },
       h("div", { class: "gv-top" }, h("b", { text: title }), open ? h("b", { class: "gv-price", text: moneyExact(x.total) }) : badge("Up to date", "good")),
       h("span", { class: "gv-sub", text: `${new Date(x.due) < new Date() ? "Was due" : "Due"} ${date(x.due)} (${inDays(x.due)})${x.late ? ` · includes a ${moneyExact(x.late)} late fee` : ""}` }),
-      h("p", { class: "gv-text", text: open ? about : `You can file the next one from ${date(new Date(new Date(x.due) - 10 * 864e5))}.` }),
+      h("p", { class: "gv-text", text: open ? about : `You can file the next one from ${date(new Date(new Date(x.due) - EARLY_DAYS * 864e5))}.` }),
       open && one.canFile ? h("div", { class: "sx-extra" }, button) : null);
   }
   function oneView(el) {

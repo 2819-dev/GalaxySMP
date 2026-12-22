@@ -204,6 +204,7 @@ def find_actor(pl, aid, dim=None):
     return next((a for a in DIM.actors if a.id == aid), None)
 safety.find_actor = find_actor
 safety.later = lambda pl, p, fn, d: fn(p)
+safety.alive = lambda pl, uid: None
 sys.modules["endstone_galaxylink.safety"] = safety
 
 alex, sam, kim = Player("Alex", "1"), Player("Sam", "2"), Player("Kim", "3")
@@ -242,6 +243,15 @@ def tap(player, actor, sneaking=False):
 
 h, cancelled = tap(alex, car_actor)
 ok(h and cancelled and "license" in alex.msgs[-1], "no license: can't drive your own car")
+plugin.govrecords = types.SimpleNamespace(needs_id=lambda x: True, number=lambda x: None, make_id=lambda p, then=None: None)
+cars.dmv(alex)
+cars.id_page(alex)
+bal = plugin.economy.get("1")
+cars.issue_license(alex)
+ok(not cars.can_drive(alex) and plugin.economy.get("1") == bal and "ID first" in alex.msgs[-1], "no license without an ID, and nothing is charged")
+plugin.govrecords.needs_id, plugin.govrecords.number = lambda x: False, lambda x: "ID-ABC234"
+cars.dmv(alex)
+cars.id_page(alex)
 cars.license_page(alex)
 before = plugin.economy.get("1")
 cars.issue_license(alex)

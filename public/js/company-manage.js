@@ -3,6 +3,7 @@
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money } from "/js/money.js";
 import { INDUSTRIES } from "/js/stock-math.js";
+import { entityOf } from "/js/entity-math.js";
 
 const when = (iso) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const industryName = (k) => (INDUSTRIES.find(([key]) => key === k) || [0, "Other"])[1];
@@ -36,6 +37,7 @@ export function mountManage(host, { id, toast, onChange, close = () => {}, first
     nav.replaceChildren(...tabs.map(([k, l]) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(tab === k), text: l, onclick: () => { tab = k; draw(); } })));
     box.replaceChildren(tab === "overview" ? dashboard() : tab === "team" ? h("div", { class: "sx-pane" }, team(), jobs()) : tab === "store" ? business() : settings());
   }
+  const E = () => entityOf(v.company.entity);
   const ready = () => v.isFounder && v.payroll.total > 0 && !v.payroll.next;
 
   // The first page: numbers at a glance, what needs doing, and the latest activity.
@@ -51,7 +53,7 @@ export function mountManage(host, { id, toast, onChange, close = () => {}, first
     return h("div", { class: "sx-pane" },
       h("div", { class: "sx-headline" }, h("b", { text: `${bz.profile.emoji ? `${bz.profile.emoji} ` : ""}${c.name}` }), h("span", { class: "text-3 small", text: bz.profile.tagline || `${c.ticker} · ${industryName(c.industry)}` })),
       h("div", { class: "mk-facts" }, stat("Company cash", money(t.cash)), stat("Share price", money(t.price)), stat("Employees", `${v.employees.length} of ${v.limits.employees}`), stat("Payroll / payday", money(v.payroll.total)),
-        stat("Visibility", c.visibility === "private" ? "🔒 Private" : "Public"), stat("Open jobs", String(bz.jobs.length)),
+        E() ? stat("Kind", E().name) : null, c.entityNumber ? stat("Number", c.entityNumber) : null, stat("Visibility", c.visibility === "private" ? "🔒 Private" : "Public"), stat("Open jobs", String(bz.jobs.length)),
         stat("Invoices paid to you (30d)", money(v.ledger.income)), stat("You paid (30d)", money(v.ledger.spent))),
       todo.length ? h("div", { class: "sx-todo" }, h("b", { text: "To do" }), ...todo.map(([i, text, label, fn]) => h("div", { class: "sx-todo-row" }, h("span", { text: `${i} ${text}` }), h("button", { type: "button", class: "btn btn-secondary", text: label, onclick: fn }))))
         : h("p", { class: "sx-prev", text: "✅ All caught up. Nothing needs your attention." }),
@@ -63,7 +65,7 @@ export function mountManage(host, { id, toast, onChange, close = () => {}, first
   function settings() {
     return h("div", { class: "sx-pane" },
       h("b", { text: "Company settings" }), basics(),
-      v.company.visibility === "private" ? h("div", { class: "sx-pane" }, h("b", { text: `Invites (${v.invites.length})` }), invites()) : null,
+      v.company.visibility === "private" && v.company.entity !== "sole" ? h("div", { class: "sx-pane" }, h("b", { text: `Invites (${v.invites.length})` }), invites()) : null,
       v.isFounder ? danger() : null);
   }
 
@@ -92,7 +94,7 @@ export function mountManage(host, { id, toast, onChange, close = () => {}, first
   function visibility() {
     const toPrivate = v.company.visibility !== "private";
     openDialog({ title: toPrivate ? "Make this company private?" : "Make this company public?",
-      body: h("p", { class: "text-2", style: "margin:0", text: toPrivate ? `Only shareholders, employees and people you invite will see it and be able to buy shares. A filing fee of ${fee(v.fees.visibility)} applies.` : `Everyone will be able to see and buy shares. A filing fee of ${fee(v.fees.visibility)} applies.` }),
+      body: h("p", { class: "text-2", style: "margin:0", text: toPrivate ? `Only shareholders, employees and people you invite will see it${v.company.entity === "sole" ? "" : " and be able to buy shares"}. A filing fee of ${fee(v.fees.visibility)} applies.` : `${!v.company.entity || v.company.entity === "corp" ? "Everyone will be able to see and buy shares." : "Everyone will be able to see it. To sell shares to everyone, turn it into a corporation in the Government app."} A filing fee of ${fee(v.fees.visibility)} applies.` }),
       actions: [{ label: "Cancel" }, { label: "Confirm", kind: "primary", onClick: async () => { const r = await postJson(`/api/stocks/${id}/visibility`, { value: toPrivate ? "private" : "public" }); toast(r.message); await load(); onChange?.(); } }] });
   }
 

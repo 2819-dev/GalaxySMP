@@ -3,6 +3,7 @@ import { startCompany } from "/js/company-form.js";
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
 import { quoteBuyAt, quoteSellAt, FOUNDER_SHARES, TOTAL_SHARES, INDUSTRIES } from "/js/stock-math.js";
+import { entityOf } from "/js/entity-math.js";
 import { manageDialog } from "/js/company-manage.js";
 import { mountB2B } from "/js/company-b2b.js";
 
@@ -279,6 +280,13 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
     target.addEventListener("input", update);
     update();
 
+    // Only a corporation sells shares to everyone; an LLC only has members, and a sole proprietorship has no shares to buy.
+    const E = entityOf(c.entity), member = c.mine || owned > 0 || (c.entity === "llc" && c.visibility === "private");
+    const trades = c.entity === "sole" ? owned > 0 : c.entity === "llc" ? member : true;
+    if (c.entity === "sole") { side = "sell"; sideBtns[0].hidden = true; update(); }
+    const closed = c.salesStopped ? `${c.name} can't sell anything right now: its reports or taxes are more than two weeks late.`
+      : c.entity === "sole" ? "This is a sole proprietorship. It belongs to one person and has no shares to buy."
+        : c.entity === "llc" ? "This is an LLC. Only members its Founder invites can own a share." : "";
     const chartVals = (d.chart.length ? d.chart.map((p) => p.p) : [c.price]);
     const chartBox = h("div", { class: "sx-chartbox" }, line(chartVals, 320, 90, `sx-chart sx-${t}`));
     const rangeBtns = [["1d", "1D"], ["1w", "1W"], ["1m", "1M"], ["all", "All"]].map(([r, l]) => h("button", { type: "button", class: "sx-chip sx-mini", "aria-pressed": String(r === d.range), text: l, onclick: async () => {
@@ -315,12 +323,13 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
           fact("All-time high", px(d.stats.high)), fact("All-time low", px(d.stats.low)),
           fact("Dividend yield (30 days)", d.stats.yield30 > 0 ? `${(d.stats.yield30 * 100).toFixed(1)}%` : "None"),
           fact("Profit sharing", c.profitShare > 0 ? `${c.profitShare}% of weekly sales to shareholders` : "None"),
-          fact("Founder", c.owner), fact("Shares for sale", `${c.pool} of ${c.total}`), fact("Company cash", money(c.reserve)),
+          fact("Founder", c.owner), E ? fact("Kind", E.short) : null, c.entityNumber ? fact("Number", c.entityNumber) : null, fact("Shares for sale", `${c.pool} of ${c.total}`), fact("Company cash", money(c.reserve)),
           d.mine ? fact("You own", `${d.mine.shares} (${money(d.mine.cost)} paid)`) : null),
-        xc ? exchangeBlock(c, id, xc) : null,
-        h("b", { class: "sx-h", text: "Trade with the market maker (instant)" }),
-        h("div", { class: "sx-sides" }, ...sideBtns),
-        field("Order", whenSel), field("How many shares?", qty), targetField, preview,
+        closed ? h("p", { class: "sx-prev", style: "margin:0", text: closed }) : null,
+        xc && trades ? exchangeBlock(c, id, xc) : null,
+        ...(trades ? [h("b", { class: "sx-h", text: "Trade with the market maker (instant)" }),
+          h("div", { class: "sx-sides" }, ...sideBtns),
+          field("Order", whenSel), field("How many shares?", qty), targetField, preview] : []),
         extra.length ? h("div", { class: "sx-extra" }, ...extra) : null,
         bz?.products?.length ? h("div", { class: "sx-holders" }, h("b", { text: "Products and services" }),
           ...bz.products.map((x) => h("div", {}, h("span", { text: `${x.name}${x.note ? ` · ${x.note}` : ""}` }), h("span", { text: money(x.price) })))) : null,
@@ -338,7 +347,7 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
         d.recent.length ? h("div", { class: "sx-holders" }, h("b", { text: "Recent trades" }),
           ...d.recent.slice(0, 8).map((x) => h("div", {}, h("span", { text: `${x.name} ${x.side === "buy" ? "bought" : x.side === "sell" ? "sold" : x.side === "dividend" ? "got a dividend" : x.side}${x.shares ? ` ${x.shares}` : ""}` }), h("span", { text: money(x.cents) })))) : null,
         h("p", { class: "text-3 small", style: "margin:0", text: "Buying is paid from your in-game balance. If the game server is offline, your buy waits and goes through when it\u2019s back. Selling is paid to your balance even if the server is offline." })),
-      actions: [{ label: "Close" }, {
+      actions: [{ label: "Close" }, ...(trades ? [{
         label: "Confirm", kind: "primary",
         onClick: async () => {
           if (!data.me?.linked) throw new Error("Link your Minecraft account first (Account > Link).");
@@ -360,7 +369,7 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
           }
           load();
         },
-      }],
+      }] : [])],
     });
   }
 

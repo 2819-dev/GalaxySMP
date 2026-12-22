@@ -57,7 +57,7 @@ export async function manageView(request, env, ctx, url, params) {
   const lockEnds = new Date(new Date(c.created_at).getTime() + FOUNDER_LOCK_DAYS * 864e5);
   return json({
     ok: true, role, isFounder: role === "founder",
-    company: { id, name: c.name, ticker: c.ticker, kind: c.kind, industry: c.industry, visibility: c.visibility, description: c.description, createdAt: c.created_at, filingPaid: Number(c.filing_cents || 0) },
+    company: { id, name: c.name, ticker: c.ticker, kind: c.kind, entity: c.entity || null, entityNumber: c.entity_number || null, industry: c.industry, visibility: c.visibility, description: c.description, createdAt: c.created_at, filingPaid: Number(c.filing_cents || 0) },
     treasury: { cash: Number(c.reserve_cents), pool: Number(c.pool_shares), total: Number(c.shares_total), price: spot(Number(c.reserve_cents), Number(c.pool_shares)) },
     ledger: { income: Number(ledger.income), spent: Number(ledger.spent), due: ledger.due, owed: ledger.owed },
     fees: { rename: RENAME_FEE, visibility: VISIBILITY_FEE },
