@@ -381,7 +381,7 @@ ok(C.fuel_of(car2) == C.EMERGENCY_PCT, "emergency fuel adds 10%")
 from endstone_galaxylink import fuel as F
 plugin.plots = types.SimpleNamespace()
 plugin.fuel = st = F.Fuel(plugin)
-ok(F.sale_split(400, 10) == (4000, 2000), "a station keeps its price minus the wholesale cost")
+ok(F.sale_split(400, 10) == (4000, 3500), "a station keeps its price minus the wholesale cost")
 regs = types.ModuleType("endstone_galaxylink.registers")
 regs.may_own = lambda pl, p, plot: plot is not None and plot.get("owner") == str(p.xuid)
 regs.still_valid = lambda r, plot: plot is not None and plot.get("owner") == r["owner"]

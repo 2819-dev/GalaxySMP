@@ -113,15 +113,15 @@
     {
      "id": "minecraft:quartz_block",
      "name": "Quartz Block",
-     "buy": 60,
+     "buy": 30,
      "sell": null,
      "icon": "textures/blocks/quartz_block_side"
     },
     {
      "id": "minecraft:obsidian",
      "name": "Obsidian",
-     "buy": 150,
-     "sell": 25,
+     "buy": 40,
+     "sell": 5,
      "icon": "textures/blocks/obsidian"
     },
     {
@@ -141,14 +141,14 @@
     {
      "id": "minecraft:glowstone",
      "name": "Glowstone",
-     "buy": 40,
-     "sell": 8,
+     "buy": 20,
+     "sell": 3,
      "icon": "textures/blocks/glowstone"
     },
     {
      "id": "minecraft:sea_lantern",
      "name": "Sea Lantern",
-     "buy": 80,
+     "buy": 40,
      "sell": null,
      "icon": "textures/blocks/sea_lantern"
     },
@@ -176,22 +176,22 @@
     {
      "id": "minecraft:copper_ingot",
      "name": "Copper Ingot",
-     "buy": 20,
-     "sell": 3,
+     "buy": 8,
+     "sell": 1,
      "icon": "textures/items/copper_ingot"
     },
     {
      "id": "minecraft:iron_ingot",
      "name": "Iron Ingot",
-     "buy": 60,
-     "sell": 10,
+     "buy": 20,
+     "sell": 3,
      "icon": "textures/items/iron_ingot"
     },
     {
      "id": "minecraft:gold_ingot",
      "name": "Gold Ingot",
-     "buy": 80,
-     "sell": 15,
+     "buy": 30,
+     "sell": 5,
      "icon": "textures/items/gold_ingot"
     },
     {
@@ -218,43 +218,43 @@
     {
      "id": "minecraft:amethyst_shard",
      "name": "Amethyst Shard",
-     "buy": 30,
-     "sell": 5,
+     "buy": 10,
+     "sell": 2,
      "icon": "textures/items/amethyst_shard"
     },
     {
      "id": "minecraft:emerald",
      "name": "Emerald",
-     "buy": 300,
-     "sell": 50,
+     "buy": 60,
+     "sell": 8,
      "icon": "textures/items/emerald"
     },
     {
      "id": "minecraft:diamond",
      "name": "Diamond",
-     "buy": 1500,
-     "sell": 250,
+     "buy": 150,
+     "sell": 25,
      "icon": "textures/items/diamond"
     },
     {
      "id": "minecraft:ancient_debris",
      "name": "Ancient Debris",
      "buy": null,
-     "sell": 2000,
+     "sell": 250,
      "icon": "textures/blocks/ancient_debris_side"
     },
     {
      "id": "minecraft:netherite_scrap",
      "name": "Netherite Scrap",
-     "buy": 12000,
-     "sell": 2000,
+     "buy": 1500,
+     "sell": 250,
      "icon": "textures/items/netherite_scrap"
     },
     {
      "id": "minecraft:netherite_ingot",
      "name": "Netherite Ingot",
-     "buy": 50000,
-     "sell": 8000,
+     "buy": 6000,
+     "sell": 1000,
      "icon": "textures/items/netherite_ingot"
     }
    ]
@@ -414,28 +414,28 @@
     {
      "id": "minecraft:golden_carrot",
      "name": "Golden Carrot",
-     "buy": 120,
-     "sell": 15,
+     "buy": 30,
+     "sell": 4,
      "icon": "textures/items/carrot_golden"
     },
     {
      "id": "minecraft:cake",
      "name": "Cake",
-     "buy": 120,
+     "buy": 40,
      "sell": null,
      "icon": "textures/items/cake"
     },
     {
      "id": "minecraft:golden_apple",
      "name": "Golden Apple",
-     "buy": 2500,
-     "sell": 300,
+     "buy": 250,
+     "sell": 30,
      "icon": "textures/items/apple_golden"
     },
     {
      "id": "minecraft:enchanted_golden_apple",
      "name": "Enchanted Golden Apple",
-     "buy": 250000,
+     "buy": 15000,
      "sell": null,
      "icon": "textures/items/apple_golden"
     }
@@ -638,8 +638,8 @@
     {
      "id": "minecraft:gunpowder",
      "name": "Gunpowder",
-     "buy": 20,
-     "sell": 4,
+     "buy": 10,
+     "sell": 2,
      "icon": "textures/items/gunpowder"
     },
     {
@@ -652,50 +652,50 @@
     {
      "id": "minecraft:leather",
      "name": "Leather",
-     "buy": 15,
-     "sell": 3,
+     "buy": 10,
+     "sell": 2,
      "icon": "textures/items/leather"
     },
     {
      "id": "minecraft:slime_ball",
      "name": "Slimeball",
-     "buy": 40,
-     "sell": 8,
+     "buy": 20,
+     "sell": 3,
      "icon": "textures/items/slimeball"
     },
     {
      "id": "minecraft:ender_pearl",
      "name": "Ender Pearl",
-     "buy": 150,
-     "sell": 25,
+     "buy": 40,
+     "sell": 6,
      "icon": "textures/items/ender_pearl"
     },
     {
      "id": "minecraft:blaze_rod",
      "name": "Blaze Rod",
-     "buy": 300,
-     "sell": 40,
+     "buy": 60,
+     "sell": 8,
      "icon": "textures/items/blaze_rod"
     },
     {
      "id": "minecraft:phantom_membrane",
      "name": "Phantom Membrane",
-     "buy": 300,
-     "sell": 50,
+     "buy": 60,
+     "sell": 8,
      "icon": "textures/items/phantom_membrane"
     },
     {
      "id": "minecraft:ghast_tear",
      "name": "Ghast Tear",
-     "buy": 500,
-     "sell": 80,
+     "buy": 100,
+     "sell": 15,
      "icon": "textures/items/ghast_tear"
     },
     {
      "id": "minecraft:shulker_shell",
      "name": "Shulker Shell",
-     "buy": 25000,
-     "sell": 4000,
+     "buy": 1500,
+     "sell": 150,
      "icon": "textures/items/shulker_shell"
     }
    ]
@@ -715,112 +715,112 @@
     {
      "id": "minecraft:firework_rocket",
      "name": "Firework Rocket",
-     "buy": 50,
+     "buy": 5,
      "sell": null,
      "icon": "textures/items/fireworks"
     },
     {
      "id": "minecraft:experience_bottle",
      "name": "Bottle o' Enchanting",
-     "buy": 100,
+     "buy": 20,
      "sell": null,
      "icon": "textures/items/experience_bottle"
     },
     {
      "id": "minecraft:shield",
      "name": "Shield",
-     "buy": 300,
+     "buy": 50,
      "sell": null,
      "icon": ""
     },
     {
      "id": "minecraft:bow",
      "name": "Bow",
-     "buy": 400,
+     "buy": 60,
      "sell": null,
      "icon": "textures/items/bow_standby"
     },
     {
      "id": "minecraft:name_tag",
      "name": "Name Tag",
-     "buy": 1500,
+     "buy": 150,
      "sell": null,
      "icon": "textures/items/name_tag"
     },
     {
      "id": "minecraft:saddle",
      "name": "Saddle",
-     "buy": 2000,
+     "buy": 200,
      "sell": null,
      "icon": "textures/items/saddle"
     },
     {
      "id": "minecraft:diamond_sword",
      "name": "Diamond Sword",
-     "buy": 5000,
+     "buy": 600,
      "sell": null,
      "icon": "textures/items/diamond_sword"
     },
     {
      "id": "minecraft:diamond_pickaxe",
      "name": "Diamond Pickaxe",
-     "buy": 7500,
+     "buy": 900,
      "sell": null,
      "icon": "textures/items/diamond_pickaxe"
     },
     {
      "id": "minecraft:ender_chest",
      "name": "Ender Chest",
-     "buy": 15000,
+     "buy": 1200,
      "sell": null,
      "icon": "textures/blocks/ender_chest_front"
     },
     {
      "id": "minecraft:totem_of_undying",
      "name": "Totem of Undying",
-     "buy": 75000,
-     "sell": 10000,
+     "buy": 2500,
+     "sell": 250,
      "icon": "textures/items/totem"
     },
     {
      "id": "minecraft:undyed_shulker_box",
      "name": "Shulker Box",
-     "buy": 100000,
+     "buy": 3000,
      "sell": null,
      "icon": "textures/blocks/shulker_top_undyed"
     },
     {
      "id": "minecraft:netherite_sword",
      "name": "Netherite Sword",
-     "buy": 120000,
+     "buy": 6000,
      "sell": null,
      "icon": "textures/items/netherite_sword"
     },
     {
      "id": "minecraft:netherite_pickaxe",
      "name": "Netherite Pickaxe",
-     "buy": 150000,
+     "buy": 7000,
      "sell": null,
      "icon": "textures/items/netherite_pickaxe"
     },
     {
      "id": "minecraft:trident",
      "name": "Trident",
-     "buy": 750000,
+     "buy": 10000,
      "sell": null,
      "icon": "textures/items/trident"
     },
     {
      "id": "minecraft:beacon",
      "name": "Beacon",
-     "buy": 2500000,
+     "buy": 20000,
      "sell": null,
      "icon": "textures/blocks/beacon"
     },
     {
      "id": "minecraft:elytra",
      "name": "Elytra",
-     "buy": 25000000,
+     "buy": 30000,
      "sell": null,
      "icon": "textures/items/elytra"
     }
@@ -834,42 +834,42 @@
     {
      "id": "galaxysmp:desktop_computer",
      "name": "Computer",
-     "buy": 500,
+     "buy": 250,
      "sell": null,
      "icon": "textures/ui/gsmp_computer_icon"
     },
     {
      "id": "galaxysmp:laptop",
      "name": "Laptop",
-     "buy": 900,
+     "buy": 400,
      "sell": null,
      "icon": "textures/ui/gsmp_laptop_icon"
     },
     {
      "id": "galaxysmp:tv",
      "name": "TV",
-     "buy": 1200,
+     "buy": 500,
      "sell": null,
      "icon": "textures/ui/gsmp_tv_icon"
     },
     {
      "id": "galaxysmp:console",
      "name": "Game Console",
-     "buy": 1000,
+     "buy": 450,
      "sell": null,
      "icon": "textures/ui/gsmp_console_icon"
     },
     {
      "id": "galaxysmp:tablet",
      "name": "Tablet",
-     "buy": 700,
+     "buy": 300,
      "sell": null,
      "icon": "textures/ui/gsmp_tablet_icon"
     },
     {
      "id": "galaxysmp:speaker",
      "name": "Smart Speaker",
-     "buy": 600,
+     "buy": 250,
      "sell": null,
      "icon": "textures/ui/gsmp_speaker_icon"
     }

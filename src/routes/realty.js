@@ -17,7 +17,7 @@ import { playerAccounts, companyAccount, tell } from "./bank.js";
 import { government } from "./banks.js";
 import { govPayee } from "./government.js";
 
-export const LICENSE_FEE = 100_000;            // $1,000, once, to the government
+export const LICENSE_FEE = 50_000;             // $500, once, to the government
 export const COMMISSION_MIN_BP = 50, COMMISSION_MAX_BP = 1000, COMMISSION_DEFAULT_BP = 300;
 const MAX_ACTIVE_DEALS = 15;                   // per agent
 const MAX_RENT_DAYS = 30;

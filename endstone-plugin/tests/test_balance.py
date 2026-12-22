@@ -173,11 +173,11 @@ ok(J.PILOT_BLOCKS_PER_CENT == 5, "Pilots earn $2 per 1,000 blocks")
 
 # ---------- cars ----------
 prices = [m[1] for m in C.MODELS]
-ok(prices == [300000, 1000000, 3000000, 1250000], "car prices: Golf Cart $3K, Sedan $10K, Sports Car $30K, Pickup $12.5K")
+ok(prices == [100000, 250000, 800000, 300000], "car prices: Golf Cart $1K, Sedan $2.5K, Sports Car $8K, Pickup $3K")
 cars = C.Cars.__new__(C.Cars)
 cars.plans = {}
 weekly = [cars.plan(C.SERVER_PLAN, {"model": i})["weekly"] for i in range(4)]
-ok(weekly == [5000, 15000, 45000, 18750], "Galaxy Insurance is 1.5% of the car's price a week (at least $50)")
+ok(weekly == [1500, 3750, 12000, 4500], "Galaxy Insurance is 1.5% of the car's price a week (at least $15)")
 ok(cars.plan(C.SERVER_PLAN)["weekly"] == C.SERVER_WEEKLY, "with no car picked the old price shows")
 
 print("\nall passed" if not fails else f"\n{fails} failed")

@@ -9,7 +9,7 @@ SLOT_NAMES = {"head": "Hat", "chest": "Top", "legs": "Bottoms", "feet": "Shoes"}
 WEAR_SLOT = {"head": "slot.armor.head", "chest": "slot.armor.chest", "legs": "slot.armor.legs", "feet": "slot.armor.feet"}
 
 # Wholesale prices (cents) a clothing store pays per piece. The Galaxy Fashion outlet sells at OUTLET_MARKUP times this.
-WHOLESALE = {"head": 15000, "chest": 30000, "legs": 20000, "feet": 15000}
+WHOLESALE = {"head": 4000, "chest": 8000, "legs": 6000, "feet": 4000}
 OUTLET_MARKUP = 2
 
 SEASONS = {

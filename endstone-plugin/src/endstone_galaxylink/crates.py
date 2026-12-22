@@ -20,7 +20,7 @@ from endstone_galaxylink.announcements import show_title
 TYPES = [("common", "Common Crate", "§a"), ("rare", "Rare Crate", "§9"), ("galaxy", "Galaxy Crate", "§d")]
 TYPE_BY_KEY = {t[0]: t for t in TYPES}
 PERMISSION = "galaxylink.command.crates"
-DEFAULT_KEY_PRICE = 50000  # $500
+DEFAULT_KEY_PRICE = 25000  # $250
 SPIN = [2, 2, 2, 2, 3, 3, 3, 4, 4, 5, 6, 7, 9, 11, 14]  # ticks between frames: fast, then slowing down
 
 

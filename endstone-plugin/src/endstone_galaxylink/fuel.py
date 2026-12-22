@@ -19,9 +19,9 @@ from endstone_galaxylink import money, ui
 
 PUMP = "galaxysmp:fuel_pump"
 CONFIG = "fuel_pumps"
-WHOLESALE = 200            # $2 per 1% of a tank: what the fuel itself costs a station
-DEFAULT_PRICE = 400        # $4 per 1%
-MAX_PRICE = 2000           # $20 per 1%
+WHOLESALE = 50             # $0.50 per 1% of a tank: what the fuel itself costs a station
+DEFAULT_PRICE = 100        # $1 per 1% (a full tank $100)
+MAX_PRICE = 500            # $5 per 1%
 PUMP_RANGE = 8             # a car this close to the pump can fill up
 ICON = "textures/ui/gsmp_mi_fuel"
 
@@ -37,7 +37,7 @@ def sale_split(price, pct):
 
 
 class Fuel:
-    PUMP_PRICE = 500000    # $5,000 at the DMV
+    PUMP_PRICE = 150000    # $1,500 at the DMV
 
     def __init__(self, plugin):
         self.plugin = plugin

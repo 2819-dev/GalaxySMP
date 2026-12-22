@@ -359,7 +359,7 @@ async function retime(sql, factoryId) {
   }
 }
 
-// POST /api/industry/:id/factories { name }   (Founder or Co-Founder; Factory license): $10,000 from the company's account
+// POST /api/industry/:id/factories { name }   (Founder or Co-Founder; Factory license): $2,500 from the company's account
 export async function factoryBuild(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "factory");
   const { c, id } = await company(sql, who, params.id);
