@@ -2094,6 +2094,11 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
 
 See "What things cost" in the Help Center for the full list.`,
   },
+  {
+    id: "2026-12-22-balance-cleanup",
+    title: "Balance cleanup",
+    body: "To match the new prices, a few balances far outside the normal range were set back to $2,500. Everyone else keeps their money.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

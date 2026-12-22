@@ -47,6 +47,20 @@ class Economy:
         self.dirty = set()
         self.shown = {}  # player uuid -> score tag text
         self._ticks = 0
+        self.reset_giants()
+
+    # The owner asked (2026-12-22) to bring the two giant balances down to $2,500 once, after prices were rescaled.
+    # VisionDevs keeps infinite money; everyone else keeps theirs.
+    GIANT_RESET = {"2535410794704100": "GALAXZplayzYT", "2533274971783995": "Frostyplayz5034"}
+    GIANT_RESET_TO = 250_000
+
+    def reset_giants(self):
+        if self.get_config("giant_reset_2612"):
+            return
+        for xuid, name in self.GIANT_RESET.items():
+            if self.get(xuid) > self.GIANT_RESET_TO:
+                self._write(xuid, None, self.GIANT_RESET_TO)
+        self.set_config("giant_reset_2612", True)
 
     # ---------- config ----------
     def get_config(self, key):
