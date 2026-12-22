@@ -396,7 +396,7 @@ export async function deleteProduct(request, env, ctx, url, params) {
 export async function bulkProducts(request, env, ctx, url, params) {
   const { sql, c } = await managed(request, env, params.id);
   if (c.institution !== "bank") throw new HttpError(400, "Only banks issue cards.");
-  const b = await body(request);
+  const b = await readJson(request);
   const rows = await sql`SELECT id, name, design FROM bank_card_products WHERE bank_id = ${c.id} AND deleted_at IS NULL`;
   const mine = new Map(rows.map((r) => [Number(r.id), r]));
   let plan;
