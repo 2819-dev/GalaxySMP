@@ -2402,6 +2402,18 @@ Also new: holiday greetings and decorations on the Main Menu, a notice when a se
 
 **Needs the update:** this uses **icons pack 1.66.0** and **blocks pack 1.0.68** (both in the new GalaxySMP.mcaddon) with **GalaxyLink 2.165.0**.`,
   },
+  {
+    id: "2026-12-22-wrapped-glass",
+    title: "Galaxy Wrapped, redesigned",
+    body: `Galaxy Wrapped has a completely new look: bright cards of moving glass, with slow drops of colour drifting behind them.
+
+- **How well do you know yourself?** Before you see your numbers, you guess them: how many hours you played, your busiest month, your closest friend, your player type and more. You get a score at the end.
+- **Your player type** is hidden behind fogged glass. Wipe it with your finger to see it.
+- **New share picture** with your numbers, your player type and your quiz score.
+- **New music**, calmer and smoother.
+
+Your 2026 Wrapped and your past recaps all have the new design. Watch them at galaxymc.us/wrapped.`,
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).

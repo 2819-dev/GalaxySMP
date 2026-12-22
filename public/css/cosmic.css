@@ -794,8 +794,8 @@ html[data-theme="light"] .icon-legend li { background: rgba(31, 109, 242, .04); 
 
 /* ---------- V3: Season Pass, Wrapped, Crates and Gift pages ---------- */
 /* Season Pass */
-.ss-h2, .wr-past h2, .wr-preview h2, .wr-when h2, .co-keys h2 { display: flex; align-items: center; gap: 10px; font-family: var(--display); }
-.ss-h2::before, .wr-past h2::before, .wr-preview h2::before, .wr-when h2::before, .co-keys h2::before { content: ""; width: 4px; height: 1.05em; border-radius: 4px; background: linear-gradient(180deg, var(--glow-cyan), var(--glow-violet)); }
+.ss-h2, .co-keys h2 { display: flex; align-items: center; gap: 10px; font-family: var(--display); }
+.ss-h2::before, .co-keys h2::before { content: ""; width: 4px; height: 1.05em; border-radius: 4px; background: linear-gradient(180deg, var(--glow-cyan), var(--glow-violet)); }
 .ss-hero { background: radial-gradient(520px 220px at 0% 0%, rgba(85, 238, 255, .12), transparent 70%), radial-gradient(520px 220px at 100% 0%, rgba(154, 107, 255, .16), transparent 70%), linear-gradient(160deg, rgba(34, 48, 120, .55), rgba(10, 14, 42, .7)); }
 .ss-level { font-family: var(--display); filter: drop-shadow(0 0 18px rgba(85, 238, 255, .35)); }
 .ss-bar { height: 14px; background: rgba(150, 172, 255, .14); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .35); }
@@ -824,12 +824,6 @@ html[data-theme="light"] .icon-legend li { background: rgba(31, 109, 242, .04); 
 @media (prefers-reduced-motion: reduce) { .co-crate:hover, .ss-rule:hover { transform: none; } }
 
 /* Wrapped landing */
-.wr-hero { border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 24px 70px -18px rgba(154, 107, 255, .55); }
-.wr-hero h1 { font-family: var(--display); }
-.wr-past-item { border-color: var(--glass-border); background: rgba(150, 172, 255, .07); }
-.wr-past-item:hover { border-color: rgba(85, 238, 255, .45); }
-.wr-when ul { line-height: 1.75; }
-.wr-when li::marker { color: var(--glow-cyan); }
 
 /* Gift page */
 .gift-kicker { display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 999px; font-family: var(--display); font-size: 1.05rem; background: linear-gradient(135deg, rgba(85, 238, 255, .12), rgba(154, 107, 255, .16)); border: 1px solid var(--glass-border); box-shadow: 0 0 30px rgba(106, 77, 255, .22); }
@@ -848,7 +842,6 @@ html[data-theme="light"] .ss-card.free { border-color: rgba(31, 109, 242, .22); 
 html[data-theme="light"] .ss-card.ready { border-color: #1f6df2; box-shadow: 0 0 0 1px rgba(31, 109, 242, .25), 0 8px 22px rgba(31, 109, 242, .18); }
 html[data-theme="light"] .co-key-list > div { background: rgba(31, 109, 242, .04); border-color: rgba(31, 109, 242, .16); }
 html[data-theme="light"] .co-crate:hover { box-shadow: 0 16px 38px -14px var(--co); }
-html[data-theme="light"] .wr-past-item { background: rgba(31, 109, 242, .05); border-color: rgba(31, 109, 242, .18); }
 html[data-theme="light"] .gift-kicker { background: rgba(31, 109, 242, .08); border-color: rgba(31, 109, 242, .22); box-shadow: none; }
 html[data-theme="light"] .gift-msg { background: rgba(255, 255, 255, .85); border-color: rgba(31, 109, 242, .2); }
 html[data-theme="light"] .gift-amt b { background: linear-gradient(135deg, #14204a, #2457d6); -webkit-background-clip: text; background-clip: text; }

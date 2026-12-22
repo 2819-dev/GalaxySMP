@@ -1,10 +1,10 @@
-// The Galaxy Wrapped soundtrack: an upbeat dance track made right in the browser with the Web Audio API
-// (nothing is downloaded). 126 BPM, C - G - Am - F, a four-on-the-floor kick with a pumping pad and bass,
-// claps, off-beat hats, a catchy lead and risers into every drop. It plays a 28-bar loop:
+// The Galaxy Wrapped soundtrack: a smooth, easy-going house track made right in the browser with the Web Audio API
+// (nothing is downloaded). 112 BPM, C - G - Am - F, warm pads that breathe with a soft kick, round bass,
+// light claps and hats, and a mellow bell lead. It plays a 28-bar loop:
 //   bars 0-1 intro, 2-3 build, 4-11 drop, 12-15 breakdown, 16-17 build, 18-25 big drop, 26-27 wind-down.
 // Music.attach(ctx) + scheduleUntil(seconds) also work with an OfflineAudioContext, which is how it's tested.
 
-const BPM = 126;
+const BPM = 112;
 const BARS = 28;
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 
@@ -78,7 +78,7 @@ export class Music {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(t);
-    this.master.gain.setTargetAtTime(m ? 0 : 0.8, t, m ? 0.08 : 0.5);
+    this.master.gain.setTargetAtTime(m ? 0 : 0.7, t, m ? 0.08 : 0.5);
   }
   stop() {
     if (!this.ctx) return;
@@ -124,16 +124,16 @@ export class Music {
     o.connect(f); o2.connect(f); f.connect(g).connect(this.pump);
     o.start(at); o2.start(at); o.stop(at + len + 0.05); o2.stop(at + len + 0.05);
   }
-  kick(at, vol = 0.95) {
+  kick(at, vol = 0.7) {
     const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = "sine";
     o.frequency.setValueAtTime(160, at); o.frequency.exponentialRampToValueAtTime(46, at + 0.12);
     g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.36);
     o.connect(g).connect(this.drums); o.start(at); o.stop(at + 0.4);
-    this.burst(at, 0.012, { vol: 0.18, type: "highpass", freq: 2500 });      // the click
+    this.burst(at, 0.012, { vol: 0.06, type: "highpass", freq: 2500 });      // the click
     // the pad, bass and lead duck for a moment: the "pumping" feel
     const p = this.pump.gain;
-    p.cancelScheduledValues(at); p.setValueAtTime(0.3, at); p.linearRampToValueAtTime(1, at + 0.2);
+    p.cancelScheduledValues(at); p.setValueAtTime(0.5, at); p.linearRampToValueAtTime(1, at + 0.2);
   }
   // a short burst of filtered noise
   burst(at, len, { vol = 0.1, type = "highpass", freq = 7000, q = 0.7, bus = this.drums, offset = 0 } = {}) {
@@ -142,7 +142,7 @@ export class Music {
     g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
     s.connect(f).connect(g).connect(bus); s.start(at, offset); s.stop(at + len + 0.02);
   }
-  clap(at, vol = 0.7) {
+  clap(at, vol = 0.38) {
     for (const d of [0, 0.011, 0.024]) this.burst(at + d, 0.05, { vol: vol * 0.7, type: "bandpass", freq: 1700, q: 0.9, offset: d * 3 });
     this.burst(at + 0.03, 0.2, { vol: vol * 0.55, type: "bandpass", freq: 1500, q: 0.7 });
   }
@@ -151,18 +151,18 @@ export class Music {
     this.burst(at, 0.13, { vol, type: "bandpass", freq: 2200, q: 0.6 });
     this.tone(190, at, 0.1, { type: "triangle", vol: vol * 0.7, cutoff: 1200, bus: this.drums });
   }
-  crash(at) { this.burst(at, 1.4, { vol: 0.22, type: "highpass", freq: 5200 }); this.kick(at, 1); this.tone(hz(36), at, 0.9, { type: "sine", vol: 0.5, cutoff: 300 }); }
+  crash(at) { this.burst(at, 1.4, { vol: 0.09, type: "highpass", freq: 5200 }); this.kick(at); this.tone(hz(36), at, 0.9, { type: "sine", vol: 0.5, cutoff: 300 }); }
   riser(at, len) {
     const ctx = this.ctx, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = this.noise; s.loop = true;
     f.type = "bandpass"; f.Q.value = 1.4;
     f.frequency.setValueAtTime(400, at); f.frequency.exponentialRampToValueAtTime(9000, at + len);
-    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.32, at + len); g.gain.linearRampToValueAtTime(0.0001, at + len + 0.05);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.1, at + len); g.gain.linearRampToValueAtTime(0.0001, at + len + 0.05);
     s.connect(f).connect(g).connect(this.master); s.start(at); s.stop(at + len + 0.1);
     // a rising whistle under the noise
     const o = ctx.createOscillator(), og = ctx.createGain();
     o.type = "sawtooth"; o.frequency.setValueAtTime(220, at); o.frequency.exponentialRampToValueAtTime(1760, at + len);
-    og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(0.05, at + len); og.gain.linearRampToValueAtTime(0.0001, at + len + 0.05);
+    og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(0.012, at + len); og.gain.linearRampToValueAtTime(0.0001, at + len + 0.05);
     o.connect(og).connect(this.master); o.start(at); o.stop(at + len + 0.1);
   }
 
@@ -189,7 +189,7 @@ export class Music {
       }
       if (sec.kick && inBar % 4 === 0 && !(sec.crash && inBar === 0)) this.kick(t);
       if (sec.clap && (inBar === 4 || inBar === 12)) this.clap(t);
-      if (sec.roll && inBar >= 8) this.snare(t, 0.08 + (inBar - 8) * 0.03);
+      if (sec.roll && inBar >= 8) this.snare(t, 0.03 + (inBar - 8) * 0.008);
       if (sec.hat) {
         if (sec.open && inBar % 4 === 2) this.hat(t, 0.12 * sec.hat, true);
         else if (inBar % 2 === 1) this.hat(t, 0.08 * sec.hat);
@@ -197,13 +197,13 @@ export class Music {
       }
       if (sec.bass && inBar % 4 === 2) this.bass(ROOT[ch] + (inBar === 14 && bar % 2 ? 12 : 0), t, sixteenth * 3.2);
       // the arpeggio keeps everything moving
-      if (sec.arp && !(sec.hook && inBar % 2)) this.tone(hz(ARP[ch][ARP_STEPS[inBar]]), t, sixteenth * 1.7, { type: "square", vol: 0.075 * sec.arp, cutoff: 3600, echo: true });
+      if (sec.arp && !(sec.hook && inBar % 2)) this.tone(hz(ARP[ch][ARP_STEPS[inBar]]), t, sixteenth * 1.7, { type: "sine", vol: 0.085 * sec.arp, cutoff: 3000, echo: true });
       // the hook
       if (sec.hook) for (const [st, note, len] of HOOK[ch]) if (st === inBar) {
         const v = sec.soft ? 0.1 : 0.15, l = sixteenth * len * 0.95;
-        this.tone(hz(note), t, l, { type: sec.soft ? "triangle" : "sawtooth", vol: v, cutoff: 4200, detune: -9, echo: true, attack: 0.012 });
-        this.tone(hz(note), t, l, { type: sec.soft ? "sine" : "square", vol: v * 0.7, cutoff: 3600, detune: 9, echo: true, attack: 0.012 });
-        if (sec.big) this.tone(hz(note + 12), t, l, { type: "triangle", vol: v * 0.6, cutoff: 5000, echo: true });
+        this.tone(hz(note), t, l, { type: "triangle", vol: v, cutoff: 2600, detune: -5, echo: true, attack: 0.012 });
+        this.tone(hz(note), t, l, { type: "sine", vol: v * 0.8, cutoff: 3000, detune: 5, echo: true, attack: 0.012 });
+        if (sec.big) this.tone(hz(note + 12), t, l, { type: "sine", vol: v * 0.45, cutoff: 5000, echo: true });
       }
       this.next += sixteenth;
       this.step++;

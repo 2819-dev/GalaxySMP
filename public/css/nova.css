@@ -122,14 +122,6 @@
 .sx-faq details { border-radius: 6px; }
 .cube-art { border-radius: 6px; }
 .cube-row { border-radius: 6px; }
-.wr-hero { border-radius: 6px; }
-.wr-past-item { border-radius: 6px; }
-.wr-past-ic { border-radius: 6px; }
-.wr-line.hl { border-radius: 6px; }
-.wr-icon { border-radius: 6px; }
-.wr-type-ic { border-radius: 6px; }
-.wr-top li { border-radius: 6px; }
-.wr-card { border-radius: 6px; }
 .st-plan { border-radius: 6px; }
 .st-compare-box { border-radius: 6px; }
 .st-item { border-radius: 6px; }
@@ -364,7 +356,7 @@ h3 { font-family: var(--pixel); font-weight: 700; font-size: 1.59rem; letter-spa
   box-shadow: var(--nv-lift), var(--nv-bevel); backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 .st-plan, .shop-item, .credit-pack, .donate-card, .sh-card, .sc-card, .st-card, .tl-card, .tm-card, .potw-card, .sx-featured, .sx-cat,
-.st-compare-box, .ap-donate, .st-faq details, .install-sheet-card, .dialog, .plus-menu, .wr-top li, .gc-card {
+.st-compare-box, .ap-donate, .st-faq details, .install-sheet-card, .dialog, .plus-menu, .gc-card {
   border: 1px solid var(--nv-line); box-shadow: var(--nv-lift), var(--nv-bevel);
 }
 .note { border-left-width: 4px; }

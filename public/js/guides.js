@@ -518,6 +518,15 @@ Add GalaxySMP to your home screen for the app version, with phone notifications.
 - **Voice Chat** works on the website and in game (proximity voice).
 - **Stages** are live shows anyone can watch.
 - **#Support** has this Help Center and your tickets with staff.` },
+  { id: "wrapped", group: "Website and community", icon: "sparkles", title: "Galaxy Wrapped",
+    summary: "Your year on GalaxySMP, with a quiz about yourself.",
+    keywords: "wrapped recap year stats quiz know yourself share picture player type hours",
+    body: `**Galaxy Wrapped** tells the story of your time on GalaxySMP. Open it at [galaxymc.us/wrapped](/wrapped).
+- **When:** a recap every two months, and a big one for the whole year on December 1. You get a notification when yours is ready.
+- **How well do you know yourself?** Before the big numbers you guess first: your hours, your busiest month, your closest friend and more. You get a score at the end.
+- **Getting around:** tap the right side for next and the left side for back. Hold to pause. Questions wait until you answer or skip them.
+- **Player type:** wipe the fogged glass with your finger to see it.
+- **Share:** the last card is a picture you can save, send or post on #Timeline.` },
   { id: "store", group: "Website and community", icon: "store", title: "The Store and ranks",
     summary: "Galaxy+ and Pro+, ranks, crates and gift cards.",
     keywords: "store buy rank galaxy+ pro+ plan subscription crate key gift card donate",
