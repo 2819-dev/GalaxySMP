@@ -218,3 +218,13 @@ dialog.cm-dialog { width: min(920px, calc(100vw - 20px)); max-width: none; }
 .cm-msg p { overflow-wrap: anywhere; white-space: pre-wrap; }
 .cm-reply-box { display: grid; gap: 10px; }
 .cm-reply-box .input { font-size: 16px; }
+
+/* Store > Customers */
+.cm-cust-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.cm-cust-stat { padding: 12px 14px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); display: grid; gap: 4px; min-width: 0; }
+.cm-cust-stat small { color: var(--text-3); font-size: 12.5px; }
+.cm-cust-stat b { font-size: 20px; }
+.cm-cust { flex-wrap: wrap; }
+.cm-cust-who { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; color: var(--text); text-decoration: none; }
+.cm-cust-who small { color: var(--text-3); overflow-wrap: anywhere; }
+@media (max-width: 640px) { .cm-cust-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

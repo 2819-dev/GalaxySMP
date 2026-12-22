@@ -126,6 +126,7 @@ async function findCoupon(sql, companyId, code, buyerXuid, productId) {
   if (k.expires_at && new Date(k.expires_at) <= new Date()) throw new HttpError(400, "That coupon has expired.");
   if (k.max_uses != null && Number(k.used) >= Number(k.max_uses)) throw new HttpError(400, "That coupon has been used up.");
   if (k.product_id != null && Number(k.product_id) !== Number(productId)) throw new HttpError(400, "That coupon is for a different product.");
+  if (k.for_xuid && k.for_xuid !== buyerXuid) throw new HttpError(400, "That coupon was made for someone else.");
   if (buyerXuid) { const [u] = await sql`SELECT 1 AS x FROM biz_coupon_uses WHERE coupon_id = ${Number(k.id)} AND buyer_xuid = ${buyerXuid}`; if (u) throw new HttpError(400, "You've already used that coupon."); }
   return { id: Number(k.id), code: k.code, kind: k.kind, value: Number(k.value) };
 }
@@ -912,7 +913,7 @@ export async function sellerProductSave(request, env, ctx, url, params) {
 export async function couponList(request, env, ctx, url, params) {
   const { sql, c } = await sellerStart(request, env, params);
   const rows = await sql`SELECT k.*, p.name AS product_name FROM biz_coupons k LEFT JOIN company_products p ON p.id = k.product_id WHERE k.company_id = ${c.id} ORDER BY k.id DESC LIMIT 100`;
-  return json({ ok: true, coupons: rows.map((k) => ({ id: Number(k.id), code: k.code, kind: k.kind, value: Number(k.value), maxUses: k.max_uses == null ? null : Number(k.max_uses), used: Number(k.used), expiresAt: k.expires_at, productId: k.product_id == null ? null : Number(k.product_id), product: k.product_name || "", active: k.active && (!k.expires_at || new Date(k.expires_at) > new Date()) })) });
+  return json({ ok: true, coupons: rows.map((k) => ({ id: Number(k.id), code: k.code, kind: k.kind, value: Number(k.value), maxUses: k.max_uses == null ? null : Number(k.max_uses), used: Number(k.used), expiresAt: k.expires_at, productId: k.product_id == null ? null : Number(k.product_id), forOne: Boolean(k.for_xuid), product: k.product_name || "", active: k.active && (!k.expires_at || new Date(k.expires_at) > new Date()) })) });
 }
 // POST /api/biz/commerce/:cid/coupons { code, kind: "percent"|"fixed", value (percent, or cents), maxUses, days, productId }
 export async function couponCreate(request, env, ctx, url, params) {
@@ -935,6 +936,56 @@ export async function couponCreate(request, env, ctx, url, params) {
   if (!r.length) { const [dup] = await sql`SELECT 1 AS x FROM biz_coupons WHERE company_id = ${c.id} AND code = ${code}`; throw new HttpError(dup ? 409 : 400, dup ? "You already have a coupon with that code." : `A store can have ${LIMITS.coupons} live coupons.`); }
   return json({ ok: true, message: `Coupon ${code} is live.` });
 }
+// ---------- customers: everyone who bought from the store, from real orders ----------
+const SOLD = ["paid", "delivered"];
+// GET /api/biz/commerce/:cid/customers?sort=spent|recent|orders
+export async function customers(request, env, ctx, url, params) {
+  const { sql, c } = await sellerStart(request, env, params);
+  const rows = await sql`
+    SELECT s.buyer_xuid AS xuid, max(s.buyer_name) AS name, count(*)::int AS orders, sum(s.total_cents)::bigint AS spent, min(s.created_at) AS first_at, max(s.created_at) AS last_at,
+           (SELECT s2.product_name FROM biz_sales s2 WHERE s2.company_id = ${c.id} AND s2.buyer_xuid = s.buyer_xuid AND s2.status = ANY(${SOLD}::text[]) ORDER BY s2.id DESC LIMIT 1) AS last_product,
+           (SELECT max(k.created_at) FROM biz_coupons k WHERE k.company_id = ${c.id} AND k.for_xuid = s.buyer_xuid) AS coupon_at
+      FROM biz_sales s WHERE s.company_id = ${c.id} AND s.status = ANY(${SOLD}::text[]) GROUP BY s.buyer_xuid ORDER BY max(s.created_at) DESC LIMIT 300`;
+  const day = 864e5, now = Date.now();
+  const list = rows.map((r) => {
+    const orders = Number(r.orders), last = new Date(r.last_at).getTime(), first = new Date(r.first_at).getTime();
+    const tag = orders >= 3 && now - last <= 30 * day ? "regular" : orders >= 2 && now - last > 30 * day ? "away" : now - first <= 14 * day ? "new" : "";
+    return { xuid: r.xuid, name: r.name, orders, spent: Number(r.spent), firstAt: r.first_at, lastAt: r.last_at, lastProduct: r.last_product || "", tag,
+      canCoupon: !r.coupon_at || now - new Date(r.coupon_at).getTime() > 7 * day };
+  });
+  const total = list.reduce((a, x) => a + x.spent, 0), repeat = list.filter((x) => x.orders >= 2).length;
+  return json({ ok: true, customers: list, stats: { customers: list.length, repeat, repeatPct: list.length ? Math.round((repeat / list.length) * 100) : 0,
+    avgSpent: list.length ? Math.round(total / list.length) : 0, regulars: list.filter((x) => x.tag === "regular").length, away: list.filter((x) => x.tag === "away").length } });
+}
+
+// POST /api/biz/commerce/:cid/customers/:xuid/coupon { kind: percent|fixed, value, days (1-30), note }
+// A one-time coupon only that customer can use, sent to them as a notification. Once a week per customer, 20 a day per store.
+export async function customerCoupon(request, env, ctx, url, params) {
+  const { sql, who, c } = await sellerStart(request, env, params, { write: true, key: "coupon" });
+  const x = String(params.xuid || "").slice(0, 40);
+  const body = await readJson(request);
+  const [buyer] = await sql`SELECT max(buyer_name) AS name, max(buyer_user_id) AS uid FROM biz_sales WHERE company_id = ${c.id} AND buyer_xuid = ${x} AND status = ANY(${SOLD}::text[])`;
+  if (!buyer?.name) throw new HttpError(404, "That person hasn't bought from your store yet.");
+  const kind = body.kind === "fixed" ? "fixed" : "percent";
+  const [lo, hi] = kind === "percent" ? LIMITS.couponPct : LIMITS.couponFixed;
+  const value = intIn(body.value, lo, hi, kind === "percent" ? "Percent" : "Amount");
+  const days = intIn(body.days || 14, 1, 30, "Days");
+  const note = body.note ? await clean(sql, String(body.note).trim().slice(0, 120), 120, "Note") : "";
+  const [lim] = await sql`SELECT count(*) FILTER (WHERE for_xuid = ${x} AND created_at > now() - interval '7 days')::int AS mine,
+                                 count(*) FILTER (WHERE for_xuid IS NOT NULL AND created_at > now() - interval '1 day')::int AS today
+                            FROM biz_coupons WHERE company_id = ${c.id}`;
+  if (lim.mine) throw new HttpError(429, `You sent ${buyer.name} a coupon this week already.`);
+  if (lim.today >= 20) throw new HttpError(429, "That's 20 customer coupons today. Try again tomorrow.");
+  const code = `THANKS${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  const r = await sql`INSERT INTO biz_coupons (company_id, code, kind, value, max_uses, expires_at, created_by, for_xuid)
+                      VALUES (${c.id}::bigint, ${code}::text, ${kind}::text, ${value}::int, 1, now() + (${days}::int * interval '1 day'), ${who.name}::text, ${x}::text)
+                      ON CONFLICT DO NOTHING RETURNING id`;
+  if (!r.length) throw new HttpError(409, "Couldn't make a code. Try again.");
+  const off = kind === "percent" ? `${value}% off` : `${dollars(value)} off`;
+  if (buyer.uid) await ping(env, [buyer.uid], `${c.name} sent you a coupon`, `${off} your next order with code ${code} (${days} days).${note ? ` "${note}"` : ""}`, `shop-coupon-${r[0].id}`);
+  return json({ ok: true, code, message: `Sent ${buyer.name} ${off} (code ${code}).` });
+}
+
 export async function couponOff(request, env, ctx, url, params) {
   const { sql, c } = await sellerStart(request, env, params, { write: true, key: "coupon" });
   const r = await sql`UPDATE biz_coupons SET active = false WHERE id = ${num(params.id)} AND company_id = ${c.id} AND active RETURNING id`;
@@ -1107,6 +1158,8 @@ export const routes = [
   ["GET", "/api/biz/commerce/:cid/coupons", couponList],
   ["POST", "/api/biz/commerce/:cid/coupons", couponCreate],
   ["POST", "/api/biz/commerce/:cid/coupons/:id/off", couponOff],
+  ["GET", "/api/biz/commerce/:cid/customers", customers],
+  ["POST", "/api/biz/commerce/:cid/customers/:xuid/coupon", customerCoupon],
   ["GET", "/api/biz/commerce/:cid/promos", promoList],
   ["POST", "/api/biz/commerce/:cid/promos", promoCreate],
   ["POST", "/api/biz/commerce/:cid/promos/:id/off", promoOff],

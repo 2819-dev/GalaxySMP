@@ -2028,6 +2028,13 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
 - **Team board:** every company's HQ now shows the team's announcements (acknowledge them right there), who works today and your next shift.
 - **Real profit:** costs and income your team logs in **Books** now count in the HQ money chart and in Profit and loss. Books entries can repeat every month (like rent), and the HQ tells you when a budget goes over.`,
   },
+  {
+    id: "2026-12-22-biz-store-customers",
+    title: "Galaxy Business: Know your customers",
+    body: `The Store in Galaxy Business has a new **Customers** tab. It lists everyone who bought from you, with their orders, how much they spent and when they last came, plus how many customers came back.
+- Filter for **Regulars**, **New** customers and people who **haven't been back**.
+- **Send a coupon** to one customer: they get a notification with a code only they can use, once.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

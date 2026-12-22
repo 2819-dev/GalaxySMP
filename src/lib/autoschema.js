@@ -1310,6 +1310,11 @@ export const PENDING = [
     "ALTER TABLE biz_expenses ADD COLUMN IF NOT EXISTS repeat_monthly boolean NOT NULL DEFAULT false",
     "INSERT INTO schema_migrations (version) VALUES ('0162_books_repeat') ON CONFLICT DO NOTHING",
   ]],
+  ["0163_customer_coupons", [
+    "ALTER TABLE biz_coupons ADD COLUMN IF NOT EXISTS for_xuid text",
+    "CREATE INDEX IF NOT EXISTS biz_sales_buyer_co ON biz_sales (company_id, buyer_xuid)",
+    "INSERT INTO schema_migrations (version) VALUES ('0163_customer_coupons') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

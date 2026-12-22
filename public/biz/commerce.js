@@ -419,11 +419,11 @@ export async function mountCommerceAdmin(el, ctx) {
   const act = async (path, body) => { try { const r = await api(path, body || {}); toast(r.message || "Done."); await refreshOv(); show(); return r; } catch (e) { toast(e.message); return null; } };
 
   async function refreshOv() { try { ov = await api(A("overview")); paintTabs(); } catch (e) { /* keeps the old counts */ } }
-  const TABS = [["sales", "Sales", () => (ov?.counts.toDeliver || 0) + (ov?.counts.refunds || 0) + (ov?.counts.disputes || 0)], ["products", "Products & stock", () => ov?.counts.lowStock || 0], ["promos", "Coupons & sales", () => 0], ["gift", "Gift cards", () => 0], ["quotes", "Quote requests", () => ov?.counts.quotes || 0], ["reports", "Reports", () => 0]];
+  const TABS = [["sales", "Sales", () => (ov?.counts.toDeliver || 0) + (ov?.counts.refunds || 0) + (ov?.counts.disputes || 0)], ["products", "Products & stock", () => ov?.counts.lowStock || 0], ["customers", "Customers", () => 0], ["promos", "Coupons & sales", () => 0], ["gift", "Gift cards", () => 0], ["quotes", "Quote requests", () => ov?.counts.quotes || 0], ["reports", "Reports", () => 0]];
   function paintTabs() { put(tabs, ...TABS.map(([k, label, count]) => h("button", { type: "button", role: "tab", class: "cm-tab", "aria-selected": String(tab === k), onclick: () => { tab = k; paintTabs(); show(); } }, label, count() ? h("span", { class: "cm-count", text: String(count()) }) : null))); }
   function show() {
     put(pane, skeleton(3));
-    ({ sales: salesPane, products: productsPane, promos: promosPane, gift: giftPane, quotes: quotesPane, reports: reportsPane })[tab]();
+    ({ sales: salesPane, products: productsPane, customers: customersPane, promos: promosPane, gift: giftPane, quotes: quotesPane, reports: reportsPane })[tab]();
   }
   const guard = (fn) => async () => { try { await fn(); } catch (e) { put(pane, failure(e.message, show)); } };
 
@@ -458,6 +458,44 @@ export async function mountCommerceAdmin(el, ctx) {
     confirmDialog({ title: `Refund order #${o.id}`, text: `${o.buyer} gets ${usd(o.total)} back in their in-game balance. ${o.credit ? `${usd(o.credit)} of store credit goes back on their gift card. ` : ""}`,
       rows: [["Buyer", o.buyer], ["Item", `${o.name}${o.qty > 1 ? ` x ${o.qty}` : ""}`], ["Taken from you", usd(o.net), true], ["Platform fee returned", usd(o.fee)]], warn: "The money is taken from your in-game balance right now. The game server has to be online, and you need enough money. Stock comes back.", label: `Refund ${usd(o.total)}`, kind: "danger",
       run: () => api(A(`sales/${o.id}/${action}`), {}), then: async () => { await refreshOv(); show(); } }, ctx);
+  }
+
+  // ----- Customers: everyone who bought, from real orders -----
+  let custSort = "recent", custFilter = "all";
+  const TAGS = { regular: ["Regular", "ok"], new: ["New", "accent"], away: ["Hasn't been back", "warn"] };
+  const customersPane = guard(async () => {
+    const r = await api(A("customers"));
+    const st = r.stats;
+    const tiles = h("div", { class: "cm-cust-stats" }, ...[["Customers", String(st.customers)], ["Came back", `${st.repeatPct}%`], ["Average spent", usd(st.avgSpent)], ["Regulars", String(st.regulars)]]
+      .map(([l, v]) => h("div", { class: "cm-cust-stat" }, h("small", { text: l }), h("b", { text: v }))));
+    const chips = h("div", { class: "cm-chips", role: "group", "aria-label": "Show customers" }, ...[["all", "All"], ["regular", "Regulars"], ["new", "New"], ["away", "Haven't been back"]]
+      .map(([k, l]) => h("button", { type: "button", class: "cm-chip", "aria-pressed": String(custFilter === k), text: l, onclick: () => { custFilter = k; show(); } })));
+    const sort = select([["recent", "Most recent"], ["spent", "Spent the most"], ["orders", "Most orders"]], custSort);
+    sort.setAttribute("aria-label", "Sort customers"); sort.addEventListener("change", () => { custSort = sort.value; show(); });
+    let list = r.customers.filter((c) => custFilter === "all" || c.tag === custFilter);
+    if (custSort === "spent") list = [...list].sort((a, b) => b.spent - a.spent);
+    else if (custSort === "orders") list = [...list].sort((a, b) => b.orders - a.orders || b.spent - a.spent);
+    const rows = list.map((c) => h("div", { class: "cm-row static cm-cust" },
+      h("a", { class: "cm-cust-who", href: `#/in/${encodeURIComponent(c.xuid)}` }, h("b", { text: c.name }),
+        h("small", { text: `${c.orders} ${c.orders === 1 ? "order" : "orders"} · ${usd(c.spent)} · last ${fmtDate(c.lastAt)}${c.lastProduct ? ` (${c.lastProduct})` : ""}` })),
+      h("span", { class: "cm-inline" }, c.tag ? pill(...TAGS[c.tag]) : null,
+        c.canCoupon ? btn("Send a coupon", () => couponFor(c), "sm") : pill("Coupon sent this week"))));
+    put(pane, r.customers.length ? tiles : null,
+      h("div", { class: "cm-head" }, h("h3", { text: "Customers" }), r.customers.length ? sort : null),
+      r.customers.length ? chips : null,
+      rows.length ? h("div", { class: "cm-list" }, ...rows) : empty(r.customers.length ? "Nobody here" : "No customers yet", r.customers.length ? "Try another filter." : "Everyone who buys from your store shows up here, with what they bought and how much they spent."),
+      note("Regulars ordered 3 or more times in the last 30 days. New customers ordered for the first time in the last 2 weeks. A coupon you send works once, only for that customer."));
+  });
+  function couponFor(c) {
+    const kind = select([["percent", "Percent off"], ["fixed", "Dollars off"]], "percent"), value = input({ inputmode: "decimal", value: "10" }), days = select([["7", "7 days"], ["14", "14 days"], ["30", "30 days"]], "14");
+    const msg = input({ maxlength: 120, placeholder: "Thanks for shopping with us! (optional)" });
+    openDialog({ title: `Send ${c.name} a coupon`, body: h("div", { class: "cm-form" }, h("p", { class: "cm-sub", text: `${c.name} gets a notification with a code only they can use, once.` }),
+      h("div", { class: "cm-grid2" }, labelled("Type", kind), labelled("Amount (percent, or $)", value)), labelled("Works for", days), labelled("Message", msg)),
+      actions: [{ label: "Cancel" }, { label: "Send coupon", kind: "primary", onClick: async () => {
+        const v = kind.value === "fixed" ? cents(value.value) : Math.round(Number(value.value));
+        const r = await api(A(`customers/${encodeURIComponent(c.xuid)}/coupon`), { kind: kind.value, value: v, days: Number(days.value), note: msg.value });
+        toast(r.message); show();
+      } }] });
   }
 
   // ----- Products & stock -----
@@ -522,7 +560,7 @@ export async function mountCommerceAdmin(el, ctx) {
         h("div", { class: "cm-fl" }, h("span", { text: "Products on sale" }), h("div", { class: "cm-checks" }, ...boxes.map(({ p, c }) => h("label", { class: "cm-check" }, c, ` ${p.name} (${usd(p.price)})`)))), note("Buyers see the old price crossed out and a Sale badge. The sale price is worked out on our side.")),
         actions: [{ label: "Cancel" }, { label: "Schedule", kind: "primary", onClick: async () => { const r = await api(A("promos"), { name: name.value, pct: Number(pct.value), startsAt: new Date(s.value).toISOString(), endsAt: new Date(e.value).toISOString(), productIds: boxes.filter((b) => b.c.checked).map((b) => b.p.id) }); toast(r.message); show(); } }] });
     }, "primary");
-    const couponRows = cp.coupons.map((k) => h("div", { class: "cm-row static" }, h("span", {}, h("b", { class: "cm-code", text: k.code }), h("small", { text: `${k.kind === "percent" ? `${k.value}% off` : `${usd(k.value)} off`} · ${k.product || "whole store"} · used ${k.used}${k.maxUses ? ` of ${k.maxUses}` : ""}${k.expiresAt ? ` · ends ${fmtDate(k.expiresAt)}` : ""}` })),
+    const couponRows = cp.coupons.map((k) => h("div", { class: "cm-row static" }, h("span", {}, h("b", { class: "cm-code", text: k.code }), h("small", { text: `${k.kind === "percent" ? `${k.value}% off` : `${usd(k.value)} off`} · ${k.product || "whole store"}${k.forOne ? " · for one customer" : ""} · used ${k.used}${k.maxUses ? ` of ${k.maxUses}` : ""}${k.expiresAt ? ` · ends ${fmtDate(k.expiresAt)}` : ""}` })),
       k.active ? btn("Switch off", () => act(A(`coupons/${k.id}/off`)), "sm") : pill("Off")));
     const stateTone = { live: "ok", scheduled: "accent", ended: "", off: "" };
     const promoRows = pr.promos.map((p) => h("div", { class: "cm-row static" }, h("span", {}, h("b", { text: `${p.name || "Sale"}: ${p.pct}% off` }), h("small", { text: `${p.products || "—"} · ${fmtDate(p.startsAt)} to ${fmtDate(p.endsAt)}` })), p.state === "live" || p.state === "scheduled" ? h("span", { class: "cm-inline" }, pill(p.state === "live" ? "Live" : "Scheduled", stateTone[p.state]), btn("Cancel", () => act(A(`promos/${p.id}/off`)), "sm")) : pill(p.state === "off" ? "Cancelled" : "Ended")));
