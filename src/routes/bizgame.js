@@ -35,8 +35,11 @@ export const ALLOWED = [
   ["GET", /^\/api\/industry\/admin$/],                    // staff: change any company's settings (the route checks the rank)
   // the government (/government)
   ["GET", /^\/api\/government$/],
+  ["GET", /^\/api\/government\/(me|business|business\/\d{1,12})$/],              // my ID and records, my companies' filings
+  ["POST", /^\/api\/government\/business\/\d{1,12}\/(report|tax)$/],
+  ["POST", /^\/api\/government\/filings\/\d{1,12}$/],
   ["GET", /^\/api\/government\/agencies\/\d{1,12}$/],
-  ["GET", /^\/api\/government\/documents\/[A-Za-z]{3,5}-\d{1,12}$/],
+  ["GET", /^\/api\/government\/documents\/[A-Za-z]{2,5}-[A-Za-z0-9]{1,12}$/],
   ["POST", /^\/api\/government\/(agencies|laws|petitions|notices)$/],
   ["POST", /^\/api\/government\/agencies\/\d{1,12}(\/(head|services))?$/],
   ["POST", /^\/api\/government\/services\/\d{1,12}\/apply$/],

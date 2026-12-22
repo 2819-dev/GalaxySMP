@@ -7,7 +7,7 @@ export const ENTITIES = {
   sole: {
     name: "Sole proprietorship", short: "Sole prop.", who: "One person, just starting out",
     about: "You and the business are the same person. It starts right away, with no approval, but it stays small.",
-    form: 10_000, report: 5_000, approval: false,
+    form: 10_000, report: 2_500, approval: false,
     can: ["Starts right away", "Sell products and take payments", "Up to 2 employees"],
     cant: ["One per player", "No Co-Founders or shareholders", "No factories, wholesale, franchises or business loans"],
     limits: { employees: 2, products: 5, jobs: 1 },
@@ -15,14 +15,14 @@ export const ENTITIES = {
   llc: {
     name: "Limited liability company (LLC)", short: "LLC", who: "Most businesses",
     about: "A real company with its own members. The government approves it before it opens.",
-    form: 100_000, report: 15_000, approval: true,
+    form: 50_000, report: 7_500, approval: true,
     can: ["Co-Founders, and members you invite to own a share", "All of your plan's employees and products", "Factories, wholesale, franchises and business loans"],
     cant: ["Its shares aren't sold to the public"],
   },
   corp: {
     name: "Corporation", short: "Corp.", who: "Big companies that want investors",
     about: "A company with shareholders. It's the only kind that can be on the stock market. The government approves it before it opens.",
-    form: 500_000, report: 50_000, approval: true,
+    form: 200_000, report: 25_000, approval: true,
     can: ["Everything an LLC can do", "Sell shares to anyone on the stock market"],
     cant: ["The highest fees"],
   },
@@ -36,7 +36,7 @@ export const EARLY_DAYS = 10;               // how early they can be filed
 export const LATE_DAYS = 7;                 // this late: the late fee
 export const STOP_DAYS = 14;                // this late: the company can't sell until it files
 export const LATE_FEE = 0.25;               // a quarter of the fee (or of the tax)...
-export const LATE_FEE_MIN = 2_500;          // ...and at least $25
+export const LATE_FEE_MIN = 1_000;          // ...and at least $10
 export const TAX_RATE_BP = 500;             // income tax: 5% of the profit...
 export const TAX_FREE = 100_000;            // ...after the first $1,000
 export const MAX_OPEN_FILINGS = 3;          // per player, waiting for approval

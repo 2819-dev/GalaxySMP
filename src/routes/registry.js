@@ -13,7 +13,7 @@ import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { isOwner } from "../lib/names.js";
 import { me, linked, clean, debit, pay, dollars, roleOf, createCompany } from "./stocks.js";
-import { playerAccounts, companyAccount, take, tell, num } from "./bank.js";
+import { playerAccounts, companyAccount, credit, take, tell, num } from "./bank.js";
 import { government } from "./banks.js";
 import { govAccess } from "./budget.js";
 import { govIncome } from "./government.js";
@@ -135,14 +135,16 @@ async function myCompany(sql, who, id, write = false) {
   if (write && !lead) throw new HttpError(403, "Only the Founder and Co-Founders can file for a company.");
   return { c, role, lead };
 }
-// From the company's bank account, or the person filing it (checking, then the balance in game)
+// From the company's bank account, or the person filing it (checking, then the balance in game).
+// Returns where it came from and how to undo it.
 async function payFor(env, sql, c, who, cents, memo) {
-  if (!(cents > 0)) return "";
+  if (!(cents > 0)) return { from: "", undo: async () => {} };
   const acct = await companyAccount(sql, num(c.id), c.name);
-  if ((await take(sql, acct.id, cents, "filing", memo)) !== null) return `from ${c.name}'s account`;
-  if ((await take(sql, (await playerAccounts(sql, who.xuid)).checking.id, cents, "fee", `${memo} (${c.name})`)) !== null) return "from your checking";
+  if ((await take(sql, acct.id, cents, "filing", memo)) !== null) return { from: `from ${c.name}'s account`, undo: () => credit(sql, acct.id, cents, "filing refund", memo) };
+  const mine = (await playerAccounts(sql, who.xuid)).checking.id;
+  if ((await take(sql, mine, cents, "fee", `${memo} (${c.name})`)) !== null) return { from: "from your checking", undo: () => credit(sql, mine, cents, "refund", `${memo} (${c.name})`) };
   await debit(env, who.xuid, cents, `${memo} (${c.name})`);
-  return "from your balance";
+  return { from: "from your balance", undo: () => giveBack(env, sql, who, cents, `Refund: ${memo} (${c.name})`) };
 }
 async function giveBack(env, sql, who, cents, memo) {
   if (cents > 0) await pay(env, sql, who.xuid, who.name, cents, memo);
@@ -198,10 +200,10 @@ export async function fileReport(request, env, ctx, url, params) {
   const id = num(c.id), body = await readJson(request), r = reportOf(c);
   if (r.state === "ok") throw new HttpError(409, "The next report isn't open yet. You can file it 10 days before it's due.");
   const description = body.description === undefined ? c.description : String(body.description || "").trim() ? await clean(sql, body.description, 200, "What the company does") : "";
-  const from = await payFor(env, sql, c, who, r.total, "Company report");
-  const [ok] = await sql`UPDATE companies SET report_due_at = ${iso(nextDue(c.report_due_at))}::timestamptz, description = ${description}::text, filing_cents = filing_cents + ${r.total}::bigint WHERE id = ${id} AND status = 'active' AND report_due_at = ${iso(c.report_due_at)}::timestamptz RETURNING report_due_at`
-    .catch(async (e) => { await giveBack(env, sql, who, r.total, `Company report refund for ${c.ticker}`); throw e; });
-  if (!ok) { await giveBack(env, sql, who, r.total, `Company report refund for ${c.ticker}`); throw new HttpError(409, "Someone filed it a moment ago. Your money is on its way back."); }
+  const { from, undo } = await payFor(env, sql, c, who, r.total, "Company report");
+  const [ok] = await sql`UPDATE companies SET report_due_at = ${iso(nextDue(c.report_due_at))}::timestamptz, description = ${description}::text, filing_cents = filing_cents + ${r.total}::bigint WHERE id = ${id} AND status = 'active' AND date_trunc('milliseconds', report_due_at) = ${iso(c.report_due_at)}::timestamptz RETURNING report_due_at`
+    .catch(async (e) => { await undo(); throw e; });
+  if (!ok) { await undo(); throw new HttpError(409, "Someone filed it a moment ago. Your money is on its way back."); }
   const [n] = await sql`SELECT count(*)::int AS employees FROM company_employees WHERE company_id = ${id}`;
   const fid = await addFiling(sql, who, { kind: "report", entity: c.entity, companyId: id, name: c.name, ticker: c.ticker, fee: r.total, data: { due: c.report_due_at, late: r.late, employees: n.employees, founder: c.owner_name, industry: c.industry } });
   await feeToGov(sql, fid, r.total, `Company report: ${c.name}`);
@@ -216,10 +218,10 @@ export async function fileTax(request, env, ctx, url, params) {
   const id = num(c.id), body = await readJson(request), t = await taxOf(sql, c);
   if (t.state === "ok") throw new HttpError(409, "The next tax return isn't open yet. You can file it 10 days before it's due.");
   if (body.expect != null && Number(body.expect) < t.total) throw new HttpError(409, "The company made more sales since you opened this. Check the new amount and file again.");
-  const from = await payFor(env, sql, c, who, t.total, "Income tax");
-  const [ok] = await sql`UPDATE companies SET tax_due_at = ${iso(nextDue(c.tax_due_at))}::timestamptz, tax_from = ${t.to}::timestamptz WHERE id = ${id} AND status = 'active' AND tax_due_at = ${iso(c.tax_due_at)}::timestamptz RETURNING tax_due_at`
-    .catch(async (e) => { await giveBack(env, sql, who, t.total, `Income tax refund for ${c.ticker}`); throw e; });
-  if (!ok) { await giveBack(env, sql, who, t.total, `Income tax refund for ${c.ticker}`); throw new HttpError(409, "Someone filed it a moment ago. Your money is on its way back."); }
+  const { from, undo } = await payFor(env, sql, c, who, t.total, "Income tax");
+  const [ok] = await sql`UPDATE companies SET tax_due_at = ${iso(nextDue(c.tax_due_at))}::timestamptz, tax_from = ${t.to}::timestamptz WHERE id = ${id} AND status = 'active' AND date_trunc('milliseconds', tax_due_at) = ${iso(c.tax_due_at)}::timestamptz RETURNING tax_due_at`
+    .catch(async (e) => { await undo(); throw e; });
+  if (!ok) { await undo(); throw new HttpError(409, "Someone filed it a moment ago. Your money is on its way back."); }
   const fid = await addFiling(sql, who, { kind: "tax", entity: c.entity, companyId: id, name: c.name, ticker: c.ticker, fee: t.total, data: { from: t.from, to: t.to, income: t.income, costs: t.costs, profit: t.profit, tax: t.tax, late: t.late } });
   await govIncome(sql, null, t.total, "income tax", `Income tax: ${c.name}`, `filing:${fid}`).catch((e) => console.error("income tax to government failed", e));
   const back = (await reopen(sql, id)).length > 0;
@@ -238,7 +240,7 @@ export async function convert(request, env, ctx, url, params) {
   if (entity === "sole") {
     const [n] = await sql`SELECT (SELECT count(*) FROM company_employees WHERE company_id = ${id})::int AS employees, (SELECT count(*) FROM company_products WHERE company_id = ${id})::int AS products,
       (SELECT count(*) FROM stock_holdings WHERE company_id = ${id} AND shares > 0 AND xuid <> ${c.owner_xuid})::int AS others, (SELECT count(*) FROM company_members WHERE company_id = ${id})::int AS members,
-      (SELECT count(*) FROM biz_factories WHERE company_id = ${id} AND closed_at IS NULL)::int AS factories, (SELECT count(*) FROM bank_loans WHERE company_id = ${id} AND kind = 'business' AND status <> 'paid')::int AS loans,
+      (SELECT count(*) FROM biz_factories WHERE company_id = ${id})::int AS factories, (SELECT count(*) FROM bank_loans WHERE company_id = ${id} AND kind = 'business' AND status <> 'paid')::int AS loans,
       (SELECT count(*) FROM companies WHERE owner_xuid = ${c.owner_xuid} AND entity = 'sole' AND status = 'active')::int AS soles`;
     const L = E.limits, why = [n.soles ? "you already have a sole proprietorship" : "", n.others || n.members ? "it has other owners or Co-Founders" : "", n.employees > L.employees ? `it has more than ${L.employees} employees` : "", n.products > L.products ? `it has more than ${L.products} products` : "",
       n.factories ? "it has a factory" : "", n.loans ? "it has a business loan" : "", c.franchise_of || c.franchise_open ? "it's part of a franchise" : ""].filter(Boolean);
@@ -246,10 +248,10 @@ export async function convert(request, env, ctx, url, params) {
   }
   const [wait] = await sql`SELECT 1 AS x FROM co_filings WHERE company_id = ${id} AND kind = 'convert' AND status = 'pending'`;
   if (wait) throw new HttpError(409, "It's already waiting for an answer.");
-  const from = await payFor(env, sql, c, who, E.form, `Change to ${E.short}`);
+  const { from, undo } = await payFor(env, sql, c, who, E.form, `Change to ${E.short}`);
   const fid = await addFiling(sql, who, { kind: "convert", entity, companyId: id, name: c.name, ticker: c.ticker, fee: E.form, status: E.approval ? "pending" : "approved", by: E.approval ? "" : "Automatic", data: { from: c.entity } })
-    .catch(async (e) => { await giveBack(env, sql, who, E.form, `Filing refund for ${c.ticker}`); throw e; });
-  if (!fid) { await giveBack(env, sql, who, E.form, `Filing refund for ${c.ticker}`); throw new HttpError(409, "It's already waiting for an answer. Your money is on its way back."); }
+    .catch(async (e) => { await undo(); throw e; });
+  if (!fid) { await undo(); throw new HttpError(409, "It's already waiting for an answer. Your money is on its way back."); }
   if (!E.approval) {
     await setEntity(sql, c, entity, who.name);
     await feeToGov(sql, fid, E.form, `Change to ${E.short}: ${c.name}`);

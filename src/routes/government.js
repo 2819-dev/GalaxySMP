@@ -29,6 +29,7 @@ import { settings, playerAccounts, companyAccount, credit, take, transfer, tell,
 import { government, instSettings } from "./banks.js";
 import { govAccess, payFromGov } from "./budget.js";
 import { onCompanyEnd } from "./bizteam.js";
+import { ENTITIES } from "../../public/js/entity-math.js";
 
 const DAY = 864e5;
 const URL_GOV = "/community#bank";
@@ -436,7 +437,12 @@ export async function requestAction(request, env, ctx, url, params) {
 // GET /api/government/documents/:number: is a document real?
 export async function documentCheck(request, env, ctx, url, params) {
   const { sql } = await start(request, env);
-  const [r] = await sql`SELECT r.*, c.name AS agency FROM gov_requests r JOIN companies c ON c.id = r.agency_id WHERE r.number = ${String(params.number || "").trim().toUpperCase().slice(0, 20)}`;
+  const number = String(params.number || "").trim().toUpperCase().slice(0, 20);
+  const [co] = await sql`SELECT name, entity, entity_number, created_at, status, sales_stopped_at FROM companies WHERE entity_number = ${number}`;
+  if (co) return json({ ok: true, document: { number, service: `Certificate of a ${ENTITIES[co.entity]?.name || "company"}`, agency: "Company registry", name: co.name, status: co.status !== "active" ? "expired" : co.sales_stopped_at ? "suspended" : "valid", issued: day(co.created_at), expires: null } });
+  const [card] = await sql`SELECT name, status, issued_at FROM gov_ids WHERE number = ${number}`;
+  if (card) return json({ ok: true, document: { number, service: "GalaxySMP ID", agency: "DMV", name: card.name, status: card.status === "valid" ? "valid" : "revoked", issued: day(card.issued_at), expires: null } });
+  const [r] = await sql`SELECT r.*, c.name AS agency FROM gov_requests r JOIN companies c ON c.id = r.agency_id WHERE r.number = ${number}`;
   if (!r) throw new HttpError(404, "No document has that number.");
   const d = shapeRequest(r);
   return json({ ok: true, document: { number: d.number, service: d.service, agency: d.agency, name: d.name, status: d.status === "approved" ? "valid" : d.status, issued: day(d.at), expires: d.expiresAt ? day(d.expiresAt) : null } });
