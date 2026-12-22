@@ -37,7 +37,9 @@ const reduced = () => Boolean(reducedQuery?.matches);
 // ===================================================================
 // Pieces of a card
 // ===================================================================
-const kicker = (t) => h("p", { class: "gwr-k", text: t });
+const kicker = (t) => h("p", { class: "gwr-k", text: t });          // the title of a card, in a white oval
+// the year in big glossy pieces: a drop, a cushion, a ball and a tile
+const yearPieces = (period) => { const y = /\d{4}/.exec(period.title)?.[0] || "2026"; return h("div", { class: "gwr-year", role: "img", "aria-label": y }, ...[...y].map((n, k) => h("span", { class: `p${k}`, "aria-hidden": "true" }, h("b", { text: n }))), ...[0, 1, 2].map((k) => h("i", { class: `s${k}`, "aria-hidden": "true" }))); };
 const head = (t, cls = "") => h("h2", { class: `gwr-h ${cls}`, text: t });
 const line = (t) => h("p", { class: "gwr-line", text: t });
 const facts = (...rows) => { const r = rows.filter(Boolean); return r.length ? h("dl", { class: "gwr-facts" }, ...r.map(([k, v]) => h("div", {}, h("dt", { text: k }), h("dd", { text: v })))) : null; };
@@ -109,10 +111,10 @@ function buildSlides(d, period) {
   const play = me && !me.quiet;
 
   if (!me) {
-    add("cobalt", () => [kicker(period.title), h("h1", { class: "gwr-title", text: year ? `GalaxySMP's ${period.short}` : `GalaxySMP in ${period.range}` }),
+    add("cobalt", () => [yearPieces(period), kicker("Wrapped"), h("h1", { class: "gwr-title words", text: year ? `GalaxySMP's ${period.short}` : `GalaxySMP in ${period.range}` }),
       line(d.linked ? "You didn't play in this period, but here's how the server did." : "Link your Minecraft account (type /link in game) to get your own recap. Here's how the server did.")], { intro: true });
   } else {
-    add("cherry", () => [kicker(period.title), h("h1", { class: "gwr-title", text: me.name }),
+    add("cherry", () => [yearPieces(period), kicker("Wrapped"), h("h1", { class: "gwr-title", text: me.name }),
       line(year ? `This was your ${period.short} on GalaxySMP.${me.since ? ` You've been here since ${monthYear(me.since)}.` : ""}` : `Here's your ${period.range} on GalaxySMP.`)], { intro: true });
   }
   if (me && me.quiet) {
@@ -258,7 +260,7 @@ function play(d, period, onClose) {
     const r = el.getBoundingClientRect(), rw = still ? r.width : w, rh = still ? r.height : ht;
     glass.shape({ left: s.left + (s.width - rw) / 2, top: midY - rh / 2, width: rw, height: rh }, now);
   }
-  function fill(pal, children, dir) {
+  function fill(pal, children, dir, rays = false) {
     const old = cur?.el;
     const ink = PALETTES[pal][4];
     ov.dataset.ink = ink === "#ffffff" ? "light" : "dark";
@@ -272,7 +274,7 @@ function play(d, period, onClose) {
     }
     cur = { ...cur, el };
     stage.append(el);
-    glass.colors(pal); fit(!old); if (old) glass.nudge(dir);
+    glass.colors(pal, rays); fit(!old); if (old) glass.nudge(dir);
     el.querySelectorAll(".gwr-big").forEach((b) => b._count?.());
     return el;
   }
@@ -311,7 +313,7 @@ function play(d, period, onClose) {
   function ask(s, dir) {
     cur.asking = true;
     const n = slides.filter((x) => x.q).indexOf(s) + 1;
-    fill(s.qpal, [kicker(`Question ${n} of ${questions}`), head(s.q.ask), ...makeQuiz(s.q, { sfx, done: (r) => { answers.set(r.id, r); picture = null; cur.asking = false; cur.settled = true; glass.nudge(1, 0.7); wait(() => answer(s), 1500); } })], dir);
+    fill(s.qpal, [h("h2", { class: "gwr-k ask", text: s.q.ask }), h("p", { class: "gwr-count", text: `Question ${n} of ${questions}` }), ...makeQuiz(s.q, { sfx, done: (r) => { answers.set(r.id, r); picture = null; cur.asking = false; cur.settled = true; glass.nudge(1, 0.7); wait(() => answer(s), 1500); } })], dir);
   }
   function scoreBody() {
     const list = [...answers.values()], right = list.filter((r) => r.ok).length;
@@ -331,10 +333,10 @@ function play(d, period, onClose) {
     cur = { el: cur?.el, s };
     setSegs();
     prevTap.disabled = i === 0;
-    if (s.share) fill(s.pal, shareBody(), dir);
-    else if (s.score) { fill(s.pal, scoreBody(), dir); run(s.ms); }
+    if (s.share) fill(s.pal, shareBody(), dir, true);
+    else if (s.score) { fill(s.pal, scoreBody(), dir, true); run(s.ms); }
     else if (s.intro) {
-      fill(s.pal, [...s.body(), h("button", { class: "gwr-btn", type: "button", text: "Let's go", onclick: () => { music.start(); sfx.unlock(); sfx.drop(); show(1); } })], dir);
+      fill(s.pal, [...s.body(), h("button", { class: "gwr-btn", type: "button", text: "Let's go", onclick: () => { music.start(); sfx.unlock(); sfx.drop(); show(1); } })], dir, true); cur.el.classList.add("intro"); fit(true);
     } else if (s.q && !answers.has(s.q.id)) ask(s, dir);
     else answer(s, dir);
   }
@@ -445,7 +447,7 @@ async function load() {
     h("p", { text: featured ? "How well do you know yourself? Guess your own numbers, then see how you really played." : "Every two months you get a recap of what you did on GalaxySMP, and every December a big one for the whole year." }),
     featured ? h("button", { class: "gwr-btn", type: "button", text: "Play my recap", onclick: (e) => open(featured.key, e.currentTarget) })
       : d.next ? h("p", { class: "gwr-next", text: `Next: ${d.next.title}, out ${longDay(d.next.release)}` }) : null);
-  const hero = h("section", { class: "gwr-hero" }, cv, box);
+  const hero = h("section", { class: "gwr-hero" }, cv, yearPieces({ title: featured?.title || d.next?.title || "" }), box);
   const row = (p) => h("button", { class: "gwr-row", type: "button", onclick: (e) => open(p.key, e.currentTarget) }, h("i", { "aria-hidden": "true", style: `--a:${PALETTES[p.kind === "year" ? "cherry" : ["sky", "mint", "butter", "rose", "ember", "cobalt"][Math.floor((Number(p.key.slice(5)) || 1) / 2)]][0]};--b:${PALETTES[p.kind === "year" ? "cherry" : ["sky", "mint", "butter", "rose", "ember", "cobalt"][Math.floor((Number(p.key.slice(5)) || 1) / 2)]][1]}` }), h("span", {}, h("b", { text: p.title }), h("small", { text: p.range })));
   const others = d.periods.filter((p) => p.key !== d.featured);
   const past = others.length ? h("section", { class: "panel gwr-panel" }, h("h2", { text: "Past recaps" }), h("div", { class: "gwr-list" }, ...others.map(row))) : null;
@@ -460,7 +462,7 @@ async function load() {
 
   heroGlass = new Glass(cv, { still: reduced(), set: "hero" });
   hero.classList.toggle("flat", !heroGlass.ok);
-  heroGlass.colors("cherry");
+  heroGlass.colors("cherry", true);
   const place = () => { const a = hero.getBoundingClientRect(), b = box.getBoundingClientRect(); heroGlass.resize(); heroGlass.shape({ left: b.left - a.left, top: b.top - a.top, width: b.width, height: b.height }, true); };
   place();
   if ("ResizeObserver" in window) new ResizeObserver(place).observe(hero); else window.addEventListener("resize", place);

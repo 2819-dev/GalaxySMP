@@ -14,7 +14,7 @@ export function shareCanvas({ name, period, big, rows, type, quiz, palette = "co
   const cv = document.createElement("canvas");
   const glass = new Glass(cv, { still: true, scale: 1, seed: 11 });
   if (glass.ok) {
-    glass.radius = 84; glass.resize(W, H); glass.colors(palette); glass.shape(card);
+    glass.radius = 84; glass.resize(W, H); glass.colors(palette, true); glass.shape(card);
     g.drawImage(cv, 0, 0, W, H); glass.stop();
   } else {
     g.fillStyle = tint; g.globalAlpha = 0.8; g.beginPath(); g.roundRect?.(card.left, card.top, card.width, card.height, 84); g.fill(); g.globalAlpha = 1;
@@ -28,9 +28,9 @@ export function shareCanvas({ name, period, big, rows, type, quiz, palette = "co
     g.textAlign = align; g.fillStyle = col; g.globalAlpha = alpha; g.fillText(str, x, y); g.globalAlpha = 1;
   };
   const L = 140, R = W - 140, ROOM = R - L;
+  g.fillStyle = "#fff"; g.strokeStyle = "#111"; g.lineWidth = 6; g.beginPath(); g.ellipse(W / 2, 138, 430, 82, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  text(`GALAXY WRAPPED ${period.toUpperCase()}`, W / 2, 158, 58, { weight: 900, align: "center", col: "#111", max: 700 });
   g.shadowColor = "rgba(0,0,0,.22)"; g.shadowBlur = 24;
-  text("Galaxy Wrapped", 80, 170, 54, { font: HEAD, weight: 700, col: "#ffffff" });
-  text(period, W - 80, 170, 44, { weight: 700, align: "right", col: "#ffffff" });
   text("galaxymc.us/wrapped", W / 2, 1800, 44, { weight: 700, align: "center", col: "#ffffff" });
   g.shadowBlur = 0;
   text(name, L, 380, 62, { font: HEAD, weight: 700, max: ROOM });

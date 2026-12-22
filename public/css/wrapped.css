@@ -8,6 +8,7 @@
 .gwr-hero { position: relative; overflow: hidden; border-radius: 34px; margin: 8px 0 18px; min-height: 440px; padding: 28px; display: grid; align-items: center; background: linear-gradient(120deg, #e3163f, #ff7a3d); }
 .gwr-hero-card { position: relative; width: min(400px, 100%); box-sizing: border-box; padding: 34px 32px; border-radius: 34px; color: #fff; font-family: var(--body); }
 .gwr-hero h1 { font: 700 clamp(1.75rem, 5vw, 2.3rem)/1.12 var(--head); letter-spacing: -.03em; margin: 0 0 14px; color: #fff; text-wrap: balance; }
+.gwr-hero > .gwr-year { position: absolute; right: 56px; top: 50%; margin-top: -125px; }
 .gwr-hero p { margin: 0 0 24px; font-size: 1.05rem; line-height: 1.5; color: #fff; }
 .gwr-hero .gwr-next { margin: 0; font-weight: 700; }
 .gwr-hero.flat .gwr-hero-card, .gwr-overlay.flat .gwr-card { background: color-mix(in srgb, var(--tint, #8f0a2c) 82%, transparent); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
@@ -58,12 +59,31 @@ body.gwr-open { overflow: hidden; }
 
 /* type */
 .gwr-card p, .gwr-card h1, .gwr-card h2, .gwr-card ul, .gwr-card ol, .gwr-card dl, .gwr-card dd { margin: 0; padding: 0; color: inherit; }
-.gwr-k { font-weight: 650; font-size: 1.02rem; margin-bottom: auto !important; }
+.gwr-card .gwr-k { align-self: center; margin-bottom: auto; padding: 15px 38px; border-radius: 50%; background: #fff; color: #111; border: 2.5px solid #111; font: 900 1.12rem/1.1 var(--body); letter-spacing: -.01em; text-transform: uppercase; text-align: center; text-wrap: balance; }
+.gwr-card .gwr-k.ask { align-self: stretch; margin-bottom: 0; padding: 24px 44px; font-size: 1.32rem; line-height: 1.12; text-transform: none; font-weight: 850; }
+.gwr-count { align-self: center; font-weight: 650; margin-bottom: auto !important; }
+/* the site's own heading font is set with !important, so this has to be too */
+.gwr-card .gwr-h, .gwr-card .gwr-title, .gwr-card .gwr-k { font-family: var(--body) !important; font-weight: 900 !important; }
+/* the year in glossy pieces */
+.gwr-year { position: relative; width: 268px; height: 250px; align-self: center; flex: none; }
+.gwr-year span { position: absolute; width: 124px; height: 124px; display: grid; place-items: center; animation: gwr-float 9s ease-in-out calc(var(--n) * -2.3s) infinite; }
+.gwr-year b { font: 800 4.9rem/1 var(--head); letter-spacing: -.05em; }
+.gwr-year span::after { content: ""; position: absolute; inset: 5px; border-radius: inherit; pointer-events: none; background: radial-gradient(60% 34% at 40% 9%, rgba(255, 255, 255, .85), transparent), radial-gradient(70% 24% at 62% 100%, rgba(255, 255, 255, .5), transparent); }
+.gwr-year .p0 { --n: 0; --r: -9deg; left: 8px; top: 0; border-radius: 58% 42% 52% 48% / 46% 55% 45% 54%; color: #2d1700; background: linear-gradient(150deg, #ffe88a, #ffc21a 55%, #ff9a2e); box-shadow: inset -8px -10px 18px rgba(190, 70, 0, .45), inset 5px 6px 12px rgba(255, 255, 255, .8), 0 16px 30px rgba(70, 0, 20, .32); }
+.gwr-year .p1 { --n: 1; --r: 8deg; right: 6px; top: 18px; border-radius: 38px; color: #fff; background: linear-gradient(150deg, #6ee9b4, #0fa98f 60%, #057a6e); box-shadow: inset -8px -10px 18px rgba(0, 60, 60, .5), inset 5px 6px 12px rgba(255, 255, 255, .65), 0 16px 30px rgba(70, 0, 20, .32); }
+.gwr-year .p2 { --n: 2; --r: -7deg; left: 0; bottom: 0; border-radius: 50%; color: #fff; background: radial-gradient(circle at 36% 28%, #79a8ff, #2147f0 52%, #0a1a8c); box-shadow: inset -8px -10px 20px rgba(0, 5, 70, .6), inset 4px 5px 12px rgba(255, 255, 255, .5), 0 16px 30px rgba(70, 0, 20, .32); }
+.gwr-year .p3 { --n: 3; --r: 11deg; right: 14px; bottom: 2px; border-radius: 20px; color: #45061f; background: linear-gradient(140deg, #fff 0, #ffc3da 30%, #e9d4ff 55%, #ff9cc2 80%, #fff); box-shadow: inset 0 0 0 5px rgba(255, 255, 255, .75), inset -5px -7px 14px rgba(190, 30, 100, .3), 0 16px 30px rgba(70, 0, 20, .32); }
+.gwr-year i { position: absolute; width: 38px; height: 38px; background: #fff; clip-path: polygon(50% 0, 55% 45%, 100% 50%, 55% 55%, 50% 100%, 45% 55%, 0 50%, 45% 45%); animation: gwr-twinkle 4.5s ease-in-out infinite; }
+.gwr-year .s0 { left: -18px; top: 96px; } .gwr-year .s1 { right: -16px; top: -8px; animation-delay: -1.5s; } .gwr-year .s2 { right: -22px; bottom: 26px; width: 24px; height: 24px; animation-delay: -3s; }
+@keyframes gwr-float { 0%, 100% { transform: rotate(var(--r)) translateY(4px); } 50% { transform: rotate(calc(var(--r) + 4deg)) translateY(-6px); } }
+@keyframes gwr-twinkle { 0%, 100% { transform: scale(.75); opacity: .7; } 50% { transform: scale(1.1) rotate(20deg); opacity: 1; } }
+.gwr-card.intro { gap: 14px; } .gwr-card.intro .gwr-k { margin: -34px 0 auto; transform: rotate(-3deg); padding: 13px 46px; font-size: 2rem; position: relative; }
+.gwr-card.intro .gwr-title { font-size: 2.5rem; }
 .gwr-title, .gwr-h, .gwr-num { font-family: var(--head); font-weight: 700; letter-spacing: -.04em; }
 .gwr-title { font-size: 3.1rem; line-height: 1.05; overflow: hidden; padding-bottom: .1em !important; }
-.gwr-h { font-size: 2.05rem; line-height: 1.12; text-wrap: balance; }
-.gwr-h.xl { font-size: 2.6rem; line-height: 1.08; }
-.gwr-h.name { white-space: nowrap; overflow: hidden; padding-bottom: .12em !important; }
+.gwr-h, .gwr-title.words { font: 900 2.2rem/1.04 var(--body); letter-spacing: -.035em; text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; }
+.gwr-h.xl { font-size: 2.9rem; line-height: 1; }
+.gwr-h.name { text-transform: none; white-space: nowrap; overflow: hidden; padding-bottom: .12em !important; }
 .gwr-big { display: flex; flex-direction: column; gap: 6px; }
 .gwr-num { display: block; max-width: 100%; font-size: 6rem; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gwr-big.small .gwr-num { font-size: 3.4rem; }
@@ -80,7 +100,7 @@ body.gwr-open { overflow: hidden; }
 .gwr-table li > span:first-child { flex: 1; min-width: 0; }
 .gwr-table li > span:last-child { font-weight: 750; font-variant-numeric: tabular-nums; }
 .gwr-table b, .gwr-table small { display: block; overflow-wrap: anywhere; } .gwr-table b { font-size: 1.1rem; } .gwr-table small { font-size: .9rem; font-weight: 500; }
-.gwr-table.ranked li::before { counter-increment: r; content: counter(r); font: 700 1.35rem var(--head); width: 1.3em; }
+.gwr-table.ranked li::before { counter-increment: r; content: counter(r); font: italic 900 1.4rem/38px var(--body); width: 38px; height: 38px; margin-right: 0; text-align: center; border-radius: 9px; background: #111; color: #fff; }
 .gwr-table li.me { margin: 0 -14px; padding: 4px 14px; border: 0; border-radius: 18px; background: color-mix(in srgb, currentColor 16%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4); }
 .gwr-table li.me + li { border-color: transparent; }
 .gwr-names { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; font: 600 1.35rem/1.4 var(--head); letter-spacing: -.02em; }
@@ -167,5 +187,5 @@ body.gwr-open { overflow: hidden; }
 .gwr-actions .gwr-btn { min-height: 48px; padding: 0 20px; font-size: 1rem; }
 
 @media (max-width: 400px) { .gwr-card { padding: 28px 24px; } .gwr-num { font-size: 5rem; } .gwr-hero { padding: 16px; } .gwr-hero-card { padding: 28px 24px; } }
-@media (max-width: 640px) { .gwr-hero { min-height: 520px; align-items: end; } }
+@media (max-width: 760px) { .gwr-hero { min-height: 560px; align-items: end; } .gwr-hero > .gwr-year { right: auto; left: 50%; margin: 0 0 0 -134px; top: 26px; } }
 @media (prefers-reduced-motion: reduce) { .gwr-overlay, .gwr-overlay *:not(.gwr-segs i), .gwr-hero * { animation: none !important; transition: none !important; } }

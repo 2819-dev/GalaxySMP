@@ -19,7 +19,7 @@ export const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [((n 
 const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
 const FRAG = `
 precision highp float;
-uniform vec2 uR; uniform float uD, uT, uCr, uOn;
+uniform vec2 uR; uniform float uD, uT, uCr, uOn, uRay;
 uniform vec3 uA, uB, uC, uK, uG[6];
 uniform vec4 uCard;                       // middle x, middle y, half width, half height (CSS pixels)
 
@@ -29,7 +29,11 @@ vec3 field(vec2 p) {                      // the colour behind everything: two c
   float r = sin(q.y * 2.0 - q.x * 1.3 + uT * .10 + 1.3 * sin(q.x * 1.1 - uT * .06));
   vec3 c = mix(uA, uB, smoothstep(.2, .95, a));
   c = mix(c, uC, smoothstep(.52, .74, r) * smoothstep(1.12, .70, r) * .62);
-  return mix(c, uA * .78, smoothstep(-.35, -1., r) * .45);
+  c = mix(c, uA * .78, smoothstep(-.35, -1., r) * .45);
+  if (uRay < .01) return c;
+  float an = atan(p.y + .15, p.x), l = length(p + vec2(0., .15));        // a burst of light from the middle (first and last cards)
+  float beam = pow(max(0., sin(an * 7. + uT * .05) * sin(an * 4. - uT * .035 + 1.)), 7.) + pow(max(0., sin(an * 11. - uT * .04 + 2.)), 40.) * .7;
+  return mix(c, mix(uC, vec3(1.), .5), uRay * (beam * smoothstep(.15, .9, l) * .75 + .30 * exp(-l * 1.6)));
 }
 float drops(vec2 p) {                     // distance to the drops; they melt together when they meet
   float d = 9.;
@@ -84,7 +88,7 @@ void main() {
     col = mix(scene(p, 0.), k, smoothstep(.6, -.6, sd));
   }
   float z = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-  gl_FragColor = vec4(col + (z - .5) / 160., 1.);
+  gl_FragColor = vec4(col + (z - .5) / 26., 1.);
 }`;
 
 const SETS = {        // where the drops live: [x, y, size, sway x, sway y, speed], in units of about half a screen
@@ -96,7 +100,7 @@ export class Glass {
   constructor(canvas, { still = false, set = "story", scale = null, seed = 0 } = {}) {
     this.cv = canvas; this.still = still; this.set = SETS[set]; this.t = 8 + seed; this.scale = scale;
     this.cur = null; this.to = null; this.card = null; this.goal = null; this.vel = [0, 0, 0, 0]; this.radius = 34;
-    this.kick = 0; this.turn = 0; this.running = false; this.pt = [0, 0]; this.ptTo = [0, 0];
+    this.kick = 0; this.turn = 0; this.ray = 0; this.rayTo = 0; this.running = false; this.pt = [0, 0]; this.ptTo = [0, 0];
     const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "low-power" });
     if (!gl) return;
     const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
@@ -109,7 +113,7 @@ export class Glass {
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, "a");
     gl.vertexAttribPointer(gl.getAttribLocation(pr, "a"), 2, gl.FLOAT, false, 0, 0);
     this.gl = gl; this.u = {};
-    for (const n of ["uR", "uD", "uT", "uCr", "uOn", "uA", "uB", "uC", "uK", "uG", "uCard"]) this.u[n] = gl.getUniformLocation(pr, n);
+    for (const n of ["uR", "uD", "uT", "uCr", "uOn", "uA", "uB", "uC", "uK", "uG", "uCard", "uRay"]) this.u[n] = gl.getUniformLocation(pr, n);
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.pause(); this.gl = null; });
     this.resize();
   }
@@ -123,7 +127,9 @@ export class Glass {
     this.gl.viewport(0, 0, this.cv.width, this.cv.height);
     if (!this.running) this.draw();
   }
-  colors(name) {
+  colors(name, rays = false) {
+    this.rayTo = rays ? 1 : 0;
+    if (!this.cur || this.still) this.ray = this.rayTo;
     this.to = PALETTES[name].slice(0, 4).map(rgb);
     if (!this.cur || this.still) this.cur = this.to.map((c) => [...c]);
     if (!this.running) this.draw();
@@ -147,6 +153,7 @@ export class Glass {
     this.turn += this.kick * dt * 1.6; this.kick *= Math.exp(-dt * 1.7); this.turn *= Math.exp(-dt * 0.35);
     for (let k = 0; k < 2; k++) this.pt[k] += (this.ptTo[k] - this.pt[k]) * Math.min(1, dt * 1.5);
     if (this.cur && this.to) for (let c = 0; c < 4; c++) for (let k = 0; k < 3; k++) this.cur[c][k] += (this.to[c][k] - this.cur[c][k]) * Math.min(1, dt * 4.2);
+    this.ray += (this.rayTo - this.ray) * Math.min(1, dt * 3);
     if (this.card && this.goal) for (let k = 0; k < 4; k++) {
       this.vel[k] += ((this.goal[k] - this.card[k]) * 190 - this.vel[k] * 19) * dt;
       this.card[k] += this.vel[k] * dt;
@@ -163,7 +170,7 @@ export class Glass {
       if (flip) [px, py] = [py * Math.min(1.15, wide * 0.72), px];
       g[k * 3] = px * ca - py * sa; g[k * 3 + 1] = px * sa + py * ca; g[k * 3 + 2] = r * (1 + 0.05 * Math.sin(this.t * sp * 1.3 + k));
     });
-    gl.uniform2f(u.uR, this.w, this.h); gl.uniform1f(u.uD, this.d); gl.uniform1f(u.uT, this.t); gl.uniform1f(u.uCr, this.radius);
+    gl.uniform2f(u.uR, this.w, this.h); gl.uniform1f(u.uD, this.d); gl.uniform1f(u.uT, this.t); gl.uniform1f(u.uCr, this.radius); gl.uniform1f(u.uRay, this.ray);
     gl.uniform1f(u.uOn, this.card ? 1 : 0); gl.uniform4fv(u.uCard, this.card || [0, 0, 0, 0]); gl.uniform3fv(u.uG, g);
     gl.uniform3fv(u.uA, this.cur[0]); gl.uniform3fv(u.uB, this.cur[1]); gl.uniform3fv(u.uC, this.cur[2]); gl.uniform3fv(u.uK, this.cur[3]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

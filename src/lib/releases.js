@@ -2414,6 +2414,11 @@ Also new: holiday greetings and decorations on the Main Menu, a notice when a se
 
 Your 2026 Wrapped and your past recaps all have the new design. Watch them at galaxymc.us/wrapped.`,
   },
+  {
+    id: "2026-12-22-wrapped-year",
+    title: "Galaxy Wrapped: finishing touches",
+    body: "Galaxy Wrapped now opens with your year in big glossy pieces and a burst of light. Card titles and questions sit in bold white ovals, headlines are larger, and the share picture matches.",
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).
