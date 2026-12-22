@@ -10,6 +10,7 @@
 // rewards queue, and every change of shared state is ONE statement guarded by the state we read, so a double click or two buyers at once
 // can never take the same stock, coupon use, gift credit or refund twice. An order first becomes a 'paying' reservation; if anything fails
 // the reservation is released in one statement (stock, coupon use and gift credit come back, nothing is paid out).
+import { salesOpen } from "../lib/entity.js";
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { requireUser } from "../lib/auth.js";
@@ -158,6 +159,7 @@ async function buildQuote(env, sql, who, body, { soft = false } = {}) {
   if (p.stock != null && p.stock <= 0) problems.push("Sold out.");
   else if (p.stock != null && p.stock < qty) problems.push(`Only ${p.stock} left.`);
   if (c.frozen_at) problems.push("This store is paused by staff.");
+  if (c.sales_stopped_at) problems.push("This store can't sell right now: the company has an overdue filing.");
   if (who.xuid && (await isLeaderOf(sql, c, who.xuid))) problems.push("You run this company, so you can't buy from it.");
   const promo = (await promoMap(sql, [p.id])).get(p.id) || 0;
   let coupon = null, couponError = "", gift = null, giftError = "";
@@ -214,7 +216,7 @@ async function placeOrderInner(env, sql, who, body, via = {}) {
   if (q.couponError && body.coupon) throw new HttpError(400, q.couponError);   // a code the buyer typed but that can't apply: never pay without it silently
   if (q.giftError && body.giftCode) throw new HttpError(400, q.giftError);
   if (body.expectTotal != null && Number(body.expectTotal) !== price.total) throw new PriceChanged(409, "The price changed while you were looking. Please check the new total.", { quote: quoteShape(q) });
-  await loadActive(sql, p.company_id);   // a frozen company can't sell
+  salesOpen(await loadActive(sql, p.company_id));   // a frozen company, or one with an overdue filing, can't sell
   await ensureMeta(sql, p.id);
   const note = await text(sql, body.note, 200, "Note");
   // 1. the order itself, as a 'paying' reservation, with the daily cap checked in the same statement
@@ -403,7 +405,7 @@ const CARD_SQL = (sql, { cid, q, category, min, max, sale, sort, limit: lim, off
            (SELECT count(*)::int FROM biz_wishlist w WHERE w.product_id = p.id) AS hearts,
            EXISTS (SELECT 1 FROM biz_wishlist w WHERE w.product_id = p.id AND w.xuid = ${xuid}) AS hearted
       FROM company_products p JOIN companies c ON c.id = p.company_id LEFT JOIN biz_product_meta m ON m.product_id = p.id
-     WHERE c.status = 'active' AND c.frozen_at IS NULL AND COALESCE(m.listed, true) AND p.price_cents >= ${LIMITS.minPrice}
+     WHERE c.status = 'active' AND c.frozen_at IS NULL AND c.sales_stopped_at IS NULL AND COALESCE(m.listed, true) AND p.price_cents >= ${LIMITS.minPrice}
        AND (${cid}::bigint = 0 OR c.id = ${cid}::bigint) AND (${cid}::bigint <> 0 OR c.visibility = 'public')
        AND (${ids === null}::boolean OR p.id = ANY(${ids || []}::bigint[]))
        AND (${q}::text = '' OR p.name ILIKE '%' || ${q}::text || '%' OR c.name ILIKE '%' || ${q}::text || '%' OR COALESCE(m.description, '') ILIKE '%' || ${q}::text || '%')
@@ -455,7 +457,7 @@ export async function storeView(request, env, ctx, url, params) {
   const leader = await isLeaderOf(sql, c, who.xuid);
   const sales = await sql`SELECT p.name, p.pct, p.ends_at FROM biz_promos p WHERE p.company_id = ${cid} AND p.active AND p.starts_at <= now() AND p.ends_at > now() ORDER BY p.ends_at LIMIT 3`;
   return json({
-    ok: true, canBuy: Boolean(who.xuid) && !leader && !c.frozen_at, frozen: Boolean(c.frozen_at), isTeam: leader, linked: Boolean(who.xuid),
+    ok: true, canBuy: Boolean(who.xuid) && !leader && !c.frozen_at && !c.sales_stopped_at, frozen: Boolean(c.frozen_at), isTeam: leader, linked: Boolean(who.xuid),
     company: { id: Number(c.id), name: c.name, ticker: c.ticker, emoji: c.emoji || "", tagline: c.tagline || "", cover: c.cover || "", accent: c.accent || "", description: c.description || "", founder: c.owner_name },
     stats: { sold: Number(st.sold), rating: st.rating == null ? 0 : Math.round(st.rating * 10) / 10, reviews: Number(st.rcount) },
     sales: sales.map((s) => ({ name: s.name, pct: Number(s.pct), endsAt: s.ends_at })), categories: CATEGORIES,
@@ -486,7 +488,7 @@ export async function productView(request, env, ctx, url, params) {
     company: { id: Number(c.id), name: c.name, ticker: c.ticker, emoji: c.emoji || "" },
     images: images.map((i) => `/api/biz/images/${Number(i.image_id)}`),
     reviews: reviews.map((r) => ({ id: Number(r.id), name: r.buyer_name, rating: r.rating, body: r.body, reply: r.reply, repliedAt: r.replied_at, at: r.created_at, mine: Boolean(who.xuid) && r.buyer_xuid === who.xuid })),
-    canBuy: Boolean(who.xuid) && !leader && !c.frozen_at && p.listed, isTeam: leader, linked: Boolean(who.xuid),
+    canBuy: Boolean(who.xuid) && !leader && !c.frozen_at && !c.sales_stopped_at && p.listed, isTeam: leader, linked: Boolean(who.xuid),
     canReview: Number(buyer[0].bought) > 0 && !Number(buyer[0].reviewed), sub: buyer[0].sub || null,
   });
 }

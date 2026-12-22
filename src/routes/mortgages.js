@@ -11,6 +11,7 @@
 // back: the game asks for the list (POST /api/plugin/bank/mortgages), takes the plot from the owner, lists it for sale
 // for the bank, and reports it; the mortgage then closes as foreclosed. Selling the plot pays the bank.
 // Only the game can open or cancel a mortgage (fromGame), so a mortgage always comes with a plot.
+import { requireId } from "../lib/entity.js";
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { dollars } from "./stocks.js";
@@ -39,6 +40,7 @@ export async function mortgageOffer(sql, xuid) {
   const bankName = lend.bank ? lend.bank.name : "Galaxy Bank";
   let blocked = null;
   if (!cfg.loansOn) blocked = "The bank isn't lending right now.";
+  else if (await requireId(sql, xuid, "get a mortgage").then(() => false, (e) => { blocked = e.message; return true; })) { /* blocked says why */ }
   else if (downBp == null) blocked = `Mortgages need a Fair credit score or better. Yours is ${score} (${b.name}).`;
   else if (bad) blocked = "You have a loan in default. Pay it off first.";
   else if (n >= MORTGAGE_MAX_OPEN) blocked = `You have ${MORTGAGE_MAX_OPEN} mortgages. Pay one off first.`;

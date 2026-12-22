@@ -12,7 +12,7 @@
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
-import { me, linked, loadActive, canSee, dollars } from "./stocks.js";
+import { me, linked, loadActive, canSee, dollars, sharesOpen } from "./stocks.js";
 import { playerAccounts, companyAccount, tell } from "./bank.js";
 import { government } from "./banks.js";
 import { FOUNDER_LOCK_DAYS, founderMinKeepAt } from "../../public/js/stock-math.js";
@@ -97,6 +97,7 @@ export async function placeOffer(request, env, ctx, url, params) {
   const id = Number(c.id);
   if (c.institution) throw new HttpError(403, "Banks, card networks and the government aren't traded on the stock market.");
   if (side === "bid" && !(await canSee(sql, c, who.xuid))) throw new HttpError(403, "This company is private. Ask its Founder for an invite to buy shares.");
+  if (side === "bid" || c.entity === "sole") await sharesOpen(sql, c, who.xuid);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM stock_offers WHERE xuid = ${who.xuid} AND status = 'open'`;
   if (n >= MAX_OFFERS) throw new HttpError(429, `You can have ${MAX_OFFERS} open offers at once. Cancel one first.`);
 

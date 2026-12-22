@@ -17,7 +17,7 @@ import { government } from "./banks.js";
 export const CATEGORIES = [["projects", "Town projects"], ["works", "Public works"], ["events", "Events and prizes"], ["salaries", "Salaries"], ["agencies", "Agency funding"], ["grants", "Business grants"], ["other", "Other"]];
 const CAT = Object.fromEntries(CATEGORIES);
 // where the government's money comes from (bank_tx kinds on its account)
-const INCOME_NAMES = { "property tax": "Property tax", "trading tax": "Stock trading tax", "agent license": "Real estate licenses", fine: "Police fines, bail and court fees", fee: "Fees and licenses", town: "Town utilities and upgrades", "sales tax": "Sales tax", agency: "Returned by agencies", deposit: "Added by the government", received: "Received", transfer: "Transfers" };
+const INCOME_NAMES = { "property tax": "Property tax", "trading tax": "Stock trading tax", "agent license": "Real estate licenses", fine: "Police fines, bail and court fees", fee: "Fees and licenses", town: "Town utilities and upgrades", "sales tax": "Sales tax", "income tax": "Company income tax", agency: "Returned by agencies", deposit: "Added by the government", received: "Received", transfer: "Transfers" };
 const OUT_NAMES = { budget: "Budget spending", "owner draw": "Taken out by the government's Founder", sent: "Sent", transfer: "Transfers" };
 const MAX_OPEN_PROJECTS = 3;   // per town
 const num = (v) => Number(v || 0);

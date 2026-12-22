@@ -1,5 +1,6 @@
 // Business tools for companies: a public profile (emoji, tagline, where to find it), a product list, company news,
 // and a job board where players apply and the Founder (or a Manager / Recruiter) hires. Only hiring someone with a referral bonus moves money (it needs the game server).
+import { entityLimits } from "../../public/js/entity-math.js";
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
@@ -10,7 +11,7 @@ import { permsOf, recordHire, findReferral, claimReferral, undoReferral, referra
 import { MAX_QUESTIONS, MAX_QUESTION, MAX_ANSWER } from "../../public/js/industry-math.js";
 
 const optional = async (sql, v, max, label) => (String(v || "").trim() ? clean(sql, v, max, label) : "");   // empty is allowed
-const tierFor = async (env, sql, c) => BIZ_TIERS[c.institution === "agency" ? "pro" : await bizTier(env, sql, c.owner_xuid)];
+const tierFor = async (env, sql, c) => entityLimits(c.entity, BIZ_TIERS[c.institution === "agency" ? "pro" : await bizTier(env, sql, c.owner_xuid)]);
 
 async function log(sql, id, actor, action, detail = "") {
   await sql`INSERT INTO company_log (company_id, actor, action, detail) VALUES (${id}::bigint, ${actor}::text, ${action}::text, ${detail}::text)`;

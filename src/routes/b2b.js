@@ -1,6 +1,7 @@
 // Business to business: a board where companies offer and request things, invoices between companies,
 // partnerships, and customer reviews. Invoices are paid by the paying company's Founder from their in-game
 // balance (the server must be online); the money goes to the selling company's Founder, minus a 1% platform fee.
+import { salesOpenById } from "../lib/entity.js";
 import { getDb } from "../lib/db.js";
 import { companyIncome, assertBanked } from "./bank.js";
 import { json, readJson, HttpError } from "../lib/http.js";
@@ -113,6 +114,7 @@ export async function invoiceSend(request, env) {
   const T = await tierOfCompany(env, sql, from.id);
   if (!(amount >= 100 && amount <= T.invoiceMax)) throw new HttpError(400, `An invoice from a ${T.name} company is between $1 and ${dollars(T.invoiceMax)}.`);
   await assertBanked(sql, from.id, from.name || "Your company");
+  await salesOpenById(sql, from.id);
   const note = String(body.note || "").trim() ? await clean(sql, body.note, 100, "Note") : "";
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_invoices WHERE from_id = ${from.id} AND status = 'pending'`;
   if (n >= MAX_PENDING_INVOICES) throw new HttpError(400, `You have ${MAX_PENDING_INVOICES} unpaid invoices out. Wait for them to be paid or cancel one.`);
@@ -129,6 +131,7 @@ export async function payInvoiceCore(env, sql, who, id) {
   if (!inv || inv.payer_xuid !== who.xuid) throw new HttpError(404, "That invoice isn't addressed to a company you founded.");
   await assertNotFrozen(sql, inv.to_id); await assertNotFrozen(sql, inv.from_id);
   await assertBanked(sql, Number(inv.from_id), inv.seller_name_co);
+  await salesOpenById(sql, inv.from_id);
   const claim = await sql`UPDATE company_invoices SET status = 'paying' WHERE id = ${id} AND status = 'pending' RETURNING id`;
   if (!claim.length) throw new HttpError(409, "That invoice was already handled.");
   const amount = Number(inv.amount_cents), fee = Math.round(amount * BIZ_TIERS[await bizTier(env, sql, inv.seller_xuid)].invoiceFee);

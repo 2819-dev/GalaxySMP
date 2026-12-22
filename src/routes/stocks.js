@@ -22,6 +22,8 @@ import {
   TICKER_RE, filingFee, INDUSTRIES, BIZ_TIERS, quoteBuy, quoteSell, spot, maxBuy, MAX_PER_TRADE,
   quoteBuyAt, quoteSellAt, maxBuyAt, founderMinKeepAt,
 } from "../../public/js/stock-math.js";
+import { entityOf, filingNumber, PERIOD_DAYS, MAX_OPEN_FILINGS } from "../../public/js/entity-math.js";
+import { notSole, requireId } from "../lib/entity.js";
 
 // How many companies a player can run: the plan (Free 1, Galaxy+ 3, Galaxy Pro+ 5) plus the slots bought in the Store. The owner has no limit.
 const PLAN_COMPANIES = { free: 1, plus: 3, pro: 5 };
@@ -106,7 +108,7 @@ function shape(c, extra = {}) {
   return {
     id: Number(c.id), name: c.name, ticker: c.ticker, kind: c.kind, description: c.description, owner: c.owner_name,
     price, change24: base > 0 ? (price - base) / base : 0, marketCap: price * Number(c.shares_total), reserve, pool, total: Number(c.shares_total),
-    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, scale: Number(c.share_scale || 1), institution: c.institution || null, maxBuy: maxBuyAt(pool, Number(c.share_scale || 1)), visibility: c.visibility || "public", industry: c.industry || "other", emoji: c.emoji || "", logo: c.logo || "", tagline: c.tagline || "", cover: c.cover || "", accent: c.accent || "", profitShare: Number(c.profit_share_bp || 0) / 100, ...extra,
+    volume24: Number(c.vol24 || 0), status: c.status, createdAt: c.created_at, scale: Number(c.share_scale || 1), institution: c.institution || null, entity: c.entity || null, entityNumber: c.entity_number || "", salesStopped: Boolean(c.sales_stopped_at), maxBuy: maxBuyAt(pool, Number(c.share_scale || 1)), visibility: c.visibility || "public", industry: c.industry || "other", emoji: c.emoji || "", logo: c.logo || "", tagline: c.tagline || "", cover: c.cover || "", accent: c.accent || "", profitShare: Number(c.profit_share_bp || 0) / 100, ...extra,
   };
 }
 
@@ -173,7 +175,7 @@ export async function listStocks(request, env) {
     s.tier = tierOf.get(r.owner_xuid) || "free";
     return s;
   });
-  const pub = companies.filter((c) => c.visibility === "public");
+  const pub = companies.filter((c) => c.visibility === "public" && (!c.entity || c.entity === "corp"));   // the stock market: corporations
   const cap = pub.reduce((a, c) => a + c.marketCap, 0);
   const capBefore = pub.reduce((a, c) => a + c.marketCap / (1 + c.change24 || 1), 0);
   const market = { companies: pub.length, cap, change24: capBefore > 0 ? (cap - capBefore) / capBefore : 0, volume24: pub.reduce((a, c) => a + c.volume24, 0),
@@ -231,7 +233,9 @@ export async function stockDetail(request, env, ctx, url, params) {
   });
 }
 
-// POST /api/stocks { name, ticker, kind, description, seed (cents) }
+// POST /api/stocks { name, ticker, kind, description, seed (cents), entity, industry, visibility }
+// A sole proprietorship starts right away. An LLC or a corporation is an application: the money is held until the
+// government approves it (registry.js) or it comes back.
 export async function foundCompany(request, env) {
   const sql = getDb(env);
   const who = linked(await me(request, env, sql));
@@ -246,45 +250,74 @@ export async function foundCompany(request, env) {
   await clean(sql, ticker, 5, "Ticker");
   const industry = INDUSTRIES.some(([k]) => k === body.industry) ? body.industry : "other";
   const visibility = body.visibility === "private" ? "private" : "public";
-  const p = { name, ticker, kind, description, seed: Math.floor(Number(body.seed)), industry, visibility };
+  // an older form (the game before 2.166) doesn't say: public companies were what corporations are now
+  const entity = entityOf(body.entity) ? body.entity : visibility === "public" ? "corp" : "llc";
+  const p = { name, ticker, kind, description, seed: Math.floor(Number(body.seed)), industry, visibility, entity };
   try { return json(await runFound(env, sql, who, p)); }
   catch (e) { if (e.offline) return enqueue(sql, who, "found", null, p, `start ${name} (${ticker})`); throw e; }
 }
 
-async function runFound(env, sql, who, { name, ticker, kind, description, seed, industry = "other", visibility = "public" }) {
+async function runFound(env, sql, who, p) {
+  const { name, ticker, seed, visibility = "public" } = p;
+  const entity = entityOf(p.entity) ? p.entity : visibility === "private" ? "llc" : "corp", E = entityOf(entity);
   if (!(seed >= SEED_MIN && seed <= SEED_MAX)) throw new HttpError(400, `Put in between ${dollars(SEED_MIN)} and ${dollars(SEED_MAX)} to start the company.`);
-  const [{ n }] = await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active' AND institution IS DISTINCT FROM 'agency'`;
+  await requireId(sql, who.xuid, "start a company");
+  const [{ n, soles, waiting }] = await sql`
+    SELECT count(*)::int AS n, count(*) FILTER (WHERE entity = 'sole')::int AS soles,
+           (SELECT count(*) FROM co_filings f WHERE f.xuid = ${who.xuid} AND f.kind = 'formation' AND f.status = 'pending')::int AS waiting
+      FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active' AND institution IS DISTINCT FROM 'agency'`;
+  if (entity === "sole" && soles) throw new HttpError(403, "You can have one sole proprietorship. Start an LLC, or turn the one you have into one.");
+  if (E.approval && waiting >= MAX_OPEN_FILINGS) throw new HttpError(429, `You have ${waiting} applications waiting. Wait for an answer first.`);
   const slots = await companySlots(env, sql, who.user.id, who.xuid);
-  if (slots.limit != null && n >= slots.limit) throw new HttpError(403, `You're using ${slots.limit === 1 ? "your only company slot" : `all ${slots.limit} of your company slots`}. Get more in the Store (Company slots, from $1.00), or upgrade to Galaxy+ (3) or Galaxy Pro+ (5).`);
-  const [dupe] = await sql`SELECT 1 AS x FROM companies WHERE ticker = ${ticker} OR lower(name) = lower(${name}) LIMIT 1`;
+  if (slots.limit != null && n + waiting >= slots.limit) throw new HttpError(403, `You're using ${slots.limit === 1 ? "your only company slot" : `all ${slots.limit} of your company slots`}${waiting ? " (applications that are waiting count too)" : ""}. Get more in the Store (Company slots, from $1.00), or upgrade to Galaxy+ (3) or Galaxy Pro+ (5).`);
+  const [dupe] = await sql`SELECT 1 AS x FROM companies WHERE ticker = ${ticker} OR lower(name) = lower(${name})
+                           UNION ALL SELECT 1 FROM co_filings WHERE kind = 'formation' AND status = 'pending' AND (ticker = ${ticker} OR lower(co_name) = lower(${name})) LIMIT 1`;
   if (dupe) throw new HttpError(409, "A company already uses that name or ticker.");
 
-  const fee = filingFee(seed);   // the filing fee leaves the economy
-  await debit(env, who.xuid, seed + fee, `Started ${ticker} (incl. ${dollars(fee)} filing fee)`);
-  const price = seed / POOL_START;
-  let created;
+  const fee = E.form, full = { ...p, entity, visibility };
+  await debit(env, who.xuid, seed + fee, `${E.approval ? "Applied to start" : "Started"} ${ticker} (incl. ${dollars(fee)} filing fee)`);
+  const registry = await import("./registry.js");
   try {
-    created = await sql`
+    if (E.approval) return await registry.fileFormation(env, sql, who, full, fee);
+    const id = await createCompany(sql, who, full, fee);
+    if (!id) throw new HttpError(409, "A company already uses that name or ticker.");
+    await registry.recordFormation(env, sql, who, full, fee, id).catch((e) => console.error("filing record failed", e));
+    return { ok: true, id, message: `${name} (${ticker}) is open. Filing fee paid: ${dollars(fee)}. File its report every 30 days to keep it in good standing.` };
+  } catch (e) {
+    await pay(env, sql, who.xuid, who.name, seed + fee, `Stock market: refund for starting ${ticker}`);
+    if (e instanceof HttpError) throw new HttpError(e.status, `${e.message} Your money is on its way back.`);
+    throw e;
+  }
+}
+
+// Puts a company in the registry (the money was taken before). Returns its id, or null when the name or ticker is taken.
+export async function createCompany(sql, who, { name, ticker, kind = "company", description = "", seed, industry = "other", visibility = "public", entity }, fee) {
+  const price = seed / POOL_START;
+  const [made] = await sql`
       WITH c AS (
-        INSERT INTO companies (owner_xuid, owner_user_id, owner_name, name, ticker, kind, description, shares_total, pool_shares, reserve_cents, industry, visibility, filing_cents)
-        VALUES (${who.xuid}::text, ${who.user.id}::bigint, ${who.name}::text, ${name}::text, ${ticker}::text, ${kind}::text, ${description}::text, ${TOTAL_SHARES}::int, ${POOL_START}::int, ${seed}::bigint, ${industry}::text, ${visibility}::text, ${fee}::bigint)
+        INSERT INTO companies (owner_xuid, owner_user_id, owner_name, name, ticker, kind, description, shares_total, pool_shares, reserve_cents, industry, visibility, filing_cents, entity, report_due_at, tax_due_at, tax_from)
+        VALUES (${who.xuid}::text, ${who.user.id}::bigint, ${who.name}::text, ${name}::text, ${ticker}::text, ${kind}::text, ${description}::text, ${TOTAL_SHARES}::int, ${POOL_START}::int, ${seed}::bigint, ${industry}::text, ${visibility}::text, ${fee}::bigint,
+                ${entity}::text, now() + make_interval(days => ${PERIOD_DAYS}::int), now() + make_interval(days => ${PERIOD_DAYS}::int), now())
         ON CONFLICT DO NOTHING RETURNING id),
       h AS (INSERT INTO stock_holdings (company_id, xuid, name, shares, cost_cents) SELECT id, ${who.xuid}::text, ${who.name}::text, ${FOUNDER_SHARES}::int, ${seed}::bigint FROM c RETURNING 1),
       t AS (INSERT INTO stock_trades (company_id, xuid, name, side, shares, cents, price_after) SELECT id, ${who.xuid}::text, ${who.name}::text, 'found', ${FOUNDER_SHARES}::int, ${seed}::bigint, ${price}::numeric FROM c RETURNING 1)
       SELECT id FROM c`;
-  } catch (e) {
-    await pay(env, sql, who.xuid, who.name, seed + fee, `Stock market: refund for starting ${ticker}`);
-    throw e;
-  }
-  if (!created.length) {
-    await pay(env, sql, who.xuid, who.name, seed + fee, `Stock market: refund for starting ${ticker}`);
-    throw new HttpError(409, "A company already uses that name or ticker. You weren't charged.");
-  }
+  if (!made) return null;
+  const id = Number(made.id);
+  await sql`UPDATE companies SET entity_number = ${filingNumber(entity, id)}::text WHERE id = ${id}`;
   if (visibility !== "private") {
     const { postTimeline } = await import("./feed.js");
-    await postTimeline(sql, { kind: "business", xuid: who.xuid, name: who.name, title: `started a company: ${name} (${ticker})`, detail: description || "", icon: "briefcase", dedupe: `biz:${created[0].id}` });
+    await postTimeline(sql, { kind: "business", xuid: who.xuid, name: who.name, title: `started a company: ${name} (${ticker})`, detail: description || "", icon: "briefcase", dedupe: `biz:${id}` }).catch((e) => console.error("company post failed", e));
   }
-  return { ok: true, id: Number(created[0].id), message: `${name} (${ticker}) is now ${visibility === "private" ? "registered as a private company" : "listed"}. You own ${FOUNDER_SHARES} of its ${TOTAL_SHARES} shares. Filing fee paid: ${dollars(fee)}.` };
+  return id;
+}
+
+// Who may buy shares: anyone in a corporation; in an LLC only the members its Founder invited; nobody in a sole proprietorship.
+export async function sharesOpen(sql, c, xuid) {
+  if (c.entity === "sole") throw new HttpError(403, `${c.name} is a sole proprietorship. It has no shares to buy.`);
+  if (c.entity !== "llc" || xuid === c.owner_xuid) return;
+  const [r] = await sql`SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM company_invites WHERE company_id = ${Number(c.id)} AND xuid = ${xuid}) OR EXISTS (SELECT 1 FROM stock_holdings WHERE company_id = ${Number(c.id)} AND xuid = ${xuid} AND shares > 0)`;
+  if (!r) throw new HttpError(403, `${c.name} is an LLC. Only members its Founder invites can own a share.`);
 }
 
 async function loadActive(sql, id) {
@@ -315,6 +348,7 @@ async function runBuy(env, sql, who, { id, k, maxTotal }) {
   const c = await loadActive(sql, id);
   if (c.institution) throw new HttpError(403, "Banks, card networks and the government aren't traded on the stock market.");
   if (!(await canSee(sql, c, who.xuid))) throw new HttpError(403, "This company is private. Ask its Founder for an invite to buy shares.");
+  await sharesOpen(sql, c, who.xuid);
   const scale = Number(c.share_scale || 1);
   const q = quoteBuyAt(Number(c.reserve_cents), Number(c.pool_shares), k, scale);
   if (!q) throw new HttpError(400, `You can buy 1 to ${maxBuyAt(Number(c.pool_shares), scale)} shares at a time.`);
@@ -681,6 +715,7 @@ export async function communityRole(request, env, ctx, url, params) {
   if (!t) throw new HttpError(404, "That person doesn't own shares of this company.");
   if (t.xuid === c.owner_xuid) throw new HttpError(400, "You're the Founder already.");
   if (body.role === "cofounder") {
+    notSole(c, "have Co-Founders");
     const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_members WHERE company_id = ${id} AND role = 'cofounder'`;
     if (n >= MAX_COFOUNDERS) throw new HttpError(400, `A company can have up to ${MAX_COFOUNDERS} Co-Founders. Remove one first.`);
     await sql`INSERT INTO company_members (company_id, xuid, name, role) VALUES (${id}::bigint, ${t.xuid}::text, ${t.name}::text, 'cofounder') ON CONFLICT (company_id, xuid) DO NOTHING`;

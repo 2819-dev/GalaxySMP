@@ -9,6 +9,8 @@ import { queueReward, sendRewards } from "./rewards.js";
 import { me, linked, clean, loadActive, debit, pay, memberOnly, dollars, doDelist, bizTier } from "./stocks.js";
 import { recordHire, onLeave, onCompanyEnd } from "./bizteam.js";
 import { companyAccount, take, credit } from "./bank.js";
+import { entityLimits } from "../../public/js/entity-math.js";
+import { notSole } from "../lib/entity.js";
 import { spot, RENAME_FEE, VISIBILITY_FEE, INDUSTRIES, BIZ_TIERS, MAX_INVITES, MAX_WAGE, FOUNDER_LOCK_DAYS } from "../../public/js/stock-math.js";
 
 async function logCo(sql, id, actor, action, detail = "") {
@@ -26,6 +28,9 @@ async function leaders(request, env, params, needFounder) {
   return { sql, who, ...m };
 }
 
+// A line in the company's filings (registry.js); the fee goes to the government.
+const amendment = (env, sql, who, c, fee, what, kind = "amendment") => import("./registry.js").then((m) => m.recordFiling(env, sql, who, c, kind, fee, what)).catch((e) => console.error("filing record failed", e));
+
 async function findPlayer(sql, name) {
   const [p] = await sql`SELECT xuid, gamertag FROM players WHERE lower(gamertag) = lower(${String(name || "").trim()}) LIMIT 1`;
   if (!p) throw new HttpError(404, "No player with that gamertag has joined GalaxySMP.");
@@ -36,7 +41,7 @@ async function findPlayer(sql, name) {
 export async function manageView(request, env, ctx, url, params) {
   const { sql, who, c, role } = await leaders(request, env, params, false);
   const id = Number(c.id);
-  const tierKey = c.institution === "agency" ? "pro" : await bizTier(env, sql, c.owner_xuid), T = BIZ_TIERS[tierKey];
+  const tierKey = c.institution === "agency" ? "pro" : await bizTier(env, sql, c.owner_xuid), T = entityLimits(c.entity, BIZ_TIERS[tierKey]);
   const [[ledger], employees, invites, log] = await Promise.all([
     sql`SELECT COALESCE(sum(amount_cents - fee_cents) FILTER (WHERE from_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days'), 0)::bigint AS income,
                COALESCE(sum(amount_cents) FILTER (WHERE to_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days'), 0)::bigint AS spent,
@@ -68,6 +73,7 @@ export async function manageView(request, env, ctx, url, params) {
 // POST /api/stocks/:id/invites { name }   and   /invites/remove { name }
 export async function inviteAdd(request, env, ctx, url, params) {
   const { sql, who, c } = await leaders(request, env, params, false);
+  notSole(c, "have members");
   await rateLimit(env, "POLL_LIMITER", `coinvite:${who.user.id}`);
   const body = await readJson(request);
   const p = await findPlayer(sql, body.name);
@@ -98,7 +104,8 @@ export async function employeeSet(request, env, ctx, url, params) {
   const wage = Math.floor(Number(body.wage) || 0);
   if (!(wage >= 0 && wage <= MAX_WAGE)) throw new HttpError(400, `A wage is between $0 and ${dollars(MAX_WAGE)} per payday.`);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_employees WHERE company_id = ${Number(c.id)} AND xuid <> ${p.xuid}`;
-  const T = BIZ_TIERS[c.institution === "agency" ? "pro" : await bizTier(env, sql, c.owner_xuid)];
+  const T = entityLimits(c.entity, BIZ_TIERS[c.institution === "agency" ? "pro" : await bizTier(env, sql, c.owner_xuid)]);
+  if (n >= T.employees && c.entity === "sole") throw new HttpError(400, `A sole proprietorship can have up to ${T.employees} employees. Turn it into an LLC to hire more (Government app > Companies).`);
   if (n >= T.employees) throw new HttpError(400, `${T.name} companies can have up to ${T.employees} employees.${T.name === "BIZ Pro+" ? "" : " Galaxy+ and Galaxy Pro+ raise this."}`);
   await sql`INSERT INTO company_employees (company_id, xuid, name, title, wage_cents) VALUES (${Number(c.id)}::bigint, ${p.xuid}::text, ${p.gamertag}::text, ${title}::text, ${wage}::bigint)
             ON CONFLICT (company_id, xuid) DO UPDATE SET title = EXCLUDED.title, wage_cents = EXCLUDED.wage_cents, name = EXCLUDED.name`;
@@ -195,6 +202,7 @@ export async function renameCompany(request, env, ctx, url, params) {
     throw new HttpError(409, "A company already uses that name. Your fee is on its way back.");
   }
   await logCo(sql, Number(c.id), who.name, "rename", `${c.name} → ${name}`);
+  await amendment(env, sql, who, { ...c, name }, RENAME_FEE, `New name: ${name} (was ${c.name})`);
   return json({ ok: true, message: `Renamed to ${name}. Filing fee paid: ${dollars(RENAME_FEE)}.` });
 }
 
@@ -208,6 +216,7 @@ export async function setVisibility(request, env, ctx, url, params) {
   await debit(env, who.xuid, VISIBILITY_FEE, `${c.ticker} filing: make ${value}`);
   await sql`UPDATE companies SET visibility = ${value}::text, filing_cents = filing_cents + ${VISIBILITY_FEE}::bigint WHERE id = ${Number(c.id)}`;
   await logCo(sql, Number(c.id), who.name, "visibility", value);
+  await amendment(env, sql, who, c, VISIBILITY_FEE, `Now ${value}`);
   return json({ ok: true, message: value === "private" ? `${c.name} is private now: only shareholders, employees and invited people can see it. Filing fee: ${dollars(VISIBILITY_FEE)}.` : `${c.name} is public now. Filing fee: ${dollars(VISIBILITY_FEE)}.` });
 }
 
@@ -237,6 +246,7 @@ export async function dissolve(request, env, ctx, url, params) {
   if (Date.now() < new Date(c.created_at).getTime() + FOUNDER_LOCK_DAYS * 864e5) throw new HttpError(403, `A company can be dissolved after its first ${FOUNDER_LOCK_DAYS} days.`);
   const fresh = await loadActive(sql, Number(c.id));
   const paid = await doDelist(env, sql, fresh, "was dissolved by its Founder", who.name);
+  await amendment(env, sql, who, c, 0, "", "dissolution");
   await onCompanyEnd(env, sql, c, "dissolved").catch((e) => console.error("closing the team failed", e));
   return json({ ok: true, message: `${c.name} was dissolved. ${paid} shareholders were paid their share of its cash.` });
 }

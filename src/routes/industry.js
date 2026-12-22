@@ -20,6 +20,7 @@
 //               another company applies; when the brand accepts, the fee moves account to account and from then on the
 //               brand gets its royalty share of everything the franchise earns (bank.js companyIncome calls takeRoyalty).
 //   Openings    every open job on the server, for the "Companies hiring" list and "Find a job" in game.
+import { notSole, salesOpen, salesOpenById } from "../lib/entity.js";
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { can } from "../lib/perms.js";
@@ -96,11 +97,11 @@ async function toGovernment(sql, cents, memo) {
 
 // ---------- licenses ----------
 // Tells the server owner's accounts that something waits for them.
-async function tellOwner(env, sql, title, body, tag) {
+export async function tellOwner(env, sql, title, body, tag, url = "/staff#economy") {
   try {
     const users = await sql`SELECT id, username, platform FROM users WHERE NOT banned AND username_lower = ANY(${String(env.OWNER_USERNAMES || "").split(",").map((x) => x.trim().replace(/^\./, "").toLowerCase()).filter(Boolean)}::text[])`;
     const ids = users.filter((u) => isOwner(env, u.username, u.platform === "bedrock")).map((u) => Number(u.id));
-    if (ids.length) await notify(env, ids, "permits", { title, body, url: "/staff#economy", tag });
+    if (ids.length) await notify(env, ids, "permits", { title, body, url, tag });
   } catch (e) { console.error("owner notification failed", e); }
 }
 async function expireLicenses(sql) {
@@ -363,6 +364,7 @@ async function retime(sql, factoryId) {
 export async function factoryBuild(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "factory");
   const { c, id } = await company(sql, who, params.id);
+  notSole(c, "run a factory");
   await needLicense(sql, c, "factory");
   const name = (await opt(sql, (await readJson(request)).name, 32, "Factory name")) || `${c.name} Factory`;
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM biz_factories WHERE company_id = ${id}`;
@@ -449,6 +451,7 @@ export async function orderCancel(request, env, ctx, url, params) {
 export async function listingAdd(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "wholesale");
   const { c, id } = await company(sql, who, params.id, "lead", "goods");
+  notSole(c, "sell wholesale"); salesOpen(c);
   if (!(await companyBank(sql, id)).banked) throw new HttpError(409, `${c.name} needs a bank account to sell. Open one in #Bank > Business.`);
   const body = await readJson(request);
   const item = String(body.item || "");
@@ -498,6 +501,7 @@ export async function buy(request, env, ctx, url, params) {
   const [l] = await sql`SELECT w.*, c.name AS seller_name, c.owner_xuid FROM biz_wholesale w JOIN companies c ON c.id = w.company_id WHERE w.id = ${int(body.listing)}::bigint AND w.open AND c.status = 'active' AND c.frozen_at IS NULL`;
   if (!l) throw new HttpError(404, "That listing is sold out or closed.");
   if (Number(l.company_id) === id) throw new HttpError(400, "That's your own listing.");
+  await salesOpenById(sql, l.company_id);
   if (!(count >= Number(l.min_buy) && count <= Number(l.left_count))) throw new HttpError(400, `Buy ${Number(l.min_buy).toLocaleString()} to ${Number(l.left_count).toLocaleString()}.`);
   if (!(await companyBank(sql, Number(l.company_id))).banked) throw new HttpError(409, `${l.seller_name} can't take money right now (no bank account).`);
   const [{ have }] = await sql`SELECT COALESCE((SELECT count FROM biz_stock WHERE company_id = ${id} AND item = ${l.item}), 0)::int AS have`;
@@ -566,6 +570,7 @@ export async function wantClose(request, env, ctx, url, params) {
 export async function wantFill(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "wholesale");
   const { c, id } = await company(sql, who, params.id, "lead", "goods");
+  notSole(c, "sell wholesale"); salesOpen(c);
   const count = int((await readJson(request)).count);
   const [w] = await sql`SELECT w.*, b.name AS buyer_name FROM biz_wholesale_wants w JOIN companies b ON b.id = w.company_id
                          WHERE w.id = ${int(params.wid)}::bigint AND w.open AND b.status = 'active'`;
@@ -699,6 +704,7 @@ export async function branchClose(request, env, ctx, url, params) {
 export async function franchising(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env, "franchise");
   const { c, id } = await company(sql, who, params.id, "founder");
+  notSole(c, "sell franchises");
   const body = await readJson(request);
   const open = Boolean(body.open);
   if (open) await needLicense(sql, c, "franchise");
@@ -736,6 +742,7 @@ export async function franchiseApply(request, env, ctx, url, params) {
   const body = await readJson(request);
   const { c } = await company(sql, who, body.company, "founder");
   if (Number(c.id) === Number(brand.id)) throw new HttpError(400, "That's the same company.");
+  notSole(c, "buy a franchise");
   if (!brand.franchise_open) throw new HttpError(400, `${brand.name} isn't selling franchises right now.`);
   if (!(await hasLicense(sql, brand.id, "franchise"))) throw new HttpError(400, `${brand.name} can't sell franchises right now (no Franchising license).`);
   if (c.franchise_of) throw new HttpError(400, `${c.name} is already a franchise.`);

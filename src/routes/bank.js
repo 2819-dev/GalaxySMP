@@ -13,6 +13,7 @@
 //   * Profit sharing: a company can pay a share of its weekly income to its shareholders' checking accounts.
 // Money rules: every balance change is ONE statement that moves the money AND writes the history line, guarded so a
 // balance can never go below zero, and plugin deposits and card charges carry a reference so a retry never counts twice.
+import { notSole, requireId } from "../lib/entity.js";
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { can } from "../lib/perms.js";
@@ -119,10 +120,10 @@ export async function companyBank(sql, companyId) {
 export async function assertBanked(sql, companyId, name = "That business") {
   if (!(await companyBank(sql, companyId)).banked) throw new HttpError(409, `${name} doesn't have a bank account, so it can't take money yet. Its Founder can open one in #Bank > Business.`);
 }
-// Businesses without a bank (the game server stops their registers and shop chests from selling).
+// Businesses without a bank, or with an overdue filing (the game server stops their registers and shop chests from selling).
 export async function unbankedCompanies(sql) {
   return (await sql`SELECT c.id FROM companies c LEFT JOIN bank_accounts a ON a.company_id = c.id AND a.kind = 'company' LEFT JOIN companies b ON b.id = a.bank_id
-                     WHERE c.status = 'active' AND c.institution IS NULL AND (a.bank_id IS NULL OR b.status IS DISTINCT FROM 'active')`).map((r) => Number(r.id));
+                     WHERE c.status = 'active' AND c.institution IS NULL AND (c.sales_stopped_at IS NOT NULL OR a.bank_id IS NULL OR b.status IS DISTINCT FROM 'active')`).map((r) => Number(r.id));
 }
 
 // Adds money to an account (and writes its history line). With a ref, the same ref never counts twice: returns null then.
@@ -458,6 +459,7 @@ export async function takeLoan(request, env) {
   if (!(await settings(sql)).loansOn) throw new HttpError(403, "The bank isn't lending right now.");
   const days = Number(body.days);
   if (!LOAN_TERMS.includes(days)) throw new HttpError(400, `Pick ${LOAN_TERMS.join(", ")} days.`);
+  await requireId(sql, who.xuid, "get a loan");
   const { score, band: b } = await scoreOf(sql, who.xuid);
   const principal = amountOf(body.amount, "The loan", LOAN_MIN);
   const [{ n, bad, owed }] = await sql`SELECT count(*) FILTER (WHERE status = 'active')::int AS n, count(*) FILTER (WHERE status = 'defaulted')::int AS bad,
@@ -595,6 +597,9 @@ export async function companyLoan(request, env, ctx, url, params) {
   const body = await readJson(request);
   if (!(await settings(sql)).loansOn) throw new HttpError(403, "The bank isn't lending right now.");
   const c = await runsCompany(sql, who, params.id, true);
+  await requireId(sql, who.xuid, "get a loan");
+  const [co] = await sql`SELECT name, entity FROM companies WHERE id = ${c.id}`;
+  notSole(co, "get a business loan");
   await assertBanked(sql, c.id, c.name);
   const days = Number(body.days);
   if (!BIZ_LOAN_TERMS.includes(days)) throw new HttpError(400, `Pick ${BIZ_LOAN_TERMS.join(", ")} days.`);
