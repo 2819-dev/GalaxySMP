@@ -323,7 +323,7 @@ export function mountStocks(body, { toast, bare = false, tab: startTab = "market
           fact("All-time high", px(d.stats.high)), fact("All-time low", px(d.stats.low)),
           fact("Dividend yield (30 days)", d.stats.yield30 > 0 ? `${(d.stats.yield30 * 100).toFixed(1)}%` : "None"),
           fact("Profit sharing", c.profitShare > 0 ? `${c.profitShare}% of weekly sales to shareholders` : "None"),
-          fact("Founder", c.owner), E ? fact("Kind", E.short) : null, c.entityNumber ? fact("Number", c.entityNumber) : null, fact("Shares for sale", `${c.pool} of ${c.total}`), fact("Company cash", money(c.reserve)),
+          fact("Founder", c.owner), E ? fact("Kind", E.short) : null, c.entityNumber ? fact("Number", c.entityNumber) : null, c.entity && c.entity !== "corp" ? null : fact("Shares for sale", `${c.pool} of ${c.total}`), fact("Company cash", money(c.reserve)),
           d.mine ? fact("You own", `${d.mine.shares} (${money(d.mine.cost)} paid)`) : null),
         closed ? h("p", { class: "sx-prev", style: "margin:0", text: closed }) : null,
         xc && trades ? exchangeBlock(c, id, xc) : null,

@@ -2099,6 +2099,11 @@ See "What things cost" in the Help Center for the full list.`,
     title: "Balance cleanup",
     body: "To match the new prices, a few balances far outside the normal range were set back to $2,500. Everyone else keeps their money.",
   },
+  {
+    id: "2026-12-22-government-app",
+    title: "The Government app, and companies like in the US",
+    body: "The government has its own app: gov.galaxymc.us. See your ID, driver's license, cars and fines, start a company, vote on laws and sign petitions, all in one place.\n\nThere are now three kinds of companies. A sole proprietorship ($100) starts right away and stays small. An LLC ($500) or a corporation ($2,000) is approved by the government first. Every 30 days a company files a short report and an income tax return, and both are filled in for you. Filing a week late adds a late fee, and after two weeks the company can't sell until it files.\n\nCompanies that were already open were registered for free: public ones are corporations and private ones are LLCs. Their first filings are due in 30 days.\n\nWith the next game update you can get an ID at the DMV. You'll need one for a driver's license, to start a company or to get a loan. If you already have a license or a company, you already have an ID. It only shows your gamertag and a number.",
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

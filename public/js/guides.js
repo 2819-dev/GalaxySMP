@@ -119,7 +119,7 @@ You get a **Bank alert** in the bell for money in and out, statements and missed
     summary: "Borrow to buy a plot or apartment and pay it back weekly.",
     keywords: "loan mortgage borrow plot apartment down payment weekly repossess",
     body: `## Loans
-Ask your bank for a loan in **#Bank > Credit**. How much you can borrow depends on your credit score.
+Ask your bank for a loan in **#Bank > Credit**. How much you can borrow depends on your credit score. You need an **ID** first: get one at the DMV in game.
 
 ## Mortgages
 - Buy a plot or apartment with a mortgage from the for-sale menu in game (**/plot buy** or the plot's sign).
@@ -134,7 +134,8 @@ A plot with a mortgage can't be sold or rented out until it's paid off. See your
     body: `Galaxy Business is on the website (**#Business** and the Galaxy Business app) and in game with **/business**.
 
 ## Start a company
-- Found a company, choose its name, industry and look.
+- Pick what kind it is. A **sole proprietorship** ($100) starts right away and stays small. An **LLC** ($500) and a **corporation** ($2,000) need the government's approval first. See **Company kinds, reports and taxes**.
+- Choose its name, industry and look. You need an **ID** from the DMV.
 - Pick a **bank** for it. Companies need a bank account to sell anything.
 
 ## Your team
@@ -147,7 +148,30 @@ A plot with a mortgage can't be sold or rented out until it's paid off. See your
 ## Selling
 - Link a **Cash Register** in your plot to the company. Cashiers bill customers from the plot's shop chests.
 - Sell to other companies with invoices and wholesale.
-- Sell shares on the **stock exchange** to raise money.` },
+- A corporation can sell shares on the **stock exchange** to raise money.` },
+  { id: "company-kinds", group: "Money and business", icon: "briefcase", title: "Company kinds, reports and taxes",
+    summary: "Sole proprietorship, LLC or corporation, what they cost and what they file.",
+    keywords: "llc corporation sole proprietorship filing fee formation register registry report income tax return late fee suspended sales stopped convert",
+    body: `Every company is registered with the government. See yours in the **Government app** (gov.galaxymc.us) under **Companies**, or in game with **/government > My companies**.
+
+## The three kinds
+- **Sole proprietorship**, $100: just you. It starts right away. Up to 2 employees, 5 products and 1 open job. No Co-Founders, shares, factories, wholesale, franchises or business loans.
+- **LLC**, $500: everything your plan allows, with Co-Founders and members you invite. Its shares aren't sold to the public. The government approves it first.
+- **Corporation**, $2,000: everything an LLC can do, and it can sell shares to anyone on the stock market. The government approves it first.
+
+While you wait for an answer your money is held. You get all of it back if they say no or if you withdraw. The **Founder** can change the kind later under **Change what kind it is**.
+
+## Every 30 days
+- **Company report**: confirms who runs the company and what it does. It's filled in already. $25 for a sole proprietorship, $75 for an LLC and $250 for a corporation.
+- **Income tax return**: filled in from the company's account. You check it and file it. The first $1,000 of profit is tax free, then it's 5%. No profit means nothing to pay.
+- You can file up to 10 days early. You get a reminder when it's time.
+
+## Filing late
+- One week late: a late fee of 25% (at least $10).
+- Two weeks late: the company **can't sell** until it files. It opens again right away when you do.
+
+## Looking a company up
+Anyone can search public companies by name, code, number or founder in the Government app, and see if they're in good standing.` },
   { id: "logos-and-signs", group: "Money and business", icon: "image", title: "Logos and logo signs",
     summary: "Make a logo for your business and put it on banners and signs of any size.",
     keywords: "logo maker brand branding design picture image banner sign hanging logo sign logo banner business storefront pixel draw icon font color",
@@ -326,7 +350,9 @@ Mayors can require building permits on shared plots. A permit needs both the may
     summary: "Get a driver's license, buy a car, fuel, insurance and flights.",
     keywords: "car drive license dmv driving school fuel gas station insurance crash tuning airport flight fare",
     body: `## Getting on the road
-- Take **Driving School** at the school (**/school**), then get your **driver's license** at the DMV desk.
+- Get an **ID** at the DMV desk ($25). It only shows your gamertag and a number. You also need it to start a company or get a loan. If you already had a license or a company, you have one.
+- Take **Driving School** at the school (**/school**), then get your **driver's license** at the same desk.
+- See your ID, license, plates and fines in the **Government app**: gov.galaxymc.us.
 - Buy a car at the DMV: the Golf Cart is $1,000, the Sedan $2,500, the Pickup $3,000 and the Sports Car $8,000. A license is $150.
 - **/car** brings it to you, puts it away, locks it and gives friends a key.
 
@@ -349,9 +375,15 @@ At an airport, **/airport** shows the departures board. Pick a destination, pay 
 
 You pay a course fee once. If you don't pass, try again after a few minutes.` },
   { id: "government", group: "City life", icon: "gavel", title: "Government, laws and petitions",
-    summary: "Agencies like the DMV, official papers, votes on laws, petitions and taxes.",
-    keywords: "government agency dmv department president official law vote petition paper document permit license notice budget tax salary director",
-    body: `The government is in **#Bank > Banks** on the website and in the Galaxy Bank app. In game, use **/government** or the Government app on your phone.
+    summary: "The Government app, your ID, agencies like the DMV, laws, petitions and taxes.",
+    keywords: "app id card records government agency dmv department president official law vote petition paper document permit license notice budget tax salary director",
+    body: `The government has its own app: **gov.galaxymc.us**. Sign in with Galaxy ID. There's a link in **#Bank > Banks** too. In game, use **/government** or the Government app on your phone.
+
+## My ID
+Your ID, driver's license, cars, insurance and fines, just like they are in game. Get an ID at the DMV desk for $25. Only in-game details are kept: your gamertag and a number.
+
+## Companies
+Start a company, file its reports and taxes, and look companies up. See **Company kinds, reports and taxes**.
 
 ## Agencies and papers
 - Each agency does one job, like the DMV, the police, the courts or public works. Open one to see its hours, office, notices and jobs.
@@ -370,7 +402,9 @@ Start a petition to ask for something, and other players can sign it. The govern
 - **Budget** shows where the money comes from and every payment.
 
 ## Running it
-- The President opens agencies, picks a **director** for each, and appoints officials with a title, powers and a salary. It's all under **Run it**.
+- The President opens agencies, picks a **director** for each, and appoints officials with a title, powers and a salary. It's all in the **Desk**.
+- The **Desk** lists everything that waits for an answer in one place: new companies, papers, business licenses and permits. You approve or deny each one.
+- **Records** lets the DMV, the police and the courts look a player up. The DMV can suspend or give back a driver's license there, and the game follows within a minute.
 - Directors answer applications, set the fees and hours, post notices and hire people in Galaxy Business. In game, stand at the office and use **/government** to set its location.
 - What an agency collects (driver's licenses for the DMV, fines for the police, tickets for aviation) goes into its account. It pays its team from there, and the government can fund it from the budget.
 - Staff can give an NPC the **Government** action with **/shopnpc**. Name it like an agency and it opens that agency.` },
