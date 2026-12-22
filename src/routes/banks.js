@@ -326,6 +326,7 @@ export async function saveProduct(request, env, ctx, url, params) {
     design: b.design === undefined ? cur?.design || null : cardStyle(b.design),
   };
   if (row.design && b.design !== undefined) row.color = styleColor(row.design) || row.color;
+  if (row.design?.back?.note) row.design.back.note = await clean(sql, row.design.back.note, 90, "Words on the back");
   if (cur) {
     await sql`UPDATE bank_card_products SET name = ${name}, network_id = ${network}::bigint, color = ${row.color}, weekly_fee_cents = ${row.fee}::bigint, cashback_bp = ${row.cashback}::int,
                      limit_pct = ${row.limitPct}::int, min_score = ${row.minScore}::int, active = ${row.active}::boolean,

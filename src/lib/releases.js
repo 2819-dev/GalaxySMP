@@ -2060,6 +2060,11 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
     title: "Better and more card accents",
     body: `The card designer has 33 accents now. Twelve are new: Light beam, Silk, Art deco, Bubbles, Ocean waves, Horizon grid, Comet, Big sparkle, Soft glow, Petals, Ripple and Sound bars. Sixteen others got finer, more detailed drawings with soft fades, including Rings, Orbit, Stars, Contours, Rosette, Globe, Mountains and Crest frame. Accents already used on saved cards keep their exact look.`,
   },
+  {
+    id: "2026-12-22-card-backs-3d",
+    title: "Cards now have a back, and you can flip them",
+    body: `Big cards in #Bank and the Galaxy Bank app are now 3D: tap a card, drag it sideways or press Flip card to turn it over. The back has a magnetic stripe, a signature strip with your name, the security code, the bank's words, a hologram and the network's logo. Banks can design the back in the card designer (its colour, accent, stripe colour, signature strip and the words on it); cards designed before get a back that matches their front. The designer also has ten new elegant accents: Filigree, Laurel, Damask, Deco frame, Fine pinstripe, Seal, Swirl, Crown, Jewel and Arc lines.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

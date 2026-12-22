@@ -98,6 +98,7 @@ Cash is what you carry in game. Your bank account is separate: see the **Galaxy 
 ## Cards
 - Banks offer debit, credit, prepaid and business cards. Get one in **#Bank > Cards**, where you can filter by card type and by bank.
 - When you buy something in game, your cards pay before your cash.
+- Tap or drag a big card to flip it and see its back.
 - Credit cards send a statement every week. Pay it on time to avoid fees and grow your score.
 - A bank can stop one of its cards for everyone. Money loaded on it comes back to your checking. If you still owe on it, it stops working and closes once you pay it off.
 

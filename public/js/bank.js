@@ -6,7 +6,7 @@ import { loanQuote, BANDS, SCORE_MIN, SCORE_MAX, CONTRACT_DAYS } from "/js/bank-
 import { icon } from "/js/bank-icons.js";
 import { governmentPage, governmentCard } from "/js/government.js";
 import { networkMark, markRatio } from "/js/network-marks.js";
-import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, GLOSSES, CARD_STARTS, renderCard, cardStyle as cardStyleOf } from "/js/card-designs.js";
+import { FINISHES, ACCENTS, METALS, TEXTURES, NUMBERS, FONTS, EDGES, STRENGTHS, ANGLES, GLOSSES, CARD_STARTS, STRIPES, BACK_DEFAULT, BACK_NOTE_MAX, renderCard, renderBack, cardStyle as cardStyleOf } from "/js/card-designs.js";
 
 // [view, icon, label, group]: the app's sidebar puts them under their group
 export const TABS = [["home", "bank", "Home", "Personal"], ["card", "card", "Cards", "Personal"], ["loans", "loans", "Credit", "Personal"],
@@ -279,6 +279,55 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         netEl(c.network, c.kindName)));
     return el;
   };
+  // The back of a card: magnetic stripe, signature strip with the security code, the bank's words, and the marks.
+  const cardBack = (c) => {
+    const look = c.design ? renderBack(c.design, c.bank || "") : null;
+    const b = look?.back || BACK_DEFAULT;
+    const el = clean(h("div", { class: `bk-cardart bk-cardback ${look ? "bk-designed" : ""} ${look?.style.font ? `bk-font-${look.style.font}` : ""}`, style: `--cc:${c.color || "#2457eb"}`, "aria-hidden": "true" }));
+    if (look) {
+      el.style.background = look.bg;
+      el.style.color = look.ink;
+      el.style.setProperty("--tone", look.tone);
+      if (look.svg) { const art = h("div", { class: "bk-cardsvg" }); art.innerHTML = look.svg; el.append(art); }   // drawn from our own fixed parts list
+    }
+    const stripe = look ? look.stripe : STRIPES[0].bg;
+    if (stripe) { const st = h("i", { class: "bk-stripe" }); st.style.background = stripe; el.append(st); }
+    const bank = c.bank || "the bank";
+    el.append(
+      b.sign ? h("span", { class: "bk-signrow" }, h("span", { class: "bk-sign" }, h("small", { text: "AUTHORIZED SIGNATURE" }), h("em", { text: data?.name || "" })), h("span", { class: "bk-cvv", text: "•••" })) : h("span", { class: "bk-signrow bk-signrow-off" }),
+      h("span", { class: "bk-backnote", text: b.note || `This card is issued by ${bank} and stays its property. If found, please return it to any ${bank} branch or ATM.` }),
+      h("span", { class: "bk-backfoot" }, bankEl(c.bank, "bk-brand bk-backbank"), h("i", { class: "bk-holo" }), netEl(c.network, c.kindName)));
+    return el;
+  };
+  // A big card you can turn over: tap it (or the Flip button), or drag it sideways. At rest the front is drawn flat,
+  // exactly as before; the 3D only switches on while it turns or shows its back.
+  function flipCard(c, startBack = false) {
+    const front = cardArt(c), back = cardBack(c);
+    const inner = h("div", { class: "bk-flip-in" }, front, back);
+    const box = h("div", { class: "bk-flip", role: "group", "aria-label": "Card, front and back" }, inner);
+    let angle = 0, dragging = null;
+    const rest = () => { if (((angle % 360) + 360) % 360 === 0) { box.classList.remove("is-3d"); inner.style.transform = ""; angle = 0; } };
+    const turnTo = (a, animate = true) => { box.classList.add("is-3d"); inner.style.transition = animate ? "" : "none"; angle = a; requestAnimationFrame(() => { inner.style.transform = `rotateY(${angle}deg)`; }); if (!animate) rest(); };
+    inner.addEventListener("transitionend", rest);
+    if (startBack) { box.classList.add("is-3d"); angle = 180; inner.style.transform = "rotateY(180deg)"; }
+    const flip = () => turnTo(Math.round(angle / 180) * 180 + 180);
+    box.addEventListener("pointerdown", (e) => { dragging = { x: e.clientX, a: angle, moved: false }; box.setPointerCapture?.(e.pointerId); });
+    box.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - dragging.x;
+      if (!dragging.moved && Math.abs(dx) < 6) return;
+      dragging.moved = true; box.classList.add("is-3d"); inner.style.transition = "none";
+      angle = dragging.a + dx * 0.7; inner.style.transform = `rotateY(${angle}deg)`;
+    });
+    const end = () => { if (!dragging) return; const d = dragging; dragging = null; if (!d.moved) return flip(); inner.style.transition = ""; turnTo(Math.round(angle / 180) * 180); };
+    box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+    box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+    box.tabIndex = 0;
+    const btnEl = h("button", { type: "button", class: "bk-flipbtn", onclick: flip }, h("span", { "aria-hidden": "true", text: "⟲ " }), "Flip card");
+    const wrap = h("div", { class: "bk-flipwrap" }, box, btnEl);
+    wrap.flip = flip;
+    return wrap;
+  }
   function cardView(view) {
     const list = data.cards || [];
     if (!list.length) {
@@ -303,7 +352,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     mode.value = c.mode;
     mode.addEventListener("change", () => act("/api/bank/card", { action: "mode", card: c.id, mode: mode.value }));
     view.append(
-      h("div", { class: "bk-stage" }, cardArt(c), h("p", { class: "bk-about", text: about })),
+      h("div", { class: "bk-stage" }, flipCard(c), h("p", { class: "bk-about", text: about })),
       c.retired ? h("p", { class: "bk-note bk-late", text: `${c.bank} stopped this card. It can't be used any more, and it closes by itself once the ${money(c.owed)} owed is paid off.` }) : null,
       c.retired ? h("div", { class: "bk-qas" }, c.owed > 0 ? quick("check", "Pay", () => payCardDialog(c)) : null) : h("div", { class: "bk-qas" },
         c.owed > 0 ? quick("check", "Pay", () => payCardDialog(c)) : null,
@@ -340,7 +389,17 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     const style = { ...(cardStyleOf(c.design) || cardStyleOf(CARD_STARTS[0].style)) };
     const preview = h("div", { class: "bk-dpreview" });
     const paints = [];
-    const paint = () => { preview.replaceChildren(cardArt({ ...c, design: { ...style }, frozen: false, primary: false })); paints.forEach((f) => f()); };
+    let showBack = false;
+    const paint = () => { preview.replaceChildren(flipCard({ ...c, design: { ...style }, frozen: false, primary: false }, showBack)); paints.forEach((f) => f()); };
+    const sideTabs = h("div", { class: "bk-dside", role: "tablist" }, ...[["front", "Front"], ["back", "Back"]].map(([k, l]) => h("button", { type: "button", role: "tab", class: "sx-chip", "data-side": k, text: l,
+      onclick: () => { showBack = k === "back"; paint(); } })));
+    paints.push(() => sideTabs.querySelectorAll("[data-side]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.side === "back") === showBack))));
+    const setBack = (patch) => { showBack = true; set({ back: { ...BACK_DEFAULT, ...(style.back || {}), ...patch } }); };
+    const backChoose = (key, items, render, cls = "") => {
+      const el = h("div", { class: `bk-dopts ${cls}` }, ...items.map((it) => h("button", { type: "button", class: "bk-dopt", "data-id": it.id, title: it.name, "aria-label": it.name, onclick: () => setBack({ [key]: it.id }) }, render(it))));
+      paints.push(() => el.querySelectorAll("[data-id]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === String((style.back || BACK_DEFAULT)[key])))));
+      return el;
+    };
     const set = (patch) => { Object.assign(style, patch); Object.assign(style, cardStyleOf(style)); paint(); };
     const nameOf = (list, id) => list.find((x) => x.id === id)?.name || "";
     const named = h("span", { class: "bk-dname" });
@@ -378,6 +437,22 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
       cardArt({ bank: c.bank, last4: c.last4 || "0000", label: t.name, network: c.network || "", design: t.style }, true), h("span", { text: t.name }))));
     paints.push(() => looks.querySelectorAll("[data-look]").forEach((b) => { const t = cardStyleOf(CARD_STARTS.find((x) => x.id === b.dataset.look).style); b.setAttribute("aria-pressed", String(Object.keys(t).every((k) => t[k] === style[k]))); }));
     const random = () => { const r = (l) => l[Math.floor(Math.random() * l.length)].id; set({ finish: r(FINISHES.filter((f) => !f.custom)), texture: Math.random() < 0.5 ? "none" : r(TEXTURES), accent: r(ACCENTS), metal: r(METALS), font: r(FONTS), edge: Math.random() < 0.6 ? "none" : r(EDGES), gloss: Math.random() < 0.6 ? "none" : r(GLOSSES) }); };
+    const backNote = h("input", { class: "input", maxlength: BACK_NOTE_MAX, value: style.back?.note || "", placeholder: `This card is issued by ${c.bank || "the bank"}…` });
+    backNote.addEventListener("input", () => { style.back = { ...BACK_DEFAULT, ...(style.back || {}), note: backNote.value }; showBack = true; paint(); });
+    const signBtn = h("button", { type: "button", class: "bk-switch", role: "switch", "aria-label": "Signature strip", onclick: () => setBack({ sign: !(style.back || BACK_DEFAULT).sign }) }, h("i"));
+    paints.push(() => signBtn.setAttribute("aria-checked", String((style.back || BACK_DEFAULT).sign !== false)));
+    const backMini = (patch, label) => { const holder = h("span", { class: "bk-dtile" }); const draw = () => { const r = renderBack({ ...style, back: { ...BACK_DEFAULT, ...(style.back || {}), ...patch } }, c.bank || ""); holder.style.background = r.bg; holder.innerHTML = r.svg; }; draw(); paints.push(draw); return h("span", { class: "bk-dtilewrap" }, holder, h("small", { text: label })); };
+    const backSec = sec("Back of the card", false,
+      h("p", { class: "sx-sub", text: "Cards have two sides. Turn the preview over by tapping it, or with Front and Back above it." }),
+      h("div", { class: "bk-drow" }, h("b", { text: "Colour" })),
+      backChoose("finish", [{ id: "same", name: "Same as the front", custom: false, same: true }, ...FINISHES.filter((f) => !f.custom)], (f) => { if (f.same) return h("span", { class: "bk-dpill", text: "Same as front" }); const x = h("span", { class: "bk-dsw" }); x.style.background = f.bg; return x; }, "bk-dopts-dots"),
+      h("div", { class: "bk-drow" }, h("b", { text: "Accent" })),
+      backChoose("accent", ACCENTS, (a) => backMini({ accent: a.id }, a.name), "bk-dopts-tiles"),
+      h("div", { class: "bk-drow" }, h("b", { text: "Magnetic stripe" })),
+      backChoose("stripe", STRIPES, (t) => h("span", { class: "bk-dpill", text: t.name }), "bk-dopts-pills"),
+      h("div", { class: "bk-dtoggle" }, h("span", { text: "Signature strip and security code" }), signBtn),
+      h("label", { class: "bk-drow bk-dnote" }, h("b", { text: "Words on the back" }), backNote));
+    backSec.addEventListener("toggle", () => { if (backSec.open && !showBack) { showBack = true; paint(); } });
     const custom = h("div", { class: "bk-dcustom" },
       sec("Colour and finish", true, choose("finish", FINISHES, finishDot, "bk-dopts-dots"), customBox),
       sec("Texture", false, choose("texture", TEXTURES, (t) => mini({ texture: t.id, accent: "none" }, t.name), "bk-dopts-tiles")),
@@ -389,6 +464,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         h("div", { class: "bk-drow" }, h("b", { text: "Edge" }), pills("edge", EDGES)),
         h("div", { class: "bk-drow" }, h("b", { text: "Shine" }), pills("gloss", GLOSSES)),
         toggleRow("chip", "Chip"), toggleRow("contactless", "Contactless mark")),
+      backSec,
       h("div", { class: "sx-extra" }, btn("Surprise me", random), btn("Start over", () => set({ ...cardStyleOf(CARD_STARTS[0].style) }))));
     custom.hidden = true;
     const tabs = h("div", { class: "bk-dtabs", role: "tablist" });
@@ -398,7 +474,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     paint();
     openDialog({
       title: `Design ${product}`,
-      body: h("div", { class: "bk-designer2" }, h("div", { class: "bk-dstage" }, preview, named), tabs, looks, custom,
+      body: h("div", { class: "bk-designer2" }, h("div", { class: "bk-dstage" }, sideTabs, preview, named), tabs, looks, custom,
         h("p", { class: "sx-note", text: "Every card of this type looks like this, new ones and ones already out. Save the card type to keep it." })),
       actions: [{ label: "Cancel" }, { label: "Use this design", kind: "primary", onClick: () => onSave(cardStyleOf(style)) }],
     });
@@ -530,7 +606,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     const pending = r?.status === "pending";
     const reloadReqs = async () => { myReqs = await getJson("/api/bank/card/requests").then((x) => x.requests).catch(() => myReqs); inst = await getJson("/api/bank/institutions").catch(() => inst); draw(); };
     view.append(h("div", { class: "bk-review" },
-      h("div", { class: "bk-review-art" }, cardArt(previewCard(o))),
+      h("div", { class: "bk-review-art" }, flipCard(previewCard(o))),
       h("div", { class: "bk-review-main" },
         h("h2", { text: o.name }), h("p", { class: "sx-sub", text: [o.bank, o.kindName, o.network, "invite only"].filter(Boolean).join(" · ") }),
         h("div", { class: "bk-parts bk-review-facts" },
@@ -549,7 +625,7 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
     if (o.fix === "request") return requestCard(view, o, row);
     const fix = { score: ["See how to raise your score", () => go("loans")], move: [`Move your accounts to ${o.bank}`, () => go("banks")], company: ["Start a company in #Business", null], invite: ["", null], have: ["Open it in Your cards", () => go("card")] }[o.fix];
     view.append(h("div", { class: "bk-review" },
-      h("div", { class: "bk-review-art" }, cardArt(previewCard(o))),
+      h("div", { class: "bk-review-art" }, flipCard(previewCard(o))),
       h("div", { class: "bk-review-main" },
         h("h2", { text: o.name }), h("p", { class: "sx-sub", text: [o.bank, o.kindName, o.network].filter(Boolean).join(" · ") }),
         h("p", { class: "sx-desc", text: KIND_HELP[o.kind] || "" }),

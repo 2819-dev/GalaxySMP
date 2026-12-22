@@ -649,3 +649,37 @@ a.bk-link { text-decoration: none; }
 .bk-bankhead { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; text-align: left; }
 .bk-bankhead-name { font: 800 .8rem var(--font); letter-spacing: .08em; }
 .bk-bankhead .bk-bankmark { --mh: 18px; }
+
+/* Cards you can turn over (bank.js flipCard). At rest the front is drawn flat as before; 3D is on only while turning or on the back. */
+.bk-flipwrap { display: grid; justify-items: center; gap: 8px; width: min(380px, 100%); }
+.bk-flip { position: relative; width: 100%; display: grid; justify-items: center; perspective: 1400px; cursor: grab; touch-action: pan-y; border-radius: 18px; outline-offset: 4px; user-select: none; -webkit-user-select: none; }
+.bk-flip:active { cursor: grabbing; }
+.bk-flip-in { position: relative; width: 100%; display: grid; justify-items: center; transition: transform .7s cubic-bezier(.3, .8, .25, 1); }
+.bk-flip-in > .bk-cardback { display: none; }
+.bk-flip.is-3d .bk-flip-in { transform-style: preserve-3d; }
+.bk-flip.is-3d .bk-flip-in > .bk-cardart { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.bk-flip.is-3d .bk-flip-in > .bk-cardback { display: flex; position: absolute; inset: 0 auto auto 50%; translate: -50% 0; transform: rotateY(180deg); }
+.bk-flipbtn { border: 0; background: none; color: var(--text-2); font: 600 .8rem var(--font); cursor: pointer; padding: 4px 10px; border-radius: 999px; }
+.bk-flipbtn:hover { color: var(--text); background: var(--surface-2); }
+/* the back */
+.bk-cardback { container-type: inline-size; gap: 0; padding: 0 22px 16px; }
+.bk-cardback > .bk-signrow, .bk-cardback > .bk-stripe { margin-bottom: 3cqw; }
+.bk-stripe { display: block; height: 12cqw; margin: 5.2cqw -22px .6cqw; box-shadow: 0 1px 0 rgba(255,255,255,.08); }
+.bk-signrow { display: flex; align-items: center; gap: 10px; }
+.bk-signrow-off { min-height: 8px; }
+.bk-sign { flex: 1; min-width: 0; height: 10cqw; border-radius: 4px; padding: 0 2.6cqw; display: grid; align-content: center; color: #22252c;
+  background: repeating-linear-gradient(-45deg, #f4f1e8 0 6px, #e9e4d6 6px 12px); }
+.bk-sign small { font: 700 max(5px, 1.9cqw) var(--font); letter-spacing: .14em; opacity: .55; }
+.bk-sign em { font: italic 500 max(9px, 4.2cqw) Georgia, "Times New Roman", serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bk-cvv { flex: none; padding: 1.6cqw 2.6cqw; border-radius: 4px; background: #fff; color: #22252c; font: 700 max(8px, 3.4cqw) ui-monospace, Menlo, monospace; letter-spacing: .1em; }
+.bk-backnote { font: 500 max(6.5px, 2.9cqw)/1.4 var(--font); opacity: .78; max-width: 92%; }
+.bk-backfoot { display: flex; align-items: end; justify-content: space-between; gap: 10px; margin-top: auto; }
+.bk-cardback { flex-direction: column; }
+.bk-backbank { font-size: .7rem; }
+.bk-backbank.bk-bankmark { --mh: 3.7cqw; }
+.bk-cardback .bk-netmark svg { --nw: min(26cqw, calc(6.3cqw * var(--mr, 3.43))); }
+.bk-holo { width: 11cqw; height: 7.4cqw; border-radius: 5px; margin-left: auto; opacity: .85;
+  background: linear-gradient(120deg, #c9d8ff, #f3c9f1 30%, #c9f5e9 55%, #fde9b8 80%, #c9d8ff); box-shadow: inset 0 0 0 1px rgba(255,255,255,.5); }
+.bk-dside { display: flex; gap: 6px; justify-content: center; }
+.bk-dnote { display: grid; gap: 6px; }
+.bk-cardback > * { flex: none; }

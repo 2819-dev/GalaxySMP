@@ -135,7 +135,36 @@ const ADDED = [
   { id: "petals", name: "Petals", svg: (m) => Array.from({ length: 12 }, (_, i) => `<ellipse cx="700" cy="170" rx="38" ry="100" transform="rotate(${i * 30} 700 270)" fill="${m}" fill-opacity=".06" stroke="${m}" stroke-opacity=".3" stroke-width="1.2"/>`).join("") + `<circle cx="700" cy="270" r="22" fill="${m}" fill-opacity=".35"/><circle cx="700" cy="270" r="210" fill="none" stroke="${m}" stroke-opacity=".14" stroke-width="1"/>` },
   { id: "ripple", name: "Ripple", svg: (m, uid) => defs(m, fadeR(uid, 640, 270, 420, 0.5)) + Array.from({ length: 10 }, (_, i) => `<ellipse cx="640" cy="270" rx="${40 + i * 42}" ry="${(40 + i * 42) * 0.42}" fill="none" stroke="url(#${uid})" stroke-width="${i % 3 ? 1 : 2}"/>`).join("") },
   { id: "bars", name: "Sound bars", svg: (m) => { const r = R(3); let s = ""; for (let i = 0; i < 26; i++) { const hgt = 20 + (Math.sin(i / 3) + 1) * 55 + r() * 40; s += `<rect x="${470 + i * 14}" y="${(540 - 40 - hgt).toFixed(0)}" width="6" height="${hgt.toFixed(0)}" rx="3" fill="${m}" fill-opacity="${(0.12 + (i / 26) * 0.25).toFixed(2)}"/>`; } return s; } },
+  { id: "filigree", name: "Filigree", svg: (m) => { const curl = (x, y, s, r) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M0 0 C 40 -10, 70 -40, 60 -70 C 52 -95, 20 -92, 22 -70 C 24 -55, 42 -54, 44 -66" fill="none" stroke="${m}" stroke-opacity=".7" stroke-width="2.2"/><path d="M0 0 C 30 6, 60 30, 90 24 C 112 20, 114 -6, 96 -8 C 84 -9, 80 4, 88 10" fill="none" stroke="${m}" stroke-opacity=".55" stroke-width="1.8"/><circle cx="0" cy="0" r="3.5" fill="${m}" fill-opacity=".6"/></g>`;
+    return curl(700, 150, 1.6, 0) + curl(790, 460, 1.3, 150) + curl(600, 330, 1.0, 210) + `<path d="M560 520 C 640 420, 700 360, 830 330" fill="none" stroke="${m}" stroke-opacity=".22" stroke-width="1.2"/>`; } },
+  { id: "laurel", name: "Laurel", svg: (m) => { let s = `<path d="M712 452 A 152 152 0 1 1 860 300" fill="none" stroke="none"/>`;
+    for (const side of [-1, 1]) for (let i = 0; i < 10; i++) { const th = ((90 + side * (14 + i * 17)) * Math.PI) / 180, x = 700 + Math.cos(th) * 150, y = 300 + Math.sin(th) * 150, rot = (th * 180) / Math.PI + 90 + side * 35;
+      for (const off of [-1, 1]) { const ox = x + Math.cos(th) * off * 12, oy = y + Math.sin(th) * off * 12; s += `<ellipse cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" rx="16" ry="6.5" transform="rotate(${(rot + off * side * 25).toFixed(1)} ${ox.toFixed(1)} ${oy.toFixed(1)})" fill="${m}" fill-opacity=".14" stroke="${m}" stroke-opacity=".42" stroke-width="1.1"/>`; } }
+    return s + `<path d="M${(700 + Math.cos((104 * Math.PI) / 180) * 150).toFixed(1)} ${(300 + Math.sin((104 * Math.PI) / 180) * 150).toFixed(1)} A 150 150 0 0 1 ${(700 + Math.cos((257 * Math.PI) / 180) * 150).toFixed(1)} ${(300 + Math.sin((257 * Math.PI) / 180) * 150).toFixed(1)} M${(700 + Math.cos((76 * Math.PI) / 180) * 150).toFixed(1)} ${(300 + Math.sin((76 * Math.PI) / 180) * 150).toFixed(1)} A 150 150 0 0 0 ${(700 + Math.cos((-77 * Math.PI) / 180) * 150).toFixed(1)} ${(300 + Math.sin((-77 * Math.PI) / 180) * 150).toFixed(1)}" fill="none" stroke="${m}" stroke-opacity=".35" stroke-width="1.4"/>`; } },
+  { id: "damask", name: "Damask", svg: (m, uid) => `<defs><pattern id="${uid}" width="90" height="120" patternUnits="userSpaceOnUse"><path d="M45 10 C 60 30, 70 45, 45 60 C 20 45, 30 30, 45 10 Z M45 60 C 58 75, 75 80, 85 100 M45 60 C 32 75, 15 80, 5 100 M45 60 L45 110" fill="none" stroke="${m}" stroke-opacity=".32" stroke-width="1.3"/><circle cx="45" cy="35" r="4" fill="${m}" fill-opacity=".28"/><circle cx="0" cy="0" r="3" fill="${m}" fill-opacity=".12"/><circle cx="90" cy="120" r="3" fill="${m}" fill-opacity=".12"/></pattern><linearGradient id="${uid}f" x1="0" x2="1"><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient><mask id="${uid}m"><rect width="856" height="540" fill="url(#${uid}f)"/></mask></defs><rect width="856" height="540" fill="url(#${uid})" mask="url(#${uid}m)"/>` },
+  { id: "decoframe", name: "Deco frame", svg: (m) => { const c = (x, y, sx, sy) => [0, 14, 28].map((d, i) => `<path d="M${x + sx * d} ${y + sy * (90 - d)} V${y + sy * d} H${x + sx * (90 - d)}" fill="none" stroke="${m}" stroke-opacity="${[0.55, 0.35, 0.2][i]}" stroke-width="${[2, 1.4, 1][i]}"/>`).join("") + `<rect x="${x + sx * 40 - 4}" y="${y + sy * 40 - 4}" width="8" height="8" transform="rotate(45 ${x + sx * 40} ${y + sy * 40})" fill="${m}" fill-opacity=".5"/>`;
+    return c(26, 26, 1, 1) + c(830, 26, -1, 1) + c(26, 514, 1, -1) + c(830, 514, -1, -1); } },
+  { id: "goldpin", name: "Fine pinstripe", svg: (m) => Array.from({ length: 20 }, (_, i) => `<rect x="${470 + i * 20}" y="0" width="${i % 5 === 0 ? 2 : 0.8}" height="540" fill="${m}" fill-opacity="${(0.12 + (i / 20) * 0.45).toFixed(2)}"/>`).join("") },
+  { id: "seal", name: "Seal", svg: (m) => { let s = `<circle cx="720" cy="270" r="140" fill="none" stroke="${m}" stroke-opacity=".4" stroke-width="2"/><circle cx="720" cy="270" r="128" fill="none" stroke="${m}" stroke-opacity=".25" stroke-width="1"/><circle cx="720" cy="270" r="84" fill="${m}" fill-opacity=".06" stroke="${m}" stroke-opacity=".3" stroke-width="1.4"/>`;
+    for (let i = 0; i < 72; i++) { const a = (i * 5 * Math.PI) / 180; s += `<path d="M${(720 + Math.cos(a) * 100).toFixed(1)} ${(270 + Math.sin(a) * 100).toFixed(1)} L${(720 + Math.cos(a) * (i % 2 ? 108 : 116)).toFixed(1)} ${(270 + Math.sin(a) * (i % 2 ? 108 : 116)).toFixed(1)}" stroke="${m}" stroke-opacity=".3" stroke-width="1"/>`; }
+    return s + `<path d="M720 220 L732 258 L772 258 L740 282 L752 320 L720 296 L688 320 L700 282 L668 258 L708 258Z" fill="${m}" fill-opacity=".3"/>`; } },
+  { id: "swirl", name: "Swirl", svg: (m, uid) => `<defs><linearGradient id="${uid}" x1="0" x2="1"><stop offset="0" stop-color="${m}" stop-opacity="0"/><stop offset=".6" stop-color="${m}" stop-opacity=".55"/><stop offset="1" stop-color="${m}" stop-opacity=".15"/></linearGradient></defs><path d="M260 520 C 420 500, 520 420, 560 320 C 600 210, 700 150, 780 190 C 850 225, 830 320, 760 320 C 705 320, 700 250, 745 245" fill="none" stroke="url(#${uid})" stroke-width="3" stroke-linecap="round"/><path d="M300 540 C 460 520, 560 440, 600 340 C 640 240, 720 190, 790 215" fill="none" stroke="url(#${uid})" stroke-width="1.2"/>` },
+  { id: "crown", name: "Crown", svg: (m) => `<path d="M610 330 L630 200 L680 260 L720 170 L760 260 L810 200 L830 330 Z" fill="${m}" fill-opacity=".1" stroke="${m}" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M606 350 H834" stroke="${m}" stroke-opacity=".5" stroke-width="3"/>` + [[630, 192], [720, 162], [810, 192]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="${m}" fill-opacity=".55"/>`).join("") + `<path d="M720 290 l10 14 -10 14 -10 -14z" fill="${m}" fill-opacity=".5"/>` },
+  { id: "jewel", name: "Jewel", svg: (m) => `<g fill="none" stroke="${m}" stroke-width="1.6" stroke-linejoin="round"><path d="M610 200 L660 150 H780 L830 200 L720 360 Z" stroke-opacity=".5" fill="${m}" fill-opacity=".07"/><path d="M610 200 H830 M660 150 L690 200 L720 150 L750 200 L780 150 M690 200 L720 360 L750 200" stroke-opacity=".32"/></g><path d="M700 170 l8 -8 8 8 -8 8z" fill="#fff" fill-opacity=".4"/>` },
+  { id: "arcs", name: "Arc lines", svg: (m, uid) => `<defs><linearGradient id="${uid}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${m}" stop-opacity="0"/><stop offset="1" stop-color="${m}" stop-opacity=".5"/></linearGradient></defs>` + Array.from({ length: 12 }, (_, i) => `<path d="M ${380 + i * 26} 540 A ${520 - i * 22} ${520 - i * 22} 0 0 1 856 ${80 + i * 22}" fill="none" stroke="url(#${uid})" stroke-width="${i % 4 ? 0.9 : 1.8}"/>`).join("") },
 ];
+
+// The back of the card. A design without a `back` gets the default back: the front's colour and texture, no accent,
+// a black stripe, a signature strip and the bank's usual words.
+export const STRIPES = [
+  { id: "black", name: "Black", bg: "linear-gradient(180deg, #1b1b1e, #0b0b0d)" },
+  { id: "brown", name: "Brown", bg: "linear-gradient(180deg, #4a3523, #2a1d12)" },
+  { id: "silver", name: "Silver", bg: "linear-gradient(180deg, #d9dde2, #9aa1aa 60%, #c9ced4)" },
+  { id: "gold", name: "Gold", bg: "linear-gradient(180deg, #ecd593, #b08a3c 60%, #dcc07a)" },
+  { id: "none", name: "No stripe", bg: "" },
+];
+export const BACK_NOTE_MAX = 90;
+export const BACK_DEFAULT = { finish: "same", accent: "none", stripe: "black", sign: true, note: "" };
 
 // Accents: one quiet detail, drawn on an 856 by 540 card. m = the metal colour.
 export const ACCENTS = [
@@ -216,6 +245,11 @@ export function cardStyle(v) {
   const out = { finish: finish.id, accent: one(ACCENTS, v.accent, "none"), metal: one(METALS, v.metal, "silver"), texture: one(TEXTURES, v.texture, "none"),
     strength: one(STRENGTHS, v.strength, "normal"), number: one(NUMBERS, v.number, "full"), font: one(FONTS, v.font, "sans"), edge: one(EDGES, v.edge, "none"),
     chip: v.chip !== false, contactless: v.contactless !== false, gloss: one(GLOSSES, v.gloss, "none") };
+  if (v.back && typeof v.back === "object") {
+    const b = v.back, bf = pick(FINISHES, b.finish);
+    out.back = { finish: bf && !bf.custom ? bf.id : "same", accent: one(ACCENTS, b.accent, "none"), stripe: one(STRIPES, b.stripe, "black"), sign: b.sign !== false,
+      note: String(b.note || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, BACK_NOTE_MAX) };
+  }
   if (finish.custom) {
     out.c1 = HEX.test(String(v.c1 || "")) ? String(v.c1).toLowerCase() : "#1b2a6b";
     out.c2 = HEX.test(String(v.c2 || "")) ? String(v.c2).toLowerCase() : "#2457eb";
@@ -254,6 +288,15 @@ export function renderCard(v, letter = "") {
   const inner = (tex ? `<g>${tex}</g>` : "") + (acc ? `<g opacity="${Math.min(1, STRENGTH[s.strength])}">${s.strength === "bold" ? acc + acc : acc}</g>` : "") + (GLOSS_SVG[s.gloss]?.(`${uid}g`) || "");
   return { style: s, bg, ink, chip: m.chip, tone: m.tone,
     svg: inner ? `<svg viewBox="0 0 856 540" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${inner}</svg>` : "" };
+}
+
+// The back: the same kind of drawing as renderCard, plus the stripe, signature strip and the bank's words.
+export function renderBack(v, letter = "") {
+  const s = cardStyle(v);
+  if (!s) return null;
+  const b = { ...BACK_DEFAULT, ...(s.back || {}) };
+  const r = renderCard({ ...s, finish: b.finish === "same" ? s.finish : b.finish, accent: b.accent, back: undefined }, letter);
+  return { ...r, back: b, stripe: pick(STRIPES, b.stripe).bg };
 }
 
 // The colour that stands for a design (the in-game card's name colour).
