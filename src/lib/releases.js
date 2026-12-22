@@ -2035,6 +2035,11 @@ Companies still apply the same way, in their **Licenses** tab in Galaxy Business
 - Filter for **Regulars**, **New** customers and people who **haven't been back**.
 - **Send a coupon** to one customer: they get a notification with a code only they can use, once.`,
   },
+  {
+    id: "2026-12-22-complete-logo",
+    title: "Complete and Complete Network have new logos",
+    body: `Complete bank cards now show the COMPLETE wordmark, with a glowing orange orb as the O. Cards on the Complete Network carry the same wordmark with NETWORK spaced out underneath, in place of the plain network name.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
