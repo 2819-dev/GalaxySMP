@@ -1350,6 +1350,15 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS gov_license_actions_open ON gov_license_actions (id) WHERE done_at IS NULL",
     "INSERT INTO schema_migrations (version) VALUES ('0170_us_business') ON CONFLICT DO NOTHING",
   ]],
+  ["0171_bills", [
+    "ALTER TABLE gov_laws ADD COLUMN IF NOT EXISTS how text NOT NULL DEFAULT 'bill'",
+    "ALTER TABLE gov_laws ADD COLUMN IF NOT EXISTS signed_by text",
+    "ALTER TABLE gov_laws ADD COLUMN IF NOT EXISTS sign_by timestamptz",
+    "ALTER TABLE gov_laws ADD COLUMN IF NOT EXISTS note text NOT NULL DEFAULT ''",
+    "ALTER TABLE gov_laws DROP CONSTRAINT IF EXISTS gov_laws_status_check",
+    "ALTER TABLE gov_laws ADD CONSTRAINT gov_laws_status_check CHECK (status IN ('voting', 'passed', 'active', 'rejected', 'vetoed', 'repealed', 'withdrawn'))",
+    "INSERT INTO schema_migrations (version) VALUES ('0171_bills') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

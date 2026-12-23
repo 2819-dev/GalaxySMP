@@ -10,7 +10,7 @@
 //   * Services: an agency offers papers and permits (a fee, how long they last). Players apply, the agency's team answers,
 //     and an approved request is a document with a number anyone can check. The fee is held until the answer:
 //     paying is never enough, a person always has to approve.
-//   * Laws: put to a public vote, or signed by the President. A law can carry a fine or jail time; officers pick from the
+//   * Laws: a bill is put to a public vote, then the President signs or vetoes it (or issues an executive order without a vote). A law can carry a fine or jail time; officers pick from the
 //     laws in force when they write a fine in game (police.py).
 //   * Petitions (players ask, others sign, the government answers), notices, and tax rates.
 import { getDb } from "../lib/db.js";
@@ -22,7 +22,7 @@ import { TICKER_RE, TOTAL_SHARES, FOUNDER_SHARES, POOL_START } from "../../publi
 import { TAX_DEFAULTS } from "../../public/js/bank-math.js";
 import {
   AGENCY_KINDS, POWER_KEYS, LAW_CATEGORIES, VOTE_DAYS, MIN_VOTES, MAX_LAW_FINE, MAX_LAW_JAIL, MAX_AGENCIES, MAX_SERVICES, MAX_SERVICE_FEE, MAX_OFFICIALS,
-  MAX_SALARY, MAX_FUNDING, MAX_OPEN_REQUESTS, SALES_TAX_MAX_BP, PROPERTY_RATE_MAX, votePassed, docNumber,
+  MAX_SALARY, MAX_FUNDING, MAX_OPEN_REQUESTS, SALES_TAX_MAX_BP, PROPERTY_RATE_MAX, votePassed, vetoProof, SIGN_DAYS, docNumber,
 } from "../../public/js/gov-math.js";
 import { me, linked, clean, debit, dollars } from "./stocks.js";
 import { settings, playerAccounts, companyAccount, credit, take, transfer, tell, amountOf, num } from "./bank.js";
@@ -117,7 +117,7 @@ async function timeline(sql, who, title, detail, dedupe) {
 
 // ---------- shapes ----------
 const shapeLaw = (l) => ({ id: Number(l.id), number: Number(l.id), title: l.title, body: l.body, category: l.category, categoryName: LAW_CATEGORIES[l.category] || "Other", fine: num(l.fine_cents), jail: l.jail_minutes,
-  status: l.status, by: l.by_name, yes: l.yes, no: l.no, endsAt: l.vote_ends_at, enactedAt: l.enacted_at, endedAt: l.ended_at, at: l.created_at, myVote: l.my_vote ?? null });
+  status: l.status, by: l.by_name, yes: l.yes, no: l.no, endsAt: l.vote_ends_at, enactedAt: l.enacted_at, endedAt: l.ended_at, at: l.created_at, how: l.how, signedBy: l.signed_by || "", signBy: l.sign_by, note: l.note || "", vetoProof: vetoProof(l.yes, l.no), myVote: l.my_vote ?? null });
 const shapeRequest = (r) => ({ id: Number(r.id), agencyId: Number(r.agency_id), agency: r.agency || "", service: r.service_name, name: r.name, note: r.note, fee: num(r.fee_cents),
   status: r.status === "approved" && r.expires_at && new Date(r.expires_at) < new Date() ? "expired" : r.status, answer: r.answer, by: r.decided_by, number: r.number, at: r.created_at, decidedAt: r.decided_at, expiresAt: r.expires_at });
 const shapeService = (s) => ({ id: Number(s.id), name: s.name, about: s.about, fee: num(s.fee_cents), days: s.valid_days });
@@ -148,7 +148,7 @@ export async function view(request, env) {
     agencyRows(sql, gov.id),
     x ? sql`SELECT company_id FROM company_employees WHERE xuid = ${x}` : [],
     sql`SELECT l.*, (SELECT v.yes FROM gov_votes v WHERE v.law_id = l.id AND v.xuid = ${x}) AS my_vote FROM gov_laws l
-         WHERE l.gov_id = ${gov.id} AND (l.status IN ('voting', 'active') OR l.ended_at > now() - interval '30 days') ORDER BY (l.status = 'voting') DESC, l.id DESC LIMIT 200`,
+         WHERE l.gov_id = ${gov.id} AND (l.status IN ('voting', 'passed', 'active') OR l.ended_at > now() - interval '30 days') ORDER BY (l.status IN ('voting', 'passed')) DESC, l.id DESC LIMIT 200`,
     sql`SELECT p.*, (SELECT count(*) FROM gov_petition_signs s WHERE s.petition_id = p.id)::int AS signs, EXISTS (SELECT 1 FROM gov_petition_signs s WHERE s.petition_id = p.id AND s.xuid = ${x}) AS signed
           FROM gov_petitions p WHERE p.gov_id = ${gov.id} AND (p.status = 'open' OR (p.status IN ('accepted', 'declined') AND p.answered_at > now() - interval '30 days')) ORDER BY (p.status = 'open') DESC, signs DESC, p.id DESC LIMIT 60`,
     sql`SELECT n.*, c.name AS agency FROM gov_notices n LEFT JOIN companies c ON c.id = n.agency_id WHERE n.gov_id = ${gov.id} ORDER BY n.id DESC LIMIT 15`,
@@ -161,7 +161,7 @@ export async function view(request, env) {
   return json({
     ok: true, linked: Boolean(who.xuid), owner,
     government: { id: gov.id, name: gov.name, color: s.color, slogan: s.slogan, president: gov.owner_name, balance: num(acct.balance_cents), since: gov.created_at },
-    me: { leader: access.leader, founder: Boolean(x) && gov.owner_xuid === x, title: access.title, powers: [...access.powers] },
+    me: { name: who.name, leader: access.leader, founder: Boolean(x) && gov.owner_xuid === x, title: access.title, powers: [...access.powers] },
     officials: officials.map((o) => ({ name: o.name, title: o.title, powers: Array.isArray(o.powers) ? o.powers : [], salary: num(o.salary_cents), since: o.created_at })),
     agencies: agencies.map((a) => {
       const role = access.powers.has("agencies") || (x && a.head_xuid === x) ? "lead" : at.has(Number(a.company_id)) ? "staff" : null;
@@ -511,16 +511,16 @@ export async function lawCreate(request, env) {
   if (fine < 0) throw new HttpError(400, `A law's fine is up to ${dollars(MAX_LAW_FINE)}.`);
   if (jail < 0) throw new HttpError(400, `A law's jail time is up to ${MAX_LAW_JAIL} minutes.`);
   const sign = b.mode === "sign";
-  if (sign && !access.leader) throw new HttpError(403, "Only the President can sign a law without a vote.");
+  if (sign && !access.leader) throw new HttpError(403, "Only the President can issue an executive order.");
   const days = VOTE_DAYS.includes(Number(b.days)) ? Number(b.days) : 2;
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM gov_laws WHERE gov_id = ${gov.id} AND status = 'voting'`;
   if (!sign && n >= 5) throw new HttpError(429, "Five votes are open already. Wait for one to end.");
-  const [l] = await sql`INSERT INTO gov_laws (gov_id, title, body, category, fine_cents, jail_minutes, status, by_name, vote_ends_at, enacted_at)
+  const [l] = await sql`INSERT INTO gov_laws (gov_id, title, body, category, fine_cents, jail_minutes, status, by_name, vote_ends_at, enacted_at, how, signed_by)
                         VALUES (${gov.id}::bigint, ${title}::text, ${text}::text, ${category}::text, ${fine}::bigint, ${jail}::int, ${sign ? "active" : "voting"}::text, ${who.name}::text,
-                                ${sign ? null : new Date(Date.now() + days * DAY).toISOString()}::timestamptz, ${sign ? new Date().toISOString() : null}::timestamptz) RETURNING id`;
-  await logCo(sql, gov.id, who.name, sign ? "signed a law" : "called a vote", title);
-  await timeline(sql, who, sign ? `signed a new law: ${title}` : `called a vote on a new law: ${title}`, text.slice(0, 200), `gov-law:${l.id}:${sign ? "signed" : "vote"}`);
-  return json({ ok: true, id: Number(l.id), message: sign ? `Law ${l.id} is in force: ${title}.` : `The vote is open for ${days} day${days === 1 ? "" : "s"}. It passes with at least ${MIN_VOTES} votes and more yes than no.` });
+                                ${sign ? null : new Date(Date.now() + days * DAY).toISOString()}::timestamptz, ${sign ? new Date().toISOString() : null}::timestamptz, ${sign ? "order" : "bill"}::text, ${sign ? who.name : null}::text) RETURNING id`;
+  await logCo(sql, gov.id, who.name, sign ? "issued an executive order" : "introduced a bill", title);
+  await timeline(sql, who, sign ? `issued an executive order: ${title}` : `introduced a bill: ${title}`, text.slice(0, 200), `gov-law:${l.id}:${sign ? "signed" : "vote"}`);
+  return json({ ok: true, id: Number(l.id), message: sign ? `Executive Order ${l.id} is in force: ${title}.` : `Bill ${l.id} is up for a vote for ${days} day${days === 1 ? "" : "s"}. It passes with at least ${MIN_VOTES} votes and more yes than no, then goes to the President.` });
 }
 // POST /api/government/laws/:id/vote { yes }
 export async function lawVote(request, env, ctx, url, params) {
@@ -533,23 +533,31 @@ export async function lawVote(request, env, ctx, url, params) {
   await sql`UPDATE gov_laws l SET yes = t.y, no = t.n FROM (SELECT count(*) FILTER (WHERE yes)::int AS y, count(*) FILTER (WHERE NOT yes)::int AS n FROM gov_votes WHERE law_id = ${id}) t WHERE l.id = ${id}`;
   return json({ ok: true, message: `You voted ${body.yes ? "yes" : "no"}. You can change it until the vote ends.` });
 }
-// POST /api/government/laws/:id { action: "sign" | "withdraw" | "repeal" }
+// POST /api/government/laws/:id { action: "sign" | "veto" | "withdraw" | "repeal", note }
+// The President signs or vetoes a bill that passed. A veto needs a reason, and a bill that two thirds voted for can't be vetoed.
 export async function lawAction(request, env, ctx, url, params) {
   const { sql, who, gov, access, body } = await act(request, env, "laws");
   const id = idOf(params.id);
   let l;
   if (body.action === "sign") {
-    if (!access.leader) throw new HttpError(403, "Only the President can sign a law without a vote.");
-    [l] = await sql`UPDATE gov_laws SET status = 'active', enacted_at = now() WHERE id = ${id} AND status = 'voting' RETURNING title`;
+    if (!access.leader) throw new HttpError(403, "Only the President can sign a bill.");
+    [l] = await sql`UPDATE gov_laws SET status = 'active', enacted_at = now(), signed_by = ${who.name}::text WHERE id = ${id} AND status = 'passed' RETURNING title`;
+  } else if (body.action === "veto") {
+    if (!access.leader) throw new HttpError(403, "Only the President can veto a bill.");
+    const note = await clean(sql, body.note || "", 200, "The reason");
+    if (note.length < 3) throw new HttpError(400, "Tell the players why you're vetoing it.");
+    const [b] = await sql`SELECT yes, no FROM gov_laws WHERE id = ${id} AND status = 'passed'`;
+    if (b && vetoProof(b.yes, b.no)) throw new HttpError(409, "At least two thirds voted yes, so it can't be vetoed.");
+    [l] = await sql`UPDATE gov_laws SET status = 'vetoed', ended_at = now(), note = ${note}::text WHERE id = ${id} AND status = 'passed' RETURNING title`;
   } else if (body.action === "withdraw") [l] = await sql`UPDATE gov_laws SET status = 'withdrawn', ended_at = now() WHERE id = ${id} AND status = 'voting' RETURNING title`;
   else if (body.action === "repeal") {
     if (!access.leader) throw new HttpError(403, "Only the President can repeal a law.");
     [l] = await sql`UPDATE gov_laws SET status = 'repealed', ended_at = now() WHERE id = ${id} AND status = 'active' RETURNING title`;
   } else throw new HttpError(400, "Unknown action.");
   if (!l) throw new HttpError(409, "That law already changed. Load the page again.");
-  await logCo(sql, gov.id, who.name, { sign: "signed a law", withdraw: "called off a vote", repeal: "repealed a law" }[body.action], l.title);
-  if (body.action !== "withdraw") await timeline(sql, who, `${body.action === "sign" ? "signed a new law" : "repealed a law"}: ${l.title}`, "", `gov-law:${id}:${body.action}`);
-  return json({ ok: true, message: { sign: `${l.title} is in force.`, withdraw: `The vote on ${l.title} is off.`, repeal: `${l.title} isn't a law any more.` }[body.action] });
+  await logCo(sql, gov.id, who.name, { sign: "signed a bill into law", veto: "vetoed a bill", withdraw: "called off a vote", repeal: "repealed a law" }[body.action], l.title);
+  if (body.action !== "withdraw") await timeline(sql, who, `${{ sign: "signed a bill into law", veto: "vetoed a bill", repeal: "repealed a law" }[body.action]}: ${l.title}`, "", `gov-law:${id}:${body.action}`);
+  return json({ ok: true, message: { sign: `You signed it. ${l.title} is now law.`, veto: `You vetoed ${l.title}. Everyone can read why.`, withdraw: `The vote on ${l.title} is off.`, repeal: `${l.title} isn't a law any more.` }[body.action] });
 }
 
 // ---------- petitions and notices ----------
@@ -670,9 +678,12 @@ export async function cron(env) {
   const over = await sql`SELECT * FROM gov_laws WHERE gov_id = ${gov.id} AND status = 'voting' AND vote_ends_at <= now()`;
   for (const l of over) {
     const pass = votePassed(l.yes, l.no);
-    const [ok] = await sql`UPDATE gov_laws SET status = ${pass ? "active" : "rejected"}::text, enacted_at = ${pass ? new Date().toISOString() : null}::timestamptz, ended_at = ${pass ? null : new Date().toISOString()}::timestamptz WHERE id = ${Number(l.id)} AND status = 'voting' RETURNING id`;
-    if (ok) await timeline(sql, null, `${pass ? "passed a law" : "voted down a law"}: ${l.title}`, `${l.yes} yes, ${l.no} no`, `gov-law:${l.id}:${pass ? "passed" : "failed"}`);
+    const [ok] = await sql`UPDATE gov_laws SET status = ${pass ? "passed" : "rejected"}::text, sign_by = ${pass ? new Date(Date.now() + SIGN_DAYS * DAY).toISOString() : null}::timestamptz, ended_at = ${pass ? null : new Date().toISOString()}::timestamptz WHERE id = ${Number(l.id)} AND status = 'voting' RETURNING id`;
+    if (ok) await timeline(sql, null, `${pass ? "passed a bill" : "voted down a bill"}: ${l.title}`, `${l.yes} yes, ${l.no} no${pass ? ". It's on the President's desk." : ""}`, `gov-law:${l.id}:${pass ? "passed" : "failed"}`);
   }
+  // a bill the President leaves alone becomes law without a signature
+  const left = await sql`UPDATE gov_laws SET status = 'active', enacted_at = now() WHERE gov_id = ${gov.id} AND status = 'passed' AND sign_by <= now() RETURNING id, title`;
+  for (const l of left) await timeline(sql, null, `passed a law without a signature: ${l.title}`, "", `gov-law:${l.id}:unsigned`);
   // Claim the week first so nobody is paid twice; give it back if the government can't pay, and try again next time.
   const due = await sql`SELECT * FROM gov_officials WHERE gov_id = ${gov.id} AND salary_cents > 0 AND last_paid_at <= now() - interval '7 days'`;
   for (const o of due) {

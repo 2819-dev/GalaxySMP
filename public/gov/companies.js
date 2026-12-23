@@ -3,6 +3,7 @@ import { h, getJson, postJson, openDialog, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
 import { ENTITIES, ENTITY_KEYS, PERIOD_DAYS, EARLY_DAYS, LATE_DAYS, STOP_DAYS, TAX_FREE, TAX_RATE_BP } from "/js/entity-math.js";
 import { startCompany, kindPicker } from "/js/company-form.js";
+import { certificate } from "/gov/papers.js";
 import { date, section, empty, badge, btn, fact } from "/gov/me.js";
 
 const STANDING = { ok: ["In good standing", "good"], open: ["Filing open", "wait"], due: ["Filing due", "wait"], late: ["Late", "bad"], stopped: ["Sales stopped", "bad"] };
@@ -15,7 +16,7 @@ const companyLogo = (c) => (c.logo ? h("img", { class: "gco-logo", src: c.logo, 
 export const companyRow = (c, href) => h(href ? "a" : "div", { class: "gv-agency", ...(href ? { href } : {}) }, companyLogo(c),
   h("span", { class: "gv-main" }, h("b", { text: c.name }), h("span", { class: "gv-sub", text: `${ENTITIES[c.entity]?.short || "Company"} · No. ${c.number}` }), h("span", { class: "gv-sub", text: `Founder: ${c.founder} · since ${date(c.since)}` }), h("span", { class: "gco-badge" }, stand(c.standing))));
 
-export function companiesPage({ toast, redraw, go }) {
+export function companiesPage({ toast, redraw, go, gov }) {
   let d = null, one = null, openId = null, found = null, q = "";
   const load = async () => { try { d = await getJson("/api/government/business"); } catch (e) { d = { error: e.message }; } redraw(); };
   const loadOne = async () => { const id = openId; try { const r = await getJson(`/api/government/business/${id}`); if (id === openId) one = r; } catch (e) { if (id === openId) one = { error: e.message }; } redraw(); };
@@ -58,7 +59,9 @@ export function companiesPage({ toast, redraw, go }) {
     const c = one.company, E = ENTITIES[c.entity], p = one.people, t = one.tax;
     el.append(h("section", { class: "bk-hero gco-cert" }, h("div", { class: "gv-head" }, companyLogo(c), h("div", { class: "gv-main" }, h("h2", { class: "gv-title", text: c.name }), h("span", { class: "gv-sub", text: `${E.name} · No. ${c.number}` }), h("span", { class: "gco-badge" }, stand(c.standing)))),
       c.description ? h("p", { class: "gv-text", text: c.description }) : null,
-      h("div", { class: "gv-facts" }, fact("Founder", p.founder), fact("Formed", date(c.since)), p.cofounders.length ? fact("Co-Founders", p.cofounders.join(", ")) : null, fact("Employees", String(p.employees)), fact("Owners", String(p.holders)), fact("In its account", money(one.balance)))));
+      h("div", { class: "gv-facts" }, fact("Founder", p.founder), fact("Formed", date(c.since)), p.cofounders.length ? fact("Co-Founders", p.cofounders.join(", ")) : null, fact("Employees", String(p.employees)), fact("Owners", String(p.holders)), fact("In its account", money(one.balance))),
+      h("div", { class: "sx-extra gco-papers" }, btn("View the certificate", () => certificate(gov.data()?.government, { office: "Company Registry", title: { sole: "Certificate of Registration", llc: "Certificate of Formation", corp: "Certificate of Incorporation" }[c.entity] || "Certificate of Registration",
+        name: c.name, text: `is on file as a ${E.name.toLowerCase()} and may do business on GalaxySMP under that name.`, stamp: c.standing === "stopped" ? "Suspended" : "", facts: [["Company number", c.number], ["Formed", date(c.since)], ["Founder", p.founder], ["Standing", (STANDING[c.standing] || STANDING.ok)[0]]] })))));
     if (c.standing === "stopped") el.append(h("p", { class: "sx-warn", text: "This company can't sell right now because a filing is overdue. It opens again as soon as you file." }));
     const line = (a, b, cls = "") => h("div", { class: cls }, h("span", { text: a }), h("b", { text: b }));
     el.append(section("What it files", h("div", { class: "gv-grid" },

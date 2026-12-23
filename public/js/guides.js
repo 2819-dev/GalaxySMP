@@ -383,16 +383,19 @@ You pay a course fee once. If you don't pass, try again after a few minutes.` },
 **For you** at the top lists what you can do right now, like a report to file or a law to vote on. Below it are your ID, driver's license, cars, insurance and fines, just like they are in game. Get an ID at the DMV desk for $25. Only in-game details are kept: your gamertag and a number.
 
 ## Companies
-Start a company, file its reports and taxes, and look companies up. See **Company kinds, reports and taxes**.
+Start a company, file its reports and taxes, see its certificate, and look companies up. See **Company kinds, reports and taxes**.
 
 ## Agencies and papers
 - Each agency does one job, like the DMV, the police, the courts or public works. Open one to see its hours, office, notices and jobs.
 - Under **Agencies**, type what you need, like "inspection" or "permit", to find the right paper.
-- Ask for a paper with **Apply**. The fee is held until a person at the agency approves it, and you get it back if they say no.
-- An approved paper has a number, like DMV-00012. Anyone can type it in **Check a paper** to see if it's real.
+- Ask for a paper with **Apply**. The form asks why you need it, and the fee is held until a person at the agency approves it, and you get it back if they say no.
+- An approved paper has a number, like DMV-00012. Press **View the document** to see it with the government's seal, or print it. Anyone can type its number in **Verify a document** to see if it's real.
 
 ## Laws
-- Officials write laws and players vote yes or no. A law passes with more yes than no and at least 3 votes. The President can also sign one without a vote.
+- An official introduces a **bill** and players vote yes or no. It passes with more yes than no and at least 3 votes.
+- A bill that passed goes to the **President**, who signs or vetoes it within 3 days. A veto comes with a reason everyone can read. If at least two thirds voted yes, it can't be vetoed. With no answer, it becomes law anyway.
+- The President can also issue an **executive order**, which is in force right away without a vote.
+- **Read the full text** shows any bill, law or order as an official paper.
 - A law can carry a fine or jail time. Police pick the law when they write a fine.
 
 ## Petitions
@@ -405,7 +408,7 @@ Start a petition to ask for something, and other players can sign it. The govern
 ## Running it
 - The server owner starts the government in the app under **Government**: a name, and which agencies open with it.
 - The President opens more agencies, picks a **director** for each, and appoints officials with a title, powers and a salary. It's all in the **Desk**.
-- The **Desk** lists everything that waits for an answer in one place: new companies, papers, business licenses, permits, town projects and petitions. **Look up** opens the player's record before you answer. Its other tabs show how each agency is doing, the officials, companies behind on filings, and everything that was done lately.
+- The **Desk** lists everything that waits for an answer in one place: new companies, papers, business licenses, permits, bills to sign, town projects and petitions. **Look up** opens the player's record before you answer. Its other tabs show how each agency is doing, the officials, companies behind on filings, and everything that was done lately.
 - **Desk > Officials** is also where the President changes the government's name and look, or makes someone else President.
 - **Records** lets the DMV, the police and the courts look a player up. Part of a gamertag is enough. The DMV can suspend or give back a driver's license there, and the game follows within a minute.
 - Directors answer applications, set the fees and hours, post notices and hire people in Galaxy Business. In game, stand at the office and use **/government** to set its location.

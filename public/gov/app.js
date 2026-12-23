@@ -9,6 +9,7 @@ import { mePage, recordsPage } from "/gov/me.js";
 import { companiesPage } from "/gov/companies.js";
 import { deskPage } from "/gov/desk.js";
 import { budgetPage } from "/gov/budget.js";
+import { seal } from "/gov/papers.js";
 import { startPage } from "/gov/start.js";
 
 const app = document.getElementById("app");
@@ -34,14 +35,19 @@ const redraw = () => draw();
 const gov = governmentPage({ toast, redraw, go, startInto: (el, owner) => start.view(el, owner) });
 const start = startPage({ toast, started: async () => { gov.reset(); desk.reset(); mine.reset(); await boot(); location.hash = "#/desk"; } });
 const budget = budgetPage({ toast, redraw, gov });
-const mine = mePage({ toast, redraw, gov }), companies = companiesPage({ toast, redraw, go }), records = recordsPage({ toast, redraw });
+const mine = mePage({ toast, redraw, gov }), companies = companiesPage({ toast, redraw, go, gov }), records = recordsPage({ toast, redraw });
 const desk = deskPage({ toast, redraw, gov, count: (n) => { waiting = n; mark(); }, canLookUp: () => access.records });
 
-const brand = () => h("a", { class: "gb-brand", href: "#/home", "aria-label": "Government home" }, h("img", { src: "/gov/icon-192.png", alt: "", width: 34, height: 34 }), h("span", {}, h("b", { text: "Government" }), h("small", { text: "GalaxySMP" })));
+const title = () => gov.data()?.government?.name || "Galaxy Government";
+const brand = (cls = "gb-brand") => h("a", { class: cls, href: "#/home", "aria-label": "Government home" }, seal(title(), 46, gov.data()?.government?.since), h("span", {}, h("b", { text: title() }), h("small", { text: "gov.galaxymc.us" })));
+// the strip at the top of every official site, with "Here's how you know"
+const banner = () => h("details", { class: "gban" }, h("summary", {}, h("span", { text: "An official website of the GalaxySMP government" }), h("b", { text: "Here's how you know" })),
+  h("p", { text: "The address is gov.galaxymc.us, and you sign in with Galaxy ID. This is the government of a Minecraft server, not of a real country. It only knows your in-game details, and it never asks for your real name, address or documents." }));
+const foot = () => h("footer", { class: "gfoot" }, seal(title(), 52, gov.data()?.government?.since), h("div", {}, h("b", { text: title() }), h("span", { text: "Official government of the GalaxySMP Minecraft server. Not a real-world government." })));
 
 function signIn(msg = "") {
-  app.replaceChildren(h("div", { class: "gb-auth" }, h("div", { class: "gb-auth-card" },
-    h("img", { class: "gb-logo", src: "/gov/icon-192.png", alt: "", width: 64, height: 64 }), h("h1", { text: "Galaxy Government" }),
+  app.replaceChildren(banner(), h("div", { class: "gb-auth" }, h("div", { class: "gb-auth-card" },
+    seal("Galaxy Government", 112), h("h1", { text: "Galaxy Government" }),
     h("p", { text: "Your ID, license and cars, your companies, laws and agencies, in one app." }),
     msg ? h("p", { class: "form-error", role: "alert", text: msg }) : null,
     h("a", { class: "btn btn-primary", href: `${MAIN}/id?to=gov`, text: "Sign in with Galaxy ID" }),
@@ -74,7 +80,7 @@ function shell() {
   const bar = h("nav", { class: "gb-tabs", "aria-label": "Government" }, ...tabs.map((k) => link(k, "gb-tab", 21)),
     h("button", { type: "button", class: "gb-tab", "data-more": "1", onclick: () => { sheet.hidden = !sheet.hidden; } }, icon("settings", 21), h("span", { text: "More" })));
   body = h("div", { class: "gb-body" });
-  app.replaceChildren(h("div", { class: "gb-shell" }, side, h("main", { class: "gb-main", id: "main" }, h("header", { class: "gb-head" }, h("div", {}, h("h1", { id: "gb-title" }), h("p", { id: "gb-sub" }))), body), bar, sheet));
+  app.replaceChildren(banner(), brand("gmast"), h("div", { class: "gb-shell" }, side, h("main", { class: "gb-main", id: "main" }, h("header", { class: "gb-head" }, h("div", {}, h("h1", { id: "gb-title" }), h("p", { id: "gb-sub" }))), body, foot()), bar, sheet));
 }
 function mark() {
   const [, , , title, sub] = PAGES[page];

@@ -10,23 +10,26 @@ export const badge = (text, kind) => h("span", { class: `gv-badge gv-${kind}`, t
 export const btn = (text, onclick, kind = "secondary") => h("button", { type: "button", class: `btn btn-${kind} btn-sm`, text, onclick });
 export const fact = (label, value) => h("div", {}, h("span", { text: label }), h("b", { text: value }));
 
+// The cards look like the plastic ones: numbered fields, a photo and its ghost, a fine pattern and a signature
 function cardFace(kind, title, p, number, status, facts) {
-  const ok = status === "valid";
+  const ok = status === "valid", pic = (cls, size) => (p.head ? h("img", { class: cls, src: p.head, alt: "", width: size, height: size, onerror: (e) => { e.target.hidden = true; } }) : null);
   return h("article", { class: `gid gid-${kind}${ok ? "" : " gid-off"}` },
-    h("div", { class: "gid-top" }, h("b", { text: title }), h("span", { text: ok ? "Valid" : status === "suspended" ? "Suspended" : "Cancelled" })),
-    h("div", { class: "gid-row" }, p.head ? h("img", { class: "gid-pic", src: p.head, alt: "", width: 72, height: 72, onerror: (e) => { e.target.hidden = true; } }) : null,
-      h("div", { class: "gid-main" }, h("strong", { text: p.name }), h("span", { class: "gid-no", text: number }), h("div", { class: "gid-facts" }, ...facts.filter(Boolean).map(([a, b]) => h("div", {}, h("span", { text: a }), h("b", { text: b })))))));
+    h("div", { class: "gid-top" }, h("b", { text: "GALAXYSMP" }), h("span", { text: title })),
+    h("div", { class: "gid-row" }, h("div", { class: "gid-left" }, h("span", { class: "gid-photo" }, pic("gid-pic", 84)), h("span", { class: "gid-signed", text: p.name })),
+      h("div", { class: "gid-main" }, h("div", {}, h("span", { text: kind === "dl" ? "4d DLN" : "ID NO." }), h("b", { class: "gid-no", text: number })), h("div", {}, h("span", { text: "1 GAMERTAG" }), h("strong", { text: p.name })),
+        h("div", { class: "gid-facts" }, ...facts.filter((f) => f && f[1]).map(([a, b]) => h("div", {}, h("span", { text: a }), h("b", { text: b })))))),
+    pic("gid-ghost", 54), h("small", { class: "gid-foot", text: "Minecraft server card. Not a real ID." }), ok ? null : h("span", { class: "gdoc-stamp", text: status === "suspended" ? "Suspended" : "Cancelled" }));
 }
-export const idCard = (p, id) => cardFace("id", "GALAXYSMP ID", p, id.number, id.status, [["Issued", date(id.issued)], ["Issued by", "DMV"]]);
-export const licenseCard = (p, l) => cardFace("dl", "DRIVER LICENSE", p, l.number, l.status, [["Issued", date(l.issued)], ["Class", "Cars"]]);
+export const idCard = (p, id) => cardFace("id", "IDENTIFICATION CARD", p, id.number, id.status, [["4a ISS", date(id.issued)], ["4c ISSUED BY", "DMV"]]);
+export const licenseCard = (p, l) => cardFace("dl", "DRIVER LICENSE", p, l.number, l.status, [["4a ISS", date(l.issued)], ["9 CLASS", "Cars"], ["12 REST", "None"]]);
 
 export const carRow = (c) => h("article", { class: "gv-card" },
   h("div", { class: "gv-top" }, h("b", { text: c.name }), c.plate ? h("span", { class: "gid-plate", text: c.plate }) : null),
   h("span", { class: "gv-sub", text: [c.insurance ? `Insured: ${c.insurance.plan}${c.insurance.until ? `, paid until ${date(c.insurance.until)}` : ""}` : "Not insured", c.bought ? `bought ${date(c.bought)}` : ""].filter(Boolean).join(" · ") }),
   c.broken || c.atDmv ? h("p", { class: "gv-penalty", text: c.broken ? "It crashed and won't start. Get it fixed at the DMV." : "It's parked at the DMV." }) : null);
-export const fineRow = (f) => h("article", { class: "gv-card" },
+export const fineRow = (f) => h("article", { class: "gv-card gfine" }, h("span", { class: "gkick", text: `Citation No. ${f.id}` }),
   h("div", { class: "gv-top" }, h("b", { text: f.reason || "Fine" }), h("b", { class: "gv-price", text: money(f.cents) })),
-  h("span", { class: "gv-sub", text: `No. ${f.id}${f.due ? ` · pay by ${date(f.due)}` : ""}` }));
+  h("span", { class: "gv-sub", text: f.due ? `Pay or contest it by ${date(f.due)}` : "Pay or contest it" }));
 
 const row = (title, about, href, label) => h("a", { class: "gme-do", href }, h("span", { class: "gv-main" }, h("b", { text: title }), about ? h("span", { class: "gv-sub", text: about }) : null), h("span", { class: "gme-go", text: label }));
 export function mePage({ toast, redraw, gov }) {

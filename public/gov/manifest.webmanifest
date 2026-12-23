@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0a0f24",
-  "theme_color": "#0a0f24",
+  "background_color": "#ffffff",
+  "theme_color": "#162e51",
   "categories": ["government", "utilities"],
   "icons": [
     { "src": "/gov/icon-192.png", "sizes": "192x192", "type": "image/png" },

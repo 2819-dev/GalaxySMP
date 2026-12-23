@@ -57,6 +57,9 @@ export const PROPERTY_RATE_MAX = 100;          // $1 a block a week (the usual r
 export function votePassed(yes, no) {
   return yes + no >= MIN_VOTES && yes > no;
 }
+export const SIGN_DAYS = 3;                    // the President signs or vetoes a bill within this, or it becomes law anyway
+// Two thirds or more said yes: the President can't veto it
+export const vetoProof = (yes, no) => yes > 0 && yes * 3 >= (yes + no) * 2;
 // Sales tax on a sale (rounded down, so a tiny sale is never taxed more than it should be)
 export function salesTax(cents, bp) {
   const rate = Math.max(0, Math.min(SALES_TAX_MAX_BP, Math.floor(Number(bp) || 0)));

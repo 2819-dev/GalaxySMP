@@ -2132,6 +2132,17 @@ We also fixed the Desk not opening while a company application was waiting.`,
 - **For agency teams:** each agency's page has tabs for requests, papers, the team, money and settings.
 - **For officials:** look an applicant up straight from the Desk, use ready answers when you say no, and the list keeps itself up to date.`,
   },
+  {
+    id: "2026-12-23-government-app-4",
+    title: "A more realistic government",
+    body: `The Government app now looks and works like a real government.
+
+- **New look:** an official government site, with a seal, clear white pages and a page about the three branches of government.
+- **Bills become laws:** players vote on a bill, then the President has 3 days to sign or veto it. A bill that two thirds voted for can't be vetoed. The President can also issue executive orders.
+- **Official papers:** approved permits, company certificates and the full text of every law open as documents with a seal and a signature. You can print them.
+- **ID cards and licenses** look like the real thing, still with only your gamertag and a number on them.
+- **Applications** have form numbers and show each step, from received to decided.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

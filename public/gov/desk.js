@@ -11,7 +11,7 @@ import { detailsDialog, handOverDialog } from "/gov/start.js";
 const TABS = [["todo", "To do"], ["agencies", "Agencies"], ["officials", "Officials"], ["companies", "Companies"], ["activity", "Activity"]];
 // ready answers for a no
 const WHY = { Companies: ["Tell us more about what it does.", "Pick another name."], Papers: ["Tell us more and apply again.", "You need to do this in person."], Licenses: ["Tell us more about your plans."], Permits: ["That day is taken.", "Pick another place.", "Tell us more and apply again."],
-  Projects: ["There isn't money for it right now.", "Ask for less and send it again."], Petitions: ["We can't do this one.", "Not right now, but thanks for asking."] };
+  Projects: ["There isn't money for it right now.", "Ask for less and send it again."], Bills: ["It needs clearer wording.", "The penalty is too high."], Petitions: ["We can't do this one.", "Not right now, but thanks for asking."] };
 const when = (d) => new Date(d).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 export function deskPage({ toast, redraw, gov, count, canLookUp }) {
@@ -28,6 +28,7 @@ export function deskPage({ toast, redraw, gov, count, canLookUp }) {
     for (const p of (ind?.permits || []).filter((x) => x.status === "pending")) items.push({ group: "Permits", at: p.at, title: p.title, who: p.by || "", what: `${ind.kinds.permits[p.kind]?.name || p.kind} permit${p.company ? ` for ${p.company.name}` : ""}`, sub: [p.startsOn && `${p.startsOn} to ${p.endsOn}`, p.place].filter(Boolean).join(" · "), note: p.details || "", money: p.fee, path: `/api/industry/admin/permits/${p.id}`, key: "note" });
     if (bud?.canManage) for (const p of bud.projects.filter((x) => x.status === "proposed")) items.push({ group: "Projects", at: p.at, title: p.title, who: p.by, what: `Town project for ${p.town}`, note: p.about, asks: p.cents, path: `/api/government/budget/projects/${p.id}`, key: "answer", yes: ["fund", `Fund ${money(p.cents)}`], no: ["decline", "Decline"] });
     if (gov.has("petitions")) for (const p of (g?.petitions || []).filter((x) => x.status === "open")) items.push({ group: "Petitions", at: p.at, title: p.title, who: p.by, what: `Petition with ${p.signs} ${p.signs === 1 ? "signature" : "signatures"}`, note: p.body, talk: true, path: `/api/government/petitions/${p.id}`, key: "answer", yes: ["accept", "Accept"], no: ["decline", "Decline"] });
+    if (gov.leader()) for (const l of (g?.laws || []).filter((x) => x.status === "passed")) items.push({ group: "Bills", at: l.at, title: `Bill ${l.number}: ${l.title}`, who: l.by, what: `Passed ${l.yes} to ${l.no}`, sub: `Becomes law by itself on ${date(l.signBy)}${l.vetoProof ? ". Two thirds voted yes, so it can't be vetoed." : ""}`, note: l.body, talk: true, path: `/api/government/laws/${l.id}`, key: "note", yes: ["sign", "Sign"], no: l.vetoProof ? null : ["veto", "Veto"], only: l.vetoProof });
     items.sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0));
     d = { items, late: biz?.desk?.late || [], reg: Boolean(biz?.desk), over };
     count(items.length);
@@ -40,7 +41,7 @@ export function deskPage({ toast, redraw, gov, count, canLookUp }) {
     const [action, label] = (ok ? x.yes : x.no) || (ok ? ["approve", "Approve"] : ["deny", "Deny"]), t = h("input", { class: "input", id: "dk-msg", maxlength: 200, autocomplete: "off" });
     const hint = x.talk ? "Everyone can read it." : ok ? "Optional." : "Tell them why.";
     const text = `${x.what}${x.who ? `, from ${x.who}` : ""}.${!ok && x.money ? ` ${money(x.money)} goes back to them.` : ok && x.asks ? ` ${money(x.asks)} goes from the budget to ${x.who}'s checking.` : ""}`;
-    openDialog({ title: `${x.asks && ok ? "Fund" : label} ${x.title}?`, body: h("div", { class: "form" }, h("p", { class: "text-2", style: "margin:0", text }), field(x.talk ? "Your answer" : "Message to them", t, hint),
+    openDialog({ title: `${x.asks && ok ? "Fund" : label} ${x.title}?`, body: h("div", { class: "form" }, h("p", { class: "text-2", style: "margin:0", text }), x.group === "Bills" && ok ? null : field(x.talk ? "Your answer" : "Message to them", t, hint),
       ok ? null : h("div", { class: "gv-tabs" }, ...WHY[x.group].map((w) => h("button", { type: "button", class: "sx-chip", text: w, onclick: () => { t.value = w; t.focus(); } })))),
       actions: [{ label: "Cancel" }, { label, kind: "primary", onClick: async () => { await save(x.path, { action, [x.key]: t.value }); d.items = d.items.filter((i) => i !== x); count(d.items.length); redraw(); } }] });
   };
@@ -54,7 +55,7 @@ export function deskPage({ toast, redraw, gov, count, canLookUp }) {
       ["Open your agencies", "The DMV, the police and whatever else the server needs.", o.agencies.length > 0, () => { location.hash = "#/desk/agencies"; }, "Open one"],
       ["Pick a director for each agency", noHead.length ? `They answer papers and hire people, so you don't have to. Still open: ${noHead.map((a) => a.name).join(", ")}.` : "Done.", o.agencies.length > 0 && !noHead.length, () => { location.hash = "#/desk/agencies"; }, "Pick"],
       ["Appoint an official", "Give someone part of your work, like the budget or the laws.", g.officials.length > 0, () => gov.officialDialog(null), "Appoint"],
-      ["Write the first law", "Players vote on it, or you sign it yourself.", g.laws.length > 0, gov.lawDialog, "Write it"],
+      ["Introduce the first bill", "Players vote on it, then you sign it into law.", g.laws.length > 0, gov.lawDialog, "Write it"],
       ["Put a DMV desk in the game", "Stand where you want it and use /shopnpc, then tick the DMV action. Players can't get an ID until there's a desk.", o.idDesk, null, ""],
     ];
     const left = done.filter((s) => !s[2]).length;
@@ -74,7 +75,7 @@ export function deskPage({ toast, redraw, gov, count, canLookUp }) {
       groups.length > 1 ? h("div", { class: "gv-tabs" }, ...["all", ...groups].map((k) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(filter === k), text: k === "all" ? "Everything" : `${k} (${d.items.filter((i) => i.group === k).length})`, onclick: () => { filter = k; redraw(); } }))) : null,
       show.length ? h("div", { class: "sx-list" }, ...show.map((x) => h("article", { class: "gv-card" }, h("div", { class: "gv-top" }, h("b", { text: x.title }), badge(x.group, "wait")),
         h("span", { class: "gv-sub", text: [x.what, x.who ? `from ${x.who}` : "", x.at ? date(x.at) : "", x.asks ? `asks for ${money(x.asks)}` : x.money ? `${money(x.money)} held` : ""].filter(Boolean).join(" · ") }), x.sub ? h("span", { class: "gv-sub", text: x.sub }) : null, x.note ? h("p", { class: "gv-text", text: `“${x.note}”` }) : null,
-        x.locked ? h("span", { class: "gv-sub", text: "This one is yours, so someone else has to answer it." }) : h("div", { class: "sx-extra" }, btn(x.yes?.[1] || "Approve", answer(x, true), "primary"), btn(x.no?.[1] || "Deny", answer(x, false)), x.who && canLookUp() ? h("a", { class: "btn btn-secondary btn-sm", href: `#/records/${encodeURIComponent(x.who)}`, text: `Look up ${x.who}` }) : null)))) : empty("Nothing is waiting. You're all caught up.")));
+        x.locked ? h("span", { class: "gv-sub", text: "This one is yours, so someone else has to answer it." }) : h("div", { class: "sx-extra" }, btn(x.yes?.[1] || "Approve", answer(x, true), "primary"), x.only ? null : btn(x.no?.[1] || "Deny", answer(x, false)), x.who && canLookUp() ? h("a", { class: "btn btn-secondary btn-sm", href: `#/records/${encodeURIComponent(x.who)}`, text: `Look up ${x.who}` }) : null)))) : empty("Nothing is waiting. You're all caught up.")));
     if (g?.government) { if (d.items.length) steps(el, g); gov.toolsInto(el); }
   }
   function officials(el, g) {

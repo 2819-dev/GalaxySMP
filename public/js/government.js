@@ -2,7 +2,8 @@
 // your papers, the budget, and the desk where officials run it all. Rules come from /js/gov-math.js, the file the server uses.
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
-import { AGENCY_KINDS, KIND_KEYS, POWERS, POWER_KEYS, TITLES, LAW_CATEGORIES, VOTE_DAYS, MIN_VOTES, MAX_LAW_FINE, MAX_LAW_JAIL, MAX_SERVICE_FEE, MAX_SALARY, MAX_FUNDING } from "/js/gov-math.js";
+import { seal, steps, requestPaper, lawPaper, lawName } from "/gov/papers.js";
+import { SIGN_DAYS, AGENCY_KINDS, KIND_KEYS, POWERS, POWER_KEYS, TITLES, LAW_CATEGORIES, VOTE_DAYS, MIN_VOTES, MAX_LAW_FINE, MAX_LAW_JAIL, MAX_SERVICE_FEE, MAX_SALARY, MAX_FUNDING } from "/js/gov-math.js";
 
 const API = "/api/government";
 const BIZ = "https://biz.galaxymc.us/#";
@@ -10,7 +11,7 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: "
 const cents = (v) => Math.round(Number(String(v || 0).replace(/[$,\s]/g, "")) * 100) || 0;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const pct = (bp) => `${(bp / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
-const STATUS = { pending: ["Waiting for approval", "wait"], approved: ["Approved", "good"], valid: ["Valid", "good"], denied: ["Denied", "bad"], expired: ["Expired", "off"], revoked: ["Taken back", "bad"], withdrawn: ["Withdrawn", "off"],
+const STATUS = { passed: ["On the President's desk", "wait"], vetoed: ["Vetoed", "bad"], pending: ["Under review", "wait"], approved: ["Approved", "good"], valid: ["Valid", "good"], denied: ["Denied", "bad"], expired: ["Expired", "off"], revoked: ["Revoked", "bad"], withdrawn: ["Withdrawn", "off"],
   voting: ["Voting now", "wait"], active: ["In force", "good"], rejected: ["Voted down", "off"], repealed: ["Repealed", "off"], open: ["Open", "wait"], accepted: ["Accepted", "good"], declined: ["Declined", "bad"] };
 
 function timeLeft(d) {
@@ -70,22 +71,26 @@ export function governmentPage({ toast, redraw, go, startInto }) {
   }
 
   function home(el) {
-    const g = gov.government, open = gov.laws.filter((l) => l.status === "voting");
+    const g = gov.government, open = gov.laws.filter((l) => l.status === "voting"), court = gov.agencies.find((a) => a.kind === "courts");
     const hub = (label, value, about, page) => h("a", { class: "ghub", href: `#/${page}` }, h("span", { text: label }), h("b", { text: value }), h("small", { text: about }));
     const asks = gov.petitions.filter((p) => p.status === "open").length, active = gov.laws.filter((l) => l.status === "active").length;
-    el.append(h("section", { class: "gseal", style: `--cc:${g.color}` }, h("img", { src: "/gov/icon-192.png", alt: "", width: 76, height: 76 }),
+    el.append(h("section", { class: "gseal", style: `--cc:${g.color}` }, seal(g.name, 104, g.since),
         h("div", { class: "gv-main" }, h("h2", { class: "gv-title", text: g.name }), g.slogan ? h("p", { class: "gv-text", text: g.slogan }) : null, small(`President ${g.president}`, `since ${fmtDate(g.since)}`))),
       h("div", { class: "ghubs" }, hub("Agencies", String(gov.agencies.length), "Papers, offices and jobs", "agencies"), hub("Laws in force", String(active), open.length ? `${plural(open.length, "vote")} open now` : "No votes right now", "laws"),
         hub("Petitions", String(asks), asks ? "Waiting for signatures" : "Start the first one", "petitions"), hub("Budget", money(g.balance), "See every payment", "budget")),
       h("p", { class: "gv-sub", text: `Sales tax: ${gov.taxes.sales ? pct(gov.taxes.sales) : "none"}. Property tax: ${gov.taxes.propertyOn ? `${moneyExact(gov.taxes.propertyRate)} a block a week, after the first ${gov.taxes.propertyFree.toLocaleString("en-US")} blocks` : "none"}.` }));
     if (open.length) el.append(section("Vote now", h("div", { class: "sx-list" }, ...open.map(lawCard))));
-    el.append(section("Notices", gov.notices.length ? h("div", { class: "sx-list" }, ...gov.notices.slice(0, 5).map(noticeCard)) : empty("No notices yet.")));
-    el.append(section("Who runs it", h("div", { class: "gv-people" }, person(g.president, "President"), ...gov.officials.map((o) => person(o.name, o.title)))));
-    el.append(section("Check a paper", h("p", { class: "sx-desc", text: "Every approved paper has a number. Type it to see whose it is and if it's still valid." }), checkForm()));
+    el.append(section("News and public notices", gov.notices.length ? h("div", { class: "sx-list" }, ...gov.notices.slice(0, 5).map(noticeCard)) : empty("No notices yet.")));
+    const branch = (title, about, who, page, label) => h("article", { class: "gv-card gbranch" }, h("b", { text: title }), h("p", { class: "gv-text", text: about }), small(who), h("a", { class: "bk-link", href: `#/${page}`, text: label }));
+    el.append(section("The three branches", h("div", { class: "gv-grid" }, branch("Legislative", "The players. They vote on every bill.", `${plural(active, "law")} in force`, "laws", "Bills and laws"),
+      branch("Executive", "The President signs or vetoes bills. The agencies carry out the laws.", `President ${g.president}`, "agencies", "All agencies"),
+      branch("Judicial", "The courts hear cases and decide what the laws mean.", court ? court.name : "No court is open yet", court ? `agencies/${court.id}` : "agencies", court ? "Open the court" : "All agencies"))));
+    el.append(section("The President and the cabinet", h("div", { class: "gv-people" }, person(g.president, "President"), ...gov.officials.map((o) => person(o.name, o.title)))));
+    el.append(section("Verify a document", h("p", { class: "sx-desc", text: "Every approved paper has a number. Type it to see whose it is and if it's still valid." }), checkForm()));
   }
   const fact = (label, value, title) => h("div", { title }, h("span", { text: label }), h("b", { text: value }));
   const person = (name, title) => h("div", { class: "gv-person" }, h("b", { text: name }), h("span", { class: "gv-sub", text: title }));
-  const noticeCard = (n) => h("article", { class: "gv-card" }, h("b", { text: n.title }), h("p", { class: "gv-text", text: n.body }),
+  const noticeCard = (n) => h("article", { class: "gv-card gnotice" }, h("span", { class: "gkick", text: "Public notice" }), h("b", { text: n.title }), h("p", { class: "gv-text", text: n.body }),
     h("div", { class: "gv-foot" }, small(n.agency || gov.government.name, n.by, fmtDate(n.at)), has("petitions") ? h("button", { type: "button", class: "bk-link", text: "Remove", onclick: () => ask("Remove this notice?", n.title, "Remove", "/notices", { id: n.id, remove: true }) }) : null));
   function checkForm() {
     const number = input("gv-doc", { placeholder: "DMV-00012", maxlength: 14, "aria-label": "Paper number" }), out = h("div", { role: "status" });
@@ -97,7 +102,7 @@ export function governmentPage({ toast, redraw, go, startInto }) {
         out.replaceChildren(h("div", { class: "gv-card" }, h("div", { class: "gv-top" }, h("b", { text: d.service }), badge(d.status)), small(d.name, d.agency, `issued ${d.issued}`, d.expires ? `valid until ${d.expires}` : "doesn't expire")));
       } catch (err) { out.replaceChildren(empty(err.message)); }
     };
-    return h("form", { class: "gv-check", onsubmit: check }, number, h("button", { type: "submit", class: "btn btn-secondary btn-sm", text: "Check" }), out);
+    return h("form", { class: "gv-check", onsubmit: check }, number, h("button", { type: "submit", class: "btn btn-secondary btn-sm", text: "Verify" }), out);
   }
 
   // ---------- agencies ----------
@@ -181,7 +186,9 @@ export function governmentPage({ toast, redraw, go, startInto }) {
   function requestCard(r, team = false) {
     const answer = (action, title, label, hint) => () => { const t = input("gv-ans", { maxlength: 200 }); form(title, [field("Message to them", t, hint)], label, () => act(`/requests/${r.id}`, { action, answer: t.value })); };
     return h("article", { class: "gv-card" },
+      h("span", { class: "gkick", text: `Application No. ${String(r.id).padStart(5, "0")}` }),
       h("div", { class: "gv-top" }, h("b", { text: r.service }), badge(r.status)),
+      !team && r.status === "pending" ? steps(["Received", "Under review", "Decision"], 1) : null,
       r.number && r.status !== "denied" ? h("span", { class: "gv-number", text: r.number }) : null,
       r.note ? h("p", { class: "gv-text", text: `“${r.note}”` }) : null,
       r.answer ? h("p", { class: "gv-text", text: `Answer: ${r.answer}` }) : null,
@@ -189,11 +196,17 @@ export function governmentPage({ toast, redraw, go, startInto }) {
       r.status === "pending" ? acts(...(team
         ? [btn("Approve", answer("approve", `Approve ${r.name}'s ${r.service}?`, "Approve", "Optional."), "primary"), btn("Deny", answer("deny", `Deny ${r.name}'s ${r.service}?`, "Deny", "Tell them why. Their fee is refunded."))]
         : [btn("Withdraw", () => ask("Withdraw it?", "Your fee comes back to your checking.", "Withdraw", `/requests/${r.id}`, { action: "withdraw" }))]))
-        : team && r.status === "approved" ? acts(btn("Take it back", answer("revoke", `Take back ${r.number}?`, "Take it back", "Tell them why. The fee isn't refunded."))) : null);
+        : r.number && ["approved", "expired", "revoked"].includes(r.status) ? acts(btn("View the document", () => requestPaper(gov.government, r)), !team || r.status !== "approved" ? null : btn("Revoke", answer("revoke", `Revoke ${r.number}?`, "Revoke", "Tell them why. The fee isn't refunded."))) : null);
   }
   function applyDialog(s) {
     const note = area("gv-note", { maxlength: 300, placeholder: "Anything they should know" });
-    form(`Apply: ${s.name}`, [h("p", { class: "gv-text", text: s.fee ? `${money(s.fee)} from your checking. You get it back if they say no.` : "It's free." }), field("Message", note, "The people who work there read it, then approve or deny it.")], "Send", () => act(`/services/${s.id}/apply`, { note: note.value }));
+    const a = gov.agencies.find((x) => x.id === s.agencyId) || agency?.agency, sure = h("input", { type: "checkbox", id: "gv-sure" });
+    const line = (k, v) => h("div", {}, h("span", { text: k }), h("b", { text: v }));
+    form(`Application for ${s.name}`, [h("p", { class: "gkick", text: `Form ${a?.ticker || "GOV"}-${s.id} · ${a?.name || "Government"}` }),
+      h("div", { class: "ent-bill" }, line("Applicant", gov.me.name || "You"), line("Valid for", s.days ? plural(s.days, "day") : "Doesn't expire"), line("Fee", s.fee ? money(s.fee) : "Free")),
+      field("Reason for applying", note, "An officer reads it, then approves or denies it."), h("label", { class: "gv-checkrow", for: "gv-sure" }, sure, h("span", { text: "I certify that everything here is true." })),
+      s.fee ? h("p", { class: "gv-sub", text: "The fee is held from your checking. You get it back if they say no." }) : null], "Submit",
+    () => { if (!sure.checked) throw new Error("Tick the box to certify it."); return act(`/services/${s.id}/apply`, { note: note.value }); });
   }
   function serviceDialog(id, s) {
     const name = input("gv-sname", { maxlength: 40, value: s?.name, placeholder: "Boat license" }), about = input("gv-sabout", { maxlength: 200, value: s?.about }), fee = dollarsField("gv-sfee", s?.fee), days = input("gv-sdays", { type: "number", min: 0, max: 365, value: String(s?.days || 0) });
@@ -231,25 +244,31 @@ export function governmentPage({ toast, redraw, go, startInto }) {
 
   // ---------- laws ----------
   function lawCard(l) {
+    const penalty = l.fine || l.jail ? `${[l.fine ? `${money(l.fine)} fine` : "", l.jail ? `${plural(l.jail, "minute")} in jail` : ""].filter(Boolean).join(" and ")}` : "";
     const total = l.yes + l.no, share = total ? Math.round((l.yes / total) * 100) : 0, mayRun = has("laws");
-    return h("article", { class: "gv-card" },
-      h("div", { class: "gv-top" }, h("b", { text: `${l.status === "active" ? `Law ${l.number}: ` : ""}${l.title}` }), badge(l.status)),
+    return h("article", { class: "gv-card" }, h("span", { class: "gkick", text: `${lawName(l)} · ${l.categoryName}` }),
+      h("div", { class: "gv-top" }, h("b", { text: l.title }), badge(l.status)),
+      l.status === "voting" ? steps(["Introduced", "Vote", "President", "Law"], 1) : l.status === "passed" ? steps(["Introduced", "Passed", "President", "Law"], 2) : null,
       h("p", { class: "gv-text", text: l.body }),
-      l.fine || l.jail ? h("p", { class: "gv-penalty", text: `Breaking it: ${[l.fine ? `${money(l.fine)} fine` : "", l.jail ? `${plural(l.jail, "minute")} in jail` : ""].filter(Boolean).join(" and ")}` }) : null,
+      penalty ? h("p", { class: "gv-penalty", text: `Penalty: ${penalty}` }) : null,
+      l.status === "vetoed" ? h("p", { class: "gv-answer", text: `Veto message: ${l.note}` }) : null,
+      l.status === "passed" ? h("p", { class: "gv-text", text: `Passed ${l.yes} to ${l.no}. The President can sign${l.vetoProof ? " it, but not veto it: two thirds voted yes" : " or veto it"}. With no answer, it becomes law anyway (${timeLeft(l.signBy)}).` }) : null,
       l.status === "voting" ? h("div", { class: "gv-vote" },
         h("div", { class: "gv-votebar", role: "img", "aria-label": `${l.yes} yes, ${l.no} no` }, h("i", { style: `width:${share}%` })),
         h("div", { class: "gv-foot" }, h("span", { class: "gv-sub", text: `${l.yes} yes · ${l.no} no` }), h("span", { class: "gv-sub", text: timeLeft(l.endsAt) })),
         gov.linked ? h("div", { class: "gv-two" }, vote(l, true), vote(l, false)) : null) : null,
-      small(l.categoryName, `by ${l.by}`, l.status === "active" ? `since ${fmtDate(l.enactedAt)}` : ""),
-      mayRun ? acts(l.status === "voting" && gov.me.leader ? btn("Sign it now", () => ask(`Sign ${l.title}?`, "It becomes law right away, without waiting for the vote.", "Sign it", `/laws/${l.id}`, { action: "sign" })) : null,
+      small(`${l.how === "order" ? "Issued" : "Sponsored"} by ${l.by}`, l.status === "active" ? `in force since ${fmtDate(l.enactedAt)}` : "", l.status === "active" && l.how !== "order" ? (l.signedBy ? `signed by President ${l.signedBy}` : "became law without a signature") : ""),
+      acts(btn("Read the full text", () => lawPaper(gov.government, l, penalty ? `Whoever breaks it is subject to a ${penalty}.` : "")), ...(mayRun ? [l.status === "passed" && gov.me.leader ? btn("Sign it", () => ask(`Sign ${l.title}?`, "It becomes law right away.", "Sign it", `/laws/${l.id}`, { action: "sign" }), "primary") : null,
+        l.status === "passed" && gov.me.leader && !l.vetoProof ? btn("Veto", () => { const why = input("gv-veto", { maxlength: 200 }); form(`Veto ${l.title}?`, [field("Veto message", why, "Everyone can read why.")], "Veto it", () => act(`/laws/${l.id}`, { action: "veto", note: why.value })); }) : null,
         l.status === "voting" ? btn("Call off the vote", () => ask("Call off the vote?", l.title, "Call it off", `/laws/${l.id}`, { action: "withdraw" })) : null,
-        l.status === "active" ? btn("Repeal", () => ask(`Repeal ${l.title}?`, "It stops being a law right away.", "Repeal", `/laws/${l.id}`, { action: "repeal" })) : null) : null);
+        l.status === "active" ? btn("Repeal", () => ask(`Repeal ${l.title}?`, "It stops being a law right away.", "Repeal", `/laws/${l.id}`, { action: "repeal" })) : null] : [])));
   }
   const vote = (l, yes) => h("button", { type: "button", class: `btn btn-${l.myVote === yes ? "primary" : "secondary"}`, "aria-pressed": String(l.myVote === yes), text: `${l.myVote === yes ? "✓ " : ""}${yes ? "Yes" : "No"}`, onclick: () => tap(`/laws/${l.id}/vote`, { yes }) });
   function laws(el) {
-    const list = (status) => gov.laws.filter((l) => status.includes(l.status)), voting = list(["voting"]), active = list(["active"]), old = list(["rejected", "withdrawn", "repealed"]);
-    el.append(h("p", { class: "sx-desc", text: `Players vote on laws. One passes with more yes than no and at least ${MIN_VOTES} votes. Police pick a law when they write a fine.` }),
-      acts(has("laws") ? btn("Write a law", lawDialog, "primary") : null));
+    const list = (status) => gov.laws.filter((l) => status.includes(l.status)), voting = list(["voting"]), passed = list(["passed"]), active = list(["active"]), old = list(["rejected", "vetoed", "withdrawn", "repealed"]);
+    el.append(h("p", { class: "sx-desc", text: `Players vote on every bill. It passes with more yes than no and at least ${MIN_VOTES} votes. Then the President has ${SIGN_DAYS} days to sign or veto it. Police cite these laws when they write a fine.` }),
+      acts(has("laws") ? btn("Introduce a bill", lawDialog, "primary") : null));
+    if (passed.length) el.append(section("On the President's desk", h("div", { class: "sx-list" }, ...passed.map(lawCard))));
     if (voting.length) el.append(section("Voting now", h("div", { class: "sx-list" }, ...voting.map(lawCard))));
     el.append(section("In force", ...(active.length ? Object.entries(LAW_CATEGORIES).map(([k, name]) => [name, active.filter((l) => l.category === k)]).filter(([, x]) => x.length)
       .map(([name, x]) => h("div", { class: "sx-list" }, h("h4", { class: "gv-cat", text: name }), ...x.map(lawCard))) : [empty("There are no laws yet.")])));
@@ -258,8 +277,8 @@ export function governmentPage({ toast, redraw, go, startInto }) {
   function lawDialog() {
     const title = input("gv-ltitle", { maxlength: 60, placeholder: "No racing in town" }), body = area("gv-lbody", { maxlength: 800, rows: 4, placeholder: "Say exactly what is and isn't allowed." }), cat = pick("gv-lcat", Object.entries(LAW_CATEGORIES)),
       fine = dollarsField("gv-lfine"), jail = input("gv-ljail", { type: "number", min: 0, max: MAX_LAW_JAIL, value: "0" }),
-      mode = pick("gv-lmode", [...VOTE_DAYS.map((d) => [String(d), `Players vote for ${plural(d, "day")}`]), ...(gov.me.leader ? [["sign", "Sign it now, no vote (President)"]] : [])], "2");
-    form("Write a law", [field("Title", title), field("The law", body), field("About", cat), field("Fine", fine, `Up to ${money(MAX_LAW_FINE)}. Leave empty for no fine.`), field("Jail (minutes)", jail, `Up to ${MAX_LAW_JAIL}.`), field("How it passes", mode)], "Publish",
+      mode = pick("gv-lmode", [...VOTE_DAYS.map((d) => [String(d), `Players vote for ${plural(d, "day")}`]), ...(gov.me.leader ? [["sign", "Executive order: in force now, no vote"]] : [])], "2");
+    form("Introduce a bill", [field("Title", title), field("The law", body), field("About", cat), field("Fine", fine, `Up to ${money(MAX_LAW_FINE)}. Leave empty for no fine.`), field("Jail (minutes)", jail, `Up to ${MAX_LAW_JAIL}.`), field("How it passes", mode)], "Submit",
       () => act("/laws", { title: title.value, body: body.value, category: cat.value, fine: cents(fine.value), jail: Number(jail.value) || 0, mode: mode.value === "sign" ? "sign" : "vote", days: Number(mode.value) || 2 }));
   }
 
@@ -291,7 +310,7 @@ export function governmentPage({ toast, redraw, go, startInto }) {
   const leader = () => Boolean(gov?.me?.leader);
   // what this official can do, as big buttons
   function toolsInto(el) {
-    const tools = [has("laws") ? tool("Write a law", "Put it to a vote", lawDialog) : null, has("petitions") ? tool("Post a notice", "Everyone sees it on the Government page", () => noticeDialog(null)) : null,
+    const tools = [has("laws") ? tool("Introduce a bill", "Players vote on it, then it goes to the President", lawDialog) : null, has("petitions") ? tool("Post a notice", "Everyone sees it on the Government page", () => noticeDialog(null)) : null,
       has("budget") ? tool("Spend the budget", "Pay people and fund town projects", () => go("budget")) : null, has("taxes") ? tool("Set the taxes", "Sales tax and property tax", taxDialog) : null,
       has("agencies") ? tool("Open an agency", "DMV, police, courts, schools, anything", createDialog) : null, leader() ? tool("Appoint an official", "Give someone a title, powers and a salary", () => officialDialog(null)) : null].filter(Boolean);
     if (tools.length) el.append(section("Do something", h("div", { class: "gv-tools" }, ...tools)));
