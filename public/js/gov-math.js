@@ -39,8 +39,23 @@ export const POWER_KEYS = Object.keys(POWERS);
 export const TITLES = ["Vice President", "Chief of Staff", "Secretary of the Treasury", "Secretary of State", "Attorney General", "Senator", "Press Secretary"];
 
 export const LAW_CATEGORIES = { traffic: "Traffic", safety: "Safety", property: "Property", business: "Business", public: "Public places", other: "Other" };
+// Laws a government can start with, ready to sign (Start page), or to fill in the bill form. Fines are in cents, jail in minutes.
+export const READY_LAWS = [
+  { key: "speeding", title: "Speed limit in towns", body: "Drive slowly inside every town. Emergency vehicles on a call are allowed to go faster.", category: "traffic", fine: 15000, jail: 0 },
+  { key: "license", title: "Driving without a license", body: "You need a valid driver's license to drive on public roads.", category: "traffic", fine: 25000, jail: 0 },
+  { key: "theft", title: "Theft", body: "Don't take items, animals or vehicles that belong to someone else.", category: "property", fine: 50000, jail: 10 },
+  { key: "damage", title: "Damaging property", body: "Don't break or change someone else's build, plot or public property without permission.", category: "property", fine: 100000, jail: 15 },
+  { key: "trespass", title: "Trespassing", body: "Leave a private place when its owner or an officer asks you to.", category: "property", fine: 10000, jail: 0 },
+  { key: "evading", title: "Running from the police", body: "Stop when an officer tells you to.", category: "safety", fine: 50000, jail: 10 },
+  { key: "scam", title: "Fraud", body: "Don't lie to get money or items, and deliver what you sell.", category: "business", fine: 100000, jail: 10 },
+  { key: "parks", title: "Keep public places clean", body: "Don't leave junk blocks, holes or loose lava and water in public places.", category: "public", fine: 7500, jail: 0 },
+];
+export const ALERT_LEVELS = { info: "Information", warning: "Warning", emergency: "Emergency" };
+export const ALERT_HOURS = [1, 6, 24, 72, 168];
+
 export const VOTE_DAYS = [1, 2, 3, 5, 7];
 export const MIN_VOTES = 3;                    // fewer votes than this and a law doesn't pass
+export const MAX_STAFF = 50, MAX_JOBS = 8, MAX_JOB_QUESTIONS = 3;   // per agency (src/routes/govteam.js)
 export const MAX_LAW_FINE = 500_000;           // $5,000 (an officer's highest fine)
 export const MAX_LAW_JAIL = 30;                // minutes
 export const MAX_AGENCIES = 20;

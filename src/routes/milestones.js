@@ -39,9 +39,9 @@ const one = async (q) => Number((await q.catch(zero))[0]?.n) || 0;
 async function counts(sql, xuid, userId) {
   const [companies, jobs, staff, holdings, accounts, savings, banked, loansPaid, town, mayor, clubs, tickets, hosted, leagueWins, trades,
     messages, friends, builds, polls] = await Promise.all([
-    one(sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${xuid} AND status = 'active'`),
+    one(sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${xuid} AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`),
     one(sql`SELECT count(*)::int AS n FROM company_employees WHERE xuid = ${xuid}`),
-    one(sql`SELECT count(*)::int AS n FROM company_employees e JOIN companies c ON c.id = e.company_id WHERE c.owner_xuid = ${xuid} AND c.status = 'active' AND e.xuid <> ${xuid}`),
+    one(sql`SELECT count(*)::int AS n FROM company_employees e JOIN companies c ON c.id = e.company_id WHERE c.owner_xuid = ${xuid} AND c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' AND e.xuid <> ${xuid}`),
     one(sql`SELECT count(*)::int AS n FROM stock_holdings h JOIN companies c ON c.id = h.company_id WHERE h.xuid = ${xuid} AND h.shares > 0 AND c.owner_xuid <> ${xuid}`),
     one(sql`SELECT count(*)::int AS n FROM bank_accounts WHERE xuid = ${xuid} AND kind IN ('checking', 'savings')`),
     one(sql`SELECT coalesce(max(balance_cents), 0)::bigint AS n FROM bank_accounts WHERE xuid = ${xuid} AND kind = 'savings'`),

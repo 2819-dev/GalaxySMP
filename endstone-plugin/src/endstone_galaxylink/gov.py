@@ -1,6 +1,6 @@
 """The government in game (2.164): /government (or /gov), and NPCs with the "Government" action.
 
-Everything is decided by the website (src/routes/government.js), through the same routes the Government page in Galaxy Bank
+Everything is decided by the website (src/routes/government.js), through the same routes the Government app
 uses (POST /api/plugin/biz, see business.py):
 
   Agencies    what each one does, ask for a paper (a person there approves it), GPS to its office.
@@ -9,8 +9,9 @@ uses (POST /api/plugin/biz, see business.py):
   My papers   what you asked for, with the numbers that prove they're real. Check a paper: type a number.
   My ID       your ID, license, cars and fines (the Government app shows the same).
   Companies   file a company's report and income tax; officials approve new companies.
-  At work     people who work at an agency answer requests; its director can open or close it and set the office where they
-              stand; officials open new agencies and write laws.
+  Jobs        apply for an agency's open jobs.
+  At work     people who work at an agency answer requests; its director can open or close it, set the office where they stand,
+              hire people and pay them; officials open new agencies and write laws.
 
 The website also sends the open agencies and the laws with the bank's card refresh (bank.py): `info`. Police pick a law from it
 when they write a fine, and an NPC named like an agency opens that agency.
@@ -27,13 +28,13 @@ API = "/api/government"
 STATUS = {"pending": "§6waiting§r", "approved": "§aapproved§r", "denied": "§cdenied§r", "expired": "§7expired§r", "revoked": "§ctaken back§r",
           "withdrawn": "§7withdrawn§r", "accepted": "§aaccepted§r", "declined": "§cdeclined§r", "open": "§6open§r", "valid": "§avalid§r"}
 STANDING = {"ok": "§aIn good standing§r", "open": "§6Filing open§r", "due": "§6Filing due§r", "late": "§cLate§r", "stopped": "§cSales stopped§r"}
-# the same kinds as AGENCY_KINDS in public/js/gov-math.js: (key, what it does, a name, a short code)
-KINDS = [("dmv", "Motor vehicles (DMV)", "Department of Motor Vehicles", "DMV"), ("police", "Police", "Police Department", "GPD"),
-         ("courts", "Courts", "Supreme Court", "COURT"), ("school", "Education", "Department of Education", "EDU"),
-         ("airport", "Aviation", "Aviation Authority", "FLY"), ("licensing", "Business licensing", "Business Bureau", "BIZB"),
-         ("utilities", "Power and water", "Power and Water Department", "PWR"), ("housing", "Housing", "Housing Department", "HUD"),
-         ("works", "Public works", "Department of Public Works", "DPW"), ("parks", "Parks", "Parks Department", "PARK"),
-         ("custom", "Something else", "", "")]
+# the same kinds as AGENCY_KINDS in public/js/gov-math.js: (key, what it does, a name)
+KINDS = [("dmv", "Motor vehicles (DMV)", "Department of Motor Vehicles"), ("police", "Police", "Police Department"),
+         ("courts", "Courts", "Supreme Court"), ("school", "Education", "Department of Education"),
+         ("airport", "Aviation", "Aviation Authority"), ("licensing", "Business licensing", "Business Bureau"),
+         ("utilities", "Power and water", "Power and Water Department"), ("housing", "Housing", "Housing Department"),
+         ("works", "Public works", "Department of Public Works"), ("parks", "Parks", "Parks Department"),
+         ("custom", "Something else", "")]
 CATEGORIES = [("traffic", "Traffic"), ("safety", "Safety"), ("property", "Property"), ("business", "Business"), ("public", "Public places"), ("other", "Other")]
 VOTE_DAYS = (1, 2, 3, 5, 7)
 
@@ -161,18 +162,17 @@ class Government:
         kinds = [k for k in KINDS if k[0] == "custom" or k[0] not in taken]
 
         def submit(p, data):
-            v = values(data, 3)
+            v = values(data, 2)
             if v is None:
                 return
-            key, _, example, code = kinds[int(v[0])]
-            name, ticker = str(v[1]).strip() or example, (str(v[2]).strip() or code).upper()
-            if not name or not ticker:
-                return ui.say(p, "bad", "Type a name and a short code.")
-            self.biz.act(p, f"{API}/agencies", {"kind": key, "name": name, "ticker": ticker}, self.open)
+            key, _, example = kinds[int(v[0])]
+            name = str(v[1]).strip() or example
+            if not name:
+                return ui.say(p, "bad", "Type a name.")
+            self.biz.act(p, f"{API}/agencies", {"kind": key, "name": name}, self.open)
         player.send_form(ModalForm(title=ui.title("Open a new agency"), controls=[
             Dropdown("What does it do?", [k[1] for k in kinds], 0),
-            TextInput("Name (empty: the usual name)", "Department of Motor Vehicles", ""),
-            TextInput("Short code, 3 to 5 letters (empty: the usual one)", "DMV", "")], submit_button="Open it", on_submit=submit))
+            TextInput("Name (empty: the usual name)", "Department of Motor Vehicles", "")], submit_button="Open it", on_submit=submit))
 
     def agency(self, player, aid):
         self.load(player, f"{API}/agencies/{int(aid)}", self.agency_page)
@@ -196,17 +196,86 @@ class Government:
             form.add_button(ui.button("Answer requests", f"{len(wait)} waiting"), icon=ICON + "check", on_click=lambda p: self.inbox(p, a, wait))
         for s in (d.get("services") or [])[:12]:
             form.add_button(ui.button(s["name"], money.fmt(s["fee"]) if s.get("fee") else "Free"), icon=ICON + "license", on_click=lambda p, s=s: self.apply_form(p, a, s))
+        jobs, staff = d.get("jobs") or [], d.get("staff") or {}
+        if not role:
+            for j in jobs[:6]:
+                said = {"pending": "§6You applied§r", "accepted": "§aYou're hired§r", "declined": "§7Not this time§r"}.get(j.get("applied"))
+                form.add_button(ui.button(f"Job: {j['title']}", said or self.a_day(j.get("wage"))), icon=ICON + "users",
+                                on_click=(lambda p: self.agency(p, aid)) if said else (lambda p, j=j: self.job_form(p, a, j)))
         o = a.get("office")
         if o:
             form.add_button(ui.button("Take me there", "GPS to the office"), icon=ICON + "map",
                             on_click=lambda p: self.plugin.gps.go(p, {"label": a["name"], "dim": o["dim"], "x": o["x"], "y": o["y"], "z": o["z"], "box": None}))
         if role == "lead":
+            asked = len(staff.get("applications") or [])
+            form.add_button(ui.button("Team", f"§6{asked} applied for a job§r" if asked else f"{len(staff.get('people') or [])} people, {self.a_day((staff.get('payday') or {}).get('total'))}"), icon=ICON + "users",
+                            on_click=lambda p: self.team_page(p, a, staff))
             form.add_button(ui.button("Close for now" if a.get("open") else "Open", "Stop taking requests" if a.get("open") else "Take requests again"), icon=ICON + ("lock" if a.get("open") else "unlock"),
                             on_click=lambda p: self.biz.act(p, f"{API}/agencies/{aid}", {"open": not a.get("open")}, lambda q: self.agency(q, aid)))
             form.add_button(ui.button("The office is here", "Where you stand now"), icon=ICON + "move", on_click=lambda p: self.set_office(p, aid))
             form.add_button(ui.button("Post a notice", "Everyone sees it"), icon=ICON + "edit", on_click=lambda p: self.notice_form(p, aid))
         ui.back(form, self.open)
         player.send_form(form)
+
+    # ---------- jobs and the team ----------
+    @staticmethod
+    def a_day(cents):
+        return f"{money.fmt(int(cents))} a day" if cents else "Not paid"
+
+    def job_form(self, player, a, j):
+        asks = [str(q) for q in j.get("questions") or []][:3]
+
+        def submit(p, data):
+            v = values(data, len(asks) + 1)
+            if v is not None:
+                v = [str(x or "").strip() for x in v[-(len(asks) + 1):]]
+                self.biz.act(p, f"{API}/jobs/{j['id']}/apply", {"answers": v[:-1], "message": v[-1]}, lambda q: self.agency(q, a["id"]))
+        about = f"{j.get('about') or j['title']}\n§7{self.a_day(j.get('wage'))} · {a['name']} answers you§r\n\n"
+        labels = [*asks, "Why you? (optional)"]
+        player.send_form(ModalForm(title=ui.title(j["title"]), controls=[TextInput((about if i == 0 else "") + t, "", "") for i, t in enumerate(labels)],
+                                   submit_button="Apply", on_submit=submit, on_close=lambda p: self.agency(p, a["id"])))
+
+    def team_page(self, player, a, staff):
+        pay, people = staff.get("payday") or {}, staff.get("people") or []
+        form = ActionForm(title=ui.title("Team"), content=ui.page([ui.intro("Tap someone to change their job or let them go. Pay comes from the agency's account."),
+            "\n".join([ui.kv("Its account", money.fmt(a.get("balance") or 0)), ui.kv("Payday costs", money.fmt(pay.get("total") or 0)), ui.kv("Automatic payday", "On" if pay.get("auto") else "Off")])]))
+        for x in (staff.get("applications") or [])[:20]:
+            form.add_button(ui.button(f"§6{x['name']}: {x['job']}", "Applied. Tap to answer"), icon=ICON + "mail", on_click=lambda p, x=x: self.applicant_form(p, a, x))
+        form.add_button(ui.button("Hire someone", "By gamertag"), icon=ICON + "add", on_click=lambda p: self.person_form(p, a))
+        if pay.get("total"):
+            form.add_button(ui.button("Pay everyone now", "Once a day"), icon=ICON + "coins", on_click=lambda p: self.biz.act(p, f"{API}/agencies/{a['id']}/payday", {}, lambda q: self.agency(q, a["id"])))
+            form.add_button(ui.button("Automatic payday", "Turn it off" if pay.get("auto") else "Turn it on"), icon=ICON + "check",
+                            on_click=lambda p: self.biz.act(p, f"{API}/agencies/{a['id']}/payday", {"auto": not pay.get("auto")}, lambda q: self.agency(q, a["id"])))
+        for x in people[:40]:
+            form.add_button(ui.button(x["name"], f"{x['title']} · {self.a_day(x.get('wage'))}"), on_click=lambda p, x=x: self.person_form(p, a, x))
+        ui.back(form, lambda p: self.agency(p, a["id"]))
+        player.send_form(form)
+
+    def applicant_form(self, player, a, x):
+        def submit(p, data):
+            v = values(data, 2)
+            if v is not None:
+                self.biz.act(p, f"{API}/applications/{x['id']}", {"action": ("approve", "deny")[int(v[-2])], "answer": str(v[-1] or "").strip()}, lambda q: self.agency(q, a["id"]))
+        said = "\n".join([f"§7{q.get('q')}§r {q.get('a')}" for q in x.get("answers") or []] + ([f"§7Why:§r {x['message']}"] if x.get("message") else [])) or "§7No message§r"
+        player.send_form(ModalForm(title=ui.title(x["name"]), controls=[Dropdown(f"§l{x['name']}§r wants to be {x['job']} ({self.a_day(x.get('wage'))}).\n{said}\n\nYour answer", ["Hire", "Say no"], 0),
+            TextInput("Message to them", "Optional", "")], submit_button="Send", on_submit=submit, on_close=lambda p: self.agency(p, a["id"])))
+
+    def person_form(self, player, a, x=None):
+        def submit(p, data):
+            v = values(data, 3)
+            if v is None:
+                return
+            wage = cents_of(v[-1])
+            name = x["name"] if x else str(v[0]).strip()
+            if x and int(v[0]) == 1:
+                return self.biz.act(p, f"{API}/agencies/{a['id']}/team/remove", {"name": name}, lambda q: self.agency(q, a["id"]))
+            if not name or wage is None:
+                return ui.say(p, "bad", "Type a gamertag and a pay like 50.")
+            self.biz.act(p, f"{API}/agencies/{a['id']}/team", {"name": name, "title": str(v[1]).strip(), "wage": wage}, lambda q: self.agency(q, a["id"]))
+        player.send_form(ModalForm(title=ui.title(x["name"] if x else "Hire someone"), controls=[
+            Dropdown("What do you want to do?", ["Change their job", "Let them go"], 0) if x else TextInput("Gamertag", "Steve", ""),
+            TextInput("Title", "Clerk", x["title"] if x else ""), TextInput("Pay a day ($0 to $5,000)", "50", f"{(x.get('wage') or 0) / 100:g}" if x else "")],
+            submit_button="Save" if x else "Hire", on_submit=submit, on_close=lambda p: self.agency(p, a["id"])))
 
     def set_office(self, player, aid):
         l = player.location

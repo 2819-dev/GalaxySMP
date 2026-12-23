@@ -222,7 +222,7 @@ export async function teamView(request, env, ctx, url, params) {
 export async function myJobs(request, env) {
   const sql = getDb(env);
   const who = linked(await me(request, env, sql));
-  const cos = await sql`SELECT c.id, c.name, c.ticker, c.emoji, c.visibility FROM company_employees e JOIN companies c ON c.id = e.company_id AND c.status = 'active' WHERE e.xuid = ${who.xuid}::text ORDER BY e.hired_at`;
+  const cos = await sql`SELECT c.id, c.name, c.ticker, c.emoji, c.visibility FROM company_employees e JOIN companies c ON c.id = e.company_id AND c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' WHERE e.xuid = ${who.xuid}::text ORDER BY e.hired_at`;
   const jobs = [];
   for (const c of cos) jobs.push({ company: { id: Number(c.id), name: c.name, ticker: c.ticker, emoji: c.emoji || "", visibility: c.visibility }, ...(await mineFor(sql, c, who.xuid)) });
   return json({ ok: true, today: today(), week: weekStart().toISOString().slice(0, 10), jobs });

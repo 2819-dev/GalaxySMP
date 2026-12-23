@@ -130,11 +130,23 @@ export async function foundInstitution(request, env) {
   const what = { bank: "Your bank is open. Design its cards and put money in its account so it can lend.", network: "Your card network is open. Banks can now put their cards on it." }[type];
   return json({ ok: true, id: c.id, message: `${c.name} is founded. ${what}` });
 }
+// The letters for a government or agency (they go on its papers, like DMV-00012). It has no ticker anyone types or trades:
+// the usual one, else the first letters of its name, else the next free one.
+export async function codeFor(sql, name, usual = "") {
+  const words = String(name).toUpperCase().replace(/[^A-Z ]/g, "").split(/\s+/).filter((w) => w && !["OF", "THE", "AND", "FOR"].includes(w));
+  const all = words.join(""), first = words.map((w) => w[0]).join(""), base = (first.length >= 3 ? first : all || "GOV").slice(0, 5).padEnd(3, "X");
+  const tries = [String(usual || "").toUpperCase(), base, all.slice(0, 4), all.slice(0, 5), ...[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((l) => base.slice(0, 4) + l)].filter((t) => TICKER_RE.test(t));
+  for (let i = 0; i < 40; i++) tries.push(Array.from(crypto.getRandomValues(new Uint8Array(4)), (n) => "BCDFGHJKLMNPQRSTVWXZ"[n % 20]).join(""));
+  const used = new Set((await sql`SELECT ticker FROM companies WHERE ticker = ANY(${tries}::text[])`).map((r) => r.ticker));
+  for (const t of tries) if (!used.has(t) && (await clean(sql, t, 5, "Name").then(() => true, () => false))) return t;
+  throw new HttpError(409, "Try another name.");
+}
 // Makes the company behind a bank, a card network or the government (govmanage.js), with its account.
 export async function createInstitution(sql, who, type, body) {
   const name = await clean(sql, body.name, 28, "Name");
   if (name.length < 3) throw new HttpError(400, "The name needs at least 3 characters.");
-  const ticker = String(body.ticker || "").toUpperCase();
+  const gov = type === "government";
+  const ticker = gov ? await codeFor(sql, name, "GOV") : String(body.ticker || "").toUpperCase();
   if (!TICKER_RE.test(ticker)) throw new HttpError(400, "The short code is 3 to 5 capital letters, like GLXB.");
   const description = body.description ? await clean(sql, body.description, 200, "Description") : "";
   const color = COLOR_RE.test(String(body.color || "")) ? String(body.color) : INST_DEFAULTS[type].color;
@@ -145,7 +157,7 @@ export async function createInstitution(sql, who, type, body) {
       INSERT INTO companies (owner_xuid, owner_user_id, owner_name, name, ticker, kind, description, shares_total, pool_shares, reserve_cents, industry, visibility, filing_cents, institution, inst_settings)
       VALUES (${who.xuid}::text, ${who.user.id}::bigint, ${who.name}::text, ${name}::text, ${ticker}::text, 'company', ${description}::text, ${TOTAL_SHARES}::int, ${POOL_START}::int, 0, 'finance', 'private', 0, ${type}::text, ${JSON.stringify({ color })}::jsonb)
       ON CONFLICT DO NOTHING RETURNING id),
-    h AS (INSERT INTO stock_holdings (company_id, xuid, name, shares, cost_cents) SELECT id, ${who.xuid}::text, ${who.name}::text, ${FOUNDER_SHARES}::int, 0 FROM c RETURNING 1)
+    h AS (INSERT INTO stock_holdings (company_id, xuid, name, shares, cost_cents) SELECT id, ${who.xuid}::text, ${who.name}::text, ${FOUNDER_SHARES}::int, 0 FROM c WHERE NOT ${gov}::boolean RETURNING 1)   -- (nobody owns shares of a government)
     SELECT id FROM c`;
   if (!c) throw new HttpError(409, "A company already uses that name or code.");
   await companyAccount(sql, Number(c.id), name);
@@ -278,7 +290,7 @@ export async function handOver(env, sql, who, c, to) {
   const target = String(to || "").trim().replace(/^@/, "");
   const [p] = await sql`SELECT p.xuid, p.gamertag, u.id AS user_id FROM players p LEFT JOIN users u ON u.mc_uuid = p.uuid WHERE lower(p.gamertag) = lower(${target}) LIMIT 1`;
   if (!p) throw new HttpError(404, "No player with that gamertag has joined GalaxySMP.");
-  if (p.xuid === c.owner_xuid) throw new HttpError(400, `${p.gamertag} already owns ${c.name}.`);
+  if (p.xuid === c.owner_xuid) throw new HttpError(400, c.institution === "government" ? `${p.gamertag} is already the President.` : `${p.gamertag} already owns ${c.name}.`);
   const old = c.owner_xuid;
   await sql`
     WITH u AS (UPDATE companies SET owner_xuid = ${p.xuid}::text, owner_user_id = ${p.user_id ? Number(p.user_id) : null}::bigint, owner_name = ${p.gamertag}::text WHERE id = ${c.id} AND owner_xuid = ${old}::text RETURNING id),
@@ -295,9 +307,10 @@ export async function handOver(env, sql, who, c, to) {
     }
     await sql`DELETE FROM gov_officials WHERE gov_id = ${c.id} AND xuid = ${p.xuid}`;
   }
-  await tell(env, sql, p.xuid, `You now own ${c.name}`, `${who.name} handed ${c.name} (${INSTITUTIONS[c.institution]}) to you. ${c.institution === "government" ? "You're the President now. Run it in the Government app." : "Manage it in #Bank > Banks."}`,
+  await tell(env, sql, p.xuid, c.institution === "government" ? `You're the President of ${c.name}` : `You now own ${c.name}`,
+    c.institution === "government" ? `${who.name} handed the government to you. Run it in the Government app.` : `${who.name} handed ${c.name} (${INSTITUTIONS[c.institution]}) to you. Manage it in #Bank > Banks.`,
     `inst-owner-${c.id}`, c.institution === "government" ? "/gov#/desk" : "/community#bank");
-  return `${c.name} now belongs to ${p.gamertag}.`;
+  return c.institution === "government" ? `${p.gamertag} is the President now.` : `${c.name} now belongs to ${p.gamertag}.`;
 }
 
 // POST /api/bank/institutions/:id/products { id?, name, kind, color, network, weeklyFee, cashbackBp, limitPct, minScore, active }

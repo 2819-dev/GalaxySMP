@@ -508,7 +508,7 @@ export async function runSearch(env, sql, xuid, f, { sinceId = 0, limit = SEARCH
       FROM companies c
       LEFT JOIN company_verifications v ON v.company_id = c.id
       LEFT JOIN LATERAL (SELECT avg(stars)::float AS avg, count(*)::int AS n FROM company_reviews WHERE company_id = c.id) r ON true
-     WHERE c.status = 'active' AND (c.visibility = 'public' OR (${xuid}::text IS NOT NULL AND (c.owner_xuid = ${xuid}::text
+     WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' AND (c.visibility = 'public' OR (${xuid}::text IS NOT NULL AND (c.owner_xuid = ${xuid}::text
             OR EXISTS (SELECT 1 FROM stock_holdings h WHERE h.company_id = c.id AND h.xuid = ${xuid}::text AND h.shares > 0)
             OR EXISTS (SELECT 1 FROM company_invites i WHERE i.company_id = c.id AND i.xuid = ${xuid}::text)
             OR EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.xuid = ${xuid}::text))))

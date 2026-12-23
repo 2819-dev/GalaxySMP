@@ -40,7 +40,7 @@ async function managedCompanies(sql, xuid) {
   if (!xuid) return [];
   const rows = await sql`
     SELECT c.id, c.name, c.ticker, c.owner_xuid, c.last_payroll_at, (c.owner_xuid = ${xuid}::text) AS founder FROM companies c
-     WHERE c.status = 'active' AND (c.owner_xuid = ${xuid}::text
+     WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' AND (c.owner_xuid = ${xuid}::text
         OR (EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${xuid}::text AND m.role = 'cofounder')
             AND EXISTS (SELECT 1 FROM stock_holdings h WHERE h.company_id = c.id AND h.xuid = ${xuid}::text AND h.shares > 0)))`;
   return rows.map((r) => ({ id: Number(r.id), name: r.name, ticker: r.ticker, founder: Boolean(r.founder), lastPayrollAt: r.last_payroll_at }));

@@ -23,7 +23,7 @@ async function start(request, env, write = "") {
   return { sql, who };
 }
 async function leaderOf(sql, xuid, companyId) {
-  const [c] = await sql`SELECT c.* FROM companies c WHERE c.id = ${companyId}::bigint AND c.status = 'active'
+  const [c] = await sql`SELECT c.* FROM companies c WHERE c.id = ${companyId}::bigint AND c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency'
                           AND (c.owner_xuid = ${xuid}::text OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${xuid}::text AND m.role = 'cofounder'))`;
   return c || null;
 }
@@ -80,7 +80,7 @@ export async function list(request, env) {
              WHERE (c.owner_xuid = ${x} OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${x} AND m.role = 'cofounder'))
                AND (k.status NOT IN ('done', 'cancelled') OR k.closed_at > now() - interval '14 days') ORDER BY k.id DESC LIMIT 100` : [],
     x ? sql`SELECT c.id, c.name, c.ticker, COALESCE(a.balance_cents, 0) AS balance FROM companies c LEFT JOIN bank_accounts a ON a.company_id = c.id AND a.kind = 'company'
-             WHERE c.status = 'active' AND (c.owner_xuid = ${x} OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${x} AND m.role = 'cofounder')) ORDER BY c.name` : [],
+             WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' AND (c.owner_xuid = ${x} OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${x} AND m.role = 'cofounder')) ORDER BY c.name` : [],
   ]);
   return json({
     ok: true, linked: Boolean(x),

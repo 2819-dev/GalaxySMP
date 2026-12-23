@@ -1359,6 +1359,11 @@ export const PENDING = [
     "ALTER TABLE gov_laws ADD CONSTRAINT gov_laws_status_check CHECK (status IN ('voting', 'passed', 'active', 'rejected', 'vetoed', 'repealed', 'withdrawn'))",
     "INSERT INTO schema_migrations (version) VALUES ('0171_bills') ON CONFLICT DO NOTHING",
   ]],
+  ["0172_gov_alerts", [
+    "ALTER TABLE gov_notices ADD COLUMN IF NOT EXISTS level text NOT NULL DEFAULT ''",
+    "ALTER TABLE gov_notices ADD COLUMN IF NOT EXISTS until timestamptz",
+    "INSERT INTO schema_migrations (version) VALUES ('0172_gov_alerts') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

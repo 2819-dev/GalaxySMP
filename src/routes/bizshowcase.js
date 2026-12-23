@@ -74,7 +74,7 @@ async function tableExists(sql, name) {
 // Companies a player runs (Founder, Co-Founder) or works at (employee).
 async function companiesOf(sql, xuid) {
   return sql`SELECT c.id, c.name, c.ticker FROM companies c
-              WHERE c.status = 'active' AND (c.owner_xuid = ${xuid}
+              WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' AND (c.owner_xuid = ${xuid}
                  OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${xuid} AND m.role = 'cofounder')
                  OR EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.xuid = ${xuid}))
               ORDER BY c.name LIMIT 20`;
@@ -691,7 +691,7 @@ export async function follow(request, env) {
   if (kind === "member") {
     if (target === who.xuid) throw new HttpError(400, "You can't follow yourself.");
     if (!(await sql`SELECT 1 AS x FROM players WHERE xuid = ${target}::text`).length) throw new HttpError(404, "We couldn't find that player.");
-  } else if (!(await sql`SELECT 1 AS x FROM companies WHERE id = ${int(target)}::bigint AND status = 'active'`).length) throw new HttpError(404, "That company isn't on the market.");
+  } else if (!(await sql`SELECT 1 AS x FROM companies WHERE id = ${int(target)}::bigint AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`).length) throw new HttpError(404, "That company isn't on the market.");
   const key = kind === "company" ? String(int(target)) : target;
   if (body.on === false) await sql`DELETE FROM biz_follows WHERE follower_xuid = ${who.xuid}::text AND kind = ${kind}::text AND target = ${key}::text`;
   else {
@@ -715,7 +715,7 @@ export async function person(request, env, ctx, url, params) {
   const [following] = await sql`SELECT EXISTS (SELECT 1 FROM biz_follows WHERE follower_xuid = ${v.xuid || ""}::text AND kind = ${params.kind}::text AND target = ${key}::text) AS f`;
   const [fol] = await sql`SELECT count(*)::int AS n FROM biz_follows WHERE kind = ${params.kind}::text AND target = ${key}::text`;
   if (isCo) {
-    const [c] = await sql`SELECT id, name, ticker, tagline FROM companies WHERE id = ${int(key)}::bigint AND status = 'active'`;
+    const [c] = await sql`SELECT id, name, ticker, tagline FROM companies WHERE id = ${int(key)}::bigint AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`;
     if (!c) throw new HttpError(404, "That company isn't on the market.");
     const [s] = await sql`SELECT count(*)::int AS posts, COALESCE(sum(hearts), 0)::int AS hearts FROM biz_posts WHERE company_id = ${int(key)}::bigint AND status = 'live'`;
     return json({ ok: true, kind: "company", id: Number(c.id), name: c.name, ticker: c.ticker, tagline: c.tagline || "", posts: Number(s.posts), hearts: Number(s.hearts), followers: Number(fol.n), following: Boolean(following.f) });
@@ -750,7 +750,7 @@ const companyQuery = (withTrust) => `
     (5 * (SELECT count(*) FROM biz_follows f WHERE f.kind = 'company' AND f.target = co.id::text AND f.follower_xuid <> co.owner_xuid AND f.created_at >= $1::timestamptz AND f.created_at < $2::timestamptz)
    + (SELECT count(*) FROM biz_post_hearts h JOIN biz_posts p ON p.id = h.post_id WHERE p.company_id = co.id AND p.status = 'live' AND h.xuid <> p.xuid AND h.created_at >= $1::timestamptz AND h.created_at < $2::timestamptz))::float8 AS base
     ${withTrust ? ", COALESCE((SELECT t.score FROM company_trust_cache t WHERE t.company_id = co.id), 0) / 10.0 AS trust" : ", 0 AS trust"}
-    FROM companies co WHERE co.status = 'active') s WHERE s.base > 0 ORDER BY (s.base + s.trust) DESC, s.id ASC LIMIT 1`;
+    FROM companies co WHERE co.status = 'active' AND co.institution IS DISTINCT FROM 'government' AND co.institution IS DISTINCT FROM 'agency') s WHERE s.base > 0 ORDER BY (s.base + s.trust) DESC, s.id ASC LIMIT 1`;
 
 // Picks "Shot of the week" and "Company of the week" for the 7 days before `boundary`. Runs once per week.
 export async function runAwards(env, sql, boundary) {

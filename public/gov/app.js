@@ -10,15 +10,17 @@ import { companiesPage } from "/gov/companies.js";
 import { deskPage } from "/gov/desk.js";
 import { budgetPage } from "/gov/budget.js";
 import { seal } from "/gov/papers.js";
+import { homePage } from "/gov/home.js";
+import { glyph } from "/gov/art.js";
 import { startPage } from "/gov/start.js";
 
 const app = document.getElementById("app");
 const MAIN = /(^|\.)galaxymc\.us$/.test(location.hostname) ? "https://galaxymc.us" : "";
 const PAGES = {
-  home: ["id", "My ID", "You", "My ID and records", "Your ID, license, cars and fines"],
+  home: ["banks", "Home", "You", "Home", ""],
   companies: ["business", "Companies", "You", "Companies", "Start one, file its reports and taxes"],
   government: ["bank", "Government", "Public", "Government", "Who runs it, notices and what's going on"],
-  agencies: ["banks", "Agencies", "Public", "Agencies", "Ask for papers, find an office or a job"],
+  agencies: ["contracts", "Agencies", "Public", "Agencies", "Ask for papers, find an office or a job"],
   laws: ["law", "Laws", "Public", "Laws", "What's in force, and votes on new ones"],
   petitions: ["petition", "Petitions", "Public", "Petitions", "Ask for something and collect signatures"],
   budget: ["manage", "Budget", "Public", "Public budget", "Where the money comes from and where it goes"],
@@ -26,16 +28,17 @@ const PAGES = {
   records: ["search", "Records", "Work", "Records", "Look a player up"],
 };
 const GOV_VIEWS = { government: "home", agencies: "agencies", laws: "laws", petitions: "petitions" };
-let me = null, page = "home", arg = "", body = null, waiting = 0, access = { desk: false, records: false }, ready = false;
+let me = null, page = "home", arg = "", body = null, top = null, alerts = null, waiting = 0, access = { desk: false, records: false }, ready = false;
 
 if ("serviceWorker" in navigator && location.hostname.startsWith("gov.")) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 const go = (k) => { location.hash = `#/${k === "home" ? "government" : k}`; };   // (governmentPage calls its overview "home")
 const redraw = () => draw();
 const gov = governmentPage({ toast, redraw, go, startInto: (el, owner) => start.view(el, owner) });
-const start = startPage({ toast, started: async () => { gov.reset(); desk.reset(); mine.reset(); await boot(); location.hash = "#/desk"; } });
+const start = startPage({ toast, started: async () => { gov.reset(); desk.reset(); mine.reset(); front.reset(); await boot(); location.hash = "#/government"; } });
 const budget = budgetPage({ toast, redraw, gov });
 const mine = mePage({ toast, redraw, gov }), companies = companiesPage({ toast, redraw, go, gov }), records = recordsPage({ toast, redraw });
+const front = homePage({ toast, redraw, gov, mine });
 const desk = deskPage({ toast, redraw, gov, count: (n) => { waiting = n; mark(); }, canLookUp: () => access.records });
 
 const title = () => gov.data()?.government?.name || "Galaxy Government";
@@ -46,7 +49,7 @@ const banner = () => h("details", { class: "gban" }, h("summary", {}, h("span", 
 const foot = () => h("footer", { class: "gfoot" }, seal(title(), 52, gov.data()?.government?.since), h("div", {}, h("b", { text: title() }), h("span", { text: "Official government of the GalaxySMP Minecraft server. Not a real-world government." })));
 
 function signIn(msg = "") {
-  app.replaceChildren(banner(), h("div", { class: "gb-auth" }, h("div", { class: "gb-auth-card" },
+  app.replaceChildren(banner(), h("div", { class: "gb-auth gauth" }, h("div", { class: "gb-auth-card" },
     seal("Galaxy Government", 112), h("h1", { text: "Galaxy Government" }),
     h("p", { text: "Your ID, license and cars, your companies, laws and agencies, in one app." }),
     msg ? h("p", { class: "form-error", role: "alert", text: msg }) : null,
@@ -79,8 +82,8 @@ function shell() {
       h("button", { type: "button", class: "gb-link", onclick: signOut }, icon("logout", 19), h("span", { text: `Sign out (${me.username})` }))));
   const bar = h("nav", { class: "gb-tabs", "aria-label": "Government" }, ...tabs.map((k) => link(k, "gb-tab", 21)),
     h("button", { type: "button", class: "gb-tab", "data-more": "1", onclick: () => { sheet.hidden = !sheet.hidden; } }, icon("settings", 21), h("span", { text: "More" })));
-  body = h("div", { class: "gb-body" });
-  app.replaceChildren(banner(), brand("gmast"), h("div", { class: "gb-shell" }, side, h("main", { class: "gb-main", id: "main" }, h("header", { class: "gb-head" }, h("div", {}, h("h1", { id: "gb-title" }), h("p", { id: "gb-sub" }))), body, foot()), bar, sheet));
+  body = h("div", { class: "gb-body" }); top = h("div", { class: "gtop" }); alerts = h("div", { class: "galerts" });
+  app.replaceChildren(banner(), brand("gmast"), h("div", { class: "gb-shell" }, side, alerts, top, h("main", { class: "gb-main", id: "main" }, h("header", { class: "gb-head" }, h("div", {}, h("h1", { id: "gb-title" }), h("p", { id: "gb-sub" }))), body), foot(), bar, sheet));
 }
 function mark() {
   const [, , , title, sub] = PAGES[page];
@@ -96,14 +99,18 @@ function draw() {
   const view = h("div", { class: "sx-view" });
   const add = view.append.bind(view); view.append = (...kids) => add(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
   if (GOV_VIEWS[page]) gov.view(view);
-  else ({ home: mine, companies, budget, desk, records })[page].view(view, arg);
+  else ({ home: front, companies, budget, desk, records })[page].view(view, arg);
+  const typing = document.activeElement?.id === "gh-q";
+  document.body.classList.toggle("ghome", page === "home");
+  if (page === "home") { if (!typing) top.replaceChildren(front.hero()); } else top.replaceChildren();
+  alerts.replaceChildren(...(gov.data()?.notices || []).filter((n) => n.level && new Date(n.until) > new Date()).map((n) => h("div", { class: `galert galert-${n.level}`, role: n.level === "emergency" ? "alert" : "status" }, glyph(n.level === "info" ? "notice" : "report", 26), h("div", {}, h("b", { text: n.title }), h("p", { text: n.body })))));
   body.replaceChildren(h("div", { class: "sx bk sx-bare" }, view));
 }
 function route() {
   const [, k, a] = /^#\/(\w+)(?:\/([\w%.-]+))?/.exec(location.hash) || [];
   const next = items().some(([x]) => x === k) ? k : "home", changed = next !== page;
   page = next; arg = a || "";
-  if (changed) { if (page === "budget") budget.reset(); if (page === "home") mine.reset(); if (page === "companies") companies.reset(); if (page === "desk") desk.reset(); }
+  if (changed) { if (page === "budget") budget.reset(); if (page === "home") { mine.reset(); front.reset(); } if (page === "companies") companies.reset(); if (page === "desk") desk.reset(); }
   if (GOV_VIEWS[page]) gov.open(GOV_VIEWS[page], arg);
   if (page === "records" && arg) records.find(decodeURIComponent(arg));
   mark(); draw();

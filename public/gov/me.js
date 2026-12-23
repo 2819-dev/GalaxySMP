@@ -34,39 +34,50 @@ export const fineRow = (f) => h("article", { class: "gv-card gfine" }, h("span",
 const row = (title, about, href, label) => h("a", { class: "gme-do", href }, h("span", { class: "gv-main" }, h("b", { text: title }), about ? h("span", { class: "gv-sub", text: about }) : null), h("span", { class: "gme-go", text: label }));
 export function mePage({ toast, redraw, gov }) {
   let d = null, biz = null;
+  let busy = false;
   const load = async () => {
+    if (busy) return;
+    busy = true;
     try { [d, biz] = await Promise.all([getJson("/api/government/me"), getJson("/api/government/business").catch(() => null)]); } catch (e) { d = { error: e.message }; }
+    busy = false;
     redraw();
   };
-  // what this player has to do, or can: filings, votes, the government itself (its owner)
+  // what this player has to do, or can: filings and votes
   function todo() {
     const g = gov.data(), list = [];
-    if (g?.owner && !g.government) list.push(row("Start the government", "Name it, pick its agencies, and it's running.", "#/government", "Start"));
     for (const c of biz?.companies || []) if (["due", "late", "stopped"].includes(c.standing)) list.push(row(`File for ${c.name}`, c.standing === "stopped" ? "It can't sell until you file." : c.standing === "late" ? "It's late. File soon, or its sales stop." : "Its report or tax return is due.", `#/companies/${c.id}`, "File"));
     for (const l of (g?.laws || []).filter((x) => x.status === "voting" && x.myVote === null)) list.push(row(`Vote: ${l.title}`, l.body.length > 90 ? `${l.body.slice(0, 90)}…` : l.body, "#/laws", "Vote"));
     return list;
   }
-  function view(el) {
-    if (!d) { el.append(empty("Loading…")); load(); return; }
+  const blank = (kind, title, text, label, go) => h("article", { class: `gid gid-${kind} gid-blank` }, h("div", { class: "gid-top" }, h("b", { text: "GALAXYSMP" }), h("span", { text: title })),
+    h("div", { class: "gid-row" }, h("div", { class: "gid-left" }, h("span", { class: "gid-photo" }, d.head ? h("img", { class: "gid-pic", src: d.head, alt: "", width: 84, height: 84, onerror: (e) => { e.target.hidden = true; } }) : null)), h("div", { class: "gid-main" }, h("strong", { text: d.name }), h("p", { text }), go ? btn(label, go, "primary") : null)));
+  // the front page (/gov/home.js) puts these parts on it
+  function todoInto(el) {
+    if (!d) { load(); return; }
     if (d.error) { el.append(empty(d.error)); return; }
     if (!d.linked) { el.append(h("p", { class: "sx-warn", text: "Link your Minecraft account first (galaxymc.us > Account > Link) to see your ID and records." })); return; }
-    const list = todo();
+    const list = todo(), r = d.record || {};
     if (list.length) el.append(section("For you", h("div", { class: "gme-list" }, ...list)));
-    const r = d.record || {}, me = { name: d.name, head: d.head };
-    const cards = [];
-    cards.push(d.id ? idCard(me, d.id) : h("article", { class: "gid gid-none" }, h("b", { text: "No ID yet" }),
-      h("p", { text: d.idNeeded ? `Get one at the DMV in game for ${money(d.idFee)}. You need it to drive, start a company or get a loan.` : "The DMV gives out IDs in game. You'll need one to drive, start a company or get a loan once its desk is open." })));
-    cards.push(r.license ? licenseCard(me, r.license) : h("article", { class: "gid gid-none" }, h("b", { text: "No driver's license" }), h("p", { text: "Pass Driving School in game (/school), then get your license at the DMV." })));
-    el.append(h("div", { class: "gid-grid" }, ...cards));
-    if (d.id?.status === "cancelled") el.append(h("p", { class: "sx-warn", text: `Your ID was cancelled${d.id.note ? `: ${d.id.note}` : ""}. Talk to the DMV.` }));
     if (r.fines?.length) el.append(section(`Fines to pay (${money(r.fines.reduce((n, f) => n + (f.cents || 0), 0))})`, h("div", { class: "sx-list" }, ...r.fines.map(fineRow)), h("p", { class: "gv-sub", text: "Pay fines in game with /police. You can also contest one there." })));
-    el.append(section("My cars", r.cars?.length ? h("div", { class: "gv-grid" }, ...r.cars.map(carRow)) : empty("No cars. The DMV sells them.")));
+  }
+  function cardsInto(el) {
+    if (!d?.linked) return;
+    const r = d.record || {}, me = { name: d.name, head: d.head };
+    el.append(section("My ID and license", h("div", { class: "gid-grid" },
+      d.id ? idCard(me, d.id) : blank("id", "IDENTIFICATION CARD", d.idNeeded ? `Not issued yet. Get it at the DMV in game for ${money(d.idFee)}. You need it to drive, start a company or get a loan.` : "Not issued yet. You'll get it at the DMV in game once its desk is open."),
+      r.license ? licenseCard(me, r.license) : blank("dl", "DRIVER LICENSE", "Not issued yet. Pass Driving School in game (/school), then get it at the DMV.")),
+      d.id?.status === "cancelled" ? h("p", { class: "sx-warn", text: `Your ID was cancelled${d.id.note ? `: ${d.id.note}` : ""}. Talk to the DMV.` }) : null));
+  }
+  function recordsInto(el) {
+    if (!d?.linked) return;
+    const r = d.record || {};
+    if (r.cars?.length) el.append(section("My cars", h("div", { class: "gv-grid" }, ...r.cars.map(carRow))));
     if (r.school?.length) el.append(section("Finished courses", h("div", { class: "gid-tags" }, ...r.school.map((s) => badge(s, "good")))));
     if (r.police) el.append(section("My record", r.police.fines || r.police.arrests ? h("div", { class: "gv-facts gid-plain" }, fact("Fines ever", String(r.police.fines)), fact("Arrests", String(r.police.arrests)), fact("Owed now", money(r.police.owed))) : empty("Clean. No fines and no arrests.")));
-    gov.papersInto(el);
+    if (gov.data()?.requests?.length) gov.papersInto(el);
     if (d.updatedAt) el.append(h("p", { class: "gv-sub", text: `From the game, ${new Date(d.updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Changes show here within a minute or two while the server is on.` }));
   }
-  return { view, reset() { d = null; } };
+  return { todoInto, cardsInto, recordsInto, name: () => d?.name || "", reset() { d = null; } };
 }
 
 export function recordsPage({ toast, redraw }) {

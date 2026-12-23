@@ -18,17 +18,18 @@ import { json, readJson, HttpError } from "../lib/http.js";
 import { can } from "../lib/perms.js";
 import { limit as rateLimit } from "../lib/ratelimit.js";
 import { isOwner } from "../lib/names.js";
-import { TICKER_RE, TOTAL_SHARES, FOUNDER_SHARES, POOL_START } from "../../public/js/stock-math.js";
+import { TOTAL_SHARES, POOL_START } from "../../public/js/stock-math.js";
 import { TAX_DEFAULTS } from "../../public/js/bank-math.js";
 import {
   AGENCY_KINDS, POWER_KEYS, LAW_CATEGORIES, VOTE_DAYS, MIN_VOTES, MAX_LAW_FINE, MAX_LAW_JAIL, MAX_AGENCIES, MAX_SERVICES, MAX_SERVICE_FEE, MAX_OFFICIALS,
-  MAX_SALARY, MAX_FUNDING, MAX_OPEN_REQUESTS, SALES_TAX_MAX_BP, PROPERTY_RATE_MAX, votePassed, vetoProof, SIGN_DAYS, docNumber,
+  MAX_SALARY, MAX_FUNDING, MAX_OPEN_REQUESTS, SALES_TAX_MAX_BP, PROPERTY_RATE_MAX, ALERT_LEVELS, ALERT_HOURS, votePassed, vetoProof, SIGN_DAYS, docNumber,
 } from "../../public/js/gov-math.js";
 import { me, linked, clean, debit, dollars } from "./stocks.js";
 import { settings, playerAccounts, companyAccount, credit, take, transfer, tell, amountOf, num } from "./bank.js";
-import { government, instSettings } from "./banks.js";
+import { government, instSettings, codeFor } from "./banks.js";
 import { govAccess, govLog, payFromGov } from "./budget.js";
 import { onCompanyEnd } from "./bizteam.js";
+import { teamOf } from "./govteam.js";
 import { ENTITIES } from "../../public/js/entity-math.js";
 
 const DAY = 864e5;
@@ -36,8 +37,8 @@ const URL_GOV = "/gov#/government";
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
 const siteOwner = (env, user) => Boolean(user) && isOwner(env, user.username, user.platform === "bedrock");
 const intIn = (v, lo, hi, d) => { const n = Math.round(Number(v)); return v !== "" && v != null && Number.isFinite(n) && n >= lo && n <= hi ? n : d; };
-const idOf = (v) => Math.floor(Number(v) || 0);
-const opt = async (sql, v, max, label) => (String(v || "").trim() ? clean(sql, v, max, label) : "");
+export const idOf = (v) => Math.floor(Number(v) || 0);
+export const opt = async (sql, v, max, label) => (String(v || "").trim() ? clean(sql, v, max, label) : "");
 const day = (v) => new Date(v).toISOString().slice(0, 10);
 
 // ---------- money that belongs to the government ----------
@@ -77,7 +78,7 @@ async function start(request, env, write = "") {
   const access = await govAccess(env, sql, who, gov);
   return { sql, who, gov, access };
 }
-async function act(request, env, power) {
+export async function act(request, env, power) {
   const x = await start(request, env, power || "x");
   if (!x.gov) throw new HttpError(404, "There's no government yet.");
   if (power && !x.access.powers.has(power)) throw new HttpError(403, "You need to be an official of the government with that power.");
@@ -90,21 +91,21 @@ async function agencyOf(sql, id, gov) {
   return { ...a, id: Number(a.company_id) };
 }
 // "lead" (runs it), "staff" (works there: answers requests) or null
-async function agencyRole(sql, a, who, access) {
+export async function agencyRole(sql, a, who, access) {
   if (access.powers.has("agencies")) return "lead";
   if (!who.xuid) return null;
   if (a.head_xuid === who.xuid) return "lead";
   const [e] = await sql`SELECT 1 AS x FROM company_employees WHERE company_id = ${a.id} AND xuid = ${who.xuid}`;
   return e ? "staff" : null;
 }
-async function agencyAct(request, env, params, need = "lead") {
+export async function agencyAct(request, env, params, need = "lead") {
   const x = await act(request, env, null);
   const a = await agencyOf(x.sql, params.id, x.gov);
   const role = await agencyRole(x.sql, a, x.who, x.access);
   if (!role || (need === "lead" && role !== "lead")) throw new HttpError(403, need === "lead" ? `Only the director of ${a.name} and the government can do that.` : `Only the people who work at ${a.name} can do that.`);
   return { ...x, a, role };
 }
-async function findPlayer(sql, name) {
+export async function findPlayer(sql, name) {
   const [p] = await sql`SELECT xuid, gamertag FROM players WHERE lower(gamertag) = lower(${String(name || "").trim().replace(/^@/, "")}) LIMIT 1`;
   if (!p) throw new HttpError(404, "No player with that gamertag has joined GalaxySMP.");
   return p;
@@ -123,16 +124,17 @@ const shapeRequest = (r) => ({ id: Number(r.id), agencyId: Number(r.agency_id), 
 const shapeService = (s) => ({ id: Number(s.id), name: s.name, about: s.about, fee: num(s.fee_cents), days: s.valid_days });
 const shapeAgency = (a) => {
   const s = instSettings({ institution: "agency", inst_settings: a.inst_settings });
-  return { id: Number(a.company_id), kind: a.kind, kindName: AGENCY_KINDS[a.kind]?.name || "Agency", name: a.name, ticker: a.ticker, description: a.description, logo: a.logo || "", color: s.color || AGENCY_KINDS[a.kind]?.color || "#2457eb",
+  return { id: Number(a.company_id), kind: a.kind, kindName: AGENCY_KINDS[a.kind]?.name || "Agency", name: a.name, code: a.ticker, description: a.description, logo: a.logo || "", color: s.color || AGENCY_KINDS[a.kind]?.color || "#2457eb",
     open: a.open, hours: a.hours, place: a.place, office: a.x == null ? null : { dim: a.dim, x: a.x, y: a.y, z: a.z }, head: a.head_name, keepsIncome: a.keeps_income, income: AGENCY_KINDS[a.kind]?.income || "",
-    funding: num(a.funding_cents), balance: num(a.balance), staff: a.staff || 0, services: a.services || 0, waiting: a.waiting || 0 };
+    funding: num(a.funding_cents), balance: num(a.balance), staff: a.staff || 0, services: a.services || 0, jobs: a.jobs || 0, waiting: a.waiting || 0 };
 };
 const agencyRows = (sql, govId, id = null) => sql`
   SELECT a.*, c.name, c.ticker, c.description, c.logo, c.inst_settings,
          (SELECT balance_cents FROM bank_accounts b WHERE b.kind = 'company' AND b.company_id = c.id) AS balance,
          (SELECT count(*) FROM company_employees e WHERE e.company_id = c.id)::int AS staff,
          (SELECT count(*) FROM gov_services s WHERE s.agency_id = c.id AND s.active)::int AS services,
-         (SELECT count(*) FROM gov_requests r WHERE r.agency_id = c.id AND r.status = 'pending')::int AS waiting
+         (SELECT count(*) FROM gov_requests r WHERE r.agency_id = c.id AND r.status = 'pending')::int AS waiting,
+         (SELECT count(*) FROM company_jobs j WHERE j.company_id = c.id AND j.open)::int AS jobs
     FROM gov_agencies a JOIN companies c ON c.id = a.company_id
    WHERE a.gov_id = ${govId} AND c.status = 'active' AND (${id}::bigint IS NULL OR c.id = ${id}::bigint) ORDER BY c.name`;
 
@@ -171,7 +173,7 @@ export async function view(request, env) {
     papers: papers.map((s) => ({ ...shapeService(s), agencyId: Number(s.agency_id) })),
     laws: laws.map(shapeLaw),
     petitions: petitions.map((p) => ({ id: Number(p.id), title: p.title, body: p.body, by: p.name, mine: p.xuid === x, status: p.status, answer: p.answer, answeredBy: p.answered_by, signs: p.signs, signed: p.signed, at: p.created_at })),
-    notices: notices.map((n) => ({ id: Number(n.id), title: n.title, body: n.body, by: n.by_name, agency: n.agency || "", at: n.created_at })),
+    notices: notices.map((n) => ({ id: Number(n.id), title: n.title, body: n.body, by: n.by_name, agency: n.agency || "", at: n.created_at, level: n.level, until: n.until })),
     requests: mine.map(shapeRequest),
     taxes: { sales: Number(s.salesTaxBp) || 0, propertyOn: cfg.taxOn, propertyRate: cfg.taxRate, propertyFree: cfg.taxFreeArea, salesMax: SALES_TAX_MAX_BP, propertyMax: PROPERTY_RATE_MAX, propertyDefault: TAX_DEFAULTS.ratePerBlock },
     canModerate: can(who.user, "manage_economy"),
@@ -186,20 +188,22 @@ export async function agencyView(request, env, ctx, url, params) {
   const [row] = await agencyRows(sql, gov.id, idOf(params.id));
   if (!row) throw new HttpError(404, "That agency isn't open.");
   const id = Number(row.company_id), role = await agencyRole(sql, { ...row, id }, who, access);
-  const [services, requests, mine, notices, jobs, team, tx] = await Promise.all([
+  const [services, requests, mine, notices, jobs, team, tx, staff] = await Promise.all([
     sql`SELECT * FROM gov_services WHERE agency_id = ${id} AND active ORDER BY id`,
     role ? sql`SELECT * FROM gov_requests WHERE agency_id = ${id} AND (status = 'pending' OR decided_at > now() - interval '30 days') ORDER BY (status = 'pending') DESC, id DESC LIMIT 80` : [],
     who.xuid ? sql`SELECT * FROM gov_requests WHERE agency_id = ${id} AND xuid = ${who.xuid} ORDER BY id DESC LIMIT 20` : [],
     sql`SELECT * FROM gov_notices WHERE agency_id = ${id} ORDER BY id DESC LIMIT 5`,
-    sql`SELECT id, title, wage_cents FROM company_jobs WHERE company_id = ${id} AND open ORDER BY id DESC LIMIT 20`,
+    sql`SELECT j.id, j.title, j.wage_cents, j.description, j.questions, (SELECT p.status FROM company_applications p WHERE p.job_id = j.id AND p.xuid = ${who.xuid || ""}) AS applied FROM company_jobs j WHERE j.company_id = ${id} AND j.open ORDER BY j.id DESC LIMIT 20`,
     sql`SELECT name, title FROM company_employees WHERE company_id = ${id} ORDER BY hired_at LIMIT 60`,
     role === "lead" ? sql`SELECT t.id, t.cents, t.kind, t.memo, t.created_at FROM bank_tx t JOIN bank_accounts b ON b.id = t.account_id WHERE b.company_id = ${id} AND b.kind = 'company' ORDER BY t.id DESC LIMIT 15` : [],
+    role === "lead" ? teamOf(sql, id) : null,
   ]);
   return json({
     ok: true, role, me: { leader: access.leader, powers: [...access.powers] }, agency: { ...shapeAgency(row), waiting: role ? row.waiting : undefined },
     services: services.map(shapeService), requests: requests.map(shapeRequest), mine: mine.map(shapeRequest),
     notices: notices.map((n) => ({ id: Number(n.id), title: n.title, body: n.body, by: n.by_name, at: n.created_at })),
-    jobs: jobs.map((j) => ({ id: Number(j.id), title: j.title, wage: num(j.wage_cents) })), team: team.map((t) => ({ name: t.name, title: t.title || "Employee" })),
+    jobs: jobs.map((j) => ({ id: Number(j.id), title: j.title, wage: num(j.wage_cents), about: j.description || "", questions: Array.isArray(j.questions) ? j.questions : [], applied: j.applied || null })),
+    team: team.map((t) => ({ name: t.name, title: t.title || "Clerk" })), staff,
     money: tx.map((t) => ({ id: Number(t.id), cents: num(t.cents), memo: t.memo || t.kind, at: t.created_at })),
   });
 }
@@ -208,11 +212,11 @@ async function kindFree(sql, govId, kind, but = 0) {
   const [a] = await sql`SELECT c.name FROM gov_agencies a JOIN companies c ON c.id = a.company_id WHERE a.gov_id = ${govId} AND a.kind = ${kind} AND c.status = 'active' AND c.id <> ${but}`;
   if (a) throw new HttpError(409, `${a.name} already does that job. Pick another kind, or "Something else".`);
 }
-// POST /api/government/agencies { kind, name, ticker, description, color, starter }
+// POST /api/government/agencies { kind, name, description, color, starter }
 export async function agencyCreate(request, env) {
   const { sql, who, gov, body } = await act(request, env, "agencies");
   const { id, name, K } = await openAgency(sql, who, gov, body);
-  return json({ ok: true, id, message: `${name} is open.${K.income ? ` It now collects: ${K.income.toLowerCase()}.` : ""} Give it a director and hire people in Galaxy Business.` });
+  return json({ ok: true, id, message: `${name} is open.${K.income ? ` It now collects: ${K.income.toLowerCase()}.` : ""} Next, give it a director and a team.` });
 }
 export async function openAgency(sql, who, gov, body) {
   const kind = Object.hasOwn(AGENCY_KINDS, body.kind) ? body.kind : "custom", K = AGENCY_KINDS[kind];
@@ -221,23 +225,20 @@ export async function openAgency(sql, who, gov, body) {
   await kindFree(sql, gov.id, kind);
   const name = await clean(sql, body.name || "", 40, "Name");
   if (name.length < 3) throw new HttpError(400, "The name needs at least 3 characters.");
-  const ticker = String(body.ticker || "").trim().toUpperCase();
-  if (!TICKER_RE.test(ticker)) throw new HttpError(400, "The short code is 3 to 5 capital letters, like DMV.");
-  await clean(sql, ticker, 5, "Short code");
   const description = (await opt(sql, body.description, 200, "Description")) || K.about;
   const color = COLOR_RE.test(String(body.color || "")) ? String(body.color) : K.color;
-  const [dupe] = await sql`SELECT 1 AS x FROM companies WHERE ticker = ${ticker} OR lower(name) = lower(${name}) LIMIT 1`;
-  if (dupe) throw new HttpError(409, "A company already uses that name or code.");
+  const [dupe] = await sql`SELECT 1 AS x FROM companies WHERE lower(name) = lower(${name}) LIMIT 1`;
+  if (dupe) throw new HttpError(409, "Something already uses that name.");
+  const code = await codeFor(sql, name, K.code);   // the letters on its papers (DMV-00012); nobody has to think of them
   const [ownerUser] = await sql`SELECT owner_xuid, owner_user_id, owner_name FROM companies WHERE id = ${gov.id}`;
   const [c] = await sql`
     WITH c AS (
       INSERT INTO companies (owner_xuid, owner_user_id, owner_name, name, ticker, kind, description, shares_total, pool_shares, reserve_cents, industry, visibility, filing_cents, institution, inst_settings)
-      VALUES (${ownerUser.owner_xuid}::text, ${ownerUser.owner_user_id == null ? null : Number(ownerUser.owner_user_id)}::bigint, ${ownerUser.owner_name}::text, ${name}::text, ${ticker}::text, 'company', ${description}::text, ${TOTAL_SHARES}::int, ${POOL_START}::int, 0, 'other', 'private', 0, 'agency', ${JSON.stringify({ color })}::jsonb)
+      VALUES (${ownerUser.owner_xuid}::text, ${ownerUser.owner_user_id == null ? null : Number(ownerUser.owner_user_id)}::bigint, ${ownerUser.owner_name}::text, ${name}::text, ${code}::text, 'company', ${description}::text, ${TOTAL_SHARES}::int, ${POOL_START}::int, 0, 'other', 'private', 0, 'agency', ${JSON.stringify({ color })}::jsonb)
       ON CONFLICT DO NOTHING RETURNING id),
-    h AS (INSERT INTO stock_holdings (company_id, xuid, name, shares, cost_cents) SELECT id, ${ownerUser.owner_xuid}::text, ${ownerUser.owner_name}::text, ${FOUNDER_SHARES}::int, 0 FROM c RETURNING 1),
     a AS (INSERT INTO gov_agencies (company_id, gov_id, kind) SELECT id, ${gov.id}::bigint, ${kind}::text FROM c RETURNING 1)
     SELECT id FROM c`;
-  if (!c) throw new HttpError(409, "A company already uses that name or code.");
+  if (!c) throw new HttpError(409, "Something already uses that name. Try again.");
   const id = Number(c.id);
   await companyAccount(sql, id, name);
   if (body.starter !== false) for (const [sn, about, fee, days] of K.services) {
@@ -259,7 +260,7 @@ export async function agencySave(request, env, ctx, url, params) {
     next.name = await clean(sql, b.name, 40, "Name");
     if (next.name.length < 3) throw new HttpError(400, "The name needs at least 3 characters.");
     const [dupe] = await sql`SELECT 1 AS x FROM companies WHERE lower(name) = lower(${next.name}) AND id <> ${a.id} LIMIT 1`;
-    if (dupe) throw new HttpError(409, "A company already uses that name.");
+    if (dupe) throw new HttpError(409, "Something already uses that name.");
   }
   if (b.keepsIncome !== undefined || b.funding !== undefined) {
     if (!money) throw new HttpError(403, "Only people who run the budget can change an agency's money.");
@@ -319,7 +320,6 @@ export async function agencyClose(request, env, ctx, url, params) {
   const waiting = await sql`UPDATE gov_requests SET status = 'denied', answer = 'The agency closed.', decided_at = now() WHERE agency_id = ${a.id} AND status = 'pending' RETURNING *`;
   for (const r of waiting) await feeBack(sql, r, a.name).catch((e) => console.error("agency fee refund failed", e));
   await sweepClosed(sql, gov, a);
-  await sql`DELETE FROM stock_holdings WHERE company_id = ${a.id}`;
   await onCompanyEnd(env, sql, { ...a, id: a.id }, "dissolved").catch((e) => console.error("closing the agency's team failed", e));
   await sql`DELETE FROM company_employees WHERE company_id = ${a.id}`;
   await sql`DELETE FROM company_members WHERE company_id = ${a.id}`;
@@ -411,7 +411,12 @@ export async function desk(request, env) {
   const rows = await sql`
     SELECT r.*, c.name AS agency FROM gov_requests r JOIN gov_agencies a ON a.company_id = r.agency_id JOIN companies c ON c.id = a.company_id
      WHERE a.gov_id = ${gov.id} AND c.status = 'active' AND r.status = 'pending' AND (${all}::boolean OR (${x} <> '' AND (a.head_xuid = ${x} OR EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.xuid = ${x})))) ORDER BY r.id LIMIT 100`;
-  return json({ ok: true, requests: rows.map((r) => ({ ...shapeRequest(r), locked: r.xuid === x && !access.leader })) });
+  // job applications: for the people who can hire there
+  const jobs = await sql`
+    SELECT p.id, p.name, p.message, p.answers, p.created_at, j.title, j.wage_cents, c.name AS agency FROM company_applications p JOIN company_jobs j ON j.id = p.job_id JOIN gov_agencies a ON a.company_id = p.company_id JOIN companies c ON c.id = a.company_id
+     WHERE a.gov_id = ${gov.id} AND c.status = 'active' AND p.status = 'pending' AND (${all}::boolean OR (${x} <> '' AND a.head_xuid = ${x})) ORDER BY p.id LIMIT 100`;
+  return json({ ok: true, requests: rows.map((r) => ({ ...shapeRequest(r), locked: r.xuid === x && !access.leader })),
+    jobs: jobs.map((p) => ({ id: Number(p.id), name: p.name, message: p.message || "", answers: Array.isArray(p.answers) ? p.answers : [], job: p.title, wage: num(p.wage_cents), agency: p.agency, at: p.created_at })) });
 }
 // POST /api/government/requests/:id { action: "approve" | "deny" | "revoke" | "withdraw", answer }
 export async function requestAction(request, env, ctx, url, params) {
@@ -627,12 +632,15 @@ export async function noticeSave(request, env) {
   const agency = idOf(body.agency) || null;
   if (!(await mayPost(agency))) throw new HttpError(403, "Only the government can post notices.");
   if (agency) await agencyOf(sql, agency, gov);
+  // an alert is a notice that shows on top of every page of the app until it runs out (the government's officials only)
+  const level = Object.hasOwn(ALERT_LEVELS, body.level) ? body.level : "", hours = ALERT_HOURS.includes(Number(body.hours)) ? Number(body.hours) : 24;
+  if (level && !access.powers.has("petitions")) throw new HttpError(403, "Only the government's officials can send an alert.");
   const title = await clean(sql, body.title || "", 60, "Title");
   const text = await clean(sql, body.body || "", 500, "The notice");
   if (title.length < 3 || text.length < 3) throw new HttpError(400, "A notice needs a title and a text.");
-  await sql`INSERT INTO gov_notices (gov_id, agency_id, title, body, by_name) VALUES (${gov.id}::bigint, ${agency}::bigint, ${title}::text, ${text}::text, ${who.name}::text)`;
-  await logCo(sql, agency || gov.id, who.name, "posted a notice", title);
-  return json({ ok: true, message: "Posted. Everybody sees it on the Government page and in /government." });
+  await sql`INSERT INTO gov_notices (gov_id, agency_id, title, body, by_name, level, until) VALUES (${gov.id}::bigint, ${agency}::bigint, ${title}::text, ${text}::text, ${who.name}::text, ${level}::text, ${level ? new Date(Date.now() + hours * 3_600_000).toISOString() : null}::timestamptz)`;
+  await logCo(sql, agency || gov.id, who.name, level ? "sent an alert" : "posted a notice", title);
+  return json({ ok: true, message: level ? "Sent. It's on top of every page of the Government app." : "Posted. Everybody sees it on the Government page and in /government." });
 }
 
 // ---------- taxes ----------

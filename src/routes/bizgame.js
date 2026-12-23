@@ -42,8 +42,9 @@ export const ALLOWED = [
   ["GET", /^\/api\/government\/documents\/[A-Za-z]{2,5}-[A-Za-z0-9]{1,12}$/],
   ["POST", /^\/api\/government\/(agencies|laws|petitions|notices)$/],
   ["POST", /^\/api\/government\/agencies\/\d{1,12}(\/(head|services))?$/],
-  ["POST", /^\/api\/government\/services\/\d{1,12}\/apply$/],
-  ["POST", /^\/api\/government\/(requests|petitions|laws)\/\d{1,12}$/],
+  ["POST", /^\/api\/government\/(services|jobs)\/\d{1,12}\/apply$/],
+  ["POST", /^\/api\/government\/agencies\/\d{1,12}\/(team|team\/remove|payday)$/],
+  ["POST", /^\/api\/government\/(requests|petitions|laws|applications)\/\d{1,12}$/],
   ["POST", /^\/api\/government\/laws\/\d{1,12}\/vote$/],
   // logos and pictures for Logo Signs (logosigns.py)
   ["GET", /^\/api\/biz\/designs$/],

@@ -325,7 +325,7 @@ async function itemFields(sql, who, b) {
   let companyId = null;
   if (b.companyId) {
     companyId = int(b.companyId);
-    const [c] = await sql`SELECT id FROM companies WHERE id = ${companyId} AND status = 'active'`;
+    const [c] = await sql`SELECT id FROM companies WHERE id = ${companyId} AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`;
     if (!c) throw new HttpError(400, "That company isn't on the market.");
   }
   return { title, description, pics, tags, companyId };

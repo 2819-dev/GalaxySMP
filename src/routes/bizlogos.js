@@ -44,7 +44,7 @@ async function myRoles(sql, xuid) {
       SELECT id AS cid, 0 AS k FROM companies WHERE owner_xuid = ${xuid}
       UNION ALL SELECT company_id, 1 FROM company_members WHERE xuid = ${xuid} AND role = 'cofounder'
       UNION ALL SELECT company_id, 2 FROM company_employees WHERE xuid = ${xuid}
-    ) r JOIN companies c ON c.id = r.cid WHERE c.status = 'active' GROUP BY c.id ORDER BY k, c.created_at`;
+    ) r JOIN companies c ON c.id = r.cid WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' GROUP BY c.id ORDER BY k, c.created_at`;
 }
 async function leadOf(sql, who, id) {
   const [c] = await sql`SELECT id, name, owner_xuid, logo FROM companies WHERE id = ${Math.floor(Number(id)) || 0} AND status = 'active'`;

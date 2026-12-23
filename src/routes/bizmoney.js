@@ -44,13 +44,13 @@ async function start(request, env, { write = false, key = "biz", link = true } =
 // The companies this player runs: Founder or Co-Founder. Returns Map(id -> "founder" | "cofounder").
 async function myRoles(sql, xuid) {
   const rows = await sql`
-    SELECT c.id, 'founder' AS role FROM companies c WHERE c.status = 'active' AND c.owner_xuid = ${xuid}
+    SELECT c.id, 'founder' AS role FROM companies c WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' AND c.owner_xuid = ${xuid}
     UNION ALL
-    SELECT c.id, 'cofounder' FROM companies c JOIN company_members m ON m.company_id = c.id AND m.xuid = ${xuid} AND m.role = 'cofounder' WHERE c.status = 'active'`;
+    SELECT c.id, 'cofounder' FROM companies c JOIN company_members m ON m.company_id = c.id AND m.xuid = ${xuid} AND m.role = 'cofounder' WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency'`;
   return new Map(rows.map((r) => [Number(r.id), r.role]));
 }
 async function runs(sql, who, id, needFounder = false) {
-  const [c] = await sql`SELECT * FROM companies WHERE id = ${num(id)} AND status = 'active'`;
+  const [c] = await sql`SELECT * FROM companies WHERE id = ${num(id)} AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`;
   if (!c) throw new HttpError(404, "That company isn't active.");
   const isFounder = c.owner_xuid === who.xuid;
   let leader = isFounder;
@@ -60,7 +60,7 @@ async function runs(sql, who, id, needFounder = false) {
   return { ...c, id: Number(c.id), isFounder };
 }
 async function byTicker(sql, ticker) {
-  const [c] = await sql`SELECT * FROM companies WHERE ticker = ${String(ticker || "").trim().toUpperCase()} AND status = 'active'`;
+  const [c] = await sql`SELECT * FROM companies WHERE ticker = ${String(ticker || "").trim().toUpperCase()} AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`;
   if (!c || c.visibility === "private") throw new HttpError(404, "No public company with that ticker.");
   return { ...c, id: Number(c.id) };
 }

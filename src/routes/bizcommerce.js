@@ -53,7 +53,7 @@ async function start(request, env, { write = false, key = "shop", link = false }
 
 // Founder or Co-Founder of an active company. Returns the company row (id as Number) and whether this is the Founder.
 async function runs(sql, who, id, needFounder = false) {
-  const [c] = await sql`SELECT * FROM companies WHERE id = ${num(id)} AND status = 'active'`;
+  const [c] = await sql`SELECT * FROM companies WHERE id = ${num(id)} AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`;
   if (!c) throw new HttpError(404, "That company isn't active.");
   const isFounder = Boolean(who.xuid) && c.owner_xuid === who.xuid;
   let leader = isFounder;

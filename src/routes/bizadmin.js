@@ -26,10 +26,10 @@ export async function overview(request, env) {
   await staff(request, env);
   const sql = getDb(env);
   const [t] = await sql`SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*) FILTER (WHERE status = 'active' AND visibility = 'private')::int AS private,
-                               count(*) FILTER (WHERE frozen_at IS NOT NULL)::int AS frozen FROM companies`;
+                               count(*) FILTER (WHERE frozen_at IS NOT NULL)::int AS frozen FROM companies WHERE institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`;
   const [v] = await sql`SELECT COALESCE(sum(cents), 0)::bigint AS vol FROM stock_trades WHERE side IN ('buy','sell') AND created_at > now() - interval '24 hours'`;
   const frozen = await sql`SELECT id, name, ticker, frozen_at, frozen_reason FROM companies WHERE frozen_at IS NOT NULL ORDER BY frozen_at DESC LIMIT 50`;
-  const recent = await sql`SELECT id, name, ticker, owner_name, created_at, status FROM companies ORDER BY id DESC LIMIT 12`;
+  const recent = await sql`SELECT id, name, ticker, owner_name, created_at, status FROM companies WHERE institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency' ORDER BY id DESC LIMIT 12`;
   return json({ ok: true, totals: { active: t.active, private: t.private, frozen: t.frozen, volume24: Number(v.vol) },
     frozen: frozen.map((c) => ({ id: Number(c.id), name: c.name, ticker: c.ticker, at: c.frozen_at, reason: c.frozen_reason })),
     recent: recent.map((c) => ({ id: Number(c.id), name: c.name, ticker: c.ticker, owner: c.owner_name, at: c.created_at, status: c.status })) });
@@ -41,7 +41,7 @@ export async function freeze(request, env) {
   const body = await readJson(request);
   const sql = getDb(env);
   const ticker = String(body.ticker || "").trim().toUpperCase();
-  const [c] = await sql`SELECT id, name, ticker, frozen_at FROM companies WHERE ticker = ${ticker}`;
+  const [c] = await sql`SELECT id, name, ticker, frozen_at FROM companies WHERE ticker = ${ticker} AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`;
   if (!c) throw new HttpError(404, "No company has that ticker.");
   if (body.unfreeze) {
     await sql`UPDATE companies SET frozen_at = NULL, frozen_reason = '' WHERE id = ${c.id}`;
@@ -63,8 +63,8 @@ export async function log(request, env, ctx, url) {
   const sql = getDb(env);
   const ticker = String(url.searchParams.get("ticker") || "").trim().toUpperCase();
   const rows = ticker
-    ? await sql`SELECT l.actor, l.action, l.detail, l.created_at, c.name, c.ticker FROM company_log l JOIN companies c ON c.id = l.company_id WHERE c.ticker = ${ticker} ORDER BY l.id DESC LIMIT 150`
-    : await sql`SELECT l.actor, l.action, l.detail, l.created_at, c.name, c.ticker FROM company_log l JOIN companies c ON c.id = l.company_id ORDER BY l.id DESC LIMIT 150`;
+    ? await sql`SELECT l.actor, l.action, l.detail, l.created_at, c.name, c.ticker FROM company_log l JOIN companies c ON c.id = l.company_id WHERE c.ticker = ${ticker} AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' ORDER BY l.id DESC LIMIT 150`
+    : await sql`SELECT l.actor, l.action, l.detail, l.created_at, c.name, c.ticker FROM company_log l JOIN companies c ON c.id = l.company_id WHERE c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' ORDER BY l.id DESC LIMIT 150`;
   return json({ ok: true, items: rows.map((r) => ({ actor: r.actor, action: r.action, detail: r.detail, at: r.created_at, company: r.name, ticker: r.ticker })) });
 }
 
@@ -76,7 +76,7 @@ export async function companyGet(request, env, ctx, url) {
   await staff(request, env);
   const sql = getDb(env);
   const ticker = String(url.searchParams.get("ticker") || "").trim().toUpperCase();
-  const [c] = await sql`SELECT * FROM companies WHERE ticker = ${ticker} AND status = 'active'`;
+  const [c] = await sql`SELECT * FROM companies WHERE ticker = ${ticker} AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`;
   if (!c) throw new HttpError(404, "No active company has that ticker.");
   return json({ ok: true, company: companyOut(c), industries: INDUSTRIES });
 }
@@ -88,7 +88,7 @@ export async function companySet(request, env) {
   const body = await readJson(request);
   const sql = getDb(env);
   const ticker = String(body.ticker || "").trim().toUpperCase();
-  const [c] = await sql`SELECT * FROM companies WHERE ticker = ${ticker} AND status = 'active'`;
+  const [c] = await sql`SELECT * FROM companies WHERE ticker = ${ticker} AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`;
   if (!c) throw new HttpError(404, "No active company has that ticker.");
   const next = { name: c.name, kind: c.kind, visibility: c.visibility || "public", industry: c.industry || "other", description: c.description || "" };
   if (body.name != null) {

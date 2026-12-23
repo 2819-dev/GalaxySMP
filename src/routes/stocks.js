@@ -122,7 +122,7 @@ export async function listStocks(request, env) {
       (SELECT price_after FROM stock_trades t WHERE t.company_id = c.id AND t.created_at < now() - interval '24 hours' ORDER BY t.id DESC LIMIT 1) AS p24,
       (SELECT price_after FROM stock_trades t WHERE t.company_id = c.id AND t.side = 'found' LIMIT 1) AS p0,
       (SELECT COALESCE(sum(cents), 0) FROM stock_trades t WHERE t.company_id = c.id AND t.side IN ('buy', 'sell') AND t.created_at > now() - interval '24 hours') AS vol24
-      FROM companies c WHERE c.status = 'active' AND (c.visibility = 'public' OR ${staffView}::boolean OR (${who.xuid}::text IS NOT NULL AND (c.owner_xuid = ${who.xuid}::text
+      FROM companies c WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' AND (c.visibility = 'public' OR ${staffView}::boolean OR (${who.xuid}::text IS NOT NULL AND (c.owner_xuid = ${who.xuid}::text
         OR EXISTS (SELECT 1 FROM stock_holdings h WHERE h.company_id = c.id AND h.xuid = ${who.xuid}::text AND h.shares > 0)
         OR EXISTS (SELECT 1 FROM company_invites i WHERE i.company_id = c.id AND i.xuid = ${who.xuid}::text)
         OR EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.xuid = ${who.xuid}::text))))
@@ -136,7 +136,7 @@ export async function listStocks(request, env) {
   const mine = new Map(held.map((h) => [Number(h.company_id), h]));
   const orders = who.user ? await sql`SELECT id, kind, what, status, message, created_at FROM stock_orders WHERE user_id = ${who.user.id} ORDER BY id DESC LIMIT 10`.then((r) => r.map((o) => ({ id: Number(o.id), kind: o.kind, what: o.what, status: o.status, message: o.message, at: o.created_at }))) : [];
   const slots = who.xuid ? await companySlots(env, sql, who.user.id, who.xuid) : { limit: 1, plan: "free", extra: 0 };
-  const mineCount = who.xuid ? (await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active' AND institution IS DISTINCT FROM 'agency'`)[0].n : 0;
+  const mineCount = who.xuid ? (await sql`SELECT count(*)::int AS n FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`)[0].n : 0;
   const coRows = who.xuid ? await sql`SELECT company_id FROM company_members WHERE xuid = ${who.xuid} AND role = 'cofounder'` : [];
   const coSet = new Set(coRows.map((x) => Number(x.company_id)));
   const emRows = who.xuid ? await sql`SELECT company_id, title FROM company_employees WHERE xuid = ${who.xuid}` : [];
@@ -168,7 +168,7 @@ export async function listStocks(request, env) {
       value += sellNet; cost += Number(h.cost_cents);
     }
     s.watched = watch.has(s.id);
-    s.role = s.mine ? "founder" : coSet.has(s.id) && (h || r.institution === "agency") ? "cofounder" : emSet.has(s.id) ? "employee" : h ? "shareholder" : null;
+    s.role = s.mine ? "founder" : coSet.has(s.id) && h ? "cofounder" : emSet.has(s.id) ? "employee" : h ? "shareholder" : null;
     s.title = emSet.get(s.id) || null;
     s.invited = invSet.has(s.id);
     s.todo = todo.get(s.id) || null;
@@ -204,6 +204,7 @@ export async function stockDetail(request, env, ctx, url, params) {
   const who = await me(request, env, sql);
   const id = Number(params.id);
   const [c] = await sql`SELECT c.*, (SELECT COALESCE(sum(cents), 0) FROM stock_trades t WHERE t.company_id = c.id AND t.side IN ('buy', 'sell') AND t.created_at > now() - interval '24 hours') AS vol24 FROM companies c WHERE c.id = ${id}`;
+  notGov(c);
   if (!c || !(await canSee(sql, c, who.xuid, who.user))) throw new HttpError(404, "That company doesn't exist.");
   const [chart, holders, recent, mineRow, ath, divs, wrow, splits] = await Promise.all([
     sql`SELECT price_after, created_at FROM stock_trades WHERE company_id = ${id} AND side <> 'dividend' AND created_at > now() - ${RANGES[range]}::interval ORDER BY id DESC LIMIT 1500`,
@@ -265,7 +266,7 @@ async function runFound(env, sql, who, p) {
   const [{ n, soles, waiting }] = await sql`
     SELECT count(*)::int AS n, count(*) FILTER (WHERE entity = 'sole')::int AS soles,
            (SELECT count(*) FROM co_filings f WHERE f.xuid = ${who.xuid} AND f.kind = 'formation' AND f.status = 'pending')::int AS waiting
-      FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active' AND institution IS DISTINCT FROM 'agency'`;
+      FROM companies WHERE owner_xuid = ${who.xuid} AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`;
   if (entity === "sole" && soles) throw new HttpError(403, "You can have one sole proprietorship. Start an LLC, or turn the one you have into one.");
   if (E.approval && waiting >= MAX_OPEN_FILINGS) throw new HttpError(429, `You have ${waiting} applications waiting. Wait for an answer first.`);
   const slots = await companySlots(env, sql, who.user.id, who.xuid);
@@ -320,8 +321,14 @@ export async function sharesOpen(sql, c, xuid) {
   if (!r) throw new HttpError(403, `${c.name} is an LLC. Only members its Founder invites can own a share.`);
 }
 
+// The government and its agencies share the companies table (accounts, payroll) but they aren't companies: nothing in
+// Galaxy Business, the stock market or the company pickers may show or open them. They're run in the Government app.
+export const isGov = (c) => c?.institution === "government" || c?.institution === "agency";
+export const notGov = (c) => { if (isGov(c)) throw new HttpError(404, `${c.name} is part of the government, not a company. Find it in the Government app: gov.galaxymc.us.`); return c; };
+
 async function loadActive(sql, id) {
   const [c] = await sql`SELECT * FROM companies WHERE id = ${id} AND status = 'active'`;
+  notGov(c);
   if (!c) throw new HttpError(404, "That company isn't on the market.");
   if (c.frozen_at) throw new HttpError(423, `This company is frozen by staff${c.frozen_reason ? `: ${c.frozen_reason}` : ""}.`);
   return c;
@@ -612,6 +619,7 @@ const KEEP_POSTS = 300;
 // Who may see a private company: its founder, shareholders, employees and people the Founder invited (and staff,
 // when the signed-in user is passed).
 async function canSee(sql, c, xuid, user = null) {
+  if (isGov(c)) return false;
   if (c.visibility !== "private") return true;
   if (user && can(user, "manage_economy")) return true;
   if (!xuid) return false;
@@ -623,11 +631,11 @@ async function canSee(sql, c, xuid, user = null) {
 }
 
 async function roleOf(sql, c, xuid) {
-  if (!xuid) return null;
+  if (!xuid || isGov(c)) return null;
   const [h] = await sql`SELECT shares FROM stock_holdings WHERE company_id = ${Number(c.id)} AND xuid = ${xuid} AND shares > 0`;
   if (xuid === c.owner_xuid) return "founder";
   const [e] = await sql`SELECT 1 AS x FROM company_employees WHERE company_id = ${Number(c.id)} AND xuid = ${xuid}`;
-  if (!h && c.institution !== "agency") return e ? "employee" : null;   // (an agency has no shares: its director runs it without any)
+  if (!h) return e ? "employee" : null;
   const [m] = await sql`SELECT 1 AS x FROM company_members WHERE company_id = ${Number(c.id)} AND xuid = ${xuid} AND role = 'cofounder'`;
   return m ? "cofounder" : e ? "employee" : h ? "shareholder" : null;
 }

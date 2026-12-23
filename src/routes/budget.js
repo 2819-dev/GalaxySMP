@@ -18,7 +18,7 @@ export const CATEGORIES = [["projects", "Town projects"], ["works", "Public work
 const CAT = Object.fromEntries(CATEGORIES);
 // where the government's money comes from (bank_tx kinds on its account)
 const INCOME_NAMES = { "property tax": "Property tax", "trading tax": "Stock trading tax", "agent license": "Real estate licenses", fine: "Police fines, bail and court fees", fee: "Fees and licenses", town: "Town utilities and upgrades", "sales tax": "Sales tax", "income tax": "Company income tax", agency: "Returned by agencies", deposit: "Added by the government", received: "Received", transfer: "Transfers" };
-const OUT_NAMES = { budget: "Budget spending", "owner draw": "Taken out by the government's Founder", sent: "Sent", transfer: "Transfers" };
+const OUT_NAMES = { budget: "Budget spending", "owner draw": "Taken out by the President", sent: "Sent", transfer: "Transfers" };
 const MAX_OPEN_PROJECTS = 3;   // per town
 const num = (v) => Number(v || 0);
 const siteOwner = (env, user) => Boolean(user) && isOwner(env, user.username, user.platform === "bedrock");
@@ -119,7 +119,7 @@ export async function spend(request, env) {
   const name = String(b.name || "").trim();
   let toAcct, toName, toRef, xuid = null;
   if (b.to === "company") {
-    const [c] = await sql`SELECT id, name, ticker, owner_xuid FROM companies WHERE status = 'active' AND (lower(name) = lower(${name}) OR upper(ticker) = upper(${name.replace(/^\$/, "")})) ORDER BY id LIMIT 1`;
+    const [c] = await sql`SELECT id, name, ticker, owner_xuid FROM companies WHERE status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency' AND (lower(name) = lower(${name}) OR upper(ticker) = upper(${name.replace(/^\$/, "")})) ORDER BY id LIMIT 1`;
     if (!c) throw new HttpError(404, "No company has that name or ticker.");
     if (Number(c.id) === gov.id) throw new HttpError(400, "That's the government itself.");
     toAcct = (await companyAccount(sql, Number(c.id), c.name)).id; toName = `${c.name} ($${c.ticker})`; toRef = `company:${c.id}`; xuid = c.owner_xuid;

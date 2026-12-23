@@ -108,7 +108,7 @@ async function myCompanies(sql, xuid) {
       SELECT id AS cid, 'founder' AS role, 0 AS k FROM companies WHERE owner_xuid = ${xuid}
       UNION ALL SELECT company_id, 'cofounder', 1 FROM company_members WHERE xuid = ${xuid} AND role = 'cofounder'
       UNION ALL SELECT company_id, 'employee', 2 FROM company_employees WHERE xuid = ${xuid}
-    ) r JOIN companies c ON c.id = r.cid WHERE c.status = 'active'
+    ) r JOIN companies c ON c.id = r.cid WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency'
     ORDER BY r.k, c.created_at`;
 }
 
@@ -283,7 +283,7 @@ export async function openJobs(request, env) {
   const who = await me(request, env, sql);
   if (!who.xuid) return json({ ok: true, jobs: [] });
   const rows = await sql`SELECT j.id, j.title, j.wage_cents, c.id AS cid, c.name FROM company_jobs j JOIN companies c ON c.id = j.company_id
-     WHERE j.open AND c.status = 'active' AND c.frozen_at IS NULL AND (c.owner_xuid = ${who.xuid}
+     WHERE j.open AND c.status = 'active' AND c.frozen_at IS NULL AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' AND (c.owner_xuid = ${who.xuid}
         OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${who.xuid} AND m.role = 'cofounder'))
      ORDER BY c.name, j.created_at DESC LIMIT 50`;
   return json({ ok: true, jobs: rows.map((r) => ({ id: Number(r.id), title: r.title, wage: n(r.wage_cents), company: { id: Number(r.cid), name: r.name } })) });
@@ -298,7 +298,7 @@ export async function inviteToApply(request, env, ctx, url, params) {
   const x = String(b.xuid || "").trim().slice(0, 40);
   const jobId = Math.floor(Number(params.id) || 0);
   const [j] = await sql`SELECT j.id, j.title, c.id AS cid, c.name, c.owner_xuid FROM company_jobs j JOIN companies c ON c.id = j.company_id
-     WHERE j.id = ${jobId} AND j.open AND c.status = 'active' AND c.frozen_at IS NULL`;
+     WHERE j.id = ${jobId} AND j.open AND c.status = 'active' AND c.frozen_at IS NULL AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency'`;
   if (!j) throw new HttpError(404, "That job isn't open any more.");
   const lead = j.owner_xuid === who.xuid || (await sql`SELECT 1 AS x FROM company_members WHERE company_id = ${j.cid} AND xuid = ${who.xuid} AND role = 'cofounder'`).length > 0;
   if (!lead) throw new HttpError(403, "Only the company's Founder or a Co-Founder can invite people to apply.");

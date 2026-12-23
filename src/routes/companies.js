@@ -41,7 +41,7 @@ async function findPlayer(sql, name) {
 export async function manageView(request, env, ctx, url, params) {
   const { sql, who, c, role } = await leaders(request, env, params, false);
   const id = Number(c.id);
-  const tierKey = c.institution === "agency" ? "pro" : await bizTier(env, sql, c.owner_xuid), T = entityLimits(c.entity, BIZ_TIERS[tierKey]);
+  const tierKey = await bizTier(env, sql, c.owner_xuid), T = entityLimits(c.entity, BIZ_TIERS[tierKey]);
   const [[ledger], employees, invites, log] = await Promise.all([
     sql`SELECT COALESCE(sum(amount_cents - fee_cents) FILTER (WHERE from_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days'), 0)::bigint AS income,
                COALESCE(sum(amount_cents) FILTER (WHERE to_id = ${id} AND status = 'paid' AND settled_at > now() - interval '30 days'), 0)::bigint AS spent,
@@ -104,7 +104,7 @@ export async function employeeSet(request, env, ctx, url, params) {
   const wage = Math.floor(Number(body.wage) || 0);
   if (!(wage >= 0 && wage <= MAX_WAGE)) throw new HttpError(400, `A wage is between $0 and ${dollars(MAX_WAGE)} per payday.`);
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM company_employees WHERE company_id = ${Number(c.id)} AND xuid <> ${p.xuid}`;
-  const T = entityLimits(c.entity, BIZ_TIERS[c.institution === "agency" ? "pro" : await bizTier(env, sql, c.owner_xuid)]);
+  const T = entityLimits(c.entity, BIZ_TIERS[await bizTier(env, sql, c.owner_xuid)]);
   if (n >= T.employees && c.entity === "sole") throw new HttpError(400, `A sole proprietorship can have up to ${T.employees} employees. Turn it into an LLC to hire more (Government app > Companies).`);
   if (n >= T.employees) throw new HttpError(400, `${T.name} companies can have up to ${T.employees} employees.${T.name === "BIZ Pro+" ? "" : " Galaxy+ and Galaxy Pro+ raise this."}`);
   await sql`INSERT INTO company_employees (company_id, xuid, name, title, wage_cents) VALUES (${Number(c.id)}::bigint, ${p.xuid}::text, ${p.gamertag}::text, ${title}::text, ${wage}::bigint)
@@ -124,11 +124,11 @@ export async function employeeRemove(request, env, ctx, url, params) {
 }
 
 // Pays every employee their wage out of the Founder's balance, once a day. Used by "Run payroll" and by automatic payday.
-async function payrollFor(env, sql, c, actor) {
+export async function payrollFor(env, sql, c, actor) {
   const id = Number(c.id);
   const emps = await sql`SELECT xuid, name, wage_cents FROM company_employees WHERE company_id = ${id} AND wage_cents > 0`;
   const total = emps.reduce((a, e) => a + Number(e.wage_cents), 0);
-  if (!total) throw new HttpError(400, "No employee has a wage yet.");
+  if (!total) throw new HttpError(400, c.institution === "agency" ? "Nobody here is paid yet. Give someone a wage first." : "No employee has a wage yet.");
   if (c.last_payroll_at && Date.now() < new Date(c.last_payroll_at).getTime() + 864e5) throw new HttpError(429, "Payroll can run once a day.");
   // wages come from the company's bank account when it has enough, otherwise from the Founder's balance
   const acct = await companyAccount(sql, id, c.name);
@@ -141,7 +141,7 @@ async function payrollFor(env, sql, c, actor) {
     else await pay(env, sql, c.owner_xuid, c.owner_name, total, `Stock market: payroll refund for ${c.ticker}`);
     throw new HttpError(429, fromBank ? "Payroll already ran today. The money went back to the company account." : "Payroll already ran today. Your money is on its way back.");
   }
-  for (const e of emps) await queueReward(sql, { xuid: e.xuid, name: e.name, cents: Number(e.wage_cents), reason: `Stock market: wages from ${c.name}` });
+  for (const e of emps) await queueReward(sql, { xuid: e.xuid, name: e.name, cents: Number(e.wage_cents), reason: c.institution === "agency" ? `Government pay from ${c.name}` : `Stock market: wages from ${c.name}` });
   await sendRewards(env, sql).catch(() => {});
   await logCo(sql, id, actor, "payroll", `${emps.length} employee${emps.length === 1 ? "" : "s"}, ${dollars(total)}`);
   return { n: emps.length, total };
@@ -241,7 +241,6 @@ export async function setIndustry(request, env, ctx, url, params) {
 export async function dissolve(request, env, ctx, url, params) {
   const { sql, who, c } = await leaders(request, env, params, true);
   const body = await readJson(request);
-  if (c.institution === "agency") throw new HttpError(400, "Close a government agency in the Government app.");
   if (String(body.confirm || "").toUpperCase() !== c.ticker) throw new HttpError(400, `Type the ticker (${c.ticker}) to confirm.`);
   if (Date.now() < new Date(c.created_at).getTime() + FOUNDER_LOCK_DAYS * 864e5) throw new HttpError(403, `A company can be dissolved after its first ${FOUNDER_LOCK_DAYS} days.`);
   const fresh = await loadActive(sql, Number(c.id));

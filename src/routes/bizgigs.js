@@ -123,7 +123,7 @@ async function playerByXuid(sql, xuid) {
   return p ? { xuid: p.xuid, name: p.gamertag || "Player", userId: p.user_id ? Number(p.user_id) : null } : null;
 }
 async function runsCompany(sql, xuid, id) {
-  const [c] = await sql`SELECT c.id, c.name, c.ticker, c.emoji FROM companies c WHERE c.id = ${num(id)} AND c.status = 'active'
+  const [c] = await sql`SELECT c.id, c.name, c.ticker, c.emoji FROM companies c WHERE c.id = ${num(id)} AND c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency'
                           AND (c.owner_xuid = ${xuid} OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${xuid} AND m.role = 'cofounder'))`;
   if (!c) throw new HttpError(403, "You don't run that company.");
   return c;
@@ -150,7 +150,7 @@ export async function meta(request, env) {
   const tier = await bizTier(env, sql, who.xuid);
   let companies = [];
   if (who.xuid) {
-    const rows = await sql`SELECT c.id, c.name, c.ticker, c.emoji FROM companies c WHERE c.status = 'active' AND (c.owner_xuid = ${who.xuid}
+    const rows = await sql`SELECT c.id, c.name, c.ticker, c.emoji FROM companies c WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' AND (c.owner_xuid = ${who.xuid}
         OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${who.xuid} AND m.role = 'cofounder')) ORDER BY c.name LIMIT 20`;
     companies = rows
       .map((c) => ({ id: Number(c.id), name: c.name, ticker: c.ticker, emoji: c.emoji || "" }));

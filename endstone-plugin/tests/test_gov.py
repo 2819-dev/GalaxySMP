@@ -54,7 +54,7 @@ class Player:
 
 
 END = "2099-01-01T00:00:00Z"
-AGENCY = {"id": 7, "kind": "dmv", "name": "Department of Motor Vehicles", "ticker": "DMV", "description": "Cars", "open": True, "hours": "4 to 8 PM", "place": "Main St", "head": "Dana",
+AGENCY = {"id": 7, "kind": "dmv", "name": "Department of Motor Vehicles", "description": "Cars", "open": True, "hours": "4 to 8 PM", "place": "Main St", "head": "Dana",
           "office": {"dim": "Overworld", "x": 1, "y": 64, "z": 2}, "balance": 5000, "waiting": 1}
 MAIN = {"ok": True, "government": {"id": 1, "name": "Galaxy Government", "slogan": "", "president": "Hillel", "balance": 100000},
         "me": {"leader": True, "title": "President", "powers": ["agencies", "budget", "laws", "petitions", "taxes"]}, "agencies": [AGENCY], "taxes": {"sales": 250},
@@ -141,10 +141,39 @@ n = len(p.forms)
 gov.check_form(p)
 p.forms[-1].on_submit(p, json.dumps(["../../x"]))
 ok(len(p.forms) == n + 1, "a wrong paper number is refused")
+staff = {"people": [{"name": "Mia", "title": "Clerk", "wage": 10000}], "applications": [{"id": 31, "name": "Zoe", "job": "Inspector", "wage": 5000, "message": "I like cars", "answers": [{"q": "When do you play?", "a": "Evenings"}]}], "payday": {"total": 10000, "auto": False}}
+gov.agency_page(p, dict(PAGE, staff=staff, jobs=[{"id": 21, "title": "Inspector", "wage": 5000}]))
+ok(not any("Job: " in t for t, _ in p.forms[-1].buttons), "the team doesn't see Apply buttons")
+tap("Team")
+team = p.forms[-1]
+tap("Zoe: Inspector")
+ok("Evenings" in str(p.forms[-1].controls) and "I like cars" in str(p.forms[-1].controls), "an application shows its answers")
+p.forms[-1].on_submit(p, json.dumps([0, "Welcome"]))
+ok(sent[-1] == ("/api/government/applications/31", {"action": "approve", "answer": "Welcome"}), "hiring an applicant")
+p.forms.append(team)
+tap("Mia")
+p.forms[-1].on_submit(p, json.dumps([0, "Senior clerk", "$120.50"]))
+ok(sent[-1] == ("/api/government/agencies/7/team", {"name": "Mia", "title": "Senior clerk", "wage": 12050}), "changing a job and its pay")
+p.forms.append(team)
+tap("Mia")
+p.forms[-1].on_submit(p, json.dumps([1, "", ""]))
+ok(sent[-1] == ("/api/government/agencies/7/team/remove", {"name": "Mia"}), "letting someone go")
+p.forms.append(team)
+tap("Hire someone")
+p.forms[-1].on_submit(p, json.dumps(["Sam", "", ""]))
+ok(sent[-1] == ("/api/government/agencies/7/team", {"name": "Sam", "title": "", "wage": 0}), "hiring by gamertag")
+p.forms.append(team)
+tap("Pay everyone now")
+ok(sent[-1] == ("/api/government/agencies/7/payday", {}), "payday")
+gov.agency_page(p, dict(PAGE, role=None, jobs=[{"id": 21, "title": "Inspector", "wage": 5000, "questions": ["When do you play?"]}, {"id": 22, "title": "Clerk", "wage": 0, "applied": "pending"}]))
+ok(any("You applied" in t for t, _ in p.forms[-1].buttons), "a job you applied for says so")
+tap("Job: Inspector")
+p.forms[-1].on_submit(p, json.dumps(["Evenings", "I like cars"]))
+ok(sent[-1] == ("/api/government/jobs/21/apply", {"answers": ["Evenings"], "message": "I like cars"}), "applying for a job")
 gov.create_form(p, {"dmv"})
 ok("Motor vehicles (DMV)" not in p.forms[-1].controls[0][0][1], "one agency for each job")
 p.forms[-1].on_submit(p, json.dumps([0, "", ""]))
-ok(sent[-1][1] == {"kind": "police", "name": "Police Department", "ticker": "GPD"}, "opening an agency with the usual name")
+ok(sent[-1][1] == {"kind": "police", "name": "Police Department"}, "opening an agency with the usual name")
 
 gov.update({"name": "Galaxy Government", "laws": [{"id": 3, "title": "No racing", "fine": 25000}], "agencies": [{"id": 7, "name": "Department of Motor Vehicles", "kind": "dmv", "open": True}]})
 gov.open_named(p, "§b§lDepartment of Motor Vehicles§r")
@@ -166,7 +195,7 @@ ok(len(bank.deposits) == 1, "operators don't pay, so nothing is sent")
 
 # the kinds are the same as on the website
 js = open(os.path.join(os.path.dirname(__file__), "..", "..", "public", "js", "gov-math.js")).read()
-ok(all(f'  {k}: {{ name: "{label}"' in js and (not name or f'example: "{name}"' in js) for k, label, name, _ in G.KINDS), "agency kinds match the website")
+ok(all(f'  {k}: {{ name: "{label}"' in js and (not name or f'example: "{name}"' in js) for k, label, name in G.KINDS), "agency kinds match the website")
 
 # ---------- my ID, companies' filings and approvals ----------
 CO = {"id": 9, "name": "Mike Motors", "ticker": "MOTO", "entityName": "LLC", "number": "LLC-00009", "standing": "late"}

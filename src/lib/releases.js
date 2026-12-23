@@ -2143,6 +2143,20 @@ We also fixed the Desk not opening while a company application was waiting.`,
 - **ID cards and licenses** look like the real thing, still with only your gamertag and a number on them.
 - **Applications** have form numbers and show each step, from received to decided.`,
   },
+  {
+    id: "2026-12-23-government-app-5",
+    title: "A much better Government app",
+    body: `The Government app has a new front page and a lot more to do.
+
+- **New front page:** search for anything the government does, tap a service to see how it works, and read the latest news.
+- **Government jobs:** agencies post jobs, you apply in the app, and the team is paid from the agency's own account.
+- **Public alerts:** the government can put a warning on top of every page, for a storm, an event or danger.
+- **Property tax** can be paid in the app.
+- **Emblems** for every agency, and an "I Voted" sticker when you vote.
+- **The government isn't a company:** it and its agencies have no ticker or shares, and they're no longer in Galaxy Business or the company lists.
+
+Arriving with the next server update (GalaxyLink 2.170.0): apply for government jobs and run an agency's team with /government.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

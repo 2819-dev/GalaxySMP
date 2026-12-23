@@ -379,8 +379,13 @@ You pay a course fee once. If you don't pass, try again after a few minutes.` },
     keywords: "app id card records government agency dmv department president official law vote petition paper document permit license notice budget tax salary director",
     body: `The government has its own app: **gov.galaxymc.us**. Sign in with Galaxy ID. In game, use **/government** or the Government app on your phone.
 
+## Home
+- Type what you need in the search on the front page, like "license" or "property tax". The tiles under it show the most used services, and each one says how to do it.
+- **For you** lists what you can do right now, like a report to file, a law to vote on or property tax to pay. You can pay property tax right there.
+- The latest news and open government jobs are at the bottom. A colored strip on top of every page is a public alert.
+
 ## My ID
-**For you** at the top lists what you can do right now, like a report to file or a law to vote on. Below it are your ID, driver's license, cars, insurance and fines, just like they are in game. Get an ID at the DMV desk for $25. Only in-game details are kept: your gamertag and a number.
+On Home you also see your ID, driver's license, cars, insurance and fines, just like they are in game. Get an ID at the DMV desk for $25. Only in-game details are kept: your gamertag and a number.
 
 ## Companies
 Start a company, file its reports and taxes, see its certificate, and look companies up. See **Company kinds, reports and taxes**.
@@ -390,6 +395,10 @@ Start a company, file its reports and taxes, see its certificate, and look compa
 - Under **Agencies**, type what you need, like "inspection" or "permit", to find the right paper.
 - Ask for a paper with **Apply**. The form asks why you need it, and the fee is held until a person at the agency approves it, and you get it back if they say no.
 - An approved paper has a number, like DMV-00012. Press **View the document** to see it with the government's seal, or print it. Anyone can type its number in **Verify a document** to see if it's real.
+
+## Government jobs
+- Open jobs are on Home and on each agency's page. Press **Apply for this job**, and the director answers you. In game, open the agency in **/government**.
+- When you're hired, you can answer requests for that agency, and you're paid once a day from its account.
 
 ## Laws
 - An official introduces a **bill** and players vote yes or no. It passes with more yes than no and at least 3 votes.
@@ -406,12 +415,13 @@ Start a petition to ask for something, and other players can sign it. The govern
 - **Budget** shows where the money comes from and every payment. It's in the Government app, not in the Bank. A town's mayor can ask there for money for a town project.
 
 ## Running it
-- The server owner starts the government in the app under **Government**: a name, and which agencies open with it.
+- The server owner starts the government in the app under **Government**. Everything is filled in already, so one tap is enough. Before that you can change the name, which agencies open and which first laws you sign.
 - The President opens more agencies, picks a **director** for each, and appoints officials with a title, powers and a salary. It's all in the **Desk**.
-- The **Desk** lists everything that waits for an answer in one place: new companies, papers, business licenses, permits, bills to sign, town projects and petitions. **Look up** opens the player's record before you answer. Its other tabs show how each agency is doing, the officials, companies behind on filings, and everything that was done lately.
+- **Introduce a bill** has ready-made laws to start from, and **Send an alert** puts a warning on top of every page for as long as you pick.
+- The **Desk** lists everything that waits for an answer in one place: new companies, papers, business licenses, permits, bills to sign, job applications, town projects and petitions. **Look up** opens the player's record before you answer. Its other tabs show how each agency is doing, the officials, companies behind on filings, and everything that was done lately.
 - **Desk > Officials** is also where the President changes the government's name and look, or makes someone else President.
 - **Records** lets the DMV, the police and the courts look a player up. Part of a gamertag is enough. The DMV can suspend or give back a driver's license there, and the game follows within a minute.
-- Directors answer applications, set the fees and hours, post notices and hire people in Galaxy Business. In game, stand at the office and use **/government** to set its location.
+- Directors answer applications, set the fees and hours and post notices. On their agency's **Team** tab they post jobs, hire people, set pay and run payday, by hand or automatically. Only the government sets a director's own pay. In game, stand at the office and use **/government** to set its location.
 - What an agency collects (driver's licenses for the DMV, fines for the police, tickets for aviation) goes into its account. It pays its team from there, and the government can fund it from the budget.
 - Staff can give an NPC the **Government** action with **/shopnpc**. Name it like an agency and it opens that agency.` },
   { id: "police", group: "City life", icon: "gavel", title: "Police and courts",

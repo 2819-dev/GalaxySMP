@@ -283,7 +283,7 @@ export async function suggest(request, env) {
   const x = who.xuid || "";
   const rows = await sql`
     WITH mycos AS (
-      SELECT id FROM companies WHERE owner_xuid = ${x} AND status = 'active'
+      SELECT id FROM companies WHERE owner_xuid = ${x} AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'
       UNION SELECT company_id FROM company_members WHERE xuid = ${x}
       UNION SELECT company_id FROM company_employees WHERE xuid = ${x}),
     followed AS (SELECT target FROM biz_follows WHERE follower_xuid = ${x} AND kind = 'member'),

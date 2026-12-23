@@ -432,7 +432,7 @@ async function quickRoute(request, env, ctx, url) {
   // the member's own things (with no text: their most recent ones)
   tasks.push((async () => {
     const mine = [];
-    const cos = await sql`SELECT c.id, c.name, c.ticker, c.emoji FROM companies c WHERE c.status = 'active' AND (c.owner_xuid = ${who.xuid}::text OR EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.xuid = ${who.xuid}::text)) ORDER BY c.id DESC LIMIT 12`;
+    const cos = await sql`SELECT c.id, c.name, c.ticker, c.emoji FROM companies c WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' AND (c.owner_xuid = ${who.xuid}::text OR EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.xuid = ${who.xuid}::text)) ORDER BY c.id DESC LIMIT 12`;
     for (const c of cos) mine.push({ kind: "company", title: c.name, sub: `Your company · ${c.ticker}`, emoji: c.emoji || "", href: HREF.company(c.id) });
     if (await hasTable(sql, "biz_gigs")) {
       const g = await sql`SELECT id, title, status FROM biz_gigs WHERE client_xuid = ${who.xuid}::text OR freelancer_xuid = ${who.xuid}::text ORDER BY id DESC LIMIT 8`;
@@ -1049,7 +1049,7 @@ const EXPORT_CAP = 20_000;
 const EXPORT_PER_HOUR = 5;
 // companies whose money the member may see: they own them, or are a Co-Founder (who holds shares)
 async function financeCompanyIds(sql, xuid) {
-  const rows = await sql`SELECT id FROM companies WHERE owner_xuid = ${xuid}::text
+  const rows = await sql`SELECT id FROM companies WHERE owner_xuid = ${xuid}::text AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'
                          UNION SELECT m.company_id FROM company_members m JOIN stock_holdings h ON h.company_id = m.company_id AND h.xuid = m.xuid AND h.shares > 0 WHERE m.xuid = ${xuid}::text AND m.role = 'cofounder'`;
   return rows.map((r) => Number(r.id));
 }
@@ -1270,7 +1270,7 @@ export async function reportRun(env, sql, now) {
   const key = `report:${w.from}`;
   const [done] = await sql`SELECT 1 AS ok FROM biz_social_state WHERE key = ${key}::text AND value = 'done'`;
   if (done) return;
-  const batch = await sql`SELECT c.* FROM companies c WHERE c.status = 'active' AND c.created_at < ${w.end.toISOString()}::timestamptz
+  const batch = await sql`SELECT c.* FROM companies c WHERE c.status = 'active' AND c.institution IS DISTINCT FROM 'government' AND c.institution IS DISTINCT FROM 'agency' AND c.created_at < ${w.end.toISOString()}::timestamptz
                              AND NOT EXISTS (SELECT 1 FROM biz_report_cards r WHERE r.company_id = c.id AND r.week = ${w.from}::date) ORDER BY c.id LIMIT 25`;
   for (const c of batch) {
     try { await reportFor(sql, c, w); } catch (e) { console.error("report card failed", c.id, e); }

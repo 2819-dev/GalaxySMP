@@ -1,40 +1,47 @@
 // Starting the government (the server owner): its name and look, and the agencies that open with it, on one page.
 // Also the President's forms for the government's details and for handing it over.
 import { h, postJson, openDialog, field } from "/js/dialog.js";
-import { AGENCY_KINDS, KIND_KEYS } from "/js/gov-math.js";
-import { section, empty } from "/gov/me.js";
+import { money } from "/js/money.js";
+import { AGENCY_KINDS, KIND_KEYS, READY_LAWS } from "/js/gov-math.js";
+import { emblem, glyph } from "/gov/art.js";
 
 const FIRST = ["dmv", "police", "courts", "licensing", "works"];   // ticked to begin with
 const input = (id, attrs = {}) => h("input", { class: "input", id, autocomplete: "off", ...attrs });
 
+const LINES = [["custom", "You're the President", "Sign bills, appoint officials and pick who runs each agency."], ["licensing", "Money comes in", "Taxes, fines and license fees fill the public budget."], ["courts", "Players take part", "They vote on bills, sign petitions, apply for papers and work for agencies."]];
 export function startPage({ toast, started }) {
   let form = null;
   function build() {
-    const name = input("st-name", { maxlength: 28, value: "Galaxy Government" }), code = input("st-code", { maxlength: 5, value: "GOV" }), slogan = input("st-slogan", { maxlength: 60, placeholder: "Optional" }), color = input("st-color", { type: "color", value: "#2457eb" });
-    const err = h("p", { class: "form-error", role: "alert" }), go = h("button", { type: "submit", class: "btn btn-primary" });
+    const name = input("st-name", { maxlength: 28, value: "Galaxy Government" }), slogan = input("st-slogan", { maxlength: 60, placeholder: "Optional" }), color = input("st-color", { type: "color", value: "#1a4480" });
+    const err = h("p", { class: "form-error", role: "alert" }), go = h("button", { type: "submit", class: "btn btn-primary btn-lg", text: "Start the government" }), sum = h("p", { class: "gv-sub" });
     const boxes = KIND_KEYS.filter((k) => k !== "custom").map((k) => {
       const K = AGENCY_KINDS[k], box = h("input", { type: "checkbox", id: `st-${k}`, value: k, checked: FIRST.includes(k) });
-      return { box, row: h("label", { class: "gst-pick", for: `st-${k}`, style: `--cc:${K.color}` }, box, h("span", { class: "gv-tile", "aria-hidden": "true", text: K.code }),
+      return { box, row: h("label", { class: "gst-pick", for: `st-${k}` }, box, emblem(k, K.color, 46),
         h("span", { class: "gv-main" }, h("b", { text: K.example }), h("span", { class: "gv-sub", text: K.about }), h("span", { class: "gv-sub", text: K.income ? `Collects: ${K.income}` : "Paid from the budget" }))) };
     });
-    const paint = () => { const n = boxes.filter((b) => b.box.checked).length; go.textContent = n ? `Start it with ${n} ${n === 1 ? "agency" : "agencies"}` : "Start the government"; };
-    boxes.forEach((b) => b.box.addEventListener("change", paint)); paint();
+    const laws = READY_LAWS.map((l) => { const box = h("input", { type: "checkbox", id: `st-l-${l.key}`, value: l.key, checked: true });
+      return { box, row: h("label", { class: "gst-pick", for: `st-l-${l.key}` }, box, h("span", { class: "gv-main" }, h("b", { text: l.title }), h("span", { class: "gv-sub", text: l.body }), h("span", { class: "gv-sub", text: `Penalty: ${money(l.fine)}${l.jail ? ` and ${l.jail} minutes in jail` : ""}` }))) }; });
+    const picked = (list) => list.filter((b) => b.box.checked).map((b) => b.box.value);
+    const paint = () => { const a = picked(boxes).length, l = picked(laws).length; sum.textContent = `Opens with ${a} ${a === 1 ? "agency" : "agencies"} and ${l} ${l === 1 ? "law" : "laws"}. You can change all of it later.`; };
+    [...boxes, ...laws].forEach((b) => b.box.addEventListener("change", paint)); paint();
     form = h("form", { class: "gst", onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ""; go.disabled = true;
       try {
-        const r = await postJson("/api/government/start", { name: name.value, ticker: code.value.trim().toUpperCase(), slogan: slogan.value, color: color.value, agencies: boxes.filter((b) => b.box.checked).map((b) => b.box.value) });
+        const r = await postJson("/api/government/start", { name: name.value, slogan: slogan.value, color: color.value, agencies: picked(boxes), laws: picked(laws) });
         toast(r.message); form = null; await started();
       } catch (x) { err.textContent = x.message || "Something went wrong."; go.disabled = false; }
     } },
-      section("What it's called", h("div", { class: "gst-two" }, field("Name", name), field("Short code", code, "3 to 5 letters")), h("div", { class: "gst-two" }, field("A line under the name", slogan), field("Colour", color))),
-      section("Its agencies", h("p", { class: "sx-desc", text: "Each one opens with its papers and prices ready. You can rename, change, add or close them any time." }), h("div", { class: "gv-grid" }, ...boxes.map((b) => b.row))),
-      h("div", { class: "gst-go" }, err, go));
+      h("section", { class: "gst-hero" }, h("div", {}, h("h2", { text: "Your government is ready to start" }), h("p", { text: "Everything is set up already. One tap and it's running." }), go, err, sum)),
+      h("div", { class: "gst-lines" }, ...LINES.map(([ic, t, about]) => h("div", {}, h("span", { class: "gsvc-ic" }, glyph(ic, 26)), h("b", { text: t }), h("span", { class: "gv-sub", text: about })))),
+      h("details", { class: "gst-more" }, h("summary", { text: "Change its name and look" }), field("Name", name), h("div", { class: "gst-two" }, field("A line under the name", slogan), field("Colour", color))),
+      h("details", { class: "gst-more" }, h("summary", { text: "Pick its agencies" }), h("div", { class: "gv-grid" }, ...boxes.map((b) => b.row))),
+      h("details", { class: "gst-more" }, h("summary", { text: "Pick its first laws" }), h("p", { class: "sx-desc", text: "You sign these as executive orders when you start. You can repeal any of them." }), h("div", { class: "gv-grid" }, ...laws.map((b) => b.row))));
   }
   return {
     view(el, owner) {
-      if (!owner) { el.append(empty("There's no government yet. When the server owner starts one, its agencies, laws and budget show here. Your ID and companies already work.")); return; }
+      if (!owner) { el.append(h("section", { class: "gst-hero" }, h("div", {}, h("h2", { text: "Coming soon" }), h("p", { text: "The server owner hasn't started the government yet. When it opens, you can vote on laws, apply for papers and work for an agency. Your ID and companies already work." }), h("a", { class: "btn btn-primary", href: "#/home", text: "See what you can do now" })))); return; }
       if (!form) build();
-      el.append(h("section", { class: "bk-hero" }, h("h2", { class: "gv-title", text: "Start the government" }), h("p", { class: "gv-text", text: "You become the President. Taxes, fines and license fees start going into the budget, and you can give officials and directors parts of the work." })), form);
+      el.append(form);
     },
   };
 }

@@ -413,7 +413,7 @@ export async function send(request, env) {
   const { checking } = await playerAccounts(sql, who.xuid);
   let toId, toName, toXuid = null;
   const tick = /^\$?([A-Za-z]{2,5})$/.exec(target);
-  const [co] = tick && target.startsWith("$") ? await sql`SELECT id, name, ticker FROM companies WHERE status = 'active' AND upper(ticker) = upper(${tick[1]})` : [];
+  const [co] = tick && target.startsWith("$") ? await sql`SELECT id, name, ticker FROM companies WHERE status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency' AND upper(ticker) = upper(${tick[1]})` : [];
   if (co) {
     await assertBanked(sql, Number(co.id), co.name);
     toId = (await companyAccount(sql, Number(co.id), co.name)).id;
@@ -533,6 +533,7 @@ async function income30(sql, accountId) {
 export async function companyView(request, env, ctx, url, params) {
   const { sql, who } = await start(request, env);
   const c = await runsCompany(sql, who, params.id);
+  if (["government", "agency"].includes(c.institution)) throw new HttpError(404, "The government's money is in the Government app.");
   const acct = await companyAccount(sql, c.id, c.name);
   const [tx, loans, inc, { score }, holders] = await Promise.all([
     sql`SELECT * FROM bank_tx WHERE account_id = ${Number(acct.id)}::bigint ORDER BY id DESC LIMIT 40`,

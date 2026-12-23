@@ -139,7 +139,7 @@ async function runRole(sql, c, xuid) {
   return m ? "cofounder" : null;
 }
 async function runner(sql, who, id, needFounder) {
-  const [c] = await sql`SELECT * FROM companies WHERE id = ${int(id)} AND status = 'active'`;
+  const [c] = await sql`SELECT * FROM companies WHERE id = ${int(id)} AND status = 'active' AND institution IS DISTINCT FROM 'government' AND institution IS DISTINCT FROM 'agency'`;
   if (!c) throw new HttpError(404, "That company isn't on the market.");
   const role = await runRole(sql, c, who.xuid);
   if (!role) throw new HttpError(403, "Only the Founder and Co-Founders can do that.");
