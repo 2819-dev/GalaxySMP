@@ -6,55 +6,18 @@ What it does NOT touch: animations, client entity files, render controllers and 
 Those refer to the geometry names, the bone names (and their pivots) and the texture names, so this script keeps all of them
 (check_bones() stops the script if a bone name, parent or pivot would change).  Every texture keeps its 64x32 size.
 
-Look ("new look, same brand"):  deep-space navy shadows, cyan -> blue -> violet accents, pink blush, tiny stars and constellations.
-Light comes from the top left: every face has a bright rim on its top/left edge and a darker rim on the bottom/right (see pixelkit.lit).
-Each material has 3-4 tones; shadows slide toward violet instead of grey.
-Faces: dark eyes with a white highlight, pink blush, a little mouth.
+Look (the owner's wish): like the viral dumpling squishies, and simple.  A round, plump bun in one soft pastel colour, pleats gathered into
+a twist on top, small dark eyes, a smile, rosy cheeks and one glossy highlight.  No stars, patterns or extra details.
 """
 import os
 
-from pixelkit import (Canvas, bone, check_bones, cube_box, cube_faces, hx, lit_box, mix, ramp, write_geo,
-                      CYAN, BLUE, INDIGO, VIOLET, PINK, STAR, GOLD)
+from pixelkit import Canvas, bone, check_bones, cube_box, cube_faces, hx, mix, write_geo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEX = os.path.join(HERE, "src", "textures", "entity")
 GEO = os.path.join(HERE, "src", "models", "entity")
 
-EYE, EYE2 = hx("#0b1030"), hx("#232c5a")          # eye dark, eye lower half
 WHITE = hx("#ffffff")
-BLUSH, BLUSH_D = hx("#ff8fe0"), hx("#ff6fd0")
-
-
-def line(reg, x0, y0, x1, y1, col):
-    """Bresenham line on a Region (for constellation lines)."""
-    dx, dy = abs(x1 - x0), -abs(y1 - y0)
-    sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
-    err = dx + dy
-    while True:
-        reg.px(x0, y0, col)
-        if (x0, y0) == (x1, y1):
-            return
-        e2 = 2 * err
-        if e2 >= dy:
-            err += dy; x0 += sx
-        if e2 <= dx:
-            err += dx; y0 += sy
-
-
-def constellation(reg, stars, star_col=STAR, line_col=None):
-    """Dim lines between the stars, bright star pixels on top."""
-    line_col = line_col or mix(star_col, (20, 30, 90), 0.62)
-    for a, b in zip(stars, stars[1:]):
-        line(reg, a[0], a[1], b[0], b[1], line_col)
-    for x, y in stars:
-        reg.px(x, y, star_col)
-
-
-def twinkle(reg, x, y, col=STAR, glow=CYAN):
-    """A 4-point sparkle (plus shape)."""
-    reg.px(x, y, hx(col))
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        reg.tint(x + dx, y + dy, glow, 0.55)
 
 
 # ======================================================================================================== PENGUIN
@@ -69,67 +32,69 @@ def penguin():
 COLORS = [("red", (232, 92, 92)), ("blue", (96, 150, 235)), ("green", (110, 200, 110)), ("yellow", (245, 214, 92)),
           ("purple", (170, 120, 225)), ("pink", (245, 150, 190)), ("white", (240, 236, 228)), ("orange", (245, 160, 80))]
 DUMPLING_BONES = {"root": (None, (0, 0, 0)), "body": ("root", (0, 0, 0)), "top": ("body", (0, 5, 0)), "pleats": ("top", (0, 7, 0))}
-PLEAT_X = [-5, -3.5, -2, -0.5, 1, 2.5, 4]           # seven pleats along the seam, centred on the middle of the dumpling
-PLEAT_H = [2, 3, 3, 3, 3, 3, 2]                      # a curved ridge: taller in the middle
 
 
 def dough_ramp(col):
-    base = mix(col, (255, 255, 255), 0.28)          # soft pastel dough in that colour
-    return [mix(base, (255, 255, 255), 0.55), base, mix(base, (96, 70, 190), 0.30), mix(base, (36, 28, 100), 0.52)]
+    base = mix(col, WHITE, 0.34)                     # soft pastel dough
+    return [mix(base, WHITE, 0.45), base, mix(base, mix(col, (90, 50, 90), 0.35), 0.38), mix(base, mix(col, (90, 50, 90), 0.45), 0.62)]
 
 
 def dumpling(name, col):
+    """A round steamed bun like the dumpling squishies: plain dough, folds twisted together on top, small eyes, a smile and rosy cheeks."""
     cv = Canvas(64, 32)
     r = dough_ramp(col)
-    # the body is a rounded rectangle seen from above: a 12 x 7 middle block plus a 10 wide slab on the front and one on the back
-    core = cv.box(0, 0, 12, 6, 7, "core")
-    front, back = cv.alloc(10, 6, "front"), cv.alloc(10, 6, "back")
-    slab_side, slab_top = cv.alloc(1, 6, "slab_side"), cv.alloc(10, 1, "slab_top")
-    sh = {"north": cv.alloc(11, 1, "sh.n"), "south": cv.alloc(11, 1, "sh.s"), "east": cv.alloc(8, 1, "sh.e"), "west": cv.alloc(8, 1, "sh.w"), "up": cv.alloc(11, 8, "sh.up")}
-    hand = cv.box(None, None, 1, 2, 2, "hand")
-    pleat_t, pleat_s = cv.box(None, None, 1, 3, 1, "pleat_t"), cv.box(None, None, 1, 2, 1, "pleat_s")
 
-    # --- the dough: lit from the top, a little lighter toward the top; faint flour speckles
-    lit_box(core, r)
-    core["up"].fill(r[0]); core["down"].fill(r[3])
-    for f in ("east", "west"):
-        core[f].fill(r[1] if f == "east" else r[2]); core[f].hline(0, 0, 6, r[0] if f == "east" else r[1])
-    core["south"].fill(r[2])
-    front.fill(r[1]); front.hline(0, 0, 9, r[0]); front.vline(0, 1, 5, r[0]); front.hline(5, 1, 9, r[2])      # rim light on top and left, shade at the bottom
-    back.lit([r[1], r[2], r[3], r[3]], top=True)
-    slab_side.fill(r[1]); slab_top.fill(r[0])
-    sh["north"].fill(mix(r[1], r[0], 0.55)); sh["north"].hline(0, 0, 10, r[0]); sh["east"].fill(mix(r[1], r[0], 0.5))
-    sh["south"].fill(r[2]); sh["west"].fill(r[2]); sh["up"].fill(r[0])
-    for part in (front, core["east"], core["west"], core["up"], back, sh["up"]):
-        part.speckle(r[2], 2, name + str(part.w) + str(part.h), only_over=r[1] if part is not sh["up"] else r[0])
-    # --- the face on the front slab (10 x 6): two glossy eyes, blush, a tiny smile
-    eye, pink = EYE, hx("#ff4f9a")
-    for ex in (1, 7):
-        front.rect(ex, 2, ex + 1, 3, eye)
-        front.px(ex, 2, WHITE); front.px(ex + 1, 3, hx("#3a46a0"))
-    for bx in (1, 2, 7, 8):
-        front.px(bx, 4, mix(col, pink, 0.65))
-    front.px(4, 4, eye); front.px(5, 4, eye); front.px(4, 5, mix(eye, (255, 110, 150), 0.35)); front.px(5, 5, mix(eye, (255, 110, 150), 0.35))   # a little open smile
-    # --- constellation "sesame seeds" on the shoulder, a twinkle in a corner
-    constellation(sh["up"], [(1, 2), (3, 5), (6, 3), (9, 5)], hx("#fff6d8"), mix(r[2], r[3], 0.4))
-    twinkle(sh["up"], 9, 1, STAR, CYAN)
-    # --- pleats: lighter on the crest, darker folds
-    for p, hh in ((pleat_t, 3), (pleat_s, 2)):
-        p["up"].fill(r[0]); p["down"].fill(r[3])
-        p["north"].grad(r[0], r[1]); p["south"].grad(r[1], r[2]); p["east"].grad(r[1], r[2]); p["west"].fill(r[2])
-        p["north"].px(0, hh - 1, r[2])
-    # --- hands (little mittens on the sides)
-    lit_box(hand, r)
-    hand["east"].fill(r[1]); hand["west"].fill(r[2])
+    def layer(nm, w, h, d, y, tones, pleats=False):
+        """One slab, centred.  tones: the colour of each row of its sides, top to bottom.  pleats: gathered folds around it."""
+        x0, z0 = -w / 2, -d / 2
+        reg = {"north": cv.alloc(w, h, nm + ".n"), "south": cv.alloc(w, h, nm + ".s"), "east": cv.alloc(d, h, nm + ".e"),
+               "west": cv.alloc(d, h, nm + ".w"), "up": plain}
+        for f in ("north", "south", "east", "west"):
+            for row, tone in enumerate(tones):
+                reg[f].hline(row, 0, reg[f].w - 1, tone)
+            if pleats:
+                n = reg[f].w
+                for x in range(n):                   # every third pixel is a crease, the same from both ends
+                    if min(x, n - 1 - x) % 3 == 1:
+                        reg[f].vline(x, 0, h - 1, crease)
+        reg["up"].fill(r[0])
+        reg["down"] = bottom
+        return reg, cube_faces([x0, y, z0], [w, h, d], reg)
 
-    cubes_body = [cube_box([-6, 0, -3.5], [12, 6, 7], core),
-                  cube_faces([-5, 0, -4.5], [10, 6, 1], {"north": front, "south": back, "east": slab_side, "west": slab_side, "up": slab_top, "down": slab_top}),
-                  cube_faces([-5, 0, 3.5], [10, 6, 1], {"north": back, "south": back, "east": slab_side, "west": slab_side, "up": slab_top, "down": slab_top}),
-                  cube_box([6, 1, -1], [1, 2, 2], hand), cube_box([-7, 1, -1], [1, 2, 2], hand)]
-    cubes_top = [cube_faces([-5.5, 6, -4], [11, 1, 8], {"north": sh["north"], "south": sh["south"], "east": sh["east"], "west": sh["west"], "up": sh["up"], "down": sh["up"]})]
-    # the pleats zig-zag a little front and back, like a crimped seam
-    cubes_pleats = [cube_box([x, 7, -0.5 + (0.4 if i % 2 else -0.4)], [1, h, 1], pleat_t if h == 3 else pleat_s) for i, (x, h) in enumerate(zip(PLEAT_X, PLEAT_H))]
-    bones = [bone("root"), bone("body", "root", (0, 0, 0), cubes_body), bone("top", "body", (0, 5, 0), cubes_top), bone("pleats", "top", (0, 7, 0), cubes_pleats)]
+    crease = mix(r[1], r[2], 0.8)
+    bottom, plain = cv.alloc(1, 1, "bottom"), cv.alloc(1, 1, "plain")
+    bottom.fill(r[3])
+    side = [mix(r[1], r[0], 0.55), r[1], r[1], r[1], mix(r[1], r[2], 0.55)]
+    # --- the body: three overlapping slabs make the round outline; a narrower slab tucks it in underneath
+    _, c_wide = layer("wide", 12, 5, 8, 1, side)
+    _, c_mid = layer("mid", 11, 5, 10, 1, side)
+    deep, c_deep = layer("deep", 10, 5, 12, 1, side)
+    _, c_foot = layer("foot", 10, 1, 10, 0, [r[2]])
+    # --- the face on the front slab (10 x 5): small dark eyes, rosy cheeks, a smile
+    eye, cheek = hx("#2b1d2e"), mix(mix(col, WHITE, 0.2), hx("#ff5f86"), 0.72)
+    f = deep["north"]
+    for ex, cx in ((1, 0), (8, 8)):
+        f.vline(ex, 1, 2, eye)
+        f.hline(3, cx, cx + 1, cheek)
+    f.sprite(3, 2, ["m..m", ".mm."], {"m": eye})
+    # --- the shoulder, and the folds gathering into a twist
+    _, c_sh1 = layer("shoulder1", 10, 1, 7, 6, [r[0]], pleats=True)
+    _, c_sh2 = layer("shoulder2", 8, 1, 10, 6, [r[0]], pleats=True)
+    _, c_cr1 = layer("crown1", 7, 1, 5, 7, [r[0]], pleats=True)
+    _, c_cr2 = layer("crown2", 5, 1, 7, 7, [r[0]], pleats=True)
+    knot, tip = cv.box(None, None, 4, 1, 4, "knot"), cv.box(None, None, 2, 1, 2, "tip")
+    for part in (knot, tip):
+        for side_name in ("north", "south", "east", "west"):
+            part[side_name].fill(r[1])
+        part["up"].fill(r[0]); part["down"].fill(r[2])
+    # one small glossy highlight, like shiny squishy skin
+    f.px(1, 0, mix(r[0], WHITE, 0.6)); f.px(2, 0, mix(r[0], WHITE, 0.6))
+
+    def twisted(cube, deg):
+        return dict(cube, pivot=[0, 8, 0], rotation=[0, deg, 0])
+    bones = [bone("root"), bone("body", "root", (0, 0, 0), [c_foot, c_wide, c_mid, c_deep]),
+             bone("top", "body", (0, 5, 0), [c_sh1, c_sh2, c_cr1, c_cr2]),
+             bone("pleats", "top", (0, 7, 0), [twisted(cube_box([-2, 8, -2], [4, 1, 4], knot), 22.5), twisted(cube_box([-1, 9, -1], [2, 1, 2], tip), 45)])]
     check_bones(bones, DUMPLING_BONES)
     cv.save(os.path.join(TEX, f"galaxysmp_dumpling_{name}.png"))
     return bones

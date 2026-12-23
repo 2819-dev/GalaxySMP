@@ -2165,6 +2165,16 @@ Arriving with the next server update (GalaxyLink 2.170.0): apply for government 
 - **A new look.** Signs have a metal frame, and banners hang from a wooden rod like real cloth.
 
 Signs that are already up change by themselves.` },
+  {
+    id: "2026-12-23-blub-dumpling-looks",
+    title: "Squishy Dumplings, and the original Blubs are back",
+    body: `- **Dumplings** now look like dumpling squishies: round and plump, with pleats twisted together on top, a smile and rosy cheeks, in all 8 colors. When they land from a hop, they squish flat and slowly rise back.
+- **Blubs** have their original look back: the simple, square body with the sleepy face.
+
+Your pets keep their names, levels and homes.
+
+**Needs the update:** this uses **icons pack 1.68.0** and **blocks pack 1.0.70** (both in the new GalaxySMP.mcaddon).`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
@@ -2548,13 +2558,6 @@ Your 2026 Wrapped and your past recaps all have the new design. Watch them at ga
     id: "2026-12-22-wrapped-year",
     title: "Galaxy Wrapped: finishing touches",
     body: "Galaxy Wrapped now opens with your year in big glossy pieces and a burst of light. Card titles and questions sit in bold white ovals, headlines are larger, and the share picture matches.",
-  },
-  {
-    id: "2026-12-23-blub-original-look",
-    title: "Blubs have their original look back",
-    body: `Blubs look the way they used to again: the simple, square body with the sleepy face. Your Blubs keep their names, levels and homes.
-
-**Needs the update:** this uses **icons pack 1.67.0** and **blocks pack 1.0.69** (both in the new GalaxySMP.mcaddon).`,
   },
 ];
 
