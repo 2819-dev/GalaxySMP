@@ -142,7 +142,7 @@ export async function view(request, env) {
   const owner = siteOwner(env, who.user);
   if (!gov) return json({ ok: true, linked: Boolean(who.xuid), owner, government: null });
   const x = who.xuid || "";
-  const [acct, officials, agencies, works, laws, petitions, notices, mine, cfg] = await Promise.all([
+  const [acct, officials, agencies, works, laws, petitions, notices, mine, cfg, papers] = await Promise.all([
     companyAccount(sql, gov.id, gov.name),
     sql`SELECT * FROM gov_officials WHERE gov_id = ${gov.id} ORDER BY created_at`,
     agencyRows(sql, gov.id),
@@ -154,6 +154,7 @@ export async function view(request, env) {
     sql`SELECT n.*, c.name AS agency FROM gov_notices n LEFT JOIN companies c ON c.id = n.agency_id WHERE n.gov_id = ${gov.id} ORDER BY n.id DESC LIMIT 15`,
     x ? sql`SELECT r.*, c.name AS agency FROM gov_requests r JOIN companies c ON c.id = r.agency_id WHERE r.xuid = ${x} ORDER BY (r.status = 'pending') DESC, r.id DESC LIMIT 40` : [],
     settings(sql),
+    sql`SELECT s.* FROM gov_services s JOIN gov_agencies a ON a.company_id = s.agency_id JOIN companies c ON c.id = a.company_id WHERE a.gov_id = ${gov.id} AND c.status = 'active' AND s.active ORDER BY s.name`,
   ]);
   const at = new Set(works.map((w) => Number(w.company_id)));
   const s = instSettings(gov);
@@ -167,6 +168,7 @@ export async function view(request, env) {
       const out = shapeAgency(a);
       return { ...out, role, waiting: role ? out.waiting : undefined };
     }),
+    papers: papers.map((s) => ({ ...shapeService(s), agencyId: Number(s.agency_id) })),
     laws: laws.map(shapeLaw),
     petitions: petitions.map((p) => ({ id: Number(p.id), title: p.title, body: p.body, by: p.name, mine: p.xuid === x, status: p.status, answer: p.answer, answeredBy: p.answered_by, signs: p.signs, signed: p.signed, at: p.created_at })),
     notices: notices.map((n) => ({ id: Number(n.id), title: n.title, body: n.body, by: n.by_name, agency: n.agency || "", at: n.created_at })),

@@ -35,7 +35,7 @@ const gov = governmentPage({ toast, redraw, go, startInto: (el, owner) => start.
 const start = startPage({ toast, started: async () => { gov.reset(); desk.reset(); mine.reset(); await boot(); location.hash = "#/desk"; } });
 const budget = budgetPage({ toast, redraw, gov });
 const mine = mePage({ toast, redraw, gov }), companies = companiesPage({ toast, redraw, go }), records = recordsPage({ toast, redraw });
-const desk = deskPage({ toast, redraw, gov, count: (n) => { waiting = n; mark(); } });
+const desk = deskPage({ toast, redraw, gov, count: (n) => { waiting = n; mark(); }, canLookUp: () => access.records });
 
 const brand = () => h("a", { class: "gb-brand", href: "#/home", "aria-label": "Government home" }, h("img", { src: "/gov/icon-192.png", alt: "", width: 34, height: 34 }), h("span", {}, h("b", { text: "Government" }), h("small", { text: "GalaxySMP" })));
 
@@ -55,7 +55,7 @@ async function signOut() {
 // before there is a government, only the pages that work without one are in the menu
 const NEEDS_GOV = ["agencies", "laws", "petitions", "budget"];
 const items = () => Object.entries(PAGES).filter(([k]) => (ready || !NEEDS_GOV.includes(k)) && (k !== "desk" || access.desk) && (k !== "records" || access.records));
-const phoneTabs = () => ["home", "companies", ...(!ready ? [...(access.desk ? ["desk"] : []), "government"] : access.desk ? ["desk", "agencies"] : ["agencies", "laws"])];
+const phoneTabs = () => ["home", "companies", ...(!ready ? [...(access.desk ? ["desk"] : []), "government"] : access.desk ? ["desk", "agencies"] : ["agencies", "government"])];
 const count = () => h("span", { class: "gv-count", "data-count": "1", hidden: true });
 
 function shell() {
@@ -94,11 +94,12 @@ function draw() {
   body.replaceChildren(h("div", { class: "sx bk sx-bare" }, view));
 }
 function route() {
-  const [, k, a] = /^#\/(\w+)(?:\/([\w-]+))?/.exec(location.hash) || [];
+  const [, k, a] = /^#\/(\w+)(?:\/([\w%.-]+))?/.exec(location.hash) || [];
   const next = items().some(([x]) => x === k) ? k : "home", changed = next !== page;
   page = next; arg = a || "";
   if (changed) { if (page === "budget") budget.reset(); if (page === "home") mine.reset(); if (page === "companies") companies.reset(); if (page === "desk") desk.reset(); }
-  if (GOV_VIEWS[page]) gov.open(GOV_VIEWS[page]);
+  if (GOV_VIEWS[page]) gov.open(GOV_VIEWS[page], arg);
+  if (page === "records" && arg) records.find(decodeURIComponent(arg));
   mark(); draw();
   window.scrollTo(0, 0);
 }
@@ -121,5 +122,10 @@ async function boot() {
   page = ""; route();
   if (access.desk) desk.load();
 }
+// keep the desk's list and its red number fresh while someone works on it (never under an open form)
+let looked = Date.now();
+const peek = () => { if (body && access.desk && !document.hidden && !document.querySelector("dialog[open]") && !document.activeElement?.matches("input, textarea, select") && Date.now() - looked > 60_000) { looked = Date.now(); gov.load().then(() => desk.load()); } };
+setInterval(peek, 120_000);
+document.addEventListener("visibilitychange", peek);
 window.addEventListener("hashchange", () => { if (body) route(); });
 boot();

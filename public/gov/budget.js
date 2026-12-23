@@ -11,7 +11,7 @@ const cents = (v) => Math.round(Number(String(v || 0).replace(/[$,\s]/g, "")) * 
 export function budgetPage({ toast, redraw, gov }) {
   let d = null;
   const load = async () => { try { d = await getJson("/api/government/budget"); } catch (e) { d = { error: e.message }; } redraw(); };
-  const act = async (path, body) => { const r = await postJson(path, body); toast(r.message || "Done."); d = null; gov.reset(); await gov.load(); return r; };
+  const act = async (path, body) => { const r = await postJson(path, body); toast(r.message || "Done."); await gov.load(); await load(); return r; };
   const form = (title, kids, label, onClick) => openDialog({ title, body: h("div", { class: "bk-form" }, ...kids.filter(Boolean)), actions: [{ label: "Cancel" }, { label, kind: "primary", onClick }] });
   const amountField = (id) => h("input", { class: "input", id, inputmode: "decimal", placeholder: "$0.00", autocomplete: "off" });
 

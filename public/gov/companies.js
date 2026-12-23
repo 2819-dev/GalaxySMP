@@ -27,7 +27,7 @@ export function companiesPage({ toast, redraw, go }) {
     if (openId) { oneView(el); return; }
     if (!d) { el.append(empty("Loading…")); load(); return; }
     if (d.error) { el.append(empty(d.error)); return; }
-    el.append(h("div", { class: "gco-head" }, h("p", { class: "sx-desc", text: "Start a company, and file what it owes the government every 30 days." }),
+    el.append(h("div", { class: "gco-head" }, h("p", { class: "sx-desc", text: "Every company files a report and a tax return every 30 days." }),
       btn("Start a company", () => startCompany({ toast, after: async () => { d = null; redraw(); } }), "primary")));
     if (d.filings.length) el.append(section("My applications", h("div", { class: "sx-list" }, ...d.filings.map((f) => h("article", { class: "gv-card" },
       h("div", { class: "gv-top" }, h("b", { text: `${f.company} (${f.ticker})` }), badge(...FSTATUS[f.status])),

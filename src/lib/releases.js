@@ -2122,6 +2122,16 @@ We also fixed the Desk not opening while a company application was waiting.`,
 - **Logo Signs, Logo Banners and Hanging Logo Signs keep their picture.** They could turn into empty frames after you left the area or the server restarted. Signs that are already up repair themselves when someone comes near.
 - **Place them low, too.** A sign placed on the ground now moves up to fit the size you choose.
 - **/car, /winter and /holiday** work as commands again.` },
+  {
+    id: "2026-12-23-government-app-3",
+    title: "Finding things in the Government app",
+    body: `The Government app is easier to get around.
+
+- **Agencies:** type what you need, like "inspection" or "permit", and see every paper that fits, with its price.
+- **Government:** a clearer front page that leads to the agencies, laws, petitions and budget. For players it's now in the bottom bar on phones.
+- **For agency teams:** each agency's page has tabs for requests, papers, the team, money and settings.
+- **For officials:** look an applicant up straight from the Desk, use ready answers when you say no, and the list keeps itself up to date.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

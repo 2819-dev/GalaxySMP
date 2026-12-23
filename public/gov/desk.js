@@ -9,9 +9,12 @@ import { companyRow } from "/gov/companies.js";
 import { detailsDialog, handOverDialog } from "/gov/start.js";
 
 const TABS = [["todo", "To do"], ["agencies", "Agencies"], ["officials", "Officials"], ["companies", "Companies"], ["activity", "Activity"]];
+// ready answers for a no
+const WHY = { Companies: ["Tell us more about what it does.", "Pick another name."], Papers: ["Tell us more and apply again.", "You need to do this in person."], Licenses: ["Tell us more about your plans."], Permits: ["That day is taken.", "Pick another place.", "Tell us more and apply again."],
+  Projects: ["There isn't money for it right now.", "Ask for less and send it again."], Petitions: ["We can't do this one.", "Not right now, but thanks for asking."] };
 const when = (d) => new Date(d).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export function deskPage({ toast, redraw, gov, count }) {
+export function deskPage({ toast, redraw, gov, count, canLookUp }) {
   let d = null, filter = "all";
   async function load() {
     const none = () => null, g = gov.data(), official = Boolean(g?.me?.powers?.length);
@@ -30,14 +33,16 @@ export function deskPage({ toast, redraw, gov, count }) {
     count(items.length);
     redraw();
   }
-  const again = async () => { d = null; gov.reset(); await gov.load(); };
-  const save = async (path, body) => { const r = await postJson(path, body); toast(r.message); await again(); };
+  // (the old list stays on screen while the new one loads, so the page doesn't jump)
+  const again = async () => { await gov.load(); await load(); };
+  const save = async (path, body) => { const r = await postJson(path, body); toast(r.message); again(); };
   const answer = (x, ok) => () => {
     const [action, label] = (ok ? x.yes : x.no) || (ok ? ["approve", "Approve"] : ["deny", "Deny"]), t = h("input", { class: "input", id: "dk-msg", maxlength: 200, autocomplete: "off" });
     const hint = x.talk ? "Everyone can read it." : ok ? "Optional." : "Tell them why.";
     const text = `${x.what}${x.who ? `, from ${x.who}` : ""}.${!ok && x.money ? ` ${money(x.money)} goes back to them.` : ok && x.asks ? ` ${money(x.asks)} goes from the budget to ${x.who}'s checking.` : ""}`;
-    openDialog({ title: `${x.asks && ok ? "Fund" : label} ${x.title}?`, body: h("div", { class: "form" }, h("p", { class: "text-2", style: "margin:0", text }), field(x.talk ? "Your answer" : "Message to them", t, hint)),
-      actions: [{ label: "Cancel" }, { label, kind: "primary", onClick: () => save(x.path, { action, [x.key]: t.value }) }] });
+    openDialog({ title: `${x.asks && ok ? "Fund" : label} ${x.title}?`, body: h("div", { class: "form" }, h("p", { class: "text-2", style: "margin:0", text }), field(x.talk ? "Your answer" : "Message to them", t, hint),
+      ok ? null : h("div", { class: "gv-tabs" }, ...WHY[x.group].map((w) => h("button", { type: "button", class: "sx-chip", text: w, onclick: () => { t.value = w; t.focus(); } })))),
+      actions: [{ label: "Cancel" }, { label, kind: "primary", onClick: async () => { await save(x.path, { action, [x.key]: t.value }); d.items = d.items.filter((i) => i !== x); count(d.items.length); redraw(); } }] });
   };
 
   const kpi = (label, value, sub, href, bad) => h(href ? "a" : "div", { class: `gdk-kpi${bad ? " gdk-bad" : ""}`, ...(href ? { href } : {}) }, h("span", { text: label }), h("b", { text: value }), h("small", { text: sub }));
@@ -69,7 +74,7 @@ export function deskPage({ toast, redraw, gov, count }) {
       groups.length > 1 ? h("div", { class: "gv-tabs" }, ...["all", ...groups].map((k) => h("button", { type: "button", class: "sx-chip", "aria-pressed": String(filter === k), text: k === "all" ? "Everything" : `${k} (${d.items.filter((i) => i.group === k).length})`, onclick: () => { filter = k; redraw(); } }))) : null,
       show.length ? h("div", { class: "sx-list" }, ...show.map((x) => h("article", { class: "gv-card" }, h("div", { class: "gv-top" }, h("b", { text: x.title }), badge(x.group, "wait")),
         h("span", { class: "gv-sub", text: [x.what, x.who ? `from ${x.who}` : "", x.at ? date(x.at) : "", x.asks ? `asks for ${money(x.asks)}` : x.money ? `${money(x.money)} held` : ""].filter(Boolean).join(" · ") }), x.sub ? h("span", { class: "gv-sub", text: x.sub }) : null, x.note ? h("p", { class: "gv-text", text: `“${x.note}”` }) : null,
-        x.locked ? h("span", { class: "gv-sub", text: "This one is yours, so someone else has to answer it." }) : h("div", { class: "sx-extra" }, btn(x.yes?.[1] || "Approve", answer(x, true), "primary"), btn(x.no?.[1] || "Deny", answer(x, false)))))) : empty("Nothing is waiting. You're all caught up.")));
+        x.locked ? h("span", { class: "gv-sub", text: "This one is yours, so someone else has to answer it." }) : h("div", { class: "sx-extra" }, btn(x.yes?.[1] || "Approve", answer(x, true), "primary"), btn(x.no?.[1] || "Deny", answer(x, false)), x.who && canLookUp() ? h("a", { class: "btn btn-secondary btn-sm", href: `#/records/${encodeURIComponent(x.who)}`, text: `Look up ${x.who}` }) : null)))) : empty("Nothing is waiting. You're all caught up.")));
     if (g?.government) { if (d.items.length) steps(el, g); gov.toolsInto(el); }
   }
   function officials(el, g) {

@@ -56,7 +56,7 @@ export function mePage({ toast, redraw, gov }) {
     cards.push(r.license ? licenseCard(me, r.license) : h("article", { class: "gid gid-none" }, h("b", { text: "No driver's license" }), h("p", { text: "Pass Driving School in game (/school), then get your license at the DMV." })));
     el.append(h("div", { class: "gid-grid" }, ...cards));
     if (d.id?.status === "cancelled") el.append(h("p", { class: "sx-warn", text: `Your ID was cancelled${d.id.note ? `: ${d.id.note}` : ""}. Talk to the DMV.` }));
-    if (r.fines?.length) el.append(section(`Fines to pay (${money(r.police?.owed || 0)})`, h("div", { class: "sx-list" }, ...r.fines.map(fineRow)), h("p", { class: "gv-sub", text: "Pay fines in game with /police. You can also contest one there." })));
+    if (r.fines?.length) el.append(section(`Fines to pay (${money(r.fines.reduce((n, f) => n + (f.cents || 0), 0))})`, h("div", { class: "sx-list" }, ...r.fines.map(fineRow)), h("p", { class: "gv-sub", text: "Pay fines in game with /police. You can also contest one there." })));
     el.append(section("My cars", r.cars?.length ? h("div", { class: "gv-grid" }, ...r.cars.map(carRow)) : empty("No cars. The DMV sells them.")));
     if (r.school?.length) el.append(section("Finished courses", h("div", { class: "gid-tags" }, ...r.school.map((s) => badge(s, "good")))));
     if (r.police) el.append(section("My record", r.police.fines || r.police.arrests ? h("div", { class: "gv-facts gid-plain" }, fact("Fines ever", String(r.police.fines)), fact("Arrests", String(r.police.arrests)), fact("Owed now", money(r.police.owed))) : empty("Clean. No fines and no arrests.")));
@@ -105,5 +105,5 @@ export function recordsPage({ toast, redraw }) {
     el.append(section("Cars", r.cars.length ? h("div", { class: "gv-grid" }, ...r.cars.map(carRow)) : empty("No cars.")));
     if (r.school?.length) el.append(section("Finished courses", h("div", { class: "gid-tags" }, ...r.school.map((s) => badge(s, "good")))));
   }
-  return { view };
+  return { view, find };
 }

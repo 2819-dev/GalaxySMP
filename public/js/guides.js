@@ -387,6 +387,7 @@ Start a company, file its reports and taxes, and look companies up. See **Compan
 
 ## Agencies and papers
 - Each agency does one job, like the DMV, the police, the courts or public works. Open one to see its hours, office, notices and jobs.
+- Under **Agencies**, type what you need, like "inspection" or "permit", to find the right paper.
 - Ask for a paper with **Apply**. The fee is held until a person at the agency approves it, and you get it back if they say no.
 - An approved paper has a number, like DMV-00012. Anyone can type it in **Check a paper** to see if it's real.
 
@@ -404,7 +405,7 @@ Start a petition to ask for something, and other players can sign it. The govern
 ## Running it
 - The server owner starts the government in the app under **Government**: a name, and which agencies open with it.
 - The President opens more agencies, picks a **director** for each, and appoints officials with a title, powers and a salary. It's all in the **Desk**.
-- The **Desk** lists everything that waits for an answer in one place: new companies, papers, business licenses, permits, town projects and petitions. Its other tabs show how each agency is doing, the officials, companies behind on filings, and everything that was done lately.
+- The **Desk** lists everything that waits for an answer in one place: new companies, papers, business licenses, permits, town projects and petitions. **Look up** opens the player's record before you answer. Its other tabs show how each agency is doing, the officials, companies behind on filings, and everything that was done lately.
 - **Desk > Officials** is also where the President changes the government's name and look, or makes someone else President.
 - **Records** lets the DMV, the police and the courts look a player up. Part of a gamertag is enough. The DMV can suspend or give back a driver's license there, and the game follows within a minute.
 - Directors answer applications, set the fees and hours, post notices and hire people in Galaxy Business. In game, stand at the office and use **/government** to set its location.
