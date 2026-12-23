@@ -1,7 +1,7 @@
 // Galaxy Government app service worker: makes the app installable and keeps the app shell for when you're offline.
 // Pages and scripts are fetched fresh when you're online, so updates arrive right away. Records are never kept.
-const CACHE = "ggov-shell-v1";
-const SHELL = ["/", "/gov/app.js", "/gov/me.js", "/gov/companies.js", "/gov/desk.js", "/gov/app.css", "/bank/app.css", "/js/government.js", "/js/gov-math.js", "/js/entity-math.js", "/js/company-form.js", "/js/bank-icons.js", "/js/dialog.js", "/js/money.js", "/css/style.css", "/css/premium.css"];
+const CACHE = "ggov-shell-v2";
+const SHELL = ["/", "/gov/app.js", "/gov/me.js", "/gov/companies.js", "/gov/desk.js", "/gov/budget.js", "/gov/start.js", "/gov/app.css", "/bank/app.css", "/js/government.js", "/js/gov-math.js", "/js/entity-math.js", "/js/stock-math.js", "/js/company-form.js", "/js/bank-icons.js", "/js/dialog.js", "/js/money.js", "/css/style.css", "/css/premium.css"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);

@@ -1,4 +1,4 @@
-// The government (#Bank > Government on the website and in the Galaxy Bank app, /government in game).
+// The government (the Government app: gov.galaxymc.us, and /government in game). Starting and running it: govmanage.js.
 //   * The government is the company with institution = 'government' (banks.js). Its Founder leads it (the President),
 //     and so does the server owner. Officials get a title, a weekly salary from the budget, and powers (gov-math.js POWERS).
 //   * Agencies ("government companies", like the DMV) are real companies with institution = 'agency': they have a bank
@@ -27,7 +27,7 @@ import {
 import { me, linked, clean, debit, dollars } from "./stocks.js";
 import { settings, playerAccounts, companyAccount, credit, take, transfer, tell, amountOf, num } from "./bank.js";
 import { government, instSettings } from "./banks.js";
-import { govAccess, payFromGov } from "./budget.js";
+import { govAccess, govLog, payFromGov } from "./budget.js";
 import { onCompanyEnd } from "./bizteam.js";
 import { ENTITIES } from "../../public/js/entity-math.js";
 
@@ -109,9 +109,7 @@ async function findPlayer(sql, name) {
   if (!p) throw new HttpError(404, "No player with that gamertag has joined GalaxySMP.");
   return p;
 }
-async function logCo(sql, id, actor, action, detail = "") {
-  await sql`INSERT INTO company_log (company_id, actor, action, detail) VALUES (${id}::bigint, ${actor}::text, ${action}::text, ${String(detail).slice(0, 200)}::text)`.catch(() => {});
-}
+const logCo = govLog;
 async function timeline(sql, who, title, detail, dedupe) {
   const { postTimeline } = await import("./feed.js");
   await postTimeline(sql, { kind: "business", xuid: who?.xuid || null, name: who?.name || "The government", title, detail, icon: "bank", dedupe });
@@ -162,7 +160,7 @@ export async function view(request, env) {
   return json({
     ok: true, linked: Boolean(who.xuid), owner,
     government: { id: gov.id, name: gov.name, color: s.color, slogan: s.slogan, president: gov.owner_name, balance: num(acct.balance_cents), since: gov.created_at },
-    me: { leader: access.leader, title: access.title, powers: [...access.powers] },
+    me: { leader: access.leader, founder: Boolean(x) && gov.owner_xuid === x, title: access.title, powers: [...access.powers] },
     officials: officials.map((o) => ({ name: o.name, title: o.title, powers: Array.isArray(o.powers) ? o.powers : [], salary: num(o.salary_cents), since: o.created_at })),
     agencies: agencies.map((a) => {
       const role = access.powers.has("agencies") || (x && a.head_xuid === x) ? "lead" : at.has(Number(a.company_id)) ? "staff" : null;
@@ -186,19 +184,21 @@ export async function agencyView(request, env, ctx, url, params) {
   const [row] = await agencyRows(sql, gov.id, idOf(params.id));
   if (!row) throw new HttpError(404, "That agency isn't open.");
   const id = Number(row.company_id), role = await agencyRole(sql, { ...row, id }, who, access);
-  const [services, requests, mine, notices, jobs, team] = await Promise.all([
+  const [services, requests, mine, notices, jobs, team, tx] = await Promise.all([
     sql`SELECT * FROM gov_services WHERE agency_id = ${id} AND active ORDER BY id`,
     role ? sql`SELECT * FROM gov_requests WHERE agency_id = ${id} AND (status = 'pending' OR decided_at > now() - interval '30 days') ORDER BY (status = 'pending') DESC, id DESC LIMIT 80` : [],
     who.xuid ? sql`SELECT * FROM gov_requests WHERE agency_id = ${id} AND xuid = ${who.xuid} ORDER BY id DESC LIMIT 20` : [],
     sql`SELECT * FROM gov_notices WHERE agency_id = ${id} ORDER BY id DESC LIMIT 5`,
     sql`SELECT id, title, wage_cents FROM company_jobs WHERE company_id = ${id} AND open ORDER BY id DESC LIMIT 20`,
     sql`SELECT name, title FROM company_employees WHERE company_id = ${id} ORDER BY hired_at LIMIT 60`,
+    role === "lead" ? sql`SELECT t.id, t.cents, t.kind, t.memo, t.created_at FROM bank_tx t JOIN bank_accounts b ON b.id = t.account_id WHERE b.company_id = ${id} AND b.kind = 'company' ORDER BY t.id DESC LIMIT 15` : [],
   ]);
   return json({
     ok: true, role, me: { leader: access.leader, powers: [...access.powers] }, agency: { ...shapeAgency(row), waiting: role ? row.waiting : undefined },
     services: services.map(shapeService), requests: requests.map(shapeRequest), mine: mine.map(shapeRequest),
     notices: notices.map((n) => ({ id: Number(n.id), title: n.title, body: n.body, by: n.by_name, at: n.created_at })),
     jobs: jobs.map((j) => ({ id: Number(j.id), title: j.title, wage: num(j.wage_cents) })), team: team.map((t) => ({ name: t.name, title: t.title || "Employee" })),
+    money: tx.map((t) => ({ id: Number(t.id), cents: num(t.cents), memo: t.memo || t.kind, at: t.created_at })),
   });
 }
 async function kindFree(sql, govId, kind, but = 0) {
@@ -209,6 +209,10 @@ async function kindFree(sql, govId, kind, but = 0) {
 // POST /api/government/agencies { kind, name, ticker, description, color, starter }
 export async function agencyCreate(request, env) {
   const { sql, who, gov, body } = await act(request, env, "agencies");
+  const { id, name, K } = await openAgency(sql, who, gov, body);
+  return json({ ok: true, id, message: `${name} is open.${K.income ? ` It now collects: ${K.income.toLowerCase()}.` : ""} Give it a director and hire people in Galaxy Business.` });
+}
+export async function openAgency(sql, who, gov, body) {
   const kind = Object.hasOwn(AGENCY_KINDS, body.kind) ? body.kind : "custom", K = AGENCY_KINDS[kind];
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM gov_agencies a JOIN companies c ON c.id = a.company_id WHERE a.gov_id = ${gov.id} AND c.status = 'active'`;
   if (n >= MAX_AGENCIES) throw new HttpError(400, `A government can have up to ${MAX_AGENCIES} agencies.`);
@@ -239,7 +243,7 @@ export async function agencyCreate(request, env) {
   }
   await logCo(sql, id, who.name, "agency opened", name);
   await timeline(sql, who, `opened a government agency: ${name}`, description, `gov-agency:${id}`);
-  return json({ ok: true, id, message: `${name} is open.${K.income ? ` It now collects: ${K.income.toLowerCase()}.` : ""} Give it a director and hire people in Galaxy Business.` });
+  return { id, name, K };
 }
 // POST /api/government/agencies/:id { any of: name, description, color, hours, place, office, open, keepsIncome, funding }
 export async function agencySave(request, env, ctx, url, params) {
@@ -426,6 +430,7 @@ export async function requestAction(request, env, ctx, url, params) {
   if (body.action === "approve") {
     const done = await issue(sql, r, a, who.name, answer);
     if (!done) throw new HttpError(409, "It was already answered.");
+    await logCo(sql, a.id, who.name, "approved a paper", `${r.service_name} for ${r.name}, No. ${done.number}`);
     await tell(env, sql, r.xuid, `${a.name}: ${r.service_name} approved`, `Your document is No. ${done.number}.${answer ? ` ${answer}` : ""}`, `gov-doc-${r.id}`, URL_GOV);
     return json({ ok: true, message: `Approved. ${r.name} got document No. ${done.number}.` });
   }
@@ -433,12 +438,14 @@ export async function requestAction(request, env, ctx, url, params) {
     const [ok] = await sql`UPDATE gov_requests SET status = 'denied', answer = ${answer}::text, decided_by = ${who.name}::text, decided_at = now() WHERE id = ${Number(r.id)} AND status = 'pending' RETURNING id`;
     if (!ok) throw new HttpError(409, "It was already answered.");
     await feeBack(sql, r, a.name);
+    await logCo(sql, a.id, who.name, "denied a paper", `${r.service_name} for ${r.name}`);
     await tell(env, sql, r.xuid, `${a.name}: ${r.service_name} denied`, `${answer || "They said no."}${num(r.fee_cents) ? " The fee is back in your checking." : ""}`, `gov-doc-${r.id}`, URL_GOV);
     return json({ ok: true, message: "Denied. The fee went back." });
   }
   if (body.action === "revoke") {
     const [ok] = await sql`UPDATE gov_requests SET status = 'revoked', answer = ${answer}::text, decided_by = ${who.name}::text, decided_at = now() WHERE id = ${Number(r.id)} AND status = 'approved' RETURNING number`;
     if (!ok) throw new HttpError(409, "That document isn't valid any more.");
+    await logCo(sql, a.id, who.name, "took back a paper", `${r.service_name} of ${r.name}, No. ${ok.number}`);
     await tell(env, sql, r.xuid, `${a.name} revoked your ${r.service_name}`, answer || `Document No. ${ok.number} isn't valid any more.`, `gov-doc-${r.id}`, URL_GOV);
     return json({ ok: true, message: `Document No. ${ok.number} is revoked.` });
   }
@@ -467,6 +474,7 @@ export async function officialSave(request, env) {
   if (body.remove) {
     const [gone] = await sql`DELETE FROM gov_officials WHERE gov_id = ${gov.id} AND xuid = ${p.xuid} RETURNING title`;
     if (!gone) throw new HttpError(404, `${p.gamertag} isn't an official.`);
+    await logCo(sql, gov.id, who.name, "removed an official", `${p.gamertag}, ${gone.title}`);
     await tell(env, sql, p.xuid, `You left ${gov.name}`, `You're no longer ${gone.title}.`, "gov-official", URL_GOV);
     return json({ ok: true, message: `${p.gamertag} is no longer ${gone.title}.` });
   }
@@ -480,6 +488,7 @@ export async function officialSave(request, env) {
   if (n >= MAX_OFFICIALS) throw new HttpError(400, `A government can have up to ${MAX_OFFICIALS} officials.`);
   const [row] = await sql`INSERT INTO gov_officials (gov_id, xuid, name, title, powers, salary_cents) VALUES (${gov.id}::bigint, ${p.xuid}::text, ${p.gamertag}::text, ${title}::text, ${JSON.stringify(powers)}::jsonb, ${salary}::bigint)
             ON CONFLICT (gov_id, xuid) DO UPDATE SET name = EXCLUDED.name, title = EXCLUDED.title, powers = EXCLUDED.powers, salary_cents = EXCLUDED.salary_cents RETURNING (xmax = 0) AS fresh`;
+  await logCo(sql, gov.id, who.name, row?.fresh ? "appointed an official" : "changed an official", `${p.gamertag}, ${title}`);
   if (row?.fresh) {
     await tell(env, sql, p.xuid, `You're now ${title}`, `${who.name} appointed you to ${gov.name}.${salary ? ` You're paid ${dollars(salary)} a week.` : ""}`, "gov-official", URL_GOV);
     await timeline(sql, { xuid: p.xuid, name: p.gamertag }, `was appointed ${title}`, gov.name, `gov-official:${gov.id}:${p.xuid}:${title}`);
@@ -507,6 +516,7 @@ export async function lawCreate(request, env) {
   const [l] = await sql`INSERT INTO gov_laws (gov_id, title, body, category, fine_cents, jail_minutes, status, by_name, vote_ends_at, enacted_at)
                         VALUES (${gov.id}::bigint, ${title}::text, ${text}::text, ${category}::text, ${fine}::bigint, ${jail}::int, ${sign ? "active" : "voting"}::text, ${who.name}::text,
                                 ${sign ? null : new Date(Date.now() + days * DAY).toISOString()}::timestamptz, ${sign ? new Date().toISOString() : null}::timestamptz) RETURNING id`;
+  await logCo(sql, gov.id, who.name, sign ? "signed a law" : "called a vote", title);
   await timeline(sql, who, sign ? `signed a new law: ${title}` : `called a vote on a new law: ${title}`, text.slice(0, 200), `gov-law:${l.id}:${sign ? "signed" : "vote"}`);
   return json({ ok: true, id: Number(l.id), message: sign ? `Law ${l.id} is in force: ${title}.` : `The vote is open for ${days} day${days === 1 ? "" : "s"}. It passes with at least ${MIN_VOTES} votes and more yes than no.` });
 }
@@ -523,7 +533,7 @@ export async function lawVote(request, env, ctx, url, params) {
 }
 // POST /api/government/laws/:id { action: "sign" | "withdraw" | "repeal" }
 export async function lawAction(request, env, ctx, url, params) {
-  const { sql, who, access, body } = await act(request, env, "laws");
+  const { sql, who, gov, access, body } = await act(request, env, "laws");
   const id = idOf(params.id);
   let l;
   if (body.action === "sign") {
@@ -535,6 +545,7 @@ export async function lawAction(request, env, ctx, url, params) {
     [l] = await sql`UPDATE gov_laws SET status = 'repealed', ended_at = now() WHERE id = ${id} AND status = 'active' RETURNING title`;
   } else throw new HttpError(400, "Unknown action.");
   if (!l) throw new HttpError(409, "That law already changed. Load the page again.");
+  await logCo(sql, gov.id, who.name, { sign: "signed a law", withdraw: "called off a vote", repeal: "repealed a law" }[body.action], l.title);
   if (body.action !== "withdraw") await timeline(sql, who, `${body.action === "sign" ? "signed a new law" : "repealed a law"}: ${l.title}`, "", `gov-law:${id}:${body.action}`);
   return json({ ok: true, message: { sign: `${l.title} is in force.`, withdraw: `The vote on ${l.title} is off.`, repeal: `${l.title} isn't a law any more.` }[body.action] });
 }
@@ -585,6 +596,7 @@ export async function petitionAction(request, env, ctx, url, params) {
   if (answer.length < 2) throw new HttpError(400, "Write an answer. Everybody can see it.");
   const [ok] = await sql`UPDATE gov_petitions SET status = ${body.action === "accept" ? "accepted" : "declined"}::text, answer = ${answer}::text, answered_by = ${who.name}::text, answered_at = now() WHERE id = ${id} AND status = 'open' RETURNING id`;
   if (!ok) throw new HttpError(409, "That petition was already answered.");
+  await logCo(sql, gov.id, who.name, `${body.action === "accept" ? "accepted" : "declined"} a petition`, p.title);
   await tell(env, sql, p.xuid, `${gov.name} answered your petition`, `${body.action === "accept" ? "Accepted" : "Declined"}: ${answer}`, `gov-petition-${id}`, URL_GOV);
   return json({ ok: true, message: "Answered." });
 }
@@ -609,6 +621,7 @@ export async function noticeSave(request, env) {
   const text = await clean(sql, body.body || "", 500, "The notice");
   if (title.length < 3 || text.length < 3) throw new HttpError(400, "A notice needs a title and a text.");
   await sql`INSERT INTO gov_notices (gov_id, agency_id, title, body, by_name) VALUES (${gov.id}::bigint, ${agency}::bigint, ${title}::text, ${text}::text, ${who.name}::text)`;
+  await logCo(sql, agency || gov.id, who.name, "posted a notice", title);
   return json({ ok: true, message: "Posted. Everybody sees it on the Government page and in /government." });
 }
 
@@ -627,7 +640,7 @@ export async function taxesSave(request, env) {
     const next = { ...(await settings(sql)), taxRate: rate };
     await sql`INSERT INTO economy_config (key, value, updated_by) VALUES ('bank', ${JSON.stringify(next)}::jsonb, ${who.name}::text) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`;
   }
-  await logCo(sql, gov.id, who.name, "tax rates", JSON.stringify({ sales: body.sales, propertyRate: body.propertyRate }));
+  await logCo(sql, gov.id, who.name, "set the taxes", [body.sales !== undefined && `sales tax ${Number(body.sales) / 100}%`, body.propertyRate !== undefined && `property tax ${dollars(Number(body.propertyRate))} a block`].filter(Boolean).join(", "));
   return json({ ok: true, message: "Tax rates saved. Everybody can see them on the Government page." });
 }
 // Sales tax rate right now, in basis points (0 with no government)

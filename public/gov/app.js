@@ -8,6 +8,8 @@ import { governmentPage } from "/js/government.js";
 import { mePage, recordsPage } from "/gov/me.js";
 import { companiesPage } from "/gov/companies.js";
 import { deskPage } from "/gov/desk.js";
+import { budgetPage } from "/gov/budget.js";
+import { startPage } from "/gov/start.js";
 
 const app = document.getElementById("app");
 const MAIN = /(^|\.)galaxymc\.us$/.test(location.hostname) ? "https://galaxymc.us" : "";
@@ -23,13 +25,15 @@ const PAGES = {
   records: ["search", "Records", "Work", "Records", "Look a player up"],
 };
 const GOV_VIEWS = { government: "home", agencies: "agencies", laws: "laws", petitions: "petitions" };
-let me = null, page = "home", arg = "", body = null, waiting = 0, access = { desk: false, records: false }, budget = null;
+let me = null, page = "home", arg = "", body = null, waiting = 0, access = { desk: false, records: false }, ready = false;
 
 if ("serviceWorker" in navigator && location.hostname.startsWith("gov.")) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 const go = (k) => { location.hash = `#/${k === "home" ? "government" : k}`; };   // (governmentPage calls its overview "home")
 const redraw = () => draw();
-const gov = governmentPage({ toast, redraw, go, budget: () => {} });
+const gov = governmentPage({ toast, redraw, go, startInto: (el, owner) => start.view(el, owner) });
+const start = startPage({ toast, started: async () => { gov.reset(); desk.reset(); mine.reset(); await boot(); location.hash = "#/desk"; } });
+const budget = budgetPage({ toast, redraw, gov });
 const mine = mePage({ toast, redraw, gov }), companies = companiesPage({ toast, redraw, go }), records = recordsPage({ toast, redraw });
 const desk = deskPage({ toast, redraw, gov, count: (n) => { waiting = n; mark(); } });
 
@@ -48,8 +52,10 @@ async function signOut() {
   location.hash = ""; location.reload();
 }
 
-const items = () => Object.entries(PAGES).filter(([k]) => (k !== "desk" || access.desk) && (k !== "records" || access.records));
-const phoneTabs = () => ["home", "companies", ...(access.desk ? ["desk", "agencies"] : ["agencies", "laws"])];
+// before there is a government, only the pages that work without one are in the menu
+const NEEDS_GOV = ["agencies", "laws", "petitions", "budget"];
+const items = () => Object.entries(PAGES).filter(([k]) => (ready || !NEEDS_GOV.includes(k)) && (k !== "desk" || access.desk) && (k !== "records" || access.records));
+const phoneTabs = () => ["home", "companies", ...(!ready ? [...(access.desk ? ["desk"] : []), "government"] : access.desk ? ["desk", "agencies"] : ["agencies", "laws"])];
 const count = () => h("span", { class: "gv-count", "data-count": "1", hidden: true });
 
 function shell() {
@@ -81,21 +87,17 @@ function mark() {
 }
 function draw() {
   if (!body) return;
-  if (page === "budget") {   // the public budget is shared with Galaxy Bank
-    if (!budget) { body.replaceChildren(); budget = import("/js/bank.js").then((m) => { if (page === "budget") m.mountBank(body, { toast, bare: true, tab: "budget" }); }).catch(() => {}); }
-    return;
-  }
   const view = h("div", { class: "sx-view" });
   const add = view.append.bind(view); view.append = (...kids) => add(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
   if (GOV_VIEWS[page]) gov.view(view);
-  else ({ home: mine, companies, desk, records })[page].view(view, arg);
+  else ({ home: mine, companies, budget, desk, records })[page].view(view, arg);
   body.replaceChildren(h("div", { class: "sx bk sx-bare" }, view));
 }
 function route() {
   const [, k, a] = /^#\/(\w+)(?:\/([\w-]+))?/.exec(location.hash) || [];
   const next = items().some(([x]) => x === k) ? k : "home", changed = next !== page;
   page = next; arg = a || "";
-  if (changed) { budget = null; if (page === "home") mine.reset(); if (page === "companies") companies.reset(); if (page === "desk") desk.reset(); }
+  if (changed) { if (page === "budget") budget.reset(); if (page === "home") mine.reset(); if (page === "companies") companies.reset(); if (page === "desk") desk.reset(); }
   if (GOV_VIEWS[page]) gov.open(GOV_VIEWS[page]);
   mark(); draw();
   window.scrollTo(0, 0);
@@ -113,10 +115,11 @@ async function boot() {
   me = info.user;
   const [rec, biz] = await Promise.all([getJson("/api/government/me").catch(() => null), getJson("/api/government/business").catch(() => null), gov.load()]);
   const g = gov.data();
+  ready = Boolean(g?.government);
   access = { records: Boolean(rec?.canLookUp), desk: Boolean(biz?.desk) || Boolean(g?.me?.powers?.length) || Boolean(g?.agencies?.some((a) => a.role)) };
   shell();
   page = ""; route();
   if (access.desk) desk.load();
-  window.addEventListener("hashchange", route);
 }
+window.addEventListener("hashchange", () => { if (body) route(); });
 boot();

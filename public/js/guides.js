@@ -377,10 +377,10 @@ You pay a course fee once. If you don't pass, try again after a few minutes.` },
   { id: "government", group: "City life", icon: "gavel", title: "Government, laws and petitions",
     summary: "The Government app, your ID, agencies like the DMV, laws, petitions and taxes.",
     keywords: "app id card records government agency dmv department president official law vote petition paper document permit license notice budget tax salary director",
-    body: `The government has its own app: **gov.galaxymc.us**. Sign in with Galaxy ID. There's a link in **#Bank > Banks** too. In game, use **/government** or the Government app on your phone.
+    body: `The government has its own app: **gov.galaxymc.us**. Sign in with Galaxy ID. In game, use **/government** or the Government app on your phone.
 
 ## My ID
-Your ID, driver's license, cars, insurance and fines, just like they are in game. Get an ID at the DMV desk for $25. Only in-game details are kept: your gamertag and a number.
+**For you** at the top lists what you can do right now, like a report to file or a law to vote on. Below it are your ID, driver's license, cars, insurance and fines, just like they are in game. Get an ID at the DMV desk for $25. Only in-game details are kept: your gamertag and a number.
 
 ## Companies
 Start a company, file its reports and taxes, and look companies up. See **Company kinds, reports and taxes**.
@@ -399,12 +399,14 @@ Start a petition to ask for something, and other players can sign it. The govern
 
 ## Taxes and the budget
 - The President can set a **sales tax** on what companies sell (0% unless they change it, 10% at most) and the property tax rate.
-- **Budget** shows where the money comes from and every payment.
+- **Budget** shows where the money comes from and every payment. It's in the Government app, not in the Bank. A town's mayor can ask there for money for a town project.
 
 ## Running it
-- The President opens agencies, picks a **director** for each, and appoints officials with a title, powers and a salary. It's all in the **Desk**.
-- The **Desk** lists everything that waits for an answer in one place: new companies, papers, business licenses and permits. You approve or deny each one.
-- **Records** lets the DMV, the police and the courts look a player up. The DMV can suspend or give back a driver's license there, and the game follows within a minute.
+- The server owner starts the government in the app under **Government**: a name, and which agencies open with it.
+- The President opens more agencies, picks a **director** for each, and appoints officials with a title, powers and a salary. It's all in the **Desk**.
+- The **Desk** lists everything that waits for an answer in one place: new companies, papers, business licenses, permits, town projects and petitions. Its other tabs show how each agency is doing, the officials, companies behind on filings, and everything that was done lately.
+- **Desk > Officials** is also where the President changes the government's name and look, or makes someone else President.
+- **Records** lets the DMV, the police and the courts look a player up. Part of a gamertag is enough. The DMV can suspend or give back a driver's license there, and the game follows within a minute.
 - Directors answer applications, set the fees and hours, post notices and hire people in Galaxy Business. In game, stand at the office and use **/government** to set its location.
 - What an agency collects (driver's licenses for the DMV, fines for the police, tickets for aviation) goes into its account. It pays its team from there, and the government can fund it from the budget.
 - Staff can give an NPC the **Government** action with **/shopnpc**. Name it like an agency and it opens that agency.` },

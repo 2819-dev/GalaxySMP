@@ -2104,6 +2104,18 @@ See "What things cost" in the Help Center for the full list.`,
     title: "The Government app, and companies like in the US",
     body: "The government has its own app: gov.galaxymc.us. See your ID, driver's license, cars and fines, start a company, vote on laws and sign petitions, all in one place.\n\nThere are now three kinds of companies. A sole proprietorship ($100) starts right away and stays small. An LLC ($500) or a corporation ($2,000) is approved by the government first. Every 30 days a company files a short report and an income tax return, and both are filled in for you. Filing a week late adds a late fee, and after two weeks the company can't sell until it files.\n\nCompanies that were already open were registered for free: public ones are corporations and private ones are LLCs. Their first filings are due in 30 days.\n\nWith the next game update you can get an ID at the DMV. You'll need one for a driver's license, to start a company or to get a loan. If you already have a license or a company, you already have an ID. It only shows your gamertag and a number.",
   },
+  {
+    id: "2026-12-23-government-app-2",
+    title: "A better Government app",
+    body: `Everything about the government now lives in one place, the Government app (gov.galaxymc.us). It's no longer in the Bank.
+
+- **For you:** My ID starts with what you can do right now, like a company report to file or a law to vote on.
+- **Budget:** the public budget and town project requests moved here from the Bank. Old links still work.
+- **For officials:** the Desk is organized in tabs. One list holds everything that waits for an answer, now including town projects and petitions, and there are pages for how each agency is doing, officials, companies and recent activity.
+- **Records:** part of a gamertag is enough to find someone.
+
+We also fixed the Desk not opening while a company application was waiting.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

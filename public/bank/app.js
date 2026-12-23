@@ -1,6 +1,6 @@
 // Galaxy Bank: the standalone bank app (bank.galaxymc.us, also galaxymc.us/bank). Same accounts and data as #Bank,
-// in an app layout: a sidebar on computers, a tab bar on phones, and a Manage page for the banks, card networks and
-// government you run. Sign-in comes over from galaxymc.us with Galaxy ID (a one-time code, never a password).
+// in an app layout: a sidebar on computers, a tab bar on phones, and a Manage page for the banks and card networks you
+// run. Sign-in comes over from galaxymc.us with Galaxy ID (a one-time code, never a password).
 import { h, getJson, postJson } from "/js/dialog.js";
 import { toast } from "/js/site.js";
 import { mountBank, TABS } from "/js/bank.js";
@@ -12,7 +12,7 @@ const MAIN = /(^|\.)galaxymc\.us$/.test(location.hostname) ? "https://galaxymc.u
 const TITLES = {
   home: ["Home", "Your money and what's due"], card: ["Cards", "Pay in game with the cards in your wallet"], getcard: ["Get a card", "Choose a card, check the details, then get it"],
   loans: ["Credit and loans", "Your credit score, and loans to borrow and pay back"], business: ["Business banking", "The accounts of the companies you run"],
-  banks: ["Banks", "Choose where you bank"], contracts: ["Contracts", "Paid jobs from companies"], manage: ["Manage", "The banks, networks and government you run"], budget: ["Public budget", "Where the government's money comes from and goes"],
+  banks: ["Banks", "Choose where you bank"], contracts: ["Contracts", "Paid jobs from companies"], manage: ["Manage", "The banks and card networks you run"],
 };
 let me = null, runs = false, bank = null, current = "home";
 
@@ -43,7 +43,7 @@ function navItems() {
   return items;
 }
 // pages that aren't in the menu, and the menu item they belong to
-const SUBPAGES = { getcard: "card", budget: "banks" };
+const SUBPAGES = { getcard: "card" };
 const PHONE_TABS = ["home", "card", "loans", "business"];
 const known = (k) => navItems().some(([x]) => x === k) || k in SUBPAGES;
 
@@ -85,7 +85,11 @@ function mark() {
   document.querySelector("[data-more]")?.setAttribute("aria-current", PHONE_TABS.includes(on) ? "false" : "page");
 }
 
+// the public budget moved to the Government app: old links still work
+const GOV_BUDGET = `${location.hostname.startsWith("bank.") ? "https://gov.galaxymc.us/" : "/gov"}#/budget`;
+const moved = () => { if (!/^#\/budget\b/.test(location.hash)) return false; location.replace(GOV_BUDGET); return true; };
 function route() {
+  if (moved()) return;
   const k = (/^#\/(\w+)/.exec(location.hash) || [])[1] || "home";
   const valid = known(k) ? k : "home";
   if (valid === current && bank) return mark();
@@ -95,6 +99,7 @@ function route() {
 }
 
 async function boot() {
+  if (moved()) return;
   // Coming back from Galaxy ID: swap the one-time code in the address for this app's own sign-in
   const back = /^#\/id\/([\w-]{20,100})$/.exec(location.hash);
   if (back) {
@@ -108,7 +113,7 @@ async function boot() {
   me = info.user;
   try {
     const inst = await getJson("/api/bank/institutions");
-    runs = Boolean(inst.owner) || [...(inst.banks || []), ...(inst.networks || []), ...(inst.governments || [])].some((x) => x.runs);
+    runs = Boolean(inst.owner) || [...(inst.banks || []), ...(inst.networks || [])].some((x) => x.runs);
   } catch { runs = false; }
   current = (/^#\/(\w+)/.exec(location.hash) || [])[1] || "home";
   if (!known(current)) current = "home";

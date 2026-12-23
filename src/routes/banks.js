@@ -8,7 +8,7 @@
 //     a fee for other banks' customers at its ATMs. Customers of no bank stay with Galaxy Bank, the server's basic bank
 //     (loans and savings interest from the server, the original Galaxy Card).
 //   * A card network: banks put their cards on one. It earns up to 1% of every purchase, paid by the card's bank.
-//   * The government: property tax goes into its account.
+//   * The government is a company like these, but it's started and run in the Government app (government.js, govmanage.js).
 //   * Cards: a player can carry several. Each type pays from a different place (bank-math.js CARD_KINDS); anything a
 //     card can't cover when a charge arrives (a purchase the game approved a moment before) is owed on the card and
 //     billed with its weekly statement.
@@ -65,7 +65,7 @@ export async function government(sql) {
   return g ? { ...g, id: Number(g.id) } : null;
 }
 async function activeInst(sql, id, type = null) {
-  const [c] = await sql`SELECT * FROM companies WHERE id = ${Math.floor(Number(id) || 0)}::bigint AND status = 'active' AND institution IN ('bank', 'network', 'government')`;
+  const [c] = await sql`SELECT * FROM companies WHERE id = ${Math.floor(Number(id) || 0)}::bigint AND status = 'active' AND institution IN ('bank', 'network')`;
   if (!c || (type && c.institution !== type)) throw new HttpError(404, type === "network" ? "That card network isn't open." : type === "bank" ? "That bank isn't open." : "Not found.");
   return { ...c, id: Number(c.id), settings: instSettings(c) };
 }
@@ -75,13 +75,13 @@ const shapeProduct = (p) => ({
   network: p.network_id ? { id: Number(p.network_id), name: p.network_name || "" } : null,
 });
 
-// GET /api/bank/institutions: every bank, card network and government, with the cards each bank offers.
+// GET /api/bank/institutions: every bank and card network (the government is in the Government app, govmanage.js), with the cards each bank offers.
 export async function listInstitutions(request, env) {
   const sql = getDb(env);
   const who = await me(request, env, sql);
   const [rows, products, places, customers, mine, invites, cfg] = await Promise.all([
     sql`SELECT c.*, (SELECT count(*) FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${who.xuid || ""}::text AND m.role = 'cofounder')::int AS cof
-          FROM companies c WHERE c.institution IN ('bank', 'network', 'government') AND c.status = 'active' ORDER BY c.institution, c.name`,
+          FROM companies c WHERE c.institution IN ('bank', 'network') AND c.status = 'active' ORDER BY c.institution, c.name`,
     sql`SELECT p.*, n.name AS network_name FROM bank_card_products p LEFT JOIN companies n ON n.id = p.network_id WHERE p.deleted_at IS NULL ORDER BY p.bank_id, p.kind, p.weekly_fee_cents, p.id`,
     sql`SELECT bank_id, kind, count(*)::int AS n FROM bank_places WHERE bank_id IS NOT NULL GROUP BY bank_id, kind`,
     sql`SELECT bank_id, count(*)::int AS n FROM bank_accounts WHERE kind = 'checking' AND bank_id IS NOT NULL GROUP BY bank_id`,
@@ -91,7 +91,7 @@ export async function listInstitutions(request, env) {
   ]);
   const asked = who.xuid ? await sql`SELECT product_id, status, decided_at FROM bank_card_requests WHERE xuid = ${who.xuid}` : [];
   const owner = siteOwner(env, who.user);
-  const out = { banks: [], networks: [], governments: [] };
+  const out = { banks: [], networks: [] };
   for (const c of rows) {
     const id = Number(c.id), s = instSettings(c);
     const runs = Boolean(who.xuid) && (c.owner_xuid === who.xuid || c.cof > 0);
@@ -108,8 +108,7 @@ export async function listInstitutions(request, env) {
             requested: p.invite_only ? asked.find((a) => Number(a.product_id) === Number(p.id))?.status || null : undefined,
             invites: runs || owner ? invites.filter((i) => Number(i.product_id) === Number(p.id)).map((i) => ({ name: i.name, used: Boolean(i.used_at) })) : undefined })),
       });
-    } else if (c.institution === "network") out.networks.push({ ...base, feeBp: s.feeBp });
-    else out.governments.push(base);
+    } else out.networks.push({ ...base, feeBp: s.feeBp });
   }
   return json({
     ok: true, owner, myBank: mine ? mine.id : null, primaryBank: cfg.primaryBank ? Number(cfg.primaryBank) : null, ...out,
@@ -117,15 +116,22 @@ export async function listInstitutions(request, env) {
   });
 }
 
-// POST /api/bank/institutions { type, name, ticker, description, color }: the server owner founds a bank, card network or government.
+// POST /api/bank/institutions { type, name, ticker, description, color }: the server owner founds a bank or card network.
 export async function foundInstitution(request, env) {
   const sql = getDb(env);
   const who = linked(await me(request, env, sql));
-  if (!siteOwner(env, who.user)) throw new HttpError(403, "Only the server owner can found banks, card networks and the government.");
+  if (!siteOwner(env, who.user)) throw new HttpError(403, "Only the server owner can found banks and card networks.");
   await rateLimit(env, "POLL_LIMITER", `instfound:${who.user.id}`);
   const body = await readJson(request);
   const type = String(body.type || "");
-  if (!INSTITUTIONS[type]) throw new HttpError(400, "Pick a bank, a card network or the government.");
+  if (type === "government") throw new HttpError(400, "The government starts in the Government app: gov.galaxymc.us.");
+  if (!["bank", "network"].includes(type)) throw new HttpError(400, "Pick a bank or a card network.");
+  const c = await createInstitution(sql, who, type, body);
+  const what = { bank: "Your bank is open. Design its cards and put money in its account so it can lend.", network: "Your card network is open. Banks can now put their cards on it." }[type];
+  return json({ ok: true, id: c.id, message: `${c.name} is founded. ${what}` });
+}
+// Makes the company behind a bank, a card network or the government (govmanage.js), with its account.
+export async function createInstitution(sql, who, type, body) {
   const name = await clean(sql, body.name, 28, "Name");
   if (name.length < 3) throw new HttpError(400, "The name needs at least 3 characters.");
   const ticker = String(body.ticker || "").toUpperCase();
@@ -148,8 +154,7 @@ export async function foundInstitution(request, env) {
     const label = { bank: "opened a bank", network: "started a card network", government: "set up the government" }[type] || "started a company";
     await postTimeline(sql, { kind: "business", xuid: who.xuid, name: who.name, title: `${label}: ${name}`, detail: description || "", icon: "bank", dedupe: `biz:${c.id}` });
   }
-  const what = { bank: "Your bank is open. Design its cards and put money in its account so it can lend.", network: "Your card network is open. Banks can now put their cards on it.", government: "The government is set up. Property tax now goes into its account." }[type];
-  return json({ ok: true, id: Number(c.id), message: `${name} is founded. ${what}` });
+  return { id: Number(c.id), name };
 }
 
 // Who may manage an institution: its Founder or a Co-Founder, and the server owner. Some things are Founder-only.
@@ -162,7 +167,7 @@ async function managed(request, env, id, founderOnly = false) {
   return { sql, who, c };
 }
 
-// GET /api/bank/institutions/:id/manage: the management view for a bank, card network or government (the Galaxy Bank app)
+// GET /api/bank/institutions/:id/manage: the management view for a bank or card network (the Galaxy Bank app)
 export async function instManage(request, env, ctx, url, params) {
   const { sql, c } = await managed(request, env, params.id);
   const acct = await companyAccount(sql, c.id, c.name);
@@ -191,7 +196,7 @@ export async function instManage(request, env, ctx, url, params) {
   const open = loans.filter((l) => l.status !== "paid");
   const lent = open.reduce((a, l) => a + Math.max(0, num(l.total_cents) + num(l.fees_cents) - num(l.paid_cents)), 0);
   const s = instSettings(c);
-  // extra numbers for each kind: a bank's savings cost and business customers, a network's banks, the government's taxes
+  // extra numbers for each kind: a bank's savings cost and business customers, a network's banks
   let extra = {};
   if (c.institution === "bank") {
     const [[sv], biz] = await Promise.all([
@@ -204,11 +209,6 @@ export async function instManage(request, env, ctx, url, params) {
     const banks = await sql`SELECT b.id, b.name, count(DISTINCT p.id)::int AS types, count(k.id)::int AS cards FROM bank_card_products p JOIN companies b ON b.id = p.bank_id
                              LEFT JOIN bank_cards k ON k.product_id = p.id AND k.closed_at IS NULL WHERE p.network_id = ${id} GROUP BY b.id, b.name ORDER BY count(k.id) DESC`;
     extra = { banks: banks.map((b) => ({ id: Number(b.id), name: b.name, types: b.types, cards: b.cards })) };
-  } else if (c.institution === "government") {
-    const [[t]] = await Promise.all([sql`SELECT COALESCE(sum(paid_cents) FILTER (WHERE paid_at > now() - interval '30 days'), 0)::bigint AS paid30,
-                                              COALESCE(sum(cents - paid_cents) FILTER (WHERE status IN ('due', 'overdue')), 0)::bigint AS open,
-                                              count(*) FILTER (WHERE status = 'overdue')::int AS late, count(DISTINCT xuid) FILTER (WHERE status IN ('due', 'overdue'))::int AS payers FROM bank_tax_bills`]);
-    extra = { tax: { paid30: num(t?.paid30), open: num(t?.open), late: t?.late || 0, payers: t?.payers || 0 } };
   }
   return json({
     ok: true, id, name: c.name, ticker: c.ticker, type: c.institution, owner: c.owner_name, settings: s, ...extra,
@@ -229,7 +229,7 @@ export async function instManage(request, env, ctx, url, params) {
   });
 }
 
-// GET /api/bank/institutions/overview: every bank, network and government you run (the owner: all), with its money. The Manage page's list.
+// GET /api/bank/institutions/overview: every bank and network you run (the owner: all), with its money. The Manage page's list.
 export async function instOverview(request, env) {
   const sql = getDb(env);
   const who = linked(await me(request, env, sql));
@@ -239,7 +239,7 @@ export async function instOverview(request, env) {
                                 (SELECT COALESCE(sum(balance_cents), 0) FROM bank_accounts a WHERE a.bank_id = c.id) AS held,
                                 (SELECT count(DISTINCT COALESCE(a.xuid, 'co' || a.company_id::text)) FROM bank_accounts a WHERE a.bank_id = c.id)::int AS customers,
                                 (SELECT COALESCE(sum(GREATEST(0, l.total_cents + l.fees_cents - l.paid_cents)), 0) FROM bank_loans l WHERE l.bank_id = c.id AND l.status <> 'paid') AS lent
-                           FROM companies c WHERE c.institution IN ('bank', 'network', 'government') AND c.status = 'active'
+                           FROM companies c WHERE c.institution IN ('bank', 'network') AND c.status = 'active'
                             AND (${owner}::boolean OR c.owner_xuid = ${who.xuid} OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.xuid = ${who.xuid} AND m.role = 'cofounder'))
                           ORDER BY c.institution, c.name`;
   const [cfg] = await sql`SELECT value FROM economy_config WHERE key = 'bank'`;
@@ -263,7 +263,6 @@ export async function instSettingsSave(request, env, ctx, url, params) {
     next.reserve = intIn(b.reserve, 0, 1_000_000_000_00, cur.reserve || 0);
     next.maxLoan = intIn(b.maxLoan, 0, 1_000_000_000_00, cur.maxLoan || 0);
   } else if (c.institution === "network") next.feeBp = intIn(b.feeBp, 0, NETWORK_FEE_MAX_BP, cur.feeBp);
-  if (c.institution === "government" && cur.salesTaxBp) next.salesTaxBp = cur.salesTaxBp;   // set on the Government page
   await sql`UPDATE companies SET inst_settings = ${JSON.stringify(next)}::jsonb WHERE id = ${c.id}`;
   return json({ ok: true, settings: next, message: `${c.name} settings saved.` });
 }
@@ -271,8 +270,12 @@ export async function instSettingsSave(request, env, ctx, url, params) {
 // POST /api/bank/institutions/:id/transfer { to: gamertag }: hands the whole institution to another player (Founder or server owner).
 export async function instTransfer(request, env, ctx, url, params) {
   const { sql, who, c } = await managed(request, env, params.id, true);
-  const body = await readJson(request);
-  const target = String(body.to || "").trim().replace(/^@/, "");
+  const message = await handOver(env, sql, who, c, (await readJson(request)).to);
+  return json({ ok: true, message });
+}
+// Gives the company to another player, shares and all. The government's agencies go with it.
+export async function handOver(env, sql, who, c, to) {
+  const target = String(to || "").trim().replace(/^@/, "");
   const [p] = await sql`SELECT p.xuid, p.gamertag, u.id AS user_id FROM players p LEFT JOIN users u ON u.mc_uuid = p.uuid WHERE lower(p.gamertag) = lower(${target}) LIMIT 1`;
   if (!p) throw new HttpError(404, "No player with that gamertag has joined GalaxySMP.");
   if (p.xuid === c.owner_xuid) throw new HttpError(400, `${p.gamertag} already owns ${c.name}.`);
@@ -292,8 +295,9 @@ export async function instTransfer(request, env, ctx, url, params) {
     }
     await sql`DELETE FROM gov_officials WHERE gov_id = ${c.id} AND xuid = ${p.xuid}`;
   }
-  await tell(env, sql, p.xuid, `You now own ${c.name}`, `${who.name} handed ${c.name} (${INSTITUTIONS[c.institution]}) to you. Manage it in #Bank > Banks.`);
-  return json({ ok: true, message: `${c.name} now belongs to ${p.gamertag}.` });
+  await tell(env, sql, p.xuid, `You now own ${c.name}`, `${who.name} handed ${c.name} (${INSTITUTIONS[c.institution]}) to you. ${c.institution === "government" ? "You're the President now. Run it in the Government app." : "Manage it in #Bank > Banks."}`,
+    `inst-owner-${c.id}`, c.institution === "government" ? "/gov#/desk" : "/community#bank");
+  return `${c.name} now belongs to ${p.gamertag}.`;
 }
 
 // POST /api/bank/institutions/:id/products { id?, name, kind, color, network, weeklyFee, cashbackBp, limitPct, minScore, active }

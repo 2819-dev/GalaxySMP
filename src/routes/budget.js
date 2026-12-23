@@ -1,4 +1,4 @@
-// Government budget (#Bank > Banks > Government > Public budget, and Manage > Budget for whoever runs the government).
+// Government budget (the Government app: Budget for everybody, and the Desk for whoever runs the government).
 // Everybody can see where the government's money comes from (property tax, the stock exchange's trading tax, real
 // estate licenses...) and where it goes. Every payment the government makes has a category and a public reason.
 //   * Spending: the government pays a player or a company from its account, with a category and a reason.
@@ -23,6 +23,10 @@ const MAX_OPEN_PROJECTS = 3;   // per town
 const num = (v) => Number(v || 0);
 const siteOwner = (env, user) => Boolean(user) && isOwner(env, user.username, user.platform === "bedrock");
 
+// What officials did, for the Desk's activity list (a line in the government's, or an agency's, company log)
+export async function govLog(sql, id, actor, action, detail = "") {
+  await sql`INSERT INTO company_log (company_id, actor, action, detail) VALUES (${id}::bigint, ${actor}::text, ${action}::text, ${String(detail).slice(0, 200)}::text)`.catch(() => {});
+}
 async function leadsGov(env, sql, who, gov) {
   if (!gov) return false;
   if (siteOwner(env, who.user)) return true;
@@ -46,7 +50,7 @@ async function myTown(sql, xuid) {
 const shapeProject = (p) => ({ id: Number(p.id), town: p.town_name, townId: p.town_id == null ? null : Number(p.town_id), title: p.title, about: p.about, cents: num(p.cents),
   by: p.asked_by_name, status: p.status, answer: p.answer, at: p.created_at, decidedAt: p.decided_at, doneAt: p.done_at });
 
-// GET /api/bank/budget: the public budget
+// GET /api/government/budget: the public budget
 export async function budgetView(request, env) {
   const sql = getDb(env);
   const who = await me(request, env, sql);
@@ -98,7 +102,7 @@ export async function payFromGov(env, sql, gov, { cents, category, purpose, toKi
             VALUES (${gov.id}::bigint, ${category}::text, ${cents}::bigint, ${purpose}::text, ${toKind}::text, ${toName}::text, ${toRef}::text, ${projectId}::bigint, ${byName}::text)`;
 }
 
-// POST /api/bank/budget/spend { category, amount (cents), to: "player" | "company", name, purpose }   (whoever runs the government)
+// POST /api/government/budget/spend { category, amount (cents), to: "player" | "company", name, purpose }   (whoever runs the government)
 export async function spend(request, env) {
   const sql = getDb(env);
   const who = linked(await me(request, env, sql));
@@ -125,11 +129,12 @@ export async function spend(request, env) {
     toAcct = (await playerAccounts(sql, p.xuid)).checking.id; toName = p.gamertag; toRef = `player:${p.xuid}`; xuid = p.xuid;
   }
   await payFromGov(env, sql, gov, { cents, category, purpose, toKind: b.to === "company" ? "company" : "player", toName, toAcct, toRef, byName: who.name });
+  await govLog(sql, gov.id, who.name, "paid from the budget", `${dollars(cents)} to ${toName}: ${purpose}`);
   if (xuid) await tell(env, sql, xuid, `Payment from ${gov.name}`, `${gov.name} paid ${dollars(cents)} to ${toName}: ${purpose}.`, `gov-pay-${Date.now()}`);
   return json({ ok: true, message: `Paid ${dollars(cents)} to ${toName}. It's on the public budget under ${CAT[category]}.` });
 }
 
-// POST /api/bank/budget/projects { title, about, amount }   (a town's mayor)
+// POST /api/government/budget/projects { title, about, amount }   (a town's mayor)
 export async function propose(request, env) {
   const sql = getDb(env);
   const who = linked(await me(request, env, sql));
@@ -147,11 +152,11 @@ export async function propose(request, env) {
   if (n >= MAX_OPEN_PROJECTS) throw new HttpError(429, `${town.name} already has ${MAX_OPEN_PROJECTS} projects waiting for an answer.`);
   await sql`INSERT INTO gov_projects (town_id, town_name, title, about, cents, asked_by_xuid, asked_by_name) VALUES (${town.id}::bigint, ${town.name}::text, ${title}::text, ${about}::text, ${cents}::bigint, ${who.xuid}::text, ${who.name}::text)`;
   const runners = await sql`SELECT owner_xuid AS xuid FROM companies WHERE id = ${gov.id} UNION SELECT xuid FROM company_members WHERE company_id = ${gov.id} AND role = 'cofounder'`;
-  await tell(env, sql, runners.map((r) => r.xuid), "Town project request", `${town.name} asks ${dollars(cents)} for "${title}". Answer it in the Galaxy Bank app > Manage > Budget.`, `gov-proj-${town.id}`);
+  await tell(env, sql, runners.map((r) => r.xuid), "Town project request", `${town.name} asks ${dollars(cents)} for "${title}". Answer it on the Desk in the Government app.`, `gov-proj-${town.id}`, "/gov#/desk");
   return json({ ok: true, message: `Sent to ${gov.name}. Everybody can see the request on the public budget, and you'll hear back when they answer.` });
 }
 
-// POST /api/bank/budget/projects/:id { action: "fund" | "decline" | "done", answer }
+// POST /api/government/budget/projects/:id { action: "fund" | "decline" | "done", answer }
 export async function projectAction(request, env, ctx, url, params) {
   const sql = getDb(env);
   const who = linked(await me(request, env, sql));
@@ -171,7 +176,8 @@ export async function projectAction(request, env, ctx, url, params) {
   if (b.action === "decline") {
     const [ok] = await sql`UPDATE gov_projects SET status = 'declined', answer = ${answer}::text, decided_by = ${who.name}::text, decided_at = now() WHERE id = ${Number(p.id)} AND status = 'proposed' RETURNING id`;
     if (!ok) throw new HttpError(409, "That request was already answered.");
-    await tell(env, sql, p.asked_by_xuid, "Project declined", `${gov.name} declined "${p.title}"${answer ? `: ${answer}` : "."}`, `gov-proj-${p.id}`);
+    if (gov) await govLog(sql, gov.id, who.name, "declined a town project", `${p.town_name}: ${p.title}`);
+    await tell(env, sql, p.asked_by_xuid, "Project declined", `${gov.name} declined "${p.title}"${answer ? `: ${answer}` : "."}`, `gov-proj-${p.id}`, "/gov#/budget");
     return json({ ok: true, message: "Declined. The mayor was told." });
   }
   if (b.action !== "fund") throw new HttpError(400, "Unknown action.");
@@ -185,13 +191,14 @@ export async function projectAction(request, env, ctx, url, params) {
     await sql`UPDATE gov_projects SET status = 'proposed', answer = '', decided_by = NULL, decided_at = NULL WHERE id = ${Number(p.id)} AND status = 'funded'`;
     throw e;
   }
-  await tell(env, sql, p.asked_by_xuid, "Project funded", `${gov.name} funded "${p.title}" with ${dollars(num(p.cents))}. It's in your checking, for the project. Mark it done in #Bank when it's built.`, `gov-proj-${p.id}`);
+  await govLog(sql, gov.id, who.name, "funded a town project", `${p.town_name}: ${p.title}, ${dollars(num(p.cents))}`);
+  await tell(env, sql, p.asked_by_xuid, "Project funded", `${gov.name} funded "${p.title}" with ${dollars(num(p.cents))}. It's in your checking, for the project. Mark it as built in the Government app > Budget when it's done.`, `gov-proj-${p.id}`, "/gov#/budget");
   return json({ ok: true, message: `Funded: ${dollars(num(p.cents))} went to ${p.asked_by_name}'s checking for ${p.town_name}.` });
 }
 
 export const routes = [
-  ["GET", "/api/bank/budget", budgetView],
-  ["POST", "/api/bank/budget/spend", spend],
-  ["POST", "/api/bank/budget/projects", propose],
-  ["POST", "/api/bank/budget/projects/:id", projectAction],
+  ["GET", "/api/government/budget", budgetView],
+  ["POST", "/api/government/budget/spend", spend],
+  ["POST", "/api/government/budget/projects", propose],
+  ["POST", "/api/government/budget/projects/:id", projectAction],
 ];

@@ -266,6 +266,7 @@ async function setEntity(sql, c, entity, by) {
 }
 
 // ---------- the desk ----------
+const govNote = async (sql, who, action, detail) => { const gov = await government(sql); if (gov) await logCo(sql, gov.id, who.name, action, detail); };
 const filer = (f) => ({ xuid: f.xuid, name: f.name, user: { id: f.user_id } });
 const heldBack = (env, sql, f, why) => giveBack(env, sql, filer(f), num(f.fee_cents) + num(f.seed_cents), `Government: ${f.co_name} ${why}, your money back`);
 // POST /api/government/filings/:id { action: "approve" | "deny" | "withdraw", answer }
@@ -292,6 +293,7 @@ export async function decide(request, env, ctx, url, params) {
   const E = ENTITIES[f.entity], tag = `filing-${id}`;
   if (body.action === "deny") {
     await claim("denied", answer);
+    await govNote(sql, who, "denied a company", f.co_name);
     await heldBack(env, sql, f, "application denied");
     await tell(env, sql, f.xuid, `${f.co_name}: not approved`, `${answer || "The government said no."} Your money is on its way back.`, tag, APP);
     return json({ ok: true, message: `Denied. ${f.name} gets the money back.` });
@@ -318,6 +320,7 @@ export async function decide(request, env, ctx, url, params) {
     if (!(e instanceof HttpError)) await sql`UPDATE co_filings SET status = 'pending', decided_at = NULL, decided_by = '', answer = '' WHERE id = ${id} AND status = 'approved'`;
     throw e;
   }
+  await govNote(sql, who, "approved a company", `${f.co_name}, ${E.name}`);
   await feeToGov(sql, id, num(f.fee_cents), `${E.short} filing: ${f.co_name}`);
   const number = filingNumber(f.entity, companyId);
   await tell(env, sql, f.xuid, `${f.co_name} is approved`, `It's ${f.entity === "llc" ? "an LLC" : "a corporation"} now, No. ${number}.${answer ? ` ${answer}` : ""}${f.kind === "formation" ? " Open its bank account next, so it can take payments." : ""}`, tag, APP);

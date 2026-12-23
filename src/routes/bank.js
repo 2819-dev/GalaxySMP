@@ -318,7 +318,8 @@ export async function overview(request, env) {
       plots: plots.map((p) => ({ id: p.id, label: p.label || p.kind, area: plotArea(p), tax: plotTax(plotArea(p), { freeArea: cfg.taxFreeArea, ratePerBlock: cfg.taxRate }) })),
       startsAt: taxStart?.value || null,
     },
-    companies: companies.map((c) => {
+    // (the government's and its agencies' money is in the Government app)
+    companies: companies.filter((c) => !["government", "agency"].includes(c.institution)).map((c) => {
       const a = coAccounts.find((x) => Number(x.company_id) === Number(c.id));
       return { id: Number(c.id), name: c.name, ticker: c.ticker, founder: Boolean(c.founder), institution: c.institution || null, balance: num(a?.balance_cents), number: a?.number || null };
     }),
@@ -577,7 +578,7 @@ export async function companyMove(request, env, ctx, url, params) {
   const cents = amountOf(body.amount);
   const out = body.direction === "out";
   const c = await runsCompany(sql, who, params.id, out);
-  if (out && c.institution === "agency") throw new HttpError(403, "An agency's money belongs to the government. Return it there from the Government page.");
+  if (out && c.institution === "agency") throw new HttpError(403, "An agency's money belongs to the government. Return it there from the Government app.");
   if (!out) await assertBanked(sql, c.id, c.name);
   const acct = await companyAccount(sql, c.id, c.name);
   const { checking } = await playerAccounts(sql, who.xuid);

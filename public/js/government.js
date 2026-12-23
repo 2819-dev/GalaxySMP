@@ -2,7 +2,6 @@
 // your papers, the budget, and the desk where officials run it all. Rules come from /js/gov-math.js, the file the server uses.
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { money, moneyExact } from "/js/money.js";
-import { icon } from "/js/bank-icons.js";
 import { AGENCY_KINDS, KIND_KEYS, POWERS, POWER_KEYS, TITLES, LAW_CATEGORIES, VOTE_DAYS, MIN_VOTES, MAX_LAW_FINE, MAX_LAW_JAIL, MAX_SERVICE_FEE, MAX_SALARY, MAX_FUNDING } from "/js/gov-math.js";
 
 const API = "/api/government";
@@ -21,8 +20,8 @@ function timeLeft(d) {
   return `${plural(Math.round(min / 1440), "day")} left`;
 }
 
-// ctx: { toast, redraw(), go(page) = opens a page of the app, budget(view) = draws the public budget }
-export function governmentPage({ toast, redraw, go, budget }) {
+// ctx: { toast, redraw(), go(page) = opens a page of the app, startInto(el, owner) = the page before there is a government }
+export function governmentPage({ toast, redraw, go, startInto }) {
   let gov = null, sub = "home", agencyId = null, agency = null;
 
   const btn = (text, onclick, kind = "secondary") => h("button", { type: "button", class: `btn btn-${kind} btn-sm`, text, onclick });
@@ -62,13 +61,10 @@ export function governmentPage({ toast, redraw, go, budget }) {
   function view(el) {
     if (!gov) { el.append(empty("Loading…")); load(); return; }
     if (gov.error) { el.append(empty(gov.error)); return; }
-    if (!gov.government) {
-      el.append(empty(gov.owner ? "There's no government yet. Set one up in Galaxy Bank (Banks > Found one), then open its agencies here." : "There's no government yet. When the server owner sets one up, it shows here."));
-      return;
-    }
+    if (!gov.government) { startInto(el, gov.owner); return; }
     if (agencyId) { agencyView(el); return; }
-    if (!gov.linked && sub !== "budget") el.append(h("p", { class: "sx-warn", text: "Link your Minecraft account to vote, sign petitions and ask for papers." }));
-    ({ home, agencies, laws, petitions, budget })[sub](el);
+    if (!gov.linked) el.append(h("p", { class: "sx-warn", text: "Link your Minecraft account to vote, sign petitions and ask for papers." }));
+    ({ home, agencies, laws, petitions })[sub](el);
   }
 
   function home(el) {
@@ -154,6 +150,8 @@ export function governmentPage({ toast, redraw, go, budget }) {
     el.append(section("The team", agency.team.length ? h("div", { class: "gv-people" }, ...agency.team.map((t) => person(t.name, t.title))) : empty("Nobody works here yet."),
       agency.jobs.length ? h("p", { class: "gv-text", text: `Hiring: ${agency.jobs.map((j) => `${j.title} (${money(j.wage)})`).join(", ")}` }) : null,
       acts(agency.jobs.length ? link("Apply for a job", `${BIZ}/c/${id}`) : null, lead ? link("Hire and pay people", `${BIZ}/m/${id}/team`) : null)));
+    if (lead && agency.money?.length) el.append(section("Its money", h("div", { class: "bk-tx" }, ...agency.money.map((t) => h("div", { class: "bk-txrow" }, h("div", { class: "bk-txmain" }, h("b", { text: t.memo }), h("span", { class: "sx-sub", text: fmtDate(t.at) })),
+      h("b", { class: t.cents > 0 ? "sx-up" : "", text: `${t.cents > 0 ? "+" : "−"}${money(Math.abs(t.cents))}` }))))));
     if (lead) el.append(section("Run this agency", h("div", { class: "gv-tools" },
       tool(a.open ? "Close for now" : "Open", a.open ? "People can't apply while it's closed" : "Take applications again", () => tap(`/agencies/${id}`, { open: !a.open })),
       tool("Edit details", "Hours, place, colour, about", () => editDialog(a, top)),
@@ -274,20 +272,38 @@ export function governmentPage({ toast, redraw, go, budget }) {
     if (done.length) el.append(section("Answered", h("div", { class: "sx-list" }, ...done.map(petitionCard))));
   }
 
-  // ---------- the officials' desk ----------
-  function deskView(el) {
-    const mine = gov.agencies.filter((a) => a.role), g = gov.government;
-    if (gov.me.title) el.append(h("p", { class: "sx-desc", text: `You're ${gov.me.title} of ${g.name}.` }));
-    const tools = [has("agencies") ? tool("Open an agency", "DMV, police, courts, schools, anything", createDialog) : null, gov.me.leader ? tool("Appoint an official", "Give someone a title, powers and a salary", () => officialDialog(null)) : null,
-      has("laws") ? tool("Write a law", "Put it to a vote", lawDialog) : null, has("petitions") ? tool("Post a notice", "Everyone sees it on the Overview", () => noticeDialog(null)) : null, has("taxes") ? tool("Set the taxes", "Sales tax and property tax", taxDialog) : null,
-      has("budget") ? tool("Spend the budget", "Pay people and fund town projects", () => go("budget")) : null].filter(Boolean);
-    if (tools.length) el.append(h("div", { class: "gv-tools" }, ...tools));
-    if (mine.length) el.append(section("Your agencies", h("div", { class: "gv-grid" }, ...[...mine].sort((a, b) => (b.waiting || 0) - (a.waiting || 0)).map(agencyCard))));
-    if (gov.me.powers.length) el.append(section("Officials", gov.officials.length ? h("div", { class: "sx-list" }, ...gov.officials.map((o) => h("article", { class: "gv-card" },
-      h("div", { class: "gv-top" }, h("b", { text: o.name }), h("span", { class: "gv-badge gv-off", text: o.title })), h("p", { class: "gv-text", text: o.powers.length ? o.powers.map((k) => POWERS[k]).join(", ") : "No powers, just the title" }),
-      small(o.salary ? `${money(o.salary)} a week` : "Not paid", `since ${fmtDate(o.since)}`),
-      gov.me.leader ? acts(btn("Edit", () => officialDialog(o)), btn("Remove", () => ask(`Remove ${o.name}?`, `They stop being ${o.title}.`, "Remove", "/officials", { name: o.name, remove: true }))) : null)))
-      : empty("No officials yet. The President does everything alone."), gov.me.leader ? h("p", { class: "gv-sub", text: "To make someone else President, hand the government over in Galaxy Bank > Manage." }) : null));
+  // ---------- parts of the officials' desk (/gov/desk.js) ----------
+  const leader = () => Boolean(gov?.me?.leader);
+  // what this official can do, as big buttons
+  function toolsInto(el) {
+    const tools = [has("laws") ? tool("Write a law", "Put it to a vote", lawDialog) : null, has("petitions") ? tool("Post a notice", "Everyone sees it on the Government page", () => noticeDialog(null)) : null,
+      has("budget") ? tool("Spend the budget", "Pay people and fund town projects", () => go("budget")) : null, has("taxes") ? tool("Set the taxes", "Sales tax and property tax", taxDialog) : null,
+      has("agencies") ? tool("Open an agency", "DMV, police, courts, schools, anything", createDialog) : null, leader() ? tool("Appoint an official", "Give someone a title, powers and a salary", () => officialDialog(null)) : null].filter(Boolean);
+    if (tools.length) el.append(section("Do something", h("div", { class: "gv-tools" }, ...tools)));
+  }
+  // every agency this person works for, with how it's doing when `stats` (GET /overview) is there
+  function agenciesInto(el, stats) {
+    const mine = gov.agencies.filter((a) => a.role), by = new Map((stats || []).map((x) => [x.id, x]));
+    const wait = (hours) => (hours == null ? "–" : hours < 1 ? "under an hour" : hours < 48 ? plural(Math.round(hours), "hour") : plural(Math.round(hours / 24), "day"));
+    if (has("agencies")) el.append(acts(btn("Open an agency", createDialog, "primary")));
+    if (!mine.length) { el.append(empty("No agencies yet.")); return; }
+    el.append(h("div", { class: "sx-list" }, ...[...mine].sort((a, b) => (b.waiting || 0) - (a.waiting || 0)).map((a) => {
+      const x = by.get(a.id), missing = x ? [!x.head && "a director", !x.staff && "a team"].filter(Boolean) : [];
+      return h("article", { class: "gv-card" }, h("div", { class: "gv-head" }, tile(a), h("div", { class: "gv-main" }, h("b", { text: a.name }), h("span", { class: "gv-sub" }, h("i", { class: `gv-dot${a.open ? " gv-on" : ""}`, "aria-hidden": "true" }), [a.open ? "Open" : "Closed", a.head ? `Director: ${a.head}` : "No director"].join(" · "))),
+          a.waiting ? h("span", { class: "gv-count", title: "Waiting for an answer", text: String(a.waiting) }) : null),
+        x ? h("div", { class: "gv-facts" }, fact("In its account", money(x.balance), moneyExact(x.balance)), fact("Came in, 30 days", money(x.income)), fact("Answered, 30 days", String(x.answered)), fact("Usual wait", wait(x.hours)), fact("Team", plural(x.staff, "person", "people")),
+          x.oldest ? fact("Longest waiting", `since ${fmtDate(x.oldest)}`) : null) : null,
+        missing.length ? h("p", { class: "gv-sub", text: `Still needs ${missing.join(" and ")}.` }) : null,
+        acts(btn("Open", () => { go("agencies"); openAgency(a.id); }, "primary"), missing.includes("a director") && has("agencies") ? btn("Pick a director", () => headDialog(a)) : null, a.role === "lead" ? link("Hire and pay people", `${BIZ}/m/${a.id}/team`) : null));
+    })));
+  }
+  function officialsInto(el) {
+    if (leader()) el.append(acts(btn("Appoint an official", () => officialDialog(null), "primary")));
+    el.append(h("div", { class: "sx-list" }, h("article", { class: "gv-card" }, h("div", { class: "gv-top" }, h("b", { text: gov.government.president }), h("span", { class: "gv-badge gv-good", text: "President" })), h("p", { class: "gv-text", text: "Can do everything." })),
+      ...gov.officials.map((o) => h("article", { class: "gv-card" },
+        h("div", { class: "gv-top" }, h("b", { text: o.name }), h("span", { class: "gv-badge gv-off", text: o.title })), o.powers.length ? h("ul", { class: "gco-list" }, ...o.powers.map((k) => h("li", { text: POWERS[k] }))) : h("p", { class: "gv-text", text: "No powers, just the title." }),
+        small(o.salary ? `${money(o.salary)} a week` : "Not paid", `since ${fmtDate(o.since)}`),
+        leader() ? acts(btn("Edit", () => officialDialog(o)), btn("Remove", () => ask(`Remove ${o.name}?`, `They stop being ${o.title}.`, "Remove", "/officials", { name: o.name, remove: true }))) : null))));
   }
   function officialDialog(o) {
     const name = input("gv-oname", { placeholder: "Gamertag", value: o?.name, disabled: Boolean(o) }), title = input("gv-otitle", { maxlength: 32, value: o?.title, list: "gv-titles", placeholder: "Vice President" }), salary = dollarsField("gv-osal", o?.salary);
@@ -311,14 +327,6 @@ export function governmentPage({ toast, redraw, go, budget }) {
     view, reset() { gov = null; agencyId = null; agency = null; }, open(k) { sub = k; agencyId = null; agency = null; }, load, data: () => gov,
     // parts other pages of the app show: what I asked the agencies for (My ID), and the officials' tools (Desk)
     papersInto(el) { if (ready()) el.append(section("Papers I asked for", ...(gov.requests.length ? [h("div", { class: "sx-list" }, ...gov.requests.map((r) => requestCard(r)))] : [empty("None yet. The agencies offer papers like permits and inspections."), acts(btn("See the agencies", () => go("agencies")))]))); },
-    deskInto(el) { if (ready()) deskView(el); },
+toolsInto, agenciesInto, officialsInto, has, leader, lawDialog, noticeDialog, officialDialog,
   };
-}
-
-// Where the Government app lives (galaxymc.us/gov is the same app, where you're already signed in)
-export const GOV_APP = /^(biz|bank)\.galaxymc\.us$/.test(location.hostname) ? "https://gov.galaxymc.us/" : "/gov";
-// The card that leads to the app from Banks and Home
-export function governmentCard(name, color) {
-  return h("a", { class: "gv-agency gv-lead", style: `--cc:${color || "#2457eb"}`, href: `${GOV_APP}#/government`, target: "_blank", rel: "noopener" }, h("span", { class: "gv-tile" }, icon("bank", 22)),
-    h("span", { class: "gv-main" }, h("b", { text: name || "Government" }), h("span", { class: "gv-sub", text: "Opens the Government app: your ID, license and cars, companies, laws and agencies" })));
 }

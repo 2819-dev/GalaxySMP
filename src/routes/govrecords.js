@@ -67,7 +67,7 @@ export async function mine(request, env) {
   return json({ ok: true, linked: Boolean(x), name: who.name, head: headUrlFor(p), id: shapeId(id), idNeeded: desk, idFee: ID_FEE, record: r?.data || null, updatedAt: r?.updated_at || null, canLookUp: see.dmv || see.police });
 }
 
-// GET /api/government/records?name=: look a player up (DMV, police and court teams, and the government)
+// GET /api/government/records?name=: look a player up, or { matches } for a part of a name (DMV, police and court teams, and the government)
 export async function lookUp(request, env, ctx, url) {
   const { sql, who } = await start(request, env);
   const see = await clerk(env, sql, who);
@@ -80,7 +80,13 @@ export async function lookUp(request, env, ctx, url) {
     UNION ALL SELECT i.xuid, i.name FROM gov_ids i WHERE i.number = upper(${name})
     UNION ALL SELECT r.xuid, p.gamertag FROM gov_records r JOIN players p ON p.xuid = r.xuid WHERE r.data->'license'->>'number' = upper(${name}) OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(r.data->'cars', '[]'::jsonb)) c WHERE upper(c->>'plate') = upper(${name}))
     LIMIT 1`;
-  if (!p) throw new HttpError(404, "Nobody has that gamertag, ID number, license number or plate.");
+  if (!p) {   // part of a name: whoever it could be, to pick from
+    const like = name.length < 2 ? [] : await sql`SELECT p.xuid, p.gamertag, p.head_at, p.gamerpic_at, i.number FROM players p LEFT JOIN gov_ids i ON i.xuid = p.xuid
+       WHERE position(lower(${name}) IN lower(p.gamertag)) > 0 OR (${/^id-\w/i.test(name)}::boolean AND position(upper(${name}) IN i.number) = 1)
+       ORDER BY position(lower(${name}) IN lower(p.gamertag)), p.gamertag LIMIT 12`;
+    if (!like.length) throw new HttpError(404, "Nobody has that gamertag, ID number, license number or plate.");
+    return json({ ok: true, matches: like.map((m) => ({ name: m.gamertag, head: headUrlFor(m), number: m.number || "" })) });
+  }
   const [[h], [id], [r], waiting] = await Promise.all([
     sql`SELECT xuid, head_at, gamerpic_at FROM players WHERE xuid = ${p.xuid}`,
     sql`SELECT * FROM gov_ids WHERE xuid = ${p.xuid}`, sql`SELECT data, updated_at FROM gov_records WHERE xuid = ${p.xuid}`,

@@ -28,14 +28,27 @@ export const fineRow = (f) => h("article", { class: "gv-card" },
   h("div", { class: "gv-top" }, h("b", { text: f.reason || "Fine" }), h("b", { class: "gv-price", text: money(f.cents) })),
   h("span", { class: "gv-sub", text: `No. ${f.id}${f.due ? ` · pay by ${date(f.due)}` : ""}` }));
 
-// ctx: { toast, redraw, link(route) }
+const row = (title, about, href, label) => h("a", { class: "gme-do", href }, h("span", { class: "gv-main" }, h("b", { text: title }), about ? h("span", { class: "gv-sub", text: about }) : null), h("span", { class: "gme-go", text: label }));
 export function mePage({ toast, redraw, gov }) {
-  let d = null;
-  const load = async () => { try { d = await getJson("/api/government/me"); } catch (e) { d = { error: e.message }; } redraw(); };
+  let d = null, biz = null;
+  const load = async () => {
+    try { [d, biz] = await Promise.all([getJson("/api/government/me"), getJson("/api/government/business").catch(() => null)]); } catch (e) { d = { error: e.message }; }
+    redraw();
+  };
+  // what this player has to do, or can: filings, votes, the government itself (its owner)
+  function todo() {
+    const g = gov.data(), list = [];
+    if (g?.owner && !g.government) list.push(row("Start the government", "Name it, pick its agencies, and it's running.", "#/government", "Start"));
+    for (const c of biz?.companies || []) if (["due", "late", "stopped"].includes(c.standing)) list.push(row(`File for ${c.name}`, c.standing === "stopped" ? "It can't sell until you file." : c.standing === "late" ? "It's late. File soon, or its sales stop." : "Its report or tax return is due.", `#/companies/${c.id}`, "File"));
+    for (const l of (g?.laws || []).filter((x) => x.status === "voting" && x.myVote === null)) list.push(row(`Vote: ${l.title}`, l.body.length > 90 ? `${l.body.slice(0, 90)}…` : l.body, "#/laws", "Vote"));
+    return list;
+  }
   function view(el) {
     if (!d) { el.append(empty("Loading…")); load(); return; }
     if (d.error) { el.append(empty(d.error)); return; }
     if (!d.linked) { el.append(h("p", { class: "sx-warn", text: "Link your Minecraft account first (galaxymc.us > Account > Link) to see your ID and records." })); return; }
+    const list = todo();
+    if (list.length) el.append(section("For you", h("div", { class: "gme-list" }, ...list)));
     const r = d.record || {}, me = { name: d.name, head: d.head };
     const cards = [];
     cards.push(d.id ? idCard(me, d.id) : h("article", { class: "gid gid-none" }, h("b", { text: "No ID yet" }),
@@ -50,7 +63,7 @@ export function mePage({ toast, redraw, gov }) {
     gov.papersInto(el);
     if (d.updatedAt) el.append(h("p", { class: "gv-sub", text: `From the game, ${new Date(d.updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Changes show here within a minute or two while the server is on.` }));
   }
-  return { view, reset() { d = null; }, canLookUp: () => Boolean(d?.canLookUp) };
+  return { view, reset() { d = null; } };
 }
 
 export function recordsPage({ toast, redraw }) {
@@ -67,10 +80,15 @@ export function recordsPage({ toast, redraw }) {
     } }] });
   };
   function view(el) {
-    const q = h("input", { class: "input", placeholder: "Gamertag, ID number, license or plate", "aria-label": "Who to look up", maxlength: 32, value: last, autocomplete: "off" });
+    const q = h("input", { class: "input", placeholder: "Gamertag (or part of it), ID, license or plate", "aria-label": "Who to look up", maxlength: 32, value: last, autocomplete: "off" });
     el.append(h("form", { class: "gv-check", onsubmit: (e) => { e.preventDefault(); if (q.value.trim()) find(q.value.trim()); } }, q, h("button", { type: "submit", class: "btn btn-primary btn-sm", text: "Look up" })));
     if (!res) { el.append(empty("Look a player up to see their ID, license and cars. What you see depends on where you work.")); return; }
     if (res.error) { el.append(empty(res.error)); return; }
+    if (res.matches) {
+      el.append(section("Who do you mean?", h("div", { class: "gv-grid" }, ...res.matches.map((m) => h("button", { type: "button", class: "gv-agency", onclick: () => find(m.name) }, m.head ? h("img", { class: "gid-pic", src: m.head, alt: "", width: 46, height: 46, onerror: (e) => { e.target.hidden = true; } }) : null,
+        h("span", { class: "gv-main" }, h("b", { text: m.name }), h("span", { class: "gv-sub", text: m.number || "No ID" })))))));
+      return;
+    }
     const p = res.person, r = p.record, can = res.can.dmv && !res.can.self, L = "/api/government/records/license", I = "/api/government/records/id";
     const who = { name: p.name, head: p.head };
     el.append(h("div", { class: "gid-grid" },

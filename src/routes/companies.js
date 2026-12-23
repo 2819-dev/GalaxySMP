@@ -241,7 +241,7 @@ export async function setIndustry(request, env, ctx, url, params) {
 export async function dissolve(request, env, ctx, url, params) {
   const { sql, who, c } = await leaders(request, env, params, true);
   const body = await readJson(request);
-  if (c.institution === "agency") throw new HttpError(400, "Close a government agency from the Government page in Galaxy Bank.");
+  if (c.institution === "agency") throw new HttpError(400, "Close a government agency in the Government app.");
   if (String(body.confirm || "").toUpperCase() !== c.ticker) throw new HttpError(400, `Type the ticker (${c.ticker}) to confirm.`);
   if (Date.now() < new Date(c.created_at).getTime() + FOUNDER_LOCK_DAYS * 864e5) throw new HttpError(403, `A company can be dissolved after its first ${FOUNDER_LOCK_DAYS} days.`);
   const fresh = await loadActive(sql, Number(c.id));
