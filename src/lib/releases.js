@@ -2549,6 +2549,13 @@ Your 2026 Wrapped and your past recaps all have the new design. Watch them at ga
     title: "Galaxy Wrapped: finishing touches",
     body: "Galaxy Wrapped now opens with your year in big glossy pieces and a burst of light. Card titles and questions sit in bold white ovals, headlines are larger, and the share picture matches.",
   },
+  {
+    id: "2026-12-23-blub-original-look",
+    title: "Blubs have their original look back",
+    body: `Blubs look the way they used to again: the simple, square body with the sleepy face. Your Blubs keep their names, levels and homes.
+
+**Needs the update:** this uses **icons pack 1.67.0** and **blocks pack 1.0.69** (both in the new GalaxySMP.mcaddon).`,
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).

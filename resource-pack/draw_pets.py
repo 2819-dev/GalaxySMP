@@ -1,4 +1,4 @@
-"""Draws the GalaxySMP pets: Dumpling (8 colours) and Blub - textures AND models, from one place.
+"""Draws the GalaxySMP Dumplings (8 colours) - textures AND models, from one place.
 
     python3 draw_pets.py            (run from resource-pack/; writes src/textures/entity/*.png and src/models/entity/*.geo.json)
 
@@ -142,129 +142,10 @@ def dumplings():
 
 
 # ======================================================================================================== BLUB
-BLUB_BONES = {"root": (None, (0, 0, 0)), "body": ("root", (0, 2, 0)), "ear1": ("body", (-2.5, 12, 0)), "ear2": ("body", (2.5, 12, 0)),
-              "leg1": ("root", (-3, 2, -4)), "leg2": ("root", (3, 2, -4)), "leg3": ("root", (-3, 2, 4)), "leg4": ("root", (3, 2, 4))}
-BL_BLUE = [hx("#9fdcff"), hx("#4ea6f0"), hx("#3f78dc"), hx("#2a449e")]      # space blue: shadows slide to indigo
-BL_TEAL = [hx("#c4fff6"), hx("#5fe3dc"), hx("#35b3cf"), hx("#2a79b4")]      # the teal belly
-BL_FLUFF = [hx("#ffffff"), hx("#e9fbff"), hx("#bfe6f7"), hx("#8cb4e0")]     # fluffy cheeks and tail
-EAR_IN = [hx("#ffc2f3"), hx("#ff8ee0"), hx("#d46bff")]                      # inner ears: pink fading to violet
-
-
-def star4(reg, cx, cy, core=WHITE, arm=CYAN):
-    """A little 4-point star with a 2 x 2 heart: top left pixel is (cx, cy)."""
-    for dx in (0, 1):
-        for dy in (0, 1):
-            reg.px(cx + dx, cy + dy, core)
-    for ax, ay in ((-1, 0), (-1, 1), (2, 0), (2, 1), (0, -1), (1, -1), (0, 2), (1, 2)):
-        reg.tint(cx + ax, cy + ay, arm, 0.55)
-
-
+# The Blub is the ORIGINAL art too (the owner prefers it): src/textures/entity/galaxysmp_blub.png and src/models/entity/blub.geo.json
+# are not drawn by any script any more. Do not redraw them.
 def blub():
-    cv = Canvas(64, 32)
-    body = cv.box(0, 0, 10, 8, 12, "body")
-    def slim(nm, w, d):
-        return {"north": cv.alloc(w, 1, nm + ".n"), "south": cv.alloc(w, 1, nm + ".s"), "east": cv.alloc(d, 1, nm + ".e"), "west": cv.alloc(d, 1, nm + ".w")}
-    cap, plate = slim("cap", 8, 10), slim("plate", 8, 10)
-    cap["up"] = cv.alloc(8, 10, "cap.up")
-    muzzle = cv.box(None, None, 4, 3, 1, "muzzle")
-    cheek = cv.box(None, None, 1, 2, 2, "cheek")
-    ear_b, ear_t = cv.box(None, None, 3, 3, 2, "ear_base"), cv.box(None, None, 3, 2, 2, "ear_tip")
-    tail = cv.box(None, None, 4, 4, 2, "tail")
-    leg, toe = cv.box(None, None, 3, 2, 3, "leg"), cv.box(None, None, 3, 1, 1, "toe")
-    PINK_ = hx(PINK)
-
-    def belly(reg):
-        """The teal belly: the bottom two rows, with a little wave on its upper edge."""
-        for x in range(reg.w):
-            top = 6 if (x % 4 in (1, 2)) else 7
-            for y in range(top, 8):
-                reg.px(x, y, BL_TEAL[1] if y < 7 else BL_TEAL[2])
-    # --- main body: blue, lit from the top left, a teal belly, a tiny constellation on each side
-    lit_box(body, BL_BLUE)
-    body["up"].fill(BL_BLUE[0]); body["down"].fill(BL_TEAL[2])
-    for f in ("east", "west", "north", "south"):
-        body[f].speckle(BL_BLUE[0], 3, f"blub{f}", only_over=BL_BLUE[1])
-        belly(body[f])
-    body["east"].hline(0, 0, 11, BL_BLUE[0])
-    body["west"].hline(0, 0, 11, BL_BLUE[1])
-    constellation(body["east"], [(3, 2), (5, 3), (8, 2)], "#cfeaff", "#3f78dc")
-    constellation(body["west"], [(8, 2), (6, 3), (3, 2)], "#cfeaff", "#3158c0")
-    constellation(body["south"], [(2, 2), (4, 1), (7, 3)], "#cfeaff", "#3158c0")
-    # --- the face on the front (10 x 8): tall glossy eyes, blush; the muzzle cube sits in the middle
-    f = body["north"]
-    f.fill(BL_BLUE[1]); f.hline(0, 0, 9, BL_BLUE[0]); f.vline(0, 1, 5, BL_BLUE[0])
-    f.speckle(BL_BLUE[0], 2, "blubfront", only_over=BL_BLUE[1])
-    belly(f)
-    for ex in (1, 7):
-        f.rect(ex, 2, ex + 1, 4, EYE)
-        f.px(ex, 2, WHITE); f.px(ex, 3, hx("#d9ecff")); f.px(ex + 1, 4, hx("#3a56d0"))   # a big highlight on the top left, a blue glint bottom right
-        f.px(ex + 1, 2, EYE2)
-    for bx in (1, 2, 7, 8):
-        f.px(bx, 5, mix(BL_BLUE[1], PINK_, 0.6))
-    # --- muzzle: a lighter bump with a pink nose and a little smile
-    lit_box(muzzle, BL_FLUFF)
-    m = muzzle["north"]
-    m.fill(BL_FLUFF[1]); m.hline(0, 0, 3, BL_FLUFF[0])
-    m.sprite(0, 0, [".PP.", "m..m", ".mm."], {"P": PINK_, "m": hx("#6f8fd8")})
-    # --- cheeks: fluffy tufts with a blush on the outside
-    CH = [hx("#e4f6ff"), hx("#c3e6fb"), hx("#93bcee"), hx("#6f8fd8")]
-    lit_box(cheek, CH)
-    cheek["east"].fill(CH[1]); cheek["west"].fill(CH[1]); cheek["north"].fill(CH[1])
-    for side in ("east", "west"):
-        cheek[side].px(1, 1, mix(CH[1], PINK_, 0.55)); cheek[side].px(0, 1, mix(CH[1], PINK_, 0.35)); cheek[side].px(0, 0, CH[0])
-    # --- the soft cap on top and the plate below: the body's own blue and teal
-    for part, col in ((cap, BL_BLUE), (plate, BL_TEAL)):
-        part["north"].fill(col[1]); part["east"].fill(col[1]); part["south"].fill(col[2]); part["west"].fill(col[2])
-    cap["north"].fill(mix(BL_BLUE[1], BL_BLUE[0], 0.4)); cap["east"].fill(mix(BL_BLUE[1], BL_BLUE[0], 0.4))
-    cap["up"].fill(BL_BLUE[0]); cap["up"].speckle(BL_BLUE[1], 6, "blubcap", only_over=BL_BLUE[0])
-    star4(cap["up"], 3, 6)                                        # a glowing star on the forehead (the front is the bottom of this picture)
-    constellation(cap["up"], [(1, 1), (3, 2), (5, 1), (6, 3)], STAR, "#7fc2ff")
-    # --- ears: blue outside, pink inside, a glowing cyan tip
-    for part in (ear_b, ear_t):
-        lit_box(part, BL_BLUE)
-        part["south"].fill(BL_BLUE[2]); part["east"].fill(BL_BLUE[1]); part["west"].fill(BL_BLUE[2])
-    ear_b["north"].fill(BL_BLUE[0]); ear_b["north"].vline(1, 0, 2, EAR_IN[1]); ear_b["north"].px(1, 0, EAR_IN[0]); ear_b["north"].px(1, 2, EAR_IN[2])
-    ear_t["north"].fill(BL_BLUE[0]); ear_t["north"].vline(1, 0, 1, EAR_IN[2]); ear_t["north"].px(1, 0, EAR_IN[1])
-    ear_t["up"].fill(hx("#d8fbff")); ear_t["up"].px(1, 0, WHITE)
-    ear_t["east"].px(1, 0, hx("#bff6ff")); ear_t["west"].px(1, 0, hx("#9be6ff")); ear_t["south"].hline(0, 0, 2, hx("#9be6ff"))
-    # --- tail: a round fluffy pompom with a sparkle
-    lit_box(tail, BL_FLUFF)
-    tail["south"].fill(BL_FLUFF[0]); tail["south"].hline(3, 0, 3, BL_FLUFF[1]); tail["south"].px(2, 1, hx("#9be6ff")); tail["south"].px(1, 1, hx("#c9f5ff"))
-    for side in ("east", "west", "up"):
-        tail[side].fill(BL_FLUFF[0] if side == "up" else BL_FLUFF[1])
-    # --- paws
-    lit_box(leg, BL_BLUE)
-    for side in ("north", "south", "east", "west"):
-        leg[side].fill(BL_BLUE[1]); leg[side].hline(1, 0, leg[side].w - 1, BL_TEAL[1]); leg[side].px(0, 0, BL_BLUE[0])
-    leg["down"].fill(BL_TEAL[2]); leg["down"].sprite(0, 0, ["PPP", ".P.", "..."], {"P": hx("#ff9de6")})
-    leg["up"].fill(BL_BLUE[0])
-    lit_box(toe, BL_TEAL)
-    toe["north"].fill(BL_TEAL[0]); toe["north"].px(1, 0, BL_TEAL[1]); toe["up"].fill(BL_TEAL[0])
-
-    def ear(x):
-        return [cube_box([x, 12, -1], [3, 3, 2], ear_b), cube_box([x, 15, -0.5], [3, 2, 2], ear_t)]
-    def cap_cube(origin, p, up, down):
-        return cube_faces(origin, [8, 1, 10], {"north": p["north"], "south": p["south"], "east": p["east"], "west": p["west"], "up": up, "down": down})
-    def paw(x, z):
-        return [cube_box([x, 0, z], [3, 2, 3], leg), cube_box([x, 0, z - 1], [3, 1, 1], toe)]
-    bones = [
-        bone("root"),
-        bone("body", "root", (0, 2, 0), [cube_box([-5, 3, -6], [10, 8, 12], body),
-                                          cap_cube([-4, 11, -5], cap, cap["up"], cap["up"]),
-                                          cap_cube([-4, 2, -5], plate, cap["up"], cap["up"]),
-                                          cube_box([-2, 4, -7], [4, 3, 1], muzzle),
-                                          cube_box([-6, 4.5, -6.5], [1, 2, 2], cheek), cube_box([5, 4.5, -6.5], [1, 2, 2], cheek),
-                                          cube_box([-2, 3, 6], [4, 4, 2], tail)]),
-        bone("ear1", "body", (-2.5, 12, 0), ear(-4)),
-        bone("ear2", "body", (2.5, 12, 0), ear(1)),
-        bone("leg1", "root", (-3, 2, -4), paw(-4.5, -5.5)),
-        bone("leg2", "root", (3, 2, -4), paw(1.5, -5.5)),
-        bone("leg3", "root", (-3, 2, 4), paw(-4.5, 2.5)),
-        bone("leg4", "root", (3, 2, 4), paw(1.5, 2.5)),
-    ]
-    check_bones(bones, BLUB_BONES)
-    cv.save(os.path.join(TEX, "galaxysmp_blub.png"))
-    write_geo(os.path.join(GEO, "blub.geo.json"), "geometry.galaxysmp_blub", 64, 32, bones, (1.5, 1.5), (0, 0.75, 0))
+    print("blub: original art kept, nothing drawn")
 
 
 if __name__ == "__main__":
