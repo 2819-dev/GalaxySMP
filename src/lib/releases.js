@@ -2157,6 +2157,14 @@ We also fixed the Desk not opening while a company application was waiting.`,
 
 Arriving with the next server update (GalaxyLink 2.170.0): apply for government jobs and run an agency's team with /government.`,
   },
+  { id: "2026-12-23-logo-signs-look", title: "Logo signs show the right picture, and look better",
+    body: `Arriving with the next server update (GalaxyLink 2.171.0):
+
+- **Pictures are drawn correctly.** Logo Signs, Logo Banners and Hanging Logo Signs could show scrambled lines, wrong colors and a black strip. The same problem is fixed for printed phone photos and the /map item.
+- **Bigger logos.** Empty space around a logo is trimmed, so it fills more of the sign.
+- **A new look.** Signs have a metal frame, and banners hang from a wooden rod like real cloth.
+
+Signs that are already up change by themselves.` },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

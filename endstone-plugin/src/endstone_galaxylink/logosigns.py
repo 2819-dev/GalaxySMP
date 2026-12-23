@@ -1,8 +1,8 @@
 """Logo Signs: a player's logo or picture on a wall, any size, for shops and businesses.
 
 Three items (blocks pack, resource-pack/draw_logo_signs.py; crafted, or bought in /business > Logo signs):
-  Logo Sign          on a wall, with a thin dark trim
-  Logo Banner        on a wall, like cloth: soft folds, a rod at the top and a hem at the bottom
+  Logo Sign          on a wall, in a dark metal frame
+  Logo Banner        on a wall, like cloth: folds, hanging in loops from a wooden rod, and a stitched hem
   Hanging Logo Sign  stands on its own: a board one block thick with the picture on both sides, on chains when there is a
                      ceiling up to three blocks above
 You place the item where the TOP RIGHT corner goes (as you look at it). A form asks how high and how long it is, then which
@@ -35,7 +35,7 @@ from pathlib import Path
 
 from endstone.form import ActionForm, Dropdown, ModalForm, Slider, Toggle
 
-from endstone_galaxylink import money, settings, ui
+from endstone_galaxylink import mapdraw, money, settings, ui
 from endstone_galaxylink.safety import alive, area_loaded
 
 try:
@@ -48,6 +48,7 @@ PX = 128                       # a map is 128 x 128
 MAX_HIGH, MAX_LONG = 6, 10
 MAX_SIGNS = 40                 # per player (staff: no limit)
 MAX_PNG_EDGE = 1024
+LOOK = 2                       # goes up when compose() changes, so signs that are up are drawn again
 REACH = 72                     # blocks: a sign is sent to players this close
 FORGET = 110                   # and sent afresh to a player who went this far away and came back
 RESEND = (2, 6, 20)            # seconds after the first time (the game may still be loading the area), then every SLOW
@@ -281,41 +282,100 @@ def back_colour(img):
     return (255, 255, 255)
 
 
+def trim(img):
+    """Cuts off the empty edges around a logo (see-through, or one plain colour), so it is as big as it can be on the sign.
+    A photo, or anything else without an empty edge, stays as it is."""
+    if (img[..., 3] < 16).any():
+        full = img[..., 3] >= 16
+    else:
+        corners = img[[0, 0, -1, -1], [0, -1, 0, -1], :3].astype(np.int16)
+        if np.abs(corners - corners[0]).max() > 12:
+            return img
+        full = np.abs(img[..., :3].astype(np.int16) - corners[0]).max(axis=2) > 24
+    ys, xs = np.flatnonzero(full.any(axis=1)), np.flatnonzero(full.any(axis=0))
+    if not len(ys) or not len(xs):
+        return img
+    return img[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]
+
+
+def _frame_look(out):
+    """A Logo Sign's metal frame: dark outside, a bright edge where light falls on it, and a soft shadow on the picture."""
+    H, W = out.shape[:2]
+    for i in range(8, 13):                       # the shadow under the top and left of the frame
+        dark = 1.0 - 0.16 * (13 - i) / 5
+        out[i, i:W - 8] *= dark
+        out[i + 1:H - 8, i] *= dark
+    top = ((22, 25, 31), (92, 100, 114), (72, 79, 92), (58, 64, 76), (52, 58, 69), (46, 51, 61), (34, 38, 46), (20, 23, 28))
+    low = ((16, 18, 23), (38, 42, 51), (44, 49, 59), (48, 53, 64), (52, 58, 69), (58, 64, 76), (84, 92, 106), (24, 27, 33))
+    for i, (a, b) in enumerate(zip(top, low)):   # from the outside in
+        out[i, i:W - i] = out[i:H - i, i] = a
+        out[H - 1 - i, i:W - i] = out[i:H - i, W - 1 - i] = b
+
+
+def _cloth_look(out):
+    """A Logo Banner's cloth: a wooden rod it hangs from in loops, folds that get deeper lower down, and a stitched hem."""
+    H, W = out.shape[:2]
+    x, y = np.arange(W, dtype=np.float32), np.linspace(0.35, 1.0, H, dtype=np.float32)
+    wave = 0.6 * np.cos(x * 2 * math.pi / 64) + 0.4 * np.cos(x * 2 * math.pi / 149 + 1.3)
+    out *= (1.0 + 0.085 * wave[None, :] * y[:, None])[..., None]
+    out[:, :3] *= 0.8
+    out[:, -3:] *= 0.8
+    out[H - 12:H - 11] *= 0.7                    # the hem and its stitches
+    out[H - 8:H - 6, (np.arange(W) % 12) < 7] *= 0.72
+    out[H - 2:] *= 0.62
+    cloth = out[14:15].copy()
+    loops = (np.arange(W) % 64 >= 20) & (np.arange(W) % 64 < 44)
+    wood = np.array([(60, 38, 20), (150, 104, 62), (176, 126, 78), (158, 112, 68), (136, 94, 55), (116, 78, 44), (94, 62, 34), (70, 45, 24), (44, 28, 15)], np.float32)
+    out[:2] = (30, 30, 34)
+    out[2:11] = wood[:, None]
+    out[11:15] *= np.array([0.55, 0.68, 0.8, 0.9], np.float32)[:, None, None]
+    shade = np.array([0.72, 0.9, 1.0, 1.0, 0.97, 0.94, 0.9, 0.87, 0.84, 0.82, 0.8, 0.82, 0.86, 0.9, 0.95], np.float32)
+    out[:15, loops] = (cloth * shade[:, None, None])[:, loops]
+
+
 def compose(img, long, high, kind=SIGN, fit="whole", back="auto"):
     """The finished picture of a sign: (high * 128, long * 128, 3)."""
     W, H = long * PX, high * PX
     bg = next((c for k, _, c in BACKS if k == back), None) or back_colour(img)
-    solid = bool((img[..., 3] > 250).all())
-    h0, w0 = img.shape[:2]
-    # a see-through logo gets some air around it; a picture with its own background may touch the edge
-    room = 0 if solid or fit != "whole" else round(min(W, H) * 0.07)
-    if fit == "stretch":
-        w, h = W, H
+    # what the frame or the rod and hem cover: the picture goes inside it
+    left, top, below = (6, 18, 14) if kind == BANNER else (8, 8, 8)
+    if fit == "whole":
+        cut = trim(img)
+        # a logo gets some air around it; a picture that fills its own edges may touch the frame
+        room = 0 if cut.shape == img.shape and (img[..., 3] > 250).all() else round(min(W, H) * 0.06)
+        # with its own background gone (cut off, on another colour) a picture would look pasted on: then it stays whole
+        img = cut if back == "auto" or (img[..., 3] < 16).any() else img
     else:
-        k = (max if fit == "fill" else min)((W - 2 * room) / w0, (H - 2 * room) / h0)
+        room = 0
+    iw, ih = W - 2 * left, H - top - below
+    h0, w0 = img.shape[:2]
+    if fit == "stretch":
+        w, h = iw, ih
+    else:
+        k = (max if fit == "fill" else min)((iw - 2 * room) / w0, (ih - 2 * room) / h0)
         w, h = max(1, round(w0 * k)), max(1, round(h0 * k))
     if fit == "fill":      # cut the source first, so a very long picture isn't blown up whole
-        cw, ch = min(w0, max(1, round(W / k))), min(h0, max(1, round(H / k)))
+        cw, ch = min(w0, max(1, round(iw / k))), min(h0, max(1, round(ih / k)))
         x0, y0 = (w0 - cw) // 2, (h0 - ch) // 2
-        img, w, h = img[y0:y0 + ch, x0:x0 + cw], W, H
+        img, w, h = img[y0:y0 + ch, x0:x0 + cw], iw, ih
     out = np.empty((H, W, 3), np.float32)
     out[:] = bg
     px = resize(img, w, h)
-    x, y = (W - w) // 2, (H - h) // 2
+    x, y = left + (iw - w) // 2, top + (ih - h) // 2
     part = out[y:y + h, x:x + w]
     part *= 1.0 - px[..., 3:4] / 255.0
     part += px[..., :3]
-    if kind == BANNER:
-        folds = 1.0 + 0.045 * np.cos(np.arange(W, dtype=np.float32) * 2 * math.pi / 64)
-        out *= folds[None, :, None]
-        out[-10:-7] *= 0.82                      # the hem
-        out[:7] = (74, 50, 30)                   # the rod
-        out[:2] = (112, 78, 48)
-        out[7:10] *= 0.72
-    else:
-        for a, b, c in ((0, 5, (38, 42, 50)), (0, 1, (74, 80, 92))):
-            out[a:b], out[H - b:H - a], out[:, a:b], out[:, W - b:W - a] = c, c, c, c
+    np.clip(out, 0, 255, out=out)
+    (_cloth_look if kind == BANNER else _frame_look)(out)
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+def read_source(kind, data):
+    """A saved picture (a website PNG, or a phone photo) as an RGBA array."""
+    if kind != "photo":
+        return read_png(data)
+    rgb = np.frombuffer(zlib.decompress(data), np.uint8).reshape(PX, PX, 3)
+    return np.dstack([rgb, np.full((PX, PX), 255, np.uint8)])
 
 
 if MapRenderer is not None:
@@ -331,7 +391,7 @@ if MapRenderer is not None:
                 px = self.owner.pixels(self.art)
                 if px is not None:
                     y, x = self.row * PX, self.col * PX
-                    canvas.draw_image(0, 0, np.ascontiguousarray(px[y:y + PX, x:x + PX]))
+                    mapdraw.draw(canvas, px[y:y + PX, x:x + PX])
             except Exception as e:
                 self.owner.warn(f"drawing: {e}")
 
@@ -467,6 +527,40 @@ class LogoSigns:
                 except Exception as e:
                     self.warn(f"map {mid}: {e}")
         self.db.commit()
+        self.freshen()
+
+    def freshen(self):
+        """Signs from before the look changed (LOOK) get the new look: their pictures are made again from the saved source, in
+        the background, on the same maps."""
+        if self.eco.get_config("logo_look") == LOOK:
+            return
+        jobs = {}
+        for s in self.signs.values():
+            src = self.source(s)
+            if src and s["art"] in self.maps:
+                jobs[s["art"]] = (src, s["long"], s["high"], s["kind"], s["look"].get("fit", "whole"), s["look"].get("back", "auto"))
+
+        def work():
+            for art, (src, *how) in jobs.items():
+                try:
+                    px = compose(read_source(*src), *how)
+                except Exception as e:
+                    self.plugin.logger.warning(f"Logo signs: a sign couldn't get the new look ({e})")
+                    continue
+                self.plugin.server.scheduler.run_task(self.plugin, lambda a=art, p=px: self._redrawn(a, p))
+            self.plugin.server.scheduler.run_task(self.plugin, lambda: self.eco.set_config("logo_look", LOOK))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _redrawn(self, art, px):
+        if art not in self.maps:
+            return
+        self.db.execute("UPDATE logo_art SET data = ? WHERE id = ?", (zlib.compress(px.tobytes(), 6), art))
+        self.db.commit()
+        self.cache[art] = px
+        for sid, s in self.signs.items():        # players who already have the old picture get this one
+            if s["art"] == art:
+                for seen in self.seen.values():
+                    seen.pop(sid, None)
 
     def _new_map(self):
         server = self.plugin.server
@@ -832,13 +926,7 @@ class LogoSigns:
         def work():
             px = None
             try:
-                kind, data = src
-                if kind == "photo":
-                    rgb = np.frombuffer(zlib.decompress(data), np.uint8).reshape(PX, PX, 3)
-                    img = np.dstack([rgb, np.full((PX, PX), 255, np.uint8)])
-                else:
-                    img = read_png(data)
-                px = compose(img, s["long"], s["high"], s["kind"], look.get("fit", "whole"), look.get("back", "auto"))
+                px = compose(read_source(*src), s["long"], s["high"], s["kind"], look.get("fit", "whole"), look.get("back", "auto"))
             except Exception as e:
                 self.plugin.logger.warning(f"Logo signs: a picture couldn't be read ({e})")
 

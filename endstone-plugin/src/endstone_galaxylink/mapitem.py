@@ -15,7 +15,7 @@ import time
 from endstone import Player
 from endstone.form import ActionForm
 
-from endstone_galaxylink import ui
+from endstone_galaxylink import mapdraw, ui
 
 SIZE = 128                  # map pixels per side
 ZOOMS = [1, 2, 4]           # blocks per pixel (128, 256 or 512 blocks across)
@@ -169,7 +169,7 @@ class GalaxyMap:
                 self.fetch(uid, st, int(l.x), int(l.z), zoom)
         st["calls"] += 1
         if st["img"] is not None and (st["drawn"] != st["ver"] or st["calls"] % 40 == 0):
-            canvas.draw_image(0, 0, self.with_plots(st, str(player.xuid)))
+            mapdraw.draw(canvas, self.with_plots(st, str(player.xuid)))
             st["drawn"] = st["ver"]
         if st["img"] is not None and st["calls"] % 4 == 0:
             canvas.cursors = self.cursors(player, st)

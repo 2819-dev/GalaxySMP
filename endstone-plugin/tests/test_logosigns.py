@@ -45,7 +45,7 @@ class ItemStack:
         self.type, self.amount = types.SimpleNamespace(id=id), n
 inv_mod.ItemStack = ItemStack
 pkg = types.ModuleType("endstone_galaxylink"); pkg.__path__ = [src]; sys.modules["endstone_galaxylink"] = pkg
-from endstone_galaxylink import logosigns as L, money
+from endstone_galaxylink import mapdraw, logosigns as L, money
 L.threading.Thread = type("Now", (), {"__init__": lambda self, target, daemon=True: setattr(self, "t", target), "start": lambda self: self.t()})
 
 # ---------- where the blocks go ----------
@@ -98,9 +98,15 @@ clear = np.zeros((100, 100, 4), np.uint8); clear[30:70, 30:70] = (10, 120, 10, 2
 out = L.compose(clear, 3, 1, L.SIGN)
 ok(tuple(out[64, 30]) == (255, 255, 255) and tuple(out[64, 192]) == (10, 120, 10), "a see-through logo sits in the middle on white")
 white = np.zeros((100, 100, 4), np.uint8); white[30:70, 30:70] = 255
-ok(tuple(L.compose(white, 1, 1, L.SIGN)[20, 20]) == (15, 27, 61), "a white logo gets a navy background")
+ok(tuple(L.compose(white, 1, 1, L.SIGN)[14, 20]) == (15, 27, 61), "a white logo gets a navy background")
 fill = L.compose(red, 1, 2, L.SIGN, fit="fill")
-ok(fill.shape == (256, 128, 3) and tuple(fill[12, 100]) == (200, 0, 0), "Fill covers the whole sign")
+ok(fill.shape == (256, 128, 3) and tuple(fill[30, 100]) == (200, 0, 0), "Fill covers the whole sign")
+small = np.zeros((400, 400, 4), np.uint8); small[180:220, 100:300] = (10, 120, 10, 255)
+ok((L.compose(small, 3, 1, L.SIGN)[64, :, 0] == 10).sum() > 330, "empty edges are cut off, so the logo is as wide as the sign")
+photo = np.random.default_rng(2).integers(0, 255, (50, 50, 4), dtype=np.uint8); photo[..., 3] = 255
+ok(L.trim(photo).shape == photo.shape and L.trim(np.full((9, 9, 4), 255, np.uint8)).shape == (9, 9, 4), "a photo or a plain picture isn't cut")
+four = mapdraw.rgba(np.full((128, 128, 3), 7, np.uint8))
+ok(four.shape == (128, 128, 4) and four[5, 5].tolist() == [7, 7, 7, 255], "pictures go to the map as four bytes a pixel")
 start = time.time(); L.compose(np.full((1024, 1024, 4), 200, np.uint8), 10, 6, L.BANNER)
 ok(time.time() - start < 5, f"the biggest banner takes {time.time() - start:.2f}s to work out")
 
@@ -198,7 +204,8 @@ def seen_from_front(s):
         got = {}
         views[mid].renderers[-1].render(None, types.SimpleNamespace(draw_image=lambda x, y, im: got.update(im=im)), None)
         r, c = divmod(i, s["long"])
-        out[r * 128:r * 128 + 128, c * 128:c * 128 + 128] = got["im"]
+        # what the game makes of it: Endstone reads four bytes a pixel, whatever the shape of the array
+        out[r * 128:r * 128 + 128, c * 128:c * 128 + 128] = np.frombuffer(got["im"].tobytes(), np.uint8)[:128 * 128 * 4].reshape(128, 128, 4)[..., :3]
     return out
 whole = seen_from_front(s)
 ok((whole == L.compose(logo, 3, 2, L.SIGN)).all(), "the maps together are the whole picture")

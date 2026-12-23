@@ -188,7 +188,7 @@ Open **Galaxy Business > Companies > your company > Logo and brand**, or **Setti
 There are three: the **Logo Sign**, the **Logo Banner** and the **Hanging Logo Sign**. Buy them in **/business > Logo signs**, or craft them.
 1. Place it where the **top right corner** should be, as you look at the wall. The Hanging Logo Sign goes under a ceiling or in the open, and shows its picture on both sides. If you place a sign on the ground, it moves up to fit the size you pick.
 2. Choose the size in blocks, up to **6 high by 10 long**.
-3. Choose the picture: a company logo, one of your designs or a photo from your phone. It is scaled to fit.
+3. Choose the picture: a company logo, one of your designs or a photo from your phone. It is scaled to fit, and empty space around a logo is trimmed. Signs get a metal frame, and banners hang from a wooden rod.
 
 ## Change it later
 Tap the sign to change its picture, size or look (whole picture or fill, background, lit up), or to take it down and get the item back. Only you and staff can change or break your signs. You can have up to 40.` },

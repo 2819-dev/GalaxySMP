@@ -21,7 +21,7 @@ import time
 
 from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
 
-from endstone_galaxylink import camera, money, ui
+from endstone_galaxylink import camera, mapdraw, money, ui
 
 PHONE_ITEM = "galaxysmp:phone"
 PRICE = 150_00
@@ -54,7 +54,7 @@ if MapRenderer is not None:
         def render(self, view, canvas, player):
             if self.calls % 200 == 0:
                 try:
-                    canvas.draw_image(0, 0, self.img)
+                    mapdraw.draw(canvas, self.img)
                 except Exception:
                     pass
             self.calls += 1
