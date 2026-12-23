@@ -10,11 +10,14 @@ logo or picture: your companies' logos and your designs from the website (Galaxy
 phone. The picture is scaled to fit. Tap the finished sign to change the picture, the size or the look, or to take it down.
 
 How it is shown. Bedrock can't draw a custom picture on a block, but it can draw a map in an item frame, edge to edge. So a
-sign is a grid of item frames (one per block), each with its own 128 x 128 map. Endstone can't put an item into a frame, so the
-frames in the world are empty (nothing to steal), and every player near one is sent the frame's contents (a block entity
-packet, frame_packet) and the maps (Player.send_map). It is sent again a few times, because a player's game may still be
-loading that part of the world. Players can't take, turn or break the frames or the blocks that hold them: the sign comes
-down through its menu.
+sign is a grid of item frames (one per block), each with its own 128 x 128 map in it. Endstone can't put an item into a frame,
+but Minecraft can load a structure whose frames have maps in them (structure_file, LogoSigns.hang). The structure is one file in
+our own blocks pack, written again for every sign: the server only knows files that were there when it started (so on_load
+makes it), and "structure delete" makes it read the file again. Frames filled that way are the same as when a player hangs a
+map, so the world keeps them. (Up to 2.168.0 the frames were empty and only players' screens were told about the maps.
+Minecraft then turns such a frame back into a plain empty one as soon as that part of the world loads again.)
+If the structure can't be loaded, the old way is still used: empty frames, and packets (frame_packet) sent now and then.
+Players can't take, turn or break the frames or the blocks that hold them: the sign comes down through its menu.
 
 Maps are kept: a picture at one size (an "art") has one map per block, shared by every sign that shows the same thing, and the
 maps of an art nobody uses any more are used again for the next one.
@@ -28,6 +31,7 @@ import struct
 import threading
 import time
 import zlib
+from pathlib import Path
 
 from endstone.form import ActionForm, Dropdown, ModalForm, Slider, Toggle
 
@@ -66,6 +70,8 @@ NOT_SOFT = ("bedrock", "sea_lantern", "chiseled")
 SOFT = ("slab", "stairs", "fence", "wall_sign", "standing_sign", "hanging_sign", "door", "pane", "bars", "torch", "carpet", "button", "lever", "ladder", "rail", "flower",
         "sapling", "water", "lava", "frame", "chain", "lantern", "candle", "banner", "skull", "head", "pressure_plate", "chest", "_bed", "leaf_litter", "_wall", "cake", "lightning_rod")
 WEB = "biz.galaxymc.us"
+BLOCKS_PACK = "27c58f05-2465-44d9-98cc-ff4e5bb2a019"     # the uuid in behavior-pack/src/manifest.json
+STRUCTURE = "gsmp_logo_sign"
 ICON = {"image": "textures/ui/gsmp_mi_image", "photo": "textures/ui/gsmp_mi_camera", "size": "textures/ui/gsmp_mi_move", "look": "textures/ui/gsmp_mi_edit",
         "down": "textures/ui/gsmp_mi_trash", "tip": "textures/ui/gsmp_mi_tip", "sign": "textures/ui/gsmp_mi_store"}
 
@@ -96,6 +102,68 @@ def is_soft(t):
     """A block a frame can't hang on (not a full block)."""
     name = t.split(":", 1)[-1]
     return t in EMPTY or (not any(w in name for w in NOT_SOFT) and any(w in name for w in SOFT))
+
+
+# ---------------------------------------------------------------- the structure
+LOCKED_MAP = 6                 # the map item's data value for a locked map, what the game itself gives for one of ours
+
+
+def structure_file(tiles, glow=False):
+    """A .mcstructure with item frames that hold maps. tiles: [(x, y, z, facing, map id)] in the world. Returns the corner to
+    load it at and the file. Cells that aren't frames are left out, so what is there stays."""
+    def tag(kind, name, body):
+        b = name.encode("utf-8")
+        return bytes([kind]) + struct.pack("<H", len(b)) + b + body
+    byte = lambda name, v: tag(1, name, struct.pack("b", v))
+    short = lambda name, v: tag(2, name, struct.pack("<h", v))
+    integer = lambda name, v: tag(3, name, struct.pack("<i", v))
+    real = lambda name, v: tag(5, name, struct.pack("<f", v))
+    string = lambda name, v: tag(8, name, struct.pack("<H", len(v.encode("utf-8"))) + v.encode("utf-8"))
+    group = lambda name, *parts: tag(10, name, b"".join(parts) + b"\x00")
+    ints = lambda values: b"\x03" + struct.pack(f"<i{len(values)}i", len(values), *values)
+    low = tuple(min(t[i] for t in tiles) for i in range(3))
+    sx, sy, sz = (max(t[i] for t in tiles) - low[i] + 1 for i in range(3))
+    facings = sorted({t[3] for t in tiles})
+    cells, inside = [-1] * (sx * sy * sz), []
+    for x, y, z, facing, map_id in tiles:
+        at = (x - low[0]) * sy * sz + (y - low[1]) * sz + (z - low[2])
+        cells[at] = facings.index(facing)
+        item = group("Item", byte("Count", 1), short("Damage", LOCKED_MAP), string("Name", "minecraft:filled_map"), byte("WasPickedUp", 0),
+                     group("tag", tag(4, "map_uuid", struct.pack("<q", int(map_id)))))
+        inside.append(group(str(at), group("block_entity_data", item, real("ItemDropChance", 1.0), real("ItemRotation", 0.0),
+                                           string("id", "GlowItemFrame" if glow else "ItemFrame"), byte("isMovable", 1),
+                                           integer("x", x - low[0]), integer("y", y - low[1]), integer("z", z - low[2]))))
+    blocks = b"".join(string("name", GLOW if glow else FRAME) + group("states", integer("facing_direction", FACE[f]), byte("item_frame_map_bit", 1),
+                                                                         byte("item_frame_photo_bit", 0)) + integer("version", 18168865) + b"\x00" for f in facings)
+    palette = group("palette", group("default", tag(9, "block_palette", b"\x0a" + struct.pack("<i", len(facings)) + blocks), group("block_position_data", *inside)))
+    layers = tag(9, "block_indices", b"\x09" + struct.pack("<i", 2) + ints(cells) + ints([-1] * len(cells)))
+    return low, group("", integer("format_version", 1), tag(9, "size", ints([sx, sy, sz])),
+                      group("structure", layers, tag(9, "entities", b"\x0a" + struct.pack("<i", 0)), palette), tag(9, "structure_world_origin", ints([0, 0, 0])))
+
+
+def structure_paths():
+    """Where the structure file goes: our blocks pack, in every place a server may load it from."""
+    from endstone_galaxylink.ranktags import level_folder
+    out = []
+    for root in (level_folder() / "behavior_packs", Path.cwd() / "behavior_packs", Path.cwd() / "development_behavior_packs"):
+        for manifest in root.glob("*/manifest.json") if root.is_dir() else ():
+            try:
+                if json.loads(manifest.read_text("utf-8-sig")).get("header", {}).get("uuid") == BLOCKS_PACK:
+                    out.append(manifest.parent / "structures" / f"{STRUCTURE}.mcstructure")
+            except Exception:
+                continue
+    return out
+
+
+def prepare(logger):
+    """Before the world opens (on_load): the structure file has to exist by then, or the server never sees it."""
+    try:
+        for path in structure_paths():
+            path.parent.mkdir(exist_ok=True)
+            if not path.is_file():
+                path.write_bytes(structure_file([(0, 0, 0, "south", 0)])[1])
+    except Exception as e:
+        logger.warning(f"Logo signs: the blocks pack can't be written to ({e}), so signs are shown the old way.")
 
 
 # ---------------------------------------------------------------- the packet
@@ -131,9 +199,9 @@ def frame_packet(x, y, z, map_id, glow=False):
     real = lambda name, v: tag(5, name, struct.pack("<f", v))
     string = lambda name, v: tag(8, name, _text(v))
     inner = tag(4, "map_uuid", _zig(int(map_id), 64)) + b"\x00"
-    item = byte("Count", 1) + short("Damage", 0) + string("Name", "minecraft:filled_map") + byte("WasPickedUp", 0) + tag(10, "tag", inner) + b"\x00"
-    body = (tag(10, "Item", item) + real("ItemDropChance", 1.0) + real("ItemRotation", 0.0) + string("id", "GlowItemFrame" if glow else "ItemFrame")
-            + byte("isMovable", 1) + integer("x", x) + integer("y", y) + integer("z", z) + b"\x00")
+    item = byte("Count", 1) + short("Damage", LOCKED_MAP) + string("Name", "minecraft:filled_map") + byte("WasPickedUp", 0) + tag(10, "tag", inner) + b"\x00"
+    body = (integer("BlockEntityVersion", 0) + tag(10, "Item", item) + real("ItemDropChance", 1.0) + real("ItemRotation", 0.0) + string("id", "GlowItemFrame" if glow else "ItemFrame")
+            + integer("x", x) + integer("y", y) + integer("z", z) + b"\x00")
     return _zig(x) + _zig(y) + _zig(z) + b"\x0a" + _text("") + body
 
 
@@ -292,6 +360,7 @@ class LogoSigns:
         self.last = {}
         self.warned = set()
         self.turn = 0
+        self.stuck = False     # True when structures can't be loaded here: signs are shown with packets instead
         for sid, s in self.signs.items():
             self._index(sid, s)
 
@@ -438,6 +507,44 @@ class LogoSigns:
     def _frame(self, dim, tile, lit):
         self._set(dim, tile[2:5], GLOW if lit else FRAME, {"facing_direction": FACE[tile[5]], "item_frame_map_bit": True, "item_frame_photo_bit": False})
 
+    @staticmethod
+    def _holds_map(dim, cell):
+        """Does this frame have a map in it? (The game turns this off by itself on an empty frame.)"""
+        return bool(dict(dim.get_block_at(*cell).data.block_states).get("item_frame_map_bit"))
+
+    def _run(self, command):
+        """Runs a server command quietly. Returns what went wrong, or None."""
+        from endstone.command import CommandSenderWrapper
+        errors, server = [], self.plugin.server
+        server.dispatch_command(CommandSenderWrapper(server.command_sender, on_message=lambda m: None, on_error=lambda m: errors.append(m)), command)
+        return errors or None
+
+    def hang(self, dim, s, which=None):
+        """Puts the frames of a sign up with their maps in them (which: tile numbers, None = all)."""
+        maps, lit = self.maps.get(s["art"]) or [], bool(s["look"].get("lit"))
+        tiles = [(i, t) for i, t in enumerate(s["_tiles"]) if which is None or i in which]
+        if not self.stuck and maps:
+            try:
+                corner, data = structure_file([(*t[2:5], t[5], maps[t[1] * s["long"] + t[0]]) for _, t in tiles], lit)
+                paths = structure_paths()
+                for path in paths:
+                    path.parent.mkdir(exist_ok=True)
+                    path.write_bytes(data)
+                name = s["dim"].lower()
+                where = "nether" if "nether" in name else "the_end" if "end" in name else "overworld"
+                self._run(f"structure delete {STRUCTURE}")       # so the file is read again
+                wrong = self._run(f"execute in {where} run structure load {STRUCTURE} {corner[0]} {corner[1]} {corner[2]}") if paths else "the blocks pack wasn't found"
+                if not wrong and all(self._holds_map(dim, t[2:5]) for _, t in tiles):
+                    s["real"] = True
+                    return
+                self.warn(f"frames with maps couldn't be loaded ({wrong or 'the frames are not there'}), so signs are shown the old way until the next restart")
+            except Exception as e:
+                self.warn(f"frames with maps couldn't be made ({e}), so signs are shown the old way until the next restart")
+            self.stuck = True
+        s["real"] = False
+        for _, t in tiles:
+            self._frame(dim, t, lit)
+
     def problem(self, player, s, own=()):
         """Why a sign can't go here, or None. `own` are cells that already belong to it (or hold the item that was placed)."""
         dim, plan = self._dim(s["dim"]), self.plan_of(s)
@@ -495,8 +602,7 @@ class LogoSigns:
             self._set(dim, c, s["look"].get("board") or BOARDS[0][1])
         for c in s.get("chains") or []:
             self._set(dim, tuple(c), CHAIN, {"pillar_axis": "y"})
-        for t in plan["tiles"]:
-            self._frame(dim, t, s["look"].get("lit"))
+        self.hang(dim, s)
 
     def clear(self, s):
         """Takes a sign's blocks away. Only what is really still the sign: frames first, so nothing falls off."""
@@ -520,7 +626,7 @@ class LogoSigns:
         near = {t[2:5] for t in s["_tiles"]}
         for a in dim.actors:
             try:
-                if str(a.type) == "minecraft:item" and money.item_id(a.item_stack) in (FRAME, GLOW):
+                if str(a.type) == "minecraft:item" and money.item_id(a.item_stack) in (FRAME, GLOW, "minecraft:filled_map"):
                     l = a.location
                     if any(abs(l.x - x - 0.5) < 2 and abs(l.y - y) < 3 and abs(l.z - z - 0.5) < 2 for x, y, z in near):
                         a.remove()
@@ -649,6 +755,12 @@ class LogoSigns:
                 if s["kind"] == HANGING:
                     new["look"]["board"] = BOARDS[max(0, min(len(BOARDS) - 1, int(v[3])))][1]
             why = self.problem(p, new, own)
+            if why and extras:      # placed on the ground, or low on a wall: the sign slides up until it fits
+                for up in range(1, new["high"]):
+                    higher = {**new, "y": s["y"] + up, "_piece": (s["x"], s["y"], s["z"])}
+                    if not self.problem(p, higher, own):
+                        new, why = higher, None
+                        break
             if why:
                 ui.say(p, "bad", why)
                 if extras:
@@ -748,7 +860,7 @@ class LogoSigns:
     def put_up(self, player, s, src, name):
         """A new sign, from the item that was placed at its corner."""
         s = self.with_source(s, src, name)
-        corner = (s["x"], s["y"], s["z"])
+        corner = s.pop("_piece", None) or (s["x"], s["y"], s["z"])     # where the placed item is
 
         def done(p, art, px):
             dim = self._dim(s["dim"])
@@ -772,8 +884,8 @@ class LogoSigns:
             sid = self.db.execute("INSERT INTO logo_signs (body) VALUES ('{}')").lastrowid
         self.signs[sid] = s
         self._index(sid, s)
-        self._save(sid, s)
         self.build(s)
+        self._save(sid, s)
         for seen in self.seen.values():
             seen.pop(sid, None)
         return sid
@@ -956,7 +1068,8 @@ class LogoSigns:
                     else:
                         step[0] += 1
                         step[1] = now + (RESEND[step[0]] - RESEND[step[0] - 1] if step[0] < len(RESEND) else SLOW)
-                    queue += [("frame", sid, i) for i in range(len(s["_tiles"]))]
+                    if not s.get("real"):    # frames that hold their maps need no help
+                        queue += [("frame", sid, i) for i in range(len(s["_tiles"]))]
             maps = frames = 0
             while queue and maps < MAPS_A_TURN and frames < FRAMES_A_TURN:
                 job = queue.pop(0)
@@ -991,11 +1104,19 @@ class LogoSigns:
                 self.clear(s)      # a hanging sign's board, if that is all that's left
                 self.forget(sid)
                 continue
+            again = []
             for i, t in missing:
                 ox, oz = OUT[t[5]]
                 if str(dim.get_block_at(*t[2:5]).type) in EMPTY and not is_soft(str(dim.get_block_at(t[2] - ox, t[3], t[4] - oz).type)):
-                    self._frame(dim, t, s["look"].get("lit"))
-                    self.refresh(sid, (s["dim"], *t[2:5]))
+                    again.append(i)
+            # frames that lost their map, and every frame of a sign from before frames held real maps
+            gone = {i for i, _ in missing}
+            again += [i for i, t in enumerate(plan["tiles"]) if i not in gone and (not self._holds_map(dim, t[2:5]) or not (s.get("real") or self.stuck))]
+            if again:
+                self.hang(dim, s, set(again))
+                self._save(sid, s)
+                for i in again:
+                    self.refresh(sid, (s["dim"], *plan["tiles"][i][2:5]))
 
     # ---------- buying one (/business > Logo signs) ----------
     def shop(self, player):

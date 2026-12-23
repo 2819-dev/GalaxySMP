@@ -255,13 +255,26 @@ ok(dim.w[(4, 74, 10)] == (L.CHAIN, {"pillar_axis": "y"}) and dim.w[(2, 75, 10)][
 hillel.items.clear(); signs.down(hillel, 2)
 ok(hillel.items == [L.HANGING] and 2 not in signs.signs and not any(v[0] in (L.CHAIN, L.FRAME, "minecraft:dark_oak_planks") for v in dim.w.values()), "taking it down removes all of it and gives it back")
 
+# placed on the ground: it slides up until it fits
+dim.w[(4, 72, 20)] = dim.w[(3, 72, 20)] = ("minecraft:stone", {})
+place(L.HANGING, 4, 73, 20, "south", (3, 2), "Menu", extra=[0])
+low = next(v for v in signs.signs.values() if v["z"] == 20)
+ok(low["y"] == 75 and all(dim.w[(x, y, 20)][0] == "minecraft:gray_concrete" for x in (3, 4) for y in (73, 74, 75)), "a sign placed on the ground slides up to fit")
+ok("_piece" not in db.execute("SELECT body FROM logo_signs ORDER BY id DESC").fetchone()[0], "and nothing extra is saved")
+signs.down(hillel, max(signs.signs))
+
+# the structure that puts real maps in the frames
+corner, data = L.structure_file([(5, 70, 1, "south", -77), (4, 69, 1, "south", -78), (4, 69, 3, "north", 12)], True)
+ok(corner == (4, 69, 1) and b"\x04\x00size\x03\x03\x00\x00\x00" + struct.pack("<iii", 2, 2, 3) in data, "the structure covers the sign and starts at its corner")
+ok(all(b"map_uuid" + struct.pack("<q", m) in data for m in (-77, -78, 12)) and data.count(b"minecraft:glow_frame") == 2, "every frame holds its own map")
+
 # what isn't allowed
 def why(kind, x, y, z, facing, size, extra=()):
     hillel.msgs.clear(); place(kind, x, y, z, facing, size, None, extra=extra); dim.w.pop((x, y, z), None)
     return " ".join(hillel.msgs)
 ok("edge of the plot" in why(L.SIGN, -18, 72, 1, "south", (1, 5)), "a sign can't go past the plot")
 ok("in the way" in why(L.SIGN, 6, 72, 1, "south", (2, 4)), "or over another sign")
-ok("wall of full blocks" in why(L.SIGN, 10, 62, 1, "south", (4, 1)), "or where there's no wall")
+ok("wall of full blocks" in why(L.SIGN, 10, 72, 1, "north", (4, 1)), "or where there's no wall")
 real = signs._frame
 signs._frame = lambda d, t, lit: None if t[0] == 0 else real(d, t, lit)       # one frame falls off
 hillel.msgs.clear(); hillel.items.clear()

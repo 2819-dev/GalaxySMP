@@ -2116,6 +2116,12 @@ See "What things cost" in the Help Center for the full list.`,
 
 We also fixed the Desk not opening while a company application was waiting.`,
   },
+  { id: "2026-12-23-logo-signs-fixed", title: "Logo signs, fixed",
+    body: `Arriving with the next server update (GalaxyLink 2.169.0):
+
+- **Logo Signs, Logo Banners and Hanging Logo Signs keep their picture.** They could turn into empty frames after you left the area or the server restarted. Signs that are already up repair themselves when someone comes near.
+- **Place them low, too.** A sign placed on the ground now moves up to fit the size you choose.
+- **/car, /winter and /holiday** work as commands again.` },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.168.0"
+VERSION = "2.169.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -119,15 +119,15 @@ class GalaxyLink(Plugin):
         "plan": _cmd("See your subscription plan.", "/plan", "galaxylink.command.plan"),
         "plot": _cmd("Manage your plot. /plot shovel gets the claiming shovel.", "/plot [action: message]", "galaxylink.command.plot", ["plots"]),
         "daily": _cmd("Claim your daily reward.", "/daily", "galaxylink.command.daily", ["reward"]),
-        "car": _cmd("Your cars: bring one to you, put it away, lock it, give keys.", "/car [park|lock|unlock: message]",
+        "car": _cmd("Your cars: bring one to you, put it away, lock it, give keys.", "/car [action: message]",
                     "galaxylink.command.car", ["cars", "garage", "vehicle"]),
         "dmv": _cmd("The DMV (near its desk): driver's license, buy a car, registration. Staff: /dmv license <player> suspend|restore|revoke.",
                     "/dmv [args: message]", "galaxylink.command.dmv"),
         "airport": _cmd("Book a flight at an airport. Staff: /airport add <CODE> <name> at the arrivals gate, remove, list, price, go.",
                         "/airport [args: message]", "galaxylink.command.airport", ["flights", "fly"]),
-        "winter": _cmd("The winter event: daily gifts, the Snowball Fight and the Winter Shop.", "/winter [on|off|auto: message]",
+        "winter": _cmd("The winter event: daily gifts, the Snowball Fight and the Winter Shop.", "/winter [action: message]",
                        "galaxylink.command.winter", ["advent"]),
-        "holiday": _cmd("Holiday events: daily gifts, the holiday game and the Holiday Shop.", "/holiday [auto|off|holiday: message]",
+        "holiday": _cmd("Holiday events: daily gifts, the holiday game and the Holiday Shop.", "/holiday [action: message]",
                         "galaxylink.command.holiday", ["holidays"]),
         "fashion": _cmd("Seasonal Fashion: limited outfits sold in clothing stores; stock your own store.", "/fashion [season: message]",
                         "galaxylink.command.fashion", ["clothes", "clothing"]),
@@ -305,6 +305,8 @@ class GalaxyLink(Plugin):
             apply_pending_restore(self.logger)
         except Exception as e:
             self.logger.error(f"[Backups] Restore check failed: {e}")
+        from endstone_galaxylink.logosigns import prepare
+        prepare(self.logger)  # Logo Signs load their frames from a file that must be there before the world opens
 
     def on_enable(self) -> None:
         self._last_use = {}
