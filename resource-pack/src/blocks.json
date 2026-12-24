@@ -185,5 +185,17 @@
   },
   "galaxysmp:pizza_tray": {
     "sound": "metal"
+  },
+  "galaxysmp:light_switch": {
+    "sound": "stone"
+  },
+  "galaxysmp:ceiling_light": {
+    "sound": "glass"
+  },
+  "galaxysmp:doorbell": {
+    "sound": "stone"
+  },
+  "galaxysmp:door_lock": {
+    "sound": "metal"
   }
 }

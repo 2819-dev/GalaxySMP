@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.171.0"
+VERSION = "2.172.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -1024,6 +1024,8 @@ class GalaxyLink(Plugin):
         if self.minigames.on_interact(event):  # Minigame Computer
             return
         self.plots.on_interact(event)
+        if self.furniture.check_lock(event):  # a Door Lock keeps the door next to it shut for people who don't live there
+            return
         self.glassdoors.on_interact(event)  # Glass Door: open/close and its top half (after the plot rules)
         self.pizzatrays.on_interact(event)  # Pizza Tray (after the plot rules)
         self.furniture.on_interact(event)  # Home Furniture: sit, sleep, fridge, oven, sink, TV (after the plot rules)

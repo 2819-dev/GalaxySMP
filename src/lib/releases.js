@@ -2175,6 +2175,16 @@ Your pets keep their names, levels and homes.
 
 **Needs the update:** this uses **icons pack 1.68.0** and **blocks pack 1.0.70** (both in the new GalaxySMP.mcaddon).`,
   },
+  {
+    id: "2026-12-24-home-utilities",
+    title: "Light switches, doorbells and door locks",
+    body: `Four new pieces for apartments and houses, all simple and made to look at home next to vanilla blocks. Craft them at a crafting table.
+- **Light Switch:** put it on a wall and tap it to turn every Floor Lamp and Ceiling Light in the room on or off. A switch only reaches lights in its own plot or apartment, never the neighbours'.
+- **Ceiling Light:** a flat light under the ceiling. Use a switch, or tap the light itself.
+- **Doorbell:** anyone can ring it. Everyone who lives there hears about it, wherever they are. If you're home, you can tap **Let them in** to open your locked doors for that visitor for one minute.
+- **Door Lock:** put it next to a door. While it shows a red light, only the owner, roommates and Builders can open doors next to it. Residents tap it to lock or unlock it, and it shows a green light when unlocked.
+- **Needs the update:** this uses **icons pack 1.69.0**, **blocks pack 1.0.71** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.172.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
