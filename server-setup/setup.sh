@@ -142,16 +142,23 @@ chmod 755 /usr/local/bin/gsmp
 cat > /usr/local/bin/gsmp-import <<'EOF'
 #!/usr/bin/env bash
 # Copies the whole old server folder from BisectHosting (SFTP) into this server, then starts it.
-#   gsmp import --test   practice run: everything except the plugin .whl files, so nothing reports to galaxymc.us
-#   gsmp import          the real move: run it only after the old server is STOPPED in the BisectHosting panel
-# Comes over unchanged: the world (map, player inventories, game rules and experiments live in level.dat), the plugin's
-# data folder (economy.db: money, plots, homes, shops, auction house, cars... and its config), allowlist.json,
+#   gsmp import --test   practice run while Bisect keeps running: everything except the plugin .whl files (so nothing
+#                        reports to galaxymc.us). The world map comes from the newest nightly backup zip on Bisect,
+#                        because a live world changes while it's copied; everything else is copied as it is.
+#   gsmp import          the real move: only after the old server is STOPPED in the BisectHosting panel. Copies everything,
+#                        checks nothing changed while copying and nothing is missing, and refuses to go live if it did.
+# The copy is kept in /srv/galaxysmp/import, so running it again only downloads what changed.
+# Comes over unchanged: the world (map, player inventories, game rules and experiments live in it), the plugin's data
+# (economy.db with its -wal/-shm files: money, plots, homes, shops, auction house, cars... and its config), allowlist.json,
 # permissions.json (operators), server.properties, endstone.toml, add-on packs, plugins.
-# Changed on purpose in server.properties: the ports (19132/19133, Bisect used its own port) and allow-list/online-mode on.
-# Left out: the Bedrock program and Mojang's own packs (this server has its own, newer copies), logs, old backup zips.
-set -euo pipefail
+# Changed on purpose in server.properties: the ports (19132/19133) and allow-list/online-mode on.
+# Left out: the Bedrock program and Mojang's built-in packs (this server has its own, newer copies), logs, crash files,
+# caches, the old OLDS and plugins.old folders.
+set -uo pipefail
 BASE=/srv/galaxysmp; SERVER="$BASE/server"; SVC_USER=galaxysmp
+STAGE="$BASE/import"; BACKUPS="$BASE/import-backups"
 TEST=0; [ "${1:-}" = --test ] && TEST=1
+red() { printf '\n\033[1;31m%s\033[0m\n' "$*"; }
 [ "$(id -u)" = 0 ] || { echo "Run it as: gsmp import"; exit 1; }
 if [ $TEST = 0 ]; then
   echo "This is the REAL move. The old server must be STOPPED in the BisectHosting panel first,"
@@ -159,36 +166,98 @@ if [ $TEST = 0 ]; then
   read -r -p "Is the BisectHosting server stopped? (yes/no) " ok </dev/tty
   [ "$ok" = yes ] || { echo "Nothing was changed."; exit 1; }
 fi
-echo "Find these in the BisectHosting panel under SFTP details (or Settings > SFTP)."
-read -r -p "SFTP address (e.g. sftp://xyz.bisecthosting.com:2022): " ADDR </dev/tty
-read -r -p "SFTP username: " USERN </dev/tty
+SAVED="$BASE/import-login"   # address and username only (never the password)
+if [ -f "$SAVED" ]; then . "$SAVED"; echo "Bisect SFTP: $USERN @ $HOST:$PORT (delete $SAVED to type a different one)"
+else
+  echo "Find these in the BisectHosting panel under SFTP details (or Settings > SFTP)."
+  read -r -p "SFTP address (e.g. sftp://xyz.bisecthosting.com:2022): " ADDR </dev/tty
+  read -r -p "SFTP username: " USERN </dev/tty
+  ADDR="${ADDR#sftp://}"; HOST="${ADDR%%:*}"; PORT=22; [ "$HOST" != "$ADDR" ] && PORT="${ADDR##*:}"
+  printf 'HOST=%q\nPORT=%q\nUSERN=%q\n' "$HOST" "$PORT" "$USERN" > "$SAVED"; chmod 600 "$SAVED"
+fi
 read -r -s -p "SFTP password (it doesn't show while you type): " PASS </dev/tty; echo
-ADDR="${ADDR#sftp://}"; HOST="${ADDR%%:*}"; PORT=22; [ "$HOST" != "$ADDR" ] && PORT="${ADDR##*:}"
-STAMP="$(date +%Y%m%d-%H%M)"; STAGE="$BASE/import-$STAMP"; mkdir -p "$STAGE"
-X="-x '(^|/)(behavior|resource)_packs/(vanilla|chemistry|experimental|editor)[^/]*/'"
-X="$X -x '(^|/)(definitions|backups|logs|crash_reports|\.cache|\.local|\.venv|venv)/'"
-X="$X -x '(^|/)bedrock_server[^/]*\$' -x '\.so(\.[0-9]+)*\$' -x '(^|/)(release-notes\.txt|bedrock_server_how_to\.html)\$'"
+# An earlier practice run kept its copy in import-<date>: reuse it so nothing is downloaded twice.
+if [ ! -d "$STAGE" ]; then
+  OLD="$(ls -dt "$BASE"/import-2* 2>/dev/null | head -1)"; [ -n "$OLD" ] && mv "$OLD" "$STAGE"
+fi
+mkdir -p "$STAGE" "$BACKUPS"
+X="-x '(^|/)(behavior|resource)_packs/(vanilla|chemistry|experimental|editor|server_library|server_ui_library|server_editor_library)[^/]*/'"
+X="$X -x '^(OLDS|plugins\.old|\.BHCache|\.sentry-native|premium_cache|cache|treatments|minecraftpe|backups|\?)/'"
+X="$X -x '(^|/)([Ll]ogs|crash_reports|definitions|\.cache|\.local|\.venv|venv)/'"
+X="$X -x '(^|/)bedrock_server[^/]*\$' -x '\.so(\.[0-9]+)*\$' -x '(^|/)(release-notes\.txt|bedrock_server_how_to\.html|\.console_history)\$'"
+X="$X -x '(^|/)bedrock-server-[0-9.]+\.zip\$'"
 [ $TEST = 1 ] && X="$X -x '(^|/)plugins/[^/]+\.whl\$'"
-echo "Copying from $HOST (a big world can take 10+ minutes)..."
 export LFTP_PASSWORD="$PASS"
-lftp -e "set sftp:auto-confirm yes; set net:max-retries 3; set net:timeout 30; open --env-password -u '$USERN' -p $PORT sftp://$HOST; mirror --parallel=4 --verbose=1 $X . '$STAGE'; bye"
-unset LFTP_PASSWORD
+OPEN="set sftp:auto-confirm yes; set net:max-retries 3; set net:timeout 30; set xfer:clobber on; open --env-password -u '$USERN' -p $PORT sftp://$HOST"
+# --delete: files that no longer exist on Bisect are removed here too, so the copy matches Bisect exactly.
+MIRROR="mirror --parallel=4 --delete --delete-excluded $X . '$STAGE'"
+ok=0
+for pass in 1 2 3; do
+  echo "Copying from $HOST (pass $pass: only new or changed files)..."
+  lftp -e "$OPEN; $MIRROR --verbose=1; bye" 2>&1 | grep -v -E "^(Transferring file|Making directory|Removing old)" | tee "$BASE/import-pass$pass.log"
+  if ! grep -q -E "errors? detected" "$BASE/import-pass$pass.log" && ! grep -q -E "^mirror: (Access failed|Fatal|Login failed)" "$BASE/import-pass$pass.log"; then ok=1; break; fi
+  grep -q "Login failed" "$BASE/import-pass$pass.log" && { unset LFTP_PASSWORD; red "Bisect didn't accept that login. Nothing was changed."; exit 1; }
+  [ $TEST = 0 ] && echo "Some files didn't copy. Trying again..."
+  [ $TEST = 1 ] && break   # practice: a live world always changes while it's copied; the map comes from the backup below
+done
+if [ $TEST = 0 ]; then
+  [ $ok = 1 ] || { unset LFTP_PASSWORD; red "NOT DONE: some files still failed after 3 tries (see above). This server wasn't changed. Check that Bisect is stopped, then run gsmp import again."; exit 1; }
+  echo "Checking that nothing changes on Bisect (20 seconds)..."
+  sleep 20
+  CHANGED="$(lftp -e "$OPEN; $MIRROR --dry-run; bye" 2>/dev/null | grep -c -E '^(get|rm|mkdir)' || true)"
+  if [ "${CHANGED:-0}" != 0 ]; then unset LFTP_PASSWORD; red "NOT DONE: $CHANGED files changed on Bisect while copying, so it's still running. Press Stop in the BisectHosting panel, wait until it says offline, then run gsmp import again. This server wasn't changed."; exit 1; fi
+fi
 FOUND="$(find "$STAGE" -maxdepth 3 -name server.properties -printf '%d %p\n' | sort -n | head -1 | cut -d' ' -f2-)"
-[ -n "$FOUND" ] || { echo "No server.properties came over, so this isn't the server folder. Nothing was changed. (Copy kept in $STAGE)"; exit 1; }
+[ -n "$FOUND" ] || { unset LFTP_PASSWORD; red "NOT DONE: no server.properties came over, so this isn't the server folder. This server wasn't changed."; exit 1; }
 ROOT="$(dirname "$FOUND")"
-[ -d "$ROOT/worlds" ] || { echo "No worlds folder came over. Nothing was changed. (Copy kept in $STAGE)"; exit 1; }
+LEVEL="$(grep '^level-name=' "$ROOT/server.properties" | cut -d= -f2- | tr -d '\r')"
+[ -f "$ROOT/worlds/$LEVEL/level.dat" ] || { unset LFTP_PASSWORD; red "NOT DONE: the world \"$LEVEL\" (level-name in server.properties) didn't come over. This server wasn't changed."; exit 1; }
+if [ $TEST = 1 ]; then
+  echo "Getting the newest nightly world backup from Bisect (a safe copy of the map)..."
+  lftp -e "$OPEN; mirror --parallel=2 --delete -I '*.zip' -x '\.part\$' -x '^restore' backups '$BACKUPS'; bye" 2>&1 | grep -v -E "^(Transferring file|Making directory|Removing old)" || true
+  ZIP="$(ls -t "$BACKUPS"/*.zip 2>/dev/null | head -1)"
+  [ -n "$ZIP" ] || { unset LFTP_PASSWORD; red "NOT DONE: no nightly backup was found on Bisect, so a safe world copy isn't possible while it runs. Press \"Back up now\" in Control Panel > Server control > Backups, wait a few minutes, then run gsmp import --test again."; exit 1; }
+  echo "Using $(basename "$ZIP") for the map."
+fi
+unset LFTP_PASSWORD
+DB="$(find "$ROOT/plugins" -name economy.db 2>/dev/null | head -1)"
+DBOK="missing"
+if [ -n "$DB" ]; then
+  T="$(mktemp -d)"; cp "$DB"* "$T"/ 2>/dev/null   # check a copy, so the -wal file is read but never changed
+  DBOK="$(sqlite3 "$T/economy.db" 'PRAGMA integrity_check' 2>&1 | head -1)"; rm -rf -- "$T"
+fi
+if [ "$DBOK" != ok ]; then
+  if [ $TEST = 0 ]; then red "NOT DONE: the plugin's economy.db (money, plots, shops) came over damaged or missing: $DBOK. This server wasn't changed. Run gsmp import again."; exit 1; fi
+  echo "Note: economy.db didn't pass its check ($DBOK). That can happen on a live copy; the real move copies it again with Bisect stopped."
+fi
 echo "Stopping this server and putting the old server's files in place..."
 systemctl stop galaxysmp
-tar -C "$BASE" -czf "$BASE/server-before-import-$STAMP.tgz" --exclude='server/bedrock_server' server 2>/dev/null || true
-rsync -a "$ROOT"/ "$SERVER"/
+STAMP="$(date +%Y%m%d-%H%M)"
+[ -f "$BASE/server-before-first-import.tgz" ] || tar -C "$BASE" -czf "$BASE/server-before-first-import.tgz" --exclude='server/bedrock_server' server 2>/dev/null || true
+rsync -a --exclude='/worlds/' "$ROOT"/ "$SERVER"/
+mkdir -p "$SERVER/worlds"
+rsync -a --delete "$ROOT/worlds"/ "$SERVER/worlds"/      # the worlds match Bisect exactly (no leftover files)
+if [ $TEST = 1 ]; then
+  T="$(mktemp -d)"; unzip -q "$ZIP" -d "$T"
+  SRC="$T/$LEVEL"; [ -d "$SRC/db" ] || SRC="$(dirname "$(find "$T" -maxdepth 3 -type d -name db | head -1)")"
+  if [ -d "$SRC/db" ]; then
+    rsync -a --delete "$SRC/db"/ "$SERVER/worlds/$LEVEL/db"/
+    for f in level.dat level.dat_old levelname.txt; do [ -f "$SRC/$f" ] && cp -p "$SRC/$f" "$SERVER/worlds/$LEVEL/$f"; done
+  else
+    echo "Note: the backup zip had no map database in it; the live copy of the map is used instead."
+  fi
+  rm -rf -- "$T"
+fi
 P="$SERVER/server.properties"
 for kv in server-port=19132 server-portv6=19133 allow-list=true online-mode=true; do
   k="${kv%%=*}"; if grep -q "^$k=" "$P"; then sed -i "s/^$k=.*/$kv/" "$P"; else echo "$kv" >> "$P"; fi
 done
+[ $TEST = 1 ] && find "$SERVER/plugins" -maxdepth 1 -name '*.whl' -delete   # practice: never run GalaxyLink here
 chown -R "$SVC_USER:$SVC_USER" "$BASE"
 systemctl start galaxysmp
-echo; echo "Done. The copy is also kept in $STAGE."
-[ $TEST = 1 ] && echo "Practice run: no plugin, so nothing reports to galaxymc.us. The real move later copies everything again."
+echo
+echo "Done ($STAMP). economy.db check: $DBOK."
+[ $TEST = 1 ] && echo "Practice run: no plugin, so nothing reports to galaxymc.us. The real move copies everything again (only what changed)."
 echo "Wait a minute, then run: gsmp check"
 EOF
 chmod 755 /usr/local/bin/gsmp-import
