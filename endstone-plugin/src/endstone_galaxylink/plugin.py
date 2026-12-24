@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.183.0"
+VERSION = "2.184.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -148,6 +148,7 @@ class GalaxyLink(Plugin):
         "tc": _cmd("Talk to your team (teams are made on galaxymc.us).", "/tc [message: message]", "galaxylink.command.dm", ["teamchat"]),
         "restaurant": _cmd("Restaurants: order food, run your restaurant, the Food guide and Kitchen guide.", "/restaurant", "galaxylink.command.dm", ["restaurants", "food"]),
         "government": _cmd("The government: agencies and papers, laws and votes, petitions.", "/government", "galaxylink.command.dm", ["gov"]),
+        "hotel": _cmd("Hotels: your room, and hotels with free rooms (players open it from Search).", "/hotel", "galaxylink.command.hotel", ["hotels"]),
         "farmers": _cmd("The Farmers Market: sell crops to restaurants and stores, or buy crops.", "/farmers", "galaxylink.command.dm", ["farmersmarket"]),
         "paper": _cmd("The Galaxy Gazette, the daily server newspaper: read today's paper or write an article.", "/paper", "galaxylink.command.dm", ["newspaper", "gazette"]),
         "town": _cmd("Your town: who's online, or talk in the town chat (towns are made on galaxymc.us).", "/town [message: message]", "galaxylink.command.dm", ["townchat"]),
@@ -265,6 +266,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.warp": _perm("Allows /warp.", True),
         "galaxylink.command.setwarp": _perm("Allows /setwarp (Galaxy Pro+ only).", True),
         "galaxylink.command.delwarp": _perm("Allows /delwarp (your own warp; staff: any).", True),
+        "galaxylink.command.hotel": _perm("Allows /hotel.", "op"),  # opens from Search instead (fewer commands)
         "galaxylink.command.goal": _perm("Allows /goal.", "op"),  # 2.174: opens from Search instead (fewer commands)
         "galaxylink.command.dm": _perm("Allows /dm and /r.", True),
         "galaxylink.command.ranktags": _perm("Allows /ranktags (operators).", "op"),
@@ -505,6 +507,9 @@ class GalaxyLink(Plugin):
         self.airports = Airports(self)  # airports staff set up: flights across the map
         from endstone_galaxylink.restaurants import Restaurants
         self.restaurants = Restaurants(self)   # restaurants, dishes that fill hunger, the Farmers Market
+        from endstone_galaxylink.hotels import Hotels
+        self.hotels = Hotels(self)    # hotels: rooms by the night, key cards, a front desk, room service
+        self.server.scheduler.run_task(self, self._safe("hotels.tick", self.hotels.tick), delay=300, period=100)
         self.pvp = PvP(self)          # GalaxySMP PvP: space arenas over the End's void
         from endstone_galaxylink.raids import Raids
         self.raids = Raids(self)       # boss raids (scheduled on the website, or /raid start)
@@ -1033,6 +1038,8 @@ class GalaxyLink(Plugin):
             return
         if event.has_item and self.phone.on_use(event):  # the Phone
             return
+        if event.has_item and self.hotels.on_use(event):  # a hotel's Key Card
+            return
         if event.has_item and self.portals.on_interact(event):  # the Portal Axe
             return
         if event.has_item and self.borders.on_interact(event):  # the Border Axe
@@ -1063,6 +1070,8 @@ class GalaxyLink(Plugin):
             return
         if self.restaurants.on_interact(event):  # Cooking Stoves: a restaurant's Chefs may cook in its plot
             return
+        if self.hotels.on_interact(event):  # Front Desks and Key Card Locks (hotels)
+            return
         if self.police.on_interact(event):  # Police Desk, Jail Bunk, Cell Door, Wanted Board, Judge's Bench, Witness Stand
             return
         if self.tuning.on_interact(event):  # Tuning Stations (tuning shops)
@@ -1080,7 +1089,10 @@ class GalaxyLink(Plugin):
         if self.minigames.on_interact(event):  # Minigame Computer
             return
         self.plots.on_interact(event)
-        if self.furniture.check_lock(event):  # a Door Lock keeps the door next to it shut for people who don't live there
+        room = self.hotels.check(event)  # hotel rooms: only the guest (and staff) get in
+        if room == "stop":
+            return
+        if room != "pass" and self.furniture.check_lock(event):  # a Door Lock keeps the door next to it shut for people who don't live there
             return
         self.glassdoors.on_interact(event)  # Glass Door: open/close and its top half (after the plot rules)
         self.pizzatrays.on_interact(event)  # Pizza Tray (after the plot rules)
@@ -1432,6 +1444,7 @@ class GalaxyLink(Plugin):
             "town": lambda: self.towns.command(sender, args),
             "paper": lambda: self.newspaper.command(sender, args),
             "restaurant": lambda: self.restaurants.command(sender, args),
+            "hotel": lambda: self.hotels.command(sender, args),
             "government": lambda: self.gov.command(sender, args),
             "farmers": lambda: self.restaurants.market(sender) if isinstance(sender, Player) else sender.send_message("Players only."),
             "events": lambda: self.playerevents.command(sender, args),

@@ -367,7 +367,8 @@ class Plots:
                     event.is_cancelled = True
                     p.send_popup(why)
                     return
-            if self.may_use(p, plot, event.block.type):
+            hotels = getattr(self.plugin, "hotels", None)   # a hotel lets strangers in, and guests use their room
+            if self.may_use(p, plot, event.block.type) or (hotels is not None and hotels.may_use(p, plot, event.block)):
                 # Using an item on a block (buckets, flint and steel...) counts as building.
                 if event.has_item and not self.may_build(p, plot) and self._places_something(event.item):
                     event.is_cancelled = True

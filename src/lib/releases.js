@@ -2320,9 +2320,20 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
 - **Open your own garage:** buy a **Pay Station** at the DMV ($1,000), place it in your plot, set your price and paint parking spaces on the ground. The money goes to you or your company, and you can sell 7-day passes.
 - **Parking tickets:** police officers can ticket cars that haven't paid, block the way or stand by a **No Parking sign**. Crouch and tap a parked car to start. You always get 5 minutes to pay first at a meter or garage.
 - **Towing:** a towed car goes to the impound. Pay its tickets or contest them in court with **/police**, then pick it up at a Police Desk or the DMV.
-- **Needs the update:** this uses **icons pack 1.78.0** and **blocks pack 1.0.80** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.183.0**.`,
+- **Needs the update:** this uses **icons pack 1.79.0** and **blocks pack 1.0.81** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.184.0**.`,
   },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
+  {
+    id: "2026-12-24-hotels",
+    title: "Hotels: rooms by the night, key cards and room service",
+    body: `You can now stay at a hotel, or run your own.
+- **Stay the night:** pick a room at the **Front Desk** and pay by the night (24 hours). Your **Key Card** opens your door, and only yours. Find hotels in **Search > Hotels**.
+- **Your key card does the rest:** use it for room service, extra cards for friends, more nights, or to check out. Nights you haven't started are refunded if you leave early.
+- **Run a hotel:** craft a Front Desk and **Key Card Locks**. Put a lock next to a room's door and tap it: the space behind the door becomes a room with your price.
+- **Hotel staff:** Receptionists check guests in and earn a cut. Housekeepers can open every room. Waiters bring room service to the door.
+- **License:** a hotel needs an approved **Hotel** license before guests can check in.
+- **Needs the update:** this uses **icons pack 1.78.0** and **blocks pack 1.0.80** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.183.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
