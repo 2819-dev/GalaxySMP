@@ -45,7 +45,7 @@ async function weeklyTrend(sql, id) {
 // the things that need someone, per company (leads see everything, employees only their own tasks)
 async function needsFor(sql, ids, xuid, leadIds) {
   if (!ids.length) return new Map();
-  const [apps, pay, orders, bills, lic, tasks, mall, rent, budgets, papers] = await Promise.all([
+  const [apps, pay, orders, bills, lic, tasks, mall, rent, budgets, papers, plans, stages] = await Promise.all([
     sql`SELECT company_id AS id, count(*)::int AS n FROM company_applications WHERE company_id = ANY(${leadIds}::bigint[]) AND status = 'pending' GROUP BY company_id`,
     sql`SELECT c.id FROM companies c WHERE c.id = ANY(${leadIds}::bigint[]) AND EXISTS (SELECT 1 FROM company_employees e WHERE e.company_id = c.id AND e.wage_cents > 0)
           AND NOT c.auto_payroll AND (c.last_payroll_at IS NULL OR c.last_payroll_at < now() - interval '24 hours')`,
@@ -67,6 +67,10 @@ async function needsFor(sql, ids, xuid, leadIds) {
           WHERE b.company_id = ANY(${leadIds}::bigint[]) AND b.limit_cents < (SELECT COALESCE(sum(e.amount_cents), 0) FROM biz_expenses e WHERE e.company_id = b.company_id
             AND e.kind = 'expense' AND e.category = b.category AND e.day >= date_trunc('month', current_date)::date) GROUP BY b.company_id`.catch(() => []),
     sql`SELECT id, report_due_at, tax_due_at FROM companies WHERE id = ANY(${leadIds}::bigint[]) AND institution IS NULL`,
+    // build jobs: plans the client wants changed, and (as the client) plans and finished stages to answer
+    sql`SELECT company_id AS id, count(*)::int AS n FROM build_plans WHERE company_id = ANY(${leadIds}::bigint[]) AND status = 'changes' GROUP BY company_id`,
+    sql`SELECT j.client_company_id AS id, j.id AS job, j.title, j.status FROM build_jobs j WHERE j.client_company_id = ANY(${leadIds}::bigint[])
+          AND ((j.status = 'open' AND EXISTS (SELECT 1 FROM build_plans p WHERE p.job_id = j.id AND p.status = 'sent')) OR (j.status = 'building' AND EXISTS (SELECT 1 FROM bank_contracts k WHERE k.build_job_id = j.id AND k.status = 'submitted')))`,
   ]);
   const out = new Map(ids.map((id) => [id, []]));
   const add = (id, item) => out.get(Number(id))?.push(item);
@@ -79,6 +83,8 @@ async function needsFor(sql, ids, xuid, leadIds) {
     if (r.late) add(r.id, { kind: "mall", text: `${r.late} ${r.late === 1 ? "store owes" : "stores owe"} rent`, tab: "mall", urgent: true });
     if (r.reqs) add(r.id, { kind: "mall", text: `${r.reqs} store ${r.reqs === 1 ? "request" : "requests"} to answer`, tab: "mall", urgent: false });
   }
+  for (const r of plans) add(r.id, { kind: "builds", text: `${r.n} build ${r.n === 1 ? "plan needs" : "plans need"} changes`, tab: "builds", urgent: true });
+  for (const r of stages) add(r.id, { kind: "builds", text: r.status === "open" ? `Plans to answer: ${r.title}` : `A finished stage to check: ${r.title}`, tab: "overview", href: `#/jobs/build/${Number(r.job)}`, urgent: true });
   for (const r of rent) {
     if (n(r.owed) > 0) add(r.id, { kind: "rent", text: `Mall rent to pay ($${(n(r.owed) / 100).toLocaleString("en-US")})`, tab: "locations", urgent: true });
     if (r.offers) add(r.id, { kind: "rent", text: `${r.offers} mall ${r.offers === 1 ? "store is" : "stores are"} offered to you`, tab: "locations", urgent: false });
@@ -157,7 +163,7 @@ async function industryCard(sql, c, team) {
     sql`SELECT (SELECT count(*) FROM company_products WHERE company_id = ${id})::int AS products, (SELECT count(*) FROM biz_factories WHERE company_id = ${id})::int AS factories,
                (SELECT count(*) FROM biz_wholesale WHERE company_id = ${id} AND open)::int AS listings, (SELECT count(*) FROM biz_branches WHERE company_id = ${id})::int AS branches,
                (SELECT count(*) FROM biz_permits WHERE company_id = ${id} AND status IN ('pending', 'approved') AND ends_on >= current_date)::int AS permits,
-               (SELECT count(*) FROM biz_tasks WHERE company_id = ${id} AND status <> 'done')::int AS tasks, (SELECT count(*) FROM biz_mall_units WHERE mall_id = ${id})::int AS stores,
+               (SELECT count(*) FROM biz_tasks WHERE company_id = ${id} AND status <> 'done')::int AS tasks, (SELECT count(*) FROM build_jobs WHERE company_id = ${id} AND status = 'building')::int AS builds, (SELECT count(*) FROM biz_mall_units WHERE mall_id = ${id})::int AS stores,
                (SELECT count(*) FROM biz_mall_requests r JOIN biz_mall_leases l ON l.id = r.lease_id WHERE l.mall_id = ${id} AND l.status = 'active' AND r.status = 'open')::int AS requests`,
   ]);
   return { industry: c.industry, open: Boolean(open), license: T.license ? { kind: T.license, name: LICENSES[T.license].name, fee: LICENSES[T.license].fee, status: lic?.status || "none", until: lic?.expires_at || null, renewing: Boolean(lic?.renew_at) } : null, counts: { ...k, team } };

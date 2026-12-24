@@ -2338,6 +2338,19 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
 - **License:** a hotel needs an approved **Hotel** license before guests can check in.
 - **Needs the update:** this uses **icons pack 1.78.0** and **blocks pack 1.0.80** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.183.0**.`,
   },
+  {
+    id: "2026-12-24-build-jobs",
+    title: "Construction companies: get something built",
+    body: `Need a house, a shop or a park, but no time to build it? Post it as a **build job** and hire a construction company.
+- **Post it:** say what you want, where, and your budget. Open **Jobs > Build jobs** in the Galaxy Business app, or **/business** > **Build jobs** in game.
+- **Pick a plan:** construction companies send plans with a price, a number of days and up to 6 stages. Ask for changes, or approve the one you like.
+- **Pay in stages:** the bank holds the money and pays each stage once you approve it. If a company runs out of time, you can end the job and get back what isn't paid yet.
+- **A safe building site:** while the job runs, the company's team can build on your plot. Your chests stay closed to them.
+- **Start your own:** any company in the **Construction** industry can take build jobs. Building in a public place needs a Construction permit from the government.
+
+The guide is in Community > #Support > Help Center: Build jobs and construction companies.
+- **Needs the update:** build jobs in game need **GalaxyLink 2.186.0**. No new packs are needed.`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 

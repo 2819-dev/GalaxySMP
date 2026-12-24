@@ -38,6 +38,7 @@ FEATURES = [
     ("bank", [], "Bank", "Accounts, cards, loans and contracts", "bank account card loan savings deposit atm", I("wallet"), "Money and work"),
     ("jobs", [], "Jobs", "Pick a job and earn while you play", "job jobs work earn miner farmer hunter builder", I("business"), "Money and work"),
     ("business", [], "My business", "Start a company, hire, pay wages, shares", "business company biz shares stocks hire employees", I("business"), "Money and work"),
+    ("business", ["build"], "Build jobs", "Hire a construction company, or be one", "build builder construction company house contractor hire builders", I("bricks"), "Money and work"),
     ("shop", [], "Shop", "Buy and sell items", "shop buy sell store items", I("store"), "Money and work"),
     ("sell", [], "Sell items", "Sell what you're carrying", "sell items inventory", I("coins"), "Money and work"),
     ("ah", [], "Auction House", "Buy from players, sell your items", "ah auction market buy sell", I("tag"), "Money and work"),

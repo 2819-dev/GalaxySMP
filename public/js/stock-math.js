@@ -46,7 +46,7 @@ export const TICKER_RE = /^[A-Z]{3,5}$/;
 // Fees for changes (they go to the government). Forming a company, reports and taxes: entity-math.js
 export const RENAME_FEE = 50_000;       // $500
 export const VISIBILITY_FEE = 10_000;   // $100 to switch between public and private
-export const INDUSTRIES = [["other", "Other"], ["mining", "Mining"], ["farming", "Farming"], ["building", "Building"], ["retail", "Retail"], ["food", "Food and restaurants"], ["tech", "Technology"], ["gaming", "Gaming"], ["finance", "Finance"],
+export const INDUSTRIES = [["other", "Other"], ["mining", "Mining"], ["farming", "Farming"], ["building", "Construction"], ["retail", "Retail"], ["food", "Food and restaurants"], ["tech", "Technology"], ["gaming", "Gaming"], ["finance", "Finance"],
   ["mall", "Mall"], ["factory", "Manufacturing"], ["hotel", "Hotels"], ["entertainment", "Entertainment"], ["fuel", "Gas stations"], ["insurance", "Insurance"]];
 export const MAX_EMPLOYEES = 10;
 export const MAX_INVITES = 50;

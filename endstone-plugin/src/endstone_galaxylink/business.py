@@ -19,7 +19,7 @@ from endstone_galaxylink import money, ui
 from endstone_galaxylink.safety import alive
 
 WEB = "biz.galaxymc.us"
-INDUSTRIES = [("other", "Other"), ("mining", "Mining"), ("farming", "Farming"), ("building", "Building"), ("retail", "Retail"),
+INDUSTRIES = [("other", "Other"), ("mining", "Mining"), ("farming", "Farming"), ("building", "Construction"), ("retail", "Retail"),
               ("food", "Food and restaurants"), ("tech", "Technology"), ("gaming", "Gaming"), ("finance", "Finance"),
               ("mall", "Mall"), ("factory", "Manufacturing"), ("hotel", "Hotels"), ("entertainment", "Entertainment"),
               ("fuel", "Gas stations"), ("insurance", "Insurance")]
@@ -101,6 +101,8 @@ class Business:
 
     # ---------- /business ----------
     def command(self, player, args):
+        if args and str(args[0]).lower() == "build":   # from Search: Build jobs
+            return self.plugin.construction.open(player)
         self.open(player)
 
     def open(self, player):
@@ -145,6 +147,9 @@ class Business:
         ind = getattr(self.plugin, "industry", None)
         if ind is not None:
             form.add_button(ui.button("Find a job", "Companies that are hiring"), icon="textures/ui/gsmp_mi_search", on_click=ind.find_job)
+        build = getattr(self.plugin, "construction", None)
+        if build is not None:
+            form.add_button(ui.button("Build jobs", "Hire a construction company, or be one"), icon="textures/ui/gsmp_mi_bricks", on_click=build.open)
         form.add_button(ui.button("Browse businesses", f"{len(others)} on the market" + (f" · {len(invited)} invite{'s' if len(invited) != 1 else ''}" if invited else "")),
                         icon="textures/ui/gsmp_mi_search", on_click=lambda p: self.browse(p, others))
         ui.close(form)
@@ -213,6 +218,9 @@ class Business:
             form.add_button(ui.button("§6Pay wages" if ready else "Wages", "Payday is ready" if ready else "Payday and automatic payday"),
                             icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.payroll(p, c))
         ind = getattr(self.plugin, "industry", None)
+        build = getattr(self.plugin, "construction", None)
+        if build is not None and role and c.get("industry") == "building":
+            form.add_button(ui.button("Build jobs", "Open jobs, your plans and stages"), icon="textures/ui/gsmp_mi_bricks", on_click=build.open)
         if ind is not None and role in ("founder", "cofounder", "employee"):
             form.add_button(ui.button("Goods", "Warehouse, factories, wholesale"), icon="textures/ui/gsmp_mi_build", on_click=lambda p: ind.goods(p, c))
         if ind is not None and lead:
