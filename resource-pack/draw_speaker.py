@@ -57,11 +57,9 @@ def lighting(nx, nz):
 
 
 def mesh(tone, i, j):
-    """Charcoal cloth: a fine checker of two close tones with a slightly lighter thread every fourth row."""
+    """Charcoal cloth: a fine checker of two very close tones."""
     c = FABRIC[tone]
-    c = mix(c, (255, 255, 255), 0.07) if (i + j) % 2 == 0 else mix(c, (0, 0, 0), 0.10)
-    if j % 4 == 0:
-        c = mix(c, (255, 255, 255), 0.04)
+    c = mix(c, (255, 255, 255), 0.03) if (i + j) % 2 == 0 else mix(c, (0, 0, 0), 0.03)
     return c
 
 

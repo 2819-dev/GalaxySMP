@@ -1,7 +1,7 @@
 """Draws the decorative Tablet (galaxysmp:tablet): its 64 x 64 block texture, its model and the 32 x 32 Store icon.
 
 A slim modern tablet standing upright on a simple brushed-silver stand (a dock with a small front lip and a slim support behind):
-  * thin black bezel, a tiny camera dot, a flat and friendly home screen (soft landscape, clock and weather widgets, a row of flat app tiles, a dock),
+  * thin black bezel, a tiny camera dot, a plain home screen (the time on a blue wallpaper and a short row of app dots),
   * a plain brushed-aluminium back with a small camera bump,
   * a slim stylus lying on the dock and a tiny status light in the front of the base.
 Nothing on it is space themed and there is no logo: it is just a normal, modern tablet.
@@ -14,12 +14,11 @@ Texture layout: see layout().
 Usage: python3 draw_tablet.py                       (writes the texture, the model and the Store icon to their usual places)
        python3 draw_tablet.py <texture.png> <icon.png>
 """
-import math
 import os
 import sys
 
 from pixelkit import Canvas, bone, cube_faces, hx, mix, write_geo
-from blockart import brushed, crop, text, vgrad
+from blockart import brushed, calm_screen, crop, text, vgrad
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.join(HERE, "src", "models", "blocks", "galaxysmp_tablet.geo.json")
@@ -80,84 +79,10 @@ def write_model():
 
 
 # ---------------------------------------------------------------- the home screen
-def tile(reg, x, y, col, bg_dark=0.0):
-    """A flat, softly shaded app tile (4 x 4) with rounded corners."""
-    for dy in range(4):
-        for dx in range(4):
-            c = col
-            if dy == 0:
-                c = mix(col, (255, 255, 255), 0.22)
-            elif dy == 3:
-                c = mix(col, (20, 24, 40), 0.18)
-            if (dx in (0, 3)) and (dy in (0, 3)):
-                c = mix(reg.get(x + dx, y + dy), col, 0.45)
-            reg.px(x + dx, y + dy, c)
-
-
 def home_screen(reg, x0, y0, w=26, h=21):
-    """A plain, friendly tablet home screen: soft sky and hills, a clock and a weather widget, five flat app tiles, a dock."""
-    x1, y1 = x0 + w - 1, y0 + h - 1
-    vgrad(reg, [(0, hx("#5f9fd8")), (0.42, hx("#a3cdea")), (0.7, hx("#f7e6cc")), (1, hx("#f7e6cc"))], x0, y0, x1, y1)
-    # a soft sun low on the right and two flat clouds
-    for yy in range(y0 + 8, y0 + 15):
-        for xx in range(x0 + 14, x0 + 26):
-            d = math.hypot(xx - (x0 + 20.5), (yy - (y0 + 13)) * 1.3)
-            if d < 4.2:
-                reg.tint(xx, yy, hx("#fff6dc"), 0.9 if d < 2.2 else 0.4)
-    for cx, cy in ((x0 + 3, y0 + 10), (x0 + 17, y0 + 11)):
-        reg.hline(cy, cx, cx + 3, hx("#ffffff")); reg.hline(cy - 1, cx + 1, cx + 2, hx("#ffffff")); reg.hline(cy + 1, cx, cx + 3, hx("#e8f1fa"))
-    # three layers of hills
-    for x in range(x0, x1 + 1):
-        t = x - x0
-        far = y0 + 14 - round(1.7 * math.sin(t / 4.4 + 0.6))
-        mid = y0 + 16 - round(1.4 * math.sin(t / 3.2 + 2.0))
-        near = y0 + 18 - round(1.1 * math.sin(t / 5.5 + 4.0))
-        for y in range(far, y1 + 1):
-            reg.px(x, y, hx("#a5cfae"))
-        for y in range(mid, y1 + 1):
-            reg.px(x, y, hx("#6fae82"))
-        for y in range(near, y1 + 1):
-            reg.px(x, y, hx("#41905f"))
-        reg.px(x, far, hx("#c3e2c6"))
-        reg.px(x, mid, hx("#8cc79a"))
-    # status bar (a soft dark strip): time on the left, signal and battery on the right
-    for x in range(x0, x1 + 1):
-        reg.tint(x, y0, hx("#14233c"), 0.45)
-    reg.hline(y0, x0 + 1, x0 + 3, hx("#ffffff"))
-    reg.px(x1 - 6, y0, hx("#ffffff")); reg.px(x1 - 5, y0, hx("#dfe8f4"))
-    reg.hline(y0, x1 - 3, x1 - 1, hx("#7ae29a")); reg.px(x1, y0, hx("#dfe8f4"))
-    # clock widget: frosted white glass with dark digits
-    wx, wy = x0 + 1, y0 + 2
-    for yy in range(wy, wy + 7):
-        for xx in range(wx, wx + 15):
-            reg.tint(xx, yy, hx("#ffffff"), 0.62)
-    reg.hline(wy, wx, wx + 14, hx("#ffffff")); reg.vline(wx, wy, wy + 6, hx("#f4f8fc"))
-    text(reg, wx + 1, wy + 1, "9:41", hx("#243350"))
-    # weather widget: frosted glass with a little sun
-    vx = x0 + 17
-    for yy in range(wy, wy + 7):
-        for xx in range(vx, vx + 8):
-            reg.tint(xx, yy, hx("#ffffff"), 0.62)
-    reg.hline(wy, vx, vx + 7, hx("#ffffff")); reg.vline(vx, wy, wy + 6, hx("#f4f8fc"))
-    sx, sy = vx + 2, wy + 1
-    for dy, row in enumerate([".SS.", "SSSS", "SSSS", ".SS."]):
-        for dx, ch in enumerate(row):
-            if ch == "S":
-                reg.px(sx + dx, sy + dy, hx("#ffc531") if (dx + dy) > 1 else hx("#ffe07a"))
-    reg.sprite(vx + 3, wy + 3, [".cc.", "cccc"], {"c": hx("#ffffff")}); reg.hline(wy + 5, vx + 3, vx + 6, hx("#d7e2f0"))
-    # a row of five flat app tiles
-    for i, c in enumerate(("#ff6a5e", "#ffa63c", "#ffd84a", "#52c77a", "#4aa3ff")):
-        tile(reg, x0 + 1 + i * 5, y0 + 9, hx(c))
-    # the dock: frosted glass with four icons
-    for yy in range(y0 + 15, y0 + 19):
-        for xx in range(x0 + 4, x0 + 22):
-            reg.tint(xx, yy, hx("#ffffff"), 0.55)
-    reg.hline(y0 + 15, x0 + 4, x0 + 21, hx("#ffffff"))
-    for i, c in enumerate(("#7bc67e", "#f6f6f6", "#ff8a65", "#4a90e2")):
-        reg.rect(x0 + 5 + i * 4, y0 + 16, x0 + 7 + i * 4, y0 + 17, hx(c)); reg.hline(y0 + 16, x0 + 5 + i * 4, x0 + 7 + i * 4, mix(hx(c), (255, 255, 255), 0.35))
-    # page dots
-    for i, a in enumerate((0.95, 0.5, 0.5)):
-        reg.tint(x0 + 11 + i * 2, y0 + 14, hx("#ffffff"), a)
+    """The home screen: the time on a plain blue wallpaper and a short row of app dots."""
+    calm_screen(reg, x0, y0, w, h, dock=4)
+    text(reg, x0 + 7, y0 + 4, "9:41", hx("#ffffff"))
 
 
 # ---------------------------------------------------------------- the texture

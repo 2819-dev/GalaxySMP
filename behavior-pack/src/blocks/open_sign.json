@@ -36,12 +36,12 @@
       "minecraft:selection_box": {
         "origin": [
           -8,
-          3,
+          4,
           7
         ],
         "size": [
           16,
-          10,
+          9,
           1
         ]
       },

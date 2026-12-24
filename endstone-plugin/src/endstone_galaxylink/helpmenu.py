@@ -46,6 +46,10 @@ class HelpMenu:
             ui.intro("Everything you need, in one place."),
             f"§7{online} player{'s' if online != 1 else ''} online now.  Type §f/menu§7 any time for the Main Menu.",
         ]))
+        finder = getattr(self.plugin, "finder", None)
+        if finder is not None:
+            form.add_button(ui.button("Search", "Find any feature: bank, car, jobs..."), icon="textures/ui/gsmp_mi_search",
+                            on_click=lambda p: finder.open(p, back=self.open))
         form.add_button(ui.button("Server Information", "About GalaxySMP and the website"), icon=INFO_ICON, on_click=self.open_info)
         form.add_button(ui.button("Rules", "How we keep it fun and safe"), icon=RULES_ICON, on_click=self.open_rules)
         form.add_button(ui.button("Commands", "What you can type, with examples"), icon=COMMANDS_ICON, on_click=self.open_commands)
@@ -79,8 +83,10 @@ class HelpMenu:
         player.send_form(form)
 
     def visible_commands(self, player):
+        from endstone_galaxylink.finder import MENU_ONLY   # these open from Search now, not by typing
         cmds = self.data.get("commands") or []
-        return [c for c in cmds if player.is_op or not c.get("staff")]
+        cmd = lambda c: str(c.get("command") or "").lstrip("/").split(" ")[0].lower()
+        return [c for c in cmds if (player.is_op or not c.get("staff")) and (player.is_op or cmd(c) not in MENU_ONLY)]
 
     def open_commands(self, player):
         cmds = self.visible_commands(player)
