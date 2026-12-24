@@ -183,8 +183,6 @@ def outline(box, px, py, pz, reach=40, most=90):
     def line(lo, hi, at, make):
         a, b = max(lo, int(at) - reach), min(hi, int(at) + reach)
         out.extend(make(v) for v in range(a, b + 1))
-        if a > b:
-            return
     for y in (y1, y2):
         for z in (z1, z2):
             line(x1, x2, px, lambda v: (v, y, z))
@@ -678,6 +676,8 @@ class Editor:
             return ui.say(player, "bad", str(e))
 
         def job(tell, pace):
+            if not sure and sum(volume(b) for b in boxes) > ASK * 8:
+                tell("info", "Looking at the area first...")
             pal, want = yield from make(pace, guard)
             if len(want) > MAX_BLOCKS:
                 return tell("bad", f"That's {total(len(want))}. One change can be up to {MAX_BLOCKS:,}: do it in parts.")
