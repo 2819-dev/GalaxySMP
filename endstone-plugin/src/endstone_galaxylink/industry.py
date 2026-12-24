@@ -23,7 +23,8 @@ from endstone_galaxylink.groceries import DRINKS, INGREDIENTS
 from endstone_galaxylink.restaurants import DISHES
 from endstone_galaxylink.safety import alive
 
-GROCERIES = set(INGREDIENTS) | set(DRINKS) | set(DISHES)   # GalaxySMP food a warehouse takes (industry-math.js GROCERIES)
+from endstone_galaxylink.petcare import SUPPLIES as PET_SUPPLIES
+GROCERIES = set(INGREDIENTS) | set(DRINKS) | set(DISHES) | set(PET_SUPPLIES)   # GalaxySMP items a warehouse takes (industry-math.js GROCERIES, PET_SUPPLIES)
 MAX_MOVE = 36 * 64           # items moved in one go (the website's limit too)
 STATUS = {"pending": "§6waiting§r", "active": "§aactive§r", "lapsed": "§cran out§r", "denied": "§cdenied§r", "revoked": "§crevoked§r",
           "expired": "§cexpired§r", "approved": "§aapproved§r", "ended": "§7ended§r", "cancelled": "§7withdrawn§r"}

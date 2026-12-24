@@ -2,7 +2,7 @@
 
 A plain, modern flat-screen TV: thin charcoal bezel, a slim back with a vent grid, a small port panel and VESA screw holes,
 a slim steel neck on a flat steel foot, and a tiny power light under the screen.
-The screen shows a simple home screen: a soft landscape wallpaper, a thin status bar, a "featured" card and a row of flat app tiles.
+The screen shows a plain landscape: a blue sky and a green hill.
 (No logos and no brand names anywhere.)
 
 Everything stands on the same two-texels-per-block-unit grid as the Laptop and the Computers, so no pixel is stretched.
@@ -21,7 +21,7 @@ import random
 import sys
 
 from pixelkit import Canvas, bone, cube_faces, hx, mix, write_geo
-from blockart import brushed, crop, vgrad
+from blockart import brushed, calm_screen, crop
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.join(HERE, "src", "models", "blocks", "galaxysmp_tv.geo.json")
@@ -33,8 +33,6 @@ CHAR = [hx("#4b525f"), hx("#2b3039"), hx("#1d2129"), hx("#11141a")]          # c
 STEEL = [hx("#d4d9e2"), hx("#a7aebb"), hx("#7e8593"), hx("#565c68")]         # brushed steel
 BEZEL, BEZEL_HI, BEZEL_LO = hx("#0e1116"), hx("#2d333e"), hx("#07090c")
 LED = hx("#eaf6ff")
-# flat app tiles on the home screen: teal, orange, blue (selected), coral, green
-TILES = [hx("#1fb5a8"), hx("#f28a3c"), hx("#4a78c9"), hx("#e8625a"), hx("#5cc46a")]
 
 
 # ---------------------------------------------------------------- layout
@@ -85,81 +83,9 @@ def write_model():
 
 
 # ---------------------------------------------------------------- the screen
-def tri(x, period, amp):
-    """A little hill profile: 0 .. amp, repeating."""
-    t = (x % period) / period
-    return amp * (1 - abs(2 * t - 1))
-
-
 def home_screen(reg, x0, y0, w, h):
-    """Drawn into the rectangle (x0, y0, w, h): a soft landscape, a status bar, a featured card and a row of flat app tiles."""
-    x1, y1 = x0 + w - 1, y0 + h - 1
-    bar_top = y1 - 6                                                          # the tile bar covers the last 7 rows
-    # sky: soft teal at the top, pale mint, then warm cream at the horizon
-    vgrad(reg, [(0, hx("#6fb1c0")), (0.45, hx("#b9dccf")), (0.75, hx("#f3e3bc"))], x0, y0, x1, bar_top)
-    # the sun with a soft halo, setting behind the far hills, and two thin clouds
-    span = bar_top - y0
-    sx, sy = x0 + int(w * 0.74), y0 + 4
-    for y in range(sy - 4, sy + 5):
-        for x in range(sx - 5, sx + 6):
-            d = ((x - sx) ** 2 + ((y - sy) * 1.2) ** 2) ** 0.5
-            if d < 2.6:
-                reg.px(x, y, hx("#ffe28a"))
-            elif d < 4.6:
-                reg.tint(x, y, hx("#fff0b0"), 0.45)
-    reg.hline(y0 + 3, x0 + 9, x0 + 14, hx("#e9f4ee")); reg.hline(y0 + 4, x0 + 11, x0 + 15, hx("#dcede8"))
-    # three layers of hills: far (blue-green), middle, near (deep green)
-    for x in range(x0, x1 + 1):
-        far = y0 + int(span * 0.64 - tri(x - x0 + 10, 16, 2.8))
-        mid = y0 + int(span * 0.74 - tri(x - x0 + 9, 12, 2.2))
-        near = y0 + int(span * 0.88 - tri(x - x0, 9, 1.6))
-        for y in range(far, bar_top + 1):
-            reg.px(x, y, hx("#6c9ea0") if y == far else hx("#5f9096"))
-        for y in range(mid, bar_top + 1):
-            reg.px(x, y, hx("#6fb08c") if y == mid else hx("#418a6e"))
-        for y in range(near, bar_top + 1):
-            reg.px(x, y, hx("#4c9a64") if y == near else hx("#2f6e55"))
-    # the status bar (top two rows): dark glass, three tabs on the left, wifi and a profile dot on the right
-    for y in (y0, y0 + 1):
-        for x in range(x0, x1 + 1):
-            reg.tint(x, y, hx("#0b0e12"), 0.62)
-    for a, b, c in ((2, 6, "#ffffff"), (8, 11, "#9fb0b8"), (13, 16, "#9fb0b8"), (18, 20, "#9fb0b8")):
-        reg.hline(y0, x0 + a, x0 + b, hx(c))
-    reg.hline(y0 + 1, x0 + 2, x0 + 6, hx("#ffb84d"))                          # the selected tab's underline
-    reg.px(x1 - 7, y0 + 1, hx("#dfe8ec")); reg.px(x1 - 6, y0, hx("#dfe8ec")); reg.px(x1 - 6, y0 + 1, hx("#dfe8ec"))
-    reg.rect(x1 - 3, y0, x1 - 2, y0 + 1, hx("#ff8f6b")); reg.px(x1 - 3, y0, hx("#ffc0a8"))
-    # the featured card: dark glass with a title, a subtitle and an orange play button
-    cx0, cy0, cx1, cy1 = x0 + 1, y0 + 3, x0 + 13, min(y0 + 11, bar_top - 1)
-    for y in range(cy0, cy1 + 1):
-        for x in range(cx0, cx1 + 1):
-            reg.tint(x, y, hx("#0b1014"), 0.62)
-    reg.hline(cy0, cx0, cx1, mix(reg.get(cx0, cy0), hx("#ffffff"), 0.25))
-    reg.hline(cy0 + 2, cx0 + 1, cx0 + 8, hx("#ffffff"))
-    reg.hline(cy0 + 4, cx0 + 1, cx0 + 11, hx("#9fb0b8"))
-    if cy1 - cy0 >= 7:
-        reg.rect(cx0 + 1, cy0 + 6, cx0 + 6, cy1 - 1, hx("#f28a3c")); reg.hline(cy0 + 6, cx0 + 1, cx0 + 6, hx("#ffb27a"))
-        reg.px(cx0 + 3, cy0 + 7, hx("#ffffff")) if cy1 - 1 > cy0 + 6 else None
-    # the tile bar: dark glass, a row of flat app tiles, the middle one selected (white frame)
-    for y in range(bar_top, y1 + 1):
-        for x in range(x0, x1 + 1):
-            reg.tint(x, y, hx("#12161b"), 0.86)
-    reg.hline(bar_top, x0, x1, hx("#3a424c"))
-    gap = 2 if w >= 30 else 1
-    total = 5 * 4 + 4 * gap
-    tx = x0 + (w - total) // 2
-    ty = y1 - 4
-    for i, c in enumerate(TILES):
-        x = tx + i * (4 + gap)
-        reg.rect(x, ty, x + 3, ty + 3, c)
-        reg.hline(ty, x, x + 3, mix(c, (255, 255, 255), 0.4))
-        reg.hline(ty + 3, x, x + 3, mix(c, (0, 0, 0), 0.22))
-        reg.px(x + 1, ty + 1, mix(c, (255, 255, 255), 0.75))
-        if i == 2:                                                            # the selected tile
-            reg.hline(ty - 1, x - 1, x + 4, hx("#ffffff")); reg.hline(ty + 4, x - 1, x + 4, hx("#ffffff"))
-            reg.vline(x - 1, ty - 1, ty + 4, hx("#ffffff")); reg.vline(x + 4, ty - 1, ty + 4, hx("#ffffff"))
-    # round the corners of the glass
-    for x, y in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
-        reg.px(x, y, BEZEL)
+    """The picture on the TV: a plain landscape with a blue sky and a green hill."""
+    calm_screen(reg, x0, y0, w, h, hill="#4f9a5e")
 
 
 # ---------------------------------------------------------------- the texture

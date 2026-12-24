@@ -1,0 +1,144 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:block": {
+    "description": {
+      "identifier": "galaxysmp:pet_bowl",
+      "menu_category": {
+        "category": "construction"
+      },
+      "traits": {
+        "minecraft:placement_direction": {
+          "enabled_states": [
+            "minecraft:cardinal_direction"
+          ],
+          "y_rotation_offset": 180
+        }
+      },
+      "states": {
+        "galaxysmp:servings": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    "components": {
+      "minecraft:geometry": "geometry.galaxysmp_pet_bowl_0",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "galaxysmp_pet_bowl",
+          "render_method": "alpha_test"
+        }
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 0.4
+      },
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 6
+      },
+      "minecraft:light_dampening": 0,
+      "minecraft:map_color": "#b9bec5",
+      "minecraft:collision_box": {
+        "origin": [
+          -4,
+          0,
+          -4
+        ],
+        "size": [
+          8,
+          3,
+          8
+        ]
+      },
+      "minecraft:selection_box": {
+        "origin": [
+          -4,
+          0,
+          -4
+        ],
+        "size": [
+          8,
+          3,
+          8
+        ]
+      },
+      "minecraft:display_name": "Food Bowl"
+    },
+    "permutations": [
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'north'",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'west'",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              90,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'south'",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              180,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'east'",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              -90,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('galaxysmp:servings') == 1",
+        "components": {
+          "minecraft:geometry": "geometry.galaxysmp_pet_bowl_1"
+        }
+      },
+      {
+        "condition": "q.block_state('galaxysmp:servings') == 2",
+        "components": {
+          "minecraft:geometry": "geometry.galaxysmp_pet_bowl_2"
+        }
+      },
+      {
+        "condition": "q.block_state('galaxysmp:servings') == 3",
+        "components": {
+          "minecraft:geometry": "geometry.galaxysmp_pet_bowl_3"
+        }
+      },
+      {
+        "condition": "q.block_state('galaxysmp:servings') == 4",
+        "components": {
+          "minecraft:geometry": "geometry.galaxysmp_pet_bowl_4"
+        }
+      }
+    ]
+  }
+}

@@ -37,7 +37,7 @@ import os
 import sys
 
 import draw_shop_furniture as S
-from draw_shop_furniture import MAT, BEVEL, Cube, speckle_tile, plank_tile, hx
+from draw_shop_furniture import MAT, BEVEL, Cube, speckle_tile, plank_tile
 
 RP, BP = S.RP, S.BP
 
@@ -69,23 +69,9 @@ BEVEL.update({"shade_off", "plate", "fabric", "cushion", "leather", "leather_d",
 
 
 # ---------------------------------------------------------------- decals
-def seam_top(face):             # a stitched seam across a cushion's top, front to back
-    m = face.w // 2
+def seam_top(face):             # the line between the two seat cushions
     for y in range(face.h):
-        if y % 2 == 0:
-            face.px(m, y, "#6a727c")
-
-
-def cushion_front(face):        # the cushion's front edge is a bit lighter (piping)
-    for x in range(face.w):
-        face.px(x, 0, "#9097a0")
-
-
-def tufts(face):                # buttons on the armchair's back
-    for x in range(2, face.w - 1, 4):
-        for y in (2, 5):
-            if y < face.h:
-                face.px(x, y, "#7a4f28")
+        face.px(face.w // 2, y, "#727a84")
 
 
 def mug(face):
@@ -101,12 +87,6 @@ def blanket_fold(face):         # the blanket's turned-down edge on top of the b
 def blanket_stripe(face):       # a thin light stripe near the foot of the blanket
     for x in range(face.w):
         face.px(x, face.h - 3 if face.h > 4 else 0, "#5470a0")
-
-
-def headboard_panels(face):     # vertical channels on the padded headboard
-    for x in range(2, face.w - 1, 3):
-        for y in range(1, face.h - 1):
-            face.px(x, y, "#b2aca1")
 
 
 def lamp_glow(face):            # underside of the shade: the warm bulb
@@ -132,29 +112,12 @@ def drawer_line(face):          # a drawer under the counter top
     face.rect(m - 2, face.h - 3, m + 1, face.h - 3, "#8f949b")
 
 
-def oven_front(face):           # glass door with a handle bar, and a strip of knobs above it
+def oven_front(face):           # a plain dark glass door with a handle bar, and four knobs above it
     w, h = face.w, face.h
-    face.rect(2, 4, w - 3, h - 3, "#1b1d21")
-    face.rect(3, 5, w - 4, h - 4, "#2a2e34")
-    for x in range(4, w - 4):   # a glint across the glass
-        if (x // 2) % 3 == 0:
-            face.px(x, 6, "#3c424a")
-    face.rect(3, 3, w - 4, 3, "#d6dade")    # the handle
-    for x in range(2, w - 2, 3):            # knobs
+    face.rect(2, 5, w - 3, h - 3, "#1f2226")
+    face.rect(2, 3, w - 3, 3, "#c9cdd3")    # the handle
+    for x in (2, 5, 10, 13):                # knobs
         face.px(x, 1, "#2a2c30")
-    face.px(w - 3, 1, "#e0574f")            # the "on" light
-
-
-def burners(face):              # four burner rings on the black cooktop
-    for cx, cy in ((4, 4), (11, 4), (4, 11), (11, 11)):
-        for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, -1), (-1, 1), (1, 1)):
-            face.px(cx + dx, cy + dy, "#5a5e64")
-        face.px(cx, cy, "#3a3d42")
-
-
-def knobs(face):                # the back guard's clock
-    m = face.w // 2
-    face.rect(m - 2, 1, m + 1, 1, "#5bd1c7")
 
 
 def freezer_front(face):        # the freezer door: a handle near the bottom edge, a shadow gap below
@@ -179,9 +142,9 @@ def legs(x0, x1, z0, z1, h=1, mat="black"):
 def sofa():
     return legs(-7, 6, -6, 6) + [
         Cube([-8, 1, -7], [16, 4, 14], "fabric", hide=("down",)),                                     # base
-        Cube([-6, 5, -7], [12, 2, 11], "cushion", decal={"up": seam_top, "north": cushion_front}),     # seat cushions
+        Cube([-6, 5, -7], [12, 2, 11], "cushion", decal={"up": seam_top}),     # seat cushions
         Cube([-8, 5, 4], [16, 9, 3], "fabric"),                                                       # back
-        Cube([-6, 7, 2], [12, 6, 2], "cushion", decal={"north": cushion_front}),                       # back cushions
+        Cube([-6, 7, 2], [12, 6, 2], "cushion"),                       # back cushions
         Cube([-8, 5, -7], [2, 4, 11], "fabric"),                                                      # arms
         Cube([6, 5, -7], [2, 4, 11], "fabric"),
     ]
@@ -190,8 +153,8 @@ def sofa():
 def armchair():
     return legs(-6, 5, -6, 5, 2, "oak_d") + [
         Cube([-7, 2, -7], [14, 4, 13], "leather", hide=("down",)),
-        Cube([-5, 6, -7], [10, 2, 10], "leather", decal={"north": lambda f: [f.px(x, 0, "#c08a52") for x in range(f.w)]}),
-        Cube([-7, 6, 3], [14, 9, 3], "leather_d", decal={"north": tufts}),
+        Cube([-5, 6, -7], [10, 2, 10], "leather"),
+        Cube([-7, 6, 3], [14, 9, 3], "leather_d"),
         Cube([-7, 6, -7], [2, 5, 10], "leather_d"),
         Cube([5, 6, -7], [2, 5, 10], "leather_d"),
     ]
@@ -210,19 +173,18 @@ def bed_foot():
     return [
         Cube([-8, 0, -8], [16, 3, 16], "oak", hide=("south",)),                     # frame
         Cube([-8, 3, -8], [16, 4, 16], "blanket", decal={"north": blanket_stripe}, hide=("down", "south")),
-        Cube([-8, 0, -8], [1, 6, 1], "oak_d", hide=("down",)), Cube([7, 0, -8], [1, 6, 1], "oak_d", hide=("down",)),   # foot posts
     ]
 
 
 def bed_head():
     return [
-        Cube([-8, 0, -8], [16, 3, 16], "oak", hide=("north",)),
+        Cube([-8, 0, -8], [16, 3, 15], "oak", hide=("north", "south")),
         Cube([-8, 3, -8], [16, 4, 5], "blanket", decal={"up": blanket_fold}, hide=("down", "north")),
         Cube([-8, 3, -3], [16, 4, 10], "sheet", hide=("down",)),
         Cube([-7, 7, 1], [6, 2, 5], "pillow", hide=("down",)),
         Cube([1, 7, 1], [6, 2, 5], "pillow", hide=("down",)),
         Cube([-8, 0, 7], [16, 16, 1], "oak_d"),                                     # headboard frame
-        Cube([-7, 5, 6], [14, 10, 1], "headboard", decal={"north": headboard_panels}, hide=("south",)),
+        Cube([-7, 5, 6], [14, 10, 1], "headboard", hide=("south",)),
     ]
 
 
@@ -231,8 +193,7 @@ def lamp(on=True):
         Cube([-3, 0, -3], [6, 1, 6], "black", hide=("down",)),
         Cube([-0.5, 1, -0.5], [1, 10, 1], "black", hide=("down", "up")),
         Cube([-4, 11, -4], [8, 5, 8], "shade" if on else "shade_off", mats={"down": "bulb" if on else "bulb_off"},
-             decal={"down": lamp_glow} if on else {}, hide=("up",)),
-        Cube([-3, 16, -3], [6, 1, 6], "shade" if on else "shade_off", hide=("down",)),
+             decal={"down": lamp_glow} if on else {}),
     ]
 
 
@@ -288,15 +249,14 @@ def sink():
         Cube([5, 12, -5], [3, 4, 8], "quartz", hide=("north", "south")),            # right
         Cube([-1, 16, 4], [2, 4, 1], "chrome", hide=("down",)),                     # the tap
         Cube([-1, 19, 0], [2, 1, 4], "chrome"),                                     # its spout
-        Cube([3, 16, 4], [1, 1, 1], "chrome", hide=("down",)),                      # handle
     ]
 
 
 def oven():
     return [
         Cube([-8, 0, -7], [16, 14, 15], "steel", decal={"north": oven_front}, hide=("down",)),
-        Cube([-8, 14, -8], [16, 1, 16], "black", decal={"up": burners}),
-        Cube([-8, 15, 6], [16, 3, 2], "steel", decal={"north": knobs}, hide=("down",)),
+        Cube([-8, 14, -8], [16, 1, 16], "black", decal={"up": S.burner_rings}),
+        Cube([-8, 15, 6], [16, 3, 2], "steel", hide=("down",)),
     ]
 
 

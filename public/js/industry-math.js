@@ -73,7 +73,9 @@ export const GROCERIES = ["flour", "pizza_dough", "pizza_sauce", "cheese", "pepp
   "crafty_cola", "berry_soda", "citrus_soda", "root_beer", "apple_juice", "milkshake",
   "burger", "pizza_slice", "pepperoni_pizza_slice", "veggie_pizza_slice", "hot_dog", "grilled_cheese", "donut", "spaghetti", "taco", "sushi",
   "fries", "salad", "pancakes", "fried_chicken", "ice_cream", "hot_cocoa", "steak_dinner"];
-export const ITEM_RE = new RegExp(`^(minecraft:[a-z0-9_]{2,48}|galaxysmp:(${GROCERIES.join("|")}))$`);
+// Pet Supplies (the game's petcare.py): no crafting recipe, so factories make them and stores sell them.
+export const PET_SUPPLIES = ["pet_food", "pet_shampoo", "pet_ball", "pet_cushion", "pet_bowl"];
+export const ITEM_RE = new RegExp(`^(minecraft:[a-z0-9_]{2,48}|galaxysmp:(${[...GROCERIES, ...PET_SUPPLIES].join("|")}))$`);
 
 // Recipes. Factories turn raw materials into goods with a better yield than crafting by hand and no fuel.
 // in: [[item, count], ...] for ONE batch; out: [item, count]; secs: one batch at normal speed.
@@ -125,6 +127,12 @@ export const RECIPES = [
   { id: "root_beer", line: "Drinks", name: "Root Beer", in: [[m("sugar"), 4], [m("beetroot"), 4], [m("glass_bottle"), 8]], out: [g("root_beer"), 8], secs: 30 },
   { id: "apple_juice", line: "Drinks", name: "Apple Juice", in: [[m("apple"), 6], [m("glass_bottle"), 8]], out: [g("apple_juice"), 8], secs: 25 },
   { id: "milkshake", line: "Drinks", name: "Milkshakes", in: [[m("milk_bucket"), 1], [m("sugar"), 2], [m("sweet_berries"), 4], [m("paper"), 4]], out: [g("milkshake"), 4], back: [m("bucket"), 1], secs: 25 },
+  // Pet Supplies
+  { id: "pet_food", line: "Pet Supplies", name: "Pet food", in: [[m("wheat"), 4], [m("cod"), 2]], out: [g("pet_food"), 8], secs: 25 },
+  { id: "pet_shampoo", line: "Pet Supplies", name: "Pet shampoo", in: [[m("glass_bottle"), 4], [m("sugar"), 2], [m("kelp"), 4]], out: [g("pet_shampoo"), 4], secs: 25 },
+  { id: "pet_ball", line: "Pet Supplies", name: "Toy balls", in: [[m("white_wool"), 2], [m("slime_ball"), 1], [m("red_dye"), 1]], out: [g("pet_ball"), 4], secs: 25 },
+  { id: "pet_cushion", line: "Pet Supplies", name: "Pet beds", in: [[m("blue_wool"), 3], [m("white_wool"), 2], [m("oak_planks"), 2]], out: [g("pet_cushion"), 2], secs: 40 },
+  { id: "pet_bowl", line: "Pet Supplies", name: "Food bowls", in: [[m("iron_ingot"), 2]], out: [g("pet_bowl"), 4], secs: 30 },
   // Workshop
   { id: "glass_pane", line: "Workshop", name: "Glass panes", in: [[m("glass"), 6]], out: [m("glass_pane"), 20], secs: 20 },
   { id: "wool", line: "Workshop", name: "White wool", in: [[m("string"), 8]], out: [m("white_wool"), 3], secs: 20 },

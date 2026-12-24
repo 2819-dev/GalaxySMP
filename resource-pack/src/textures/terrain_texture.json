@@ -208,6 +208,12 @@
     },
     "galaxysmp_anti_theft_alarm": {
       "textures": "textures/blocks/galaxysmp_anti_theft_alarm"
+    },
+    "galaxysmp_pet_cushion": {
+      "textures": "textures/blocks/galaxysmp_pet_cushion"
+    },
+    "galaxysmp_pet_bowl": {
+      "textures": "textures/blocks/galaxysmp_pet_bowl"
     }
   }
 }

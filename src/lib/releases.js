@@ -2207,6 +2207,29 @@ Your pets keep their names, levels and homes.
 - **Needs the update:** this uses **icons pack 1.71.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.174.0**.`,
   },
   {
+    id: "2026-12-24-simpler-art",
+    title: "Simpler, cleaner furniture and cars",
+    body: `Furniture and cars now share one simple style, so they look at home next to vanilla blocks. Everything you've already placed or bought updates by itself.
+- **Calmer surfaces:** the speckled noise on sofas, fridges, counters, car paint and more is much softer.
+- **Less clutter:** store shelves, drinks fridges, clothes racks, display cases, the fireplace, the decorated tree, bank and police furniture and the holiday pieces lost their busy little extras.
+- **Cars:** rounder wheels, clearer windows and plain bumpers. Speeds and seats haven't changed.
+- **Screens:** the TV, Tablet, Laptop and Computers show one clean picture instead of tiny icons.
+- **No more flickering:** we fixed surfaces that flickered on cars, beds, the police barrier, fruit bowls, street signs and other pieces.
+- **Needs the update:** this uses **icons pack 1.72.0** and **blocks pack 1.0.73** (both in the new GalaxySMP.mcaddon).`,
+  },  {
+    id: "2026-12-24-pet-care",
+    title: "Pet care: feed, wash and play with your pets",
+    body: `Your Penguins, Dumplings, Blubs and Bunnies now need a little looking after, and there are new Pet Supplies to do it with.
+- **Fed and Clean:** every pet has two new meters next to Fun, shown on its page in **/pet**. They only go down while your pet is with you, never while you're away. A hungry or dirty pet gets bored faster, and a hungry one levels up more slowly.
+- **Pet Food:** tap your pet with it to feed it.
+- **Food Bowl:** tap it with Pet Food to fill it (4 servings). Hungry pets nearby walk over and eat by themselves, so pets that live at home stay fed while you're out.
+- **Pet Shampoo:** tap your pet with it for a bubbly bath. Penguins also get a little cleaner when they play in the water.
+- **Toy Ball:** tap your pet with it, and it runs after the ball and brings it back. The ball is never used up.
+- **Pet Bed:** at night, pets near a bed curl up and sleep. They heal while they sleep and don't get hungry or bored. Play with a pet to wake it up.
+- **Where to get them:** Pet Supplies can't be crafted. Buy them in a store, or under **Pet Supplies** in the Shop. Companies can make them in a factory (the new Pet Supplies line) and sell them in their stores.
+- **Needs the update:** this uses **icons pack 1.73.0** and **blocks pack 1.0.74** (both in the new GalaxySMP.mcaddon), and **GalaxyLink 2.175.0**.`,
+  },
+  {
     id: "2026-12-24-first-steps",
     title: "First Steps: a guided start for new players",
     body: `New players now get a short guide that takes them from their first join to a life in the city. Arriving with the next server update (GalaxyLink 2.176.0):
@@ -2218,7 +2241,7 @@ Your pets keep their names, levels and homes.
 - **Rewards:** $50 for each step, and $250 more for doing all four.
 - **Fixed:** the bed in the starter kit now arrives. New players weren't getting it.
 
-Already playing? Open First Steps from the Help menu to see what you haven't done yet. The rewards are for new players.`,
+Already playing? Find First Steps in Search or the Help menu to see what you haven't done yet. The rewards are for new players.`,
   },
 ];
 

@@ -200,7 +200,7 @@ def blank(face):               # a blank blade: a white line around it and two w
 
 POLE = Cube([-1, 0, -1], [2, 16, 2], "streetpole")
 BLOCKS = {
-    "street_sign": dict(name="Street Sign", parts={"": [Cube([-1, 0, -1], [2, 7, 2], "streetpole"),
+    "street_sign": dict(name="Street Sign", parts={"": [Cube([-1, 0, -1], [2, 6, 2], "streetpole"),
                         Cube([-8, 6, -1], [16, 5, 1], "streetgreen", decal={"north": blank, "south": blank}),
                         Cube([-1, 11, -8], [1, 5, 16], "streetgreen", decal={"east": blank, "west": blank})]},
                         box=([-4, 0, -4], [8, 16, 8]), light=0, sound="metal", hardness=0.8, map=GREEN),
