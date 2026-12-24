@@ -780,6 +780,11 @@ class Police:
         form = ActionForm(title=ui.title("Police", "staff"), content=ui.page(lines))
         if x in self.jailed:
             form.add_button(ui.button("You're in jail", f"{mins(self.jailed[x]['left'] / 60)} left"), icon=JAIL_ICON, on_click=self.jail_page)
+        uni = getattr(self.plugin, "uniforms", None)
+        if uni is not None and self.role(x) in ("officer", "chief"):
+            on = uni.on_shift(player)
+            form.add_button(ui.button("End my shift" if on else "Start my shift", "Take off the uniform" if on else "Put on the police uniform"),
+                            icon="textures/ui/gsmp_mi_shirt", on_click=lambda p: uni.end(p, "Shift over. Your own clothes are back.") if uni.on_shift(p) else uni.start(p, "police"))
         form.add_button(ui.button("My fines", f"{len(fines)} unpaid · {money.fmt(owed)}" if fines else "Nothing to pay"), icon=FINE_ICON, on_click=self.my_fines)
         form.add_button(ui.button("Report a crime", "The police will look into it"), icon=WRITE_ICON, on_click=self.report_form)
         form.add_button(ui.button("Wanted Board", f"{len(self.store.wanted())} wanted"), icon=WANTED_ICON, on_click=self.wanted_page)

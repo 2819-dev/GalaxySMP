@@ -367,9 +367,10 @@ class Cars:
             return False
 
     # ---------- bringing cars out and putting them away ----------
-    def bring(self, player, cid):
+    def bring(self, player, cid, force=False):
+        """force: a car the player doesn't own (a test drive from a dealership, dealer.py)."""
         car = self.cars.get(cid)
-        if car is None or (car["xuid"] != str(player.xuid) and not player.is_op):
+        if car is None or (not force and car["xuid"] != str(player.xuid) and not player.is_op):
             return
         if car.get("broken"):
             return ui.say(player, "bad", "This car is broken. " + ("Repair it at the DMV." if car.get("at_dmv") else "Call a tow truck in /car first."))
@@ -820,6 +821,10 @@ class Cars:
         if tuning is not None:
             form.add_button(ui.button("Open a tuning shop", f"Buy a Tuning Station · {money.fmt(tuning.STATION_PRICE)}"),
                             icon="textures/ui/gsmp_mi_wrench", on_click=tuning.buy_station)
+        dealers = getattr(self.plugin, "dealers", None)
+        if dealers is not None:
+            form.add_button(ui.button("Open a car dealership", f"Buy a Dealer Desk · {money.fmt(dealers.DESK_PRICE)}"),
+                            icon="textures/ui/gsmp_mi_store", on_click=dealers.buy_desk)
         freight = getattr(self.plugin, "freight", None)
         if freight is not None:
             form.add_button(ui.button("Open a loading dock", f"For your company's deliveries · {money.fmt(freight.DOCK_PRICE)}"),
@@ -880,6 +885,15 @@ class Cars:
                         on_click=lambda p: self.buy(p, m, c))
         ui.back(form, lambda p: self.pick_color(p, m))
         player.send_form(form)
+
+    def register(self, xuid, name, m, c, paid=0, extra=None):
+        """A new registered car (a plate, a full tank) for this owner; returns its id. Used by car dealerships (dealer.py)."""
+        car = {"xuid": str(xuid), "name": name, "model": m, "color": c, "plate": self.new_plate(), "bought": time.time(),
+               "paid": int(paid), "locked": True, "keys": {}, "fuel": 100.0, **(extra or {})}
+        cur = self.db.execute("INSERT INTO cars (xuid, data) VALUES (?, ?)", (car["xuid"], json.dumps(car)))
+        self.db.commit()
+        self.cars[cur.lastrowid] = car
+        return cur.lastrowid
 
     def buy(self, player, m, c):
         if len(self.mine(player.xuid)) >= MAX_CARS and not player.is_op:

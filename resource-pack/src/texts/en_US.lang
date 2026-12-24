@@ -117,6 +117,7 @@ item.galaxysmp:pet_shampoo.name=Pet Shampoo
 item.galaxysmp:pet_ball.name=Toy Ball
 tile.galaxysmp:pet_cushion.name=Pet Bed
 tile.galaxysmp:pet_bowl.name=Food Bowl
+tile.galaxysmp:dealer_desk.name=Dealer Desk
 tile.galaxysmp:loading_dock.name=Loading Dock
 tile.galaxysmp:tuning_station.name=Tuning Station
 tile.galaxysmp:fuel_pump.name=Fuel Pump
