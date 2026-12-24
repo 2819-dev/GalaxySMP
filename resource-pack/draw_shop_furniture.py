@@ -11,6 +11,7 @@ Blocks (front of every model is -z, the north face, which turns to face the play
   Open Sign         neon OPEN sign for a window or wall, glows
   Pendant Light     black shade on a cord, hangs from the ceiling, full light
   Shopping Basket   red mesh basket with a handle and a little shopping inside
+  Anti-Theft Alarm  slim white box with a speaker grille and a red light; put it on the wall above a store's door
 
 Texture rules (Minecraft's own style for block textures):
   - one texel per model unit (a full block face is exactly 16 x 16), so no pixel is ever stretched or squashed (no "mixels")
@@ -607,6 +608,20 @@ def basket():
             Cube([2, 1, -2], [2, 2, 2], "apple", hide=("down",), decal={"up": lambda f: f.px(0, 0, "#4f8a2f")})]
 
 
+def alarm_front(face):            # speaker grille on the left, the red status light on the right
+    for x in range(2, 7, 2):
+        face.px(x, 1, "#5a5e64")
+    face.px(face.w - 3, 1, "#e0362c")
+
+
+def alarm_bottom(face):           # the sensor window underneath
+    face.rect(4, 1, face.w - 5, 1, "#2a2c30")
+
+
+def alarm():
+    return [Cube([-6, 0, 5], [12, 3, 3], "white", decal={"north": alarm_front, "down": alarm_bottom})]
+
+
 # key: (display name, model parts {part: cubes}, collision box per part {part: (origin, size) or None}, extra components, recipe, sound)
 BLOCKS = {
     "glass_door": dict(name="Glass Door", parts=door_parts(),
@@ -639,6 +654,9 @@ BLOCKS = {
     "shopping_basket": dict(name="Shopping Basket", parts={"": basket()}, box=([-5, 0, -4], [10, 6, 8]), light=0, sound="wood",
                             hardness=0.5, map="#c4352f",
                             recipe=(["N N", "NDN"], {"N": "minecraft:iron_nugget", "D": "minecraft:red_dye"}, 1)),
+    "anti_theft_alarm": dict(name="Anti-Theft Alarm", parts={"": alarm()}, box=None, select=([-6, 0, 5], [12, 3, 3]), light=0, sound="metal",
+                             hardness=0.5, map="#e2e4e5",
+                             recipe=(["III", "RNR"], {"I": "minecraft:iron_ingot", "R": "minecraft:redstone", "N": "minecraft:noteblock"}, 1)),
 }
 DOOR_BOX = {(False, False): ([-8, 0, -8], [16, 16, 3]), (True, False): ([-8, 0, -8], [3, 16, 16]),   # (open, hinge on the right)
             (False, True): ([-8, 0, -8], [16, 16, 3]), (True, True): ([5, 0, -8], [3, 16, 16])}

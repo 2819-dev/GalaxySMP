@@ -149,6 +149,22 @@ A plot with a mortgage can't be sold or rented out until it's paid off. See your
 - Link a **Cash Register** in your plot to the company. Cashiers bill customers from the plot's shop chests.
 - Sell to other companies with invoices and wholesale.
 - A corporation can sell shares on the **stock exchange** to raise money.` },
+  { id: "store-shopping", group: "Money and business", icon: "briefcase", title: "Shopping baskets and anti-theft alarms",
+    summary: "Fill a basket from the shelves, pay at the register, and stop shoplifters.",
+    keywords: "basket shopping cart checkout register shelf shop chest alarm anti theft shoplifting security store",
+    body: `In any store that has a **Cash Register**, you can shop with a basket.
+
+## Shopping
+- Tap a shop chest and pick **Add to basket**. Nothing is charged yet.
+- Tap a **Shopping Basket** block to see your basket and remove things.
+- Pay for everything at once at the **Cash Register**: tap it and pick **Pay for your basket**, or ask a cashier to ring it up. You get a paper receipt.
+- If you leave the store without paying, everything goes back on the shelves.
+
+## Anti-Theft Alarm
+- Craft it from 3 iron ingots, 2 redstone and a note block.
+- Put it on the wall above your store's door and tap it to turn it on. Tap again to turn it off.
+- When someone walks out under it with an unpaid basket, it beeps and flashes red, the items go back on the shelves, and you get a message.
+- Only the store owner can turn it on or take it down.` },
   { id: "company-kinds", group: "Money and business", icon: "briefcase", title: "Company kinds, reports and taxes",
     summary: "Sole proprietorship, LLC or corporation, what they cost and what they file.",
     keywords: "llc corporation sole proprietorship filing fee formation register registry report income tax return late fee suspended sales stopped convert",

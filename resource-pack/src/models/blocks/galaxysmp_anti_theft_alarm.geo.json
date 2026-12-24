@@ -1,0 +1,105 @@
+{
+ "format_version": "1.12.0",
+ "minecraft:geometry": [
+  {
+   "description": {
+    "identifier": "geometry.galaxysmp_anti_theft_alarm",
+    "texture_width": 32,
+    "texture_height": 16,
+    "visible_bounds_width": 2,
+    "visible_bounds_height": 2,
+    "visible_bounds_offset": [
+     0,
+     0.5,
+     0
+    ]
+   },
+   "bones": [
+    {
+     "name": "root",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -6,
+        0,
+        5
+       ],
+       "size": [
+        12,
+        3,
+        3
+       ],
+       "uv": {
+        "north": {
+         "uv": [
+          0,
+          0
+         ],
+         "uv_size": [
+          12,
+          3
+         ]
+        },
+        "south": {
+         "uv": [
+          12,
+          0
+         ],
+         "uv_size": [
+          12,
+          3
+         ]
+        },
+        "east": {
+         "uv": [
+          24,
+          3
+         ],
+         "uv_size": [
+          3,
+          3
+         ]
+        },
+        "west": {
+         "uv": [
+          27,
+          3
+         ],
+         "uv_size": [
+          3,
+          3
+         ]
+        },
+        "up": {
+         "uv": [
+          0,
+          3
+         ],
+         "uv_size": [
+          12,
+          3
+         ]
+        },
+        "down": {
+         "uv": [
+          12,
+          3
+         ],
+         "uv_size": [
+          12,
+          3
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

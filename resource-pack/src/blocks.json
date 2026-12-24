@@ -197,5 +197,8 @@
   },
   "galaxysmp:door_lock": {
     "sound": "metal"
+  },
+  "galaxysmp:anti_theft_alarm": {
+    "sound": "metal"
   }
 }

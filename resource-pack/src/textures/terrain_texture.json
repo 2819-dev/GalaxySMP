@@ -205,6 +205,9 @@
     },
     "galaxysmp_door_lock": {
       "textures": "textures/blocks/galaxysmp_door_lock"
+    },
+    "galaxysmp_anti_theft_alarm": {
+      "textures": "textures/blocks/galaxysmp_anti_theft_alarm"
     }
   }
 }
