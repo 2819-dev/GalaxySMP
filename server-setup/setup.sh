@@ -143,9 +143,10 @@ case "\${1:-}" in
   xbox)    shift; sudo /usr/local/bin/gsmp-xbox "\$@" ;;
   addon)   shift; sudo /usr/local/bin/gsmp-addon "\$@" ;;
   dbfix)   sudo /usr/local/bin/gsmp-dbfix ;;
+  dbcompare) shift; sudo /usr/local/bin/gsmp-dbcompare "\$@" ;;
   dbsave)  sudo -u $SVC_USER /usr/local/bin/gsmp-dbsave ;;
   dbrestore) shift; sudo /usr/local/bin/gsmp-dbrestore "\$@" ;;
-  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version] | import [--test] | check | xbox [signin] | addon [file] | dbfix | dbsave | dbrestore [name]" ;;
+  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version] | import [--test] | check | xbox [signin] | addon [file] | dbfix | dbcompare | dbsave | dbrestore [name]" ;;
 esac
 EOF
 chmod 755 /usr/local/bin/gsmp
@@ -612,6 +613,76 @@ systemctl start galaxysmp && echo "Server started."
 EOF
 chmod 755 /usr/local/bin/gsmp-dbrestore
 
+# gsmp dbcompare: read-only. Compares the live economy.db with the clean copy made at the move, table by table and row by row.
+# Prints only counts, column names and which side is newer: no money amounts, names or other values.
+cat > /usr/local/bin/gsmp-dbcompare <<'EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+BASE=/srv/galaxysmp; S="$BASE/server"; SVC_USER=galaxysmp
+[ "$(id -u)" = 0 ] || { echo "Run it as: gsmp dbcompare"; exit 1; }
+LIVE="$(find "$S/plugins" -name economy.db 2>/dev/null | head -1)"
+MOVE="${1:-$(find "$BASE/import/plugins" -name economy.db 2>/dev/null | head -1)}"
+[ -n "$LIVE" ] && [ -f "$MOVE" ] || { echo "Need both the live economy.db and the move copy ($MOVE)."; exit 1; }
+T="$(mktemp -d)"; chown "$SVC_USER" "$T"; trap 'rm -rf -- "$T"' EXIT
+# consistent snapshots, without touching the originals
+sudo -u "$SVC_USER" sqlite3 "$LIVE" ".timeout 20000" ".backup '$T/live.db'" || { echo "Couldn't read the live economy.db"; exit 1; }
+mkdir "$T/m"; cp -a "$MOVE"* "$T/m"/; sqlite3 "$T/m/economy.db" ".backup '$T/move.db'"
+python3 - "$T/live.db" "$T/move.db" <<'PY'
+import sqlite3, sys
+live, move = sqlite3.connect(sys.argv[1]), sqlite3.connect(sys.argv[2])
+for name, db in (("live", live), ("move copy", move)):
+    print(f"{name:10}: integrity {db.execute('PRAGMA integrity_check').fetchone()[0]}")
+TIME = ("updated", "updated_at", "ts", "time", "at", "created", "created_at", "last", "last_seen", "modified", "when_ts")
+tabs = lambda db: {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+lt, mt = tabs(live), tabs(move)
+if lt - mt: print("Tables only on the live server (new since the move):", ", ".join(sorted(lt - mt)))
+if mt - lt: print("TABLES MISSING on the live server:", ", ".join(sorted(mt - lt)))
+older_total = 0
+print(f"\n{'table':22} {'same':>6} {'added':>6} {'GONE':>6} {'changed':>8}  {'newer':>6} {'OLDER':>6}  columns changed")
+for t in sorted(lt & mt):
+    cols = [r[1] for r in move.execute(f'PRAGMA table_info("{t}")')]
+    lcols = [r[1] for r in live.execute(f'PRAGMA table_info("{t}")')]
+    common = [c for c in cols if c in lcols]
+    q = ", ".join(f'"{c}"' for c in common)
+    # match rows by their primary key (row numbers can change when a database is rebuilt); no key: whole-row match
+    pk = [r[1] for r in sorted(move.execute(f'PRAGMA table_info("{t}")'), key=lambda r: r[5]) if r[5] and r[1] in common]
+    idx = [common.index(c) for c in pk]
+    def rows(db):
+        out = {}
+        for r in db.execute(f'SELECT {q} FROM "{t}"'):
+            k = tuple(r[i] for i in idx) if idx else r
+            while k in out and not idx: k = k + (None,)
+            out[k] = r
+        return out
+    try:
+        L, M = rows(live), rows(move)
+    except sqlite3.Error as e:
+        print(f"{t:22} couldn't read: {e}"); continue
+    same = added = gone = changed = newer = older = 0; ccols = set(); gone_ids = []; older_ids = []
+    tcol = next((common.index(c) for c in TIME if c in common), None)
+    for k, mv in M.items():
+        lv = L.get(k)
+        if lv is None: gone += 1; gone_ids.append(k); continue
+        if lv == mv: same += 1; continue
+        changed += 1
+        ccols.update(common[i] for i in range(len(common)) if lv[i] != mv[i])
+        if tcol is not None:
+            try:
+                a, b = float(lv[tcol] or 0), float(mv[tcol] or 0)
+                if a > b: newer += 1
+                elif a < b: older += 1; older_ids.append(k)
+            except (TypeError, ValueError): pass
+    added = len(set(L) - set(M))
+    older_total += older
+    if gone or added or changed:
+        nt = "" if tcol is not None else "  (no time column)"
+        print(f"{t:22} {same:6} {added:6} {gone:6} {changed:8}  {newer:6} {older:6}  {', '.join(sorted(ccols))}{nt}")
+print("\nTables not listed are identical to the move copy.")
+print("added/changed with 'newer' = normal play since the move. GONE or OLDER rows = possibly rolled back: send this to Claude.")
+PY
+EOF
+chmod 755 /usr/local/bin/gsmp-dbcompare
+
 cat > /usr/local/bin/gsmp-check <<'EOF'
 #!/usr/bin/env bash
 # What's on this server now: compare the numbers with the old server / the website.
@@ -631,7 +702,10 @@ else
   echo "economy.db     : MISSING (money, plots and shops would start empty)"
 fi
 echo "Network        : $(grep -E '^(server-port|server-udp-ports|transport)=' "$S/server.properties" | tr '\n' ' ')"
-[ -n "$db" ] && echo "economy.db     : $(sqlite3 "file:$db?mode=ro" 'PRAGMA quick_check' 2>&1 | head -1)"
+[ -n "$db" ] && echo "economy.db     : $(sudo -u galaxysmp sqlite3 "$db" 'PRAGMA integrity_check' 2>&1 | head -3 | tr '\n' ' ')"
+since="$(systemctl show galaxysmp -p ActiveEnterTimestamp --value)"
+bad="$(journalctl -u galaxysmp --since "${since:-today}" --no-pager -o cat 2>/dev/null | grep -ci 'malformed\|DatabaseError\|Error occurred when enabling')"
+echo "DB errors      : $bad since the last start${bad:+$( [ "$bad" != 0 ] && echo '  <- send gsmp log output to Claude')}"
 echo "Settings       : $(grep -E '^(gamemode|difficulty|max-players|level-name)=' "$S/server.properties" | tr '\n' ' ')"
 echo "economy copies : $(ls -1 /srv/galaxysmp/db-hourly/hourly/economy-*.db 2>/dev/null | wc -l) hourly, newest $(ls -1t /srv/galaxysmp/db-hourly/hourly/economy-*.db 2>/dev/null | head -1 | xargs -r basename)$( [ -n "$(ls /srv/galaxysmp/db-hourly/bad 2>/dev/null)" ] && echo '  (some copies FAILED their check: tell Claude)')"
 EOF
