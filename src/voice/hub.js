@@ -403,7 +403,7 @@ export class VoiceHub extends DurableObject {
     if (!notified) return;
     await this.ctx.storage.delete("downNotified");
     await notify(this.env, "all", "server", {
-      title: "GalaxySMP is back online", body: "Come play! galaxymc.smp.live", url: "/", tag: "server", ttl: 3600, urgent: true,
+      title: "GalaxySMP is back online", body: "Come play! play.galaxymc.us", url: "/", tag: "server", ttl: 3600, urgent: true,
     }).catch(() => {});
   }
 

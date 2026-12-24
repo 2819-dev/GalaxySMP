@@ -2821,6 +2821,16 @@ Your 2026 Wrapped and your past recaps all have the new design. Watch them at ga
     title: "Galaxy Wrapped: finishing touches",
     body: "Galaxy Wrapped now opens with your year in big glossy pieces and a burst of light. Card titles and questions sit in bold white ovals, headlines are larger, and the share picture matches.",
   },
+  {
+    id: "2026-12-24-new-server-home",
+    title: "GalaxySMP has moved to a new server",
+    body: `GalaxySMP now runs on our own server, so the address has changed. Your world, money, plots, homes, shops and items all came with it.
+- **New address:** play.galaxymc.us
+- **New port:** 19132
+- **Already saved the server?** Open **Play > Servers**, edit GalaxySMP and change the address and port.
+- **Console players (Xbox, PlayStation, Switch):** joining from the Friends tab isn't set up on the new server yet. We'll post here as soon as it is.
+- The old address (galaxymc.smp.live) no longer works.`,
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).
