@@ -224,5 +224,11 @@
   },
   "galaxysmp:street_light": {
     "sound": "metal"
+  },
+  "galaxysmp:hotel_desk": {
+    "sound": "wood"
+  },
+  "galaxysmp:key_card_lock": {
+    "sound": "metal"
   }
 }

@@ -13,7 +13,7 @@ export const LICENSES = {
   restaurant: { name: "Restaurant", fee: 30_000, blurb: "Run a restaurant, café or food stall." },
   franchise: { name: "Franchising", fee: 100_000, blurb: "Let other players open franchises of this brand." },
   mall: { name: "Mall", fee: 250_000, blurb: "Run a mall: its buildings, levels and stores, and rent to other companies." },
-  hotel: { name: "Hotel", fee: 150_000, blurb: "Run a hotel or resort with rooms for guests." },
+  hotel: { name: "Hotel", fee: 150_000, blurb: "Run a hotel or resort. Guests can only check in at your Front Desk in the game with this license." },
   entertainment: { name: "Entertainment", fee: 150_000, blurb: "Run an arcade, theater, arena or theme park." },
 };
 export const LICENSE_KINDS = Object.keys(LICENSES);
@@ -24,7 +24,7 @@ export const INDUSTRY_TOOLS = {
   mall: { title: "Mall management", license: "mall", tools: [["Buildings and stores", "Levels, stores, rent and applications", "mall", "stores"], ["Your stores' requests", "Repairs, cleaning and changes", "mall", "requests"], ["Mall team", "Mall Manager, Leasing Agent and Mall Operations", "team", "team"]] },
   food: { title: "Restaurant management", license: "restaurant", tools: [["Menu and orders", "Dishes, prices and orders", "store", "products"], ["Kitchen and staff", "Roles, schedule and pay", "team", "team"], ["Ingredients", "Buy and store goods", "goods", "listings"], ["Locations", "More restaurants and mall stores", "locations", "branches"]] },
   factory: { title: "Factory management", license: "factory", tools: [["Factories and warehouse", "Production, stock and orders", "goods", "factories"], ["Wholesale", "Sell what you make to companies", "goods", "listings"], ["Workers", "Roles, schedule and pay", "team", "team"]] },
-  hotel: { title: "Hotel management", license: "hotel", tools: [["Rooms and bookings", "List rooms with prices, and see orders", "store", "products"], ["Hotel staff", "Roles, schedule and pay", "team", "team"], ["Locations", "Your other hotels", "locations", "branches"]] },
+  hotel: { title: "Hotel management", license: "hotel", tools: [["Extras", "Things you sell besides rooms. Rooms are run at the Front Desk in the game", "store", "products"], ["Hotel staff", "Receptionists and Housekeepers: job titles, schedule and pay", "team", "team"], ["Locations", "Your other hotels", "locations", "branches"]] },
   entertainment: { title: "Venue management", license: "entertainment", tools: [["Tickets and orders", "What you sell, and orders", "store", "products"], ["Shows and permits", "Live show, event and fireworks permits", "licenses", "permits"], ["Crew", "Roles, schedule and pay", "team", "team"], ["Venues", "Your other places", "locations", "branches"]] },
   fuel: { title: "Gas station management", license: "gas_station", tools: [["Stations", "Every place you run", "locations", "branches"], ["Shop and orders", "Snacks and supplies you sell", "store", "products"], ["Staff", "Roles, schedule and pay", "team", "team"]] },
   insurance: { title: "Insurance management", license: "insurance", tools: [["Money and invoices", "What came in and what's owed", "money", ""], ["Agents", "Roles, schedule and pay", "team", "team"], ["Offices", "Your other places", "locations", "branches"]] },

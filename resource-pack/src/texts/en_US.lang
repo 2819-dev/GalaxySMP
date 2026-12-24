@@ -128,3 +128,5 @@ tile.galaxysmp:traffic_light.name=Traffic Light
 tile.galaxysmp:stop_sign.name=Stop Sign
 tile.galaxysmp:speed_limit.name=Speed Limit Sign
 tile.galaxysmp:street_light.name=Street Light
+tile.galaxysmp:hotel_desk.name=Front Desk
+tile.galaxysmp:key_card_lock.name=Key Card Lock

@@ -168,6 +168,11 @@ def order_label(lines):
     return ", ".join(f"{l['n']}x {food_name(l['item'])}" for l in lines)
 
 
+def who_for(o):
+    """Who an order is for, with their room when it's hotel room service (hotels.py)."""
+    return o["customer_name"] + (f" in room {o['room']}" if o.get("room") else "")
+
+
 class Restaurants:
     def __init__(self, plugin):
         self.plugin = plugin
@@ -550,7 +555,7 @@ class Restaurants:
         for o in rows[:30]:
             state = "§aReady to serve" if o["status"] == "ready" else "Cooking"
             mins = int((time.time() - o["t"]) // 60)
-            form.add_button(ui.button(order_label(o["lines"]), f"{state}§7 · {o['customer_name']} · {mins}m ago"),
+            form.add_button(ui.button(order_label(o["lines"]), f"{state}§7 · {who_for(o)} · {mins}m ago"),
                             on_click=lambda p2, oid=o["id"]: self.order_detail(p2, oid, jobs))
         ui.back(form, lambda p2: self.reopen(p2, pid))
         p.send_form(form)
@@ -559,7 +564,7 @@ class Restaurants:
         o = self.orders.get(oid)
         if o is None:
             return ui.say(p, "info", "That order was already served or cancelled.")
-        lines = [ui.intro(f"For {o['customer_name']}"), "\n".join(
+        lines = [ui.intro(f"For {who_for(o)}"), "\n".join(
             [ui.kv(food_name(l["item"]), f"x{l['n']}") for l in o["lines"]] + [ui.kv("Bill", money.exact(o["total"]))]
             + ([ui.kv("Tip", money.exact(o["tip"]))] if o.get("tip") else []))]
         form = ActionForm(title=ui.title("Order", "shop"), content=ui.page(lines))
@@ -594,7 +599,7 @@ class Restaurants:
             skills.on_cooked(p, sum(int(l.get("n", 1)) for l in o["lines"]))
         for q in self.staff_online(o["plot"]):
             if q.unique_id != p.unique_id and str(q.xuid) != o["customer"]:
-                q.send_message(f"§aOrder up: {order_label(o['lines'])} for {o['customer_name']}. §7(/restaurant > Orders)")
+                q.send_message(f"§aOrder up: {order_label(o['lines'])} for {who_for(o)}. §7(/restaurant > Orders)")
         self.tell(o["customer"], f"§aYour order is cooked: {order_label(o['lines'])}. A waiter will bring it.")
         self.orders_menu(p, o["plot"], jobs)
 
@@ -720,13 +725,17 @@ class Restaurants:
         oid = uuid.uuid4().hex[:10]
         o = {"id": oid, "plot": pid, "owner": r["owner"], "owner_name": r.get("owner_name"), "customer": str(p.xuid), "customer_name": p.name,
              "lines": [{"item": item, "n": n, "price": m["price"]}], "total": total, "tip": tip, "status": "waiting", "t": time.time()}
+        hotels = getattr(self.plugin, "hotels", None)   # room service: a hotel guest ordering from their room
+        room = hotels.order_room(p, pid) if hotels is not None else None
+        if room:
+            o["room"] = room
         self.orders[oid] = o
         self.save_orders()
         ui.say(p, "good", f"Ordered {n}x {food_name(item)} for {money.exact(total)}" + (f" + {money.exact(tip)} tip" if tip else "")
-               + ". A waiter will bring it to you here.")
+               + (f". A waiter will bring it to room {room}." if room else ". A waiter will bring it to you here."))
         for q in self.staff_online(pid):
             if q.unique_id != p.unique_id:
-                q.send_message(f"§eNew order at {r['name']}: {n}x {food_name(item)} for {p.name}. §7(/restaurant > Orders)")
+                q.send_message(f"§eNew order at {r['name']}: {n}x {food_name(item)} for {who_for(o)}. §7(/restaurant > Orders)")
 
     def my_orders(self, p):
         self.expire()

@@ -51,6 +51,7 @@ FEATURES = [
     ("court", [], "Court", "File a case, contest a fine", "court judge case lawyer fine contest", I("gavel"), "City life"),
     ("school", [], "School", "Courses that unlock jobs", "school course class learn license police judge pilot", I("guide"), "City life"),
     ("plot", [], "My plot", "Claim, manage, sell or rent plots", "plot land claim house property rent", I("build"), "City life"),
+    ("hotel", [], "Hotels", "Your room, and hotels with free rooms", "hotel hotels room night key card motel resort stay check in", I("bed"), "City life"),
     ("elevator", [], "Elevators", "The Elevator Tool", "elevator lift floor", I("up"), "City life"),
     ("paper", [], "Newspaper", "The Galaxy Gazette, today's paper", "paper newspaper gazette news", I("write"), "City life"),
     ("phone", [], "Phone", "Your phone and its apps", "phone apps camera notes delivery", I("phone"), "City life"),
@@ -102,7 +103,7 @@ GROUPS = ["Getting around", "Money and work", "City life", "Friends and fun", "Y
 POPULAR = ["homes", "bank", "jobs", "car", "gps", "shop", "daily", "government"]
 # Commands taken out of the command list (fewer commands to remember): they open from Search and the menus instead.
 # Their permission default is "op" in plugin.py, so players don't see them when typing /, but Search opens them for everyone.
-MENU_ONLY = {"baltop", "plan", "homes", "delhome", "goal", "achievements", "stats", "quests", "skills", "cosmetics"}
+MENU_ONLY = {"baltop", "plan", "homes", "delhome", "goal", "achievements", "stats", "quests", "skills", "cosmetics", "hotel"}
 
 
 def words(text):
