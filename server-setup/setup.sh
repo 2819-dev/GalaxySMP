@@ -137,7 +137,8 @@ case "\${1:-}" in
   import)  shift; sudo /usr/local/bin/gsmp-import "\$@" ;;
   check)   sudo /usr/local/bin/gsmp-check ;;
   xbox)    shift; sudo /usr/local/bin/gsmp-xbox "\$@" ;;
-  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version] | import [--test] | check | xbox [signin]" ;;
+  addon)   shift; sudo /usr/local/bin/gsmp-addon "\$@" ;;
+  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version] | import [--test] | check | xbox [signin] | addon [file]" ;;
 esac
 EOF
 chmod 755 /usr/local/bin/gsmp
@@ -381,6 +382,89 @@ echo "Xbox Broadcast hasn't finished starting yet. Check it with: journalctl -u 
 exit 1
 EOF
 chmod 755 /usr/local/bin/gsmp-xbox
+
+# gsmp addon: installs a GalaxySMP .mcaddon (new version of the blocks / icons packs) into the world.
+cat > /usr/local/bin/gsmp-addon <<'EOF'
+#!/usr/bin/env bash
+# Installs an add-on: upload the .mcaddon (or .mcpack) at files.galaxymc.us (the top folder), then run: gsmp addon
+# Each pack replaces the older copy of the same pack (same id), the world is told to load the new version,
+# and the server restarts. Players download the new pack automatically when they join.
+set -uo pipefail
+S=/srv/galaxysmp/server; SVC_USER=galaxysmp
+[ "$(id -u)" = 0 ] || { echo "Run it as: gsmp addon"; exit 1; }
+FILE="${1:-$(ls -t "$S"/*.mcaddon "$S"/*.mcpack "$S"/BDS-Addons/*.mcaddon 2>/dev/null | head -1)}"
+[ -f "$FILE" ] || { echo "No .mcaddon found. Upload it at files.galaxymc.us (the top folder), then run gsmp addon again."; exit 1; }
+LEVEL="$(grep '^level-name=' "$S/server.properties" | cut -d= -f2- | tr -d '\r')"
+echo "Installing $(basename "$FILE") into the world \"$LEVEL\"..."
+systemctl stop galaxysmp
+python3 - "$FILE" "$S" "$LEVEL" <<'PY'
+import json, re, shutil, sys, tempfile, zipfile
+from pathlib import Path
+src, server, level = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+world = server / "worlds" / level
+
+def packs_in(z, tmp):
+    """Every pack in an .mcaddon/.mcpack: (folder with manifest.json, manifest)."""
+    z.extractall(tmp)
+    for inner in list(Path(tmp).rglob("*.mcpack")):
+        d = inner.with_suffix(""); zipfile.ZipFile(inner).extractall(d)
+    seen = set()
+    for m in Path(tmp).rglob("manifest.json"):
+        if m.parent in seen:
+            continue
+        seen.add(m.parent)
+        try:
+            yield m.parent, json.loads(m.read_text("utf-8-sig"))
+        except Exception as e:
+            print(f"  skipped {m.parent.name}: manifest.json can't be read ({e})")
+
+def kind(man):
+    types = {mod.get("type") for mod in man.get("modules", [])}
+    return "resource" if "resources" in types else "behavior"
+
+def uuid_of(folder):
+    try:
+        return json.loads((folder / "manifest.json").read_text("utf-8-sig"))["header"]["uuid"]
+    except Exception:
+        return None
+
+done = 0
+with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(src) as z:
+    for folder, man in packs_in(z, tmp):
+        h = man["header"]; uid, ver, name = h["uuid"], h["version"], h.get("name", "pack")
+        k = kind(man)
+        roots = [world / f"{k}_packs", server / f"{k}_packs"]
+        target = next((d for r in roots if r.is_dir() for d in r.iterdir() if d.is_dir() and uuid_of(d) == uid), None)
+        if target is None:
+            safe = re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_") or "pack"
+            target = world / f"{k}_packs" / f"{safe}_{uid[:8]}"
+        if target.exists():
+            shutil.rmtree(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(folder, target)
+        lst = world / f"world_{k}_packs.json"
+        try:
+            entries = json.loads(lst.read_text("utf-8")) if lst.exists() else []
+        except Exception:
+            entries = []
+        for e in entries:
+            if e.get("pack_id") == uid:
+                e["version"] = ver
+                break
+        else:
+            entries.append({"pack_id": uid, "version": ver})
+        lst.write_text(json.dumps(entries, indent=2), "utf-8")
+        print(f"  {name} {'.'.join(map(str, ver))} ({k} pack) -> {target.relative_to(server)}")
+        done += 1
+if not done:
+    sys.exit("No packs were found in that file.")
+PY
+rc=$?
+chown -R "$SVC_USER:$SVC_USER" "$S/worlds" "$S/resource_packs" "$S/behavior_packs" 2>/dev/null
+systemctl start galaxysmp
+[ $rc = 0 ] && echo "Done. The server is starting with the new packs." || echo "The add-on wasn't installed (see above). The server was started again unchanged."
+EOF
+chmod 755 /usr/local/bin/gsmp-addon
 
 cat > /usr/local/bin/gsmp-check <<'EOF'
 #!/usr/bin/env bash
