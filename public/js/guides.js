@@ -407,7 +407,7 @@ Mayors can require building permits on shared plots. A permit needs both the may
   // ---------- City life ----------
   { id: "cars", group: "City life", icon: "compass", title: "Cars, the DMV and airports",
     summary: "Get a driver's license, buy a car or truck, fuel, insurance, deliveries and flights.",
-    keywords: "car truck box truck semi drive license dmv driving school fuel gas station insurance crash water tuning cargo freight delivery loading dock airport flight fare",
+    keywords: "car dealership dealer test drive used car truck box truck semi drive license dmv driving school fuel gas station insurance crash water tuning cargo freight delivery loading dock airport flight fare",
     body: `## Getting on the road
 - Get an **ID** at the DMV desk ($25). It only shows your gamertag and a number. You also need it to start a company or get a loan. If you already had a license or a company, you have one.
 - Take **Driving School** at the school (**/school**), then get your **driver's license** at the same desk.
@@ -420,6 +420,12 @@ Mayors can require building permits on shared plots. A permit needs both the may
 - Driving fast into a wall is a crash, and deep water floods the engine. Stopping near a wall on purpose is fine.
 - After a crash, the car won't start until it's fixed at the DMV. **Insurance** pays for tows and repairs. Galaxy Insurance at the DMV costs 1.5% of the car's price a week (at least $15); banks and companies can sell their own plans.
 - **Tuning Stations** add engine stages, special paints and horns.
+
+## Car dealerships
+- Anyone can open a dealership: buy a **Dealer Desk** at the DMV and place it in your showroom (your own plot). Tap it to name it and choose what you pay for used cars.
+- Order new cars for your lot at 85% of the DMV price, then set each car's price. A lot holds 12 cars, and they don't count towards your own 3.
+- Customers tap the desk to see the lot, take a free 2-minute **test drive** (a driver's license is needed), buy a car on the spot, or sell their own car to the dealership.
+- Sales can go to your company's bank account.
 
 ## Deliveries and freight jobs
 - Vehicles carry cargo: the Golf Cart 1 stack, the Sedan 3, the Pickup 9, the Box Truck 27 and the Semi Truck 54. The Sports Car has no room.
