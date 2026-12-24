@@ -185,5 +185,11 @@
   },
   "galaxysmp:pizza_tray": {
     "sound": "metal"
+  },
+  "galaxysmp:pet_cushion": {
+    "sound": "cloth"
+  },
+  "galaxysmp:pet_bowl": {
+    "sound": "metal"
   }
 }

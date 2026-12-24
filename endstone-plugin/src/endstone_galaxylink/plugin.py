@@ -950,6 +950,7 @@ class GalaxyLink(Plugin):
             self.police.on_break(event)  # a removed Jail Bunk, desk or bench is forgotten
             self.pizzatrays.on_break(event)  # a Pizza Tray's slices go to whoever broke it
             self.furniture.on_break(event)  # ...and of a Bed or Fridge (and the fridge's food)
+            self.pets.care.on_break(event)  # a Pet Bed or Food Bowl is forgotten (a bowl's food goes to whoever broke it)
 
     @event_handler
     def on_block_place(self, event: BlockPlaceEvent):
@@ -972,6 +973,7 @@ class GalaxyLink(Plugin):
             self.logosigns.on_placed(event)  # a Logo Sign, Banner or Hanging Sign asks what goes on it
             self.streets.on_placed(event)  # a Street Sign asks for its name
             self.furniture.on_placed(event)  # a Bed's head or a Fridge's top half
+            self.pets.care.on_placed(event)  # Pet Beds and Food Bowls are remembered for the pets
             self.progress.on_place(event.player)
             self.jobs.on_place(event.player, event.block)
 
@@ -1027,6 +1029,7 @@ class GalaxyLink(Plugin):
         self.glassdoors.on_interact(event)  # Glass Door: open/close and its top half (after the plot rules)
         self.pizzatrays.on_interact(event)  # Pizza Tray (after the plot rules)
         self.furniture.on_interact(event)  # Home Furniture: sit, sleep, fridge, oven, sink, TV (after the plot rules)
+        self.pets.care.on_interact(event)  # Food Bowls: fill with Pet Food (after the plot rules)
 
     @event_handler
     def on_actor_explode(self, event: ActorExplodeEvent):

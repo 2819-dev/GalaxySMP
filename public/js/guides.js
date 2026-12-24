@@ -497,12 +497,22 @@ Crafty Cola, Berry Soda, Citrus Soda, Root Beer, Apple Juice and Milkshakes come
 - Any business can stock fashion at wholesale and sell it from shop chests or a register.
 - Outfits are only sold during their season, so collect them while you can.` },
   { id: "pets", group: "City life", icon: "paw", title: "Pets",
-    summary: "Penguins, Dumplings, Blubs and Bunnies that level up.",
-    keywords: "pet penguin dumpling blub bunny level perk tame",
+    summary: "Penguins, Dumplings, Blubs and Bunnies that level up, and how to feed, wash and play with them.",
+    keywords: "pet penguin dumpling blub bunny level perk tame feed food bowl wash shampoo bath ball fetch bed sleep hungry dirty supplies",
     body: `- Tame a penguin with fish. It follows you, fights for you, and only you can use it.
-- **/pet** lists your pets: bring one to you, send it home, play or do tricks.
+- **/pet** lists your pets: bring one to you, send it home, play or do tricks. Each pet's page shows its Fun, Fed and Clean meters.
 - Pets **level up** (1 to 20) from time with you, play and tricks. Levels 5, 10, 15 and 20 unlock perks.
-- Your pets and their levels show on your website profile.` },
+- Your pets and their levels show on your website profile.
+
+## Pet care
+Pets slowly get hungry and grubby while they're with you (never while you're away). A hungry or dirty pet gets bored faster, and a hungry one levels up more slowly.
+- **Pet Food:** tap your pet with it to feed it.
+- **Food Bowl:** tap it with Pet Food to fill it (4 servings). Hungry pets nearby walk over and eat by themselves, so pets that live at home stay fed.
+- **Pet Shampoo:** tap your pet with it for a bubbly bath. Each bottle is one bath.
+- **Toy Ball:** tap your pet with it and it runs after the ball and brings it back. The ball is never used up.
+- **Pet Bed:** at night, pets near a bed curl up and sleep in it. They heal while they sleep and don't get hungry or bored. Play with a pet to wake it up.
+
+Pet Supplies can't be crafted. Buy them in a store or under **Pet Supplies** in the Shop. Companies can make them in a factory and sell them.` },
 
   // ---------- Fun and events ----------
   { id: "events", group: "Fun and events", icon: "calendar", title: "Events, leagues and clubs",
