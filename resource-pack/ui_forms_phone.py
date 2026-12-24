@@ -2,8 +2,8 @@
 # ui_forms_v6.py (run those first, then this; all three are safe to run again).
 #
 # A form whose title ends with the hidden marker from ui.app_title (§p§h§<app> and §p§w§<look>) opens as a phone:
-#   * a real phone shape: as tall as the screen allows and about half as wide (52 %), on every screen, so on a
-#     tablet it is simply bigger; a dark bezel, the camera cut-out, a status bar, the home bar (tap it to close)
+#   * a real phone shape: as tall as the screen allows and about half as wide (52 %); on an iPad-shaped screen a
+#     wide tablet instead (see phone_only / tablet_only below); a dark bezel, the camera cut-out, a status bar, the home bar (tap it to close)
 #   * the app's own look (bank / biz / site: textures by draw_modern_v6.py), like bank.galaxymc.us and biz.galaxymc.us
 #   * the page scrolls under a big title (the form title) and a grey line (the form text), like the real apps
 # The page is built from the form's elements (buttons, labels, headers) and hidden markers at the end of their
@@ -297,7 +297,8 @@ d["gsmp_phone_home"] = stack([
     {"clock": label("#title_text", WHITE, 1.8, "center", ("100%", 19), bindings=[{"binding_name": "#title_text"}])},
     {"line": label("#form_text", [0.75, 0.78, 0.92], 0.85, "center", ("100% - 8px", "default"), bindings=[{"binding_name": "#form_text"}])},
     {"gap2": gap(8)},
-    {"apps": {"type": "grid", "size": ["100%", 184], "grid_dimensions": [3, 4], "grid_item_template": "server_form.gsmp_app_tile",
+    {"apps": {"type": "grid", "size": ["100%", 184], "max_size": [260, 184], "anchor_from": "top_middle", "anchor_to": "top_middle",
+              "grid_dimensions": [3, 4], "grid_item_template": "server_form.gsmp_app_tile",
               "grid_fill_direction": "horizontal", "collection_name": "form_buttons",
               "bindings": [{"binding_name": "#form_button_length", "binding_name_override": "#maximum_grid_items"}]}},
     {"end": gap(6)}], size=("100% - 4px", "100%c"))
@@ -313,12 +314,79 @@ def close_button(name, size, tex, hover, glyph=None):
                                       "controls": [{"default": face(tex)}, {"hover": face(hover)}, {"pressed": face(hover)}]}}
 
 
+# 2.190: an iPad on iPad-shaped screens. The game can't say which device it runs on, only the screen's shape, so the
+# shape decides: a screen squarer than 1.7 : 1 (iPads are 4:3 to 1.43:1, phones held sideways are about 2.1:1, most
+# computers 1.78:1) shows a wide tablet that almost fills the screen, with the tabs as a sidebar on the left. JSON UI
+# has no "if" for sizes, so this uses sizes that are hugely positive on one shape and negative (so 0) on the other,
+# clamped with min_size / max_size, and clips_children hides what doesn't fit.
+BIG = 100000
+
+
+def phone_only(name, h, controls, **kw):
+    """Shown on the phone (the device is taller than wide), 0 tall on the tablet."""
+    o = {"type": "panel", "size": ["100%", f"{BIG}% - {BIG}%x"], "min_size": ["100%", 0], "max_size": ["100%", h],
+         "clips_children": True, "controls": controls}
+    o.update(kw)
+    return {name: o}
+
+
+def tablet_only(name, w, controls, **kw):
+    """Shown on the tablet (wider than tall), 0 wide on the phone."""
+    o = {"type": "panel", "size": [f"{BIG}% - {BIG}%y", "100%"], "min_size": [0, "100%"], "max_size": [w, "100%"],
+         "clips_children": True, "controls": controls}
+    o.update(kw)
+    return {name: o}
+
+
+def side_tab():
+    """A tab in the tablet's sidebar: the icon and the name in one row."""
+    face = []
+    for t in LOOKS:
+        on = f"({look(t)} and {part('9')})"
+        face += [{f"on_{t}": img(f"textures/ui/gsmp_ap_{t}_tab_on", ("100%", "100% - 2px"), layer=1, bindings=item_when(on))},
+                 {f"glyph_on_{t}": img("", (11, 11), offset=[7, 0], anchor_from="left_middle", anchor_to="left_middle", layer=3,
+                                       color=TAB_ON[t], bindings=ICON_B + item_when(on))},
+                 {f"name_on_{t}": label(ELEMENT_TEXT, TAB_ON[t], 0.8, size=("100% - 26px", 9), offset=[23, 0], layer=3,
+                                        anchor_from="left_middle", anchor_to="left_middle", bindings=item_when(on))}]
+    face += [{"glyph_off": img("", (11, 11), offset=[7, 0], anchor_from="left_middle", anchor_to="left_middle", layer=3,
+                               color=[0.58, 0.61, 0.74], bindings=ICON_B + item_when(part("8")))},
+             {"name_off": label(ELEMENT_TEXT, [0.7, 0.73, 0.86], 0.8, size=("100% - 26px", 9), offset=[23, 0], layer=3,
+                                anchor_from="left_middle", anchor_to="left_middle", bindings=item_when(part("8")))}]
+    btn = {"b@common.button": {"$pressed_button_name": "button.form_button_click", "size": ["100%", "100% - 2px"], "layer": 4,
+                               "sound_name": "random.click",
+                               "bindings": [{"binding_type": "collection_details", "binding_collection_name": "form_buttons"}], "controls": [
+        {"default": {"type": "panel", "size": ["100%", "100%"]}},
+        {"hover": img("textures/ui/gsmp_app_hover", alpha=0.6)}, {"pressed": img("textures/ui/gsmp_app_press", alpha=0.6)}]}}
+    return {"type": "panel", "size": ["100%", 24], "bindings": [coll("#form_button_text"), {
+        "binding_type": "view", "source_property_name": TAB, "target_property_name": "#visible"}], "controls": face + [btn]}
+
+
+d["gsmp_ap_side_tab"] = side_tab()
+NAMES = {"bank": "Galaxy Bank", "biz": "Galaxy Business", "community": "Community", "delivery": "Delivery", "gov": "Government",
+         "gps": "GPS", "camera": "Camera", "notes": "Notes", "search": "Search", "start": "First Steps"}
+d["gsmp_ap_side"] = stack([
+    {"pad": gap(4)},
+    {"brand": {"type": "panel", "size": ["100%", 20], "controls": [
+        c for app, code in APPS.items() if app != "home" for c in (
+            {f"icon_{app}": img(f"textures/ui/gsmp_app_{app}_tile", (16, 16), offset=[4, 0], anchor_from="left_middle", anchor_to="left_middle",
+                                bindings=when(has(MARK + "\u00a7" + code)))},
+            {f"name_{app}": label(NAMES[app], WHITE, 0.85, size=("100% - 26px", 9), offset=[24, 0], anchor_from="left_middle",
+                                  anchor_to="left_middle", bindings=when(has(MARK + "\u00a7" + code)))})]}},
+    {"pad2": gap(8)},
+    {"tabs": factory("side", "vertical", ("100%", "100%c"), {"button": "@server_form.gsmp_ap_side_tab", "label": "@server_form.gsmp_ap_none",
+                                                              "header": "@server_form.gsmp_ap_none", "divider": "@server_form.gsmp_ap_none"})}],
+    size=("100% - 8px", "100%"))
+
+
 def phone(form):
     """The phone around a menu (form 'long') or an input form (form 'custom')."""
     frames = [{f"frame_{t}": img(f"textures/ui/gsmp_app_{t}_win", layer=1, bindings=when(f"({look(t)} and (not {HOME}))"))} for t in LOOKS]
     frames.append({"frame_home": img("textures/ui/gsmp_app_home_win", layer=1, bindings=when(HOME))})
     status = [
-        {"island": img("textures/ui/gsmp_app_island", (34, 9), layer=6, anchor_from="top_middle", anchor_to="top_middle", offset=[0, 4.5])},
+        phone_only("island_wrap", 16, [{"island": img("textures/ui/gsmp_app_island", (34, 9), anchor_from="top_middle", anchor_to="top_middle",
+                                                       offset=[0, 4.5])}], layer=6, anchor_from="top_middle", anchor_to="top_middle"),
+        tablet_only("camera_wrap", 8, [{"camera": img("textures/ui/gsmp_app_island", (4, 4), offset=[0, 6])}], layer=6,
+                    anchor_from="top_middle", anchor_to="top_middle", size=[f"{BIG}% - {BIG}%y", 16], min_size=[0, 16], max_size=[8, 16]),
         {"brand": label("GalaxySMP", [0.92, 0.94, 1], 0.62, size=("default", 7), anchor_from="top_left", anchor_to="top_left",
                         offset=[13, 6], layer=6)},
         {"signal": img("textures/ui/gsmp_app_status", (20, 6), layer=6, anchor_from="top_right", anchor_to="top_right", offset=[-12, 6])},
@@ -331,10 +399,13 @@ def phone(form):
                              offset=[0, -4])}]
     if form == "long":
         body = [
-            {"app": {"type": "panel", "size": ["100% - 14px", "100% - 28px"], "anchor_from": "top_left", "anchor_to": "top_left",
-                     "offset": [7, 17], "layer": 5, "bindings": when(f"(not {HOME})"), "controls": [{"page@server_form.gsmp_ap_scroll": {}}]}},
-            {"tabs": {"type": "panel", "size": ["100% - 8px", 28], "anchor_from": "bottom_middle", "anchor_to": "bottom_middle",
-                      "offset": [0, -9], "layer": 6, "bindings": when(f"(not {HOME})"), "controls": [{"bar@server_form.gsmp_ap_tabs": {}}]}},
+            {"app": stack([tablet_only("side", 84, [{"side@server_form.gsmp_ap_side": {}}]),
+                           {"page": {"type": "panel", "size": ["fill", "100%"], "controls": [{"page@server_form.gsmp_ap_scroll": {}}]}}],
+                          "horizontal", ("100% - 14px", "100% - 28px"), anchor_from="top_left", anchor_to="top_left", offset=[7, 17], layer=5,
+                          bindings=when(f"(not {HOME})"))},
+            phone_only("tabs", 28, [{"bar@server_form.gsmp_ap_tabs": {}}], size=["100% - 8px", f"{BIG}% - {BIG}%x"], min_size=["100% - 8px", 0],
+                       max_size=["100% - 8px", 28], anchor_from="bottom_middle", anchor_to="bottom_middle", offset=[0, -9], layer=6,
+                       bindings=when(f"(not {HOME})")),
             {"home": {"type": "panel", "size": ["100% - 14px", "100% - 30px"], "anchor_from": "top_left", "anchor_to": "top_left",
                       "offset": [7, 16], "layer": 5, "bindings": when(HOME), "controls": [{"grid@server_form.gsmp_phone_home_scroll": {}}]}}]
     else:
@@ -345,7 +416,8 @@ def phone(form):
                      "offset": [7, 40], "layer": 5, "controls": [{"form@server_form.custom_form_panel": {}}]}}]
     return {"type": "panel", "size": ["100%", "100%"], "controls": [
         {"shade": img("textures/ui/Black", alpha=0.5, layer=0, bilinear=False)},
-        {"device": {"type": "panel", "size": ["52%y", "100% - 10px"], "max_size": ["100% - 10px", "100% - 10px"], "layer": 2,
+        {"device": {"type": "panel", "size": [f"52%y + {BIG * 17 // 10}%y - {BIG}%", "100% - 10px"], "min_size": ["52%y", "100% - 10px"],
+                    "max_size": ["100% - 16px", "100% - 10px"], "layer": 2,
                     "offset": "@server_form.gsmp_in_pop", "controls": frames + status + body}}]}
 
 

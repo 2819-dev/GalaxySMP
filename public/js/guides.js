@@ -606,7 +606,7 @@ You get a **Police & court** notification in the bell when you're taken to court
   { id: "phones", group: "City life", icon: "phone", title: "Phones and the Camera",
     summary: "Chat, bank, order delivery and take photos from your phone.",
     keywords: "phone camera photo gallery notes delivery chat community biz bank app gps",
-    body: `Buy a phone with **/phone**. Hold it and use it (or type **/phone**) and it comes up on your screen like a real phone: the clock, your cash, and your apps as icons. Tap an app to open it. Tap the **X** or the bar at the bottom to put the phone away. On a tablet the phone is bigger and almost fills the screen.
+    body: `Buy a phone with **/phone**. Hold it and use it (or type **/phone**) and it comes up on your screen like a real phone: the clock, your cash, and your apps as icons. Tap an app to open it. Tap the **X** or the bar at the bottom to put the phone away. On an iPad (or another screen that is close to square) it opens as an iPad instead: it almost fills the screen, and the app tabs are in a sidebar on the left.
 
 Each app looks like its real app on the website: **Bank** has your balance card, round buttons for Deposit, Withdraw, Send and Cards, and tabs at the bottom (Home, Cards, Credit, Business, More). **Biz** opens on your companies, with quick buttons and tabs too. It looks the same when you open it with a command (for example **/bank** or **/business**). Its apps:
 

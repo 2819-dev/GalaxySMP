@@ -2385,6 +2385,16 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
 - **The same with commands:** **/bank** and **/business** open these same pages. Bank branches and ATMs keep their own screens.
 - **Needs the update:** this uses **icons pack 1.82.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.189.0**.`,
   },
+  {
+    id: "2026-12-24-phone-becomes-ipad",
+    title: "On an iPad, your phone becomes an iPad",
+    body: `On iPad-shaped screens, the phone now opens as an iPad.
+- **A wide tablet:** it almost fills the screen, with a slim frame and a small camera at the top.
+- **More room:** in Bank and Biz, the tabs move to a sidebar on the left (like the apps on a computer), and the page uses the full width.
+- **Phones stay phones:** on a phone, it's still the tall phone.
+- **How it decides:** the game can't tell which device you have, only the shape of your screen. Screens that are close to square (iPads and most tablets) get the iPad. Wide screens (phones held sideways and most computers) get the phone.
+- **Needs the update:** this uses **icons pack 1.83.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.190.0**.`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 
