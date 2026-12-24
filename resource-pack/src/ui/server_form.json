@@ -32,7 +32,7 @@
      "type": "factory",
      "control_ids": {
       "long_form": "@server_form.long_form",
-      "custom_form": "@server_form.custom_form"
+      "custom_form": "@server_form.gsmp_custom_switch"
      }
     }
    }
@@ -53,7 +53,7 @@
       },
       {
        "binding_type": "view",
-       "source_property_name": "((#title_text - '§g§s§m§p') = #title_text)",
+       "source_property_name": "(((#title_text - '§g§s§m§p') = #title_text) and (not (not ((#title_text - '§p§h') = #title_text))))",
        "target_property_name": "#visible"
       }
      ],
@@ -158,6 +158,20 @@
      "$used_fonttype": "smooth",
      "$nested_label_font_type": "smooth",
      "$tooltip_text_font_type": "smooth"
+    }
+   },
+   {
+    "phone@server_form.gsmp_phone_long": {
+     "bindings": [
+      {
+       "binding_name": "#title_text"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(not ((#title_text - '§p§h') = #title_text))",
+       "target_property_name": "#visible"
+      }
+     ]
     }
    }
   ]
@@ -5326,6 +5340,2036 @@
      "controls": [
       {
        "long_form_dynamic_buttons_panel@server_form.long_form_dynamic_buttons_panel": {}
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "gsmp_app_tile": {
+  "type": "panel",
+  "size": [
+   "25%",
+   50
+  ],
+  "controls": [
+   {
+    "button@common.button": {
+     "$pressed_button_name": "button.form_button_click",
+     "size": [
+      44,
+      49
+     ],
+     "anchor_from": "top_middle",
+     "anchor_to": "top_middle",
+     "sound_name": "random.click",
+     "bindings": [
+      {
+       "binding_type": "collection_details",
+       "binding_collection_name": "form_buttons"
+      }
+     ],
+     "controls": [
+      {
+       "default": {
+        "type": "panel",
+        "size": [
+         "100%",
+         "100%"
+        ]
+       }
+      },
+      {
+       "hover": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_hover",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true
+       }
+      },
+      {
+       "pressed": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_press",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "icon": {
+     "type": "image",
+     "size": [
+      30,
+      30
+     ],
+     "offset": [
+      0,
+      3
+     ],
+     "anchor_from": "top_middle",
+     "anchor_to": "top_middle",
+     "bilinear": true,
+     "layer": 3,
+     "bindings": [
+      {
+       "binding_name": "#form_button_texture",
+       "binding_name_override": "#texture",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_name": "#form_button_texture_file_system",
+       "binding_name_override": "#texture_file_system",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      }
+     ]
+    }
+   },
+   {
+    "name": {
+     "type": "label",
+     "size": [
+      "100% - 2px",
+      10
+     ],
+     "max_size": [
+      "100% - 2px",
+      10
+     ],
+     "offset": [
+      0,
+      36
+     ],
+     "anchor_from": "top_middle",
+     "anchor_to": "top_middle",
+     "text_alignment": "center",
+     "color": [
+      0.93,
+      0.94,
+      1
+     ],
+     "font_scale_factor": 0.8,
+     "layer": 3,
+     "text": "#form_button_text",
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_name_override": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      }
+     ],
+     "font_type": "smooth",
+     "shadow": false
+    }
+   }
+  ]
+ },
+ "gsmp_phone_home": {
+  "type": "stack_panel",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "orientation": "vertical",
+  "controls": [
+   {
+    "gap": {
+     "type": "panel",
+     "size": [
+      "100%",
+      6
+     ]
+    }
+   },
+   {
+    "clock": {
+     "type": "label",
+     "size": [
+      "100%",
+      20
+     ],
+     "text_alignment": "center",
+     "font_scale_factor": 1.9,
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "text": "#title_text",
+     "bindings": [
+      {
+       "binding_name": "#title_text"
+      }
+     ],
+     "font_type": "smooth",
+     "shadow": false
+    }
+   },
+   {
+    "line": {
+     "type": "label",
+     "size": [
+      "100% - 8px",
+      "default"
+     ],
+     "max_size": [
+      "100% - 8px",
+      24
+     ],
+     "text_alignment": "center",
+     "color": [
+      0.75,
+      0.78,
+      0.92
+     ],
+     "text": "#form_text",
+     "bindings": [
+      {
+       "binding_name": "#form_text"
+      }
+     ],
+     "font_type": "smooth",
+     "shadow": false
+    }
+   },
+   {
+    "gap2": {
+     "type": "panel",
+     "size": [
+      "100%",
+      8
+     ]
+    }
+   },
+   {
+    "apps": {
+     "type": "grid",
+     "size": [
+      "100%",
+      150
+     ],
+     "grid_dimensions": [
+      4,
+      3
+     ],
+     "grid_item_template": "server_form.gsmp_app_tile",
+     "grid_fill_direction": "horizontal",
+     "collection_name": "form_buttons",
+     "bindings": [
+      {
+       "binding_name": "#form_button_length",
+       "binding_name_override": "#maximum_grid_items"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "gsmp_phone_long": {
+  "type": "panel",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "controls": [
+   {
+    "shade": {
+     "type": "image",
+     "texture": "textures/ui/Black",
+     "alpha": 0.45,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "layer": 0
+    }
+   },
+   {
+    "device": {
+     "type": "panel",
+     "size": [
+      "60%y",
+      "100% - 12px"
+     ],
+     "min_size": [
+      200,
+      "100% - 12px"
+     ],
+     "max_size": [
+      "100% - 12px",
+      "100% - 12px"
+     ],
+     "layer": 2,
+     "offset": "@server_form.gsmp_in_pop",
+     "controls": [
+      {
+       "frame_bank": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_bank_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§b') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_biz": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_biz_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§d') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_community": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_community_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§c') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_delivery": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_delivery_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§6') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_gov": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_gov_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§g') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_gps": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_gps_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§a') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_camera": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_camera_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§8') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_notes": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_notes_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§e') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_search": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_search_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§9') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_start": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_start_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§5') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_home": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_home_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§h') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "island": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_island",
+        "size": [
+         36,
+         10
+        ],
+        "bilinear": true,
+        "layer": 6,
+        "anchor_from": "top_middle",
+        "anchor_to": "top_middle",
+        "offset": [
+         0,
+         5
+        ]
+       }
+      },
+      {
+       "brand": {
+        "type": "label",
+        "text": "GalaxySMP",
+        "size": [
+         "default",
+         8
+        ],
+        "font_scale_factor": 0.75,
+        "color": [
+         0.9,
+         0.92,
+         1
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "offset": [
+         17,
+         6.5
+        ],
+        "layer": 6,
+        "font_type": "smooth",
+        "shadow": false
+       }
+      },
+      {
+       "signal": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_status",
+        "size": [
+         24,
+         7.2
+        ],
+        "bilinear": true,
+        "layer": 6,
+        "anchor_from": "top_right",
+        "anchor_to": "top_right",
+        "offset": [
+         -15,
+         6.5
+        ]
+       }
+      },
+      {
+       "homebar": {
+        "type": "panel",
+        "size": [
+         60,
+         10
+        ],
+        "anchor_from": "bottom_middle",
+        "anchor_to": "bottom_middle",
+        "offset": [
+         0,
+         -2
+        ],
+        "layer": 7,
+        "controls": [
+         {
+          "bar@common.button": {
+           "$pressed_button_name": "button.menu_exit",
+           "size": [
+            60,
+            10
+           ],
+           "layer": 8,
+           "sound_name": "random.click",
+           "controls": [
+            {
+             "default": {
+              "type": "image",
+              "texture": "textures/ui/gsmp_m_fill",
+              "size": [
+               "100%",
+               "100%"
+              ],
+              "bilinear": true,
+              "controls": []
+             }
+            },
+            {
+             "hover": {
+              "type": "image",
+              "texture": "textures/ui/gsmp_m_fill",
+              "size": [
+               "100%",
+               "100%"
+              ],
+              "bilinear": true,
+              "controls": []
+             }
+            },
+            {
+             "pressed": {
+              "type": "image",
+              "texture": "textures/ui/gsmp_m_fill",
+              "size": [
+               "100%",
+               "100%"
+              ],
+              "bilinear": true,
+              "controls": []
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "homebar_line": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_homebar",
+        "size": [
+         48,
+         4
+        ],
+        "bilinear": true,
+        "layer": 8,
+        "anchor_from": "bottom_middle",
+        "anchor_to": "bottom_middle",
+        "offset": [
+         0,
+         -5
+        ]
+       }
+      },
+      {
+       "header": {
+        "type": "panel",
+        "size": [
+         "100% - 24px",
+         22
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "offset": [
+         12,
+         17
+        ],
+        "layer": 6,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not (not ((#title_text - '§p§h§h') = #title_text)))",
+          "target_property_name": "#visible"
+         }
+        ],
+        "controls": [
+         {
+          "icon_bank": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_bank_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§b') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_biz": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_biz_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§d') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_community": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_community_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§c') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_delivery": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_delivery_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§6') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_gov": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_gov_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§g') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_gps": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_gps_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§a') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_camera": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_camera_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§8') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_notes": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_notes_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§e') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_search": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_search_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§9') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_start": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_start_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§5') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "title": {
+           "type": "label",
+           "size": [
+            "100% - 46px",
+            12
+           ],
+           "max_size": [
+            "100% - 46px",
+            12
+           ],
+           "offset": [
+            24,
+            0
+           ],
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "text_alignment": "left",
+           "color": [
+            1,
+            1,
+            1
+           ],
+           "font_scale_factor": 1.15,
+           "layer": 2,
+           "text": "#title_text",
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            }
+           ],
+           "font_type": "smooth",
+           "shadow": false
+          }
+         },
+         {
+          "close": {
+           "type": "panel",
+           "size": [
+            16,
+            16
+           ],
+           "anchor_from": "right_middle",
+           "anchor_to": "right_middle",
+           "layer": 3,
+           "controls": [
+            {
+             "x@common.button": {
+              "$pressed_button_name": "button.menu_exit",
+              "size": [
+               16,
+               16
+              ],
+              "layer": 8,
+              "sound_name": "random.click",
+              "controls": [
+               {
+                "default": {
+                 "type": "image",
+                 "texture": "textures/ui/gsmp_app_x",
+                 "size": [
+                  "100%",
+                  "100%"
+                 ],
+                 "bilinear": true,
+                 "controls": [
+                  {
+                   "x": {
+                    "type": "image",
+                    "texture": "textures/ui/gsmp_app_x_glyph",
+                    "size": [
+                     10,
+                     10
+                    ],
+                    "bilinear": true,
+                    "layer": 1
+                   }
+                  }
+                 ]
+                }
+               },
+               {
+                "hover": {
+                 "type": "image",
+                 "texture": "textures/ui/gsmp_app_x_hover",
+                 "size": [
+                  "100%",
+                  "100%"
+                 ],
+                 "bilinear": true,
+                 "controls": [
+                  {
+                   "x": {
+                    "type": "image",
+                    "texture": "textures/ui/gsmp_app_x_glyph",
+                    "size": [
+                     10,
+                     10
+                    ],
+                    "bilinear": true,
+                    "layer": 1
+                   }
+                  }
+                 ]
+                }
+               },
+               {
+                "pressed": {
+                 "type": "image",
+                 "texture": "textures/ui/gsmp_app_x_hover",
+                 "size": [
+                  "100%",
+                  "100%"
+                 ],
+                 "bilinear": true,
+                 "controls": [
+                  {
+                   "x": {
+                    "type": "image",
+                    "texture": "textures/ui/gsmp_app_x_glyph",
+                    "size": [
+                     10,
+                     10
+                    ],
+                    "bilinear": true,
+                    "layer": 1
+                   }
+                  }
+                 ]
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "app": {
+        "type": "panel",
+        "size": [
+         "100% - 14px",
+         "100% - 60px"
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "offset": [
+         7,
+         45
+        ],
+        "layer": 5,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not (not ((#title_text - '§p§h§h') = #title_text)))",
+          "target_property_name": "#visible"
+         }
+        ],
+        "controls": [
+         {
+          "long_form_panel@server_form.long_form_panel": {}
+         }
+        ]
+       }
+      },
+      {
+       "home": {
+        "type": "panel",
+        "size": [
+         "100% - 16px",
+         "100% - 34px"
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "offset": [
+         8,
+         18
+        ],
+        "layer": 5,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§h') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ],
+        "controls": [
+         {
+          "grid@server_form.gsmp_phone_home": {}
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "gsmp_phone_custom": {
+  "type": "panel",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "controls": [
+   {
+    "shade": {
+     "type": "image",
+     "texture": "textures/ui/Black",
+     "alpha": 0.45,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "layer": 0
+    }
+   },
+   {
+    "device": {
+     "type": "panel",
+     "size": [
+      "60%y",
+      "100% - 12px"
+     ],
+     "min_size": [
+      200,
+      "100% - 12px"
+     ],
+     "max_size": [
+      "100% - 12px",
+      "100% - 12px"
+     ],
+     "layer": 2,
+     "offset": "@server_form.gsmp_in_pop",
+     "controls": [
+      {
+       "frame_bank": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_bank_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§b') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_biz": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_biz_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§d') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_community": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_community_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§c') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_delivery": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_delivery_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§6') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_gov": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_gov_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§g') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_gps": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_gps_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§a') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_camera": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_camera_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§8') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_notes": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_notes_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§e') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_search": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_search_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§9') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_start": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_start_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§5') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "frame_home": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_home_win",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "bilinear": true,
+        "layer": 1,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§h') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "island": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_island",
+        "size": [
+         36,
+         10
+        ],
+        "bilinear": true,
+        "layer": 6,
+        "anchor_from": "top_middle",
+        "anchor_to": "top_middle",
+        "offset": [
+         0,
+         5
+        ]
+       }
+      },
+      {
+       "brand": {
+        "type": "label",
+        "text": "GalaxySMP",
+        "size": [
+         "default",
+         8
+        ],
+        "font_scale_factor": 0.75,
+        "color": [
+         0.9,
+         0.92,
+         1
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "offset": [
+         17,
+         6.5
+        ],
+        "layer": 6,
+        "font_type": "smooth",
+        "shadow": false
+       }
+      },
+      {
+       "signal": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_status",
+        "size": [
+         24,
+         7.2
+        ],
+        "bilinear": true,
+        "layer": 6,
+        "anchor_from": "top_right",
+        "anchor_to": "top_right",
+        "offset": [
+         -15,
+         6.5
+        ]
+       }
+      },
+      {
+       "homebar": {
+        "type": "panel",
+        "size": [
+         60,
+         10
+        ],
+        "anchor_from": "bottom_middle",
+        "anchor_to": "bottom_middle",
+        "offset": [
+         0,
+         -2
+        ],
+        "layer": 7,
+        "controls": [
+         {
+          "bar@common.button": {
+           "$pressed_button_name": "button.menu_exit",
+           "size": [
+            60,
+            10
+           ],
+           "layer": 8,
+           "sound_name": "random.click",
+           "controls": [
+            {
+             "default": {
+              "type": "image",
+              "texture": "textures/ui/gsmp_m_fill",
+              "size": [
+               "100%",
+               "100%"
+              ],
+              "bilinear": true,
+              "controls": []
+             }
+            },
+            {
+             "hover": {
+              "type": "image",
+              "texture": "textures/ui/gsmp_m_fill",
+              "size": [
+               "100%",
+               "100%"
+              ],
+              "bilinear": true,
+              "controls": []
+             }
+            },
+            {
+             "pressed": {
+              "type": "image",
+              "texture": "textures/ui/gsmp_m_fill",
+              "size": [
+               "100%",
+               "100%"
+              ],
+              "bilinear": true,
+              "controls": []
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "homebar_line": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_homebar",
+        "size": [
+         48,
+         4
+        ],
+        "bilinear": true,
+        "layer": 8,
+        "anchor_from": "bottom_middle",
+        "anchor_to": "bottom_middle",
+        "offset": [
+         0,
+         -5
+        ]
+       }
+      },
+      {
+       "header": {
+        "type": "panel",
+        "size": [
+         "100% - 24px",
+         22
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "offset": [
+         12,
+         17
+        ],
+        "layer": 6,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not (not ((#title_text - '§p§h§h') = #title_text)))",
+          "target_property_name": "#visible"
+         }
+        ],
+        "controls": [
+         {
+          "icon_bank": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_bank_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§b') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_biz": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_biz_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§d') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_community": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_community_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§c') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_delivery": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_delivery_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§6') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_gov": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_gov_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§g') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_gps": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_gps_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§a') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_camera": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_camera_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§8') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_notes": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_notes_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§e') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_search": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_search_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§9') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "icon_start": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_app_start_tile",
+           "size": [
+            18,
+            18
+           ],
+           "bilinear": true,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "layer": 2,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§p§h§5') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "title": {
+           "type": "label",
+           "size": [
+            "100% - 46px",
+            12
+           ],
+           "max_size": [
+            "100% - 46px",
+            12
+           ],
+           "offset": [
+            24,
+            0
+           ],
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "text_alignment": "left",
+           "color": [
+            1,
+            1,
+            1
+           ],
+           "font_scale_factor": 1.15,
+           "layer": 2,
+           "text": "#title_text",
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            }
+           ],
+           "font_type": "smooth",
+           "shadow": false
+          }
+         },
+         {
+          "close": {
+           "type": "panel",
+           "size": [
+            16,
+            16
+           ],
+           "anchor_from": "right_middle",
+           "anchor_to": "right_middle",
+           "layer": 3,
+           "controls": [
+            {
+             "x@common.button": {
+              "$pressed_button_name": "button.menu_exit",
+              "size": [
+               16,
+               16
+              ],
+              "layer": 8,
+              "sound_name": "random.click",
+              "controls": [
+               {
+                "default": {
+                 "type": "image",
+                 "texture": "textures/ui/gsmp_app_x",
+                 "size": [
+                  "100%",
+                  "100%"
+                 ],
+                 "bilinear": true,
+                 "controls": [
+                  {
+                   "x": {
+                    "type": "image",
+                    "texture": "textures/ui/gsmp_app_x_glyph",
+                    "size": [
+                     10,
+                     10
+                    ],
+                    "bilinear": true,
+                    "layer": 1
+                   }
+                  }
+                 ]
+                }
+               },
+               {
+                "hover": {
+                 "type": "image",
+                 "texture": "textures/ui/gsmp_app_x_hover",
+                 "size": [
+                  "100%",
+                  "100%"
+                 ],
+                 "bilinear": true,
+                 "controls": [
+                  {
+                   "x": {
+                    "type": "image",
+                    "texture": "textures/ui/gsmp_app_x_glyph",
+                    "size": [
+                     10,
+                     10
+                    ],
+                    "bilinear": true,
+                    "layer": 1
+                   }
+                  }
+                 ]
+                }
+               },
+               {
+                "pressed": {
+                 "type": "image",
+                 "texture": "textures/ui/gsmp_app_x_hover",
+                 "size": [
+                  "100%",
+                  "100%"
+                 ],
+                 "bilinear": true,
+                 "controls": [
+                  {
+                   "x": {
+                    "type": "image",
+                    "texture": "textures/ui/gsmp_app_x_glyph",
+                    "size": [
+                     10,
+                     10
+                    ],
+                    "bilinear": true,
+                    "layer": 1
+                   }
+                  }
+                 ]
+                }
+               }
+              ]
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "app": {
+        "type": "panel",
+        "size": [
+         "100% - 14px",
+         "100% - 60px"
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "offset": [
+         7,
+         45
+        ],
+        "layer": 5,
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not (not ((#title_text - '§p§h§h') = #title_text)))",
+          "target_property_name": "#visible"
+         }
+        ],
+        "controls": [
+         {
+          "custom_form_panel@server_form.custom_form_panel": {}
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "gsmp_custom_switch": {
+  "type": "panel",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "controls": [
+   {
+    "vanilla@server_form.custom_form": {
+     "bindings": [
+      {
+       "binding_name": "#title_text"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(not (not ((#title_text - '§p§h') = #title_text)))",
+       "target_property_name": "#visible"
+      }
+     ]
+    }
+   },
+   {
+    "phone@server_form.gsmp_phone_custom": {
+     "bindings": [
+      {
+       "binding_name": "#title_text"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(not ((#title_text - '§p§h') = #title_text))",
+       "target_property_name": "#visible"
       }
      ]
     }

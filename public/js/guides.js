@@ -606,10 +606,14 @@ You get a **Police & court** notification in the bell when you're taken to court
   { id: "phones", group: "City life", icon: "phone", title: "Phones and the Camera",
     summary: "Chat, bank, order delivery and take photos from your phone.",
     keywords: "phone camera photo gallery notes delivery chat community biz bank app gps",
-    body: `Buy a phone with **/phone**. Its apps:
+    body: `Buy a phone with **/phone**. Hold it and use it (or type **/phone**) and it comes up on your screen like a real phone: the clock, your cash, and your apps as icons. Tap an app to open it. Tap the **X** or the bar at the bottom to put the phone away. On a tablet the phone is bigger and almost fills the screen.
 
+Each app has its own look, and it looks the same when you open it with a command (for example **/bank** or **/business**). Its apps:
+
+- **Search**: find any feature, like a car, jobs or homes.
 - **Community**: read and write in the website's channels.
 - **Biz** and **Bank**: your business and bank account.
+- **Government**: agencies, laws, petitions and your papers.
 - **Delivery**: order from shops that deliver.
 - **GPS**: shows the way to an address, shop, street or your own places (see the **Streets, addresses and GPS** guide).
 - **Camera**: take a photo of what you see. Keep it in your gallery, print it as a map item, or **share it to a channel**.

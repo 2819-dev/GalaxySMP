@@ -121,7 +121,7 @@ class Business:
         if port.get("positions"):
             stats.append(ui.kv("Your shares", f"{money.fmt(int(port.get('value') or 0))}  {'§a+' if port.get('pnl', 0) >= 0 else '§c'}{money.fmt(int(port.get('pnl') or 0))}§r"))
         lines.append("\n".join(stats))
-        form = ActionForm(title=ui.title("Business", "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("biz", "Business", "money"), content=ui.page(lines))
         for c in mine:
             form.add_button(ui.button(f"{c['name']} ({c['ticker']})", self.badge(c)), icon="textures/ui/gsmp_mi_coins",
                             on_click=lambda p, cid=c["id"]: self.company(p, cid))
@@ -171,7 +171,7 @@ class Business:
 
     def browse(self, player, others):
         others = sorted(others, key=lambda c: (not c.get("invited"), -float(c.get("marketCap") or 0)))
-        form = ActionForm(title=ui.title("Browse businesses", "money"),
+        form = ActionForm(title=ui.app_title("biz", "Browse businesses", "money"),
                           content=ui.intro("The biggest companies first. Tap one to see its jobs or buy shares." if others else "No other companies yet. Start the first one!"))
         for c in others[:40]:
             sub = ("§6Invited you§8 · " if c.get("invited") else "") + f"{money.fmt(int(c.get('price') or 0))} {pct(c.get('change24'))}§8 · by {c.get('owner', '?')}"
@@ -209,7 +209,7 @@ class Business:
         if held.get("shares"):
             rows.append(ui.kv("Your shares", f"{held['shares']}  worth {money.fmt(int(held.get('value') or 0))}"))
         lines.append("\n".join(rows))
-        form = ActionForm(title=ui.title(f"{c['name']} ({c['ticker']})", "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("biz", f"{c['name']} ({c['ticker']})", "money"), content=ui.page(lines))
         if lead:
             form.add_button(ui.button("Team", f"{len(team)} employee{'s' if len(team) != 1 else ''} · hire, wages"), icon="textures/ui/gsmp_mi_users",
                             on_click=lambda p: self.team(p, c))
@@ -272,13 +272,13 @@ class Business:
         verb = "Buy" if side == "buy" else "Sell"
         hint = (f"About {money.fmt(int(c.get('price') or 0))} a share, plus a 2% fee. The price rises as you buy." if side == "buy"
                 else f"You have {have}. The price falls a little as you sell, and there's a 2% fee.")
-        player.send_form(ModalForm(title=ui.title(f"{verb} {c['ticker']} shares", "money"),
+        player.send_form(ModalForm(title=ui.app_title("biz", f"{verb} {c['ticker']} shares", "money"),
                                    controls=[TextInput(f"{hint}\n\nHow many shares? (1 to {most})", "e.g. 10", "")],
                                    submit_button=verb, on_submit=submit, on_close=lambda p: self.company(p, cid)))
 
     def jobs(self, player, c, jobs):
         cid = int(c["id"])
-        form = ActionForm(title=ui.title(f"Jobs at {c['name']}", "money"), content=ui.intro("Tap a job to apply. The Founder decides."))
+        form = ActionForm(title=ui.app_title("biz", f"Jobs at {c['name']}", "money"), content=ui.intro("Tap a job to apply. The Founder decides."))
         for j in jobs:
             if j.get("applied"):
                 sub = f"You applied · {j['applied']}"
@@ -300,13 +300,13 @@ class Business:
             except (ValueError, IndexError):
                 return
             self.act(p, f"/api/stocks/{cid}/jobs/apply", {"id": job["id"], "message": msg}, lambda p2: self.company(p2, cid))
-        player.send_form(ModalForm(title=ui.title(f"Apply: {job['title']}", "money"),
+        player.send_form(ModalForm(title=ui.app_title("biz", f"Apply: {job['title']}", "money"),
                                    controls=[TextInput("A short message for the Founder (optional)", "e.g. I mine every day and have a farm", "")],
                                    submit_button="Apply", on_submit=submit))
 
     def applications(self, player, c, apps):
         cid = int(c["id"])
-        form = ActionForm(title=ui.title("Applications", "money"), content=ui.intro(f"{len(apps)} waiting for {c['name']}."))
+        form = ActionForm(title=ui.app_title("biz", "Applications", "money"), content=ui.intro(f"{len(apps)} waiting for {c['name']}."))
         for a in apps:
             form.add_button(ui.button(a["name"], f"{a.get('job', '')}" + (f" · {a['message']}" if a.get("message") else "")),
                             on_click=lambda p, a=a: self.application(p, c, a))
@@ -320,7 +320,7 @@ class Business:
             text.append(f"§f\"{a['message']}\"")
         for x in a.get("answers") or []:
             text.append(f"§7{x.get('q', '')}§r\n§f{x.get('a', '')}")
-        form = ActionForm(title=ui.title(a["name"], "money"), content=ui.page(text))
+        form = ActionForm(title=ui.app_title("biz", a["name"], "money"), content=ui.page(text))
         form.add_button(ui.button("§aHire", f"As {a.get('job', 'an employee')}"), icon="textures/ui/gsmp_mi_check",
                         on_click=lambda p: self.act(p, f"/api/stocks/{cid}/applications/decide", {"id": a["id"], "accept": True}, lambda p2: self.company(p2, cid)))
         form.add_button(ui.button("§cDecline"), icon="textures/ui/gsmp_mi_close",
@@ -341,7 +341,7 @@ class Business:
                               + (", and runs by itself (automatic payday is on)." if auto else ". Turn on automatic payday to pay wages by themselves every day."))]
             lines.append("\n".join(ui.kv(e["name"], money.fmt(int(e["wage"]))) for e in staff) or "§7Nobody has a wage yet.")
             lines.append(ui.kv("Total", money.fmt(total)))
-            form = ActionForm(title=ui.title("Pay wages", "money"), content=ui.page(lines))
+            form = ActionForm(title=ui.app_title("biz", "Pay wages", "money"), content=ui.page(lines))
             if total:
                 form.add_button(ui.button(f"§aPay {money.fmt(total)}", f"To {len(staff)} employee{'s' if len(staff) != 1 else ''}"), icon="textures/ui/gsmp_mi_check",
                                 on_click=lambda p2: self.act(p2, f"/api/stocks/{cid}/payroll", {}, lambda p3: self.company(p3, cid)))
@@ -363,7 +363,7 @@ class Business:
             if not name:
                 return
             self.act(p, f"/api/stocks/{cid}/invites", {"name": name}, lambda p2: self.company(p2, cid))
-        player.send_form(ModalForm(title=ui.title("Invite a player", "money"),
+        player.send_form(ModalForm(title=ui.app_title("biz", "Invite a player", "money"),
                                    controls=[TextInput("Their gamertag (they must have joined GalaxySMP before)", "Gamertag", "")],
                                    submit_button="Invite", on_submit=submit))
 
@@ -380,7 +380,7 @@ class Business:
             pay = sum(int(e.get("wage") or 0) for e in emps)
             lines = [ui.intro("The Founder hires people and sets their wages." if not founder else "Tap someone to change their job or wage."),
                      "\n".join([ui.kv("Employees", f"{len(emps)} of {limits.get('employees', '?')}"), ui.kv("Wages per payday", money.fmt(pay))])]
-            form = ActionForm(title=ui.title(f"{c['name']} team", "money"), content=ui.page(lines))
+            form = ActionForm(title=ui.app_title("biz", f"{c['name']} team", "money"), content=ui.page(lines))
             if founder:
                 form.add_button(ui.button("Hire a player", "Give them a job title and a wage"), icon="textures/ui/gsmp_mi_add",
                                 on_click=lambda p2: self.employee_form(p2, c, None))
@@ -392,7 +392,7 @@ class Business:
         self.ask(player, "GET", f"/api/stocks/{cid}/manage", None, got)
 
     def employee(self, player, c, e):
-        form = ActionForm(title=ui.title(e["name"], "money"),
+        form = ActionForm(title=ui.app_title("biz", e["name"], "money"),
                           content=ui.page([ui.intro(f"Works at {c['name']}."), "\n".join([ui.kv("Job", e.get("title") or "Employee"),
                                                                                          ui.kv("Wage", money.fmt(int(e.get("wage") or 0)) + " per payday")])]))
         form.add_button(ui.button("Change job or wage"), icon="textures/ui/gsmp_mi_edit", on_click=lambda p: self.employee_form(p, c, e))
@@ -429,7 +429,7 @@ class Business:
         controls += [TextInput("Job title (shop jobs: Cashier, Stocker, Security, Delivery)", "e.g. Cashier", (e or {}).get("title") or ""),
                      TextInput(f"Wage per payday in $ (0 to {money.fmt(MAX_WAGE)}). You pay it when you run payday.", "e.g. 250",
                                str(int((e or {}).get("wage") or 0) // 100) if e else "")]
-        player.send_form(ModalForm(title=ui.title(f"Change {e['name']}" if e else "Hire a player", "money"), controls=controls,
+        player.send_form(ModalForm(title=ui.app_title("biz", f"Change {e['name']}" if e else "Hire a player", "money"), controls=controls,
                                    submit_button="Save" if e else "Hire", on_submit=submit))
 
     # ---------- staff: any company's settings ----------
@@ -452,7 +452,7 @@ class Business:
             body = {"ticker": c["ticker"], "name": str(v[0] or "").strip() or c["name"], "kind": pick(self.KINDS, v[1]),
                     "visibility": pick(self.VISIBILITY, v[2]), "industry": pick(INDUSTRIES, v[3]), "description": str(v[4] or "").strip()}
             self.act(p, "/api/biz/admin/company", body, lambda p2: self.company(p2, c["id"]))
-        player.send_form(ModalForm(title=ui.title(f"{c['name']} settings", "money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("biz", f"{c['name']} settings", "money"), controls=[
             TextInput("Name", "3 to 28 characters", c.get("name") or ""),
             Dropdown("Type", [l for _, l in self.KINDS], at(self.KINDS, c.get("kind"), "company")),
             Dropdown("Visibility", [l for _, l in self.VISIBILITY], at(self.VISIBILITY, c.get("visibility"), "public")),
@@ -480,7 +480,7 @@ class Business:
                     "industry": INDUSTRIES[max(0, min(len(INDUSTRIES) - 1, int(v[3] or 0)))][0], "seed": seed,
                     "visibility": "private" if int(v[5] or 0) == 1 else "public", "description": str(v[6] or "").strip()[:200]}
             self.found_confirm(p, plan)
-        player.send_form(ModalForm(title=ui.title("Start a business", "money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("biz", "Start a business", "money"), controls=[
             Dropdown("Kind of company\n" + "\n".join(f"§f{n}§7: {about}§r" for _, n, _, _, about in ENTITIES), [f"{n} ({money.fmt(f)})" for _, n, f, _, _ in ENTITIES], 0),
             TextInput("Name (3 to 28 characters)", "e.g. Diamond Diggers", ""),
             TextInput("Short code: 3 to 5 letters", "e.g. DIGS", ""),
@@ -498,7 +498,7 @@ class Business:
                             ui.kv("Industry", dict(INDUSTRIES)[plan["industry"]]), ui.kv("Visible to", "Everyone" if plan["visibility"] == "public" else "Invited people"),
                             ui.kv("Starting money", money.fmt(plan["seed"])), ui.kv("Filing fee", money.fmt(fee)), ui.kv("You pay", money.fmt(plan["seed"] + fee))]),
                  "§7Your money is held until the government answers. You get all of it back if they say no." if waits else "§7It opens right away. Every 30 days it files a report and its income tax."]
-        form = ActionForm(title=ui.title("Start a business", "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("biz", "Start a business", "money"), content=ui.page(lines))
         form.add_button(ui.button(f"§a{'Send it' if waits else 'Start it'} for {money.fmt(plan['seed'] + fee)}"), icon="textures/ui/gsmp_mi_check",
                         on_click=lambda p: self.act(p, "/api/stocks", plan, self.open))
         ui.back(form, self.found_form, "Change something")

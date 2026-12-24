@@ -2363,6 +2363,17 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
 - **For your own building:** craft a **Fire Alarm** if you'd like firefighters to visit. Tap it to switch its fires off at any time. Anyone can buy a **Fire Extinguisher** at a Fire Desk for $25.
 - **Needs the update:** this uses **icons pack 1.80.0** and **blocks pack 1.0.82** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.187.0**.`,
   },
+  {
+    id: "2026-12-24-real-phone",
+    title: "Your phone now looks like a real phone",
+    body: `Opening your phone now brings up a real phone on your screen.
+- **A home screen:** the clock, your cash and your apps as icons, four across. Tap one to open it.
+- **Its size fits your screen:** the phone is as tall as your screen allows. On a tablet it almost fills the screen.
+- **Each app has its own look:** Bank, Biz, Community, Government, GPS, Delivery, Camera and Notes each have their own header, icon and colours, in the style of the Galaxy Bank and Galaxy Business apps.
+- **The same with commands:** **/bank**, **/business**, **/gps** and **/government** open in the same app look.
+- **Put it away:** tap the **X** at the top or the bar at the bottom.
+- **Needs the update:** this uses **icons pack 1.81.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.188.0**.`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 

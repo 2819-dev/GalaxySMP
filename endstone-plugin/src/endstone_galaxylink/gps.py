@@ -162,7 +162,7 @@ class Gps:
             rows.append(ui.kv("You are", where))
         if trip:
             rows.append(ui.kv("Going to", trip["label"]))
-        form = ActionForm(title=ui.title("GPS", "home"), content=ui.page(rows))
+        form = ActionForm(title=ui.app_title("gps", "GPS", "home"), content=ui.page(rows))
         if trip:
             form.add_button(ui.button("Stop", f"End the trip to {trip['label']}"), icon=ICON["stop"], on_click=self.stop)
         form.add_button(ui.button("Type an address", "Or a shop, place or street"), icon=ICON["search"], on_click=self.search_form)
@@ -184,7 +184,7 @@ class Gps:
             except (ValueError, IndexError, TypeError):
                 text = ""
             self.search(p, text) if text else self.home(p)
-        player.send_form(ModalForm(title=ui.title("Where to?", "home"), controls=[TextInput("Address, shop, place or street", "e.g. 123 Galaxy Ave", "")],
+        player.send_form(ModalForm(title=ui.app_title("gps", "Where to?", "home"), controls=[TextInput("Address, shop, place or street", "e.g. 123 Galaxy Ave", "")],
                                    submit_button="Find", on_submit=submit, on_close=self.home))
 
     def everything(self, player):
@@ -223,7 +223,7 @@ class Gps:
         if len(rows) == 1:
             return self.go(player, rows[0][3])
         if not rows:
-            form = ActionForm(title=ui.title("Nothing found", "home"), content=ui.intro(f"GPS doesn't know \"{ui.clip(text, 40)}\". Check the house number and the street name."))
+            form = ActionForm(title=ui.app_title("gps", "Nothing found", "home"), content=ui.intro(f"GPS doesn't know \"{ui.clip(text, 40)}\". Check the house number and the street name."))
             form.add_button(ui.button("Try again", "Type another address"), icon=ICON["search"], on_click=self.search_form)
             ui.back(form, self.home, "GPS")
             return player.send_form(form)
@@ -233,7 +233,7 @@ class Gps:
         dim, l = player.dimension.name, player.location
         far = lambda r: math.dist((l.x, l.z), (r[3]["x"], r[3]["z"])) if r[3]["dim"] == dim else 1e9
         rows = sorted(rows, key=far) if title != "Which one?" else rows
-        form = ActionForm(title=ui.title(title, "home"), content=ui.intro("Closest first." if rows and title != "Which one?" else "" if rows else empty, divider=False))
+        form = ActionForm(title=ui.app_title("gps", title, "home"), content=ui.intro("Closest first." if rows and title != "Which one?" else "" if rows else empty, divider=False))
         for r in rows[:40]:
             d = far(r)
             form.add_button(ui.button(r[0], f"{int(d):,} blocks · {r[1]}" if d < 1e9 else f"{r[3]['dim']} · {r[1]}"), icon=r[2], on_click=lambda p, place=r[3]: self.go(p, place))

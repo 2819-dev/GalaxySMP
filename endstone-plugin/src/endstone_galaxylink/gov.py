@@ -132,7 +132,7 @@ class Government:
         notices = d.get("notices") or []
         if notices:
             lines.append(ui.section("Notices") + "\n" + "\n".join(f"§f§l{n['title']}§r §7{n['body'][:160]}" for n in notices[:3]))
-        form = ActionForm(title=ui.title(g["name"]), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("gov", g["name"]), content=ui.page(lines))
         form.add_button(ui.button("Agencies", f"{len(d.get('agencies') or [])} open" + (f" · {waiting} waiting for you" if waiting else "")), icon=ICON + "business", on_click=lambda p: self.agencies(p, d))
         form.add_button(ui.button("Laws", f"{to_vote} to vote on" if to_vote else f"{sum(1 for x in laws if x.get('status') == 'active')} in force"), icon=ICON + "gavel", on_click=lambda p: self.law_list(p, d))
         form.add_button(ui.button("Petitions", "Ask for something, sign others"), icon=ICON + "write", on_click=lambda p: self.petitions(p, d))
@@ -148,7 +148,7 @@ class Government:
     # ---------- agencies ----------
     def agencies(self, player, d):
         rows = d.get("agencies") or []
-        form = ActionForm(title=ui.title("Agencies"), content=ui.intro("Tap one to ask for a paper or find its office." if rows else "No agencies are open yet."))
+        form = ActionForm(title=ui.app_title("gov", "Agencies"), content=ui.intro("Tap one to ask for a paper or find its office." if rows else "No agencies are open yet."))
         for a in rows[:40]:
             sub = f"{a['waiting']} waiting for you" if a.get("waiting") else ("Open" if a.get("open") else "Closed") + (f" · {a['hours']}" if a.get("hours") else "")
             form.add_button(ui.button(a["name"], sub), on_click=lambda p, i=a["id"]: self.agency(p, i))
@@ -170,7 +170,7 @@ class Government:
             if not name:
                 return ui.say(p, "bad", "Type a name.")
             self.biz.act(p, f"{API}/agencies", {"kind": key, "name": name}, self.open)
-        player.send_form(ModalForm(title=ui.title("Open a new agency"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("gov", "Open a new agency"), controls=[
             Dropdown("What does it do?", [k[1] for k in kinds], 0),
             TextInput("Name (empty: the usual name)", "Department of Motor Vehicles", "")], submit_button="Open it", on_submit=submit))
 
@@ -190,7 +190,7 @@ class Government:
         notices = d.get("notices") or []
         if notices:
             lines.append(ui.section("Notices") + "\n" + "\n".join(f"§f§l{n['title']}§r §7{n['body'][:160]}" for n in notices[:3]))
-        form = ActionForm(title=ui.title(a["name"]), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("gov", a["name"]), content=ui.page(lines))
         if role:
             wait = [r for r in d.get("requests") or [] if r.get("status") == "pending"]
             form.add_button(ui.button("Answer requests", f"{len(wait)} waiting"), icon=ICON + "check", on_click=lambda p: self.inbox(p, a, wait))
@@ -232,12 +232,12 @@ class Government:
                 self.biz.act(p, f"{API}/jobs/{j['id']}/apply", {"answers": v[:-1], "message": v[-1]}, lambda q: self.agency(q, a["id"]))
         about = f"{j.get('about') or j['title']}\n§7{self.a_day(j.get('wage'))} · {a['name']} answers you§r\n\n"
         labels = [*asks, "Why you? (optional)"]
-        player.send_form(ModalForm(title=ui.title(j["title"]), controls=[TextInput((about if i == 0 else "") + t, "", "") for i, t in enumerate(labels)],
+        player.send_form(ModalForm(title=ui.app_title("gov", j["title"]), controls=[TextInput((about if i == 0 else "") + t, "", "") for i, t in enumerate(labels)],
                                    submit_button="Apply", on_submit=submit, on_close=lambda p: self.agency(p, a["id"])))
 
     def team_page(self, player, a, staff):
         pay, people = staff.get("payday") or {}, staff.get("people") or []
-        form = ActionForm(title=ui.title("Team"), content=ui.page([ui.intro("Tap someone to change their job or let them go. Pay comes from the agency's account."),
+        form = ActionForm(title=ui.app_title("gov", "Team"), content=ui.page([ui.intro("Tap someone to change their job or let them go. Pay comes from the agency's account."),
             "\n".join([ui.kv("Its account", money.fmt(a.get("balance") or 0)), ui.kv("Payday costs", money.fmt(pay.get("total") or 0)), ui.kv("Automatic payday", "On" if pay.get("auto") else "Off")])]))
         for x in (staff.get("applications") or [])[:20]:
             form.add_button(ui.button(f"§6{x['name']}: {x['job']}", "Applied. Tap to answer"), icon=ICON + "mail", on_click=lambda p, x=x: self.applicant_form(p, a, x))
@@ -257,7 +257,7 @@ class Government:
             if v is not None:
                 self.biz.act(p, f"{API}/applications/{x['id']}", {"action": ("approve", "deny")[int(v[-2])], "answer": str(v[-1] or "").strip()}, lambda q: self.agency(q, a["id"]))
         said = "\n".join([f"§7{q.get('q')}§r {q.get('a')}" for q in x.get("answers") or []] + ([f"§7Why:§r {x['message']}"] if x.get("message") else [])) or "§7No message§r"
-        player.send_form(ModalForm(title=ui.title(x["name"]), controls=[Dropdown(f"§l{x['name']}§r wants to be {x['job']} ({self.a_day(x.get('wage'))}).\n{said}\n\nYour answer", ["Hire", "Say no"], 0),
+        player.send_form(ModalForm(title=ui.app_title("gov", x["name"]), controls=[Dropdown(f"§l{x['name']}§r wants to be {x['job']} ({self.a_day(x.get('wage'))}).\n{said}\n\nYour answer", ["Hire", "Say no"], 0),
             TextInput("Message to them", "Optional", "")], submit_button="Send", on_submit=submit, on_close=lambda p: self.agency(p, a["id"])))
 
     def person_form(self, player, a, x=None):
@@ -272,7 +272,7 @@ class Government:
             if not name or wage is None:
                 return ui.say(p, "bad", "Type a gamertag and a pay like 50.")
             self.biz.act(p, f"{API}/agencies/{a['id']}/team", {"name": name, "title": str(v[1]).strip(), "wage": wage}, lambda q: self.agency(q, a["id"]))
-        player.send_form(ModalForm(title=ui.title(x["name"] if x else "Hire someone"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("gov", x["name"] if x else "Hire someone"), controls=[
             Dropdown("What do you want to do?", ["Change their job", "Let them go"], 0) if x else TextInput("Gamertag", "Steve", ""),
             TextInput("Title", "Clerk", x["title"] if x else ""), TextInput("Pay a day ($0 to $5,000)", "50", f"{(x.get('wage') or 0) / 100:g}" if x else "")],
             submit_button="Save" if x else "Hire", on_submit=submit, on_close=lambda p: self.agency(p, a["id"])))
@@ -288,11 +288,11 @@ class Government:
                 self.biz.act(p, f"{API}/services/{s['id']}/apply", {"note": str(v[-1] or "").strip()}, self.open)
         fee = f"{money.fmt(s['fee'])}, back if they say no" if s.get("fee") else "free"
         valid = f"valid for {s['days']} days" if s.get("days") else "doesn't expire"
-        player.send_form(ModalForm(title=ui.title(s["name"]), controls=[TextInput(f"{s.get('about') or s['name']}\n§7{fee} · {valid} · a person at {a['name']} approves it§r\n\nMessage", "Anything they should know", "")],
+        player.send_form(ModalForm(title=ui.app_title("gov", s["name"]), controls=[TextInput(f"{s.get('about') or s['name']}\n§7{fee} · {valid} · a person at {a['name']} approves it§r\n\nMessage", "Anything they should know", "")],
                                    submit_button="Send", on_submit=submit, on_close=lambda p: self.agency(p, a["id"])))
 
     def inbox(self, player, a, rows):
-        form = ActionForm(title=ui.title("Answer requests"), content=ui.intro("Oldest last. Fees of denied requests go back." if rows else "Nothing is waiting."))
+        form = ActionForm(title=ui.app_title("gov", "Answer requests"), content=ui.intro("Oldest last. Fees of denied requests go back." if rows else "Nothing is waiting."))
         for r in rows[:40]:
             form.add_button(ui.button(f"{r['name']}: {r['service']}", (r.get("note") or "No message")[:60]), on_click=lambda p, r=r: self.answer_form(p, a, r))
         ui.back(form, lambda p: self.agency(p, a["id"]))
@@ -304,7 +304,7 @@ class Government:
             if v is None:
                 return
             self.biz.act(p, f"{API}/requests/{r['id']}", {"action": ("approve", "deny")[int(v[-2])], "answer": str(v[-1] or "").strip()}, lambda q: self.agency(q, a["id"]))
-        player.send_form(ModalForm(title=ui.title(r["service"]), controls=[
+        player.send_form(ModalForm(title=ui.app_title("gov", r["service"]), controls=[
             Dropdown(f"§l{r['name']}§r asks for {r['service']}.\n§7{r.get('note') or 'No message'}§r\n\nYour answer", ["Approve", "Deny"], 0),
             TextInput("Message to them", "Tell them why if you deny it", "")], submit_button="Send", on_submit=submit, on_close=lambda p: self.agency(p, a["id"])))
 
@@ -313,7 +313,7 @@ class Government:
         rows = d.get("requests") or []
         out = [f"§f§l{r['service']}§r {STATUS.get(r['status'], r['status'])}\n§7{r.get('agency') or ''}" + (f" · §b{r['number']}§7" if r.get("number") else "")
                + (f"\n§7Answer: {r['answer']}" if r.get("answer") else "") for r in rows[:15]]
-        form = ActionForm(title=ui.title("My papers"), content=ui.page([ui.intro("Show the number to prove a paper is real." if rows else "You haven't asked for any papers. Open an agency to see what it offers."), *out]))
+        form = ActionForm(title=ui.app_title("gov", "My papers"), content=ui.page([ui.intro("Show the number to prove a paper is real." if rows else "You haven't asked for any papers. Open an agency to see what it offers."), *out]))
         for r in [r for r in rows if r.get("status") == "pending"][:5]:
             form.add_button(ui.button(f"Withdraw: {r['service']}", "Your fee comes back"), icon=ICON + "close",
                             on_click=lambda p, r=r: self.biz.act(p, f"{API}/requests/{r['id']}", {"action": "withdraw"}, self.open))
@@ -331,7 +331,7 @@ class Government:
                 lines.append(ui.section("Cars") + "\n" + "\n".join(f"§f{c.get('name')} §7{c.get('plate')}" for c in cars[:15]))
             if fines:
                 lines.append(ui.section("Fines to pay") + "\n" + "\n".join(f"§f{money.fmt(int(f.get('cents') or 0))} §7{f.get('reason')}" for f in fines) + "\n§7Pay them with /police.")
-            form = ActionForm(title=ui.title("My ID"), content=ui.page(lines))
+            form = ActionForm(title=ui.app_title("gov", "My ID"), content=ui.page(lines))
             ui.back(form, self.open)
             p.send_form(form)
         self.load(player, f"{API}/me", show)
@@ -344,7 +344,7 @@ class Government:
         rows = d.get("companies") or []
         waiting = [f for f in (d.get("desk") or {}).get("waiting") or [] if not f.get("mine") or (d.get("desk") or {}).get("boss")]
         mine = [f for f in d.get("filings") or [] if f.get("status") == "pending"]
-        form = ActionForm(title=ui.title("Companies"), content=ui.intro("Every company files a report and its income tax every 30 days."))
+        form = ActionForm(title=ui.app_title("gov", "Companies"), content=ui.intro("Every company files a report and its income tax every 30 days."))
         if waiting:
             form.add_button(ui.button(f"§6New companies ({len(waiting)})", "Waiting for your answer"), icon=ICON + "mail", on_click=lambda p: self.filings(p, waiting))
         for c in rows[:30]:
@@ -356,7 +356,7 @@ class Government:
         player.send_form(form)
 
     def withdraw(self, player, f):
-        form = ActionForm(title=ui.title(f["company"]), content=ui.intro("The government hasn't answered yet. If you withdraw it, all of your money comes back."))
+        form = ActionForm(title=ui.app_title("gov", f["company"]), content=ui.intro("The government hasn't answered yet. If you withdraw it, all of your money comes back."))
         form.add_button(ui.button("Withdraw it"), icon=ICON + "close", on_click=lambda p: self.biz.act(p, f"{API}/filings/{f['id']}", {"action": "withdraw"}, self.companies))
         ui.back(form, self.companies)
         player.send_form(form)
@@ -368,7 +368,7 @@ class Government:
         c, rep, tax, i = d["company"], d["report"], d["tax"], int(d["company"]["id"])
         lines = [ui.kv("Kind", c.get("entityName") or "") + "\n" + ui.kv("No.", c.get("number") or "") + "\n" + ui.kv("Standing", STANDING.get(c.get("standing"), STANDING["ok"])),
                  ui.section("Report") + "\n" + self.due_line(rep), ui.section("Income tax") + "\n" + self.due_line(tax)]
-        form = ActionForm(title=ui.title(c["name"]), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("gov", c["name"]), content=ui.page(lines))
         if d.get("canFile") and rep.get("state") != "ok":
             form.add_button(ui.button(f"File the report · {money.fmt(rep['total'])}", "Confirms who runs it and what it does"), icon=ICON + "write",
                             on_click=lambda p: self.biz.act(p, f"{API}/business/{i}/report", {}, lambda q: self.company(q, i)))
@@ -388,14 +388,14 @@ class Government:
         lines = [ui.intro("Your income tax return, filled in from the company's account."),
                  "\n".join([ui.kv("Sales and other income", money.fmt(t["income"])), ui.kv("Wages, rent and other costs", money.fmt(t["costs"])), ui.kv("Profit", money.fmt(t["profit"])),
                             ui.kv("Tax", money.fmt(t["tax"]))] + ([ui.kv("Late fee", money.fmt(t["late"]))] if t.get("late") else []) + [ui.kv("To pay", money.fmt(t["total"]))])]
-        form = ActionForm(title=ui.title("Income tax"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("gov", "Income tax"), content=ui.page(lines))
         form.add_button(ui.button(f"§aFile and pay {money.fmt(t['total'])}"), icon=ICON + "check",
                         on_click=lambda p: self.biz.act(p, f"{API}/business/{i}/tax", {"expect": t["total"]}, lambda q: self.company(q, i)))
         ui.back(form, lambda p: self.company(p, i))
         player.send_form(form)
 
     def filings(self, player, rows):
-        form = ActionForm(title=ui.title("New companies"), content=ui.intro("Tap one to answer. Money of denied ones goes back."))
+        form = ActionForm(title=ui.app_title("gov", "New companies"), content=ui.intro("Tap one to answer. Money of denied ones goes back."))
         for f in rows[:40]:
             form.add_button(ui.button(f"{f['company']} ({f['ticker']})", f"{f.get('entityName') or ''} · {f['by']}"), on_click=lambda p, f=f: self.filing_form(p, f))
         ui.back(form, self.companies)
@@ -408,7 +408,7 @@ class Government:
                 return
             self.biz.act(p, f"{API}/filings/{f['id']}", {"action": ("approve", "deny")[int(v[-2])], "answer": str(v[-1] or "").strip()}, self.companies)
         what = "wants to change it to" if f.get("kind") == "convert" else "wants to start it as"
-        player.send_form(ModalForm(title=ui.title(f["company"]), controls=[
+        player.send_form(ModalForm(title=ui.app_title("gov", f["company"]), controls=[
             Dropdown(f"§l{f['by']}§r {what}: {f.get('entityName')}.\n§7{(f.get('data') or {}).get('description') or 'No description'}§r\n\nYour answer", ["Approve", "Deny"], 0),
             TextInput("Message to them", "Tell them why if you deny it", "")], submit_button="Send", on_submit=submit, on_close=self.companies))
 
@@ -421,17 +421,17 @@ class Government:
 
             def show(q, a):
                 doc = a["document"]
-                form = ActionForm(title=ui.title(doc["number"]), content=ui.page([ui.intro(f"{doc['service']} from {doc['agency']}"), "\n".join([
+                form = ActionForm(title=ui.app_title("gov", doc["number"]), content=ui.page([ui.intro(f"{doc['service']} from {doc['agency']}"), "\n".join([
                     ui.kv("Belongs to", doc["name"]), f"§7Status  {STATUS.get(doc['status'], doc['status'])}", ui.kv("Valid until", doc.get("expires") or "it doesn't expire")])]))
                 ui.back(form, self.open)
                 q.send_form(form)
             self.load(p, f"{API}/documents/{number}", show)
-        player.send_form(ModalForm(title=ui.title("Check a paper"), controls=[TextInput("Paper number", "DMV-00012", "")], submit_button="Check", on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("gov", "Check a paper"), controls=[TextInput("Paper number", "DMV-00012", "")], submit_button="Check", on_submit=submit))
 
     # ---------- laws ----------
     def law_list(self, player, d):
         laws = [x for x in d.get("laws") or [] if x.get("status") in ("voting", "active")]
-        form = ActionForm(title=ui.title("Laws"), content=ui.intro("Officials write laws, players vote on them." if laws else "There are no laws yet."))
+        form = ActionForm(title=ui.app_title("gov", "Laws"), content=ui.intro("Officials write laws, players vote on them." if laws else "There are no laws yet."))
         for x in laws[:60]:
             sub = ("Vote now" if x.get("myVote") is None else "You voted") + f" · {time_left(x['endsAt'])} left" if x["status"] == "voting" else x.get("categoryName") or ""
             form.add_button(ui.button(x["title"], sub), on_click=lambda p, x=x: self.law_page(p, d, x))
@@ -447,7 +447,7 @@ class Government:
         voting = x["status"] == "voting"
         if voting:
             lines.append(f"§a{x['yes']} yes§7 · §c{x['no']} no§7 · {time_left(x['endsAt'])} left")
-        form = ActionForm(title=ui.title(x["title"]), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("gov", x["title"]), content=ui.page(lines))
         if voting:
             for yes, label, icon in ((True, "Vote yes", "check"), (False, "Vote no", "close")):
                 form.add_button(ui.button(label, "Your vote now" if x.get("myVote") is yes else ""), icon=ICON + icon,
@@ -466,7 +466,7 @@ class Government:
                 return ui.say(p, "bad", "The fine is an amount like 250, and jail is a number of minutes.")
             self.biz.act(p, f"{API}/laws", {"title": str(v[0]).strip(), "body": str(v[1]).strip(), "category": CATEGORIES[int(v[2])][0], "fine": fine, "jail": int(jail),
                                             "mode": "vote", "days": VOTE_DAYS[int(v[5])]}, self.open)
-        player.send_form(ModalForm(title=ui.title("Write a law"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("gov", "Write a law"), controls=[
             TextInput("Title", "No racing in town", ""), TextInput("The law", "Say what is and isn't allowed", ""), Dropdown("About", [c[1] for c in CATEGORIES], 0),
             TextInput("Fine (empty: none)", "250", ""), TextInput("Jail, in minutes", "0", "0"),
             Dropdown("How long players vote", [f"{n} day{'s' if n != 1 else ''}" for n in VOTE_DAYS], 1)], submit_button="Start the vote", on_submit=submit))
@@ -474,7 +474,7 @@ class Government:
     # ---------- petitions and notices ----------
     def petitions(self, player, d):
         rows = d.get("petitions") or []
-        form = ActionForm(title=ui.title("Petitions"), content=ui.intro("Ask the government for something and collect signatures. It answers in public."))
+        form = ActionForm(title=ui.app_title("gov", "Petitions"), content=ui.intro("Ask the government for something and collect signatures. It answers in public."))
         if not any(x.get("mine") and x.get("status") == "open" for x in rows):
             form.add_button(ui.button("Start a petition", "One at a time"), icon=ICON + "add", on_click=self.petition_form)
         for x in rows[:40]:
@@ -487,7 +487,7 @@ class Government:
         lines = [ui.intro(f"by {x['by']} · {x['signs']} signature{'s' if x['signs'] != 1 else ''}"), f"§f{x['body']}"]
         if x.get("answer"):
             lines.append(f"{STATUS.get(x['status'], '')} §7{x.get('answeredBy') or ''}: §f{x['answer']}")
-        form = ActionForm(title=ui.title(x["title"]), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("gov", x["title"]), content=ui.page(lines))
         path = f"{API}/petitions/{x['id']}"
         if x["status"] == "open":
             if not x.get("mine"):
@@ -503,7 +503,7 @@ class Government:
             v = values(data, 2)
             if v is not None:
                 self.biz.act(p, f"{API}/petitions/{x['id']}", {"action": ("accept", "decline")[int(v[0])], "answer": str(v[1]).strip()}, self.open)
-        player.send_form(ModalForm(title=ui.title("Answer the petition"), controls=[Dropdown("Answer", ["Accept", "Decline"], 0), TextInput("Why (everyone can read it)", "", "")],
+        player.send_form(ModalForm(title=ui.app_title("gov", "Answer the petition"), controls=[Dropdown("Answer", ["Accept", "Decline"], 0), TextInput("Why (everyone can read it)", "", "")],
                                    submit_button="Answer", on_submit=submit))
 
     def petition_form(self, player):
@@ -511,7 +511,7 @@ class Government:
             v = values(data, 2)
             if v is not None:
                 self.biz.act(p, f"{API}/petitions", {"title": str(v[0]).strip(), "body": str(v[1]).strip()}, self.open)
-        player.send_form(ModalForm(title=ui.title("Start a petition"), controls=[TextInput("What do you want?", "A bridge to the harbor", ""), TextInput("Why?", "", "")],
+        player.send_form(ModalForm(title=ui.app_title("gov", "Start a petition"), controls=[TextInput("What do you want?", "A bridge to the harbor", ""), TextInput("Why?", "", "")],
                                    submit_button="Start it", on_submit=submit))
 
     def notice_form(self, player, aid=None):
@@ -522,4 +522,4 @@ class Government:
                 if aid:
                     body["agency"] = aid
                 self.biz.act(p, f"{API}/notices", body, (lambda q: self.agency(q, aid)) if aid else self.open)
-        player.send_form(ModalForm(title=ui.title("Post a notice"), controls=[TextInput("Title", "Closed on Friday", ""), TextInput("Notice", "", "")], submit_button="Post it", on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("gov", "Post a notice"), controls=[TextInput("Title", "Closed on Friday", ""), TextInput("Notice", "", "")], submit_button="Post it", on_submit=submit))

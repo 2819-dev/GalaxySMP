@@ -456,7 +456,7 @@ class Bank:
         open_tax = [b for b in d["taxes"]["bills"] if b["status"] in ("due", "overdue")]
         if open_tax:
             lines.append(f"§eProperty tax due: {money.exact(sum(b['cents'] - b['paid'] for b in open_tax))}")
-        form = ActionForm(title=ui.title("Bank"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("bank", "Bank"), content=ui.page(lines))
         if cash_here:
             form.add_button(ui.button("Deposit cash", "From your cash into the bank"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.money_form(p, "deposit", d))
             form.add_button(ui.button("Withdraw cash", "From the bank to your cash"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.money_form(p, "withdraw", d))
@@ -478,7 +478,7 @@ class Bank:
         player.send_form(form)
 
     def switch_confirm(self, player, pl):
-        form = ActionForm(title=ui.title("Change bank?"), content=ui.page([
+        form = ActionForm(title=ui.app_title("bank", "Change bank?"), content=ui.page([
             ui.intro(f"Bank with {pl['name'] or 'this bank'}"),
             "Your checking and savings move here. Your money and account numbers stay the same. Personal loans must be paid off first."]))
         form.add_button(ui.button("Move my accounts"), icon="textures/ui/gsmp_mi_check", on_click=lambda p: self.act(p, "/api/bank/switch", {"bank": pl["bank"]}))
@@ -575,7 +575,7 @@ class Bank:
             if not str(vals[0] or "").strip() or not cents:
                 return ui.say(p, "bad", "Type who gets it and an amount.")
             self.act(p, "/api/bank/send", {"to": str(vals[0]).strip(), "amount": cents, "memo": str(vals[2] or "")[:60]})
-        player.send_form(ModalForm(title=ui.title("Send money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("bank", "Send money"), controls=[
             TextInput("To (a gamertag, or $TICKER for a company)", "Steve or $GLXY"),
             TextInput(f"Amount (from checking: {money.exact(d['accounts']['checking']['balance'])})", "e.g. 250"),
             TextInput("Note (optional)", "Rent for December")], submit_button="Send", on_submit=submit))
@@ -584,7 +584,7 @@ class Bank:
     def cards_page(self, player, d):
         cards = d.get("cards") or ([d["card"]] if d.get("card") else [])
         lines = [ui.intro("Your cards"), "§7Keep a card in your inventory and buy as usual: shops, shop chests and Cash Registers. Your main card pays first."]
-        form = ActionForm(title=ui.title("Cards"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("bank", "Cards"), content=ui.page(lines))
         for c in cards:
             sub = f"{money.exact(c['available'])} to spend" + (" · frozen" if c["frozen"] else "") + (" · main" if c.get("primary") else "")
             form.add_button(ui.button(f"{c.get('label', 'Card')} ••{c['last4']}", sub), icon="textures/ui/gsmp_mi_tag", on_click=lambda p, c=c: self.card_page(p, c, d))
@@ -610,7 +610,7 @@ class Bank:
                     continue
                 perks = ["invited" if p.get("inviteOnly") else "", f"{p['cashbackBp'] / 100:g}% back" if p["cashbackBp"] else "", f"{money.exact(p['weeklyFee'])}/week" if p["weeklyFee"] else "free"]
                 opts.append((str(p["id"]), p["name"], f"{b['name']} · {p['kindName']}" + (f" · {p['network']['name']}" if p.get("network") else "") + " · " + " · ".join(x for x in perks if x)))
-        form = ActionForm(title=ui.title("Get a card"), content=ui.page([ui.intro("Pick a card"),
+        form = ActionForm(title=ui.app_title("bank", "Get a card"), content=ui.page([ui.intro("Pick a card"),
                                                                         "§7Business cards are on galaxymc.us #Bank. A weekly fee comes from your checking."]))
         for val, name, sub in opts:
             form.add_button(ui.button(name, sub), icon="textures/ui/gsmp_mi_tag", on_click=lambda p, val=val: self.open_card(p, val))
@@ -650,7 +650,7 @@ class Bank:
         if c.get("dueAt"):
             lines.append(ui.kv("Statement due", f"{money.exact(max(0, c['statement'] - c['statementPaid']))} (minimum {money.exact(c['minimum'])})"))
         lines.append("§7Pays " + ("only when your cash runs short." if c["mode"] == "backup" else "first, before your cash."))
-        form = ActionForm(title=ui.title("Card"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("bank", "Card"), content=ui.page(lines))
         back = lambda p: self.ask(p, "GET", "/api/bank", None, lambda p2, d2: self.cards_page(p2, d2))
         held = self._has_item(player, c["last4"])
         form.add_button(ui.button("Get the updated card" if held else "Get this card", "Swap it for one with its latest name and look" if held else "Put it in your inventory"),
@@ -683,7 +683,7 @@ class Bank:
                 return ui.say(p, "bad", "Type an amount, or leave it empty to pay it all.")
             body = {"card": c["id"], "amount": cents} if cents else {"card": c["id"]}
             self.act(p, "/api/bank/card/pay", body)
-        player.send_form(ModalForm(title=ui.title("Pay card"), controls=[TextInput(f"Amount (empty pays all {money.exact(c['owed'])}, from checking)", "")],
+        player.send_form(ModalForm(title=ui.app_title("bank", "Pay card"), controls=[TextInput(f"Amount (empty pays all {money.exact(c['owed'])}, from checking)", "")],
                                    submit_button="Pay", on_submit=submit))
 
     def load_form(self, player, c):
@@ -695,7 +695,7 @@ class Bank:
             if not cents:
                 return ui.say(p, "bad", "Type an amount.")
             self.act(p, "/api/bank/card", {"action": "load", "card": c["id"], "amount": cents})
-        player.send_form(ModalForm(title=ui.title("Load money"), controls=[TextInput("Amount (from checking)", "e.g. 1k")], submit_button="Load", on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("bank", "Load money"), controls=[TextInput("Amount (from checking)", "e.g. 1k")], submit_button="Load", on_submit=submit))
 
     # ---------- loans ----------
     def loans_page(self, player, d):
@@ -710,7 +710,7 @@ class Bank:
             what = f"Mortgage #{l['id']} ({l.get('plotLabel') or 'plot'})" if mort else f"Loan #{l['id']}"
             lines.append(f"§f{what}: §l{money.exact(l['owed'])}§r§7 left · {state}")
         lines.append("§7Mortgages: stand in a plot that's for sale (or an apartment with a price) and use §f/plot buy§7.")
-        form = ActionForm(title=ui.title("Loans"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("bank", "Loans"), content=ui.page(lines))
         if d["settings"]["loansOn"] and o["loan"] > 0:
             form.add_button(ui.button("Take a loan", f"Up to {money.exact(o['loan'])}"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.loan_form(p, d))
         for l in loans:
@@ -735,14 +735,14 @@ class Bank:
             days = terms[int(vals[1] or 0)]
             factor = 1 if days <= 7 else 1.5 if days <= 14 else 2
             total = cents + round(cents * o["rateBp"] * factor / 10000)
-            form = ActionForm(title=ui.title("Take this loan?"), content=ui.page([
+            form = ActionForm(title=ui.app_title("bank", "Take this loan?"), content=ui.page([
                 ui.kv("You get", money.exact(cents)), ui.kv("You pay back", money.exact(total)),
                 ui.kv("Each day", f"about {money.exact(-(-total // days))} for {days} days"),
                 "§7Payments are taken from your checking (then savings) every day. A missed payment adds a late fee and lowers your credit score."]))
             form.add_button(ui.button("Take the loan"), icon="textures/ui/gsmp_mi_check", on_click=lambda p2: self.act(p2, "/api/bank/loans", {"amount": cents, "days": days}))
             ui.back(form, lambda p2: self.loans_page(p2, d), "Cancel")
             p.send_form(form)
-        player.send_form(ModalForm(title=ui.title("Take a loan"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("bank", "Take a loan"), controls=[
             TextInput(f"How much? (up to {money.exact(o['loan'])})", "e.g. 2k"), Dropdown("For how long?", [f"{t} days" for t in terms], 0)],
             submit_button="Next", on_submit=submit))
 
@@ -753,7 +753,7 @@ class Bank:
         lines = [ui.intro("Property tax"), f"§7Plots bigger than {s['taxFreeArea']:,} blocks pay {money.exact(s['taxRate'])} a week for each block over that, from your bank each Monday."]
         for b in t["bills"][:6]:
             lines.append(ui.kv(f"Week of {str(b['week'])[:10]}", f"{money.exact(b['cents'])} · {b['status']}"))
-        form = ActionForm(title=ui.title("Property tax"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("bank", "Property tax"), content=ui.page(lines))
         for b in t["bills"]:
             if b["status"] in ("due", "overdue"):
                 form.add_button(ui.button(f"Pay {money.exact(b['cents'] - b['paid'])}", f"Week of {str(b['week'])[:10]}"), icon="textures/ui/gsmp_mi_coins",
@@ -763,7 +763,7 @@ class Bank:
 
     # ---------- company accounts ----------
     def companies_page(self, player, d):
-        form = ActionForm(title=ui.title("Company accounts"), content=ui.page([ui.intro("Sales go into the company's own account"),
+        form = ActionForm(title=ui.app_title("bank", "Company accounts"), content=ui.page([ui.intro("Sales go into the company's own account"),
                                                                               "§7Sales at your Cash Registers and shop chests, and invoices, land here."]))
         for c in d["companies"]:
             form.add_button(ui.button(c["name"], f"{money.exact(c['balance'])} · ${c['ticker']}"), icon="textures/ui/gsmp_mi_users",
@@ -773,7 +773,7 @@ class Bank:
 
     def company_bank_page(self, player, x, again):
         co = x["company"]
-        form = ActionForm(title=ui.title("Business bank"), content=ui.page([ui.intro(f"Where {co['name']} banks"),
+        form = ActionForm(title=ui.app_title("bank", "Business bank"), content=ui.page([ui.intro(f"Where {co['name']} banks"),
                                                                         "§7The account moves there with its money and number."]))
         for b in x.get("banks") or []:
             sub = "Main bank" if b.get("primary") else "Bank"
@@ -800,7 +800,7 @@ class Bank:
         elif x.get("bank"):
             lines.append(ui.kv("Bank", x["bank"]["name"]))
         lines.append("§7Business loans and profit sharing: galaxymc.us #Bank > Business.")
-        form = ActionForm(title=ui.title(co["name"]), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("bank", co["name"]), content=ui.page(lines))
         cid = co["id"]
         again = lambda p: self.ask(p, "GET", f"/api/bank/company/{cid}", None, lambda p2, y: self.company_page(p2, y, d))
         if co.get("founder") and not co.get("institution") and x.get("banks"):
@@ -825,7 +825,7 @@ class Bank:
             if not cents:
                 return ui.say(p, "bad", "Type an amount.")
             self.act(p, f"/api/bank/company/{cid}/move", {"amount": cents, "direction": direction}, then)
-        player.send_form(ModalForm(title=ui.title("Add money" if direction == "in" else "Take out"),
+        player.send_form(ModalForm(title=ui.app_title("bank", "Add money" if direction == "in" else "Take out"),
                                    controls=[TextInput("Amount", "e.g. 1k")], submit_button="OK", on_submit=submit))
 
     # ---------- contracts ----------
@@ -838,7 +838,7 @@ class Bank:
         mine = [c for c in k.get("mine", []) if c["status"] in ("accepted", "submitted", "disputed")]
         review = [c for c in k.get("posted", []) if c["status"] == "submitted"]
         opened = [c for c in k.get("open", []) if not c.get("own")]
-        form = ActionForm(title=ui.title("Contracts"), content=ui.page([
+        form = ActionForm(title=ui.app_title("bank", "Contracts"), content=ui.page([
             ui.intro("Paid jobs from companies"),
             "§7The pay is held by the bank from the moment a contract is posted. Companies post contracts on galaxymc.us #Bank."]))
         for c in mine:
@@ -862,7 +862,7 @@ class Bank:
             lines.append(f"§eCompany: {c['answer']}")
         if c.get("note"):
             lines.append(f"§7Contractor: {c['note']}")
-        form = ActionForm(title=ui.title(c["title"][:40]), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("bank", c["title"][:40]), content=ui.page(lines))
         cid = c["id"]
         if kind == "open":
             form.add_button(ui.button("Accept", "It's yours to do"), icon="textures/ui/gsmp_mi_check",
@@ -885,7 +885,7 @@ class Bank:
             except (TypeError, ValueError, IndexError):
                 return
             self.act(p, f"/api/bank/contracts/{cid}/submit", {"note": note}, self.contracts)
-        player.send_form(ModalForm(title=ui.title("Mark finished"), controls=[TextInput("Note for the company (optional)", "Where it is")],
+        player.send_form(ModalForm(title=ui.app_title("bank", "Mark finished"), controls=[TextInput("Note for the company (optional)", "Where it is")],
                                    submit_button="Send", on_submit=submit))
 
     def reject_form(self, player, cid):
@@ -895,5 +895,5 @@ class Bank:
             except (TypeError, ValueError, IndexError):
                 return
             self.act(p, f"/api/bank/contracts/{cid}/review", {"approve": False, "reason": reason}, self.contracts)
-        player.send_form(ModalForm(title=ui.title("Needs more work"), controls=[TextInput("What still needs doing", "The roof isn't finished")],
+        player.send_form(ModalForm(title=ui.app_title("bank", "Needs more work"), controls=[TextInput("What still needs doing", "The roof isn't finished")],
                                    submit_button="Send back", on_submit=submit))

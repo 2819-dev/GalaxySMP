@@ -134,6 +134,7 @@ def main():
     for name, icon in GLYPHS.items():
         g = glyph(icon, 16 * X, (233, 235, 248, 255), 2.0)
         save("gsmp_mg_" + name, g, (16, 16))
+    draw_apps()
     print(f"modern textures written ({len(ICONS)} icons)")
 
 
@@ -172,6 +173,90 @@ ICONS = {
     "phone": ("smartphone", INDIGO), "chat": ("message-circle", VIOLET), "wallet": ("wallet", TEAL), "camera": ("camera", PINK),
     "notes": ("notebook-pen", AMBER), "image": ("image", SKY),
 }
+
+# 2.188: the phone and its apps. gsmp_app_<app>_win is the whole phone: a thin dark bezel, the app's coloured header
+# (status bar + title) and the app's own background; gsmp_app_<app>_icon is the app's glyph for its header and
+# gsmp_app_<app>_tile its home screen icon. Colours follow the real apps: bank.galaxymc.us (navy, blue gradient),
+# biz.galaxymc.us (charcoal, pink), the website (navy, #2457eb). ui_forms_v6.py shows them (ui.py APPS picks the app).
+APP_HEAD = 40     # UI units: a 15-unit status bar, then the title row
+APPS = [  # (app, header left, header right, background, glyph, glyph colour on the tile, tile is flat)
+    ("bank", (61, 170, 244), (33, 73, 221), (11, 14, 26), "landmark", (255, 255, 255), False),
+    ("biz", (29, 28, 40), (29, 28, 40), (14, 13, 22), "briefcase", (255, 92, 146), True),
+    ("community", (36, 87, 235), (53, 103, 242), (10, 12, 27), "message-circle", (255, 255, 255), False),
+    ("delivery", (242, 112, 64), (226, 84, 40), (16, 14, 22), "package", (255, 255, 255), False),
+    ("gov", (20, 48, 86), (30, 72, 132), (10, 14, 26), "gavel", (255, 196, 64), False),
+    ("gps", (18, 170, 140), (10, 140, 116), (9, 16, 22), "map-pin", (255, 255, 255), False),
+    ("camera", (30, 32, 40), (30, 32, 40), (8, 9, 12), "camera", (255, 255, 255), True),
+    ("notes", (240, 192, 80), (222, 170, 44), (20, 18, 14), "notebook-pen", (52, 38, 8), False),
+    ("search", (36, 87, 235), (53, 103, 242), (10, 12, 27), "search", (255, 255, 255), False),
+    ("start", (124, 92, 255), (88, 64, 230), (12, 11, 28), "star", (255, 255, 255), False),
+    ("home", (16, 19, 42), (16, 19, 42), None, "smartphone", (233, 235, 248), True),
+]
+
+
+def app_window(app, h1, h2, body, line=None):
+    w, h, head = 48, 64, APP_HEAD
+    k = X * SS
+    W, H = w * k, h * k
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    outer = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(outer).rounded_rectangle((0, 0, W - 1, H - 1), radius=15 * k, fill=255)
+    img.paste(Image.new("RGBA", (W, H), (4, 5, 9, 255)), (0, 0), outer)
+    rim = Image.new("L", (W, H), 0)     # a faint metal edge around the bezel
+    dr = ImageDraw.Draw(rim)
+    dr.rounded_rectangle((0, 0, W - 1, H - 1), radius=15 * k, fill=255)
+    e = max(1, k // 2)
+    dr.rounded_rectangle((e, e, W - 1 - e, H - 1 - e), radius=15 * k - e, fill=0)
+    img.paste(Image.new("RGBA", (W, H), (70, 76, 104, 255)), (0, 0), rim)
+    b = round(2.5 * k)
+    screen = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(screen).rounded_rectangle((b, b, W - 1 - b, H - 1 - b), radius=12.5 * k, fill=255)
+    if body is None:      # the home screen: a calm galaxy wallpaper, navy at the top to deep indigo below
+        fill = Image.new("RGBA", (1, H))
+        for y in range(H):
+            t = y / (H - 1)
+            fill.putpixel((0, y), (round(18 + 14 * t), round(22 + 4 * t), round(52 + 34 * t), 255))
+        fill = fill.resize((W, H))
+    else:
+        # calm like the real apps: the header is the background a shade lighter, with a thin line in the app's colours
+        fill = Image.new("RGBA", (W, H), body + (255,))
+        ImageDraw.Draw(fill).rectangle((0, 0, W, head * k), fill=tuple(min(255, c + 9) for c in body) + (255,))
+        band = Image.new("RGBA", (W, 1))
+        for x in range(W):
+            t = x / (W - 1)
+            band.putpixel((x, 0), tuple(round(h1[i] + (h2[i] - h1[i]) * t) for i in range(3)) + (255,))
+        fill.paste(band.resize((W, max(1, round(1.2 * k)))), (0, head * k))
+    img.paste(fill, (0, 0), screen)
+    img = img.resize((w * X, h * X), Image.LANCZOS)
+    save(f"gsmp_app_{app}_win", img, (w, h), [17, head + 2, 17, 17])
+
+
+def draw_apps():
+    for app, h1, h2, body, icon, ink, flat in APPS:
+        line = {"gov": ((255, 196, 64),) * 2, "camera": ((120, 124, 140),) * 2}.get(app) or ((ink, ink) if flat else (h1, h2))
+        app_window(app, line[0], line[1], body)
+        save(f"gsmp_app_{app}_icon", glyph(icon, 14 * X, (255, 255, 255, 255) if not flat or app == "home" else ink + (255,), 2.2), (14, 14))
+        # the home screen icon: a rounded square in the app's colours with its glyph, like a phone app
+        if flat:
+            tile = rounded(34, 34, 9, h1 + (255,), (255, 255, 255, 46))
+        else:
+            tile = rounded(34, 34, 9, None, grad=(h1 + (255,), h2 + (255,)))
+        g = glyph(icon, 18 * X, ink + (255,), 2.0)
+        tile.alpha_composite(g, ((34 * X - g.width) // 2, (34 * X - g.height) // 2))
+        save(f"gsmp_app_{app}_tile", tile, (34, 34))
+    save("gsmp_app_hover", rounded(46, 50, 10, (255, 255, 255, 24)), (46, 50))      # behind a home screen icon
+    save("gsmp_app_press", rounded(46, 50, 10, (255, 255, 255, 40)), (46, 50))
+    save("gsmp_app_island", rounded(36, 10, 5, (0, 0, 0, 255)), (36, 10))           # the camera cut-out at the top
+    save("gsmp_app_homebar", rounded(48, 4, 2, (255, 255, 255, 200)), (48, 4))       # the bar at the bottom (closes)
+    save("gsmp_app_homebar_hover", rounded(48, 4, 2, (255, 255, 255, 255)), (48, 4))
+    st = Image.new("RGBA", (30 * X, 9 * X), (0, 0, 0, 0))                           # signal, wifi and battery
+    for i, (name, x) in enumerate((("signal", 0), ("wifi", 10), ("battery-full", 20))):
+        g = glyph(name, 9 * X, (255, 255, 255, 235), 2.4)
+        st.alpha_composite(g, (x * X, 0))
+    save("gsmp_app_status", st, (30, 9))
+    save("gsmp_app_x", rounded(16, 16, 8, (255, 255, 255, 34)), (16, 16))           # the round close button in the header
+    save("gsmp_app_x_hover", rounded(16, 16, 8, (255, 255, 255, 64)), (16, 16))
+    save("gsmp_app_x_glyph", glyph("x", 10 * X, (255, 255, 255, 255), 2.6), (10, 10))
 
 GLYPHS = {"play": "play", "search": "search", "servers": "map", "settings": "settings", "guide": "book-open", "help": "circle-question-mark"}
 

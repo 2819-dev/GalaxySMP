@@ -167,37 +167,32 @@ class Phone:
 
     # ---------- the home screen ----------
     def home(self, player):
-        notes = self.db.execute("SELECT count(*) FROM phone_notes WHERE xuid = ?", (str(player.xuid),)).fetchone()[0]
-        photos = self.photo_count(player.xuid)
         regs = getattr(self.plugin, "registers", None)
         orders = len(regs.customer_orders(player.xuid)) + len(regs.courier_orders(player.xuid)) if regs is not None else 0
         clock = time.strftime("%H:%M")
-        form = ActionForm(title=ui.title("Phone", "home"), content=ui.page([ui.intro(f"{clock}  ·  {player.name}"),
-                                                                             ui.kv("Cash", self.eco.balance_text(player))]))
+        # 2.188: a real home screen: the clock, then the apps as a grid of icons (4 across). Names only on the icons;
+        # the number of orders on the way goes after Delivery.
+        tile = ui.APP_TILE.format
+        count = lambda name, n: f"{name} {n}" if n else name
+        form = ActionForm(title=ui.app_title("home", clock), content=f"§7{player.name}  ·  §f{self.eco.balance_text(player)}")
         first = getattr(self.plugin, "newplayer", None)
         if first is not None and first.active(player):
-            form.add_button(ui.button("First Steps", first.count_text(player)), icon="textures/ui/gsmp_mi_star", on_click=first.open)
+            form.add_button("First Steps", icon=tile("start"), on_click=first.open)
         finder = getattr(self.plugin, "finder", None)
         if finder is not None:
-            form.add_button(ui.button("Search", "Find any feature: bank, car, jobs..."), icon="textures/ui/gsmp_mi_search",
-                            on_click=lambda p: finder.open(p, back=self.home))
-        form.add_button(ui.button("Community", "Chat in the website's channels"), icon=ICON["community"], on_click=self.community)
-        form.add_button(ui.button("Biz", "Your businesses, jobs and shares"), icon=ICON["biz"], on_click=self.biz)
-        form.add_button(ui.button("Bank", "Accounts, cards, loans and transfers"), icon=ICON["bank"], on_click=self.bank)
+            form.add_button("Search", icon=tile("search"), on_click=lambda p: finder.open(p, back=self.home))
+        form.add_button("Community", icon=tile("community"), on_click=self.community)
+        form.add_button("Biz", icon=tile("biz"), on_click=self.biz)
+        form.add_button("Bank", icon=tile("bank"), on_click=self.bank)
         gov = getattr(self.plugin, "gov", None)
         if gov is not None:
-            form.add_button(ui.button("Government", "Agencies, laws, petitions and your papers"), icon="textures/ui/gsmp_mi_gavel", on_click=gov.open)
+            form.add_button("Government", icon=tile("gov"), on_click=gov.open)
         gps = getattr(self.plugin, "gps", None)
         if gps is not None:
-            trip = gps.trips.get(str(player.unique_id))
-            form.add_button(ui.button("GPS", f"Going to {trip['label']}" if trip else "Find an address, shop or place"), icon=ICON["gps"], on_click=gps.home)
-        form.add_button(ui.button("Delivery", f"{orders} order{'s' if orders != 1 else ''} on the way" if orders else "Order from shops, brought to you"),
-                        icon=ICON["delivery"], on_click=self.delivery)
-        form.add_button(ui.button("Camera", f"{photos} photo{'s' if photos != 1 else ''} in the Gallery" if photos else "Take photos of the world"),
-                        icon=ICON["camera"], on_click=self.camera_app)
-        form.add_button(ui.button("Notes", f"{notes} note{'s' if notes != 1 else ''}" if notes else "Write things down"), icon=ICON["notes"],
-                        on_click=self.notes)
-        ui.close(form)
+            form.add_button("GPS", icon=tile("gps"), on_click=gps.home)
+        form.add_button(count("Delivery", orders), icon=tile("delivery"), on_click=self.delivery)
+        form.add_button("Camera", icon=tile("camera"), on_click=self.camera_app)
+        form.add_button("Notes", icon=tile("notes"), on_click=self.notes)
         player.send_form(form)
 
     def biz(self, player):
@@ -222,7 +217,7 @@ class Phone:
                 return
             chans = d.get("channels") or []
             total = sum(int(c.get("unread") or 0) for c in chans)
-            form = ActionForm(title=ui.title("Community", "social"), content=ui.page([
+            form = ActionForm(title=ui.app_title("community", "Community", "social"), content=ui.page([
                 ui.intro(f"{total} new message{'s' if total != 1 else ''}." if total else "You're all caught up.")]))
             for c in chans[:40]:
                 n, m = int(c.get("unread") or 0), int(c.get("mentions") or 0)
@@ -239,7 +234,7 @@ class Phone:
                 return
             ch = d.get("channel") or {}
             msgs = d.get("messages") or []
-            form = ActionForm(title=ui.title(f"#{ch.get('name', 'channel')}", "social"),
+            form = ActionForm(title=ui.app_title("community", f"#{ch.get('name', 'channel')}", "social"),
                               content=message_lines(msgs) if msgs else ui.intro("No messages yet. Say hi!", divider=False))
             if ch.get("canPost"):
                 form.add_button(ui.button("Write a message", f"To #{ch.get('name')}"), icon="textures/ui/gsmp_mi_write",
@@ -263,7 +258,7 @@ class Phone:
                         pass
                 self.channel(p2, cid)
             self.ask(p, "POST", f"/api/phone/community/{int(cid)}/send", {"text": text}, done)
-        player.send_form(ModalForm(title=ui.title(f"#{name}", "social"), controls=[TextInput("Message", "Write something...", "")],
+        player.send_form(ModalForm(title=ui.app_title("community", f"#{name}", "social"), controls=[TextInput("Message", "Write something...", "")],
                                    submit_button="Send", on_submit=submit, on_close=lambda p: self.channel(p, cid)))
 
     @staticmethod
@@ -294,7 +289,7 @@ class Phone:
             if r.get("delivery") and r.get("company") and regs.products(r):
                 shops.setdefault(str(r["company"]), r.get("company_name") or f"{r.get('owner_name', 'A player')}'s shop")
         carry, mine = regs.courier_orders(player.xuid), regs.customer_orders(player.xuid)
-        form = ActionForm(title=ui.title("Delivery", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("delivery", "Delivery", "shop"), content=ui.page([ui.intro(
             "Order from a shop and a Delivery worker brings it to you, wherever you are." if shops else
             "No shops deliver right now. Shops turn on delivery at their Cash Register."), ui.kv("Your balance", self.eco.balance_text(player))]))
         if carry or mine:
@@ -314,7 +309,7 @@ class Phone:
 
     def notes(self, player):
         rows = self.note_rows(player.xuid)
-        form = ActionForm(title=ui.title("Notes", "info"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("notes", "Notes", "info"), content=ui.intro(
             f"{len(rows)} note{'s' if len(rows) != 1 else ''}. Only you can see them." if rows else "No notes yet. Only you can see your notes."))
         if len(rows) < MAX_NOTES:
             form.add_button(ui.button("New note", "Write something down"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.edit_note(p, None))
@@ -331,7 +326,7 @@ class Phone:
         n = self.get_note(player.xuid, nid)
         if not n:
             return self.notes(player)
-        form = ActionForm(title=ui.title(n[1] or "Note", "info"), content=ui.page([f"§f{n[2] or ''}", f"§8Edited {when(n[3])}"]))
+        form = ActionForm(title=ui.app_title("notes", n[1] or "Note", "info"), content=ui.page([f"§f{n[2] or ''}", f"§8Edited {when(n[3])}"]))
         form.add_button(ui.button("Edit", "Change the title or the note"), icon="textures/ui/gsmp_mi_edit", on_click=lambda p: self.edit_note(p, nid))
         form.add_button(ui.button("Delete", "Throw this note away"), icon="textures/ui/gsmp_mi_trash", on_click=lambda p: self.delete_note(p, nid))
         ui.back(form, self.notes, "Notes")
@@ -360,13 +355,13 @@ class Phone:
             self.db.commit()
             ui.say(p, "good", "Note saved.")
             self.note(p, new_id)
-        player.send_form(ModalForm(title=ui.title("Edit note" if n else "New note", "info"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("notes", "Edit note" if n else "New note", "info"), controls=[
             TextInput("Title", "e.g. Shopping list", (n[1] or "") if n else ""),
             TextInput(f"Note (up to {NOTE_MAX} letters; \\n starts a new line)", "Write here...", (n[2] or "").replace("\n", "\\n") if n else "")],
             submit_button="Save", on_submit=submit, on_close=lambda p: self.note(p, nid) if n else self.notes(p)))
 
     def delete_note(self, player, nid):
-        form = ActionForm(title=ui.title("Delete this note?", "info"), content=ui.intro("It can't be brought back.", divider=False))
+        form = ActionForm(title=ui.app_title("notes", "Delete this note?", "info"), content=ui.intro("It can't be brought back.", divider=False))
 
         def go(p):
             self.db.execute("DELETE FROM phone_notes WHERE id = ? AND xuid = ?", (int(nid), str(p.xuid)))
@@ -384,7 +379,7 @@ class Phone:
     def camera_app(self, player):
         n = self.photo_count(player.xuid)
         busy = str(player.unique_id) in self.shots
-        form = ActionForm(title=ui.title("Camera", "info"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("camera", "Camera", "info"), content=ui.page([ui.intro(
             "Look at what you want in the photo, then tap Take a photo. Stand still for a few seconds while it's taken."),
             ui.kv("Gallery", f"{n} of {MAX_PHOTOS} photos")]))
         if not busy:
@@ -492,7 +487,7 @@ class Phone:
     def gallery(self, player):
         rows = self.db.execute("SELECT id, place, taken FROM phone_photos WHERE xuid = ? AND deleted = 0 ORDER BY taken DESC LIMIT ?",
                                (str(player.xuid), MAX_PHOTOS)).fetchall()
-        form = ActionForm(title=ui.title("Gallery", "info"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("camera", "Gallery", "info"), content=ui.intro(
             f"{len(rows)} of {MAX_PHOTOS} photos. Print one to hold it, frame it or give it away." if rows else "No photos yet."))
         for pid, place, taken in rows:
             form.add_button(ui.button(f"Photo {pid}", f"{when(taken)} · {place or ''}"), icon=ICON["photo"], on_click=lambda p, pid=pid: self.photo(p, pid))
@@ -503,7 +498,7 @@ class Phone:
         row = self.get_photo(player.xuid, pid)
         if not row:
             return self.gallery(player)
-        form = ActionForm(title=ui.title(f"Photo {pid}", "info"), content=ui.page([ui.kv("Taken", when(row[2])), ui.kv("Where", row[1] or "?"),
+        form = ActionForm(title=ui.app_title("camera", f"Photo {pid}", "info"), content=ui.page([ui.kv("Taken", when(row[2])), ui.kv("Where", row[1] or "?"),
                                                                                    "§7Print it to see it: hold the printed photo, or put it in an item frame."]))
         if MapRenderer is not None:
             form.add_button(ui.button("Print", "A photo you can hold, frame or give away"), icon=ICON["photo"], on_click=lambda p: self.print_photo(p, pid))
@@ -514,7 +509,7 @@ class Phone:
         player.send_form(form)
 
     def delete_photo(self, player, pid):
-        form = ActionForm(title=ui.title("Delete this photo?", "info"), content=ui.intro("It leaves your Gallery. Printed copies keep working.", divider=False))
+        form = ActionForm(title=ui.app_title("camera", "Delete this photo?", "info"), content=ui.intro("It leaves your Gallery. Printed copies keep working.", divider=False))
 
         def go(p):
             self.db.execute("UPDATE phone_photos SET deleted = 1 WHERE id = ? AND xuid = ?", (int(pid), str(p.xuid)))
@@ -598,7 +593,7 @@ class Phone:
                     return
                 caption = clean(vals[1] if len(vals) > 1 else "", 300)
                 self.upload(p2, pid, c, caption)
-            p.send_form(ModalForm(title=ui.title("Share photo", "social"), controls=[
+            p.send_form(ModalForm(title=ui.app_title("community", "Share photo", "social"), controls=[
                 Dropdown("Channel", [f"#{c['name']}" for c in chans], default),
                 TextInput("Caption (optional)", "Say something about it", "")],
                 submit_button="Share", on_submit=submit, on_close=lambda p2: self.photo(p2, pid)))

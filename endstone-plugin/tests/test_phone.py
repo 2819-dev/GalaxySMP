@@ -169,11 +169,12 @@ ph.buy(alice)
 ok(len(given) == 1, "no second phone while you have one")
 
 # the home screen and its apps
+ui_app = lambda app: PH.ui.APP_MARK + "§" + PH.ui.APPS[app]
 ph.command(alice)
 home = alice.forms[-1]
 labels = " | ".join(b[0] for b in home.buttons)
 ok(all(a in labels for a in ("Community", "Biz", "Bank", "Delivery", "Camera", "Notes")), "home screen has the six apps")
-ok("1 order on the way" in labels, "Delivery shows orders on the way")
+ok("Delivery 1" in labels and home.title.endswith(ui_app("home")), "Delivery shows orders on the way; the home screen is the phone")
 button(home, "Biz")[1](alice); button(home, "Bank")[1](alice)
 ok(opened[-2:] == [("biz",), ("bank",)], "Biz and Bank open the business and bank menus")
 used = types.SimpleNamespace(item=Stack(PH.PHONE_ITEM), player=alice, is_cancelled=False)

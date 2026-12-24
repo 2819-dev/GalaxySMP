@@ -32,6 +32,20 @@ def title(text, feature="home"):
     return f"§l§f{text}"
 
 
+# 2.188: phone apps get their own screen: a phone on the screen with the app's header and colours (resource pack:
+# ui_forms_phone.py). The marker goes at the END of the title and is made of real colour codes, so it never shows.
+APP_MARK = "§p§h"
+APPS = {"bank": "b", "biz": "d", "community": "c", "delivery": "6", "gov": "g", "gps": "a", "camera": "8", "notes": "e",
+        "search": "9", "start": "5", "home": "h"}
+APP_TILE = "textures/ui/gsmp_app_{}_tile"   # an app's home screen icon
+
+
+def app_title(app, text, feature="home"):
+    """A title that opens the form as `app` on the phone (see APPS). Unknown apps get a plain title."""
+    code = APPS.get(app)
+    return title(text, feature) + (f"{APP_MARK}§{code}" if code else "")
+
+
 def intro(text, divider=True):
     """The grey line under a title (and a blank line so the rows below stand apart)."""
     return f"§7{text}§r" + (f"\n{DIVIDER}" if divider else "")

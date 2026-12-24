@@ -96,3 +96,9 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
     print("ui OK")
+
+# 2.188: phone apps
+assert ui.app_title("bank", "Cards") == "§l§fCards§p§h§b"
+assert ui.app_title("nope", "Cards") == "§l§fCards"
+assert len(set(ui.APPS.values())) == len(ui.APPS)
+print("app titles OK")
