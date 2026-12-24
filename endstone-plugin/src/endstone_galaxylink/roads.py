@@ -18,11 +18,12 @@ import math
 import time
 import zlib
 
-from endstone.form import ActionForm, Dropdown, ModalForm, Slider, TextInput
+from endstone.form import ActionForm, Dropdown, ModalForm, Slider, TextInput, Toggle
 
 from endstone_galaxylink import ui
 from endstone_galaxylink.floating import dim_cmd
 from endstone_galaxylink.safety import alive, area_loaded
+from endstone_galaxylink import traffic as T
 from endstone_galaxylink.streets import LABELS, ORDER, POLE, clean_name, full_name, street_key
 
 # half: blocks from the middle line to the curb
@@ -49,7 +50,8 @@ MADE = ("brick", "polished", "slab", "stairs", "wall", "smooth", "chiseled", "cu
 KEEPS = ("chest", "barrel", "shulker", "furnace", "smoker", "hopper", "dropper", "dispenser", "brewing", "beacon", "lectern", "jukebox", "sign", "banner", "bed", "frame",
          "skull", "head", "campfire", "pot", "command_block", "structure_block", "chiseled_bookshelf", "portal", "spawner", "bedrock", "conduit", "enchanting", "bell", "beehive", "crafter",
          "vault", "shelf")
-ICON = {"road": "textures/ui/gsmp_mi_car", "sign": "textures/ui/gsmp_mi_target", "undo": "textures/ui/gsmp_mi_trash", "go": "textures/ui/gsmp_mi_check"}
+CROSS = [("auto", "Usual (lights on main roads, stop signs on the rest)"), ("lights", "Traffic lights"), ("stop", "Stop signs"), ("none", "Nothing")]
+ICON = {"lights": "textures/ui/gsmp_mi_warning", "road": "textures/ui/gsmp_mi_car", "sign": "textures/ui/gsmp_mi_target", "undo": "textures/ui/gsmp_mi_trash", "go": "textures/ui/gsmp_mi_check"}
 
 
 # ---------------------------------------------------------------- the shape of a road (no world needed)
@@ -249,6 +251,7 @@ class Roads:
         form = ActionForm(title=ui.title("Streets", "build"), content=ui.intro("Tools for building the city. Only admins see this."))
         form.add_button(ui.button("Build a road", "Lanes, sidewalks and signs in one go"), icon=ICON["road"], on_click=self.give)
         form.add_button(ui.button("Get a street sign", "For a road you built yourself"), icon=ICON["sign"], on_click=self.streets.give_sign)
+        form.add_button(ui.button("Signs and lights", "Traffic lights, stop signs, speed limits, street lights"), icon=ICON["lights"], on_click=self.plugin.traffic.menu)
         if self.roads:
             form.add_button(ui.button("Take away a road", "Puts back what was there before"), icon=ICON["undo"], on_click=self.list)
         ui.close(form)
@@ -311,42 +314,50 @@ class Roads:
         for d in (self.first, self.tapped, self.choice):
             d.pop(str(player.unique_id), None)
 
-    def shape(self, a, b, size, sw, surface, name="", sfx=""):
-        """A road between two tapped spots, fitted to the roads it meets."""
+    def shape(self, a, b, size, sw, surface, name="", sfx="", cross="none", limit=0, lamps=False):
+        """A road between two tapped spots, fitted to the roads it meets. cross: what stands at crossings (CROSS); limit: km/h,
+        0 = none, -1 = the usual one for its size (or what the rest of the street has); lamps: street lights."""
         axis = "x" if abs(b[1] - a[1]) >= abs(b[3] - a[3]) else "z"
         i, j = (1, 3) if axis == "x" else (3, 1)
         lo, hi = (a, b) if a[i] <= b[i] else (b, a)
         r = {"dim": a[0], "axis": axis, "c": a[j], "t0": lo[i], "t1": hi[i], "y0": lo[2], "y1": hi[2], "size": size, "half": SIZES[size]["half"],
-             "sw": sw, "surface": SURFACES[surface][1], "name": name, "sfx": sfx}
+             "sw": sw, "surface": SURFACES[surface][1], "name": name, "sfx": sfx, "cross": cross, "limit": limit, "lamps": lamps}
         return fit(r, self.ready())
 
     def form(self, p, a, b):
-        old = self.choice.get(str(p.unique_id)) or {"size": 1, "sw": 2, "surface": 0}
+        old = self.choice.get(str(p.unique_id)) or {}
+        old = {"size": 1, "sw": 2, "surface": 0, "cross": 0, "limit": 0, "lamps": True, **old}
         r = self.shape(a, b, old["size"], old["sw"], old["surface"])
         # a longer version of a road that is there: the same name and look
         same = next((o for o in self.ready() if o["dim"] == r["dim"] and o["axis"] == r["axis"] and o["c"] == r["c"] and (o["t1"] + 1 == r["t0"] or r["t1"] + 1 == o["t0"])), None)
         if same:
-            old = {"size": same["size"], "sw": same["sw"], "surface": next((i for i, s in enumerate(SURFACES) if s[1] == same["surface"]), 0)}
+            old = {**old, "size": same["size"], "sw": same["sw"], "surface": next((i for i, s in enumerate(SURFACES) if s[1] == same["surface"]), 0)}
         way = "east to west" if r["axis"] == "x" else "north to south"
+
+        limits = [-1, 0, *T.LIMITS]
 
         def submit(pl, data):
             try:
                 v = json.loads(data)
                 size, sw, surface = int(v[0]), max(1, min(4, int(float(v[1])))), int(v[4])
-                SIZES[size], SURFACES[surface]
+                cross, limit, lamps = int(v[5]), int(v[6]), bool(v[7])
+                SIZES[size], SURFACES[surface], CROSS[cross], limits[limit]
                 name, sfx = clean_name(v[2], ORDER[int(v[3])]) if str(v[2] or "").strip() else ("", "")
             except ValueError as e:
                 return ui.say(pl, "bad", (str(e) if "street name" in str(e).lower() else "That didn't work.") + " Tap the end of the road again.")
             except (IndexError, TypeError):
                 return ui.say(pl, "bad", "That didn't work. Tap the end of the road again.")
-            self.choice[str(pl.unique_id)] = {"size": size, "sw": sw, "surface": surface}
-            self.check(pl, self.shape(a, b, size, sw, surface, name, sfx))
+            self.choice[str(pl.unique_id)] = {"size": size, "sw": sw, "surface": surface, "cross": cross, "limit": limit, "lamps": lamps}
+            self.check(pl, self.shape(a, b, size, sw, surface, name, sfx, CROSS[cross][0], limits[limit], lamps))
         p.send_form(ModalForm(title=ui.title("Build a road", "build"), controls=[
             Dropdown(f"{r['t1'] - r['t0'] + 1} blocks long, {way}. How wide?", [f"{s['name']} ({s['about']})" for s in SIZES], old["size"]),
             Slider("Sidewalk on each side, in blocks", 1, 4, 1, old["sw"]),
             TextInput("Street name (leave empty for no signs)", "e.g. Galaxy", same["name"] if same else ""),
             Dropdown("Ending", LABELS, ORDER.index(same["sfx"] if same and same["name"] else ORDER[0])),
-            Dropdown("Road surface", [s[0] for s in SURFACES], old["surface"])], submit_button="Check the ground", on_submit=submit))
+            Dropdown("Road surface", [s[0] for s in SURFACES], old["surface"]),
+            Dropdown("At crossings", [c[1] for c in CROSS], old["cross"]),
+            Dropdown("Speed limit", ["Usual for its size (" + ", ".join(map(str, T.USUAL)) + " km/h)", "No limit"] + [f"{n} km/h" for n in T.LIMITS], old["limit"]),
+            Toggle("Street lights", old["lamps"])], submit_button="Check the ground", on_submit=submit))
 
     # ---------- what's in the way ----------
     def names_wrong(self, p, r, met):
@@ -412,10 +423,27 @@ class Roads:
             gone.append(sid)
         return new, gone
 
+    def plan_traffic(self, r, met, signs, gone):
+        """(new lights and signs, ids of the ones that make room): everything of that kind on the new strip goes, and comes back
+        when the road is taken away. traffic.py says what goes where."""
+        tr = self.plugin.traffic
+        x1, z1, x2, z2 = rect(r)
+        low, high = min(r["y0"], r["y1"]) - 1, max(r["y0"], r["y1"]) + CLEAR
+        off = [i for i, s in tr.items.items() if s["dim"] == r["dim"] and x1 <= s["x"] <= x2 and z1 <= s["z"] <= z2 and s["y"] <= high and s["y"] + s["high"] >= low]
+        taken = {(s["x"], s["z"]) for i, s in self.streets.signs.items() if s["dim"] == r["dim"] and i not in gone} | {(s["x"], s["z"]) for s in signs} \
+            | {(s["x"], s["z"]) for i, s in tr.items.items() if s["dim"] == r["dim"] and i not in off}
+        moved = [(s, o) for s in (tr.items[i] for i in off) if s["kind"] == "speed" for o in met if o["axis"] == T.axis_of(s["facing"]) and T.on_road(o, s["x"], s["z"])]
+        return T.plan(r, met, taken, r.get("cross", "none"), self.limit_of(r), r.get("lamps", False), moved), off
+
+    def limit_of(self, r):
+        n = r.get("limit") or 0
+        return n if n >= 0 else self.plugin.traffic.limits().get(key_of(r)) or T.USUAL[r["size"]]
+
     def look(self, r, met, gone):
         """(job helper) Reads the strip. Returns (changes, problem, built): changes are [x, y, z, old type, old states, new type]."""
         st, dim = self.streets, self.streets._dim(r["dim"])
         poles = {(x, y, z): sid for (d, x, y, z), sid in st.cells.items() if d == r["dim"]}
+        mine = {(x, y, z) for d, x, y, z in self.plugin.traffic.cells if d == r["dim"]}      # (they make room, see plan_traffic)
         up, down, top, built = [], [], [], {}
         ours = {s[1] for s in SURFACES} | {WALK, YELLOW, WHITE}
         x1, z1, x2, z2 = rect(r)
@@ -430,7 +458,7 @@ class Roads:
             dip = []                                # filled only when there's ground below (a bridge stays open)
             for h in range(CLEAR, -DEEP - 2, -1):
                 c = (x, y + h, z)
-                if c in poles or h > 0 and sign_here:
+                if c in poles or c in mine or h > 0 and sign_here:
                     continue
                 b = dim.get_block_at(*c)
                 t = str(b.type)
@@ -528,6 +556,10 @@ class Roads:
             if met:
                 rows.append(ui.kv("Meets", ", ".join(road_name(o) for o in met)))
             rows.append(ui.kv("Street signs", str(len(new)) if new else "none"))
+            kinds = [s["kind"] for s in self.plan_traffic(r, met, new, gone)[0]]
+            extra = [f"{kinds.count(k)} {T.NAMES[k].lower()}{'s' if kinds.count(k) != 1 else ''}" for k in T.NAMES if k in kinds]
+            if extra:
+                rows.append(ui.kv("Also", ", ".join(extra) + (f" ({self.limit_of(r)} km/h)" if "speed" in kinds else "")))
             if built:
                 most = sorted(built.items(), key=lambda q: -q[1])[:3]
                 rows.append(f"§eThis removes {sum(built.values()):,} blocks that look built, like {', '.join(short(b).replace('_', ' ') for b, _ in most)}.")
@@ -583,13 +615,20 @@ class Roads:
             if why:
                 return tell("bad", why)
             tell("info", f"Building {road_name(r)}...")
-            r.update(status="building", signs=[], moved=[self.streets.signs[i] for i in gone if i in self.streets.signs], at=int(time.time()), by=player_name)
+            tr = self.plugin.traffic
+            pieces, off = self.plan_traffic(r, met, new, gone)
+            r.update(status="building", signs=[], pieces=[], off=[{**tr.items[i], "id": i} for i in off], moved=[self.streets.signs[i] for i in gone if i in self.streets.signs], moved_ids=[i for i in gone if i in self.streets.signs], at=int(time.time()), by=player_name)
             rid = self.save(None, r, pack(changes))        # saved before the first block changes
             order = sorted(changes, key=lambda q: -q[1])   # from the top, so nothing is left hanging
+            tr.swap([], off)
             yield from self.put(r, [(x, y, z, was, now, None) for x, y, z, was, _, now in order])
             r["signs"] = self.streets.swap(new, gone)
+            r["pieces"] = tr.swap(pieces)
             r["status"] = "ready"
             self.save(rid, r)
+            speed = next((s["limit"] for s in pieces if s["kind"] == "speed" and s["limit"] == self.limit_of(r)), None)
+            if speed and key_of(r):
+                tr.set_limit(key_of(r), speed)              # the rest of the street follows
             yield 20                                        # the blades go up while the area is still loaded
             tell("good", f"{road_name(r)} is ready!" + (" Plots next to it get an address by themselves." if new else "") + " §7To take it away, type §f/street")
         player_name = player.name
@@ -612,7 +651,7 @@ class Roads:
         if later:
             return ui.say(player, "bad", f"{road_name(later[-1])} was built onto {road_name(r)} later. Take that one away first.")
         form = ActionForm(title=ui.title(f"Take away {road_name(r)}?", "build"), content=ui.page([
-            ui.intro("The land goes back to how it was before the road."), "Its street signs go too. Anything that was built on the road since then stays."]))
+            ui.intro("The land goes back to how it was before the road."), "Its signs and lights go too. Anything that was built on the road since then stays."]))
         form.add_button(ui.button("Take it away", road_name(r)), icon=ICON["undo"], on_click=lambda p: self.undo(p, rid))
         ui.back(form, self.list)
         player.send_form(form)
@@ -629,9 +668,15 @@ class Roads:
             mine = [i for i in r.get("signs") or [] if i in st.signs]
             moved = r.get("moved") or [] if r.get("signs") or r.get("status") == "ready" else []
             st.swap([], mine, settle=not moved)            # signs that come back go up last, and only then streets are worked out again
+            tr = self.plugin.traffic
+            tr.swap([], r.get("pieces") or [])
             left = yield from self.put(r, [(x, y, z, now, was, states) for x, y, z, was, states, now in sorted(changes, key=lambda q: q[1])])
             if moved:
-                st.swap(moved)
+                back = dict(zip(r.get("moved_ids") or [], st.swap(moved)))
+                for i, o in self.roads.items():         # the road they belong to knows them by their new numbers
+                    if any(n in back for n in o.get("signs") or []):
+                        self.save(i, {**o, "signs": [back.get(n, n) for n in o["signs"]]})
+            tr.swap(r.get("off") or [])
             self.db.execute("DELETE FROM roads WHERE id = ?", (rid,))
             self.db.commit()
             self.roads.pop(rid, None)

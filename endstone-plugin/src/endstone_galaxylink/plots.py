@@ -39,6 +39,7 @@ TOOLS = {
     "shovel": ("minecraft:golden_shovel", "§b§lPlot Claiming Shovel", ["§7Right-click inside a plot", "§7(white concrete edge) to claim it"]),
     "manager": ("minecraft:clock", "§a§lPlot Manager", ["§7Use it to manage your plot"]),
     "road": ("minecraft:iron_shovel", "§b§lRoad Builder", ["§7Tap where the road starts,", "§7then where it ends", "§7(Admins only)"]),
+    "editor": ("minecraft:blaze_rod", "§b§lEditor Wand", ["§7Tap two corners, then pick", "§7what to do. Tap the air", "§7for the menu (Admins only)"]),
     "elevator": ("minecraft:nether_star", "§b§lElevator Tool", ["§7Use it to build and manage elevators", "§7(Staff, Galaxy+ and Galaxy Pro+)"]),
 }
 BOTTOM = {"Overworld": -64, "Nether": 0, "TheEnd": 0}
@@ -367,7 +368,8 @@ class Plots:
                     event.is_cancelled = True
                     p.send_popup(why)
                     return
-            if self.may_use(p, plot, event.block.type):
+            hotels = getattr(self.plugin, "hotels", None)   # a hotel lets strangers in, and guests use their room
+            if self.may_use(p, plot, event.block.type) or (hotels is not None and hotels.may_use(p, plot, event.block)):
                 # Using an item on a block (buckets, flint and steel...) counts as building.
                 if event.has_item and not self.may_build(p, plot) and self._places_something(event.item):
                     event.is_cancelled = True

@@ -37,7 +37,7 @@ from endstone_galaxylink import cars as C
 ent = json.load(open(os.path.join(bp, "entities", "car.json")))["minecraft:entity"]
 desc = ent["description"]
 ok(desc["identifier"] == C.CAR and desc["is_spawnable"] is False and desc["is_summonable"] is True, "summonable, but no spawn egg")
-ok(not any("car" in f for f in os.listdir(os.path.join(bp, "recipes"))), "no crafting recipe for cars")
+ok(not any(f == "car.json" or f.startswith("car_") for f in os.listdir(os.path.join(bp, "recipes"))), "no crafting recipe for cars")
 props = desc["properties"]
 ok(props["galaxysmp:model"]["range"] == [0, len(C.MODELS) - 1] and props["galaxysmp:color"]["range"] == [0, len(C.COLORS) - 1],
    "model and colour properties match the DMV's lists")

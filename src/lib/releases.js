@@ -2292,6 +2292,65 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
 
 - **Needs the update:** work uniforms need **GalaxyLink 2.180.0** and the new add-on (icons pack 1.76.0, blocks pack 1.0.78).`,
   },
+  {
+    id: "2026-12-24-road-builder",
+    title: "City building: roads in one go",
+    body: "Our builders can now lay a complete road between two spots: lanes, center line, sidewalks and street signs. Roads that cross get an intersection with crosswalks and a corner sign, and roads follow gentle slopes. Expect the city streets to grow, and any plot next to a named street gets its address automatically. Needs the update: GalaxyLink 2.178.0 or newer.",
+  },
+  {
+    id: "2026-12-24-traffic",
+    title: "Traffic lights, speed limits and street lights",
+    body: "City roads now have working traffic lights, stop signs, speed limit signs and street lights that turn on at night. Watch your speed: go well over the limit and you get a warning first, then a speeding ticket. You can pay it or contest it in court with /police. The guide is in Community > #Support > Help Center: Streets, addresses and GPS. Needs the update: GalaxyLink 2.182.0 and the new add-on (icons pack 1.77.0, blocks pack 1.0.79).",
+  },
+  {
+    id: "2026-12-24-moving-day",
+    title: "Moving day: take your furniture to your new home",
+    body: `Moving to a new plot or apartment no longer means breaking and carrying every piece by hand. Open **/plot** and tap **Moving day**.
+- **Pack up a room:** stand in a room of your home and the furniture around you goes into moving boxes, 8 pieces a box. Beds and fridges go in whole, and a fridge's food goes into the box with it.
+- **Load a truck:** park a vehicle next to the boxes and load them. Each box takes one stack of cargo space, so a Pickup carries 9 boxes, a Box Truck 27 and a Semi Truck 54. Bigger moves can take more than one trip.
+- **Unpack:** drive to your new home, unload the boxes there and unpack them. Everything goes back to your inventory. If it's full, the rest waits in the box, so nothing is ever lost.
+- A vehicle with moving boxes in it can't be sold until they're unloaded.
+- **Needs the update:** this uses **GalaxyLink 2.181.0**. No new packs are needed.`,
+  },
+  {
+    id: "2026-12-24-parking",
+    title: "Parking, tickets and towing",
+    body: `Cars now need a place to park.
+- **Meters and garages:** park, tap the Parking Meter or Pay Station, and pick how long. You get a reminder before your time runs out. **/car > Find parking** shows the closest places with GPS.
+- **Open your own garage:** buy a **Pay Station** at the DMV ($1,000), place it in your plot, set your price and paint parking spaces on the ground. The money goes to you or your company, and you can sell 7-day passes.
+- **Parking tickets:** police officers can ticket cars that haven't paid, block the way or stand by a **No Parking sign**. Crouch and tap a parked car to start. You always get 5 minutes to pay first at a meter or garage.
+- **Towing:** a towed car goes to the impound. Pay its tickets or contest them in court with **/police**, then pick it up at a Police Desk or the DMV.
+- **Needs the update:** this uses **icons pack 1.79.0** and **blocks pack 1.0.81** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.185.0**.`,
+  },
+  {
+    id: "2026-12-24-editor",
+    title: "A new Editor for building the city",
+    body: "Our builders have a new tool: the Editor. They can fill, replace, copy, move and level whole areas with a few taps, build roads from the same menu, and undo any change. Expect new streets, parks and buildings to go up faster. The Editor is for admins only, and it never changes other players' plots, chests or furniture. The guide is in Community > #Support > Help Center: The Editor. Needs the update: GalaxyLink 2.184.0.",
+  },
+  {
+    id: "2026-12-24-hotels",
+    title: "Hotels: rooms by the night, key cards and room service",
+    body: `You can now stay at a hotel, or run your own.
+- **Stay the night:** pick a room at the **Front Desk** and pay by the night (24 hours). Your **Key Card** opens your door, and only yours. Find hotels in **Search > Hotels**.
+- **Your key card does the rest:** use it for room service, extra cards for friends, more nights, or to check out. Nights you haven't started are refunded if you leave early.
+- **Run a hotel:** craft a Front Desk and **Key Card Locks**. Put a lock next to a room's door and tap it: the space behind the door becomes a room with your price.
+- **Hotel staff:** Receptionists check guests in and earn a cut. Housekeepers can open every room. Waiters bring room service to the door.
+- **License:** a hotel needs an approved **Hotel** license before guests can check in.
+- **Needs the update:** this uses **icons pack 1.78.0** and **blocks pack 1.0.80** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.183.0**.`,
+  },
+  {
+    id: "2026-12-24-fire-department",
+    title: "The fire department: put out fires for pay",
+    body: `GalaxySMP now has a fire department, and you can join it.
+- **Become a firefighter:** pass the **Fire Academy** at the school ($250), then tap a **Gear Locker** at a fire station to start your shift. You get your uniform and a **Fire Hose**.
+- **Answer the call:** while firefighters are on duty, small fires start in buildings that have a **Fire Alarm**. You get an alert and GPS directions.
+- **Put it out:** aim the hose at the bottom of the flames. It needs a **Fire Hydrant** or the **Fire Truck** close by. Each fire pays $20 plus $2 for every flame you put out, up to $300 a day.
+- **The Fire Truck:** call one at the station and drive it to the fire with your crew. You need a driver's license to drive it.
+- **Nothing gets damaged:** fires never spread, never burn blocks and never hurt anyone. If nobody comes, they go out by themselves.
+- **For your own building:** craft a **Fire Alarm** if you'd like firefighters to visit. Tap it to switch its fires off at any time. Anyone can buy a **Fire Extinguisher** at a Fire Desk for $25.
+- **Needs the update:** this uses **icons pack 1.80.0** and **blocks pack 1.0.82** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.186.0**.`,
+  },
+  // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
@@ -2675,21 +2734,6 @@ Your 2026 Wrapped and your past recaps all have the new design. Watch them at ga
     id: "2026-12-22-wrapped-year",
     title: "Galaxy Wrapped: finishing touches",
     body: "Galaxy Wrapped now opens with your year in big glossy pieces and a burst of light. Card titles and questions sit in bold white ovals, headlines are larger, and the share picture matches.",
-  },
-  {
-    id: "2026-12-24-road-builder",
-    title: "City building: roads in one go",
-    body: "Our builders can now lay a complete road between two spots: lanes, center line, sidewalks and street signs. Roads that cross get an intersection with crosswalks and a corner sign, and roads follow gentle slopes. Expect the city streets to grow, and any plot next to a named street gets its address automatically.",
-  },
-  {
-    id: "2026-12-24-moving-day",
-    title: "Moving day: take your furniture to your new home",
-    body: `Moving to a new plot or apartment no longer means breaking and carrying every piece by hand. Open **/plot** and tap **Moving day**.
-- **Pack up a room:** stand in a room of your home and the furniture around you goes into moving boxes, 8 pieces a box. Beds and fridges go in whole, and a fridge's food goes into the box with it.
-- **Load a truck:** park a vehicle next to the boxes and load them. Each box takes one stack of cargo space, so a Pickup carries 9 boxes, a Box Truck 27 and a Semi Truck 54. Bigger moves can take more than one trip.
-- **Unpack:** drive to your new home, unload the boxes there and unpack them. Everything goes back to your inventory. If it's full, the rest waits in the box, so nothing is ever lost.
-- A vehicle with moving boxes in it can't be sold until they're unloaded.
-- **Needs the update:** this uses **GalaxyLink 2.181.0**. No new packs are needed.`,
   },
 ];
 

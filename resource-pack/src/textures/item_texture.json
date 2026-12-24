@@ -332,6 +332,9 @@
   "galaxysmp_uniform_cashier_feet": {
    "textures": "textures/items/galaxysmp_uniform_cashier_feet"
   },
+  "galaxysmp_room_key": {
+   "textures": "textures/items/galaxysmp_room_key"
+  },
   "galaxysmp_fire_hose": {
    "textures": "textures/items/galaxysmp_fire_hose"
   },

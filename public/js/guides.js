@@ -316,7 +316,7 @@ Tap the sign to change its picture, size or look (whole picture or fill, backgro
 - With a Business licensing agency, the fees go to it. See **Government, laws and petitions**.
 - A license lasts 30 days. Ask to renew it in the last 10 days: renewals need approval too.
 - Your company's **HQ** has a management card for its **industry** (mall, restaurant, hotel, factory and more). If that industry needs a license, the card stays locked until it's approved.
-- A mall needs a **Mall** license. There are also licenses for hotels and entertainment, such as arcades and theaters.
+- A mall needs a **Mall** license. A hotel needs a **Hotel** license before guests can check in: see **Hotels**. There is also one for entertainment, such as arcades and theaters.
 
 ## Permits
 - **Street vendor**, **Pop-up store** and **Market day** permits let the Founder and Co-Founders set up a Cash Register in a public area.
@@ -413,7 +413,7 @@ Mayors can require building permits on shared plots. A permit needs both the may
   // ---------- City life ----------
   { id: "cars", group: "City life", icon: "compass", title: "Cars, the DMV and airports",
     summary: "Get a driver's license, buy a car or truck, fuel, insurance, deliveries and flights.",
-    keywords: "car dealership dealer test drive used car truck box truck semi drive license dmv driving school fuel gas station insurance crash water tuning cargo freight delivery loading dock airport flight fare",
+    keywords: "car dealership dealer test drive used car truck box truck semi drive license dmv driving school fuel gas station insurance crash water tuning cargo freight delivery loading dock airport flight fare parking park meter garage pay station space ticket tow towed impound",
     body: `## Getting on the road
 - Get an **ID** at the DMV desk ($25). It only shows your gamertag and a number. You also need it to start a company or get a loan. If you already had a license or a company, you have one.
 - Take **Driving School** at the school (**/school**), then get your **driver's license** at the same desk.
@@ -433,6 +433,13 @@ Mayors can require building permits on shared plots. A permit needs both the may
 - Customers tap the desk to see the lot, take a free 2-minute **test drive** (a driver's license is needed), buy a car on the spot, or sell their own car to the dealership.
 - Sales can go to your company's bank account.
 
+## Parking
+- **Find parking** in **/car** lists garages and meters near you, with GPS.
+- At a **Parking Meter** or **Pay Station**, park, tap it, and pick your car and how long. You're told when your time is almost up. Some garages sell a 7-day pass.
+- If you don't pay, or you park by a **No Parking sign** or block the way, police can write a ticket or tow your car. You get 5 minutes before an unpaid car can be ticketed.
+- A **towed** car waits in the impound. Open **/police > Get your car back**, pay its tickets (or contest them in court), then pick it up at a Police Desk or the DMV.
+- **Open a garage:** buy a Pay Station at the DMV ($1,000) and place it in your plot. Tap it to set your price, sell passes and paint parking spaces on the ground. You can have a car towed when it hasn't paid for 10 minutes.
+
 ## Deliveries and freight jobs
 - Vehicles carry cargo: the Golf Cart 1 stack, the Sedan 3, the Pickup 9, the Box Truck 27 and the Semi Truck 54. The Sports Car has no room.
 - A business buys a **Loading Dock** at the DMV and places it in its plot, like a factory, warehouse or store. Park by it and tap it to load goods from your company's warehouse or your inventory, unload, and collect deliveries into the warehouse.
@@ -443,10 +450,11 @@ Mayors can require building permits on shared plots. A permit needs both the may
 At an airport, **/airport** shows the departures board. Pick a destination, pay the fare and fly.` },
   { id: "school", group: "City life", icon: "book", title: "School and job licenses",
     summary: "Short courses that unlock jobs like Police Officer, Judge and Pilot.",
-    keywords: "school course test police academy law school flight school pilot driving school license",
+    keywords: "school course test police academy fire academy law school flight school pilot driving school license",
     body: `Use **/school** near a School desk. Each course is a short lesson and a 5-question test (pass with 4).
 
 - **Police Academy**: the Police license, needed to become a Police Officer or Chief.
+- **Fire Academy**: the Firefighter certificate, needed to work shifts at the fire department.
 - **Law School**: the Law degree, needed to become a Judge.
 - **Flight School**: the Pilot license and the Pilot job (paid for gliding distance).
 - **Driving School**: free, needed before your driver's license at the DMV.
@@ -504,10 +512,11 @@ Start a petition to ask for something, and other players can sign it. The govern
 - Staff can give an NPC the **Government** action with **/shopnpc**. Name it like an agency and it opens that agency.` },
   { id: "police", group: "City life", icon: "gavel", title: "Police and courts",
     summary: "Fines, jail, reporting crimes, court cases and rulings.",
-    keywords: "police fine jail bail wanted report crime court case judge ruling witness contest record",
+    keywords: "police fine parking ticket tow impound jail bail wanted report crime court case judge ruling witness contest record",
     body: `## Police
 - **Police Officers** can fine and jail players who break the law. Staff appoint them. When the government has laws, the officer picks which one was broken.
 - **/police** lets you pay or contest a fine, report a crime, see the Wanted Board and your record.
+- **Officers:** crouch and tap a parked car to write a parking ticket or tow it. **/police > Officer tools > Parked cars** lists the cars near you and what's wrong with them.
 - Unpaid fines become overdue and can be taken from your money. Jail time only counts while you're online.
 
 ## Courts
@@ -516,6 +525,32 @@ Start a petition to ask for something, and other players can sign it. The govern
 - The judge rules and can order a payment, a fine or jail time.
 
 You get a **Police & court** notification in the bell when you're taken to court, called in, or a case is decided.` },
+  { id: "fire", group: "City life", icon: "flame", title: "Fire department",
+    summary: "Work as a firefighter, put out small fires and drive the Fire Truck.",
+    keywords: "fire department firefighter hose hydrant truck extinguisher alarm station academy flames shift chief",
+    body: `Fires on GalaxySMP are small and safe. They never spread, never burn blocks and never hurt anyone.
+
+## Become a firefighter
+- Pass the **Fire Academy** at the school ($250).
+- Tap a **Gear Locker** at a fire station to start your shift. You get your uniform and a **Fire Hose**. Tap it again to end the shift.
+- While you're on duty you get an alert and GPS directions when a fire starts, about every 10 minutes.
+
+## Put out a fire
+- Hold the hose, aim at the bottom of the flames and press use. Water needs a clear path.
+- The hose needs a **Fire Hydrant** or a **Fire Truck** within 40 blocks. The truck's tank fills up again near a hydrant or the station.
+- Each fire pays $20 plus $2 for every flame you put out, up to $300 a day. Practice fires don't pay.
+- Crouch and use the hose to open your shift page: today's pay, the Fire Truck, and directions.
+
+## The Fire Truck
+- Call one from your shift page at the station. Firefighters on duty can drive it with a driver's license.
+- If it crashes, it goes back to the station by itself and is fixed in a few minutes.
+
+## Fire Alarms and extinguishers
+- Fires only start in rooms with a **Fire Alarm**, and only while a firefighter is on duty. Craft one and put it on a wall if you'd like fires in your building.
+- Tap your alarm to name the building or switch its fires off.
+- Anyone can buy a **Fire Extinguisher** for $25 at a **Fire Desk**. It puts out the flames in front of you, once.
+
+**Staff:** tap a Fire Desk and choose **Setup** to get the furniture, set the truck bay and choose how often fires start. **Team** is where you appoint a Fire Chief, who can start practice fires.` },
   { id: "uniforms", group: "City life", icon: "shield", title: "Work uniforms and shifts",
     summary: "Police, firefighters, chefs and cashiers wear a uniform while they're on shift.",
     keywords: "uniform shift work duty clock in out police firefighter chef cook cashier clothes armor outfit",
@@ -551,9 +586,38 @@ You get a **Police & court** notification in the bell when you're taken to court
 - **Notes**: your own notes.
 
 Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` },
+  { id: "editor", group: "City life", icon: "map", title: "The Editor (admins)",
+    summary: "Fill, copy, move and undo lots of blocks with taps and menus.",
+    keywords: "editor world edit worldedit axiom wand fill replace clear copy paste move repeat stack undo redo flat level road build admin saved builds",
+    body: `Only admins can use the Editor. To let someone else use it, add **/editor** to their rank's commands in **/ranks**.
+
+## Pick an area
+- Type **/editor**. You get the **Editor Wand**.
+- Tap one corner, then the opposite corner. The menu opens by itself, and an outline shows the area.
+- **Change the selection** makes it taller, deeper or wider. Flying? **Put a corner where I stand** works in the air.
+- Tap the air with the wand, or type **/editor**, to open the menu again.
+
+## What you can do
+- **Fill** with any block: everything, only the empty spots, the floor, the walls or a hollow room.
+- **Replace** one block with another. Stairs and logs keep the way they face.
+- **Clear** takes everything away.
+- **Copy**, then tap where it should go. Turn it, nudge it, and press **Put it here**.
+- **Move or repeat** shifts the area, or makes a row of copies (handy for fences and pillars).
+- **Make it flat** levels the land at your first corner's height. Buildings stay.
+- **Build a road here** runs a road from your first corner to your second. Street signs, traffic lights and street lights are under **Roads and streets**.
+- **Save it for later** keeps a copy by name under **Saved builds**, so you can put it down anywhere.
+
+## Undo
+- **Undo** and **Redo** are in the menu. **/editor undo** is the quick way. Your last 30 changes are kept, also after a restart.
+- Roads have their own undo: **Roads and streets > Take away a road**.
+
+## What it leaves alone
+- Other players' plots, chests and other containers, signs, furniture, street lights, elevators, crates and minigame arenas never change. The Editor tells you how many blocks it left alone.
+- Protected areas, like spawn, can be changed by server operators.
+- One change can be up to 128 blocks long and wide, and 150,000 blocks in all. Big changes ask first.` },
   { id: "streets", group: "City life", icon: "map", title: "Streets, addresses and GPS",
     summary: "Name streets with street signs, get an address and find your way.",
-    keywords: "street sign road builder crosswalk intersection sidewalk lanes address gps navigation directions map road avenue house number apartment",
+    keywords: "traffic light stop sign speed limit speeding ticket street light street sign road builder crosswalk intersection sidewalk lanes address gps navigation directions map road avenue house number apartment",
     body: `## Street signs
 - Only admins can get a **Street Sign**, with **/street > Get a street sign** or **/give**. It can't be bought or crafted.
 - Place it on the ground. Type the street's name and pick the ending: St, Ave, Rd, Way, Ct and more, or none (like Broadway). For a corner, add the cross street.
@@ -562,12 +626,20 @@ Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` }
 
 ## Building roads (admins)
 - Type **/street** and choose **Build a road**. Hold the **Road Builder**, tap the ground where the middle of the road starts, then tap where it ends (12 to 300 blocks away).
-- Pick a size: **Side street** (5 blocks wide), **Street** (9, one lane each way) or **Main road** (19, two lanes each way, best for trucks). Then pick the sidewalk, the name and the surface. Nothing changes until you press **Build the road**.
+- Pick a size: **Side street** (5 blocks wide), **Street** (9, one lane each way) or **Main road** (19, two lanes each way, best for trucks). Then pick the sidewalk, the name, the surface, what stands at crossings, the speed limit and street lights. Nothing changes until you press **Build the road**.
 - Plants, trees and small hills in the way are cleared and dips are filled. On a slope the road climbs 1 block every 3.
 - Cross another road and you get an intersection with crosswalks and a corner sign. End at another road and you get a T-junction.
 - It won't build through plots, chests, furniture or water.
 - Roads run straight. For a turn, start a new road where the last one ended and give it its own name.
-- Changed your mind? **/street > Take away a road** puts the land back, newest road first.
+- Changed your mind? **/street > Take away a road** puts the land back, newest road first. Its signs and lights go with it.
+
+## Traffic lights and road signs
+- **Traffic lights** take turns by themselves: green, yellow, red. **Street lights** turn on when it gets dark.
+- The Road Builder adds them for you. The usual choice is traffic lights where a main road crosses, stop signs everywhere else, and a speed limit of 30, 40 or 50 km/h by road size.
+- For a road you built by hand, admins get them in **/street > Signs and lights**. Stand on the road and place it at the side: the front faces you.
+- One **Speed Limit** sign sets the limit for the whole road. Tap it to change the limit on all its signs.
+- Drive more than 10 km/h over the limit and you get a warning first. Keep going and you get a **speeding ticket**: $25, double from 20 km/h over and triple from 30. Pay or contest it in **/police**.
+- Staff change the ticket price in **/police setup > Rules** (0 turns tickets off). Officers can still fine anyone who runs a red light or a stop sign.
 
 ## Addresses
 - Plots next to a street get a house number by themselves. Change yours in the **Plot Manager > Address**, or make it **Unlisted** so GPS and the map won't show it.
@@ -598,6 +670,33 @@ Dishes are cooked from ingredients: flour, pizza dough, pizza sauce, cheese, pep
 
 ## Drinks
 Crafty Cola, Berry Soda, Citrus Soda, Root Beer, Apple Juice and Milkshakes come from factories and stores only.` },
+  { id: "hotels", group: "City life", icon: "homes", title: "Hotels",
+    summary: "Stay the night with a key card, or run a hotel with rooms and room service.",
+    keywords: "hotel motel resort room night key card front desk check in check out room service receptionist housekeeper guest lobby stay",
+    body: `## Staying at a hotel
+- Open **Search** and pick **Hotels** to see which ones have free rooms. GPS takes you there.
+- Tap the **Front Desk**, pick a room and how many nights (up to 7). A night is **24 hours** from when you check in.
+- You get a **Key Card**. Your room's door only opens for you, for anyone carrying one of its cards, and for the hotel's owner, builders and staff.
+- **Use the key card** for room service, the way to your room, extra cards for up to 3 friends, more nights, or to check out. Lost a card? A new one cancels the old ones.
+- You can use the bed, chests and furniture in your room, but you can't build.
+- Check out early and you get back the nights that haven't started. **Take your things with you**: what's left in the room stays with the hotel.
+
+## Running a hotel
+1. Build it in your own plot. Craft a **Front Desk** (gold ingot, 2 quartz slabs, 5 dark oak planks and a book), place it in the lobby and tap it. Link your company.
+2. Your company needs a **Hotel** license before guests can check in. Apply in **/business > your company > Licenses**.
+3. Craft **Key Card Locks** (2 iron ingots and a redstone make 2). Put one on the **hallway wall next to each room's door** and tap it to set the room number and price. The closed space behind that door becomes the room, with its bathroom.
+4. The light on the lock is **green** when the room is free and **red** when it's taken.
+
+- Everyone can use the hotel's other doors. Put a **Door Lock** next to doors that are only for you.
+- Each night's price goes to the hotel when that night starts.
+
+## Hotel staff
+Set these job titles in **/business > Team**:
+- **Receptionist**, **Front Desk**, **Concierge** or **Manager**: checks guests in and earns the desk's cut of the first night.
+- **Housekeeper** or **Cleaner**: can open every room.
+
+## Room service
+Tap the Front Desk and pick **Room service** to open a kitchen (a restaurant in the same plot). Guests order from their room, Chefs cook, and the Waiter with the order can open that room's door.` },
   { id: "fashion", group: "City life", icon: "sparkles", title: "Seasonal fashion",
     summary: "Limited outfits each season, sold by clothing stores.",
     keywords: "fashion outfit clothes season store wear hat shoes",

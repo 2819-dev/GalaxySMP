@@ -420,6 +420,8 @@ class Dealers:
             return
         if car.get("broken"):
             return ui.say(p, "bad", "Dealerships don't buy crashed cars. Get it repaired at the DMV first.")
+        if car.get("impound"):
+            return ui.say(p, "bad", "It's in the impound. Get it back first (/car).")
         if car.get("cargo") or car.get("freight"):
             return ui.say(p, "bad", "Unload its cargo at a Loading Dock first.")
         if getattr(self.plugin, "moving", None) and self.plugin.moving.in_car(cid):

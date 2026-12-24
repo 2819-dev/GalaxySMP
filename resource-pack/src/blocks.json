@@ -213,6 +213,33 @@
   "galaxysmp:dealer_desk": {
     "sound": "wood"
   },
+  "galaxysmp:traffic_light": {
+    "sound": "metal"
+  },
+  "galaxysmp:stop_sign": {
+    "sound": "metal"
+  },
+  "galaxysmp:speed_limit": {
+    "sound": "metal"
+  },
+  "galaxysmp:street_light": {
+    "sound": "metal"
+  },
+  "galaxysmp:hotel_desk": {
+    "sound": "wood"
+  },
+  "galaxysmp:key_card_lock": {
+    "sound": "metal"
+  },
+  "galaxysmp:parking_meter": {
+    "sound": "metal"
+  },
+  "galaxysmp:parking_station": {
+    "sound": "metal"
+  },
+  "galaxysmp:no_parking_sign": {
+    "sound": "metal"
+  },
   "galaxysmp:fire_desk": {
     "sound": "stone"
   },

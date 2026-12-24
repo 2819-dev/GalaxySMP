@@ -21,7 +21,7 @@ export const AGENCY_KINDS = {
     about: "Keeps the lights on in every town.", services: [["New connection", "Connect a new building to power and water.", 5000, 0]] },
   housing: { name: "Housing", example: "Housing Department", code: "HUD", color: "#8d3fb0", income: "Real estate agent licenses",
     about: "Looks after homes and the agents who sell them.", services: [["House inspection", "An inspector checks a home before you buy it.", 5000, 30]] },
-  works: { name: "Public works", example: "Department of Public Works", code: "DPW", color: "#d1641e", income: "",
+  works: { name: "Public works", example: "Department of Public Works", code: "DPW", color: "#d1641e", income: "City parking meters and garages",
     about: "Builds and repairs roads, bridges and public buildings.", services: [["Report a problem", "A broken road, a missing light, anything public that needs fixing.", 0, 0]] },
   parks: { name: "Parks", example: "Parks Department", code: "PARK", color: "#3d8b37", income: "",
     about: "Looks after parks and public places.", services: [["Park reservation", "Book a park for a party or an event.", 5000, 7]] },

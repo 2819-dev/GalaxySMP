@@ -50,15 +50,23 @@ KIND_NAMES = {"desk": "Police Desks", "cell": "Jail cells (bunks)", "door": "Cel
 FURNITURE = [(DESK, "Police Desk", "Pay fines, report a crime, officers' tools"), (BUNK, "Jail Bunk", "One per cell: prisoners are put here"),
              (DOOR, "Cell Door", "Only police open it. Stack two"), (BOARD, "Wanted Board", "Shows who is wanted"),
              (BARRIER, "Police Barrier", "Decoration"), (BENCH, "Judge's Bench", "The court: docket and rulings"),
-             (STAND, "Witness Stand", "Give a statement in a case"), (PEW, "Court Bench", "Decoration: the public gallery")]
+             (STAND, "Witness Stand", "Give a statement in a case"), (PEW, "Court Bench", "Decoration: the public gallery"),
+             ("galaxysmp:parking_meter", "Parking Meter", "City parking by a street: tap it to set it up"),
+             ("galaxysmp:parking_station", "Parking Pay Station", "Runs a city garage or parking lot"),
+             ("galaxysmp:no_parking_sign", "No Parking Sign", "Cars near it can be ticketed and towed")]
 
 ROLES = {"officer": "Police Officer", "chief": "Police Chief", "judge": "Judge"}
 DEFAULTS = {"max_fine": 500000, "max_jail": 30, "pay_days": 3, "bail_per_minute": 10000, "filing_fee": 0,
-            "court_max_fine": 2500000, "court_max_jail": 60}
+            "court_max_fine": 2500000, "court_max_jail": 60,
+            "parking_fine": 2500, "no_parking_fine": 5000, "blocking_fine": 7500, "tow_fee": 10000,
+            "speeding": 2500}
 RULE_LABELS = [("max_fine", "Biggest fine an officer can give ($)", "money"), ("max_jail", "Longest arrest (minutes)", "int"),
                ("pay_days", "Days to pay a fine", "int"), ("bail_per_minute", "Bail per minute left ($, 0 = no bail)", "money"),
                ("filing_fee", "Fee to file a court case ($)", "money"), ("court_max_fine", "Biggest fine a judge can give ($)", "money"),
-               ("court_max_jail", "Longest jail sentence a judge can give (minutes)", "int")]
+               ("court_max_jail", "Longest jail sentence a judge can give (minutes)", "int"),
+               ("parking_fine", "Ticket: parked without paying ($)", "money"), ("no_parking_fine", "Ticket: no parking zone ($)", "money"),
+               ("blocking_fine", "Ticket: blocking the way ($)", "money"), ("tow_fee", "Fee for a towed car ($)", "money"),
+               ("speeding", "Speeding ticket ($, 0 = none; double from 20 km/h over the limit, triple from 30)", "money")]
 FINE_RANGE = 16          # officers fine players this close (staff: anywhere)
 ARREST_RANGE = 6         # ...and arrest players this close
 CELL_RADIUS = 5          # a prisoner further than this from their bunk is put back
@@ -427,11 +435,13 @@ class Police:
             except Exception:
                 pass
 
-    def ticket(self, xuid, name, kind, cents, reason, by=None, plate=None):
+    def ticket(self, xuid, name, kind, cents, reason, by=None, plate=None, who=None):
         """Writes a ticket: a fine with a kind ("parking", "speeding"...) and the car's plate. Returns its number.
-        `by` is the officer (a player), or None for a camera or anything else that writes tickets by itself."""
-        who = f"Officer {by.name}" if by is not None else "Traffic enforcement"
-        fid = self.store.add_fine(xuid, name, by.xuid if by is not None else "", by.name if by is not None else who, cents, reason,
+        `by` is the officer (a player), or None for a camera or anything else that writes tickets by itself.
+        `who` says it differently (a garage that had a car towed)."""
+        named = who
+        who = who or f"Officer {by.name}" if by is not None else "Traffic enforcement"
+        fid = self.store.add_fine(xuid, name, by.xuid if by is not None else "", by.name if by is not None and not named else who, cents, reason,
                                   self.rules["pay_days"], kind=kind, plate=plate)
         label = f"{kind.replace('_', ' ')} ticket"
         self.tell(xuid, name, f"§c§lYou got a {label}§r §7from {who}: §f{money.fmt(cents)}§7 ({reason})" + (f" for §f{plate}§7" if plate else "")
@@ -785,6 +795,10 @@ class Police:
             form.add_button(ui.button("End my shift" if on else "Start my shift", "Take off the uniform" if on else "Put on the police uniform"),
                             icon="textures/ui/gsmp_mi_shirt", on_click=lambda p: uni.end(p, "Shift over. Your own clothes are back.") if uni.on_shift(p) else uni.start(p, "police"))
         form.add_button(ui.button("My fines", f"{len(fines)} unpaid · {money.fmt(owed)}" if fines else "Nothing to pay"), icon=FINE_ICON, on_click=self.my_fines)
+        parking = getattr(self.plugin, "parking", None)
+        for cid in (parking.impounded(x) if parking is not None else []):
+            form.add_button(ui.button("Get your car back", f"{parking.cars.cars[cid]['plate']} is in the impound", "§e"), icon="textures/ui/gsmp_mi_truck",
+                            on_click=lambda p, c=cid: parking.impound_page(p, c))
         form.add_button(ui.button("Report a crime", "The police will look into it"), icon=WRITE_ICON, on_click=self.report_form)
         form.add_button(ui.button("Wanted Board", f"{len(self.store.wanted())} wanted"), icon=WANTED_ICON, on_click=self.wanted_page)
         form.add_button(ui.button("My record", "Fines, arrests and court rulings"), icon=SEARCH_ICON,
@@ -956,9 +970,12 @@ class Police:
             return
         reports = self.store.reports()
         lines = [ui.intro(f"Fine up to {money.fmt(self.rules['max_fine'])}, arrest for up to {mins(self.rules['max_jail'])}. "
-                          "Crouch and tap a player for the same actions.")]
+                          "Crouch and tap a player or a parked car for the same actions.")]
         form = ActionForm(title=ui.title("Officer tools", "staff"), content=ui.page(lines))
         form.add_button(ui.button("Fine or arrest a player", f"Players within {FINE_RANGE} blocks"), icon=FINE_ICON, on_click=self.pick_suspect)
+        parking = getattr(self.plugin, "parking", None)
+        if parking is not None:
+            form.add_button(ui.button("Parked cars", "Write parking tickets, tow a car"), icon="textures/ui/gsmp_mi_car", on_click=parking.officer_cars)
         form.add_button(ui.button("Crime reports", f"{len(reports)} open"), icon=WRITE_ICON, on_click=self.reports_page)
         form.add_button(ui.button("Prisoners", f"{len(self.jailed)} in jail now"), icon=JAIL_ICON, on_click=self.prisoners)
         form.add_button(ui.button("Look up a player", "Their record, fines and rulings"), icon=SEARCH_ICON, on_click=self.lookup_form)

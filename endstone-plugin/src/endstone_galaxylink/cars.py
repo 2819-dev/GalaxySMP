@@ -19,6 +19,7 @@
                 Co-Founder sets the weekly price and how much of a claim it pays (/car > Insurance). Premiums go to the
                 company's bank account; claims are paid from its owner's balance (the server covers what they can't).
                 Policies renew every 7 days while the owner has the money (charged when they're online).
+    Parking     meters, garages, tickets, towing and the impound are in parking.py. An impounded car can't be brought out.
     Fuel        every car has a tank (0-100%) that empties as it drives. Fill up at a gas station (fuel.py: Fuel Pumps
                 players own), or call emergency fuel from /car when you're stuck.
 
@@ -380,6 +381,8 @@ class Cars:
         car = self.cars.get(cid)
         if car is None or (not force and car["xuid"] != str(player.xuid) and not player.is_op):
             return
+        if car.get("impound"):
+            return ui.say(player, "bad", "This car is in the impound. Settle its tickets in /police, then pick it up at a Police Desk or the DMV.")
         if car.get("broken"):
             return ui.say(player, "bad", "This car is broken. " + ("Repair it at the DMV." if car.get("at_dmv") else "Call a tow truck in /car first."))
         dim = player.dimension.name.lower()
@@ -540,6 +543,10 @@ class Cars:
             from endstone_galaxylink.safety import later
             later(self.plugin, player, lambda p: self.car_page(p, cid), 1)
             return True
+        parking = getattr(self.plugin, "parking", None)
+        if player.is_sneaking and parking is not None and parking.on_car_tap(player, cid):   # an officer: tickets and towing
+            event.is_cancelled = True
+            return True
         has_key = owner or x in car.get("keys", {}) or player.is_op or self.department(player, car)
         if car.get("locked", True) and not has_key:
             event.is_cancelled = True
@@ -663,6 +670,9 @@ class Cars:
                 self.cars[c]["locked"] = sub == "lock"
                 self.save_car(c)
             return ui.say(sender, "good", f"All your cars are {sub}ed." if mine else "You don't have a car yet.")
+        parking = getattr(self.plugin, "parking", None)
+        if sub == "parking" and parking is not None:
+            return parking.find(sender)
         self.menu(sender)
 
     def menu(self, player):
@@ -677,7 +687,7 @@ class Cars:
         form = ActionForm(title=ui.title("My Cars", "home"), content=ui.page(lines))
         for cid in mine:
             car = self.cars[cid]
-            state = ("§cCrashed§8" if car.get("broken") else "Out" if cid in self.out else "In the garage") + f" · fuel {fuel_of(car):.0f}%"
+            state = ("§cImpounded§8" if car.get("impound") else "§cCrashed§8" if car.get("broken") else "Out" if cid in self.out else "In the garage") + f" · fuel {fuel_of(car):.0f}%"
             form.add_button(ui.button(f"{car_name(car)}", f"{car['plate']} · {state}"), icon=ICON, on_click=lambda p, c=cid: self.car_page(p, c))
         form.add_button(ui.button("Insurance", "Cover for crashes, or sell it as a company"), icon="textures/ui/gsmp_mi_shield", on_click=self.insurance)
         freight = getattr(self.plugin, "freight", None)
@@ -685,6 +695,9 @@ class Cars:
             n = sum(1 for j in freight.jobs.values() if not j.get("driver"))
             form.add_button(ui.button("Freight jobs", f"{n} open · drive goods between businesses"), icon="textures/ui/gsmp_mi_truck",
                             on_click=freight.board)
+        parking = getattr(self.plugin, "parking", None)
+        if parking is not None and parking.lots:
+            form.add_button(ui.button("Find parking", "Garages and meters, closest first"), icon="textures/ui/gsmp_mi_map", on_click=parking.find)
         if self.at_dmv(player) or player.is_op:
             form.add_button(ui.button("DMV", "Licenses, buying and selling cars"), icon=LICENSE_ICON, on_click=self.dmv)
         ui.close(form)
@@ -700,6 +713,8 @@ class Cars:
         broken = car.get("broken")
         if broken:
             where = "At the DMV" if car.get("at_dmv") else f"Crashed near {broken['x']}, {broken['z']}"
+        if car.get("impound"):
+            where = "§cIn the impound"
         plan, _ = self.policy(car)
         lines = [ui.intro(f"{MODELS[car['model']][2]} seats · speed {speed_dots(MODELS[car['model']][3])}"),
                  "\n".join([ui.kv("Plate", car["plate"]), ui.kv("Colour", COLOR_CODES[car["color"]] + COLORS[car["color"]]),
@@ -716,7 +731,14 @@ class Cars:
         lines.append("§8Locked: only you and people with a key can get in. Unlocked: anyone can ride, only key holders can drive.")
         form = ActionForm(title=ui.title(car_name(car), "home"), content=ui.page(lines))
         mine = car["xuid"] == str(player.xuid)
-        if broken and not car.get("at_dmv") and mine:
+        parking = getattr(self.plugin, "parking", None)
+        if out and not mine and parking is not None:
+            form.add_button(ui.button("Police actions", "Ticket or tow it"), icon="textures/ui/gsmp_mi_shield", on_click=lambda p: parking.police_page(p, cid))
+        if car.get("impound"):
+            if mine and parking is not None:
+                form.add_button(ui.button("Get it back", "Its tickets and where to pick it up", "§e"), icon="textures/ui/gsmp_mi_truck",
+                                on_click=lambda p: parking.impound_page(p, cid))
+        elif broken and not car.get("at_dmv") and mine:
             share, ins = self.split(car, TOW_FEE)
             form.add_button(ui.button(f"Call a tow truck · {money.fmt(share)}", "Takes it to the DMV for repair" + (" (insured)" if ins else "")),
                             icon="textures/ui/gsmp_mi_warning", on_click=lambda p: self.tow(p, cid))
@@ -823,6 +845,10 @@ class Cars:
         form.add_button(ui.button("Driver's license", "Needed to drive any car" if not self.license(player.xuid) else "See your license"),
                         icon=LICENSE_ICON, on_click=self.license_page)
         form.add_button(ui.button("Buy a car", "Cars, pickups and trucks"), icon=ICON, on_click=self.showroom)
+        parking = getattr(self.plugin, "parking", None)
+        for cid in (parking.impounded(player.xuid) if parking is not None else []):
+            form.add_button(ui.button("Get your car back", f"{self.cars[cid]['plate']} is in the impound", "§e"), icon="textures/ui/gsmp_mi_truck",
+                            on_click=lambda p, c=cid: parking.impound_page(p, c))
         fix = [c for c in mine if self.cars[c].get("broken") and self.cars[c].get("at_dmv")]
         if fix:
             form.add_button(ui.button("Repairs", f"{len(fix)} car{'s' if len(fix) != 1 else ''} waiting to be fixed", "§e"),
@@ -846,6 +872,9 @@ class Cars:
         if freight is not None:
             form.add_button(ui.button("Open a loading dock", f"For your company's deliveries · {money.fmt(freight.DOCK_PRICE)}"),
                             icon="textures/ui/gsmp_mi_box", on_click=freight.buy_dock)
+        if parking is not None:
+            form.add_button(ui.button("Open a parking garage", f"Buy a Pay Station · {money.fmt(parking.STATION_PRICE)}"),
+                            icon=ICON, on_click=parking.buy_station)
         if player.is_op:
             form.add_button(ui.button("Licenses (staff)", f"{len(self.licenses)} issued"), icon="textures/ui/gsmp_mi_shield", on_click=self.staff_list)
         ui.close(form)
@@ -1038,6 +1067,8 @@ class Cars:
             return
         if car.get("cargo") or car.get("freight"):
             return ui.say(player, "bad", "Unload its cargo at a Loading Dock first.")
+        if car.get("impound"):
+            return ui.say(player, "bad", "It's in the impound. Get it back first.")
         if getattr(self.plugin, "moving", None) and self.plugin.moving.in_car(cid):
             return ui.say(player, "bad", "Unload the moving boxes first (Plot Manager > Moving day).")
         if cid in self.out:
@@ -1139,6 +1170,9 @@ class Cars:
         if dist > 0.3:     # the way it's heading (kept while it stands still, so a dead stop still knows what's in front)
             hx, hz = x - px, z - pz
         self.motion[cid] = (x, y, z, speed, hx, hz)
+        traffic = getattr(self.plugin, "traffic", None)
+        if traffic is not None and driver is not None:
+            traffic.on_drive(driver, car, x, y, z)        # the speed limit
         if self.in_water(x, y, z):
             self.crash(cid, max(speed, pspeed), driver, water=True)
             return True
@@ -1248,7 +1282,7 @@ class Cars:
     # ---------- towing and repairs ----------
     def tow(self, player, cid):
         car = self.cars.get(cid)
-        if car is None or car["xuid"] != str(player.xuid) or not car.get("broken") or car.get("at_dmv"):
+        if car is None or car["xuid"] != str(player.xuid) or not car.get("broken") or car.get("at_dmv") or car.get("impound"):
             return
         share, insurer = self.split(car, TOW_FEE)
         if share and not self.eco.charge(player, share):

@@ -172,7 +172,7 @@ ok("fisher" in J.JOB_BY_KEY and J.FISH_PAY == 100, "there's a Fisher job at $1 a
 ok(J.PILOT_BLOCKS_PER_CENT == 5, "Pilots earn $2 per 1,000 blocks")
 
 # ---------- cars ----------
-prices = [m[1] for m in C.MODELS]
+prices = [m[1] for i, m in enumerate(C.MODELS) if i not in C.NOT_SOLD]
 ok(prices == [100000, 250000, 800000, 300000, 500000, 1000000], "car prices: Golf Cart $1K, Sedan $2.5K, Sports Car $8K, Pickup $3K, Box Truck $5K, Semi Truck $10K")
 cars = C.Cars.__new__(C.Cars)
 cars.plans = {}

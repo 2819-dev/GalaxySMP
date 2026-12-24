@@ -221,6 +221,33 @@
     "galaxysmp_dealer_desk": {
       "textures": "textures/blocks/galaxysmp_dealer_desk"
     },
+    "galaxysmp_traffic_light": {
+      "textures": "textures/blocks/galaxysmp_traffic_light"
+    },
+    "galaxysmp_stop_sign": {
+      "textures": "textures/blocks/galaxysmp_stop_sign"
+    },
+    "galaxysmp_speed_limit": {
+      "textures": "textures/blocks/galaxysmp_speed_limit"
+    },
+    "galaxysmp_street_light": {
+      "textures": "textures/blocks/galaxysmp_street_light"
+    },
+    "galaxysmp_hotel_desk": {
+      "textures": "textures/blocks/galaxysmp_hotel_desk"
+    },
+    "galaxysmp_key_card_lock": {
+      "textures": "textures/blocks/galaxysmp_key_card_lock"
+    },
+    "galaxysmp_parking_meter": {
+      "textures": "textures/blocks/galaxysmp_parking_meter"
+    },
+    "galaxysmp_parking_station": {
+      "textures": "textures/blocks/galaxysmp_parking_station"
+    },
+    "galaxysmp_no_parking_sign": {
+      "textures": "textures/blocks/galaxysmp_no_parking_sign"
+    },
     "galaxysmp_fire_desk": {
       "textures": "textures/blocks/galaxysmp_fire_desk"
     },
