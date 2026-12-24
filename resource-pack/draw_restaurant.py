@@ -379,42 +379,22 @@ BEVEL.update({"stove", "cooktop"})
 
 
 def oven_front(face):
-    """The front (16 wide, 13 tall): a knob row, then the oven door with its handle and a lit window."""
+    """The front (16 wide, 13 tall), like the Oven's: four knobs, a handle bar and a dark window with a warm glow."""
     w = face.w
-    face.rect(0, 0, w - 1, 1, "#2a2c30")                 # control strip
     for x in (2, 5, 10, 13):
-        face.px(x, 0, "#c9cdd3")                          # knobs
-        face.px(x, 1, "#8f949b")
-    face.px(7, 1, "#ff7a2a")                              # the "on" light
-    face.px(8, 1, "#ff7a2a")
-    face.rect(1, 3, w - 2, 12, "#3e4349")                # oven door
-    face.rect(2, 3, w - 3, 3, "#d6dade")                 # handle
-    face.rect(3, 6, w - 4, 10, "#15171a")                # the window
-    face.rect(4, 8, w - 5, 9, "#a8461e")                 # warm glow inside
-    face.rect(5, 9, w - 6, 9, "#f0782e")
-    face.px(4, 6, "#5c6470")                              # a glint on the glass
-    face.px(5, 7, "#5c6470")
+        face.px(x, 1, "#2a2c30")                          # knobs
+    face.rect(2, 3, w - 3, 3, "#8f949b")                 # handle
+    face.rect(2, 5, w - 3, 10, "#1f2226")                # the window
+    face.rect(4, 8, w - 5, 9, "#c25a24")                 # warm glow inside
 
 
-def cooktop(face):
-    """The top (16 x 16, v = 0 at the front): four burners, the front-left one lit."""
-    def ring(cx, cy, col, inner):
-        for dx, dy in ((-2, -1), (-2, 0), (-2, 1), (2, -1), (2, 0), (2, 1), (-1, -2), (0, -2), (1, -2), (-1, 2), (0, 2), (1, 2)):
-            face.px(cx + dx, cy + dy, col)
-        face.px(cx, cy, inner)
-    ring(4, 4, "#ff6a1e", "#ffb050")
-    ring(11, 4, "#55595f", "#3a3d42")
-    ring(4, 11, "#55595f", "#3a3d42")
-    ring(11, 11, "#55595f", "#3a3d42")
-
-
-def side_panel(face):
-    face.rect(0, 0, face.w - 1, 0, "#2a2c30")
+def cooktop(face):               # four burners, the front-left one lit
+    S.burner_rings(face, lit=True)
 
 
 def stove():
     return [
-        Cube([-8, 0, -8], [16, 13, 16], "stove", decal={"north": oven_front, "east": side_panel, "west": side_panel},
+        Cube([-8, 0, -8], [16, 13, 16], "stove", decal={"north": oven_front},
              hide=("down",)),
         Cube([-8, 13, -8], [16, 1, 16], "cooktop", decal={"up": cooktop}),
         Cube([-8, 14, 6], [16, 2, 2], "stove"),                                            # backsplash

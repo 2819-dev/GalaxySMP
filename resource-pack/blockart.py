@@ -107,6 +107,17 @@ def text(reg, x, y, s, col, gap=1):
     return x
 
 
+def calm_screen(reg, x0, y0, w, h, sky=("#3f7fd6", "#6ea6e8"), hill="#2c62b4", dock=0):
+    """The one screen style every device shares: a plain two-tone sky, one soft hill, and (optionally) a short row of white app dots."""
+    for y in range(h):
+        for x in range(w):
+            top = h * 0.68 - math.sin((x + 2) / w * math.pi * 1.3) * h * 0.16
+            reg.px(x0 + x, y0 + y, hx(hill) if y >= top else hx(sky[0]) if y < h * 0.3 else hx(sky[1]))
+    for i in range(dock):
+        x = x0 + w // 2 - (dock * 4 - 2) // 2 + i * 4
+        reg.rect(x, y0 + h - 4, x + 1, y0 + h - 3, hx("#eef3fa"))
+
+
 # ---------------------------------------------------------------- hardware
 def brushed(reg, ramp4=SILVER, seed="brushed", tone=1):
     """Brushed aluminium: a base tone with faint horizontal streaks and a light edge on the top and left."""

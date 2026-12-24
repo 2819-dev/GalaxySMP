@@ -12,6 +12,13 @@
   Kitchen Sink    tap with an empty bucket or glass bottle to fill it with water; with an empty hand to wash your hands.
   Flat-screen TV  (galaxysmp:tv, the Store's Modern Blocks) tap it for channels: The Galaxy Gazette, top players,
                   weather and time, and music for everyone in the room.
+  Light Switch    tap to turn every Floor Lamp and Ceiling Light nearby on or off (only lights in the same plot, so a
+                  switch never reaches the neighbours' apartment). A lamp or ceiling light can also be tapped by itself.
+  Doorbell        anyone can ring it: the bell sounds by the door, and everyone who lives there (owner, roommates) hears
+                  about it wherever they are. Those at home can tap "Let them in" to open the locks for that visitor.
+  Door Lock       put it next to a door (beside it, above or below). While it's locked, only the people who live there
+                  (the owner, roommates and Builders) can open doors within a block of it; Visitors and everyone else
+                  can't, unless a resident let them in from the doorbell (for a minute). Residents tap it to lock/unlock.
 Plot rules run first (plots.py): a tap someone isn't allowed to make never gets here.
 """
 
@@ -27,6 +34,12 @@ from endstone_galaxylink.restaurants import FOODS
 
 SOFA, ARMCHAIR, BED, LAMP = "galaxysmp:sofa", "galaxysmp:armchair", "galaxysmp:home_bed", "galaxysmp:floor_lamp"
 FRIDGE, OVEN, SINK, TV = "galaxysmp:fridge", "galaxysmp:oven", "galaxysmp:kitchen_sink", "galaxysmp:tv"
+SWITCH, CEILING, BELL, LOCK = "galaxysmp:light_switch", "galaxysmp:ceiling_light", "galaxysmp:doorbell", "galaxysmp:door_lock"
+LIGHTS = (LAMP, CEILING)
+LIT, ON, LOCKED = "galaxysmp:lit", "galaxysmp:on", "galaxysmp:locked"
+SWITCH_REACH = (8, 4)       # blocks across and up/down that a light switch reaches (inside its plot)
+PASS_SECONDS = 60           # "Let them in" from the doorbell
+BELL_WAIT = 5               # seconds between rings of one doorbell
 SEATS = {SOFA: 0.25, ARMCHAIR: 0.3}         # how high the seat entity goes in the block
 TWO = {BED: "behind", FRIDGE: "above"}      # two-block pieces: where the added half goes
 PART, FACING = "galaxysmp:part", "minecraft:cardinal_direction"
@@ -96,6 +109,7 @@ class Furniture:
         self.db.commit()
         self.last = {}
         self.music = {}   # tv key -> sound playing
+        self.passes = {}  # (plot id, xuid) -> until when a resident let them in (doorbell)
 
     def _debounce(self, p, wait=0.4):
         now, k = time.time(), str(p.unique_id)
@@ -191,10 +205,10 @@ class Furniture:
             return False
         b = event.block
         t = str(b.type)
-        if t not in (SOFA, ARMCHAIR, BED, FRIDGE, OVEN, SINK, TV):
+        if t not in (SOFA, ARMCHAIR, BED, FRIDGE, OVEN, SINK, TV, SWITCH, BELL, LOCK) + LIGHTS:
             return False
         p = event.player
-        if p.is_sneaking and t not in (FRIDGE, TV):
+        if p.is_sneaking and t not in (FRIDGE, TV, SWITCH, BELL, LOCK) + LIGHTS:
             return False   # sneak + tap: place a block against it like normal
         event.is_cancelled = True
         if not self._debounce(p):
@@ -212,8 +226,162 @@ class Furniture:
                 self.sink(p, b)
             elif t == TV:
                 self.tv_menu(p, b)
+            elif t == SWITCH:
+                self.flip_switch(p, b)
+            elif t in LIGHTS:
+                self.set_state(b, LIT, not states(b).get(LIT, True))
+                self._click(p)
+            elif t == BELL:
+                self.ring(p, b)
+            elif t == LOCK:
+                self.toggle_lock(p, b)
         except Exception as e:
             self.plugin.logger.warning(f"furniture: {t}: {e}")
+        return True
+
+    # ---------- lights ----------
+    def set_state(self, b, name, value):
+        st = states(b)
+        st[name] = bool(value)
+        b.set_data(self.plugin.server.create_block_data(str(b.type), st))
+
+    @staticmethod
+    def _click(p, pitch=1.6):
+        try:
+            p.play_sound(p.location, "random.click", 0.5, pitch)
+        except Exception:
+            pass
+
+    def light_area(self, b, plot):
+        """The box a switch reaches: around it, cut to its plot (an apartment's own floors)."""
+        r, h = SWITCH_REACH
+        box = [b.x - r, b.y - h, b.z - r, b.x + r, b.y + h, b.z + r]
+        if plot is not None:
+            box = [max(box[0], plot["x1"]), max(box[1], plot.get("bottom", box[1])), max(box[2], plot["z1"]),
+                   min(box[3], plot["x2"]), min(box[4], plot["top"]), min(box[5], plot["z2"])]
+        return box
+
+    def flip_switch(self, p, b):
+        on = not states(b).get(ON, False)
+        self.set_state(b, ON, on)
+        self._click(p, 1.8 if on else 1.4)
+        plots = self.plugin.plots
+        plot = plots.at_block(b)
+        x1, y1, z1, x2, y2, z2 = self.light_area(b, plot)
+        d = b.dimension
+        n = 0
+        for x in range(x1, x2 + 1):
+            for y in range(y1, y2 + 1):
+                for z in range(z1, z2 + 1):
+                    o = d.get_block_at(x, y, z)
+                    if str(o.type) in LIGHTS and plots.at(d.name, x, y, z) is plot:
+                        self.set_state(o, LIT, on)
+                        n += 1
+        if not n:
+            p.send_popup("§7No lights nearby. §fPlace Floor Lamps or Ceiling Lights in this room.")
+
+    # ---------- doorbell ----------
+    def ring(self, p, b):
+        k = f"{b.dimension.name}:{b.x}:{b.y}:{b.z}"
+        now = time.time()
+        if now - self.last.get("bell:" + k, 0) < BELL_WAIT:
+            return
+        self.last["bell:" + k] = now
+        self._cmd(f"execute in {self._dim_cmd(b)} run playsound block.bell.hit @a[x={b.x},y={b.y},z={b.z},r=16] {b.x} {b.y} {b.z} 0.8 1.6")
+        self.plugin.server.scheduler.run_task(self.plugin, lambda: self._cmd(
+            f"execute in {self._dim_cmd(b)} run playsound block.bell.hit @a[x={b.x},y={b.y},z={b.z},r=16] {b.x} {b.y} {b.z} 0.8 1.2"), delay=8)
+        plots = self.plugin.plots
+        plot = self.lock_plot(b)
+        if plot is None or not plot.get("owner"):
+            return p.send_popup("§7Ding dong! §8(Nobody lives here.)")
+        home = [q for q in plots.residents_online(plot) if str(q.xuid) != str(p.xuid)]
+        if not home:
+            return p.send_popup("§7Ding dong! §8Nobody seems to be home.")
+        p.send_popup("§7Ding dong!")
+        for q in home:
+            inside = plots.at_player(q) is plot
+            q.send_message(f"§e🔔 {p.name} rang the doorbell at {plots.label(plot)}.")
+            if inside:
+                self.let_in_form(q, p.name, str(p.xuid), plot["id"])
+
+    def let_in_form(self, resident, name, xuid, pid):
+        form = ActionForm(title=ui.title("Doorbell", "home"), content=ui.intro(f"{name} is at the door."))
+        form.add_button(ui.button("Let them in", f"Opens the door locks for {PASS_SECONDS} seconds", "§2"), icon="textures/ui/gsmp_mi_unlock",
+                        on_click=lambda q: self.let_in(q, name, xuid, pid))
+        ui.close(form, "Ignore")
+        resident.send_form(form)
+
+    def let_in(self, resident, name, xuid, pid):
+        self.passes[(pid, xuid)] = time.time() + PASS_SECONDS
+        resident.send_message(f"§aLet {name} in. §7They can open your locked doors for {PASS_SECONDS} seconds.")
+        guest = next((q for q in self.plugin.server.online_players if str(q.xuid) == xuid), None)
+        if guest is not None:
+            guest.send_message(f"§a{resident.name} let you in. §7The door is open for you.")
+
+    # ---------- door locks ----------
+    def lock_plot(self, b):
+        """The plot a Door Lock guards: the one it's in, or (on an outside wall) the one right next to it."""
+        plots = self.plugin.plots
+        plot = plots.at_block(b)
+        if plot is None:
+            for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0)):
+                plot = plots.at(b.dimension.name, b.x + dx, b.y + dy, b.z + dz)
+                if plot is not None:
+                    break
+        return plot if plot is not None and plot.get("kind") != "area" else None
+
+    def toggle_lock(self, p, b):
+        plot = self.lock_plot(b)
+        if plot is None or not plot.get("owner"):
+            return p.send_message("§7Door locks only work on a plot or apartment that someone owns.")
+        if not (p.is_op or self.plugin.plots.role(p, plot) in ("owner", "builder")):
+            return p.send_popup("§cOnly the people who live here can lock or unlock this door.")
+        locked = not states(b).get(LOCKED, True)
+        self.set_state(b, LOCKED, locked)
+        self._click(p, 0.8 if locked else 1.6)
+        p.send_popup("§cLocked: §7only the people who live here can open the door" if locked else "§aUnlocked")
+
+    def lock_near(self, door):
+        """A locked Door Lock within a block of this door (beside it, or by its top or bottom half), or None."""
+        d = door.dimension
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                for dy in (-2, -1, 0, 1, 2):
+                    o = d.get_block_at(door.x + dx, door.y + dy, door.z + dz)
+                    if str(o.type) == LOCK and states(o).get(LOCKED, True):
+                        return o
+        return None
+
+    def may_pass(self, p, plot):
+        if p.is_op or plot is None or not plot.get("owner"):
+            return True
+        if self.plugin.plots.role(p, plot) in ("owner", "builder"):
+            return True
+        return self.passes.get((plot["id"], str(p.xuid)), 0) > time.time()
+
+    def check_lock(self, event):
+        """Before doors open (after the plot rules): a locked door stays shut for people who don't live there."""
+        from endstone.event import PlayerInteractEvent
+        from endstone_galaxylink.plots import DOORS
+        if getattr(event, "is_cancelled", False) or event.action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK:
+            return False
+        if not getattr(event, "has_block", False):
+            return False
+        door = event.block
+        t = str(door.type).split(":")[-1]
+        if not any(k in t for k in DOORS) or "button" in t or "lever" in t:
+            return False
+        lock = self.lock_near(door)
+        if lock is None:
+            return False
+        p = event.player
+        plot = self.plugin.plots.at_block(door) or self.lock_plot(lock)
+        if self.may_pass(p, plot):
+            return False
+        event.is_cancelled = True
+        if self._debounce(p, 1.0):
+            p.send_popup("§cThis door is locked. §7Ring the doorbell.")
+            self._click(p, 0.6)
         return True
 
     # ---------- sitting ----------

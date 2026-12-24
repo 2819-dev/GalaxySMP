@@ -13,6 +13,12 @@
           ],
           "y_rotation_offset": 180
         }
+      },
+      "states": {
+        "galaxysmp:lit": [
+          true,
+          false
+        ]
       }
     },
     "components": {
@@ -31,7 +37,6 @@
       },
       "minecraft:light_dampening": 0,
       "minecraft:map_color": "#efe3c6",
-      "minecraft:light_emission": 14,
       "minecraft:collision_box": {
         "origin": [
           -4,
@@ -60,7 +65,7 @@
     },
     "permutations": [
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'north'",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:lit') == true",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -68,11 +73,26 @@
               0,
               0
             ]
-          }
+          },
+          "minecraft:light_emission": 14
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'west'",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'north' && q.block_state('galaxysmp:lit') == false",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "minecraft:light_emission": 0,
+          "minecraft:geometry": "geometry.galaxysmp_floor_lamp_off"
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:lit') == true",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -80,11 +100,26 @@
               90,
               0
             ]
-          }
+          },
+          "minecraft:light_emission": 14
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'south'",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'west' && q.block_state('galaxysmp:lit') == false",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              90,
+              0
+            ]
+          },
+          "minecraft:light_emission": 0,
+          "minecraft:geometry": "geometry.galaxysmp_floor_lamp_off"
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:lit') == true",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -92,11 +127,26 @@
               180,
               0
             ]
-          }
+          },
+          "minecraft:light_emission": 14
         }
       },
       {
-        "condition": "q.block_state('minecraft:cardinal_direction') == 'east'",
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'south' && q.block_state('galaxysmp:lit') == false",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              180,
+              0
+            ]
+          },
+          "minecraft:light_emission": 0,
+          "minecraft:geometry": "geometry.galaxysmp_floor_lamp_off"
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:lit') == true",
         "components": {
           "minecraft:transformation": {
             "rotation": [
@@ -104,7 +154,22 @@
               -90,
               0
             ]
-          }
+          },
+          "minecraft:light_emission": 14
+        }
+      },
+      {
+        "condition": "q.block_state('minecraft:cardinal_direction') == 'east' && q.block_state('galaxysmp:lit') == false",
+        "components": {
+          "minecraft:transformation": {
+            "rotation": [
+              0,
+              -90,
+              0
+            ]
+          },
+          "minecraft:light_emission": 0,
+          "minecraft:geometry": "geometry.galaxysmp_floor_lamp_off"
         }
       }
     ]

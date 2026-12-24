@@ -87,7 +87,7 @@ class WorldEvents:
         if k == "gold_rush":
             return "Miners and Diggers earn 50% more."
         if k == "double_xp":
-            return "Double XP for this skill. See /skills."
+            return "Double XP for this skill. See Skills in the GalaxySMP Menu > Search."
         return ""
 
     def line(self):

@@ -3,14 +3,18 @@
 Blocks (front of every model is -z, the north face, which turns to face the player when placed):
   Glass Door        two blocks tall, opens and closes (GalaxyLink adds the top half and swings it)
   Checkout Counter  slatted light-wood counter with a quartz top and cubbies on the staff side
-  Display Case      white cabinet with a glass case on top, gold bars, gems and a watch inside
+  Display Case      white cabinet with a plain glass case on top, a gold bar, a ring box and a gem inside
   Cash Register     till with a keypad, a drawer and a lit screen; sits on top of a counter
-  Store Shelf       steel shelving with stocked products and price strips
+  Store Shelf       steel shelving with a few boxes, cans and bottles
   Drinks Fridge     glass-door cooler with bottles and cans, softly lit
-  Clothes Rack      chrome rail with five shirts on hangers
+  Clothes Rack      chrome rail with four T-shirts
   Open Sign         neon OPEN sign for a window or wall, glows
   Pendant Light     black shade on a cord, hangs from the ceiling, full light
   Shopping Basket   red mesh basket with a handle and a little shopping inside
+  Anti-Theft Alarm  slim white box with a speaker grille and a red light; put it on the wall above a store's door
+
+Style: plain and simple, like something Mojang would add. One clear shape, two or three colours, at most one small
+detail per side; no busy patterns, no heavy outlines, no pile of little extras. Two faces never share the same plane (it flickers).
 
 Texture rules (Minecraft's own style for block textures):
   - one texel per model unit (a full block face is exactly 16 x 16), so no pixel is ever stretched or squashed (no "mixels")
@@ -45,11 +49,16 @@ def hx(s):
 CLEAR = (0, 0, 0, 0)
 
 # ---------------------------------------------------------------- material tiles (16 x 16, like a vanilla block texture)
+CALM = 0.45      # how strong the speckle is (1 = the full shades of the palette)
+
+
 def speckle_tile(pal, seed, weights=(70, 12, 12, 6)):
-    """pal[0] is the base; the other shades are scattered in short horizontal runs (1-2 px), like vanilla iron or concrete."""
+    """pal[0] is the base; the other shades are scattered in short horizontal runs (1-2 px), like vanilla concrete.
+    The house style is calm: the shades are pulled halfway to the base, so a surface reads as one clean colour."""
     r = random.Random(seed)
-    t = [[hx(pal[0])] * 16 for _ in range(16)]
-    shades = [hx(c) for c in pal[1:]]
+    base = hx(pal[0])
+    t = [[base] * 16 for _ in range(16)]
+    shades = [tuple(int(round(b + (v - b) * CALM)) for b, v in zip(base, hx(c))) for c in pal[1:]]
     w = list(weights[1:len(pal)])
     for y in range(16):
         x = 0
@@ -125,6 +134,7 @@ MAT = {
     "wood": plank_tile(["#c9a774", "#d3b382", "#b8945f", "#a07f4f"], "wood", vertical=True),
     "black": speckle_tile(["#2a2c30", "#26282c", "#303236", "#222427"], "black"),
     "glass": glass_tile(),
+    "clear": [[CLEAR] * 16 for _ in range(16)],       # a pane with nothing on it but what its decal draws
     "inside": speckle_tile(["#e6eef0", "#e0e9eb", "#edf3f4"], "inside", (80, 12, 8)),
     "red": speckle_tile(["#c4352f", "#bb302a", "#cd3e37", "#b02b26"], "red"),
     "gold": speckle_tile(["#f2c94c", "#e6b93a", "#f8dc76", "#d4a62c"], "gold"),
@@ -293,19 +303,6 @@ def printer_slot(face):
     face.rect(3, 1, face.w - 4, 1, "#f1ece5")      # the end of a receipt
 
 
-def pegboard(face):
-    for y in range(1, face.h, 2):
-        for x in range(1 + (y // 2) % 2, face.w, 2):
-            face.px(x, y, "#cdd0d2")
-
-
-def price_strip(face):
-    face.rect(0, 0, face.w - 1, face.h - 1, "#3a3d42")
-    for x in range(1, face.w - 1, 4):
-        face.rect(x, 0, x + 1, 0, "#f3f0e4")
-        face.px(x + 1, 0, "#f2c94c")
-
-
 def label(col):
     def f(face):
         if face.h >= 3:
@@ -332,15 +329,8 @@ def bottle(body, cap_col, band):
     return f
 
 
-def fridge_header(face):          # the lit panel above the glass door
-    face.rect(0, 0, face.w - 1, face.h - 1, "#3e4349")
-    face.rect(2, 0, face.w - 3, 0, "#f4fbff")
-    face.rect(1, 0, 1, 0, "#d9eef6"); face.rect(face.w - 2, 0, face.w - 2, 0, "#d9eef6")
-
-
-def vents(face):
-    for x in range(2, face.w - 2, 2):
-        face.px(x, 0, "#24272b")
+def fridge_header(face):          # a soft light strip above the glass door
+    face.rect(2, 0, face.w - 3, 0, "#e6f1f5")
 
 
 def fridge_handle(face):          # chrome bar on the door's right stile
@@ -349,51 +339,41 @@ def fridge_handle(face):          # chrome bar on the door's right stile
     face.px(0, 1, "#d6dade")
 
 
-SHIRT = [".XX..XX.", "XXXXXXXX", "XXXXXXXX", "XX.XX.XX", ".XXXXXX.", ".XXXXXX.", ".XXXXXX.", ".XXXXXX."]
+SHIRT = [".XX..XX.", "XXXXXXXX", "XXXXXXXX", ".XXXXXX.", ".XXXXXX.", ".XXXXXX.", ".XXXXXX.", ".XXXXXX."]
 
 
 def shirt(col):
     base = hx(col)
-    dark, light = shade(base, 0.82), shade(base, 1.12)
+    dark = shade(base, 0.85)
 
     def f(face):
         for y, row in enumerate(SHIRT):
             for x, ch in enumerate(row):
                 face.px(x, y, base if ch == "X" else CLEAR)
-        face.px(3, 0, dark); face.px(4, 0, dark)        # collar
-        face.px(2, 1, light); face.px(5, 1, light)
-        for y in range(4, 8):                           # fold
-            face.px(4, y, dark if y % 2 else base)
-        face.px(0, 3, dark); face.px(7, 3, dark)         # cuffs
+        face.px(3, 1, dark); face.px(4, 1, dark)        # collar
     return f
 
 
-def neon_open(face):
-    face.rect(0, 0, 15, 9, "#1b1d21")
-    for x in range(16):
-        face.px(x, 1, "#5fe6ff"); face.px(x, 8, "#5fe6ff")
+def neon_open(face):              # plain red letters on a black board, one pixel of margin on each side
     letters = {
         "O": ["XXX", "X.X", "X.X", "X.X", "XXX"],
         "P": ["XXX", "X.X", "XXX", "X..", "X.."],
-        "E": ["XXX", "X..", "XX.", "X..", "XXX"],
-        "N": ["X..X", "XX.X", "X.XX", "X..X", "X..X"],
+        "E": ["XX", "X.", "XX", "X.", "XX"],
+        "N": ["XX.", "X.X", "X.X", "X.X", "X.X"],
     }
-    x = 0
-    for ch in "OPEN":                 # 3 + 1 + 3 + 1 + 3 + 1 + 4 = 16: edge to edge, like a sign full of tube
+    x = 1
+    for ch in "OPEN":                 # 3 + 1 + 3 + 1 + 2 + 1 + 3 = 14
         rows = letters[ch]
         for dy, row in enumerate(rows):
             for dx, c in enumerate(row):
                 if c == "X":
-                    face.px(x + dx, 3 + dy - 0, "#ff5148")
+                    face.px(x + dx, 2 + dy, "#ff5148")
         x += len(rows[0]) + 1
-    # a little brighter core on the O and the N, like a lit tube
-    face.px(1, 3, "#ffa59c"); face.px(12, 4, "#ffa59c")
 
 
-def shade_bottom(face):           # underside of the lamp shade: gold inside, bulb in the middle
-    face.rect(0, 0, face.w - 1, face.h - 1, "#2a2c30")
-    face.rect(1, 1, face.w - 2, face.h - 2, "#d4a62c")
-    face.rect(2, 2, face.w - 3, face.h - 3, "#f2c94c")
+def shade_bottom(face):           # underside of the lamp shade: the warm light inside
+    face.rect(1, 1, face.w - 2, face.h - 2, "#ffeab0")
+    face.rect(3, 3, face.w - 4, face.h - 4, "#fff9e8")
 
 
 def mesh(face):                   # basket walls: a grid of square holes with a solid rim
@@ -457,25 +437,37 @@ def counter():
             Cube([-8, 14, -8], [16, 2, 16], "quartz", decal={f: rim("#ded7cb") for f in ("north", "south", "east", "west")})]
 
 
+def glass_edge(sides):
+    """A clear pane with a thin pale edge on the named sides (t, b, l, r), like vanilla glass: no metal frame."""
+    def f(face):
+        for x in range(face.w):
+            if "t" in sides:
+                face.px(x, 0, "#cfe3e8")
+            if "b" in sides:
+                face.px(x, face.h - 1, "#cfe3e8")
+        for y in range(face.h):
+            if "l" in sides:
+                face.px(0, y, "#cfe3e8")
+            if "r" in sides:
+                face.px(face.w - 1, y, "#cfe3e8")
+        if face.w > 10 and face.h > 5:
+            for k in range(3):       # one short glint
+                face.px(face.w - 4 - k, 2 + k, "#e9f6f8")
+    return f
+
+
 def display_case():
-    c = [Cube([-8, 0, -7], [16, 1, 14], "black", hide=("down",)),
-         Cube([-8, 1, -8], [16, 6, 16], "white", decal={"north": cabinet_front}, hide=("down",))]
-    for x in (-8, 7):
-        for z in (-8, 7):
-            c.append(Cube([x, 7, z], [1, 8, 1], "chrome", hide=("down",)))
-    c += [Cube([-8, 15, -8], [16, 1, 1], "chrome"), Cube([-8, 15, 7], [16, 1, 1], "chrome"),
-          Cube([-8, 15, -7], [1, 1, 14], "chrome"), Cube([7, 15, -7], [1, 1, 14], "chrome")]
-    pane = ("east", "west", "up", "down")
-    c += [Cube([-7, 7, -8], [14, 8, 1], "glass", hide=pane), Cube([-7, 7, 7], [14, 8, 1], "glass", hide=pane),
-          Cube([-8, 7, -7], [1, 8, 14], "glass", hide=("north", "south", "up", "down")),
-          Cube([7, 7, -7], [1, 8, 14], "glass", hide=("north", "south", "up", "down")),
-          Cube([-7, 15, -7], [14, 1, 14], "glass", hide=("north", "south", "east", "west"))]
-    # what's on show
-    c += [Cube([-6, 7, -4], [3, 1, 2], "gold", hide=("down",)), Cube([-5, 8, -4], [2, 1, 2], "gold", hide=("down",)),   # gold bars
-          Cube([-1, 7, -5], [3, 2, 3], "velvet", hide=("down",)), Cube([0, 9, -4], [1, 1, 1], "gem", hide=("down",)),  # ring box
-          Cube([3, 7, -3], [2, 2, 2], "gem", hide=("down",)), Cube([5, 7, 1], [1, 1, 1], "gem", hide=("down",)),       # gems
-          Cube([-4, 7, 2], [4, 1, 2], "black", hide=("down",), decal={"up": lambda f: [f.px(1, 0, "#f2c94c"), f.px(2, 0, "#f2c94c"), f.px(1, 1, "#e9f6f8")]})]  # a watch
-    return c
+    front, side = glass_edge("tlr"), glass_edge("t")
+    return [Cube([-8, 0, -7], [16, 1, 14], "black", hide=("down",)),
+            Cube([-8, 1, -8], [16, 6, 16], "white", hide=("down",)),
+            Cube([-8, 7, -8], [16, 9, 1], "clear", decal={"north": front, "up": glass_edge("tb")}, hide=("east", "west", "south", "down")),
+            Cube([-8, 7, 7], [16, 9, 1], "clear", decal={"south": front, "up": glass_edge("tb")}, hide=("east", "west", "north", "down")),
+            Cube([-8, 7, -7], [1, 9, 14], "clear", decal={"west": side, "up": glass_edge("lr")}, hide=("north", "south", "east", "down")),
+            Cube([7, 7, -7], [1, 9, 14], "clear", decal={"east": side, "up": glass_edge("lr")}, hide=("north", "south", "west", "down")),
+            # what's on show
+            Cube([-6, 7, -2], [3, 2, 4], "gold", hide=("down",)),                                                        # a gold bar
+            Cube([-1, 7, -2], [3, 2, 3], "velvet", hide=("down",)), Cube([0, 9, -1], [1, 1, 1], "gem", hide=("down",)),   # a ring box
+            Cube([4, 7, -1], [2, 2, 2], "gem", hide=("down",))]                                                          # a gem
 
 
 def card_reader(face):            # top of the card reader: a small screen and keys
@@ -495,13 +487,13 @@ def register():
             Cube([3, 2, -2], [2, 1, 3], "black", decal={"up": card_reader})]
 
 
-PRODUCTS = [  # (y, [(kind, width, height, colour, label colour)]): boxes, cans and bottles on each shelf
-    (2, [("can", 2, 3, "#c4352f", "#f1ece5"), ("can", 2, 3, "#c4352f", "#f1ece5"), ("box", 3, 3, "#e8b04a", "#8a5a1e"),
-         ("can", 2, 3, "#3e7fc4", "#e2e4e5"), ("can", 2, 3, "#3e7fc4", "#e2e4e5"), ("box", 2, 2, "#6aa84f", "#f1ece5")]),
-    (6, [("box", 3, 4, "#e8d25a", "#c4352f"), ("box", 3, 4, "#e8d25a", "#c4352f"), ("bottle", 2, 4, "#9b59b6", "#f1ece5"),
-         ("bottle", 2, 4, "#9b59b6", "#f1ece5"), ("box", 3, 3, "#f08a3c", "#2a2c30")]),
-    (11, [("bottle", 2, 4, "#e2e4e5", "#3e7fc4"), ("bottle", 2, 4, "#e2e4e5", "#3e7fc4"), ("bottle", 2, 4, "#e2e4e5", "#3e7fc4"),
-          ("box", 3, 3, "#c95f8b", "#f1ece5"), ("box", 3, 3, "#4bb3a8", "#f1ece5")]),
+PRODUCTS = [  # (y, [(x, kind, width, height, colour, label colour)]): two tidy groups on each shelf
+    (2, [(-6, "can", 2, 3, "#b5443c", "#e2e4e5"), (-3, "can", 2, 3, "#b5443c", "#e2e4e5"),
+         (1, "box", 5, 2, "#c9a36a", "#e2e4e5")]),
+    (6, [(-6, "box", 3, 4, "#d9c26a", "#e2e4e5"), (-2, "box", 3, 4, "#d9c26a", "#e2e4e5"),
+         (2, "bottle", 2, 4, "#4a78b0", "#e2e4e5")]),
+    (11, [(-6, "bottle", 2, 4, "#e2e4e5", "#4a78b0"), (-3, "bottle", 2, 4, "#e2e4e5", "#4a78b0"),
+          (1, "box", 5, 3, "#5f9a5a", "#e2e4e5")]),
 ]
 
 
@@ -521,16 +513,14 @@ def product(kind, x, y, z, w, h, col, lab):
 
 
 def shelf():
-    c = [Cube([-7, 0, 7], [14, 16, 1], "white", decal={"north": pegboard}),
+    c = [Cube([-7, 0, 7], [14, 16, 1], "white"),
          Cube([-8, 0, -1], [1, 16, 9], "steel", hide=("down",)), Cube([7, 0, -1], [1, 16, 9], "steel", hide=("down",)),
-         Cube([-7, 0, -1], [14, 2, 8], "steel", decal={"north": price_strip}, hide=("down",))]
+         Cube([-7, 0, -1], [14, 2, 8], "steel", hide=("down",))]
     for y in (5, 10, 15):
-        c.append(Cube([-7, y, -1], [14, 1, 8], "steel", decal={"north": price_strip}))
+        c.append(Cube([-7, y, -1], [14, 1, 8], "steel"))
     for y, items in PRODUCTS:
-        x = -6
-        for kind, w, h, col, lab in items:
+        for x, kind, w, h, col, lab in items:
             c += product(kind, x, y, 0, w, h, col, lab)
-            x += w
     return c
 
 
@@ -539,60 +529,55 @@ def fridge():
          Cube([-8, 2, -7], [1, 12, 14], "frame", mats={"east": "inside"}),
          Cube([7, 2, -7], [1, 12, 14], "frame", mats={"west": "inside"}),
          Cube([-8, 14, -8], [16, 2, 15], "frame", decal={"north": fridge_header}, mats={"down": "inside"}),
-         Cube([-8, 0, -8], [16, 2, 15], "frame", decal={"north": vents}, mats={"up": "inside"}, hide=("down",)),
+         Cube([-8, 0, -8], [16, 2, 15], "frame", mats={"up": "inside"}, hide=("down",)),
          Cube([-8, 2, -8], [1, 12, 1], "frame"),
          Cube([6, 2, -8], [2, 12, 1], "frame", decal={"north": fridge_handle}),
          Cube([-7, 2, -8], [13, 12, 1], "glass", hide=("east", "west", "up", "down")),
          Cube([-7, 6, -6], [14, 1, 13], "chrome"), Cube([-7, 10, -6], [14, 1, 13], "chrome")]
-    rows = [(2, [("#3c8d45", "#e2e4e5", "#f1ece5", 4), ("#3c8d45", "#e2e4e5", "#f1ece5", 4), ("#f08a3c", "#c4352f", "#f1ece5", 4),
-                 ("#f08a3c", "#c4352f", "#f1ece5", 4), ("#9fd3ef", "#3e7fc4", "#3e7fc4", 4)]),
-            (7, [("#c4352f", "#c9cdd3", "#f1ece5", 3), ("#c4352f", "#c9cdd3", "#f1ece5", 3), ("#e8d25a", "#c9cdd3", "#2a2c30", 3),
-                 ("#3e7fc4", "#c9cdd3", "#e2e4e5", 3), ("#3e7fc4", "#c9cdd3", "#e2e4e5", 3)]),
-            (11, [("#9b59b6", "#e2e4e5", "#f1ece5", 3), ("#6aa84f", "#e2e4e5", "#f1ece5", 3), ("#6aa84f", "#e2e4e5", "#f1ece5", 3),
-                  ("#e8b04a", "#e2e4e5", "#2a2c30", 3), ("#c95f8b", "#e2e4e5", "#f1ece5", 3)])]
-    for y, items in rows:
-        for i, (body, cap_col, band, h) in enumerate(items):
+    # one or two kinds of drink on each shelf, in the same colours as the Store Shelf
+    rows = [(2, 4, ["#5f9a5a"] * 3 + ["#d98a48"] * 2), (7, 3, ["#b5443c"] * 5), (11, 3, ["#4a78b0"] * 3 + ["#d9c26a"] * 2)]
+    for y, h, items in rows:
+        for i, body in enumerate(items):
             key = "p" + body
             if key not in MAT:
                 MAT[key] = product_tile(body)
-            c.append(Cube([-6 + i * 3 - (i > 3), y, -4], [2, h, 2], key,
-                          decal={f: bottle(body, cap_col, band) for f in ("north", "east", "west")} | {"up": lambda f, cc=cap_col: f.rect(0, 0, f.w - 1, f.h - 1, cc)},
+            c.append(Cube([-6 + i * 3 - (i > 3), y, -4], [2, h, 2], key, bevel=False,
+                          decal={f: cap("#e2e4e5") for f in ("north", "east", "west")} | {"up": lambda f: f.rect(0, 0, f.w - 1, f.h - 1, "#e2e4e5")},
                           hide=("down", "south")))
     return c
+
+
+def burner_rings(face, lit=False):
+    """Four plain burner rings on a black cooktop (the Oven and the Cooking Stove); lit=True lights the front left one."""
+    for cx, cy in ((4, 4), (11, 4), (4, 11), (11, 11)):
+        col = "#e8702a" if lit and (cx, cy) == (4, 4) else "#4c5056"
+        for d in (-1, 0, 1):
+            for x, y in ((cx - 2, cy + d), (cx + 2, cy + d), (cx + d, cy - 2), (cx + d, cy + 2)):
+                face.px(x, y, col)
 
 
 def clothes_rack():
     c = [Cube([-7, 0, -3], [1, 1, 7], "chrome", hide=("down",)), Cube([6, 0, -3], [1, 1, 7], "chrome", hide=("down",)),
          Cube([-7, 1, 0], [1, 14, 1], "chrome"), Cube([6, 1, 0], [1, 14, 1], "chrome"),
          Cube([-7, 15, 0], [14, 1, 1], "chrome")]
-    for i, col in enumerate(("#c4352f", "#3e7fc4", "#e8d25a", "#3c8d45", "#e2e4e5")):
-        x = -5 + i * 2 + (i > 2)
+    for x, col in ((-5, "#e2e4e5"), (-2, "#3f5f8c"), (1, "#8b929b"), (4, "#b5443c")):
         key = "p" + col
         if key not in MAT:
             MAT[key] = product_tile(col)
-        c.append(Cube([x, 14, 0], [1, 1, 1], "chrome", hide=("down",)))
-        c.append(Cube([x, 6, -4], [1, 8, 8], key, decal={"east": shirt(col), "west": shirt(col)},
+        c.append(Cube([x, 14, 0], [1, 1, 1], "chrome", hide=("down", "up")))
+        c.append(Cube([x, 6, -3.5], [1, 8, 8], key, decal={"east": shirt(col), "west": shirt(col)},
                       hide=("north", "south", "up", "down")))
     return c
 
 
 def open_sign():
-    return [Cube([-8, 3, 7], [16, 10, 1], "sign", decal={"north": neon_open, "south": rim("#26282c")})]
-
-
-def brass_band(face):
-    for x in range(face.w):
-        face.px(x, face.h - 1, "#d4a62c" if x % 3 else "#f2c94c")
+    return [Cube([-8, 4, 7], [16, 9, 1], "sign", decal={"north": neon_open})]
 
 
 def pendant():
     return [Cube([-2, 15, -2], [4, 1, 4], "black"),
-            Cube([-0.5, 8, -0.5], [1, 7, 1], "black", hide=("up", "down")),
-            Cube([-2, 7, -2], [4, 1, 4], "black", hide=("down",)),
-            Cube([-4, 6, -4], [8, 1, 8], "black", hide=("down",)),
-            Cube([-5, 4, -5], [10, 2, 10], "black", decal={"down": shade_bottom, "north": brass_band, "south": brass_band,
-                                                           "east": brass_band, "west": brass_band}),
-            Cube([-1, 3, -1], [2, 1, 2], "bulb")]
+            Cube([-0.5, 9, -0.5], [1, 6, 1], "black", hide=("up", "down")),
+            Cube([-4, 5, -4], [8, 4, 8], "black", decal={"down": shade_bottom})]
 
 
 def basket():
@@ -605,6 +590,20 @@ def basket():
             Cube([-4, 9, 0], [8, 1, 1], "black"),
             Cube([-3, 1, -2], [4, 2, 3], "bread", hide=("down",)),
             Cube([2, 1, -2], [2, 2, 2], "apple", hide=("down",), decal={"up": lambda f: f.px(0, 0, "#4f8a2f")})]
+
+
+def alarm_front(face):            # speaker grille on the left, the red status light on the right
+    for x in range(2, 7, 2):
+        face.px(x, 1, "#5a5e64")
+    face.px(face.w - 3, 1, "#e0362c")
+
+
+def alarm_bottom(face):           # the sensor window underneath
+    face.rect(4, 1, face.w - 5, 1, "#2a2c30")
+
+
+def alarm():
+    return [Cube([-6, 0, 5], [12, 3, 3], "white", decal={"north": alarm_front, "down": alarm_bottom})]
 
 
 # key: (display name, model parts {part: cubes}, collision box per part {part: (origin, size) or None}, extra components, recipe, sound)
@@ -630,15 +629,18 @@ BLOCKS = {
     "clothes_rack": dict(name="Clothes Rack", parts={"": clothes_rack()}, box=([-7, 0, -4], [14, 16, 8]), light=0, sound="metal",
                          hardness=1.0, map="#c9cdd3",
                          recipe=(["III", "WWW", "I I"], {"I": "minecraft:iron_ingot", "W": "minecraft:white_wool"}, 1)),
-    "open_sign": dict(name="Open Sign", parts={"": open_sign()}, box=None, select=([-8, 3, 7], [16, 10, 1]), light=10, sound="glass",
+    "open_sign": dict(name="Open Sign", parts={"": open_sign()}, box=None, select=([-8, 4, 7], [16, 9, 1]), light=10, sound="glass",
                       hardness=0.5, map="#ff5148",
                       recipe=(["GGG", "DLD"], {"G": "minecraft:glass_pane", "D": "minecraft:red_dye", "L": "minecraft:glowstone_dust"}, 1)),
-    "pendant_light": dict(name="Pendant Light", parts={"": pendant()}, box=([-5, 3, -5], [10, 13, 10]), light=15, sound="metal",
+    "pendant_light": dict(name="Pendant Light", parts={"": pendant()}, box=([-4, 5, -4], [8, 11, 8]), light=15, sound="metal",
                           hardness=0.5, map="#2a2c30",
                           recipe=([" N ", "NLN"], {"N": "minecraft:iron_nugget", "L": "minecraft:glowstone"}, 1)),
     "shopping_basket": dict(name="Shopping Basket", parts={"": basket()}, box=([-5, 0, -4], [10, 6, 8]), light=0, sound="wood",
                             hardness=0.5, map="#c4352f",
                             recipe=(["N N", "NDN"], {"N": "minecraft:iron_nugget", "D": "minecraft:red_dye"}, 1)),
+    "anti_theft_alarm": dict(name="Anti-Theft Alarm", parts={"": alarm()}, box=None, select=([-6, 0, 5], [12, 3, 3]), light=0, sound="metal",
+                             hardness=0.5, map="#e2e4e5",
+                             recipe=(["III", "RNR"], {"I": "minecraft:iron_ingot", "R": "minecraft:redstone", "N": "minecraft:noteblock"}, 1)),
 }
 DOOR_BOX = {(False, False): ([-8, 0, -8], [16, 16, 3]), (True, False): ([-8, 0, -8], [3, 16, 16]),   # (open, hinge on the right)
             (False, True): ([-8, 0, -8], [16, 16, 3]), (True, True): ([5, 0, -8], [3, 16, 16])}
