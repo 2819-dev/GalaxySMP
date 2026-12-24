@@ -96,6 +96,8 @@ FEATURES = [
     ("inspect", [], "Block inspector", "Who placed or broke blocks", "inspect blocks grief log", I("search"), "Staff"),
     ("ranks", [], "Ranks", "Manage ranks", "ranks rank roles permissions", I("crown"), "Staff"),
     ("plotaxe", [], "Plot Axe", "Make plots and protected areas", "plotaxe plot axe protect area", I("build"), "Staff"),
+    ("editor", [], "Editor", "Fill, copy, move and undo blocks, build roads", "editor edit worldedit fill replace copy paste move undo road build wand", I("blocks"), "Staff"),
+    ("street", [], "Roads and streets", "Road Builder and street signs", "road street sign builder lanes", I("car"), "Staff"),
     ("shopnpc", [], "Shop NPC", "Place a shop NPC here", "npc shopnpc desk", I("store"), "Staff"),
 ]
 GROUPS = ["Getting around", "Money and work", "City life", "Friends and fun", "You", "Help", "Staff"]
