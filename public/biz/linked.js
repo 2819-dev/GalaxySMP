@@ -419,6 +419,11 @@ export function mountNetwork(el, ctx) {
 // ---------- Jobs ----------
 export function mountJobs(el, ctx) {
   const { toast } = ctx;
+  // two kinds of work: jobs at a company, and build jobs for construction companies (#/jobs/build, #/jobs/build/<id>)
+  const [kind, buildId] = String(ctx.arg || "").split("/"), builds = kind === "build";
+  loadCss("construction");
+  el.append(h("nav", { class: "li-switch", "aria-label": "Kind of job" }, h("a", { href: "#/jobs", "aria-current": builds ? null : "page", text: "Jobs" }), h("a", { href: "#/jobs/build", "aria-current": builds ? "page" : null, text: "Build jobs" })));
+  if (builds) { const box = h("div", {}); el.append(box); let stop = null, gone = false; safeMount(box, "construction", "mountBuilds", { ...ctx, arg: buildId }).then((s) => { if (gone) s?.(); else stop = s; }); return () => { gone = true; stop?.(); }; }
   // the search bar, then the list on the left and the chosen job on the right (on a phone the job opens under the list)
   const q = h("input", { class: "input", type: "search", placeholder: "Search jobs", "aria-label": "Search jobs by title, company or industry", maxlength: 40 });
   const easy = h("input", { type: "checkbox" });

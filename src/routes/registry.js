@@ -98,13 +98,13 @@ export async function recordFiling(env, sql, who, c, kind, fee, what) {
 // ---------- reports and taxes ----------
 // Money in and out of the company's bank account that counts, plus its website store's sales. Money its owners put in or
 // take out, loans and refunds don't count.
-const INCOME = ["sale", "invoice", "wholesale", "tickets", "royalty", "rent", "franchise fee"];
-const COSTS = ["payroll", "payroll refund", "invoice", "wholesale", "wholesale refund", "sales tax", "royalty", "rent", "franchise fee", "fee", "refund", "interest paid"];
+const INCOME = ["sale", "invoice", "wholesale", "tickets", "royalty", "rent", "franchise fee", "build job"];
+const COSTS = ["payroll", "payroll refund", "invoice", "wholesale", "wholesale refund", "sales tax", "royalty", "rent", "franchise fee", "fee", "refund", "interest paid", "build job"];
 async function taxable(sql, c, to) {
   const id = num(c.id), from = iso(c.tax_from || c.created_at);
   const [r] = await sql`
     SELECT COALESCE(sum(t.cents) FILTER (WHERE t.cents > 0 AND t.kind = ANY(${INCOME}::text[])), 0)::bigint AS inc,
-           GREATEST(0, COALESCE(-sum(t.cents) FILTER (WHERE (t.cents < 0 AND t.kind = ANY(${COSTS}::text[])) OR (t.cents > 0 AND t.kind IN ('payroll refund', 'wholesale refund', 'refund'))), 0))::bigint AS out,
+           GREATEST(0, COALESCE(-sum(t.cents) FILTER (WHERE (t.cents < 0 AND t.kind = ANY(${COSTS}::text[])) OR (t.cents > 0 AND t.kind IN ('payroll refund', 'wholesale refund', 'refund', 'build job refund'))), 0))::bigint AS out,
            (SELECT COALESCE(sum(s.net_cents), 0) FROM biz_sales s WHERE s.company_id = ${id} AND s.status IN ('paid', 'delivered') AND s.paid_at > ${from}::timestamptz AND s.paid_at <= ${to}::timestamptz)::bigint AS store
       FROM bank_tx t JOIN bank_accounts a ON a.id = t.account_id
      WHERE a.kind = 'company' AND a.company_id = ${id} AND t.created_at > ${from}::timestamptz AND t.created_at <= ${to}::timestamptz`;

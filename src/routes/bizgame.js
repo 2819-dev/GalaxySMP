@@ -62,6 +62,11 @@ export const ALLOWED = [
   ["POST", /^\/api\/bank\/taxes\/\d{1,12}\/pay$/],
   ["POST", /^\/api\/bank\/company\/\d{1,12}\/(move|loan|bank)$/],
   ["POST", /^\/api\/bank\/contracts\/\d{1,12}\/(accept|submit|drop|review)$/],
+  // build jobs: construction companies (/business > Build jobs)
+  ["GET", /^\/api\/build(\?lite=1|\/\d{1,12})?$/],
+  ["POST", /^\/api\/build$/],
+  ["POST", /^\/api\/build\/\d{1,12}\/(cancel|plans|extend|end|leave|problem)$/],
+  ["POST", /^\/api\/build\/\d{1,12}\/plans\/\d{1,12}\/(approve|changes|decline|withdraw)$/],
   // the phone (Phone item in game): Community and Camera apps (phone.js)
   ["GET", /^\/api\/phone\/community$/],
   ["GET", /^\/api\/phone\/community\/\d{1,12}$/],

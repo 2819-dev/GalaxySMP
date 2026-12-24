@@ -1,4 +1,4 @@
-"""The fire department (2.186): small, safe building fires, and the players who put them out.
+"""The fire department (2.187): small, safe building fires, and the players who put them out.
 
 Fires      A fire can only start in a building with a Fire Alarm block in it, and only while a firefighter is on duty. It is
            8 to 18 "Flames" blocks (galaxysmp:flames, resource-pack/draw_fire.py) that this file puts in EMPTY AIR on the

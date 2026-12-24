@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.186.0"
+VERSION = "2.187.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -336,6 +336,8 @@ class GalaxyLink(Plugin):
         self.govrecords = Records(self)  # licenses, cars and fines for the Government app
         from endstone_galaxylink.industry import Industry
         self.industry = Industry(self)  # /business > Goods, Licenses, Locations; Find a job (website: routes/industry.js)
+        from endstone_galaxylink.construction import Construction
+        self.construction = Construction(self)  # /business > Build jobs, and the hired crew's access to the plot (website: routes/construction.js)
         from endstone_galaxylink.bank import Bank
         self.bank = Bank(self)        # Galaxy Bank: /bank, Galaxy Card payments, company sales into company accounts
         from endstone_galaxylink.police import Police
@@ -1001,6 +1003,7 @@ class GalaxyLink(Plugin):
             except Exception as e:
                 self.logger.error(f"Skills on break: {e}")
             self.jobs.on_break(event.player, event.block)
+            self.construction.on_broken(event.block)  # a building crew's chest that's gone is forgotten
             self.glassdoors.on_break(event)  # the other half of a Glass Door goes too
             self.fire.on_break(event)  # fire station blocks and Fire Alarms are forgotten
             self.police.on_break(event)  # a removed Jail Bunk, desk or bench is forgotten

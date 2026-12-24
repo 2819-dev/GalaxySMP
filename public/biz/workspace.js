@@ -8,6 +8,7 @@ import { safeMount, loadCss, logoInto } from "/biz/kit.js";
 const TABS = [
   ["overview", "HQ", null],
   ["mall", "Mall", "mall"],
+  ["builds", "Build jobs", "construction"],
   ["money", "Money", "money"],
   ["team", "Team", "team"],
   ["tools", "Tools", "tools"],
@@ -28,7 +29,7 @@ const TABS = [
 const MAIN = ["overview", "posts", "team", "money", "store", "insights", "settings"];
 // every tool, grouped the way you'd look for it (the "All tools" card in the HQ)
 const GROUPS = [
-  ["Run the business", [["mall", "Mall", "Stores, rent, applications and requests"], ["store", "Store", "Products, orders and coupons"], ["goods", "Goods", "Warehouse, factories and wholesale"], ["locations", "Locations", "Branches, franchises and mall stores you rent"], ["licenses", "Licenses and permits", "Apply, renew and see answers"]]],
+  ["Run the business", [["mall", "Mall", "Stores, rent, applications and requests"], ["builds", "Build jobs", "Plans, stages and payments"], ["store", "Store", "Products, orders and coupons"], ["goods", "Goods", "Warehouse, factories and wholesale"], ["locations", "Locations", "Branches, franchises and mall stores you rent"], ["licenses", "Licenses and permits", "Apply, renew and see answers"]]],
   ["People", [["team", "Team", "Hiring, roles, schedule and pay"], ["chat", "Chat", "Talk with your team"], ["tools", "Tools", "Tasks, books, budgets and announcements"]]],
   ["Money", [["money", "Money", "Invoices, orders and payments"], ["invest", "Investors", "Shares and dividends"], ["report", "Weekly report", "How the week went"]]],
   ["Growth", [["posts", "Posts", "Share updates"], ["brand", "Logo and brand", "Logo maker and pictures"], ["rep", "Reputation", "Reviews and verification"], ["insights", "Insights", "Views, sales and trends"]]],
@@ -145,9 +146,10 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
   function draw(c, access) {
     cleanup?.(); cleanup = null;
     const lead = ["founder", "cofounder"].includes(c.role);
-    const allowed = lead ? TABS.filter(([k]) => k !== "mall" || access.mall) : TABS.filter(([k]) => ["overview", "team", "tools", "chat", "goods", "posts"].includes(k)
+    const builder = c.industry === "building";   // a construction company
+    const allowed = lead ? TABS.filter(([k]) => (k !== "mall" || access.mall) && (k !== "builds" || builder)) : TABS.filter(([k]) => ["overview", "team", "tools", "chat", "goods", "posts"].includes(k)
       || (k === "mall" && access.mall && (access.perms.includes("leasing") || access.perms.includes("mallops"))) || (k === "locations" && access.perms.includes("locations")));
-    const main = access.mall ? [...MAIN, "mall"] : MAIN;
+    const main = access.mall ? [...MAIN, "mall"] : builder ? [...MAIN, "builds"] : MAIN;
     if (!allowed.some(([k]) => k === tab)) tab = "overview";
     const ctx = { company: c, access, me, biz, toast, reload: load, openSettings: () => manageDialog({ id, toast, onChange: load }) };
     const body = h("div", { class: "biz-ws-body" });
@@ -169,7 +171,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
     else if (tab === "posts") { loadCss("linked"); import("/biz/linked.js").then((m) => { cleanup = m.mountCompanyPosts(body, { companyId: id, canPost: lead, toast }); }).catch(() => body.append(h("p", { class: "biz-soft", text: "Posts couldn't load." }))); }
     else {
       const [, , mod] = TABS.find(([k]) => k === tab);
-      const fn = { money: "mountMoney", team: "mountTeam", rep: "mountReputation", insights: "mountCompanyInsights", invest: "mountInvest", tools: "mountTools", store: "mountCommerceAdmin", goods: "mountGoods", locations: "mountLocations", mall: "mountMall", licenses: "mountLicenses", brand: "mountBrand", chat: "mountTeamChat", report: "mountWeeklyReport" }[tab];
+      const fn = { money: "mountMoney", team: "mountTeam", rep: "mountReputation", insights: "mountCompanyInsights", invest: "mountInvest", tools: "mountTools", store: "mountCommerceAdmin", goods: "mountGoods", locations: "mountLocations", mall: "mountMall", builds: "mountCompanyBuilds", licenses: "mountLicenses", brand: "mountBrand", chat: "mountTeamChat", report: "mountWeeklyReport" }[tab];
       loadCss(mod);
       safeMount(body, mod, fn, ctx).then((stop) => { cleanup = stop; });
       if (tab === "locations" && lead) { const more = h("div", { style: "margin-top:14px" }); body.after(more); safeMount(more, "mall", "mountMallStores", ctx); }
@@ -219,7 +221,7 @@ export function workspacePage(page, { id, tab = "overview", toast, biz, me }) {
           .map(([icon, label, tab]) => h("a", { class: "biz-hq-action", href: go(tab) }, h("span", { "aria-hidden": "true", text: icon }), h("b", { text: label }))),
         d.filings ? h("a", { class: "biz-hq-action", href: d.filings }, h("span", { "aria-hidden": "true", text: "🏛️" }), h("b", { text: "Reports and taxes" })) : null,
         h("button", { type: "button", class: "biz-hq-action", onclick: ctx.openSettings }, h("span", { "aria-hidden": "true", text: "⚙️" }), h("b", { text: "Storefront and settings" })))));
-      if (lead) parts.push(card("All tools", null, h("div", { class: "biz-tools" }, ...GROUPS.map(([name, tools]) => [name, tools.filter(([k]) => k !== "mall" || ctx.access.mall)]).map(([name, tools]) => h("div", {}, h("h3", { text: name }),
+      if (lead) parts.push(card("All tools", null, h("div", { class: "biz-tools" }, ...GROUPS.map(([name, tools]) => [name, tools.filter(([k]) => (k !== "mall" || ctx.access.mall) && (k !== "builds" || c.industry === "building"))]).map(([name, tools]) => h("div", {}, h("h3", { text: name }),
         h("div", { class: "biz-list" }, ...tools.map(([k, label, sub]) => h("a", { class: "biz-row", href: go(k) }, h("div", {}, h("b", { text: label }), h("small", { text: sub })), h("span", { "aria-hidden": "true", text: "›" })))))))));
       if (d.setup && d.setup.done < d.setup.total) parts.push(card("Set up your company", h("span", { class: "biz-soft", text: `${d.setup.done} of ${d.setup.total} done` }),
         h("div", { class: "biz-hq-bar" }, h("i", { style: `width:${Math.round((d.setup.done / d.setup.total) * 100)}%` })),

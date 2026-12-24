@@ -155,7 +155,7 @@ class Furniture:
             player = self.plugin.server.get_player(uid)
             plots = self.plugin.plots
             room = str(o.type) in EMPTY
-            allowed = player is None or plots.may_build(player, plots.at(dim_name, ox, oy, oz))
+            allowed = player is None or plots.may_work(player, plots.at(dim_name, ox, oy, oz))
             if not (room and allowed):
                 b.set_type("minecraft:air")
                 name = "Bed" if t == BED else "Fridge"

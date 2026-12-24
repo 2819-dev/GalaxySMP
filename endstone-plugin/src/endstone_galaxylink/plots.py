@@ -268,6 +268,15 @@ class Plots:
             return False
         return self.role(player, plot) in ("owner", "builder")
 
+    def site(self, player, plot):
+        """The build job that lets this player work in this plot (a hired construction company's team), or None."""
+        c = getattr(self.plugin, "construction", None)
+        return c.site_for(player, plot) if c is not None else None
+
+    def may_work(self, player, plot):
+        """Placing and breaking blocks: the people who may build here, and a construction crew hired for it."""
+        return self.may_build(player, plot) or self.site(player, plot) is not None
+
     def may_use(self, player, plot, block_type):
         if plot is None or player.is_op or self.bypasses(player, plot):
             return True
@@ -305,6 +314,12 @@ class Plots:
             return
         plot = self.at_block(event.block)
         if not self.may_build(p, plot):
+            site = self.site(p, plot)
+            if site is not None:
+                if not self.plugin.construction.may_touch(site, event.block):
+                    event.is_cancelled = True
+                    p.send_popup("§cCrews can't break the client's containers.")
+                return
             event.is_cancelled = True
             self.deny(p, plot)
 
@@ -313,6 +328,14 @@ class Plots:
         b = event.block_replaced
         plot = self.at_block(b)
         if not self.may_build(p, plot):
+            site = self.site(p, plot)
+            if site is not None:
+                t = str(event.block_placed_state.type)
+                if not self.plugin.construction.may_place(p, t):
+                    event.is_cancelled = True
+                else:
+                    self.plugin.construction.placed(site, t, b.dimension.name, b.x, b.y, b.z)
+                return
             event.is_cancelled = True
             self.deny(p, plot)
 
@@ -352,7 +375,7 @@ class Plots:
                     side = self.at_block(event.block.get_relative(event.block_face))
                 except Exception:
                     side = None
-                if side is not None and not self.may_build(p, side):
+                if side is not None and not self.may_work(p, side):
                     event.is_cancelled = True
                     self.deny(p, side)
                 return
@@ -368,6 +391,14 @@ class Plots:
                     event.is_cancelled = True
                     p.send_popup(why)
                     return
+            site = None if self.may_build(p, plot) else self.site(p, plot)
+            if site is not None:   # a hired construction crew: everything but the client's chests and the like
+                if not self.plugin.construction.may_touch(site, event.block):
+                    event.is_cancelled = True
+                    p.send_popup("§cCrews can't open the client's containers.")
+                elif event.has_item and self._places_something(event.item) and not self.plugin.construction.may_place(p, getattr(event.item.type, "id", event.item.type)):
+                    event.is_cancelled = True
+                return
             hotels = getattr(self.plugin, "hotels", None)   # a hotel lets strangers in, and guests use their room
             if self.may_use(p, plot, event.block.type) or (hotels is not None and hotels.may_use(p, plot, event.block)):
                 # Using an item on a block (buckets, flint and steel...) counts as building.

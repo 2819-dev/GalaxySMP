@@ -526,7 +526,7 @@ export async function loanPay(request, env, ctx, url, params) {
 
 // ---------- company accounts ----------
 async function income30(sql, accountId) {
-  const [r] = await sql`SELECT COALESCE(sum(cents), 0)::bigint AS n FROM bank_tx WHERE account_id = ${accountId}::bigint AND kind IN ('sale', 'invoice') AND cents > 0 AND created_at > now() - interval '30 days'`;
+  const [r] = await sql`SELECT COALESCE(sum(cents), 0)::bigint AS n FROM bank_tx WHERE account_id = ${accountId}::bigint AND kind IN ('sale', 'invoice', 'build job') AND cents > 0 AND created_at > now() - interval '30 days'`;
   return num(r.n);
 }
 // GET /api/bank/company/:id
@@ -641,12 +641,16 @@ export async function companyIncome(env, sql, companyId, cents, kind, memo, ref 
   const acct = await companyAccount(sql, Number(c.id), c.name);
   const bal = await credit(sql, acct.id, cents, kind, memo, ref);
   if (bal === null) return true;   // already counted (same ref)
-  // a franchise pays its brand the royalty share first (industry.js)
-  if (kind === "sale") await takeSalesTax(sql, Number(c.id), cents, acct.id).catch((e) => console.error("sales tax failed", e));
-  if (kind !== "royalty") await import("./industry.js").then((m) => m.takeRoyalty(sql, Number(c.id), cents, kind, acct.id)).catch((e) => console.error("royalty failed", e));
-  const [loan] = await sql`SELECT * FROM bank_loans WHERE company_id = ${Number(c.id)} AND kind = 'business' AND status <> 'paid' ORDER BY id LIMIT 1`;
-  if (loan) await payLoan(env, sql, loan, acct.id, Math.floor((cents * BIZ_SALES_SHARE_BP) / 10_000), `${BIZ_SALES_SHARE_BP / 100}% of a sale to loan #${loan.id}`).catch((e) => console.error("loan share failed", e));
+  await afterIncome(env, sql, Number(c.id), acct.id, cents, kind);
   return true;
+}
+// What happens to money a company just earned, once it's in its account: royalty, sales tax and the share for its loan.
+export async function afterIncome(env, sql, companyId, accountId, cents, kind) {
+  // a franchise pays its brand the royalty share first (industry.js)
+  if (kind === "sale") await takeSalesTax(sql, companyId, cents, accountId).catch((e) => console.error("sales tax failed", e));
+  if (kind !== "royalty") await import("./industry.js").then((m) => m.takeRoyalty(sql, companyId, cents, kind, accountId)).catch((e) => console.error("royalty failed", e));
+  const [loan] = await sql`SELECT * FROM bank_loans WHERE company_id = ${companyId} AND kind = 'business' AND status <> 'paid' ORDER BY id LIMIT 1`;
+  if (loan) await payLoan(env, sql, loan, accountId, Math.floor((cents * BIZ_SALES_SHARE_BP) / 10_000), `${BIZ_SALES_SHARE_BP / 100}% of a sale to loan #${loan.id}`).catch((e) => console.error("loan share failed", e));
 }
 
 // The government's sales tax on a sale in game (Government > Taxes; 0% until it's set). Government companies don't pay it.
@@ -811,7 +815,7 @@ async function profitCron(env, sql) {
     const [claim] = await sql`UPDATE companies SET profit_shared_at = now() WHERE id = ${Number(c.id)} AND profit_share_bp > 0 AND (profit_shared_at IS NULL OR profit_shared_at < now() - interval '7 days') RETURNING id`;
     if (!claim) continue;
     const acct = await companyAccount(sql, Number(c.id), c.name);
-    const [{ inc }] = await sql`SELECT COALESCE(sum(cents), 0)::bigint AS inc FROM bank_tx WHERE account_id = ${Number(acct.id)} AND kind IN ('sale', 'invoice') AND cents > 0 AND created_at > ${since}::timestamptz`;
+    const [{ inc }] = await sql`SELECT COALESCE(sum(cents), 0)::bigint AS inc FROM bank_tx WHERE account_id = ${Number(acct.id)} AND kind IN ('sale', 'invoice', 'build job') AND cents > 0 AND created_at > ${since}::timestamptz`;
     const pool = Math.floor((num(inc) * num(c.profit_share_bp)) / 10_000);
     const holders = await sql`SELECT xuid, name, shares FROM stock_holdings WHERE company_id = ${Number(c.id)} AND shares > 0`;
     const totalShares = holders.reduce((a, h) => a + Number(h.shares), 0);
@@ -869,6 +873,7 @@ export async function pluginCards(request, env) {
   const xuids = (Array.isArray(body.xuids) ? body.xuids : []).map(String).filter((x) => /^\d{1,20}$/.test(x)).slice(0, 200);
   const industry = await import("./industry.js").then((m) => m.pluginInfo(sql)).catch((e) => { console.error("license info failed", e); return {}; });
   Object.assign(industry, await import("./government.js").then((m) => m.pluginInfo(sql)).catch((e) => { console.error("government info failed", e); return {}; }));
+  Object.assign(industry, await import("./construction.js").then((m) => m.pluginInfo(sql)).catch((e) => { console.error("build site info failed", e); return {}; }));
   if (!xuids.length) return json({ ok: true, cards: {}, lists: {}, unbanked: await unbankedCompanies(sql), ...industry });
   const cfg = await settings(sql);
   const [rows, checks] = await Promise.all([
@@ -965,7 +970,7 @@ export async function adminView(request, env) {
                (SELECT count(*) FROM bank_places)::int AS places FROM bank_accounts`,
     sql`SELECT id, xuid, name, week, area, cents, paid_cents, status, due_at FROM bank_tax_bills WHERE status IN ('due', 'overdue') ORDER BY status DESC, due_at LIMIT 100`,
     sql`SELECT * FROM bank_loans WHERE status <> 'paid' ORDER BY status DESC, id DESC LIMIT 100`,
-    sql`SELECT k.*, c.name AS company, c.ticker FROM bank_contracts k JOIN companies c ON c.id = k.company_id WHERE k.status = 'disputed' ORDER BY k.submitted_at LIMIT 50`,
+    sql`SELECT k.*, COALESCE(c.name, k.posted_by) AS company, c.ticker FROM bank_contracts k LEFT JOIN companies c ON c.id = k.company_id WHERE k.status = 'disputed' ORDER BY k.submitted_at LIMIT 50`,
     sql`SELECT value FROM economy_config WHERE key = 'bank_tax_start'`,
   ]);
   return json({
@@ -975,7 +980,7 @@ export async function adminView(request, env) {
     totals: { players: num(totals.players), companies: num(totals.companies), loans: num(totals.loans), cards: num(totals.cards), cardCount: totals.card_count, places: totals.places },
     taxes: taxes.map((t) => ({ id: Number(t.id), name: t.name, week: t.week, area: t.area, cents: num(t.cents), paid: num(t.paid_cents), status: t.status, dueAt: t.due_at })),
     loans: loans.map((l) => ({ ...shapeLoan(l), name: l.name })),
-    disputes: disputes.map((k) => ({ id: Number(k.id), company: k.company, ticker: k.ticker, title: k.title, pay: num(k.pay_cents), contractor: k.contractor_name, note: k.note, answer: k.answer, at: k.submitted_at })),
+    disputes: disputes.map((k) => ({ id: Number(k.id), company: k.company, ticker: k.ticker, title: k.title, pay: num(k.pay_cents), contractor: k.contractor_name, note: k.note, answer: k.answer, build: k.build_job_id ? Number(k.build_job_id) : null, at: k.submitted_at })),
   });
 }
 // POST /api/bank/admin/settings { taxOn, taxFreeArea, taxRate (cents per block), savingsBp, loansOn, cardsOn }

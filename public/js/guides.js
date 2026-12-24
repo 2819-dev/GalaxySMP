@@ -191,6 +191,7 @@ A plot with a mortgage can't be sold or rented out until it's paid off. See your
 ## Selling
 - Link a **Cash Register** in your plot to the company. Cashiers bill customers from the plot's shop chests.
 - Sell to other companies with invoices and wholesale.
+- A company in the **Construction** industry can take build jobs from players and other companies. See **Build jobs and construction companies**.
 - A corporation can sell shares on the **stock exchange** to raise money.` },
   { id: "store-shopping", group: "Money and business", icon: "briefcase", title: "Shopping baskets and anti-theft alarms",
     summary: "Fill a basket from the shelves, pay at the register, and stop shoplifters.",
@@ -306,6 +307,34 @@ Tap the sign to change its picture, size or look (whole picture or fill, backgro
 - **BIZ+** and **BIZ Pro+** come with Galaxy+ and Galaxy Pro+.
 - **BIZ Studio** and **BIZ Creator** are bought in the **Store** (Shop > Business plans), for 30 days or a year. Buying again adds time.
 - Add-ons: extra **company slots** are in the Store (Shop > Company slots) and are yours to keep.` },
+  { id: "build-jobs", group: "Money and business", icon: "homes", title: "Build jobs and construction companies",
+    summary: "Hire a company to build something for you and pay stage by stage, or run a construction company.",
+    keywords: "construction company build job builder contractor house hire plan budget stage crew plot permit pay",
+    body: `Want a house, a shop or a park built? Post it as a **build job** and a construction company does the work. Find it in the Galaxy Business app under **Jobs > Build jobs**, or in game with **/business** > **Build jobs**.
+
+## Get something built
+- Post what you want with your **budget**, how long it may take and where it goes. For your plot in game, stand in the plot when you post. Posting is free.
+- Construction companies send you **plans** with a price, a number of days and up to 6 stages. Ask for changes, turn a plan down, or approve one.
+- When you approve a plan, the whole price leaves your bank account and the **bank holds it**. Each stage is paid to the company when you approve it.
+- Something missing? Tap **Needs more work** and say what. After the third time, staff decide.
+- A finished stage pays by itself if you don't answer within **5 days**.
+
+## The crew on your plot
+- While the job runs, the company's team can place and break blocks on that plot. They're out again as soon as the job ends.
+- They can't open or break your chests, fridges or item frames, and they can't place hoppers or pistons. They can use containers they put down themselves.
+- A locked door stays locked for them, so unlock it if they need to get in.
+- On a town's shared plot in a town that asks for **building permits**, the client's permit covers the crew too.
+
+## Run a construction company
+- Start a business with the industry **Construction** (or change it in your company's **Settings**), and give it a bank account.
+- Open jobs are in the company's **Build jobs** tab. Plans and stages are handled by the Founder and Co-Founders, and every employee can build.
+- Finish the stages in order. The money goes into the company's bank account.
+- Building in a **public place** needs a **Construction permit** from the government before the first stage can be finished. See **Licenses and permits**.
+
+## If it goes wrong
+- Out of time? The client can give more time, or end the job and get back everything that isn't paid yet.
+- The company can leave a job. It keeps what was paid, and the rest goes back to the client.
+- Either side can **report a problem**. Staff then decide who gets the money for that stage.` },
   { id: "industry", group: "Money and business", icon: "scroll", title: "Licenses and permits",
     summary: "Business licenses, street vendor and event permits, and how approval works.",
     keywords: "license permit vendor popup market fireworks filming construction demolition show hotel mall street event government approve deny factory warehouse wholesale franchise branch",
@@ -322,6 +351,7 @@ Tap the sign to change its picture, size or look (whole picture or fill, backgro
 - **Street vendor**, **Pop-up store** and **Market day** permits let the Founder and Co-Founders set up a Cash Register in a public area.
 - There are also permits for events, live shows, fireworks, filming, construction, demolition, street closures and advertising. Pick the dates and the place when you apply.
 - If a permit is denied, you get the fee back.
+- A construction company needs a **Construction** permit to build in a public place. See **Build jobs and construction companies**.
 
 ## Answers
 You get a **Licenses & permits** notification in the bell as soon as the government says yes or no.` },

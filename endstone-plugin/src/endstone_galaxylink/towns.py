@@ -70,14 +70,17 @@ class Towns:
 
     def may_build(self, player, plot):
         """A plot shared with a town: its people can build there (only while the plot's owner is still in that town)."""
+        return self.xuid_may_build(player.xuid, plot)
+
+    def xuid_may_build(self, xuid, plot):
         tid = plot.get("town")
         if not tid:
             return False
-        t = self.town_of(player.xuid)
+        t = self.town_of(xuid)
         if t is None or t["id"] != tid or str(plot.get("owner") or "") not in t["members"]:
             return False
         if t["permits_required"]:   # big builds need a permit approved by the mayor and staff
-            return (str(plot.get("id")), str(player.xuid)) in t["permits"]
+            return (str(plot.get("id")), str(xuid)) in t["permits"]
         return True
 
     # ---------- local laws ----------

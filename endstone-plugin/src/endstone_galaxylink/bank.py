@@ -344,6 +344,8 @@ class Bank:
                             out["unbanked"] = a.get("unbanked")
                         if a.get("government") is not None:
                             out["government"] = a.get("government")
+                        if a.get("sites") is not None:
+                            out["sites"] = a.get("sites")
                         if a.get("licenses") is not None:
                             out["licenses"] = {"required": bool(a.get("licensesRequired")), "map": a.get("licenses") or {}, "vendors": a.get("vendors") or []}
                 if places is not None:
@@ -366,6 +368,8 @@ class Bank:
             self.unbanked = {int(x) for x in out["unbanked"] if str(x).isdigit()}
         if out.get("government") is not None and getattr(self.plugin, "gov", None) is not None:
             self.plugin.gov.update(out["government"])   # the laws in force and the agencies (gov.py)
+        if out.get("sites") is not None and getattr(self.plugin, "construction", None) is not None:
+            self.plugin.construction.update(out["sites"])   # who may build on which plot because they were hired (construction.py)
         if out.get("licenses") is not None:
             lic = out["licenses"]
             self.licenses_required = lic["required"]

@@ -23,7 +23,7 @@ export async function loadBankPanel(box, toast) {
     toast(r.message); loadBankPanel(box, toast);
   } });
   const t = d.totals;
-  const decide = (k, pay) => openDialog({ title: pay ? "Pay the contractor?" : "Refund the company?", body: h("p", { text: pay ? `${k.contractor} gets ${money(k.pay)}.` : `${money(k.pay)} goes back to ${k.company}.` }),
+  const decide = (k, pay) => openDialog({ title: pay ? "Pay the contractor?" : k.build ? "Refund the client? The rest of the build job ends too." : "Refund the company?", body: h("p", { text: pay ? `${k.contractor} gets ${money(k.pay)}.` : `${money(k.pay)} goes back to ${k.company}.` }),
     actions: [{ label: "Cancel" }, { label: pay ? "Pay" : "Refund", kind: "primary", onClick: async () => { toast((await postJson(`/api/bank/contracts/${k.id}/decide`, { pay })).message); loadBankPanel(box, toast); } }] });
   box.replaceChildren(
     h("p", { class: "small text-3", style: "margin:0 0 10px", text: `Players hold ${money(t.players)} in the bank and companies ${money(t.companies)}. Loans out: ${money(t.loans)}. Owed on ${t.cardCount} card${t.cardCount === 1 ? "" : "s"}: ${money(t.cards)}. ATMs and branch counters in the world: ${t.places || 0}.` }),
@@ -40,8 +40,8 @@ export async function loadBankPanel(box, toast) {
     d.taxStartsAt ? h("p", { class: "small text-3", text: `Property tax bills started (or start) the week of ${fmtDate(d.taxStartsAt)}. Operators never pay.` }) : null,
     h("h3", { class: "sx-h", text: "Contracts waiting for staff" }),
     d.disputes.length ? h("div", { class: "bk-tx" }, ...d.disputes.map((k) => h("div", { class: "bk-txrow" },
-      h("div", { class: "bk-txmain" }, h("b", { text: `${k.title} · ${money(k.pay)}` }), h("span", { class: "sx-sub", text: `${k.company} ($${k.ticker}) vs ${k.contractor}. Contractor: ${k.note || "no note"}. Company: ${k.answer}` })),
-      h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Pay contractor", onclick: () => decide(k, true) }), h("button", { type: "button", class: "btn btn-ghost btn-sm", text: "Refund company", onclick: () => decide(k, false) }))))) : h("p", { class: "small text-3", text: "None." }),
+      h("div", { class: "bk-txmain" }, h("b", { text: `${k.title} · ${money(k.pay)}` }), h("span", { class: "sx-sub", text: `${k.build ? `Build job #${k.build}: ` : ""}${k.company}${k.ticker ? ` ($${k.ticker})` : ""} vs ${k.contractor}. Contractor: ${k.note || "no note"}. ${k.build ? "Client" : "Company"}: ${k.answer}` })),
+      h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Pay contractor", onclick: () => decide(k, true) }), h("button", { type: "button", class: "btn btn-ghost btn-sm", text: k.build ? "Refund client" : "Refund company", onclick: () => decide(k, false) }))))) : h("p", { class: "small text-3", text: "None." }),
     h("h3", { class: "sx-h", text: "Unpaid property tax" }),
     d.taxes.length ? h("div", { class: "bk-tx" }, ...d.taxes.map((b) => h("div", { class: "bk-txrow" },
       h("div", { class: "bk-txmain" }, h("b", { text: `${b.name} · ${money(b.cents - b.paid)} ${b.status}` }), h("span", { class: "sx-sub", text: `Week of ${fmtDate(b.week)}, ${b.area.toLocaleString("en-US")} blocks, due ${fmtDate(b.dueAt)}` })),

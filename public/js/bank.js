@@ -1259,7 +1259,8 @@ export function mountBank(body, { toast, bare = false, tab: firstTab = "home", o
         : c.status === "open" ? [btn("Cancel", () => confirmDo("Cancel this contract?", "The money goes back to the company account.", () => act(`/api/bank/contracts/${c.id}/cancel`, {}, refresh)))] : [])))));
     const open = k.open.filter((c) => !c.own);
     view.append(section("Open contracts", open.length ? h("div", { class: "sx-list" }, ...open.map((c) => row(c, k.linked ? [btn("Accept", () => confirmDo(`Accept "${c.title}"?`, `You have ${c.days} day${c.days === 1 ? "" : "s"} to finish it. ${money(c.pay)} is already held by the bank and goes to your checking when ${c.company.name} approves it.`, () => act(`/api/bank/contracts/${c.id}/accept`, {}, refresh)), "primary")] : [])))
-      : h("p", { class: "sx-empty", text: "No open contracts right now." })));
+      : h("p", { class: "sx-empty", text: "No open contracts right now." })),
+      h("p", { class: "sx-sub" }, "Want a whole building? Hire a construction company in ", h("a", { href: "https://biz.galaxymc.us/#/jobs/build", target: "_blank", rel: "noopener", text: "Galaxy Business > Build jobs" }), "."));
     const done = k.mine.filter((c) => c.status === "done" || c.status === "cancelled");
     if (done.length) view.append(section("Finished", h("div", { class: "sx-list" }, ...done.map((c) => row(c)))));
     view.append(h("p", { class: "sx-note", text: `The pay is held by the bank from the moment a contract is posted, so it's always there. If a company doesn't answer a finished contract within ${k.rules.reviewDays} days, it pays automatically. After 3 rejections, staff decide.` }));
