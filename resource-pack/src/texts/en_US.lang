@@ -123,3 +123,7 @@ tile.galaxysmp:fuel_pump.name=Fuel Pump
 entity.galaxysmp:car.name=Car
 action.interact.ride.galaxysmp_car=Get in
 item.galaxysmp:car_horn.name=Car Horn
+tile.galaxysmp:traffic_light.name=Traffic Light
+tile.galaxysmp:stop_sign.name=Stop Sign
+tile.galaxysmp:speed_limit.name=Speed Limit Sign
+tile.galaxysmp:street_light.name=Street Light

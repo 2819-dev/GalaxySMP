@@ -1104,6 +1104,9 @@ class Cars:
         if dist > 0.3:     # the way it's heading (kept while it stands still, so a dead stop still knows what's in front)
             hx, hz = x - px, z - pz
         self.motion[cid] = (x, y, z, speed, hx, hz)
+        traffic = getattr(self.plugin, "traffic", None)
+        if traffic is not None and driver is not None:
+            traffic.on_drive(driver, car, x, y, z)        # the speed limit
         if self.in_water(x, y, z):
             self.crash(cid, max(speed, pspeed), driver, water=True)
             return True

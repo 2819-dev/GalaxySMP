@@ -217,6 +217,18 @@
     },
     "galaxysmp_loading_dock": {
       "textures": "textures/blocks/galaxysmp_loading_dock"
+    },
+    "galaxysmp_traffic_light": {
+      "textures": "textures/blocks/galaxysmp_traffic_light"
+    },
+    "galaxysmp_stop_sign": {
+      "textures": "textures/blocks/galaxysmp_stop_sign"
+    },
+    "galaxysmp_speed_limit": {
+      "textures": "textures/blocks/galaxysmp_speed_limit"
+    },
+    "galaxysmp_street_light": {
+      "textures": "textures/blocks/galaxysmp_street_light"
     }
   }
 }

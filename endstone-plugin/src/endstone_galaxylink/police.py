@@ -54,11 +54,12 @@ FURNITURE = [(DESK, "Police Desk", "Pay fines, report a crime, officers' tools")
 
 ROLES = {"officer": "Police Officer", "chief": "Police Chief", "judge": "Judge"}
 DEFAULTS = {"max_fine": 500000, "max_jail": 30, "pay_days": 3, "bail_per_minute": 10000, "filing_fee": 0,
-            "court_max_fine": 2500000, "court_max_jail": 60}
+            "court_max_fine": 2500000, "court_max_jail": 60, "speeding": 2500}
 RULE_LABELS = [("max_fine", "Biggest fine an officer can give ($)", "money"), ("max_jail", "Longest arrest (minutes)", "int"),
                ("pay_days", "Days to pay a fine", "int"), ("bail_per_minute", "Bail per minute left ($, 0 = no bail)", "money"),
                ("filing_fee", "Fee to file a court case ($)", "money"), ("court_max_fine", "Biggest fine a judge can give ($)", "money"),
-               ("court_max_jail", "Longest jail sentence a judge can give (minutes)", "int")]
+               ("court_max_jail", "Longest jail sentence a judge can give (minutes)", "int"),
+               ("speeding", "Speeding ticket ($, 0 = none; double from 20 km/h over the limit, triple from 30)", "money")]
 FINE_RANGE = 16          # officers fine players this close (staff: anywhere)
 ARREST_RANGE = 6         # ...and arrest players this close
 CELL_RADIUS = 5          # a prisoner further than this from their bunk is put back

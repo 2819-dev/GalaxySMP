@@ -209,5 +209,17 @@
   },
   "galaxysmp:loading_dock": {
     "sound": "wood"
+  },
+  "galaxysmp:traffic_light": {
+    "sound": "metal"
+  },
+  "galaxysmp:stop_sign": {
+    "sound": "metal"
+  },
+  "galaxysmp:speed_limit": {
+    "sound": "metal"
+  },
+  "galaxysmp:street_light": {
+    "sound": "metal"
   }
 }

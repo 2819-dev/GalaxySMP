@@ -445,6 +445,8 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.streets import Streets
         self.streets = Streets(self)  # street signs, streets and addresses
         from endstone_galaxylink.roads import Roads
+        from endstone_galaxylink.traffic import Traffic
+        self.traffic = Traffic(self)  # traffic lights, stop signs, speed limits, street lights
         self.roads = Roads(self)  # the Road Builder (/street, operators)
         from endstone_galaxylink.gps import Gps
         self.gps = Gps(self)  # /gps: the way to an address or place
@@ -543,6 +545,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("servercontrol.tick", self.servercontrol.tick), delay=20, period=20)
         self.server.scheduler.run_task(self, self._safe("holidays.tick", self.holidays.tick), delay=20, period=20)  # midnight gifts, New Year
         self.server.scheduler.run_task(self, self._safe("legend.tick", self.legend.tick), delay=10, period=10)  # Beluga arrows, George's Armor
+        self.server.scheduler.run_task(self, self._safe("traffic.tick", self.traffic.tick), delay=120, period=20)
         self.server.scheduler.run_task(self, self._safe("cars.tick", self.cars.tick), delay=40, period=10)  # drivers, strays
         self.server.scheduler.run_task(self, self._safe("giant.tick", self.giant.tick), delay=20, period=1)  # players held by a giant
         self.server.scheduler.run_task(self, self._safe("giant.check_permissions", self.giant.check_permissions), delay=40, period=20)
@@ -774,7 +777,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit", "gps.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "newplayer.on_quit", "roads.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "newplayer.on_quit", "roads.on_quit", "traffic.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -939,6 +942,8 @@ class GalaxyLink(Plugin):
             return
         if self.roads.on_break(event):  # the Road Builder never breaks anything
             return
+        if self.traffic.on_break(event):  # traffic signs and lights come down through their menu
+            return
         if self.streets.on_break(event):  # a street sign comes down through its menu
             return
         self.registers.on_break(event)  # a set-up Cash Register: only its owner may remove it
@@ -984,11 +989,14 @@ class GalaxyLink(Plugin):
             return
         if self.arcade.on_block(event, True):
             return
+        if self.traffic.on_place(event):  # only admins put up traffic signs and lights
+            return
         self.plots.on_place(event)
         self.blocklog.log_place(event)
         if not event.cancelled:
             self.police.on_place(event)  # police and court furniture registers itself
             self.logosigns.on_placed(event)  # a Logo Sign, Banner or Hanging Sign asks what goes on it
+            self.traffic.on_placed(event)  # traffic signs and lights get their poles
             self.streets.on_placed(event)  # a Street Sign asks for its name
             self.furniture.on_placed(event)  # a Bed's head or a Fridge's top half
             self.pets.care.on_placed(event)  # Pet Beds and Food Bowls are remembered for the pets
@@ -1022,6 +1030,8 @@ class GalaxyLink(Plugin):
         if self.crates.on_interact(event) or self.shopchests.on_interact(event):  # crates and shop chests
             return
         if self.logosigns.on_interact(event):  # Logo Signs: tap to change (nobody can turn or empty the frames)
+            return
+        if self.traffic.on_interact(event):  # traffic lights, speed limit signs, street lights
             return
         if self.streets.on_interact(event):  # street signs: tap the pole to change them
             return
@@ -1062,6 +1072,7 @@ class GalaxyLink(Plugin):
         self.buildcontest.on_explode(event)
         self.logosigns.on_explode(event)
         self.streets.on_explode(event)
+        self.traffic.on_explode(event)
         self.plots.on_explode(event)
 
     @event_handler
@@ -1069,6 +1080,7 @@ class GalaxyLink(Plugin):
         self.buildcontest.on_explode(event)
         self.logosigns.on_explode(event)
         self.streets.on_explode(event)
+        self.traffic.on_explode(event)
         self.plots.on_explode(event)
 
     if BlockPistonExtendEvent is not None:
