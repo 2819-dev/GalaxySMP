@@ -10,7 +10,7 @@
 #     from the website.
 #   - File Browser at https://files.galaxymc.us (behind Caddy, which gets the HTTPS certificate) so the
 #     owner can upload the GalaxyLink plugin and edit files from a phone, like the BisectHosting file manager.
-#   - A firewall (SSH, web, Bedrock UDP 19132/19133), 2 GB of swap on small plans, automatic security updates.
+#   - A firewall (SSH, web, Bedrock 19132/19133 UDP and TCP), 2 GB of swap on small plans, automatic security updates.
 #   - The "gsmp" command: gsmp cmd <command> | log | restart | update | status | import [--test] | check
 #     (gsmp import copies the whole old BisectHosting server here over SFTP; gsmp check shows what arrived;
 #      gsmp xbox sets up Xbox Broadcast so console players can join from the Friends tab)
@@ -81,6 +81,8 @@ online-mode=true
 allow-list=true
 server-port=19132
 server-portv6=19133
+server-udp-ports=19132
+transport=nethernet
 level-name=GalaxySMP
 view-distance=12
 tick-distance=4
@@ -251,7 +253,8 @@ if [ $TEST = 1 ]; then
   rm -rf -- "$T"
 fi
 P="$SERVER/server.properties"
-for kv in server-port=19132 server-portv6=19133 allow-list=true online-mode=true; do
+# server-udp-ports holds the old host's own IP and port (Bisect: 165.217.128.16:1026); it must be this server's port.
+for kv in server-port=19132 server-portv6=19133 server-udp-ports=19132 transport=nethernet allow-list=true online-mode=true; do
   k="${kv%%=*}"; if grep -q "^$k=" "$P"; then sed -i "s/^$k=.*/$kv/" "$P"; else echo "$kv" >> "$P"; fi
 done
 [ $TEST = 1 ] && find "$SERVER/plugins" -maxdepth 1 -name '*.whl' -delete   # practice: never run GalaxyLink here
@@ -397,6 +400,8 @@ if [ -n "$db" ]; then
 else
   echo "economy.db     : MISSING (money, plots and shops would start empty)"
 fi
+echo "Network        : $(grep -E '^(server-port|server-udp-ports|transport)=' "$S/server.properties" | tr '\n' ' ')"
+[ -n "$db" ] && echo "economy.db     : $(sqlite3 "file:$db?mode=ro" 'PRAGMA quick_check' 2>&1 | head -1)"
 echo "Settings       : $(grep -E '^(gamemode|difficulty|max-players|level-name)=' "$S/server.properties" | tr '\n' ' ')"
 EOF
 chmod 755 /usr/local/bin/gsmp-check
@@ -458,6 +463,9 @@ ufw allow 80/tcp >/dev/null
 ufw allow 443/tcp >/dev/null
 ufw allow 19132/udp >/dev/null
 ufw allow 19133/udp >/dev/null
+# Bedrock 1.26+ (NetherNet) does its first handshake over TCP on the same port: without these, joins fail with "Terracotta".
+ufw allow 19132/tcp >/dev/null
+ufw allow 19133/tcp >/dev/null
 ufw --force enable >/dev/null
 
 say "Starting everything"
