@@ -362,6 +362,8 @@ class Gps:
                 way.pop(0)
             left = math.dist(me, way[0][1:]) + sum(math.dist(a[1:], b[1:]) for a, b in zip(way, way[1:]))
             more = next_text(me, way)
+            if uid in getattr(getattr(self.plugin, "fire", None), "spraying", ()):
+                continue      # the Fire Hose is showing its own line right now
             p.send_tip(f"§a§l{arrow(l.yaw, me, way[0][1:])}§r §f{int(math.dist(me, way[0][1:])):,} blocks"
                        + (f" §7on §f{way[0][0]}" if way[0][0] else "") + (f"§7, {more}" if more else "")
                        + f"\n§7{ui.clip(t['label'], 40)} · {int(left):,} blocks left")

@@ -7,6 +7,8 @@ export const AGENCY_KINDS = {
     services: [["Vehicle inspection", "An officer checks your car and writes you a certificate.", 5000, 30], ["Road closure permit", "Close a road for a parade or an event.", 25000, 7]] },
   police: { name: "Police", example: "Police Department", code: "GPD", color: "#1d3f8f", income: "Fines and bail",
     about: "Keeps the server safe.", services: [["Background check", "A letter that says your record is clean (or not).", 2500, 30]] },
+  fire: { name: "Fire department", example: "Fire Department", code: "FIRE", color: "#b3261e", income: "Fire extinguishers",
+    about: "Puts out fires and keeps buildings safe.", services: [["Fire safety inspection", "A firefighter checks your building and its Fire Alarm.", 5000, 30]] },
   courts: { name: "Courts", example: "Supreme Court", code: "COURT", color: "#7a5a2b", income: "Court fines and filing fees",
     about: "Hears cases and makes rulings.", services: [["Certified ruling", "An official copy of a ruling in your case.", 2500, 0]] },
   school: { name: "Education", example: "Department of Education", code: "EDU", color: "#2f8f5b", income: "School course fees",

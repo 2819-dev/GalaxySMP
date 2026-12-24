@@ -135,7 +135,7 @@ COURSES = {
     },
     "fire": {
         "name": "Fire Academy", "license": "Firefighter certificate", "fee": 25000, "icon": "textures/ui/gsmp_mi_flame",
-        "unlocks": "firefighter shifts at a fire station",
+        "unlocks": "firefighter shifts",
         "about": "Learn how to use a fire hose and work a call with your crew.",
         "lessons": [
             ("On duty", "Tap a §fGear Locker§7 at a fire station to start a shift. You get a Fire Hose. When there's a fire, everyone on duty gets "

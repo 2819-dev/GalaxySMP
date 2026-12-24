@@ -1,4 +1,4 @@
-"""The fire department (2.179): small, safe building fires, and the players who put them out.
+"""The fire department (2.182): small, safe building fires, and the players who put them out.
 
 Fires      A fire can only start in a building with a Fire Alarm block in it, and only while a firefighter is on duty. It is
            8 to 18 "Flames" blocks (galaxysmp:flames, resource-pack/draw_fire.py) that this file puts in EMPTY AIR on the
@@ -333,15 +333,21 @@ class FireDept:
         self.duty[str(p.unique_id)] = {"xuid": str(p.xuid), "name": p.name, "since": time.time(), "uid": p.unique_id}
         ui.say(p, "good", "You're on duty. You'll get an alert and directions when there's a fire. §7Crouch and use the hose for the truck and your shift.")
         self.sound(p, "random.levelup", 1.2)
+        uni = getattr(self.plugin, "uniforms", None)
+        if uni is not None and not uni.on_shift(p):
+            uni.start(p, "firefighter")
         for f in self.fires.values():
             self.alert(p, f)
 
-    def end_shift(self, p, quiet=False):
+    def end_shift(self, p, quiet=False, leaving=False):
         if self.duty.pop(str(p.unique_id), None) is None:
             return
         self.spraying.pop(str(p.unique_id), None)
         self.take_hose(p)
         self.stop_gps(p)
+        uni = getattr(self.plugin, "uniforms", None)
+        if uni is not None and not leaving and (uni.on_shift(p) or {}).get("job") == "firefighter":
+            uni.end(p)      # (when they leave the game, uniforms.py gives their clothes back at the next join)
         if not quiet:
             ui.say(p, "good", "Your shift is over. Thanks for keeping everyone safe.")
         if not self.crew():
@@ -382,7 +388,7 @@ class FireDept:
         self.take_hose(p)     # left over from a shift that ended with a crash or a lost connection
 
     def on_quit(self, p):
-        self.end_shift(p, quiet=True)
+        self.end_shift(p, quiet=True, leaving=True)
         self.last_tap.pop(str(p.unique_id), None)
 
     # ---------- fires ----------
@@ -719,7 +725,7 @@ class FireDept:
         if not self.on_duty(p):
             return ui.say(p, "bad", "Start a shift first.")
         out = [c for c in self.trucks() if c in cars.out]
-        near = [c for c in out if cars.out[c].get("x") is not None and math.dist((cars.out[c]["x"], cars.out[c]["z"]), (p.location.x, p.location.z)) < 30]
+        near = [c for c in out if not cars.cars[c].get("broken") and cars.out[c].get("x") is not None and math.dist((cars.out[c]["x"], cars.out[c]["z"]), (p.location.x, p.location.z)) < 30]
         if near:
             return ui.say(p, "info", "A Fire Truck is already here.")
         now = time.time()
@@ -727,7 +733,7 @@ class FireDept:
         if not free and len(self.trucks()) < MAX_TRUCKS:
             free = [self.new_truck()]
         if not free:
-            idle = [c for c in out if c not in cars.driving]
+            idle = [c for c in out if c not in cars.driving and self.rest.get(c, 0) <= now]
             if idle:
                 cars.put_away(idle[0], quiet=True)
                 free = [idle[0]]
@@ -748,18 +754,13 @@ class FireDept:
         car["fuel"] = 100.0
         cars.save_car(cid)
         self.water[cid] = 100.0
-        cars.bring(p, cid, at=at)
+        cars.bring(p, cid, force=True, at=at)
 
     def new_truck(self):
         cars = self.plugin.cars
         n = len(self.trucks()) + 1
         plate = f"FIRE {n}" if not cars.plate_taken(f"FIRE {n}") else cars.new_plate()
-        car = {"xuid": f"fire:{n}", "name": "the fire department", "dept": "fire", "model": TRUCK_MODEL, "color": TRUCK_COLOR, "plate": plate,
-               "bought": time.time(), "paid": 0, "locked": True, "keys": {}, "fuel": 100.0}
-        cur = cars.db.execute("INSERT INTO cars (xuid, data) VALUES (?, ?)", (car["xuid"], json.dumps(car)))
-        cars.db.commit()
-        cars.cars[cur.lastrowid] = car
-        return cur.lastrowid
+        return cars.register(f"fire:{n}", "the fire department", TRUCK_MODEL, TRUCK_COLOR, extra={"dept": "fire", "plate": plate})
 
     def truck_away(self, p):
         cars = self.plugin.cars
@@ -852,7 +853,7 @@ class FireDept:
             form.add_button(ui.button(f"Go to: {f['label']}", left, "§c"), icon=ICON, on_click=lambda q, f=f: self.alert(q, f) if f["key"] in self.fires else None)
         if not self.fires:
             lines.append("§7No fires right now. You'll get an alert.")
-        form.add_button(ui.button("Call the Fire Truck", "At the station · needs a driver's license to drive"), icon=I + "truck", on_click=self.call_truck)
+        form.add_button(ui.button("Call the Fire Truck", "At the station · needs a license"), icon=I + "truck", on_click=self.call_truck)
         if any(c in self.plugin.cars.out for c in self.trucks()):
             form.add_button(ui.button("Send the truck back", "Stand near it"), icon=I + "back", on_click=self.truck_away)
         form.add_button(ui.button("End my shift", "Hand in the hose"), icon=I + "close", on_click=self.end_shift)

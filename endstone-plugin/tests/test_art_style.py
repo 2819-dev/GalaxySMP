@@ -16,6 +16,8 @@ for path in sorted(glob.glob(os.path.join(models, "blocks", "*.geo.json")) + glo
     faces = []
     for bone in json.load(open(path))["minecraft:geometry"][0]["bones"]:
         for c in bone.get("cubes", []):
+            if c.get("rotation"):      # turned planes (the crossed flames) aren't in the planes checked here
+                continue
             lo, hi = c["origin"], [o + s for o, s in zip(c["origin"], c["size"])]
             for fn in c["uv"] if isinstance(c["uv"], dict) else ():
                 if fn in AXIS:

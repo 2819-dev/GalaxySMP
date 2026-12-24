@@ -67,7 +67,7 @@ ok(all(groups[f"galaxysmp:engine_{n}_0"]["minecraft:movement"]["value"] > 0.1 fo
    "engine on: faster than walking")
 ok(all(groups[f"galaxysmp:engine_{n}_{t + 1}"]["minecraft:movement"]["value"] > groups[f"galaxysmp:engine_{n}_{t}"]["minecraft:movement"]["value"]
        for n in ("golf_cart", "sedan", "sports", "pickup", "box_truck", "semi") for t in range(3)), "every engine stage is faster")
-ok(len(C.MODELS) == 6 and len(C.CARGO_STACKS) == 6 and len(C.BLOCKS_PER_PCT) == 6, "trucks: Box Truck and Semi Truck")
+ok(len(C.MODELS) == len(C.CARGO_STACKS) == len(C.BLOCKS_PER_PCT) == 7 and C.NOT_SOLD == {6}, "trucks: Box Truck, Semi Truck and the Fire Truck (never sold)")
 ok("minecraft:jump.static" not in ent["components"], "cars don't hop")
 ok(all(f"galaxysmp:tune_{t}" in ent["events"] for t in range(len(C.TUNE_NAMES))), "a tune event for every stage")
 ok(props["galaxysmp:tune"]["range"] == [0, len(C.TUNE_NAMES) - 1], "tune property covers every stage")

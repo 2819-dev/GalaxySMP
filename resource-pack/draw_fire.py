@@ -134,7 +134,7 @@ def flames_files():
     write(os.path.join(RP, "models", "blocks", "galaxysmp_flames.geo.json"), geo)
     write(os.path.join(RP, "textures", "flipbook_textures.json"),
           [{"flipbook_texture": "textures/blocks/galaxysmp_flames", "atlas_tile": "galaxysmp_flames", "ticks_per_frame": 3}])
-    write(os.path.join(BP, "blocks", "flames.json"), {"format_version": "1.21.40", "minecraft:block": {
+    write(os.path.join(BP, "blocks", "flames.json"), {"format_version": "1.21.60", "minecraft:block": {
         "description": {"identifier": "galaxysmp:flames", "menu_category": {"category": "none", "is_hidden_in_commands": False}},
         "components": {
             "minecraft:display_name": "Flames",

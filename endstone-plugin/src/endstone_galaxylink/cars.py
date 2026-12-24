@@ -369,22 +369,16 @@ class Cars:
             return False
 
     # ---------- bringing cars out and putting them away ----------
-<<<<<<< HEAD
     def department(self, player, car):
         """A Fire Truck, and this player is a firefighter on duty."""
         fd = getattr(self.plugin, "fire", None)
         return car.get("dept") == "fire" and fd is not None and fd.can_use_truck(player)
 
-    def bring(self, player, cid, at=None):
-        """Brings a car to the player (at: an exact spot, (x, y, z, yaw), for the fire station's truck bay)."""
-        car = self.cars.get(cid)
-        if car is None or (car["xuid"] != str(player.xuid) and not player.is_op and not self.department(player, car)):
-=======
-    def bring(self, player, cid, force=False):
-        """force: a car the player doesn't own (a test drive from a dealership, dealer.py)."""
+    def bring(self, player, cid, force=False, at=None):
+        """force: a car the player doesn't own (a test drive from a dealership, dealer.py; a Fire Truck).
+        at: an exact spot, (x, y, z, yaw), instead of in front of the player (the fire station's truck bay)."""
         car = self.cars.get(cid)
         if car is None or (not force and car["xuid"] != str(player.xuid) and not player.is_op):
->>>>>>> origin/main
             return
         if car.get("broken"):
             return ui.say(player, "bad", "This car is broken. " + ("Repair it at the DMV." if car.get("at_dmv") else "Call a tow truck in /car first."))
@@ -417,7 +411,7 @@ class Cars:
         if cid not in self.out:
             return ui.say(player, "bad", "Your car couldn't be brought here. Try a more open spot.")
         self.out[cid].update({"x": x, "y": y, "z": z})
-        ui.say(player, "good", f"{'The' if car.get('dept') else 'Your'} {car_name(car)} ({car['plate']}) is here. Tap it to get in.")
+        ui.say(player, "good", f"{'The Fire Truck' if car.get('dept') else f'Your {car_name(car)}'} ({car['plate']}) is here. Tap it to get in.")
 
     def clear(self, player, x, y, z):
         """Is there room for a car here (air at the spot and the block above it)?"""

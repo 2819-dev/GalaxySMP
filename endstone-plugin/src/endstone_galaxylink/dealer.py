@@ -187,7 +187,7 @@ class Dealers:
         biz.ask(p, "GET", "/api/stocks", None, got, busy=False)
 
     def order(self, p, k):
-        from endstone_galaxylink.cars import MODELS
+        from endstone_galaxylink.cars import MODELS, NOT_SOLD
         d = self.desks.get(k)
         if d is None:
             return
@@ -195,6 +195,8 @@ class Dealers:
             ui.intro(f"New cars from the DMV at {WHOLESALE}% of their price. They go straight onto your lot."),
             ui.kv("On the lot", f"{len(self.lot(k))}/{LOT_MAX}"), ui.kv("Your money", money.fmt(self.eco.get(p.xuid)))]))
         for m, (name, price, seats, speed, about) in enumerate(MODELS):
+            if m in NOT_SOLD:
+                continue
             form.add_button(ui.button(f"{name} · {money.fmt(price * WHOLESALE // 100)}", f"DMV price {money.fmt(price)}"), icon=ICON,
                             on_click=lambda p2, m=m: self.cars.pick_color(p2, m, then=lambda p3, c, m=m: self.stock(p3, k, m, c)))
         ui.back(form, lambda p2: self.showroom(p2, k))
