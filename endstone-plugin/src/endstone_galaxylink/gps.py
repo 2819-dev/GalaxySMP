@@ -134,9 +134,8 @@ class Gps:
         if text.lower() in ("stop", "off", "end", "cancel"):
             return self.stop(player)
         phone = self.plugin.phone
-        if not (phone.has_phone(player) or player.is_op):
-            ui.say(player, "info", "GPS is an app on the phone.")
-            return phone.shop(player)
+        if not phone.has_phone(player):
+            phone.give(player)   # everyone has a phone (2.191)
         if text:
             return self.search(player, text)
         self.home(player)

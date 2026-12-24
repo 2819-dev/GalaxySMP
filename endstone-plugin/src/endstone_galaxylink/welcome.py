@@ -1,4 +1,4 @@
-"""The GalaxySMP Main Menu: a full-screen title screen every time you join (and from /menu, the menu compass in the last
+"""The GalaxySMP Main Menu: a full-screen title screen every time you join (and from /menu, the Main Menu app on the phone in the last
 hotbar slot, or Main Menu in /guide).
 
   Title screen       a wallpaper (a different one each join), the GalaxySMP logo, a random splash line, your character,
@@ -240,12 +240,20 @@ class Welcome:
             later(self.plugin, player, self.time_out, 20 * 60)
 
     def open_menu(self, player):
-        """/menu, the menu compass, or Main Menu in /guide."""
+        """/menu, the Main Menu app on the phone, or Main Menu in /guide."""
         if self.in_minigame(player):
             return player.send_message("§cThe Main Menu isn't available during a minigame.")
         if not self.waiting(player):
             self.open[str(player.unique_id)] = self.new_state(False, reopened=True, player=player)
         self.show(player)
+
+    def open_page(self, player, screen):
+        """One page of the Main Menu (mail, social, profile...), from the phone."""
+        if self.in_minigame(player):
+            return player.send_message("§cThe Main Menu isn't available during a minigame.")
+        if not self.waiting(player):
+            self.open[str(player.unique_id)] = self.new_state(False, reopened=True, player=player)
+        self.go(player, screen)
 
     def travel(self, player, name):
         """Walking into a portal: the joining animation for that Featured Server, then off you go."""
@@ -1105,7 +1113,7 @@ class Welcome:
                 f"§fMenu music: {'§aOn' if pr['music'] else '§cOff'}\n§7The music that plays while the Main Menu is open.\n\n"
                 f"§fWallpaper: §b{scene}\n§7The picture behind the Main Menu. Random picks a new one every time.\n\n"
                 f"§fMain Menu when I join: {'§cSkip' if pr['skip'] else '§aShow'}\n§7Skip it to go straight into the game. "
-                "§e/menu§7 and the menu compass still open it.\n\n"
+                "§e/menu§7 and the Main Menu app on your phone still open it.\n\n"
                 f"§fSparkles: {'§aOn' if pr['fx'] else '§cOff'}\n§7Little sparkles when you teleport, buy something or get a reward "
                 "(the sounds stay on).\n\n§7Tap a button on the left to change a setting.")
         form = ActionForm(title=f"{PAGE}{self.codes(st)}§lSettings", content=body)
@@ -1557,33 +1565,38 @@ class Welcome:
         else:
             st["after"].append(fn)
 
-    # ---------- the menu compass (last hotbar slot) ----------
+    # ---------- the phone (last hotbar slot) ----------
     def give_compass(self, player):
-        """Keeps the GalaxySMP Menu compass in hotbar slot 9: locked there, kept on death. An item already in that
-        slot is moved to a free slot first (or the compass isn't given when the inventory is full)."""
+        """2.191: everyone's phone lives in hotbar slot 9 (where the Menu compass was): locked there, kept on death. The
+        Main Menu is an app on it. An old Menu compass or a bought phone elsewhere is taken away (one phone is enough);
+        anything else in slot 9 moves to a free slot first (or the phone isn't given when the inventory is full)."""
         if self.in_minigame(player):
             return
         try:
+            from endstone_galaxylink.phone import PHONE_ITEM
             inv = player.inventory
+            for i in range(inv.size):
+                s = inv.get_item(i)
+                if i != 8 and s is not None and str(getattr(s.type, "id", s.type)) in (MENU_ITEM, PHONE_ITEM):
+                    inv.set_item(i, None)
             cur = inv.get_item(8)
-            if cur is not None and str(getattr(cur.type, "id", cur.type)) == MENU_ITEM:
-                return
-            if cur is not None:
+            cur_id = str(getattr(cur.type, "id", cur.type)) if cur is not None else ""
+            if cur is not None and cur_id not in (MENU_ITEM, PHONE_ITEM):
                 free = inv.first_empty() if callable(inv.first_empty) else inv.first_empty
                 if free is None or free < 0:
-                    return player.send_message("§7Your inventory is full, so the Menu compass wasn't added. Type §e/menu§7 any time.")
+                    return player.send_message("§7Your inventory is full, so your phone wasn't added. Type §e/phone§7 any time.")
                 inv.set_item(free, cur)
                 inv.set_item(8, None)
             server = self.plugin.server
             name = player.name.replace('"', "")
             server.dispatch_command(server.command_sender,
-                f'replaceitem entity "{name}" slot.hotbar 8 {MENU_ITEM} 1 0 '
+                f'replaceitem entity "{name}" slot.hotbar 8 {PHONE_ITEM} 1 0 '
                 '{"minecraft:item_lock":{"mode":"lock_in_slot"},"minecraft:keep_on_death":{}}')
         except Exception as e:
-            self.plugin.logger.warning(f"Menu compass: {e}")
+            self.plugin.logger.warning(f"Phone in slot 9: {e}")
 
     def on_use(self, event):
-        """Using the GalaxySMP Menu compass opens the Main Menu. Returns True when it handled the event."""
+        """An old GalaxySMP Menu compass (from before 2.191) opens the phone, and becomes one."""
         try:
             item = event.item
             if item is None or str(getattr(item.type, "id", item.type)) != MENU_ITEM:
@@ -1591,7 +1604,12 @@ class Welcome:
         except Exception:
             return False
         event.is_cancelled = True
-        self.open_menu(event.player)
+        self.give_compass(event.player)
+        phone = getattr(self.plugin, "phone", None)
+        if phone is not None:
+            phone.home(event.player)
+        else:
+            self.open_menu(event.player)
         return True
 
     # ---------- while it's open ----------

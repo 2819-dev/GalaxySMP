@@ -8,7 +8,7 @@ On their very first join a player gets a phone, a short hello and the rules, and
     Home    claim a plot or an apartment, or save a home anywhere
 
 Nobody has to remember a command: a bar at the top of the screen shows the next step, and the First Steps page (first in the
-phone, the compass menu and the Help menu, or a Guide NPC) says what to do and has a button that does it. When a step is at a place (the
+phone, the Main Menu and the Help menu, or a Guide NPC) says what to do and has a button that does it. When a step is at a place (the
 DMV, an ATM, a free plot) GPS shows the way there. Places that don't exist on the server yet are left out: without a
 DMV desk the ID is made right on the page, and without an ATM the bank opens there.
 
@@ -127,7 +127,7 @@ class NewPlayer:
         phone = getattr(self.plugin, "phone", None)
         try:
             if phone is not None and not phone.has_phone(player):
-                money.give(player, phone.make_item())
+                phone.give(player)   # in the last hotbar slot, like everyone's
         except Exception as e:
             self.plugin.logger.warning(f"First Steps: no phone for {player.name}: {e}")
         later(self.plugin, player, self.hello, 60)   # the joining screen has to be gone first

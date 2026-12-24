@@ -43,6 +43,7 @@ APP_TILE = "textures/ui/gsmp_app_{}_tile"   # an app's home screen icon
 GLYPH = "textures/ui/gsmp_ag_{}"            # a white line icon for quick actions and tabs (tinted by the phone)
 # 2.189: the parts of an app page, like the real apps (see ui_forms_phone.py)
 PART = "§p§u§"
+ROW = "§p§r§"                             # which row of the home screen an icon is on (2.191)
 TOP = "§p§v"                               # above the quick actions
 
 

@@ -24,7 +24,7 @@ export const GUIDES = [
 ## First steps
 - Your first join starts **First Steps**: a short guide to an ID, a job, a bank account and a home. See the **First Steps for new players** guide.
 - **/guide** shows the rules and every command.
-- **Search** in the GalaxySMP Menu (the compass in your last hotbar slot) finds any feature: type a word like bank, car or job.
+- **Search** on your phone (the last slot of your hotbar) finds any feature: type a word like bank, car or job.
 - **/daily** gives you a reward each day, and **Quests** (in Search) has 3 new quests every day.
 - Need help? **/support** in game, or open a ticket in #Support.` },
   { id: "first-steps", group: "Getting started", icon: "sparkles", title: "First Steps for new players",
@@ -79,13 +79,13 @@ If you think a ban or mute was a mistake, send an appeal from the **Ban appeals*
 The Help Center below has the full list under **All commands**.` },
 
   { id: "search", group: "Getting started", icon: "compass", title: "Search: find anything",
-    summary: "Find any feature from the GalaxySMP Menu or your phone, without typing commands.",
+    summary: "Find any feature from your phone or the GalaxySMP Menu, without typing commands.",
     keywords: "search find menu compass phone feature commands where how open",
     body: `You don't need to remember commands. **Search** finds any feature and opens it.
 
 ## Where it is
-- **GalaxySMP Menu:** use the compass in your last hotbar slot (or type **/menu**), then tap **Search**.
-- **Phone:** the first app on the home screen.
+- **Phone:** the first app on the home screen. Your phone is in the last slot of your hotbar.
+- **GalaxySMP Menu:** the **Main Menu** app on your phone (or type **/menu**), then tap **Search**.
 - **Help menu:** **/guide** has a Search button too.
 
 ## How to use it
@@ -117,7 +117,7 @@ No single activity is the best way to earn. Jobs, PvP and the Shop each top out 
 ## What things cost
 Prices follow one scale: an hour of mixed play earns about **$250**, and a week of playing an hour a day about **$2,000**.
 - **Everyday** (minutes): food, fuel, flight tickets.
-- **About an hour**: a phone ($150), a crate key ($250), a School course ($250 to $500), a driver's license ($150).
+- **About an hour**: a crate key ($250), a School course ($250 to $500), a driver's license ($150).
 - **A few days**: a Golf Cart ($1,000), a plot upgrade ($1,000), business licenses ($300 to $1,500).
 - **About a week**: a Sedan ($2,500), a factory ($2,500).
 - **A month or more**: a Sports Car ($8,000), an elytra ($30,000), a beacon ($20,000).
@@ -604,13 +604,14 @@ You get a **Police & court** notification in the bell when you're taken to court
 - If something is already in an armor slot, the saved item goes into your inventory instead.
 - If you're in a minigame like Bedwars, your clothes are kept with the rest of your things until the game ends.` },
   { id: "phones", group: "City life", icon: "phone", title: "Phones and the Camera",
-    summary: "Chat, bank, order delivery and take photos from your phone.",
-    keywords: "phone camera photo gallery notes delivery chat community biz bank app gps",
-    body: `Buy a phone with **/phone**. Hold it and use it (or type **/phone**) and it comes up on your screen like a real phone: the clock, your cash, and your apps as icons. Tap an app to open it. Tap the **X** or the bar at the bottom to put the phone away. On an iPad (or another screen that is close to square) it opens as an iPad instead: it almost fills the screen, and the app tabs are in a sidebar on the left.
+    summary: "Everyone has a phone: an app for almost everything on the server.",
+    keywords: "phone camera photo gallery notes delivery chat community biz bank app gps hotbar menu compass jobs cars homes plot shop mail friends quests pets events minigames news",
+    body: `Everyone has a phone. It's free and always in the **last slot of your hotbar** (where the Menu compass used to be), and you keep it when you die. Hold it and use it (or type **/phone**) and it comes up on your screen like a real phone: the clock, your cash, and your apps as icons. Tap an app to open it. Tap the **X** or the bar at the bottom to put the phone away. On an iPad (or another screen that is close to square) it opens as an iPad instead: it almost fills the screen, and the app tabs are in a sidebar on the left.
 
 Each app looks like its real app on the website: **Bank** has your balance card, round buttons for Deposit, Withdraw, Send and Cards, and tabs at the bottom (Home, Cards, Credit, Business, More). **Biz** opens on your companies, with quick buttons and tabs too. It looks the same when you open it with a command (for example **/bank** or **/business**). Its apps:
 
 - **Search**: find any feature, like a car, jobs or homes.
+- **Main Menu**: the GalaxySMP Menu, with servers, minigames and your settings.
 - **Community**: read and write in the website's channels.
 - **Biz** and **Bank**: your business and bank account.
 - **Government**: agencies, laws, petitions and your papers.
@@ -618,6 +619,9 @@ Each app looks like its real app on the website: **Bank** has your balance card,
 - **GPS**: shows the way to an address, shop, street or your own places (see the **Streets, addresses and GPS** guide).
 - **Camera**: take a photo of what you see. Keep it in your gallery, print it as a map item, or **share it to a channel**.
 - **Notes**: your own notes.
+- And an app for **Jobs**, **Cars**, **Homes**, **My Plot**, the **Shop**, **Mail**, **Friends**, **Quests**, **Pets**, **Events**, **Minigames**, **News** (the Galaxy Gazette), your **Profile** and **Help**. Staff also get a **Staff** app.
+
+A phone you bought before is replaced by the one in your hotbar. Your photos and notes are still on it.
 
 Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` },
   { id: "editor", group: "City life", icon: "map", title: "The Editor (admins)",

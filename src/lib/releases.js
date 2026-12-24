@@ -2395,6 +2395,16 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
 - **How it decides:** the game can't tell which device you have, only the shape of your screen. Screens that are close to square (iPads and most tablets) get the iPad. Wide screens (phones held sideways and most computers) get the phone.
 - **Needs the update:** this uses **icons pack 1.83.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.190.0**.`,
   },
+  {
+    id: "2026-12-24-a-phone-for-everyone",
+    title: "Everyone gets a phone, with an app for almost everything",
+    body: `Your phone now lives in the **last slot of your hotbar**, where the Menu compass used to be. It's free, it stays in that slot, and you keep it when you die.
+- **More apps:** besides Community, Biz, Bank, Government, GPS, Delivery, Camera and Notes, the home screen now has **Main Menu**, **Jobs**, **Cars**, **Homes**, **My Plot**, **Shop**, **Mail**, **Friends**, **Quests**, **Pets**, **Events**, **Minigames**, **News**, **Profile** and **Help**. Staff also get a **Staff** app.
+- **The Main Menu is an app:** servers, minigames and your settings are one tap away, and **/menu** still works.
+- **Fixed:** the home screen showed only some of its apps. It now shows them all, three to a row, and scrolls.
+- **Your old things:** a Menu compass turns into your phone, and a phone you bought before is replaced by the one in your hotbar. Your photos and notes stay.
+- **Needs the update:** this uses **icons pack 1.84.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.191.0**.`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 

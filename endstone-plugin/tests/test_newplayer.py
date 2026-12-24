@@ -81,7 +81,7 @@ class World:
         self.police = NS(busy=lambda p: False)
         self.cars = NS(at_dmv=lambda p: False, id_page=None, celebrate=lambda *a: None)
         self.help = NS(data={"rules": [{"title": "1. Respect", "items": ["**No bullying or harassment.** This includes..."]}]})
-        self.phone = NS(has_phone=lambda p: False, make_item=lambda: "phone")
+        self.phone = NS(has_phone=lambda p: False, make_item=lambda: "phone", give=lambda p: given.append("phone"))
         self.business = self.minigames = NS(open=None)
         self.school = self.towns = NS()
     def make_bar(self, title, *a):

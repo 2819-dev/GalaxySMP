@@ -209,7 +209,7 @@
   },
   {
    "command": "/phone",
-   "description": "Your phone: Community (chat in the website's channels), Biz, Bank, Delivery (order from shops), Camera (photos you can print and share), GPS (the way to any address) and Notes. Use the Phone item, or buy one here for $250.",
+   "description": "Your phone: Community (chat in the website's channels), Biz, Bank, Delivery (order from shops), Camera (photos you can print and share), GPS (the way to any address) and Notes. Everyone has one, free, in the last slot of the hotbar, with an app for most things on the server (Main Menu, Jobs, Cars, Homes, Shop, Mail, Friends, Quests, Pets and more).",
    "example": "/phone"
   },
   {

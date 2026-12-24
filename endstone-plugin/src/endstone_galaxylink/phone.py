@@ -11,8 +11,9 @@ Use the Phone (or type /phone) to open the home screen:
   Camera     take a real photo of what you're looking at (camera.py), keep up to 30 in the Gallery, print one as a map item
              (it can be framed or given away) or share it in a Community channel
   Notes      your own notes (up to 50), kept on the server
-A phone costs PRICE (bought from /phone when you don't have one, or again if it's lost). Photos and notes belong to the
-player, not to the phone, so a new phone has them too.
+2.191: everyone has a phone, free, locked in the last hotbar slot (where the Menu compass was), and the home screen has an
+app for most things on the server (Main Menu, Jobs, Cars, Homes, Shop, Mail, Friends, Quests, Pets...: see Phone.APPS).
+Photos and notes belong to the player, not to the phone.
 """
 
 import base64
@@ -24,7 +25,6 @@ from endstone.form import ActionForm, Dropdown, ModalForm, TextInput
 from endstone_galaxylink import camera, mapdraw, money, ui
 
 PHONE_ITEM = "galaxysmp:phone"
-PRICE = 150_00
 MAX_PHOTOS = 30
 MAX_NOTES = 50
 NOTE_MAX = 1500
@@ -140,59 +140,83 @@ class Phone:
     def command(self, sender, args=None):
         if not hasattr(sender, "send_form"):
             return sender.send_message("Only players have phones.")
-        if self.has_phone(sender) or sender.is_op:
-            return self.home(sender)
-        self.shop(sender)
+        if not self.has_phone(sender):
+            self.give(sender)
+        self.home(sender)
 
-    def shop(self, player):
-        form = ActionForm(title=ui.title("Phone", "money"), content=ui.page([
-            ui.intro("You don't have a phone. A phone has Community, Biz, Bank, GPS, Delivery, Camera and Notes, anywhere you are."),
-            ui.kv("Price", money.fmt(PRICE)), ui.kv("Your balance", self.eco.balance_text(player)),
-            "§7Your photos and notes stay yours, so a new phone has them too."]))
-        form.add_button(ui.button("Buy a phone", money.fmt(PRICE)), icon=ICON["phone"], on_click=self.buy)
-        ui.close(form)
-        player.send_form(form)
-
-    def buy(self, player):
-        if self.has_phone(player):
-            return self.home(player)
-        if not self.eco.charge(player, PRICE, "A phone"):
-            return ui.say(player, "bad", f"A phone costs {money.fmt(PRICE)}. You don't have enough.")
-        money.give(player, self.make_item())
-        ui.say(player, "good", "Here's your new phone! Use it (or type /phone) to open it.")
-        try:
-            player.play_sound(player.location, "random.orb", 0.6, 1.2)
-        except Exception:
-            pass
+    def give(self, player):
+        """Everyone has a phone (2.191): it lives in the last hotbar slot, where the menu compass used to be."""
+        welcome = getattr(self.plugin, "welcome", None)
+        if welcome is not None:
+            welcome.give_compass(player)
 
     # ---------- the home screen ----------
-    def home(self, player):
+    # (app, name, how it opens). An app opens like Search would open it (the same command handler), so it behaves the
+    # same everywhere; staff apps only show for staff.
+    APPS = [
+        ("search", "Search", "@search"), ("menu", "Main Menu", "@menu"), ("community", "Community", "@community"),
+        ("biz", "Biz", "@biz"), ("bank", "Bank", "@bank"), ("gov", "Government", "government"),
+        ("gps", "GPS", "gps"), ("jobs", "Jobs", "jobs"), ("cars", "Cars", "car"),
+        ("homes", "Homes", "homes"), ("plot", "My Plot", "plot"), ("shop", "Shop", "shop"),
+        ("delivery", "Delivery", "@delivery"), ("mail", "Mail", "@mail"), ("friends", "Friends", "@friends"),
+        ("quests", "Quests", "quests"), ("pets", "Pets", "pet"), ("events", "Events", "events"),
+        ("games", "Minigames", "minigames"), ("news", "News", "paper"), ("profile", "Profile", "stats"),
+        ("camera", "Camera", "@camera"), ("notes", "Notes", "@notes"), ("help", "Help", "guide"),
+        ("staff", "Staff", "mod"),
+    ]
+    ROWS = "123456789abcdef"   # the home screen rows (3 icons each), as hidden markers the phone reads
+
+    def apps_for(self, player):
+        """The apps on this player's home screen, in order: [(app, name, on_click)]."""
         regs = getattr(self.plugin, "registers", None)
-        orders = len(regs.customer_orders(player.xuid)) + len(regs.courier_orders(player.xuid)) if regs is not None else 0
-        clock = time.strftime("%H:%M")
-        # 2.188: a real home screen: the clock, then the apps as a grid of icons (3 across). Names only on the icons;
-        # the number of orders on the way goes after Delivery.
-        tile = ui.APP_TILE.format
-        count = lambda name, n: f"{name} {n}" if n else name
-        form = ActionForm(title=ui.app_title("home", clock), content=f"§7{player.name}  ·  §f{self.eco.balance_text(player)}")
+        try:
+            orders = len(regs.customer_orders(player.xuid)) + len(regs.courier_orders(player.xuid)) if regs is not None else 0
+        except Exception:
+            orders = 0
+        mail = getattr(self.plugin, "mail", None)
+        try:
+            unread = int(mail.unread(player) or 0) if mail is not None else 0
+        except Exception:
+            unread = 0
+        special = {
+            "@search": lambda p: self.plugin.finder.open(p, back=self.home),
+            "@menu": lambda p: self.plugin.welcome.open_menu(p),
+            "@community": self.community, "@biz": self.biz, "@bank": self.bank, "@delivery": self.delivery,
+            "@camera": self.camera_app, "@notes": self.notes,
+            "@mail": lambda p: self.plugin.welcome.open_page(p, "mail"),
+            "@friends": lambda p: self.plugin.welcome.open_page(p, "social"),
+        }
+        need = {"@search": "finder", "@menu": "welcome", "@mail": "welcome", "@friends": "welcome"}
+        finder = getattr(self.plugin, "finder", None)
+        out = []
         first = getattr(self.plugin, "newplayer", None)
         if first is not None and first.active(player):
-            form.add_button("First Steps", icon=tile("start"), on_click=first.open)
-        finder = getattr(self.plugin, "finder", None)
-        if finder is not None:
-            form.add_button("Search", icon=tile("search"), on_click=lambda p: finder.open(p, back=self.home))
-        form.add_button("Community", icon=tile("community"), on_click=self.community)
-        form.add_button("Biz", icon=tile("biz"), on_click=self.biz)
-        form.add_button("Bank", icon=tile("bank"), on_click=self.bank)
-        gov = getattr(self.plugin, "gov", None)
-        if gov is not None:
-            form.add_button("Government", icon=tile("gov"), on_click=gov.open)
-        gps = getattr(self.plugin, "gps", None)
-        if gps is not None:
-            form.add_button("GPS", icon=tile("gps"), on_click=gps.home)
-        form.add_button(count("Delivery", orders), icon=tile("delivery"), on_click=self.delivery)
-        form.add_button("Camera", icon=tile("camera"), on_click=self.camera_app)
-        form.add_button("Notes", icon=tile("notes"), on_click=self.notes)
+            out.append(("start", "First Steps", first.open))
+        for app, name, how in self.APPS:
+            if how.startswith("@"):
+                if need.get(how) and getattr(self.plugin, need[how], None) is None:
+                    continue
+                fn = special[how]
+            else:
+                if finder is None or not finder.allowed(player, (how,)):
+                    continue
+                fn = lambda p, how=how: finder.run(p, (how, []))
+            if app == "delivery" and orders:
+                name = f"Delivery {orders}"
+            if app == "mail" and unread:
+                name = f"Mail {unread}"
+            out.append((app, name, fn))
+        return out
+
+    def home(self, player):
+        # 2.191: a real home screen: the clock, then every app as an icon, 3 to a row. Each icon says which row it's on
+        # (a hidden marker), and the title says which rows there are, so the phone draws them without a grid.
+        apps = self.apps_for(player)[:len(self.ROWS) * 3]
+        rows = [self.ROWS[i // 3] for i in range(len(apps))]
+        title = ui.app_title("home", time.strftime("%H:%M")) + "".join(f"{ui.ROW}{r}" for r in dict.fromkeys(rows))
+        form = ActionForm(title=title, content=f"§7{player.name}  ·  §f{self.eco.balance_text(player)}")
+        for (app, name, fn), r in zip(apps, rows):
+            form.add_button(f"{name}{ui.ROW}{r}", icon=ui.APP_TILE.format(app), on_click=fn)
         player.send_form(form)
 
     def biz(self, player):

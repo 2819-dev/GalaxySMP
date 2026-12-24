@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.190.0"
+VERSION = "2.191.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -523,6 +523,8 @@ class GalaxyLink(Plugin):
         self.raids = Raids(self)       # boss raids (scheduled on the website, or /raid start)
         from endstone_galaxylink.dungeons import Dungeons
         self.dungeons = Dungeons(self)  # co-op dungeons (private, built in the End's void)
+        for game in (self.bedwars, self.arcade, self.buildcontest):   # their saved hotbar comes back without the phone's lock
+            game.restore_player = self._phone_after(game.restore_player)
         from endstone_galaxylink.livemap import LiveMap
         self.livemap = LiveMap(self)
         ranks_module.PICTURES = self.ranktags
@@ -738,7 +740,7 @@ class GalaxyLink(Plugin):
                        self.holidays.on_join):
                 self.welcome.after(player, fn)   # once they press Continue
         else:
-            later(self, player, self.welcome.give_compass, 60)   # the GalaxySMP Menu compass in the last hotbar slot
+            later(self, player, self.welcome.give_compass, 60)   # everyone's phone in the last hotbar slot (2.191)
             later(self, player, self.support.on_join, 60)  # staff answers to /support
             later(self, player, self.market.on_join, 80)   # items from buy orders
             later(self, player, self.visits.on_join, 100)  # Visit picked on the website
@@ -1051,7 +1053,7 @@ class GalaxyLink(Plugin):
             return
         if event.has_item and self.pvp.on_use(event):  # the PvP hotbar and the pearl cooldown
             return
-        if event.has_item and self.welcome.on_use(event):  # the GalaxySMP Menu compass
+        if event.has_item and self.welcome.on_use(event):  # an old Menu compass: turns into the phone
             return
         if event.has_item and self.phone.on_use(event):  # the Phone
             return
@@ -1238,6 +1240,18 @@ class GalaxyLink(Plugin):
         st = self.welcome.state(sender)
         if st is not None:
             self.welcome.go(sender, "social", 2)
+
+    def _phone_after(self, fn):
+        """Gives the phone back (locked in slot 9) a moment after a minigame gives a player their things back."""
+        def run(player, *args, **kwargs):
+            out = fn(player, *args, **kwargs)
+            try:
+                from endstone_galaxylink.safety import later
+                later(self, player, self.welcome.give_compass, 10)
+            except Exception:
+                pass
+            return out
+        return run
 
     def _safe(self, what, fn):
         """A repeating task that can't break the server: an error is logged (once a minute at most) and the task

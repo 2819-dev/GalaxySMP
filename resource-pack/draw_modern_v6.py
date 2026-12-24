@@ -198,7 +198,11 @@ APP_GLYPHS = ["arrow-down-to-line", "arrow-up-from-line", "arrow-left-right", "s
               "building", "file-text", "users", "plus", "settings", "briefcase", "search", "landmark", "wallet", "chart-line",
               "message-circle", "map-pin", "package", "camera", "notebook-pen", "star", "gavel"]
 REAL_ICONS = {"bank": "bank/icon-192.png", "biz": "biz/icon-192.png", "gov": "gov/icon-192.png", "community": "img/icon-192.png"}
-HOME_ICONS = {"gps": "map-pin", "delivery": "package", "camera": "camera", "notes": "notebook-pen", "search": "search", "start": "star"}
+HOME_ICONS = {"gps": "map-pin", "delivery": "package", "camera": "camera", "notes": "notebook-pen", "search": "search", "start": "star",
+              # 2.191: an app for most things on the server
+              "menu": "layout-grid", "jobs": "briefcase", "cars": "car", "homes": "house", "plot": "building", "shop": "store",
+              "mail": "mail", "friends": "users", "quests": "list-checks", "pets": "paw-print", "events": "party-popper",
+              "games": "gamepad-2", "news": "newspaper", "profile": "user", "help": "circle-question-mark", "staff": "shield"}
 
 
 def phone_window(name, top, bg):

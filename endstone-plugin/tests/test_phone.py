@@ -159,14 +159,15 @@ PH.threading = types.SimpleNamespace(Thread=Threads)
 ph = PH.Phone(plugin)
 alice = Player("Alice", "x1")
 
-# buying
+# everyone gets one (2.191): /phone without a phone puts one in the last hotbar slot
+gave = []
+plugin.welcome = types.SimpleNamespace(give_compass=lambda p: gave.append(p.name), open_menu=lambda p: opened.append(("menu",)),
+                                       open_page=lambda p, s: opened.append(("page", s)))
 ph.command(alice)
-ok("Buy a phone" in alice.forms[-1].buttons[0][0], "/phone without a phone offers to buy one")
-button(alice.forms[-1], "Buy")[1](alice)
-ok(len(given) == 1 and money_left["x1"] == 150_00, "buying takes $150 and gives the phone")
+ok(gave == ["Alice"] and PH.ui.APPS["home"] in alice.forms[-1].title, "/phone without a phone gives one and opens it")
 alice.inventory.items.append(Stack(PH.PHONE_ITEM))
-ph.buy(alice)
-ok(len(given) == 1, "no second phone while you have one")
+ph.command(alice)
+ok(gave == ["Alice"], "no second phone while you have one")
 
 # the home screen and its apps
 ui_app = lambda app: PH.ui.APP_MARK + "§" + PH.ui.APPS[app]
@@ -177,6 +178,21 @@ ok(all(a in labels for a in ("Community", "Biz", "Bank", "Delivery", "Camera", "
 ok("Delivery 1" in labels and ui_app("home") in home.title, "Delivery shows orders on the way; the home screen is the phone")
 button(home, "Biz")[1](alice); button(home, "Bank")[1](alice)
 ok(opened[-2:] == [("biz",), ("bank",)], "Biz and Bank open the business and bank menus")
+rows = [b[0][b[0].index(PH.ui.ROW) + len(PH.ui.ROW)] for b in home.buttons]
+ok(rows == sorted(rows) and max(rows.count(r) for r in rows) == 3 and all(PH.ui.ROW + r in home.title for r in set(rows)),
+   "icons come 3 to a row, and the title lists the rows")
+button(home, "Main Menu")[1](alice); button(home, "Mail")[1](alice); button(home, "Friends")[1](alice)
+ok(opened[-3:] == [("menu",), ("page", "mail"), ("page", "social")], "Main Menu, Mail and Friends open the Main Menu pages")
+ran = []
+plugin.finder = types.SimpleNamespace(allowed=lambda p, f: f[0] != "mod", run=lambda p, f: ran.append(f[0]), open=lambda p, back=None: ran.append("search"))
+ph.command(alice)
+home2 = alice.forms[-1]
+names = [b[0].split(PH.ui.ROW)[0] for b in home2.buttons]
+ok(all(n in names for n in ("Search", "Jobs", "Cars", "Homes", "My Plot", "Shop", "Quests", "Pets", "Minigames", "Help")) and "Staff" not in names,
+   "the home screen has an app for most things; Staff only for staff")
+button(home2, "Jobs")[1](alice); button(home2, "Cars")[1](alice); button(home2, "Search")[1](alice)
+ok(ran == ["jobs", "car", "search"], "apps open the same way Search opens them")
+del plugin.finder
 used = types.SimpleNamespace(item=Stack(PH.PHONE_ITEM), player=alice, is_cancelled=False)
 n = len(alice.forms)
 ok(ph.on_use(used) and used.is_cancelled and len(alice.forms) == n + 1, "using the Phone item opens it")

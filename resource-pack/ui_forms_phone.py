@@ -15,7 +15,7 @@
 #   §p§u§a             a big pill button (the real apps' main button)
 #   §p§v               the part above the quick actions (the balance card); everything else goes below them
 #   no marker          buttons are rows (icon, two lines, chevron); labels are plain lines; headers are big lines
-# The phone's home screen (app "home") is the clock and a grid of the app icons, 3 across (up to 12).
+# The phone's home screen (app "home") is the clock and the app icons, 3 to a row (§p§r§<row> on each icon and in the title).
 # Menus and input forms both work this way. Forms without the marker look exactly as before.
 import json
 import os
@@ -33,6 +33,7 @@ APPS = {"bank": "b", "biz": "d", "community": "c", "delivery": "6", "gov": "g", 
         "search": "9", "start": "5", "home": "h"}
 LOOKS = {"bank": "1", "biz": "2", "site": "3"}
 MARK, LOOK, PART, ZONE = "\u00a7p\u00a7h", "\u00a7p\u00a7w", "\u00a7p\u00a7u", "\u00a7p\u00a7v"
+ROW, HOME_ROWS = "\u00a7p\u00a7r", "123456789abcdef"   # home screen rows (ui.ROW, Phone.ROWS)
 SMOOTH = {"font_type": "smooth", "shadow": False}
 WHITE, GREY, DARK = [1, 1, 1], [0.66, 0.69, 0.82], [0.07, 0.07, 0.1]
 ACCENT = {"bank": [0.31, 0.42, 1.0], "biz": [1.0, 0.36, 0.57], "site": [0.36, 0.55, 1.0]}
@@ -282,25 +283,36 @@ d["gsmp_ap_tabs"] = {"type": "panel", "size": ["100%", 28], "controls": [{"tabs"
                                                                                       anchor_to="bottom_middle")}]}
 
 # ---------- the home screen ----------
-d["gsmp_app_tile"] = {"type": "panel", "size": ["33.3%", 46], "controls": [
-    {"button@common.button": {"$pressed_button_name": "button.form_button_click", "size": [40, 45], "anchor_from": "top_middle",
-                              "anchor_to": "top_middle", "sound_name": "random.click",
-                              "bindings": [{"binding_type": "collection_details", "binding_collection_name": "form_buttons"}],
-                              "controls": [
-        {"default": {"type": "panel", "size": ["100%", "100%"]}},
-        {"hover": img("textures/ui/gsmp_app_hover")}, {"pressed": img("textures/ui/gsmp_app_press")}]}},
-    {"icon": img("", (28, 28), offset=[0, 3], anchor_from="top_middle", anchor_to="top_middle", layer=3, bindings=ICON_B)},
-    {"name": label("#form_button_text", [0.93, 0.94, 1], 0.72, "center", ("100% - 2px", 10), offset=[0, 33], anchor_from="top_middle",
-                   anchor_to="top_middle", layer=3, bindings=TEXT_B)}]}
+def app_tile(r):
+    return {"type": "panel", "size": ["33.3%", 46], "bindings": item_when(has(ROW + "\u00a7" + r, "#form_button_text")), "controls": [
+        {"button@common.button": {"$pressed_button_name": "button.form_button_click", "size": [40, 45], "anchor_from": "top_middle",
+                                  "anchor_to": "top_middle", "sound_name": "random.click",
+                                  "bindings": [{"binding_type": "collection_details", "binding_collection_name": "form_buttons"}],
+                                  "controls": [
+            {"default": {"type": "panel", "size": ["100%", "100%"]}},
+            {"hover": img("textures/ui/gsmp_app_hover")}, {"pressed": img("textures/ui/gsmp_app_press")}]}},
+        {"icon": img("", (28, 28), offset=[0, 3], anchor_from="top_middle", anchor_to="top_middle", layer=3, bindings=ICON_B)},
+        {"name": label("#form_button_text", [0.93, 0.94, 1], 0.72, "center", ("100% - 2px", 10), offset=[0, 33], anchor_from="top_middle",
+                       anchor_to="top_middle", layer=3, bindings=TEXT_B)}]}
+
+
+# 2.191: no grid (it showed only some apps in the game): one row of up to 3 icons for each row marker in the title,
+# each row showing only the icons whose text has its row's marker (the plugin puts 3 in each row)
+for r in HOME_ROWS:
+    d[f"gsmp_app_tile_{r}"] = app_tile(r)
+    d[f"gsmp_app_row_{r}"] = stack([], "horizontal", ("100%", 46), factory={"name": "buttons", "control_ids": {"button": f"@server_form.gsmp_app_tile_{r}"}},
+                                   collection_name="form_buttons", bindings=[{"binding_name": "#form_button_contents", "binding_name_override": "#collection_length"},
+                                                                             {"binding_name": "#title_text"},
+                                                                             {"binding_type": "view", "source_property_name": has(ROW + "\u00a7" + r),
+                                                                              "target_property_name": "#visible"}])
 d["gsmp_phone_home"] = stack([
     {"gap": gap(4)},
     {"clock": label("#title_text", WHITE, 1.8, "center", ("100%", 19), bindings=[{"binding_name": "#title_text"}])},
     {"line": label("#form_text", [0.75, 0.78, 0.92], 0.85, "center", ("100% - 8px", "default"), bindings=[{"binding_name": "#form_text"}])},
     {"gap2": gap(8)},
-    {"apps": {"type": "grid", "size": ["100%", 184], "max_size": [260, 184], "anchor_from": "top_middle", "anchor_to": "top_middle",
-              "grid_dimensions": [3, 4], "grid_item_template": "server_form.gsmp_app_tile",
-              "grid_fill_direction": "horizontal", "collection_name": "form_buttons",
-              "bindings": [{"binding_name": "#form_button_length", "binding_name_override": "#maximum_grid_items"}]}},
+    {"apps": {"type": "panel", "size": ["100%", "100%c"], "controls": [
+        {"rows": stack([{f"row_{r}@server_form.gsmp_app_row_{r}": {}} for r in HOME_ROWS], size=("100%", "100%c"), max_size=[260, 2000],
+                       anchor_from="top_middle", anchor_to="top_middle")}]}},
     {"end": gap(6)}], size=("100% - 4px", "100%c"))
 d["gsmp_phone_home_scroll@common.scrolling_panel"] = {"anchor_to": "top_left", "anchor_from": "top_left", "$show_background": False,
                                                       "size": ["100%", "100%"], "$scrolling_content": "server_form.gsmp_phone_home",
