@@ -151,6 +151,9 @@ class Finder:
     def extra(self):
         """Features from other parts of the plugin that aren't a command (opened by a function)."""
         out = []
+        if getattr(self.plugin, "uniforms", None) is not None:
+            out.append(("@work", [], "Work shift", "Start or end a shift in your work uniform", "work shift uniform duty clock in out police chef cashier firefighter",
+                        I("shirt"), "Money and work"))
         np = getattr(self.plugin, "newplayer", None)
         if np is not None:
             out.append(("@firststeps", [], "First Steps", "A short guide: ID, job, bank account, home", "start new tutorial guide begin first steps help",
@@ -226,6 +229,8 @@ class Finder:
 
     def run(self, player, feature):
         cmd, args = feature[0], list(feature[1])
+        if cmd == "@work":
+            return self.plugin.uniforms.menu(player)
         if cmd == "@firststeps":
             return self.plugin.newplayer.open(player)
         if cmd in self.ASKS and not args:

@@ -2271,6 +2271,48 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
 - **Dumpling Treats:** the recipe (wheat, kelp and sugar) now shows in the recipe book once you have kelp.
 - **Needs the update:** this uses **blocks pack 1.0.76** (in the new GalaxySMP.mcaddon).`,
   },
+  {
+    id: "2026-12-24-car-dealerships",
+    title: "Car dealerships",
+    body: `You can now run your own car dealership.
+- **Open one:** buy a **Dealer Desk** at the DMV and place it in your showroom. Tap it to name the dealership, choose what you pay for used cars, and send sales to your company's bank account if you like.
+- **Stock the lot:** order new cars at 85% of the DMV price and set each car's price. A lot holds 12 cars.
+- **Test drives:** customers can take any car on the lot for a free 2-minute drive. They need a driver's license, and the car goes back by itself.
+- **Used cars:** players can sell their car to a dealership for its offer, and the dealership resells it.
+- **Needs the update:** this uses **icons pack 1.75.0** and **blocks pack 1.0.77** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.179.0**.`,
+  },
+  {
+    id: "2026-12-24-work-uniforms",
+    title: "Work uniforms for police, firefighters, chefs and cashiers",
+    body: `Jobs now come with a uniform. Open **Search** in the GalaxySMP Menu and pick **Work shift**, or use the Police menu if you're an officer, then start your shift.
+
+- **Four uniforms:** Police (cap, shirt with a badge, trousers and duty shoes), Firefighter (red helmet and a turnout coat with reflective stripes), Chef (chef's hat and jacket) and Cashier (store visor, polo with a name tag and khakis).
+- **Who can wear them:** police officers and chiefs, firefighters, and business employees whose job title says Chef, Cook or Cashier. Founders and Co-Founders can wear the chef and cashier uniforms.
+- **Your things are safe:** what you're wearing is put into safekeeping when the shift starts and goes back on when it ends. If you leave or the server restarts mid-shift, everything comes back the next time you join. The uniform stays on during the shift and gives no armor protection.
+
+- **Needs the update:** work uniforms need **GalaxyLink 2.180.0** and the new add-on (icons pack 1.76.0, blocks pack 1.0.78).`,
+  },
+  {
+    id: "2026-12-24-road-builder",
+    title: "City building: roads in one go",
+    body: "Our builders can now lay a complete road between two spots: lanes, center line, sidewalks and street signs. Roads that cross get an intersection with crosswalks and a corner sign, and roads follow gentle slopes. Expect the city streets to grow, and any plot next to a named street gets its address automatically. Needs the update: GalaxyLink 2.178.0 or newer.",
+  },
+  {
+    id: "2026-12-24-traffic",
+    title: "Traffic lights, speed limits and street lights",
+    body: "City roads now have working traffic lights, stop signs, speed limit signs and street lights that turn on at night. Watch your speed: go well over the limit and you get a warning first, then a speeding ticket. You can pay it or contest it in court with /police. The guide is in Community > #Support > Help Center: Streets, addresses and GPS. Needs the update: GalaxyLink 2.182.0 and the new add-on (icons pack 1.77.0, blocks pack 1.0.79).",
+  },
+  {
+    id: "2026-12-24-moving-day",
+    title: "Moving day: take your furniture to your new home",
+    body: `Moving to a new plot or apartment no longer means breaking and carrying every piece by hand. Open **/plot** and tap **Moving day**.
+- **Pack up a room:** stand in a room of your home and the furniture around you goes into moving boxes, 8 pieces a box. Beds and fridges go in whole, and a fridge's food goes into the box with it.
+- **Load a truck:** park a vehicle next to the boxes and load them. Each box takes one stack of cargo space, so a Pickup carries 9 boxes, a Box Truck 27 and a Semi Truck 54. Bigger moves can take more than one trip.
+- **Unpack:** drive to your new home, unload the boxes there and unpack them. Everything goes back to your inventory. If it's full, the rest waits in the box, so nothing is ever lost.
+- A vehicle with moving boxes in it can't be sold until they're unloaded.
+- **Needs the update:** this uses **GalaxyLink 2.181.0**. No new packs are needed.`,
+  },
+  // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
@@ -2654,11 +2696,6 @@ Your 2026 Wrapped and your past recaps all have the new design. Watch them at ga
     id: "2026-12-22-wrapped-year",
     title: "Galaxy Wrapped: finishing touches",
     body: "Galaxy Wrapped now opens with your year in big glossy pieces and a burst of light. Card titles and questions sit in bold white ovals, headlines are larger, and the share picture matches.",
-  },
-  {
-    id: "2026-12-24-road-builder",
-    title: "City building: roads in one go",
-    body: "Our builders can now lay a complete road between two spots: lanes, center line, sidewalks and street signs. Roads that cross get an intersection with crosswalks and a corner sign, and roads follow gentle slopes. Expect the city streets to grow, and any plot next to a named street gets its address automatically.",
   },
 ];
 

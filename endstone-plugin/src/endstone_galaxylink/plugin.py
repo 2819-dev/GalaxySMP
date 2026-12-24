@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.178.0"
+VERSION = "2.182.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -447,6 +447,8 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.streets import Streets
         self.streets = Streets(self)  # street signs, streets and addresses
         from endstone_galaxylink.roads import Roads
+        from endstone_galaxylink.traffic import Traffic
+        self.traffic = Traffic(self)  # traffic lights, stop signs, speed limits, street lights
         self.roads = Roads(self)  # the Road Builder (/street, operators)
         from endstone_galaxylink.editor import Editor
         self.editor = Editor(self)  # the Editor (/editor, operators): change many blocks at once, with undo
@@ -486,6 +488,8 @@ class GalaxyLink(Plugin):
         self.holidays = Holidays(self)  # holiday events all year: gifts, a holiday game, the Holiday Shop
         from endstone_galaxylink.fashion import Fashion
         self.fashion = Fashion(self)  # seasonal fashion: limited outfits sold in clothing stores
+        from endstone_galaxylink.uniforms import Uniforms
+        self.uniforms = Uniforms(self)  # work uniforms that go on with a shift (police, firefighters, chefs, cashiers)
         from endstone_galaxylink.cars import Cars
         self.cars = Cars(self)        # cars and the DMV (licenses, buying, keys, crashes, insurance, fuel)
         from endstone_galaxylink.fuel import Fuel
@@ -494,6 +498,11 @@ class GalaxyLink(Plugin):
         self.tuning = Tuning(self)    # tuning shops (Tuning Stations players own: engine, paint, horn)
         from endstone_galaxylink.freight import Freight
         self.freight = Freight(self)  # Loading Docks, cargo in trucks and freight jobs between businesses
+        from endstone_galaxylink.moving import Moving
+        self.moving = Moving(self)    # Moving day: furniture into boxes, into a truck, unpacked at the new home
+        from endstone_galaxylink.dealer import Dealers
+        self.dealers = Dealers(self)  # car dealerships: a lot of new and used cars, test drives
+        self.dealers.cleanup()
         from endstone_galaxylink.airport import Airports
         self.airports = Airports(self)  # airports staff set up: flights across the map
         from endstone_galaxylink.restaurants import Restaurants
@@ -546,9 +555,12 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("jobs.tick", self.jobs.tick), delay=100, period=100)
         self.server.scheduler.run_task(self, self._safe("fishing.tick", self.fishing.tick), delay=100, period=60)  # fishing tournament announcements
         self.server.scheduler.run_task(self, self._safe("servercontrol.tick", self.servercontrol.tick), delay=20, period=20)
+        self.server.scheduler.run_task(self, self._safe("uniforms.tick", self.uniforms.tick), delay=100, period=100)  # shifts end with the job; stray uniforms
         self.server.scheduler.run_task(self, self._safe("holidays.tick", self.holidays.tick), delay=20, period=20)  # midnight gifts, New Year
         self.server.scheduler.run_task(self, self._safe("legend.tick", self.legend.tick), delay=10, period=10)  # Beluga arrows, George's Armor
-        self.server.scheduler.run_task(self, self._safe("cars.tick", self.cars.tick), delay=40, period=10)  # drivers, strays
+        self.server.scheduler.run_task(self, self._safe("traffic.tick", self.traffic.tick), delay=120, period=20)
+        self.server.scheduler.run_task(self, self._safe("cars.tick", self.cars.tick), delay=40, period=10)
+        self.server.scheduler.run_task(self, self._safe("dealers.tick", self.dealers.tick), delay=60, period=20)  # test drives  # drivers, strays
         self.server.scheduler.run_task(self, self._safe("giant.tick", self.giant.tick), delay=20, period=1)  # players held by a giant
         self.server.scheduler.run_task(self, self._safe("giant.check_permissions", self.giant.check_permissions), delay=40, period=20)
         self.server.scheduler.run_task(self, self._safe("cosmetics.tick", self.cosmetics.tick), delay=TRAIL_TICKS, period=TRAIL_TICKS)
@@ -688,6 +700,7 @@ class GalaxyLink(Plugin):
                                   else f"§8[§a+§8] §7{player.name}")
         except Exception:
             pass
+        later(self, player, self.uniforms.on_join, 20)  # a work shift cut short (left or a restart): clothes back
         later(self, player, self.penguins.on_join, 40)  # normal speed and hearts (a fresh player object, only if they're still online)
         try:
             self.dungeons.on_join(player)   # logged off inside a dungeon: back to spawn
@@ -779,7 +792,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit", "gps.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "newplayer.on_quit", "roads.on_quit", "editor.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "newplayer.on_quit", "roads.on_quit", "traffic.on_quit", "editor.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -946,6 +959,8 @@ class GalaxyLink(Plugin):
             return
         if self.editor.on_break(event):  # the Editor Wand never breaks anything
             return
+        if self.traffic.on_break(event):  # traffic signs and lights come down through their menu
+            return
         if self.streets.on_break(event):  # a street sign comes down through its menu
             return
         self.registers.on_break(event)  # a set-up Cash Register: only its owner may remove it
@@ -955,6 +970,7 @@ class GalaxyLink(Plugin):
         self.fuel.on_break(event)  # a gas station's pump: only its owner may remove it
         self.tuning.on_break(event)  # a tuning shop's station: only its owner may remove it
         self.freight.on_break(event)  # a Loading Dock: only its owner, and only when it's empty
+        self.dealers.on_break(event)  # a Dealer Desk: only its owner, and only with an empty lot
         if event.cancelled:
             return
         self.plots.on_break(event)
@@ -991,11 +1007,14 @@ class GalaxyLink(Plugin):
             return
         if self.arcade.on_block(event, True):
             return
+        if self.traffic.on_place(event):  # only admins put up traffic signs and lights
+            return
         self.plots.on_place(event)
         self.blocklog.log_place(event)
         if not event.cancelled:
             self.police.on_place(event)  # police and court furniture registers itself
             self.logosigns.on_placed(event)  # a Logo Sign, Banner or Hanging Sign asks what goes on it
+            self.traffic.on_placed(event)  # traffic signs and lights get their poles
             self.streets.on_placed(event)  # a Street Sign asks for its name
             self.furniture.on_placed(event)  # a Bed's head or a Fridge's top half
             self.pets.care.on_placed(event)  # Pet Beds and Food Bowls are remembered for the pets
@@ -1032,6 +1051,8 @@ class GalaxyLink(Plugin):
             return
         if self.logosigns.on_interact(event):  # Logo Signs: tap to change (nobody can turn or empty the frames)
             return
+        if self.traffic.on_interact(event):  # traffic lights, speed limit signs, street lights
+            return
         if self.streets.on_interact(event):  # street signs: tap the pole to change them
             return
         if self.registers.on_interact(event):  # Cash Registers (shop checkout, cashiers)
@@ -1052,6 +1073,8 @@ class GalaxyLink(Plugin):
             return
         if self.freight.on_interact(event):  # Loading Docks (freight)
             return
+        if self.dealers.on_interact(event):  # Dealer Desks (car dealerships)
+            return
         if self.elevators.on_interact(event):  # call buttons and the floor panel
             return
         if self.potm.on_interact(event):  # Voting Computers (Player of the Month)
@@ -1071,6 +1094,7 @@ class GalaxyLink(Plugin):
         self.buildcontest.on_explode(event)
         self.logosigns.on_explode(event)
         self.streets.on_explode(event)
+        self.traffic.on_explode(event)
         self.plots.on_explode(event)
 
     @event_handler
@@ -1078,6 +1102,7 @@ class GalaxyLink(Plugin):
         self.buildcontest.on_explode(event)
         self.logosigns.on_explode(event)
         self.streets.on_explode(event)
+        self.traffic.on_explode(event)
         self.plots.on_explode(event)
 
     if BlockPistonExtendEvent is not None:

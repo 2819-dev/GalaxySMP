@@ -919,6 +919,9 @@ class Plots:
         if getattr(self.plugin, "teleports", None):
             form.add_button(ui.button("Go home", "Teleport to the apartment"), icon="textures/ui/gsmp_mi_home",
                             on_click=lambda p: self.plugin.teleports.go(p, lambda: {"dim": plot["dim"], "x": center[0] + 0.5, "y": center[1], "z": center[2] + 0.5}, self.label(plot)))
+        if getattr(self.plugin, "moving", None):
+            form.add_button(ui.button("Moving day", "Pack furniture into boxes and move it by truck"), icon="textures/ui/gsmp_mi_box",
+                            on_click=lambda p: self.plugin.moving.menu(p))
         form.add_button(ui.button("Move out", "Stop living here", "§c"), icon="textures/ui/gsmp_mi_door",
                         on_click=lambda p: self.remove_roommate(p, pid, str(p.xuid)))
         ui.close(form)
@@ -1317,6 +1320,9 @@ class Plots:
         mine = self.owned(player.xuid)
         homes = self.roommate_of(player.xuid)
         if not mine and not homes:
+            moving = getattr(self.plugin, "moving", None)
+            if moving is not None and moving.mine(player.xuid):
+                return moving.menu(player)   # moved out with boxes still to unpack
             player.send_message("§eYou don't have a plot yet. §7Claim one with a Plot Claiming Shovel (/plot shovel).")
             return
         if len(mine) + len(homes) == 1:
@@ -1379,6 +1385,9 @@ class Plots:
                 form.add_button(ui.button("Upgrade plot", "Make it wider, longer or taller"), icon="textures/ui/gsmp_mi_up", on_click=lambda p: pp.upgrade_menu(p, pid))
             if not plot.get("lease"):   # a rented apartment isn't the renter's to sell
                 form.add_button(ui.button("Sell or rent", "List it in the Marketplace"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: pp.listing_menu(p, pid))
+        if getattr(self.plugin, "moving", None):
+            form.add_button(ui.button("Moving day", "Pack furniture into boxes and move it by truck"), icon="textures/ui/gsmp_mi_box",
+                            on_click=lambda p: self.plugin.moving.menu(p))
         form.add_button(ui.button("Move out" if plot.get("lease") else f"Unclaim {self.kind_word(plot)}", "Deletes everything and frees it", "§c"),
                         icon="textures/ui/gsmp_mi_trash", on_click=lambda p: self.confirm_unclaim(p, pid))
         ui.close(form)
