@@ -11,7 +11,8 @@
 #   - File Browser at https://files.galaxymc.us (behind Caddy, which gets the HTTPS certificate) so the
 #     owner can upload the GalaxyLink plugin and edit files from a phone, like the BisectHosting file manager.
 #   - A firewall (SSH, web, Bedrock UDP 19132/19133), 2 GB of swap on small plans, automatic security updates.
-#   - The "gsmp" command: gsmp cmd <command> | gsmp log | gsmp restart | gsmp update | gsmp status
+#   - The "gsmp" command: gsmp cmd <command> | log | restart | update | status | import [--test] | check
+#     (gsmp import copies the whole old BisectHosting server here over SFTP; gsmp check shows what arrived)
 #
 # World backups are already made every night by the GalaxyLink plugin and kept on galaxymc.us,
 # so restoring the old world is done from Control Panel > Server control > Backups.
@@ -39,7 +40,7 @@ say "Updating Ubuntu and installing what the server needs (a few minutes)"
 apt-get update -q
 apt-get -y -q -o Dpkg::Options::=--force-confold upgrade
 apt-get -y -q install python3 python3-venv python3-pip curl ca-certificates unzip ufw unattended-upgrades \
-  debian-keyring debian-archive-keyring apt-transport-https gnupg
+  debian-keyring debian-archive-keyring apt-transport-https gnupg lftp rsync sqlite3
 
 say "Turning on automatic security updates"
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
@@ -127,10 +128,89 @@ case "\${1:-}" in
   status)  systemctl status galaxysmp --no-pager | head -5; free -h | head -2 ;;
   update)  v="\${2:-}"; sudo -u $SVC_USER $BASE/venv/bin/pip install -q --upgrade "endstone\${v:+==\$v}"
            echo "Endstone is now \$($BASE/venv/bin/endstone --version)."; sudo systemctl restart galaxysmp ;;
-  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version]" ;;
+  import)  shift; sudo /usr/local/bin/gsmp-import "\$@" ;;
+  check)   sudo /usr/local/bin/gsmp-check ;;
+  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version] | import [--test] | check" ;;
 esac
 EOF
 chmod 755 /usr/local/bin/gsmp
+
+# gsmp import: copies the old server (BisectHosting) here over SFTP. gsmp check: shows what arrived.
+cat > /usr/local/bin/gsmp-import <<'EOF'
+#!/usr/bin/env bash
+# Copies the whole old server folder from BisectHosting (SFTP) into this server, then starts it.
+#   gsmp import --test   practice run: everything except the plugin .whl files, so nothing reports to galaxymc.us
+#   gsmp import          the real move: run it only after the old server is STOPPED in the BisectHosting panel
+# Comes over unchanged: the world (map, player inventories, game rules and experiments live in level.dat), the plugin's
+# data folder (economy.db: money, plots, homes, shops, auction house, cars... and its config), allowlist.json,
+# permissions.json (operators), server.properties, endstone.toml, add-on packs, plugins.
+# Changed on purpose in server.properties: the ports (19132/19133, Bisect used its own port) and allow-list/online-mode on.
+# Left out: the Bedrock program and Mojang's own packs (this server has its own, newer copies), logs, old backup zips.
+set -euo pipefail
+BASE=/srv/galaxysmp; SERVER="$BASE/server"; SVC_USER=galaxysmp
+TEST=0; [ "${1:-}" = --test ] && TEST=1
+[ "$(id -u)" = 0 ] || { echo "Run it as: gsmp import"; exit 1; }
+if [ $TEST = 0 ]; then
+  echo "This is the REAL move. The old server must be STOPPED in the BisectHosting panel first,"
+  echo "or both servers would report to galaxymc.us at the same time."
+  read -r -p "Is the BisectHosting server stopped? (yes/no) " ok </dev/tty
+  [ "$ok" = yes ] || { echo "Nothing was changed."; exit 1; }
+fi
+echo "Find these in the BisectHosting panel under SFTP details (or Settings > SFTP)."
+read -r -p "SFTP address (e.g. sftp://xyz.bisecthosting.com:2022): " ADDR </dev/tty
+read -r -p "SFTP username: " USERN </dev/tty
+read -r -s -p "SFTP password (it doesn't show while you type): " PASS </dev/tty; echo
+ADDR="${ADDR#sftp://}"; HOST="${ADDR%%:*}"; PORT=22; [ "$HOST" != "$ADDR" ] && PORT="${ADDR##*:}"
+STAMP="$(date +%Y%m%d-%H%M)"; STAGE="$BASE/import-$STAMP"; mkdir -p "$STAGE"
+X="-x '(^|/)(behavior|resource)_packs/(vanilla|chemistry|experimental|editor)[^/]*/'"
+X="$X -x '(^|/)(definitions|backups|logs|crash_reports|\.cache|\.local|\.venv|venv)/'"
+X="$X -x '(^|/)bedrock_server[^/]*\$' -x '\.so(\.[0-9]+)*\$' -x '(^|/)(release-notes\.txt|bedrock_server_how_to\.html)\$'"
+[ $TEST = 1 ] && X="$X -x '(^|/)plugins/[^/]+\.whl\$'"
+echo "Copying from $HOST (a big world can take 10+ minutes)..."
+export LFTP_PASSWORD="$PASS"
+lftp -e "set sftp:auto-confirm yes; set net:max-retries 3; set net:timeout 30; open --env-password -u '$USERN' -p $PORT sftp://$HOST; mirror --parallel=4 --verbose=1 $X . '$STAGE'; bye"
+unset LFTP_PASSWORD
+FOUND="$(find "$STAGE" -maxdepth 3 -name server.properties -printf '%d %p\n' | sort -n | head -1 | cut -d' ' -f2-)"
+[ -n "$FOUND" ] || { echo "No server.properties came over, so this isn't the server folder. Nothing was changed. (Copy kept in $STAGE)"; exit 1; }
+ROOT="$(dirname "$FOUND")"
+[ -d "$ROOT/worlds" ] || { echo "No worlds folder came over. Nothing was changed. (Copy kept in $STAGE)"; exit 1; }
+echo "Stopping this server and putting the old server's files in place..."
+systemctl stop galaxysmp
+tar -C "$BASE" -czf "$BASE/server-before-import-$STAMP.tgz" --exclude='server/bedrock_server' server 2>/dev/null || true
+rsync -a "$ROOT"/ "$SERVER"/
+P="$SERVER/server.properties"
+for kv in server-port=19132 server-portv6=19133 allow-list=true online-mode=true; do
+  k="${kv%%=*}"; if grep -q "^$k=" "$P"; then sed -i "s/^$k=.*/$kv/" "$P"; else echo "$kv" >> "$P"; fi
+done
+chown -R "$SVC_USER:$SVC_USER" "$BASE"
+systemctl start galaxysmp
+echo; echo "Done. The copy is also kept in $STAGE."
+[ $TEST = 1 ] && echo "Practice run: no plugin, so nothing reports to galaxymc.us. The real move later copies everything again."
+echo "Wait a minute, then run: gsmp check"
+EOF
+chmod 755 /usr/local/bin/gsmp-import
+
+cat > /usr/local/bin/gsmp-check <<'EOF'
+#!/usr/bin/env bash
+# What's on this server now: compare the numbers with the old server / the website.
+S=/srv/galaxysmp/server
+lvl="$(grep '^level-name=' "$S/server.properties" | cut -d= -f2-)"
+echo "Server running : $(systemctl is-active galaxysmp)"
+echo "World          : worlds/$lvl  ($(du -sh "$S/worlds/$lvl" 2>/dev/null | cut -f1 || echo MISSING))"
+echo "Allowlist      : $(python3 -c "import json;print(len(json.load(open('$S/allowlist.json'))))" 2>/dev/null || echo 0) players"
+echo "Operators      : $(python3 -c "import json;print(sum(1 for p in json.load(open('$S/permissions.json')) if p.get('permission')=='operator'))" 2>/dev/null || echo 0)"
+echo "Plugins        : $(ls "$S/plugins"/*.whl 2>/dev/null | xargs -rn1 basename | tr '\n' ' ')"
+db="$(find "$S/plugins" -name economy.db 2>/dev/null | head -1)"
+if [ -n "$db" ]; then
+  for t in balances plots homes shop_chests ah warps cars; do
+    printf '%-15s: %s\n' "$t" "$(sqlite3 "file:$db?mode=ro" "SELECT COUNT(*) FROM $t" 2>/dev/null || echo '-')"
+  done
+else
+  echo "economy.db     : MISSING (money, plots and shops would start empty)"
+fi
+echo "Settings       : $(grep -E '^(gamemode|difficulty|max-players|level-name)=' "$S/server.properties" | tr '\n' ' ')"
+EOF
+chmod 755 /usr/local/bin/gsmp-check
 
 say "Installing File Browser ($FILES_DOMAIN)"
 if ! command -v filebrowser >/dev/null; then
