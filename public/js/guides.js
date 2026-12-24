@@ -23,7 +23,8 @@ export const GUIDES = [
 
 ## First steps
 - **/guide** shows the rules and every command.
-- **/daily** gives you a reward each day, and **/quests** has 3 new quests every day.
+- **Search** in the GalaxySMP Menu (the compass in your last hotbar slot) finds any feature: type a word like bank, car or job.
+- **/daily** gives you a reward each day, and **Quests** (in Search) has 3 new quests every day.
 - Need help? **/support** in game, or open a ticket in #Support.` },
   { id: "rules", group: "Getting started", icon: "shield", title: "Rules and staying safe",
     summary: "Be kind, play fair and keep personal details private.",
@@ -42,16 +43,34 @@ If you think a ban or mute was a mistake, send an appeal from the **Ban appeals*
     keywords: "commands home sethome tpa teleport spawn back homes",
     body: `## Getting around
 - **/spawn**: back to spawn.
-- **/sethome** and **/home**: save a spot and go back to it. **/homes** lists them. More homes come with Galaxy+ and Pro+.
+- **/sethome** and **/home**: save a spot and go back to it. **Servers, Homes & Warps** in the GalaxySMP Menu lists them. More homes come with Galaxy+ and Pro+.
 - **/tpa <player>**: ask to teleport to a friend. **/tpahere** asks them to come to you. **/tpaccept** or **/tpdeny** to answer.
 - **/back**: return to where you died or last teleported from.
 
 ## Handy ones
 - **/profile <player>**: anyone's profile, online or not.
-- **/stats** and **/achievements**: your progress.
+- **Stats** and **Achievements** (in Search): your progress.
 - **/map**: a map item that shows the area around you.
 
 The Help Center below has the full list under **All commands**.` },
+
+  { id: "search", group: "Getting started", icon: "compass", title: "Search: find anything",
+    summary: "Find any feature from the GalaxySMP Menu or your phone, without typing commands.",
+    keywords: "search find menu compass phone feature commands where how open",
+    body: `You don't need to remember commands. **Search** finds any feature and opens it.
+
+## Where it is
+- **GalaxySMP Menu:** use the compass in your last hotbar slot (or type **/menu**), then tap **Search**.
+- **Phone:** the first app on the home screen.
+- **Help menu:** **/guide** has a Search button too.
+
+## How to use it
+- Tap **Search** and type a word, like **bank**, **car**, **job**, **fish** or **home**. Tap a result to open it.
+- Or browse the groups: Getting around, Money and work, City life, Friends and fun, You, and Help.
+- Things that need a name or amount, like paying a player or sending a message, ask for it in a short form.
+
+## Fewer commands
+Some commands are now only in Search and the menus: your homes list, quests, achievements, stats, skills, cosmetics, your membership, the server goal and the richest players. Everything works the same. You just open it from Search instead of typing it.` },
 
   // ---------- Money and business ----------
   { id: "money", group: "Money and business", icon: "coins", title: "Money, jobs and selling",
@@ -59,7 +78,7 @@ The Help Center below has the full list under **All commands**.` },
     keywords: "money earn jobs sell shop auction ah trade trades swap gift offer pay baltop daily quests cash fisher pilot shop demand limit skills levels rest bonus teamwork bounty bounties world event merchant boom crash frenzy",
     body: `## Earning
 - **/jobs**: pick a job (Miner, Lumberjack, Farmer, Hunter, Digger, Builder, Fisher, or Pilot with a Pilot license) and get paid while you play. Each job pays up to **$300 a day**.
-- **/daily** and **/quests**: daily rewards and three quests a day ($15, $35 and $75). The three quests always come from different parts of the server, like fishing, a restaurant dish, a drive or a dungeon.
+- **/daily** and **Quests** (in Search): daily rewards and three quests a day ($15, $35 and $75). The three quests always come from different parts of the server, like fishing, a restaurant dish, a drive or a dungeon.
 - **/sell**: sell items to the server shop. **/shop** buys and sells by category.
 - **Shop demand:** the server shop pays full price for your first **$400** of sales each day, half price up to $1,500, then a fifth. **/sell** shows where you are. Selling to players (shop chests, the Auction House, the Farmers Market) is never limited.
 - **/ah**: the Auction House. **/ah sell <price>** lists the item in your hand for 48 hours.
@@ -80,7 +99,7 @@ Prices follow one scale: an hour of mixed play earns about **$250**, and a week 
 - **A month or more**: a Sports Car ($8,000), an elytra ($30,000), a beacon ($20,000).
 
 ## Skills
-**/skills** shows five skills that grow from what you do, whatever your job: **Mining** (Haste from level 10), **Farming** (a chance of an extra crop), **Cooking** (food fills more), **Driving** (less fuel) and **Fishing** (a chance of a bonus fish). Levels go from 1 to 20.
+**Skills** (in Search) shows five skills that grow from what you do, whatever your job: **Mining** (Haste from level 10), **Farming** (a chance of an extra crop), **Cooking** (food fills more), **Driving** (less fuel) and **Fishing** (a chance of a bonus fish). Levels go from 1 to 20.
 
 ## Rest bonus
 Back after 3 or more days away? Your first hour pays **+50%** job pay (on top of the daily limit) and **double skill XP**.
@@ -90,7 +109,7 @@ Every few hours something happens for a while: a **Traveling Merchant** (**/merc
 
 ## Paying people
 - **/pay <player> <amount>** sends money. You can type 2.5k for $2,500.
-- **/money** shows your cash and **/baltop** the richest players.
+- **/money** shows your cash, and **Richest players** in Search shows the top.
 
 Cash is what you carry in game. Your bank account is separate: see the **Galaxy Bank** guide.` },
   { id: "bank", group: "Money and business", icon: "bank", title: "Galaxy Bank, cards and credit",
@@ -611,7 +630,7 @@ Add GalaxySMP to your home screen for the app version, with phone notifications.
     summary: "Galaxy+ and Pro+, ranks, crates and gift cards.",
     keywords: "store buy rank galaxy+ pro+ plan subscription crate key gift card donate",
     body: `- The **Store** sells ranks, crate keys, cosmetics and gift cards.
-- **Galaxy+** and **Pro+** are monthly plans with perks like more homes, hosting minigames and chat pictures. **/plan** shows yours.
+- **Galaxy+** and **Pro+** are monthly plans with perks like more homes, hosting minigames and chat pictures. **My membership** in Search shows yours.
 - Crate odds are listed on the **Crate Odds** page.
 - Gift cards can be sent to a friend.` },
 ];

@@ -363,7 +363,7 @@ class Teleports:
         limit = self.max_homes(player)
         if name not in existing and len(existing) >= limit and not player.is_op:
             more = "" if limit >= 10 else " §7More homes come with Galaxy+ and Pro+ (galaxymc.us/store)."
-            player.send_message(f"§cYou can have up to {limit} home{'s' if limit != 1 else ''}. §7Delete one with /delhome <name>.{more}")
+            player.send_message(f"§cYou can have up to {limit} home{'s' if limit != 1 else ''}. §7Delete one in the GalaxySMP Menu > Servers, Homes & Warps.{more}")
             return
         self.db.execute("INSERT OR REPLACE INTO homes (xuid, name, data) VALUES (?, ?, ?)",
                         (str(player.xuid), name, json.dumps(where(player))))
