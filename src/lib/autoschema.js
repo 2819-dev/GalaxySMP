@@ -1364,6 +1364,10 @@ export const PENDING = [
     "ALTER TABLE gov_notices ADD COLUMN IF NOT EXISTS until timestamptz",
     "INSERT INTO schema_migrations (version) VALUES ('0172_gov_alerts') ON CONFLICT DO NOTHING",
   ]],
+  ["0173_first_steps", [
+    "ALTER TABLE players ADD COLUMN IF NOT EXISTS first_steps jsonb",
+    "INSERT INTO schema_migrations (version) VALUES ('0173_first_steps') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

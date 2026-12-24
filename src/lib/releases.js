@@ -2206,6 +2206,20 @@ Your pets keep their names, levels and homes.
 - **Help:** "Ask staff for help" moved from the Main Menu into Search.
 - **Needs the update:** this uses **icons pack 1.71.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.174.0**.`,
   },
+  {
+    id: "2026-12-24-first-steps",
+    title: "First Steps: a guided start for new players",
+    body: `New players now get a short guide that takes them from their first join to a life in the city. Arriving with the next server update (GalaxyLink 2.176.0):
+
+- **Four steps:** get an ID, start a first job, open a bank account and find a home. Do them in any order, or skip any of them.
+- **A phone to start with.** First Steps is the first app on it, and a bar at the top of the screen shows what to do next.
+- **GPS leads the way** to the DMV, an ATM or a free plot, and tells you what to do when you get there.
+- **Tools for your first job** are included.
+- **Rewards:** $50 for each step, and $250 more for doing all four.
+- **Fixed:** the bed in the starter kit now arrives. New players weren't getting it.
+
+Already playing? Open First Steps from the Help menu to see what you haven't done yet. The rewards are for new players.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

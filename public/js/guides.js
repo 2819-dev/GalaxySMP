@@ -22,10 +22,34 @@ export const GUIDES = [
 - In game, type **/link** with the code. Your money, town, work and rank now show on the website.
 
 ## First steps
+- Your first join starts **First Steps**: a short guide to an ID, a job, a bank account and a home. See the **First Steps for new players** guide.
 - **/guide** shows the rules and every command.
 - **Search** in the GalaxySMP Menu (the compass in your last hotbar slot) finds any feature: type a word like bank, car or job.
 - **/daily** gives you a reward each day, and **Quests** (in Search) has 3 new quests every day.
 - Need help? **/support** in game, or open a ticket in #Support.` },
+  { id: "first-steps", group: "Getting started", icon: "sparkles", title: "First Steps for new players",
+    summary: "Your first day: an ID, a job, a bank account and a home.",
+    keywords: "first steps new player start begin tutorial guide onboarding id job bank account home plot apartment phone help",
+    body: `The first time you join, you get a **phone** and a short guide called **First Steps**. It takes you from joining to a life in the city.
+
+## The four steps
+- **Get your ID** at the DMV. It costs $25.
+- **Start your first job.** Your first job is free and comes with the tools it needs. The step is done when you earn your first pay.
+- **Open your bank account.** Link your website account, then deposit any amount.
+- **Find a home.** Claim a free plot or an apartment, or save a spot in the wild as your home.
+
+You can do them in any order, and skip any of them.
+
+## Finding your way
+- A bar at the top of the screen shows your next step.
+- **First Steps** is the first app on your phone while you're working on it. It's also in the Help menu.
+- When a step is at a place, tap **Take me to...** and GPS shows the way.
+
+## Rewards
+New players earn **$50 for each step** and **$250** more for doing all four. If you joined before First Steps existed you can still open it from the Help menu, without the rewards.
+
+## For staff
+Give an NPC the **First Steps** action to make a guide at spawn. The steps use your DMV clerk, ATMs, bank counters and free plots when they exist. Without a DMV clerk or an ATM, players get the ID or open the bank right on the page.` },
   { id: "rules", group: "Getting started", icon: "shield", title: "Rules and staying safe",
     summary: "Be kind, play fair and keep personal details private.",
     keywords: "rules ban mute report safety grief cheat swear personal information appeal",

@@ -46,6 +46,9 @@ class HelpMenu:
             ui.intro("Everything you need, in one place."),
             f"§7{online} player{'s' if online != 1 else ''} online now.  Type §f/menu§7 any time for the Main Menu.",
         ]))
+        first = getattr(self.plugin, "newplayer", None)
+        if first is not None:
+            form.add_button(ui.button("First Steps", "An ID, a job, a bank account and a home"), icon="textures/ui/gsmp_mi_star", on_click=first.open)
         finder = getattr(self.plugin, "finder", None)
         if finder is not None:
             form.add_button(ui.button("Search", "Find any feature: bank, car, jobs..."), icon="textures/ui/gsmp_mi_search",

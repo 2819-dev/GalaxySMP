@@ -32,6 +32,13 @@ const ONLINE_SECONDS = 150;
 const STREAK_MILESTONES = [30, 50, 100, 200, 365];
 const n = (v) => Math.max(0, Math.round(Number(v) || 0));
 
+// First Steps in game (newplayer.py): which steps are done, as stored in players.first_steps
+export function firstSteps(v) {
+  if (!v || typeof v !== "object" || !Array.isArray(v.done)) return null;
+  const total = Math.max(1, Math.min(10, Math.round(Number(v.total) || 4)));
+  return JSON.stringify({ done: v.done.map((k) => String(k).slice(0, 20)).slice(0, total), total, finished: Boolean(v.finished) });
+}
+
 // ---------- from the server (through the live connection) ----------
 export async function recordStats(env, list, online) {
   const players = (Array.isArray(list) ? list : []).filter((p) => p && /^\d{1,20}$/.test(String(p.xuid || ""))).slice(0, 500);
@@ -67,7 +74,8 @@ export async function recordStats(env, list, online) {
           last_daily = coalesce(${/^\d{4}-\d{2}-\d{2}$/.test(String(p.lastDaily || "")) ? p.lastDaily : null}::date, players.last_daily),
           freezes = coalesce(${p.freezes == null ? null : n(p.freezes)}::int, players.freezes),
           streak_log = coalesce(${p.streakLog && typeof p.streakLog === "object" ? JSON.stringify(Object.fromEntries(Object.entries(p.streakLog)
-            .filter(([d, v]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && ["played", "frozen"].includes(v)).slice(-21))) : null}::jsonb, players.streak_log)`;
+            .filter(([d, v]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && ["played", "frozen"].includes(v)).slice(-21))) : null}::jsonb, players.streak_log),
+          first_steps = coalesce(${firstSteps(p.firstSteps)}::jsonb, players.first_steps)`;
     }));
   }
   // streak milestones go on #Timeline (once per streak: the dedupe key has the day it was reached)

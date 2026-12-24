@@ -757,6 +757,7 @@ class Progress:
                 "kills": s["kills"], "deaths": s["deaths"], "quests": s["quests"], "streak": s["streak"], "best": s["best_streak"],
                 "achievements": sorted(s["achievements"].keys()), "lastDaily": s.get("last_daily"),
                 "freezes": int(s.get("freezes", 0)), "streakLog": dict(sorted((s.get("streak_log") or {}).items())[-21:]),
+                "firstSteps": self.plugin.newplayer.summary(xuid),
                 "bedwars": {k: int(s.get(f"bw_{k}", 0)) for k in ("games", "wins", "kills", "finals", "beds")},
                 "pvp": {"kills": int(s.get("pvp_kills", 0)), "deaths": int(s.get("pvp_deaths", 0)), "wins": int(s.get("pvp_wins", 0)),
                         "losses": int(s.get("pvp_losses", 0)), "bestStreak": int(s.get("pvp_best_streak", 0)), "rating": int(s.get("pvp_rating", 0)),

@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.174.0"
+VERSION = "2.176.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -447,6 +447,8 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.gps import Gps
         self.gps = Gps(self)  # /gps: the way to an address or place
         from endstone_galaxylink.potm import PlayerOfTheMonth
+        from endstone_galaxylink.newplayer import NewPlayer
+        self.newplayer = NewPlayer(self)  # First Steps: the guided start (ID, job, bank, home)
         self.potm = PlayerOfTheMonth(self)  # Player of the Month: Voting Computers
         from endstone_galaxylink.dms import DirectMessages
         self.dms = DirectMessages(self)
@@ -524,6 +526,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("logosigns.tick", self.logosigns.tick), delay=260, period=10)
         self.server.scheduler.run_task(self, self._safe("streets.tick", self.streets.tick), delay=300, period=200)
         self.server.scheduler.run_task(self, self._safe("gps.tick", self.gps.tick), delay=60, period=10)
+        self.server.scheduler.run_task(self, self._safe("newplayer.tick", self.newplayer.tick), delay=70, period=20)
         self.server.scheduler.run_task(self, self._safe("phone.tick", self.phone.tick), delay=40, period=1)  # photos being taken
         self.server.scheduler.run_task(self, self._safe("parkour.tick", self.parkour.tick), delay=40, period=4)
         self.server.scheduler.run_task(self, self._safe("arcade.tick", self.arcade.tick), delay=40, period=5)  # Spleef and races
@@ -730,8 +733,10 @@ class GalaxyLink(Plugin):
         if brand_new:  # very first join: welcome kit (after the welcome screen)
             if welcomed:
                 self.welcome.after(player, self.servercontrol.welcome)
+                self.welcome.after(player, self.newplayer.begin)   # First Steps: ID, job, bank, home
             else:
                 later(self, player, self.servercontrol.welcome, 40)
+                later(self, player, self.newplayer.begin, 45)
         self.shopchests.on_join(player)
         self.elevators.check_tool(player)
         self.cosmetics.on_join(player)
@@ -765,7 +770,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit", "gps.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "newplayer.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)

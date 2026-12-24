@@ -11,11 +11,14 @@ const SHOW_DAYS = 30;
 async function steps(sql, user) {
   const [r] = await sql`
     SELECT u.created_at, u.checklist_claimed_at, (u.bio IS NOT NULL OR cardinality(coalesce(u.interests, '{}')) > 0) AS profile,
-           p.xuid, p.gamertag, p.last_daily IS NOT NULL AS daily, coalesce(p.quests_done, 0) > 0 AS quest, coalesce(p.playtime_s, 0) >= 3600 AS hour,
+           p.xuid, p.gamertag, p.first_steps, p.last_daily IS NOT NULL AS daily, coalesce(p.quests_done, 0) > 0 AS quest, coalesce(p.playtime_s, 0) >= 3600 AS hour,
            EXISTS (SELECT 1 FROM messages m WHERE m.user_id = u.id AND m.deleted_at IS NULL) AS chatted,
            EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = u.id) AS notifications
       FROM users u LEFT JOIN players p ON p.uuid = u.mc_uuid WHERE u.id = ${user.id}`;
+  const first = r.first_steps;   // null for anyone who joined before First Steps existed: then it isn't on the list
   const list = [
+    ...(first ? [{ id: "first", title: "Finish First Steps in game", done: Boolean(first.finished),
+      hint: `Open First Steps on your phone in game: an ID, a job, a bank account and a home. ${first.done.length} of ${first.total} done.` }] : []),
     { id: "daily", title: "Claim your daily reward", hint: "Type /daily in game.", done: r.daily },
     { id: "quest", title: "Finish a quest", hint: "Type /quests in game to see today's quests.", done: r.quest },
     { id: "hour", title: "Play for an hour", hint: "Explore, build, or try a minigame.", done: r.hour },
