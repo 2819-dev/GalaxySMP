@@ -118,7 +118,8 @@ class Government:
     def home(self, player, d):
         g = d.get("government")
         if not g:
-            return ui.say(player, "info", "There's no government yet.")
+            return ui.empty_page(self.plugin, player, "gov", "Government", "Agencies, laws, petitions and your papers",
+                                 ["§fThere's no government yet.", "§7When staff start one, its agencies, laws and votes show up here."])
         me = d.get("me") or {}
         powers = me.get("powers") or []
         laws = d.get("laws") or []

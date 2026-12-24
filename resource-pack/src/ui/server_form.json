@@ -13511,6 +13511,236 @@
        }
       },
       {
+       "icon_jobs": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_jobs_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§j') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_shop": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_shop_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§s') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_plot": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_plot_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§p') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_cars": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_cars_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§q') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_pets": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_pets_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§t') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_quests": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_quests_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§u') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_staff": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_staff_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§n') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_police": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_police_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§m') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_dmv": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_dmv_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§i') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_phone": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_phone_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§0') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
        "t_icon": {
         "type": "label",
         "text": "#title_text",
@@ -18416,6 +18646,666 @@
          {
           "binding_type": "view",
           "source_property_name": "(not ((#title_text - '§p§h§5') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_jobs": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_jobs_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§j') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_jobs": {
+        "type": "label",
+        "text": "Jobs",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§j') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_shop": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_shop_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§s') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_shop": {
+        "type": "label",
+        "text": "Shop",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§s') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_plot": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_plot_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§p') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_plot": {
+        "type": "label",
+        "text": "My Plot",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§p') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_cars": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_cars_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§q') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_cars": {
+        "type": "label",
+        "text": "Cars",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§q') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_pets": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_pets_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§t') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_pets": {
+        "type": "label",
+        "text": "Pets",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§t') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_quests": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_quests_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§u') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_quests": {
+        "type": "label",
+        "text": "Quests",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§u') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_staff": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_staff_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§n') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_staff": {
+        "type": "label",
+        "text": "Staff",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§n') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_police": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_police_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§m') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_police": {
+        "type": "label",
+        "text": "Police",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§m') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_dmv": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_dmv_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§i') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_dmv": {
+        "type": "label",
+        "text": "DMV",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§i') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_phone": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_phone_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§0') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_phone": {
+        "type": "label",
+        "text": "Phone",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§0') = #title_text))",
           "target_property_name": "#visible"
          }
         ]

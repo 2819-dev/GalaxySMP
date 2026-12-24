@@ -404,36 +404,40 @@ class Shop:
         self.sell(player, money.item_id(s))
 
     # ---------- menus ----------
+    # 2.192: the Shop app (on the phone, and from /shop): your balance at the top, then the categories
     def open(self, player):
-        form = ActionForm(title=ui.title("Shop", "shop"), content=ui.page([
-            ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 8), ui.intro("Pick a category.", divider=False)]))
-        for c in self.categories:
-            form.add_button(ui.button(c["name"], f"{len(c['items'])} items"), icon=c["icon"] or None,
-                            on_click=lambda p, c=c: self.open_category(p, c))
-        form.add_button(ui.button("Sell items", "Sell what you have", "§6"), icon="textures/ui/gsmp_mi_coins", on_click=self.open_sell)
+        form = ActionForm(title=ui.app_title("shop", "Shop", "shop"), content="Buy and sell at server prices")
+        page = ui.Page(form)
+        page.hero(["§7Your balance"], big=f"§l{self.eco.balance_text(player)}")
+        page.quick("Sell", "coins", self.open_sell)
         crates = getattr(self.plugin, "crates", None)
         if crates:
-            form.add_button(ui.button("Crate Keys", f"Common key {money.exact(crates.key_price)}", "§d"), icon="textures/ui/gsmp_mi_gift",
-                            on_click=lambda p: crates.crate_menu(p, "common"))
+            page.quick("Keys", "key", lambda p: crates.crate_menu(p, "common"))
+        page.section("Categories")
+        page.card(rows=[(ui.button(c["name"], f"{len(c['items'])} items"), c["icon"] or None,
+                         lambda p, c=c: self.open_category(p, c)) for c in self.categories])
         ui.close(form)
         player.send_form(form)
 
     def open_category(self, player, cat):
-        form = ActionForm(title=ui.title(cat["name"], "shop"), content=ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 8))
+        form = ActionForm(title=ui.app_title("shop", cat["name"], "shop"), content=f"Balance {self.eco.balance_text(player)}")
+        page = ui.Page(form)
+        rows = []
         for it in cat["items"]:
-            buy = f"§2Buy {money.fmt(it['buy'])}" if it["buy"] else "§8Can't buy"
+            buy = f"§aBuy {money.fmt(it['buy'])}" if it["buy"] else "§8Can't buy"
             sell = f"§6Sell {money.fmt(it['sell'])}" if it["sell"] else "§8Can't sell"
-            form.add_button(f"§l{it['name']}§r\n{buy} §8| {sell}", icon=it["icon"] or None,
-                            on_click=lambda p, it=it: self.open_item(p, it, cat))
-        ui.back(form, self.open)
+            rows.append((f"{it['name']}\n{buy} §8· {sell}", it["icon"] or None, lambda p, it=it: self.open_item(p, it, cat)))
+        page.card(rows=rows)
+        page.row("Back to the Shop", "textures/ui/gsmp_mi_back", self.open)
         player.send_form(form)
 
     def open_item(self, player, it, cat):
         have = self.count(player, it["id"])
-        prices = [ui.kv("Buy price", f"§a{money.exact(it['buy'])}§7 each", 12) if it["buy"] else "§7This item can't be bought.",
-                  ui.kv("Sell price", f"§6{money.exact(it['sell'])}§7 each", 12) if it["sell"] else "§7The shop doesn't buy this item."]
-        mine = [ui.kv("You have", have, 12), ui.kv("Balance", f"§e{self.eco.balance_text(player)}", 12)]
-        form = ActionForm(title=ui.title(it["name"], "shop"), content=ui.page(["\n".join(prices), "\n".join(mine)]))
+        form = ActionForm(title=ui.app_title("shop", it["name"], "shop"), content=f"You have {have}  ·  Balance {self.eco.balance_text(player)}")
+        page = ui.Page(form)
+        page.hero([("§7Buy price" if it["buy"] else "§7Can't be bought here"),
+                   f"§7Sells for §6{money.exact(it['sell'])}§7 each" if it["sell"] else "§7The shop doesn't buy this"],
+                  big=f"§l{money.exact(it['buy'])}§r§7 each" if it["buy"] else "§l—")
         try:
             from endstone.inventory import ItemStack
             stack_size = ItemStack(it["id"], 1).max_stack_size
@@ -442,15 +446,17 @@ class Shop:
         again = lambda p: self.open_item(p, it, cat)
         if it["buy"]:
             amounts = [1] if stack_size == 1 else [1, 16, stack_size] if stack_size > 16 else [1, stack_size]
-            for n in amounts:
-                form.add_button(ui.button(f"Buy {n}", money.fmt(it["buy"] * n), "§2"),
-                                on_click=lambda p, n=n: (self.buy(p, it, n), again(p)))
-            form.add_button(ui.button("Buy a custom amount", "", "§2"), on_click=lambda p: self.custom(p, it, cat, "buy"))
+            page.section("Buy")
+            page.card(rows=[(ui.button(f"Buy {n}", money.fmt(it["buy"] * n)), "textures/ui/gsmp_mi_store",
+                             lambda p, n=n: (self.buy(p, it, n), again(p))) for n in amounts])
+            page.primary("Buy a custom amount", lambda p: self.custom(p, it, cat, "buy"))
         if it["sell"] and have:
-            form.add_button(ui.button("Sell 1", money.fmt(it["sell"]), "§6"), on_click=lambda p: (self.sell(p, it["id"], 1), again(p)))
-            form.add_button(ui.button(f"Sell all ({have})", money.fmt(it["sell"] * have), "§6"),
-                            on_click=lambda p: (self.sell(p, it["id"]), again(p)))
-        ui.back(form, lambda p: self.open_category(p, cat))
+            page.section("Sell")
+            page.card(rows=[(ui.button("Sell 1", money.fmt(it["sell"])), "textures/ui/gsmp_mi_coins",
+                             lambda p: (self.sell(p, it["id"], 1), again(p))),
+                            (ui.button(f"Sell all ({have})", money.fmt(it["sell"] * have)), "textures/ui/gsmp_mi_coins",
+                             lambda p: (self.sell(p, it["id"]), again(p)))])
+        page.row(f"Back to {cat['name']}", "textures/ui/gsmp_mi_back", lambda p: self.open_category(p, cat))
         player.send_form(form)
 
     def custom(self, player, it, cat, mode):

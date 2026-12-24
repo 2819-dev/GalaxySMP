@@ -352,48 +352,45 @@ class Jobs:
 
     # ---------- /jobs ----------
     def menu(self, player):
+        # 2.192: the Jobs app (on the phone, and from /jobs): your job in a card at the top, then every job
         info = self.info(player)
+        form = ActionForm(title=ui.app_title("jobs", "Jobs"), content="Earn money while you play")
+        page = ui.Page(form)
         if info:
             name = JOB_BY_KEY[info["job"]][1]
             level = level_of(info["xp"])
             if level < MAX_LEVEL:
                 need = xp_for(level + 1) - xp_for(level)
                 have = info["xp"] - xp_for(level)
-                prog = f"XP: {have:,}/{need:,} to level {level + 1}"
+                prog = f"§7{have:,}/{need:,} XP to level {level + 1}"
             else:
-                prog = "Max level!"
+                prog = "§7Max level"
             earned = info["earned_today"] if info.get("day") == self.today() else 0
-            head = ui.page([
-                ui.intro("Earn money while you play."),
-                f"{ui.kv('Your job', name, 14)}\n{ui.kv('Level', f'{level} ({multiplier(level):.2f}x pay)', 14)}\n§7{prog}",
-                f"{ui.kv('Earned today', f'{dollars(earned)} of {dollars(DAILY_CAP)}', 14)}\n{ui.meter(min(earned, DAILY_CAP), DAILY_CAP, 14, '§2')}",
-                "§bTeamwork:§7 work near another player with the same job for +25% pay.",
-                f"§7Switching jobs costs {dollars(SWITCH_CENTS)} and starts at level 1."])
+            page.hero(["§7Your job", f"§fLevel {level}  ·  {multiplier(level):.2f}x pay", prog,
+                       f"§7Today §f{dollars(earned)}§7 / {dollars(DAILY_CAP)}"], big=f"§l{name}")
         else:
-            head = ui.intro("Pick a job to earn money while you play. Your first job is free!" if str(player.xuid) not in self.data
-                            else f"You don't have a job. Picking one costs {dollars(SWITCH_CENTS)}.", divider=False)
-        form = ActionForm(title=ui.title("Jobs", "money"), content=head)
-        for key, name, icon, pay in JOBS:
-            mark = " §a(yours)" if info and info["job"] == key else ""
-            form.add_button(ui.button(f"{name}{mark}", pay), icon=icon, on_click=lambda p, k=key: self.job_detail(p, k))
+            page.hero(["§7Your job", "§7Your first job is free" if str(player.xuid) not in self.data
+                       else f"§7Picking one costs {dollars(SWITCH_CENTS)}"], big="§lNo job yet")
         if getattr(self.plugin, "bounties", None) is not None:
-            form.add_button(ui.button("Bounties", "Bring players the items they need, get paid"), icon="textures/ui/gsmp_mi_target",
-                            on_click=self.plugin.bounties.board)
+            page.quick("Bounties", "target", self.plugin.bounties.board)
         if getattr(self.plugin, "skills", None) is not None:
-            form.add_button(ui.button("Skills", "Mining, Farming, Cooking, Driving, Fishing"), icon="textures/ui/gsmp_mi_star",
-                            on_click=self.plugin.skills.menu)
+            page.quick("Skills", "star", self.plugin.skills.menu)
         if getattr(self.plugin, "school", None) is not None:
-            form.add_button(ui.button("School", "Courses that unlock jobs like Pilot and Police"), icon="textures/ui/gsmp_mi_library",
-                            on_click=self.plugin.school.open)
+            page.quick("School", "library", self.plugin.school.open)
+        page.section("All jobs")
+        page.card(rows=[(ui.button(f"{name}" + (" §a· yours" if info and info["job"] == key else ""), pay), icon,
+                         lambda p, k=key: self.job_detail(p, k)) for key, name, icon, pay in JOBS])
+        page.line("§7Teamwork: work near someone with the same job for +25% pay. "
+                  f"Switching jobs costs {dollars(SWITCH_CENTS)} and starts at level 1.")
         if info:
-            form.add_button("§cLeave my job", icon="textures/ui/gsmp_mi_trash", on_click=self.confirm_leave)
+            page.row("§cLeave my job", "textures/ui/gsmp_mi_trash", self.confirm_leave)
         ui.close(form)
         player.send_form(form)
 
     def job_detail(self, player, key):
         _, name, icon, pay = JOB_BY_KEY[key]
         info = self.info(player)
-        form = ActionForm(title=ui.title(name, "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("jobs", name, "money"), content=ui.page([
             f"§f{pay}", ui.section("Levelling up") + f"\n§7Each level pays 5% more, up to 2x at level {MAX_LEVEL}."]))
         if info and info["job"] == key:
             form.add_button("§7This is your job")

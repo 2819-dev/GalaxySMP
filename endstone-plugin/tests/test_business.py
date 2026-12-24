@@ -172,7 +172,10 @@ ok(found == {"entity": "llc", "name": "Glass Works", "ticker": "GLASS", "kind": 
 # errors from the website are shown
 answers[("GET", "/api/stocks")] = {"ok": False, "error": "Link your account first."}
 biz.open(me)
-ok(me.sent[-1] == "§cLink your account first.", "a website error is shown in chat")
+ok("Link account" in me.forms[-1].title, "not linked: a page that says how to link, not a closed phone")
+answers[("GET", "/api/stocks")] = {"ok": False, "error": "That company is closed."}
+biz.open(me)
+ok(me.sent[-1] == "§cThat company is closed.", "other website errors are shown in chat")
 
 print("FAILS:", fails)
 raise SystemExit(1 if fails else 0)

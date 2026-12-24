@@ -151,7 +151,7 @@ class Dealers:
             ui.say(p2, "good", f"{name} is open. Order cars for the lot from the desk.")
             if first:
                 self.link_company(p2, k)
-        p.send_form(ModalForm(title=ui.title("Your dealership", "money"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("cars", "Your dealership", "money"), controls=[
             TextInput("Dealership name", "e.g. Galaxy Motors", d.get("name", "")),
             TextInput(f"Used cars: what you pay, as % of the new price (0 to {MAX_OFFER})", "e.g. 40", str(d.get("offer", DEFAULT_OFFER)))],
             submit_button="Open dealership" if not d else "Save", on_submit=submit))
@@ -182,7 +182,7 @@ class Dealers:
                 d2["company"], d2["company_name"] = (int(c["id"]), c["name"]) if c else (None, None)
                 self.save()
                 ui.say(p3, "good", f"Sales go to {c['name']}'s bank account." if c else "Sales go to your own balance.")
-            p2.send_form(ModalForm(title=ui.title("Dealership owner", "money"), controls=[
+            p2.send_form(ModalForm(title=ui.app_title("cars", "Dealership owner", "money"), controls=[
                 Dropdown("Who gets the sales?", names, cur)], submit_button="Save", on_submit=submit))
         biz.ask(p, "GET", "/api/stocks", None, got, busy=False)
 
@@ -191,7 +191,7 @@ class Dealers:
         d = self.desks.get(k)
         if d is None:
             return
-        form = ActionForm(title=ui.title("Order new cars", "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("cars", "Order new cars", "money"), content=ui.page([
             ui.intro(f"New cars from the DMV at {WHOLESALE}% of their price. They go straight onto your lot."),
             ui.kv("On the lot", f"{len(self.lot(k))}/{LOT_MAX}"), ui.kv("Your money", money.fmt(self.eco.get(p.xuid)))]))
         for m, (name, price, seats, speed, about) in enumerate(MODELS):
@@ -238,7 +238,7 @@ class Dealers:
             self.cars.save_car(cid)
             ui.say(p2, "good", f"The {car_name(car2)} is {money.fmt(v)} now.")
             self.car_page(p2, k, cid)
-        p.send_form(ModalForm(title=ui.title(car_name(car), "money"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("cars", car_name(car), "money"), controls=[
             TextInput(f"Price (the DMV sells it new for {money.fmt(MODELS[car['model']][1])})", "e.g. 2400", f"{car.get('price', 0) / 100:g}")],
             submit_button="Save", on_submit=submit))
 
@@ -270,7 +270,7 @@ class Dealers:
             lines.append("§cThis plot has a new owner: the dealership is closed. Its old owner can still take the cars.")
         if not lot:
             lines.append("§7No cars on the lot right now.")
-        form = ActionForm(title=ui.title("Car dealership", "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("cars", "Car dealership", "money"), content=ui.page(lines))
         for cid in lot:
             car = self.cars.cars[cid]
             form.add_button(ui.button(f"{car_name(car)} · {money.fmt(car.get('price', 0))}", self.blurb(car)), icon=ICON,
@@ -298,7 +298,7 @@ class Dealers:
         d = self.desks.get(k)
         if d is None:
             return
-        form = ActionForm(title=ui.title(d["name"], "money"), content=ui.intro("Your dealership."))
+        form = ActionForm(title=ui.app_title("cars", d["name"], "money"), content=ui.intro("Your dealership."))
         form.add_button(ui.button("Name and used car offer", f"{d.get('offer', DEFAULT_OFFER)}% of the new price"), icon="textures/ui/gsmp_mi_edit",
                         on_click=lambda p2: self.setup(p2, k, None, (d["dim"], d["x"], d["y"], d["z"]), d))
         form.add_button(ui.button("Who gets the sales", d.get("company_name") or "Your own balance"), icon="textures/ui/gsmp_mi_business",
@@ -318,7 +318,7 @@ class Dealers:
             ui.kv("Price", money.fmt(car.get("price", 0))), ui.kv("New at the DMV", money.fmt(new_price)),
             ui.kv("Condition", self.blurb(car)), ui.kv("Colour", COLOR_CODES[car["color"]] + COLORS[car["color"]]),
             ui.kv("Seats", seats), ui.kv("Speed", speed_dots(speed))])]
-        form = ActionForm(title=ui.title(car_name(car), "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("cars", car_name(car), "money"), content=ui.page(lines))
         if not d.get("closed"):
             form.add_button(ui.button(f"Buy it · {money.fmt(car.get('price', 0))}", "Registered to you on the spot"), icon=ICON,
                             on_click=lambda p2: self.buy(p2, k, cid))
@@ -387,7 +387,7 @@ class Dealers:
         if d is None:
             return
         mine = self.cars.mine(p.xuid)
-        form = ActionForm(title=ui.title("Sell your car", "money"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("cars", "Sell your car", "money"), content=ui.intro(
             f"{d['name']} pays {d.get('offer', DEFAULT_OFFER)}% of what the car costs new." if mine else "You don't have a car to sell."))
         for cid in mine:
             car = self.cars.cars[cid]
@@ -404,7 +404,7 @@ class Dealers:
         if d is None or car is None:
             return
         offer = used_offer(MODELS[car["model"]][1], d.get("offer", DEFAULT_OFFER))
-        form = ActionForm(title=ui.title("Sell your car", "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("cars", "Sell your car", "money"), content=ui.page([
             ui.intro(f"Sell your {car_name(car)} ({car['plate']}) to {d['name']} for {money.fmt(offer)}?"),
             "§7Its keys and insurance end. This can't be undone."]))
         form.add_button(ui.button(f"Sell it · {money.fmt(offer)}", "Paid by the dealership"), icon="textures/ui/gsmp_mi_coins",

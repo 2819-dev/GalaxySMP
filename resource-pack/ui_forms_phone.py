@@ -30,7 +30,10 @@ for k in [k for k in d if k.startswith(("gsmp_phone", "gsmp_app_", "gsmp_ap_"))]
 
 # the same codes as endstone-plugin/src/endstone_galaxylink/ui.py (each a real colour code, so it never shows)
 APPS = {"bank": "b", "biz": "d", "community": "c", "delivery": "6", "gov": "g", "gps": "a", "camera": "8", "notes": "e",
-        "search": "9", "start": "5", "home": "h"}
+        "search": "9", "start": "5", "home": "h",
+        # 2.192: the other menus open in the phone too
+        "jobs": "j", "shop": "s", "plot": "p", "cars": "q", "pets": "t", "quests": "u", "staff": "n", "police": "m", "dmv": "i",
+        "phone": "0"}
 LOOKS = {"bank": "1", "biz": "2", "site": "3"}
 MARK, LOOK, PART, ZONE = "\u00a7p\u00a7h", "\u00a7p\u00a7w", "\u00a7p\u00a7u", "\u00a7p\u00a7v"
 ROW, HOME_ROWS = "\u00a7p\u00a7r", "123456789abcdef"   # home screen rows (ui.ROW, Phone.ROWS)
@@ -375,7 +378,9 @@ def side_tab():
 
 d["gsmp_ap_side_tab"] = side_tab()
 NAMES = {"bank": "Galaxy Bank", "biz": "Galaxy Business", "community": "Community", "delivery": "Delivery", "gov": "Government",
-         "gps": "GPS", "camera": "Camera", "notes": "Notes", "search": "Search", "start": "First Steps"}
+         "gps": "GPS", "camera": "Camera", "notes": "Notes", "search": "Search", "start": "First Steps",
+         "jobs": "Jobs", "shop": "Shop", "plot": "My Plot", "cars": "Cars", "pets": "Pets", "quests": "Quests", "staff": "Staff",
+         "police": "Police", "dmv": "DMV", "phone": "Phone"}
 d["gsmp_ap_side"] = stack([
     {"pad": gap(4)},
     {"brand": {"type": "panel", "size": ["100%", 20], "controls": [

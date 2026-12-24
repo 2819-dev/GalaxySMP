@@ -510,7 +510,7 @@ class Progress:
             ui.section("This week") + "\n" + ui.meter(min(7, done), 7, 14) + "\n\n" + "\n".join(lines),
             f"§7Next reward in §f{ui.countdown(left)}§7.",
         ])
-        form = ActionForm(title=ui.title("Daily Reward", "progress"), content=info)
+        form = ActionForm(title=ui.app_title("quests", "Daily Reward", "progress"), content=info)
         if can:
             form.add_button(ui.button(f"Claim Day {day}", self.daily_text(player, day), "§a"), icon="textures/ui/gsmp_mi_gift",
                             on_click=lambda p: (self.claim_daily(p), None)[1])
@@ -635,7 +635,7 @@ class Progress:
             bonus,
             f"§7New quests in §f{ui.countdown(left)}§7.",
         ])
-        form = ActionForm(title=ui.title("Daily Quests", "progress"), content=content)
+        form = ActionForm(title=ui.app_title("quests", "Daily Quests", "progress"), content=content)
         form.add_button(ui.button("Daily reward", "Your streak and today's gift"), icon="textures/ui/gsmp_mi_gift", on_click=self.daily_menu)
         form.add_button(ui.button("Achievements", "Long-term goals"), icon="textures/ui/gsmp_mi_trophy", on_click=self.achievements_menu)
         ui.close(form)
@@ -692,7 +692,7 @@ class Progress:
             parts.append(ui.section("Still to earn") + "\n" + "\n".join(todo))
         if have:
             parts.append(ui.section("Unlocked") + "\n" + "\n".join(have))
-        form = ActionForm(title=ui.title("Achievements", "progress"), content=ui.page(parts))
+        form = ActionForm(title=ui.app_title("quests", "Achievements", "progress"), content=ui.page(parts))
         form.add_button(ui.button("My stats", "Playtime, blocks, streaks"), icon="textures/ui/gsmp_mi_write", on_click=lambda p: self.stats_menu(p, p))
         ui.close(form)
         player.send_form(form)
@@ -715,7 +715,7 @@ class Progress:
             ui.section("Crate keys") + "\n§f" + keys,
             f"§7Full profile: §bgalaxymc.us/player/{target.name.replace(' ', '%20')}",
         ])
-        form = ActionForm(title=ui.title(target.name, "progress"), content=content)
+        form = ActionForm(title=ui.app_title("quests", target.name, "progress"), content=content)
         ui.close(form)
         viewer.send_form(form)
 

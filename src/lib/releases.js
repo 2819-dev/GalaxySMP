@@ -2405,6 +2405,19 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
 - **Your old things:** a Menu compass turns into your phone, and a phone you bought before is replaced by the one in your hotbar. Your photos and notes stay.
 - **Needs the update:** this uses **icons pack 1.84.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.191.0**.`,
   },
+  {
+    id: "2026-12-24-phone-apps-that-stay-open",
+    title: "Phone apps stay open and tell you what to do",
+    body: `Phone apps no longer close with a line in chat when something is missing.
+- **Account not linked:** Community, Biz, Bank and Government show a page with a **Link my account** button.
+- **Website busy:** you get a **Try again** button instead of waiting for a chat message.
+- **Nothing yet:** My Plot, Pets and Government explain what to do when you don't have one yet. My Plot has a button for a Plot Claiming Shovel.
+- **Phone home:** apps have a **Phone home** button that takes you back to your home screen. The X still puts the phone away.
+- **Homes** opens your homes, where you can go home or set a new one.
+- **Jobs** and the **Shop** are now laid out like the other apps: your job or balance at the top, then quick buttons and the list. Cars, the DMV, My Plot, Police, Pets, Quests and the staff tools also open inside the phone.
+- **Fixed:** a Community message that couldn't be sent is kept so you can fix it, Biz no longer shows two Start buttons, and the clock shows US Eastern time.
+- **Needs the update:** this uses **icons pack 1.85.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.192.0**.`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 

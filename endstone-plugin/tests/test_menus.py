@@ -21,6 +21,8 @@ class Form:
 
     def add_label(s, text):
         s.__dict__.setdefault('labels', []).append(text)
+    def add_header(s, text):
+        s.__dict__.setdefault('labels', []).append(text)
         return s
 
     add_header = add_label
@@ -109,11 +111,14 @@ eco.balance_text = lambda p: "$1,234"
 sh = SH.Shop(plugin)
 sh.count = lambda p, i: 5
 sh.open(me)
-ok(plain(me.last.title) == "Shop" and "Balance" in plain(me.last.content) and len(me.last.buttons) >= 3, "shop front page")
+labels = lambda: " ".join(plain(t) for t in getattr(me.last, "labels", []))
+by = lambda word: next(b for b in me.last.buttons if word in plain(b[0]))
+ok(plain(me.last.title) == "Shop" and "balance" in labels() and "$1,234" in labels() and len(me.last.buttons) >= 3, "shop front page")
+cat = sh.categories[0]["name"]
+by(cat)[2](me)
+ok("Balance" in plain(me.last.content) and "Back" in plain(me.last.buttons[-1][0]), "shop category page ends with Back")
 me.last.buttons[0][2](me)
-ok("Balance" in plain(me.last.content) and plain(me.last.buttons[-1][0]) == "Back", "shop category page ends with Back")
-me.last.buttons[0][2](me)
-ok("Buy price" in plain(me.last.content) or "can't be bought" in plain(me.last.content), "shop item page")
+ok("Buy price" in labels() or "be bought" in labels(), "shop item page")
 sh.sellable = lambda p: {"minecraft:cobblestone": 12}
 sh.sell_prices = {"minecraft:cobblestone": 50}
 sh.open_sell(me)

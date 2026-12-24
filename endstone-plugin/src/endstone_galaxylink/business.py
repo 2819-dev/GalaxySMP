@@ -55,12 +55,15 @@ def whole(text, low=1, high=10_000):
 class Business:
     def __init__(self, plugin):
         self.plugin = plugin
+        self.last_get = {}   # player uuid -> the last page they asked the website for (for "Try again")
 
     # ---------- the website ----------
     def ask(self, player, method, path, data, done, busy=True, place=None):
         """Runs a Business route for this player on a background thread; done(p, answer) runs on the main thread with a
         fresh player object (skipped if they left). answer is the website's JSON: {ok, ...} or {ok: False, error}."""
         uid = player.unique_id
+        if method == "GET":   # so a "Try again" button can ask again
+            self.last_get[str(uid)] = (method, path, data, done, place)
         if busy:
             ui.say(player, "info", "Loading...")
 
@@ -83,11 +86,40 @@ class Business:
         threading.Thread(target=work, daemon=True).start()
 
     def failed(self, player, answer):
-        """Shows the website's error. True if there was one."""
-        if answer.get("ok", True):
+        """Shows the website's error. True if there was one. 2.192: not linked, or the website didn't answer, gets a page
+        (in the phone) with what to do, instead of a chat line and a closed phone."""
+        if answer.get("ok", True) and answer.get("linked") is not False:
             return False
-        ui.say(player, "bad", answer.get("error") or "That didn't work. Try again.")
+        err = str(answer.get("error") or "")
+        if answer.get("linked") is False or "link your account" in err.lower():
+            self.problem(player, "link")
+        elif "didn't answer" in err or "try again in a moment" in err.lower():
+            self.problem(player, "offline", err)
+        else:
+            ui.say(player, "bad", err or "That didn't work. Try again.")
         return True
+
+    def problem(self, player, kind, text=""):
+        """A page for when an app can't open: link your account first, or the website isn't answering."""
+        link = kind == "link"
+        form = ActionForm(title=ui.app_title("phone", "Link account" if link else "No connection"),
+                          content="It takes a minute" if link else "The website didn't answer")
+        page = ui.Page(form)
+        if link:
+            page.card(["§fThis app needs your", "§fgalaxymc.us account.", "§7Link it once, with a phone", "§7or a computer."])
+            welcome = getattr(self.plugin, "welcome", None)
+            if welcome is not None:
+                page.primary("Link my account", welcome.open_link)
+        else:
+            page.card(["§fThe website didn't answer.", "§7It may be busy or restarting.", "§7Try again in a moment."])
+            last = self.last_get.get(str(player.unique_id))
+            if last is not None:
+                method, path, data, done, place = last
+                page.primary("Try again", lambda p: self.ask(p, method, path, data, done, place=place))
+        phone = getattr(self.plugin, "phone", None)
+        if phone is not None:
+            page.row("Phone home", "textures/ui/gsmp_mi_phone", phone.home)
+        player.send_form(form)
 
     def act(self, player, path, data, then=None):
         """A POST that changes something: says the result, then opens `then(p)` (usually the page it came from)."""
@@ -133,7 +165,7 @@ class Business:
         ind = getattr(self.plugin, "industry", None)
         build = getattr(self.plugin, "construction", None)
         signs = getattr(self.plugin, "logosigns", None)
-        if can_start:
+        if can_start and mine:   # with no company yet, the big Start button below is the only one
             page.quick("Start", "plus", self.found_form)
         if ind is not None:
             page.quick("Jobs", "briefcase", ind.find_job)
@@ -159,8 +191,6 @@ class Business:
         fashion = getattr(self.plugin, "fashion", None)
         if fashion is not None and mine:
             more.append((ui.button("Seasonal Fashion", f"Stock the {fashion.name()} collection"), "textures/ui/gsmp_mi_shirt", fashion.stock_start))
-        if signs is not None:
-            more.append((ui.button("Logo signs", "Your logo or a picture on a wall"), "textures/ui/gsmp_mi_image", signs.shop))
         if invited:
             more.append((ui.button("Invites", f"{len(invited)} compan{'ies' if len(invited) != 1 else 'y'} invited you"), "textures/ui/gsmp_mi_users",
                          lambda p: self.browse(p, others)))
@@ -174,6 +204,7 @@ class Business:
             tabs.append(("build", "Build", "house", build.open))
         if signs is not None:
             tabs.append(("signs", "Logos", "file-text", signs.shop))
+        ui.close(form)
         page.tabs(tabs[:5], "home")
         player.send_form(form)
 

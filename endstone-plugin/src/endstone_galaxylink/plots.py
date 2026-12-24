@@ -577,7 +577,7 @@ class Plots:
             self.points.pop(str(p.unique_id), None)
             self.create(p, d1, (x1, y1, z1), (x2, y2, z2), v)
 
-        player.send_form(ModalForm(title=ui.title(f"Save {w}x{l} area", "build"), controls=controls, submit_button="Save", on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("plot", f"Save {w}x{l} area", "build"), controls=controls, submit_button="Save", on_submit=submit))
 
     def create(self, player, dim, a, b, v):
         kind = "area" if int(v[0]) == 1 else "plot"
@@ -700,7 +700,7 @@ class Plots:
             p.send_message(f"§aMaking {len(made)} apartment{'s' if len(made) != 1 else ''} above {self.label(plot)}... §7(about 5 seconds each)"
                            + (f" §eStopped early: {why}" if len(made) < count else ""))
             self.run(self._job_create_many(made, p.unique_id))
-        player.send_form(ModalForm(title=ui.title("Copy to the floors above", "build"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("plot", "Copy to the floors above", "build"), controls=[
             TextInput("How many floors above this one", "e.g. 5", "5"),
             TextInput(f"Blocks from one floor to the next ({tall} = right on top of each other)", str(tall), str(tall)),
             TextInput("Names: # becomes the floor number (this one is floor 1)", "e.g. Galaxy Tower #A", ""),
@@ -753,7 +753,7 @@ class Plots:
             self.pay_rent(p, pid, days, bool(v[1]))
         if most < 1:
             return player.send_message(f"§eYou've already paid {LEASE_DAYS} days ahead, the most you can.")
-        player.send_form(ModalForm(title=ui.title(f"Rent {self.label(plot)}", "build"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("plot", f"Rent {self.label(plot)}", "build"), controls=[
             TextInput(f"Days to pay now (1 to {most}), {money.exact(rent)} a day", "7", str(min(7, most))),
             Toggle("When it runs out, pay each day from my balance by itself", l.get("auto", True)),
         ], submit_button="Pay rent", on_submit=submit))
@@ -846,7 +846,7 @@ class Plots:
             lines.append(ui.kv("Rent", f"{money.exact(plot['lease']['rent'])}/day: you {money.exact(mine)}"
                                + (f", each roommate {money.exact(each)}" if mates else ""), 8))
             lines.append("§7If a roommate can't pay their share, you pay it.")
-        form = ActionForm(title=ui.title("Roommates", "build"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("plot", "Roommates", "build"), content=ui.page(lines))
         if len(mates) < MAX_ROOMMATES:
             form.add_button(ui.button("Invite a roommate", f"{len(mates)}/{MAX_ROOMMATES} · they must be online", "§2"),
                             icon="textures/ui/gsmp_mi_invite", on_click=lambda p: self.invite_form(p, pid))
@@ -873,7 +873,7 @@ class Plots:
                 return
             if 0 <= i < len(others):
                 self.invite(p, pid, others[i])
-        player.send_form(ModalForm(title=ui.title("Invite a roommate", "build"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("plot", "Invite a roommate", "build"), controls=[
             Dropdown("Who", [p.name for p in others], 0)], submit_button="Invite", on_submit=submit))
 
     def invite(self, owner, pid, target):
@@ -892,7 +892,7 @@ class Plots:
             o = self.plugin.server.get_player(owner_uid)
             if o is not None:
                 o.send_message(f"§7{p.name} said no to living in {self.label(plot)}.")
-        form = ActionForm(title=ui.title("Roommate invite", "build"), content=ui.page([
+        form = ActionForm(title=ui.app_title("plot", "Roommate invite", "build"), content=ui.page([
             ui.intro(f"{owner.name} invited you to live in {self.label(plot)}."),
             "You could build there, open its chests and share the fridge." + share,
         ]))
@@ -944,7 +944,7 @@ class Plots:
         if plot.get("lease"):
             each, _ = self.rent_shares(plot["lease"]["rent"], plot["roommates"])
             lines.append(ui.kv("Rent", self.lease_text(plot), 10) + "\n" + ui.kv("Your share", f"{money.exact(each)} a day", 10))
-        form = ActionForm(title=ui.title("Your home", "build"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("plot", "Your home", "build"), content=ui.page(lines))
         if plot.get("lease"):
             form.add_button(ui.button("Pay rent", "Pay days ahead for everyone"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.rent_form(p, pid))
         center = ((plot["x1"] + plot["x2"]) // 2, plot["y0"] + 1, (plot["z1"] + plot["z2"]) // 2)
@@ -1250,7 +1250,7 @@ class Plots:
         if plot.get("apt"):
             return self.claim_apartment_form(player, plot, have, limit)
         w, l = plot["x2"] - plot["x1"] + 1, plot["z2"] - plot["z1"] + 1
-        form = ActionForm(title=ui.title(f"Claim {self.label(plot)}?", "build"),
+        form = ActionForm(title=ui.app_title("plot", f"Claim {self.label(plot)}?", "build"),
                           content=ui.page([
                               ui.intro("It becomes yours: only you and the players you add can build here."),
                               ui.kv("Size", f"{w} x {l} blocks", 8) + "\n" + ui.kv("Height", f"{plot['top'] - plot['y0']} up from the ground", 8)
@@ -1269,7 +1269,7 @@ class Plots:
         w, ln = plot["x2"] - plot["x1"] + 1, plot["z2"] - plot["z1"] + 1
         mo = getattr(self.plugin, "mortgages", None)
         bank = mo.bank_of(plot.get("owner")) is not None if mo else False
-        form = ActionForm(title=ui.title(f"{self.label(plot)} is for sale"), content=ui.page([
+        form = ActionForm(title=ui.app_title("plot", f"{self.label(plot)} is for sale"), content=ui.page([
             ui.intro(f"Sold by {plot.get('owner_name') or 'a player'}" + (" (the bank took it back for a mortgage)" if bank else "") + "."),
             ui.kv("Price", money.exact(price), 8) + "\n" + ui.kv("Size", f"{w} x {ln} blocks", 8),
             "§7The builds come with it. Members are cleared when it changes hands.",
@@ -1296,7 +1296,7 @@ class Plots:
         facts = (ui.kv("Size", f"{w} x {l}, {plot['top'] - plot['bottom'] + 1} tall", 8) + "\n" + ui.kv("Floor", f"y={plot['bottom']}", 8)
                  + "\n" + ui.kv("Cost", f"{money.exact(rent)} a day" if rent else money.exact(price) if price else "Free", 8)
                  + "\n" + ui.kv("Your apartments", f"{have}/{limit}", 8))
-        form = ActionForm(title=ui.title(f"{'Rent' if rent else 'Claim'} {self.label(plot)}?", "build"), content=ui.page([
+        form = ActionForm(title=ui.app_title("plot", f"{'Rent' if rent else 'Claim'} {self.label(plot)}?", "build"), content=ui.page([
             ui.intro("An apartment is your own space in a building: only you and the players you add can build here."),
             facts,
             ("§7Rent is paid to the server ahead of time, up to 30 days. If it runs out and isn't paid for 3 days, the "
@@ -1355,11 +1355,13 @@ class Plots:
             moving = getattr(self.plugin, "moving", None)
             if moving is not None and moving.mine(player.xuid):
                 return moving.menu(player)   # moved out with boxes still to unpack
-            player.send_message("§eYou don't have a plot yet. §7Claim one with a Plot Claiming Shovel (/plot shovel).")
-            return
+            return ui.empty_page(self.plugin, player, "plot", "My Plot", "Your land and your home",
+                                 ["§fYou don't have a plot yet.", "§7Claim free land with a Plot Claiming Shovel: tap two corners of "
+                                  "the land you want. Plots and apartments for sale are in the Marketplace on galaxymc.us."],
+                                 [("Get a Plot Claiming Shovel", lambda p: self.command(p, ["shovel"]))])
         if len(mine) + len(homes) == 1:
             return self.manage(player, mine[0]["id"]) if mine else self.roommate_view(player, homes[0]["id"])
-        form = ActionForm(title=ui.title("Your plots", "build"), content=ui.intro("Choose a plot to manage."))
+        form = ActionForm(title=ui.app_title("plot", "Your plots", "build"), content=ui.intro("Choose a plot to manage."))
         for p in mine:
             form.add_button(ui.button(self.label(p), f"{p['x2'] - p['x1'] + 1}x{p['z2'] - p['z1'] + 1} · {len(p.get('members') or {})} members"),
                             icon="textures/ui/gsmp_mi_map", on_click=lambda pl, pid=p["id"]: self.manage(pl, pid))
@@ -1384,7 +1386,7 @@ class Plots:
             + ui.kv("Members", ui.clip(names, 40) if names else "none", 8)
             + ("\n" + ui.kv("Rent", self.lease_text(plot), 8) if plot.get("lease") else ""),
         ])
-        form = ActionForm(title=ui.title("Plot Manager", "build"), content=content)
+        form = ActionForm(title=ui.app_title("plot", "Plot Manager", "build"), content=content)
         form.add_button(ui.button("Members", f"{len(members)} added · Builders and Visitors"), icon="textures/ui/gsmp_mi_users",
                         on_click=lambda p: self.members_menu(p, pid))
         form.add_button(ui.button(f"Highlight: {'§aOn' if lit else '§cOff'}", "Show the border around your plot"),
@@ -1462,7 +1464,7 @@ class Plots:
                 elif v[1]:
                     p.send_message("§cStand inside your shop plot to place the sign.")
             p.send_message(f"§aSaved. §7Your shop is called §f{self.label(plot)}§7.")
-        player.send_form(ModalForm(title=ui.title("Shop name and sign", "build"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("plot", "Shop name and sign", "build"), controls=[
             TextInput("Shop name (shown to shoppers)", "e.g. Steve's Diamonds", plot.get("shop_name") or ""),
             Toggle("Put the floating sign where I'm standing", not plot.get("sign")),
             Toggle("Show live prices on the sign (updates by itself)", plot.get("sign_prices", True)),
@@ -1507,7 +1509,7 @@ class Plots:
     def members_menu(self, player, pid):
         plot = self.plots[pid]
         members = plot.get("members") or {}
-        form = ActionForm(title=ui.title("Members", "build"),
+        form = ActionForm(title=ui.app_title("plot", "Members", "build"),
                           content=ui.page([ui.intro("Tap a member to change or remove them."),
                                            "§fBuilders§7 can build, break and open chests.\n§fVisitors§7 can use doors, buttons and chests."]))
         form.add_button(ui.button("Add a player", "Builder or Visitor", "§2"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.add_member_form(p, pid))
@@ -1535,7 +1537,7 @@ class Plots:
             self.save(pid)
             p.send_message(f"§aAdded {name} as a {'Builder' if int(v[1]) == 0 else 'Visitor'}. §7Gamertags must match exactly.")
             self.members_menu(p, pid)
-        player.send_form(ModalForm(title=ui.title("Add a player", "build"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("plot", "Add a player", "build"), controls=[
             TextInput("Gamertag", "e.g. Steve", ""),
             Dropdown("Can", ["Builder: build, break and open chests", "Visitor: use doors, buttons and chests"], 0),
         ], submit_button="Add", on_submit=submit))
@@ -1543,7 +1545,7 @@ class Plots:
     def member_form(self, player, pid, key):
         plot = self.plots[pid]
         m = plot["members"][key]
-        form = ActionForm(title=ui.title(m["name"], "build"), content=ui.intro(f"{m['name']} is a {m['role'].title()} on this plot."))
+        form = ActionForm(title=ui.app_title("plot", m["name"], "build"), content=ui.intro(f"{m['name']} is a {m['role'].title()} on this plot."))
         other = "visitor" if m["role"] == "builder" else "builder"
 
         def set_role(p):
@@ -1567,7 +1569,7 @@ class Plots:
 
     def confirm_unclaim(self, player, pid):
         plot = self.plots[pid]
-        form = ActionForm(title=ui.title(f"Unclaim {self.label(plot)}?", "play"),
+        form = ActionForm(title=ui.app_title("plot", f"Unclaim {self.label(plot)}?", "play"),
                           content=ui.page([ui.intro(f"§cEverything in this {self.kind_word(plot)} will be deleted§7 and it goes back to how it was."),
                                            "§7This can't be undone. Take your items out first!"
                                            + (" Rent already paid isn't given back." if plot.get("lease") else "")]))
@@ -1649,7 +1651,7 @@ class Plots:
             info += "Allowed: " + ("; ".join(on) if on else "nothing (fully protected)")
             if plot.get("bypass_names"):
                 info += "\nBypass list: " + ", ".join(plot["bypass_names"])
-        form = ActionForm(title=ui.title("Edit plot", "build"), content=info)
+        form = ActionForm(title=ui.app_title("plot", "Edit plot", "build"), content=info)
         form.add_button("§lSettings", on_click=lambda p: self.admin_settings(p, pid))
         if plot.get("apt"):
             form.add_button("§lCopy to the floors above§r\n§7Same size, for a whole building", on_click=lambda p: self.copy_up_form(p, pid))
@@ -1662,7 +1664,7 @@ class Plots:
 
     def confirm_keep(self, player, pid):
         plot = self.plots[pid]
-        form = ActionForm(title=ui.title(f"Unclaim {self.label(plot)}?", "build"),
+        form = ActionForm(title=ui.app_title("plot", f"Unclaim {self.label(plot)}?", "build"),
                           content=f"{plot.get('owner_name') or 'The owner'} loses the plot, but §lnothing is deleted§r.\n\n"
                                   "The builds become this plot's new starting point: anyone can claim it with the builds "
                                   "included, and a later reset goes back to the builds as they are now."
@@ -1711,11 +1713,11 @@ class Plots:
                         plot["lease"]["rent"] = int(rent) or plot["lease"]["rent"]
             self.save(pid)
             p.send_message("§aSaved.")
-        player.send_form(ModalForm(title=ui.title(f"{self.label(plot)} settings", "build"), controls=controls, submit_button="Save", on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("plot", f"{self.label(plot)} settings", "build"), controls=controls, submit_button="Save", on_submit=submit))
 
     def admin_delete(self, player, pid):
         plot = self.plots[pid]
-        form = ActionForm(title=ui.title(f"Delete {self.label(plot)}?", "build"),
+        form = ActionForm(title=ui.app_title("plot", f"Delete {self.label(plot)}?", "build"),
                           content="The plot stops existing. Blocks inside are left as they are" +
                                   (f"; {plot.get('owner_name')} loses it." if plot.get("owner") else "."))
         def delete(p):

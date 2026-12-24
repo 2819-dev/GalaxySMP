@@ -36,7 +36,10 @@ def title(text, feature="home"):
 # ui_forms_phone.py). The markers go at the END of a text and are made of real colour codes, so they never show.
 APP_MARK = "§p§h"
 APPS = {"bank": "b", "biz": "d", "community": "c", "delivery": "6", "gov": "g", "gps": "a", "camera": "8", "notes": "e",
-        "search": "9", "start": "5", "home": "h"}
+        "search": "9", "start": "5", "home": "h",
+        # 2.192: the other menus open in the phone too (tiles: gsmp_app_<app>_tile)
+        "jobs": "j", "shop": "s", "plot": "p", "cars": "q", "pets": "t", "quests": "u", "staff": "n", "police": "m", "dmv": "i",
+        "phone": "0"}   # a page of the phone itself (link your account, no connection)
 APP_LOOK = "§p§w"                         # the look: like bank.galaxymc.us, biz.galaxymc.us or the website
 LOOKS = {"bank": "1", "biz": "2", "site": "3"}
 APP_TILE = "textures/ui/gsmp_app_{}_tile"   # an app's home screen icon
@@ -125,6 +128,24 @@ class Page:
         return self
 
 
+def empty_page(plugin, player, app, name, sub, lines, actions=()):
+    """2.192: an app with nothing to show yet (no plot, no pet...): a page that says so and what to do, instead of
+    closing the phone with a chat line. `actions` are (text, on_click); a Phone home row comes last."""
+    from endstone.form import ActionForm
+    form = ActionForm(title=app_title(app, name), content=sub)
+    page = Page(form)
+    page.card(lines)
+    for i, (text, on_click) in enumerate(actions):
+        if i == 0:
+            page.primary(text, on_click)
+        else:
+            page.row(text, "textures/ui/gsmp_mi_add", on_click)
+    phone = getattr(plugin, "phone", None)
+    if phone is not None:
+        page.row("Phone home", "textures/ui/gsmp_mi_phone", phone.home)
+    player.send_form(form)
+
+
 def intro(text, divider=True):
     """The grey line under a title (and a blank line so the rows below stand apart)."""
     return f"§7{text}§r" + (f"\n{DIVIDER}" if divider else "")
@@ -191,8 +212,14 @@ def back(form, on_click, label="Back"):
     form.add_button(f"§l{label}", icon=BACK_ICON, on_click=on_click)
 
 
+HOME = None   # the phone's home screen (phone.py sets it)
+
+
 def close(form, label="Close"):
-    """The standard 'close' button (does nothing but close the page)."""
+    """The standard 'close' button (does nothing but close the page). 2.192: in a phone app it's "Phone home" instead
+    (the X at the top still closes the phone)."""
+    if HOME is not None and APP_MARK in str(getattr(form, "title", "") or ""):
+        return form.add_button("Phone home", icon="textures/ui/gsmp_mi_phone", on_click=HOME)
     form.add_button(label, icon=CLOSE_ICON)
 
 

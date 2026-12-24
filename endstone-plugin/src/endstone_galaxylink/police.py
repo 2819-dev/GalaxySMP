@@ -556,7 +556,7 @@ class Police:
         lines = [ui.intro("A jail cell. Prisoners are put on a free bunk near the officer who arrested them.")]
         who = [r for r in self.jailed.values() if r.get("cell") == key]
         lines.append(ui.kv("Prisoner", ", ".join(r["name"] for r in who) if who else "Empty"))
-        form = ActionForm(title=ui.title("Jail cell", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Jail cell", "staff"), content=ui.page(lines))
         if self.is_officer(p):
             form.add_button(ui.button("Prisoners", f"{len(self.jailed)} in jail now"), icon=JAIL_ICON, on_click=self.prisoners)
         ui.close(form)
@@ -786,7 +786,7 @@ class Police:
         lines = [ui.intro("GalaxySMP Police: fines, jail, crime reports and the Wanted Board.")]
         if title:
             lines.append(ui.kv("You are", title + (f" · badge #{self.roles[x]['badge']}" if x in self.roles else "")))
-        form = ActionForm(title=ui.title("Police", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Police", "staff"), content=ui.page(lines))
         if x in self.jailed:
             form.add_button(ui.button("You're in jail", f"{mins(self.jailed[x]['left'] / 60)} left"), icon=JAIL_ICON, on_click=self.jail_page)
         uni = getattr(self.plugin, "uniforms", None)
@@ -821,7 +821,7 @@ class Police:
         lines = [ui.intro("You can't leave your cell until your time is up. Time only counts while you're online."),
                  ui.kv("Time left", mins(row["left"] / 60)) + "\n" + ui.kv("Reason", row.get("reason") or "-") + "\n" + ui.kv("By", row.get("by_name") or "-"),
                  ui.kv("Bail", money.fmt(bail)) if bail else ("§7A court sentence has no bail." if row.get("case_id") else "§7No bail right now.")]
-        form = ActionForm(title=ui.title("Jail", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Jail", "staff"), content=ui.page(lines))
         if bail:
             form.add_button(ui.button(f"Pay bail · {money.fmt(bail)}", "Get out now", "§a"), icon=FINE_ICON, on_click=self.pay_bail)
         ui.back(form, self.station)
@@ -840,7 +840,7 @@ class Police:
     # ---------- fines (the player) ----------
     def my_fines(self, player):
         fines = self.store.open_fines(player.xuid)
-        form = ActionForm(title=ui.title("My fines", "money"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("police", "My fines", "money"), content=ui.intro(
             f"Pay a fine before its due date, or contest it in court. Overdue fines are taken from your money and put you on the Wanted Board."
             if fines else "You have no fines. Keep it that way."))
         for f in fines:
@@ -859,7 +859,7 @@ class Police:
         lines = [ui.intro(f"{f['kind'].replace('_', ' ').capitalize()} ticket #{f['id']}" if ticket else f"Fine #{f['id']}"),
                  "\n".join(([ui.kv("Car", f["plate"])] if f.get("plate") else []) + [ui.kv("Amount", money.fmt(f["cents"])), ui.kv("Reason", f.get("reason") or "-"), ui.kv("Given by", f.get("by_name") or "-"),
                             ui.kv("Given", day(f["at"])), ui.kv("Due", day(f["due"])), ui.kv("Paid to", to), ui.kv("Status", f["status"].title())])]
-        form = ActionForm(title=ui.title("Fine", "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Fine", "money"), content=ui.page(lines))
         if f["status"] in ("due", "overdue"):
             form.add_button(ui.button(f"Pay · {money.fmt(f['cents'])}", "Cash or your card", "§a"), icon=CHECK_ICON, on_click=lambda p: self.pay_fine(p, fid))
             if not f.get("case_id"):
@@ -895,7 +895,7 @@ class Police:
             self.store.set_fine(fid, "contested", case_id=cid)
             ui.say(p, "good", f"Case #{cid} filed. The fine is on hold until a judge rules.")
             self.judges_hear(f"§b[Court] §f{p.name}§7 contests fine #{fid}. Case #{cid} is on the docket.")
-        player.send_form(ModalForm(title=ui.title("Contest a fine", "money"), controls=[TextInput("Why is this fine wrong?", "e.g. I wasn't speeding, my friend was driving", "")],
+        player.send_form(ModalForm(title=ui.app_title("police", "Contest a fine", "money"), controls=[TextInput("Why is this fine wrong?", "e.g. I wasn't speeding, my friend was driving", "")],
                                    submit_button="File in court", on_submit=submit))
 
     # ---------- crime reports ----------
@@ -925,7 +925,7 @@ class Police:
             for o in self.plugin.server.online_players:
                 if self.role(o.xuid) in ("officer", "chief"):
                     o.send_message(f"§9[Police] §fNew crime report #{rid}§7 from {p.name}" + (f" about {suspect[1]}" if suspect else "") + f": {what[:80]}")
-        player.send_form(ModalForm(title=ui.title("Report a crime", "staff"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("police", "Report a crime", "staff"), controls=[
             Dropdown("Who did it?", names, 0 if others else len(names) - 1),
             TextInput("Their name (only if they're not in the list)", "Gamertag", ""),
             TextInput("What happened, and where?", "e.g. They stole from my shop at the Shop District", "")],
@@ -944,7 +944,7 @@ class Police:
                 bits.append(f"{mins(v['minutes'])} jail")
             rows.append(f"§c■ §f§l{v['name']}§r §7{' · '.join(bits)}" + (" §a(online)" if self.online(x) else ""))
         lines.append("\n".join(rows) if rows else "§7Nobody is wanted right now.")
-        form = ActionForm(title=ui.title("Wanted", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Wanted", "staff"), content=ui.page(lines))
         if self.is_officer(player):
             for x, v in list(w.items())[:20]:
                 form.add_button(ui.button(v["name"], "Police actions"), icon=WANTED_ICON, on_click=lambda p, x=x, n=v["name"]: self.suspect_page(p, x, n))
@@ -960,7 +960,7 @@ class Police:
                             ui.kv("Times in jail", f"{r['arrests']} ({mins(r['jail_minutes'])})"), ui.kv("Found guilty", r["guilty"])])]
         if rulings:
             lines.append("\n".join(f"§7#{c['id']} §f{c['plaintiff_name']} v. {c['defendant_name']}§7: {self.verdict_text(c)}" for c in rulings[:6]))
-        form = ActionForm(title=ui.title("Record", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Record", "staff"), content=ui.page(lines))
         ui.back(form, back or self.station)
         player.send_form(form)
 
@@ -971,7 +971,7 @@ class Police:
         reports = self.store.reports()
         lines = [ui.intro(f"Fine up to {money.fmt(self.rules['max_fine'])}, arrest for up to {mins(self.rules['max_jail'])}. "
                           "Crouch and tap a player or a parked car for the same actions.")]
-        form = ActionForm(title=ui.title("Officer tools", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Officer tools", "staff"), content=ui.page(lines))
         form.add_button(ui.button("Fine or arrest a player", f"Players within {FINE_RANGE} blocks"), icon=FINE_ICON, on_click=self.pick_suspect)
         parking = getattr(self.plugin, "parking", None)
         if parking is not None:
@@ -986,7 +986,7 @@ class Police:
     def pick_suspect(self, player):
         staff = self.is_staff(player)
         near = [p for p in self.plugin.server.online_players if p.unique_id != player.unique_id and (staff or self.near(player, p, FINE_RANGE))]
-        form = ActionForm(title=ui.title("Pick a player", "staff"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("police", "Pick a player", "staff"), content=ui.intro(
             "Everyone online (staff)." if staff else f"Players within {FINE_RANGE} blocks of you." if near else f"Nobody is within {FINE_RANGE} blocks of you."))
         for p in near[:30]:
             form.add_button(ui.button(p.name, "Fine, arrest, record"), icon=USERS_ICON, on_click=lambda o, x=str(p.xuid), n=p.name: self.suspect_page(o, x, n))
@@ -1002,7 +1002,7 @@ class Police:
                  "\n".join([ui.kv("Unpaid fines", money.fmt(r["owed"])), ui.kv("Times in jail", r["arrests"]), ui.kv("Found guilty", r["guilty"])])]
         if xuid in self.jailed:
             lines.append(f"§cIn jail: {mins(self.jailed[xuid]['left'] / 60)} left.")
-        form = ActionForm(title=ui.title("Police actions", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Police actions", "staff"), content=ui.page(lines))
         if target is not None:
             form.add_button(ui.button("Give a fine", f"Up to {money.fmt(self.rules['max_fine'])}"), icon=FINE_ICON, on_click=lambda p: self.fine_form(p, xuid, name))
             if xuid in self.jailed:
@@ -1065,7 +1065,7 @@ class Police:
                 pass
             self.sound(target, "note.bass", 0.7)
         by_law = [Dropdown("Which law?", ["None, I'll type a reason"] + [f"{x['title']} ({money.fmt(x['fine'])})" if x.get("fine") else str(x["title"]) for x in laws], 0)] if laws else []
-        player.send_form(ModalForm(title=ui.title(f"Fine {name}", "staff"), controls=by_law + [
+        player.send_form(ModalForm(title=ui.app_title("police", f"Fine {name}", "staff"), controls=by_law + [
             TextInput(f"Amount (up to {money.fmt(self.rules['max_fine'])}{', empty: what the law says' if laws else ''})", "e.g. 250", ""),
             TextInput("Reason" + (" (optional with a law)" if laws else ""), "e.g. Speeding in spawn", "")], submit_button="Give fine", on_submit=submit))
 
@@ -1095,7 +1095,7 @@ class Police:
             for o in self.plugin.server.online_players:
                 if o.unique_id != p.unique_id and self.near(o, p, 24):
                     o.send_message(f"§9[Police] §f{target.name}§7 was arrested by Officer {p.name}.")
-        player.send_form(ModalForm(title=ui.title(f"Arrest {name}", "staff"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("police", f"Arrest {name}", "staff"), controls=[
             Dropdown("How long?", [mins(m) for m in choices], min(2, len(choices) - 1)),
             TextInput("Reason", "e.g. Stealing from a shop", "")], submit_button="Arrest", on_submit=submit))
 
@@ -1104,7 +1104,7 @@ class Police:
             ui.say(player, "good", "Released.")
 
     def prisoners(self, player):
-        form = ActionForm(title=ui.title("Prisoners", "staff"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("police", "Prisoners", "staff"), content=ui.intro(
             "Prisoners online now." if self.jailed else "Nobody is in jail right now."))
         for x, r in list(self.jailed.items()):
             form.add_button(ui.button(r["name"], f"{mins(r['left'] / 60)} left · {r.get('reason') or ''}"), icon=JAIL_ICON,
@@ -1122,12 +1122,12 @@ class Police:
             if not found:
                 return ui.say(p, "bad", f"No player called {name} has been here.")
             (then or (lambda o, x, n: self.suspect_page(o, x, n) if self.is_officer(o) else self.record_page(o, x, n)))(p, found[0], found[1])
-        player.send_form(ModalForm(title=ui.title("Look up a player", "staff"), controls=[TextInput("Gamertag", "Steve", "")],
+        player.send_form(ModalForm(title=ui.app_title("police", "Look up a player", "staff"), controls=[TextInput("Gamertag", "Steve", "")],
                                    submit_button="Look up", on_submit=submit))
 
     def reports_page(self, player):
         reports = self.store.reports()
-        form = ActionForm(title=ui.title("Crime reports", "staff"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("police", "Crime reports", "staff"), content=ui.intro(
             "Reports made at the Police Desk or with /police." if reports else "No open reports."))
         for r in reports:
             form.add_button(ui.button(f"#{r['id']} · {r.get('suspect_name') or 'Unknown'}", r["what"]), icon=WRITE_ICON,
@@ -1142,7 +1142,7 @@ class Police:
         lines = [ui.intro(f"Crime report #{rid} · {day(r['at'])}"),
                  "\n".join([ui.kv("From", r["name"]), ui.kv("Suspect", r.get("suspect_name") or "Unknown"), ui.kv("Where", r.get("place") or "-")]),
                  f"§f{r['what']}"]
-        form = ActionForm(title=ui.title("Crime report", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Crime report", "staff"), content=ui.page(lines))
         if r.get("suspect_xuid"):
             form.add_button(ui.button("Police actions on the suspect", r["suspect_name"]), icon=ICON,
                             on_click=lambda p: self.suspect_page(p, r["suspect_xuid"], r["suspect_name"]))
@@ -1180,7 +1180,7 @@ class Police:
         lines = [ui.intro("GalaxySMP Court: file a case against a player, contest a fine, give a statement at a Witness Stand. Judges rule.")]
         if self.role(player.xuid) == "judge":
             lines.append(ui.kv("You are", "Judge"))
-        form = ActionForm(title=ui.title("Court", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Court", "staff"), content=ui.page(lines))
         if self.is_judge(player):
             docket = [c for c in self.store.docket() if str(player.xuid) not in (c["plaintiff_xuid"], c["defendant_xuid"])]
             form.add_button(ui.button("Docket", f"{len(docket)} case{'s' if len(docket) != 1 else ''} waiting for a judge"), icon=COURT_ICON,
@@ -1248,11 +1248,11 @@ class Police:
         if not as_police:
             controls += [TextInput("Money they owe you ($, for money cases)", "e.g. 500", "")]
         title = f"Court case against {who[1]}" if who else "File a case"
-        player.send_form(ModalForm(title=ui.title(title, "staff"), controls=controls, submit_button="File case", on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("police", title, "staff"), controls=controls, submit_button="File case", on_submit=submit))
 
     def my_cases(self, player):
         cases = self.store.cases_of(player.xuid)
-        form = ActionForm(title=ui.title("My cases", "staff"), content=ui.intro("Cases you filed or that were filed against you." if cases else "You have no court cases."))
+        form = ActionForm(title=ui.app_title("police", "My cases", "staff"), content=ui.intro("Cases you filed or that were filed against you." if cases else "You have no court cases."))
         for c in cases:
             state = "open" if c["status"] == "open" else self.verdict_text(c)
             form.add_button(ui.button(f"#{c['id']} {c['plaintiff_name']} v. {c['defendant_name']}", state), icon=COURT_ICON,
@@ -1262,7 +1262,7 @@ class Police:
 
     def records_page(self, player):
         rulings = self.store.rulings()
-        form = ActionForm(title=ui.title("Court records", "staff"), content=ui.intro("Recent rulings. Court records are public." if rulings else "No rulings yet."))
+        form = ActionForm(title=ui.app_title("police", "Court records", "staff"), content=ui.intro("Recent rulings. Court records are public." if rulings else "No rulings yet."))
         form.add_button(ui.button("Look up a player", "Their rulings and record"), icon=SEARCH_ICON,
                         on_click=lambda p: self.lookup_form(p, lambda o, x, n: self.record_page(o, x, n, self.records_page)))
         for c in rulings:
@@ -1287,7 +1287,7 @@ class Police:
         c = self.store.case(cid)
         if not c:
             return
-        form = ActionForm(title=ui.title(f"Case #{cid}", "staff"), content=ui.page(self.case_lines(c)))
+        form = ActionForm(title=ui.app_title("police", f"Case #{cid}", "staff"), content=ui.page(self.case_lines(c)))
         party = str(player.xuid) in (c["plaintiff_xuid"], c["defendant_xuid"])
         if c["status"] == "open":
             if party:
@@ -1307,7 +1307,7 @@ class Police:
         if not self.is_judge(player):
             return
         docket = [c for c in self.store.docket() if str(player.xuid) not in (c["plaintiff_xuid"], c["defendant_xuid"])]
-        form = ActionForm(title=ui.title("Docket", "staff"), content=ui.intro("Open cases, oldest first. You can't rule on a case you're part of." if docket else "No cases waiting."))
+        form = ActionForm(title=ui.app_title("police", "Docket", "staff"), content=ui.intro("Open cases, oldest first. You can't rule on a case you're part of." if docket else "No cases waiting."))
         for c in docket:
             kind = {"case": "crime", "claim": money.fmt(c["claim_cents"]), "contest": "contested fine"}[c["kind"]]
             form.add_button(ui.button(f"#{c['id']} {c['plaintiff_name']} v. {c['defendant_name']}", f"{kind} · {len(json.loads(c['statements'] or '[]'))} statements"),
@@ -1342,7 +1342,7 @@ class Police:
 
     def stand(self, player):
         mine = self.store.cases_of(player.xuid, open_only=True)
-        form = ActionForm(title=ui.title("Witness Stand", "staff"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("police", "Witness Stand", "staff"), content=ui.intro(
             "Tell the court what happened. Pick your case, or give a statement as a witness in any open case."))
         for c in mine:
             form.add_button(ui.button(f"#{c['id']} {c['plaintiff_name']} v. {c['defendant_name']}", "Your case"), icon=WRITE_ICON,
@@ -1370,7 +1370,7 @@ class Police:
                 return ui.say(p, "bad", "This case has all the statements it can take.")
             ui.say(p, "good", f"Statement added to case #{n}.")
         controls = ([] if cid is not None else [TextInput("Case number", "e.g. 12", "")]) + [TextInput("Your statement", "What you saw or what happened", "")]
-        player.send_form(ModalForm(title=ui.title("Statement", "staff"), controls=controls, submit_button="Give statement", on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("police", "Statement", "staff"), controls=controls, submit_button="Give statement", on_submit=submit))
 
     def rule_form(self, player, cid):
         c = self.store.case(cid)
@@ -1408,7 +1408,7 @@ class Police:
                          TextInput(f"Jail (minutes, up to {max_jail}, if guilty)", "0", ""),
                          TextInput("Pay the plaintiff ($, if guilty)", money.exact(c["claim_cents"]).lstrip("$") if c["claim_cents"] else "0", "")]
         controls += [TextInput("Ruling (why)", "e.g. The statements and the block log show they did it.", "")]
-        player.send_form(ModalForm(title=ui.title(f"Rule on #{cid}", "staff"), controls=controls, submit_button="Rule", on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("police", f"Rule on #{cid}", "staff"), controls=controls, submit_button="Rule", on_submit=submit))
 
     def apply_ruling(self, judge, c, guilty, fine, jail, pay, ruling):
         """Closes a case and carries out the ruling (fines are due in the usual days, jail starts when they're online)."""
@@ -1465,7 +1465,7 @@ class Police:
         lines = [ui.intro("You build the police stations and courthouses; this is where you staff and furnish them."),
                  "§7Steps: 1. Get furniture and place it in your buildings (a Jail Bunk in every cell, Cell Doors on the cells, a Police Desk "
                  "at the front, a Judge's Bench and a Witness Stand in the courtroom). 2. Appoint officers, a chief and judges. 3. Check the rules."]
-        form = ActionForm(title=ui.title("Police and courts setup", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Police and courts setup", "staff"), content=ui.page(lines))
         form.add_button(ui.button("People", f"{people['officer']} officers · {people['chief']} chief · {people['judge']} judges"), icon=USERS_ICON, on_click=self.people)
         form.add_button(ui.button("Rules", f"Fines up to {money.fmt(self.rules['max_fine'])} · jail up to {mins(self.rules['max_jail'])}"), icon=SETTINGS_ICON, on_click=self.rules_form)
         form.add_button(ui.button("Get furniture", "No recipe: only staff hand it out"), icon="textures/ui/gsmp_mi_items", on_click=self.furniture)
@@ -1477,7 +1477,7 @@ class Police:
         staff = self.is_staff(player)
         if not self.is_chief(player):
             return
-        form = ActionForm(title=ui.title("People", "staff"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("police", "People", "staff"), content=ui.intro(
             "Officers fine and arrest; the chief also hires and fires officers; judges rule on court cases." if staff else "Hire and fire police officers."))
         form.add_button(ui.button("Appoint someone", "Officer" + (", chief or judge" if staff else "")), icon="textures/ui/gsmp_mi_invite", on_click=self.appoint_form)
         for x, r in sorted(self.roles.items(), key=lambda kv: (list(ROLES).index(kv[1]["role"]), kv[1]["name"].lower())):
@@ -1513,7 +1513,7 @@ class Police:
                                           + ("Type /court to see the docket." if role == "judge" else "Type /police for your officer tools."),
                       toast=(f"§9{ROLES[role]}", "Welcome to the team"))
             self.people(p)
-        player.send_form(ModalForm(title=ui.title("Appoint", "staff"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("police", "Appoint", "staff"), controls=[
             Dropdown("Player", others + ["Someone offline (type below)"], 0), TextInput("Or type their name", "Gamertag", ""),
             Dropdown("Role", [ROLES[r] for r in roles], 0)], submit_button="Appoint", on_submit=submit))
 
@@ -1523,7 +1523,7 @@ class Police:
             return self.people(player)
         if not self.is_staff(player) and r["role"] != "officer":
             return
-        form = ActionForm(title=ui.title(r["name"], "staff"), content=ui.page([ui.intro(ROLES[r["role"]]), ui.kv("Badge", f"#{r.get('badge')}") + "\n" + ui.kv("Since", day(r.get("since")))]))
+        form = ActionForm(title=ui.app_title("police", r["name"], "staff"), content=ui.page([ui.intro(ROLES[r["role"]]), ui.kv("Badge", f"#{r.get('badge')}") + "\n" + ui.kv("Since", day(r.get("since")))]))
         if self.is_staff(player):
             for role in ROLES:
                 if role != r["role"]:
@@ -1567,13 +1567,13 @@ class Police:
             self.save_rules()
             ui.say(p, "warn" if bad else "good", ("Saved, except: " + ", ".join(bad)) if bad else "Rules saved.")
             self.setup(p)
-        player.send_form(ModalForm(title=ui.title("Rules", "staff"), controls=[TextInput(label, "", shown(k, how)) for k, label, how in RULE_LABELS],
+        player.send_form(ModalForm(title=ui.app_title("police", "Rules", "staff"), controls=[TextInput(label, "", shown(k, how)) for k, label, how in RULE_LABELS],
                                    submit_button="Save", on_submit=submit))
 
     def furniture(self, player):
         if not self.is_staff(player):
             return
-        form = ActionForm(title=ui.title("Get furniture", "staff"), content=ui.intro("These can't be crafted. Tap one to get 4 (or 1 desk, bench or stand)."))
+        form = ActionForm(title=ui.app_title("police", "Get furniture", "staff"), content=ui.intro("These can't be crafted. Tap one to get 4 (or 1 desk, bench or stand)."))
         for ident, name, about in FURNITURE:
             n = 1 if ident in (DESK, BENCH, STAND) else 4
             form.add_button(ui.button(f"{name} x{n}", about), icon="textures/ui/gsmp_mi_items", on_click=lambda p, i=ident, n=n: self.give(p, i, n))
@@ -1599,7 +1599,7 @@ class Police:
         for kind, label in KIND_NAMES.items():
             keys = by.get(kind, [])
             lines.append(ui.kv(label, len(keys)) + ("\n§7" + "\n§7".join(k.replace(":", " ") for k in keys[:6]) if keys else ""))
-        form = ActionForm(title=ui.title("Places", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("police", "Places", "staff"), content=ui.page(lines))
         form.add_button(ui.button("Forget broken ones", "Checks the places near players"), icon="textures/ui/gsmp_mi_refresh", on_click=self.check_places)
         ui.back(form, self.setup)
         player.send_form(form)

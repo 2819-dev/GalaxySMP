@@ -438,7 +438,7 @@ class Bank:
         if self.failed(player, d):
             return
         if not d.get("linked"):
-            return ui.say(player, "warn", "Link your account first: open /menu and pick Link Account.")
+            return self.plugin.business.problem(player, "link")
         a, s = d["accounts"], d["score"]
         pl = self.place_of(player)
         bank = d.get("bank") or {"name": "Bank"}
@@ -518,6 +518,7 @@ class Bank:
                              f"{sign}{money.exact(abs(t['cents']))}")
             page.card(lines=lines)
         page.line(f"§7Your account number is {a['checking'].get('number', '')}. Bank money is safe when you're offline.")
+        ui.close(page.form)
         self.tab_bar(page, "home")
         return form
 
@@ -564,7 +565,7 @@ class Bank:
         if self.failed(player, d):
             return
         if not d.get("linked"):
-            return ui.say(player, "warn", "Link your account first: open /menu and pick Link Account.")
+            return self.plugin.business.problem(player, "link")
         pl = self.place_of(player) or {"kind": "atm", "name": ""}
         a = d["accounts"]
         bank = d.get("bank") or {}

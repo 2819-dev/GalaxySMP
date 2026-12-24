@@ -274,9 +274,9 @@ class Cars:
         number = self.id_number(player.xuid)
         if number:
             card = "\n".join(["§l§fGALAXYSMP ID§r", "", ui.kv("Name", player.name), ui.kv("No.", number)])
-            form = ActionForm(title=ui.title("ID", "money"), content=ui.page([card, "§7See it any time in the Government app: gov.galaxymc.us."]))
+            form = ActionForm(title=ui.app_title("cars", "ID", "money"), content=ui.page([card, "§7See it any time in the Government app: gov.galaxymc.us."]))
         else:
-            form = ActionForm(title=ui.title("ID", "money"), content=ui.page([
+            form = ActionForm(title=ui.app_title("cars", "ID", "money"), content=ui.page([
                 ui.intro("Your ID shows your gamertag and a number. You need it for a driver's license, to start a company and for a bank loan."),
                 ui.kv("Fee", money.fmt(ID_FEE))]))
             form.add_button(ui.button(f"Get my ID · {money.fmt(ID_FEE)}", "It's yours for good"), icon=LICENSE_ICON,
@@ -684,7 +684,7 @@ class Cars:
         if keyed:
             lines.append(ui.section("Keys you have") + "\n" + "\n".join(
                 f"§f{car_name(self.cars[c])} §7{self.cars[c]['plate']}, {self.cars[c].get('name', '')}'s" for c in keyed))
-        form = ActionForm(title=ui.title("My Cars", "home"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("cars", "My Cars", "home"), content=ui.page(lines))
         for cid in mine:
             car = self.cars[cid]
             state = ("§cImpounded§8" if car.get("impound") else "§cCrashed§8" if car.get("broken") else "Out" if cid in self.out else "In the garage") + f" · fuel {fuel_of(car):.0f}%"
@@ -729,7 +729,7 @@ class Cars:
         if car["xuid"] != str(player.xuid):
             lines.append(f"§7Staff view: this is {car.get('name', '?')}'s car.")
         lines.append("§8Locked: only you and people with a key can get in. Unlocked: anyone can ride, only key holders can drive.")
-        form = ActionForm(title=ui.title(car_name(car), "home"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("cars", car_name(car), "home"), content=ui.page(lines))
         mine = car["xuid"] == str(player.xuid)
         parking = getattr(self.plugin, "parking", None)
         if out and not mine and parking is not None:
@@ -777,7 +777,7 @@ class Cars:
     def keys_page(self, player, cid):
         car = self.cars[cid]
         keys = car.get("keys", {})
-        form = ActionForm(title=ui.title("Keys", "home"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("cars", "Keys", "home"), content=ui.intro(
             "A key lets a friend drive this car (they need their own license). Tap a name to take the key back."))
         for x, name in keys.items():
             form.add_button(ui.button(name, "Take the key back"), icon="textures/ui/gsmp_mi_trash", on_click=lambda p, x=x: self.take_key(p, cid, x))
@@ -806,7 +806,7 @@ class Cars:
             if friend is not None:
                 friend.send_message(f"§b{p.name} gave you a key to their {car_name(car)} §7({car['plate']}). You can drive it when it's out.")
             self.keys_page(p, cid)
-        player.send_form(ModalForm(title=ui.title("Give a key", "home"), controls=[Dropdown("Player", [n for _, n in names], 0)],
+        player.send_form(ModalForm(title=ui.app_title("cars", "Give a key", "home"), controls=[Dropdown("Player", [n for _, n in names], 0)],
                                    submit_button="Give key", on_submit=submit))
 
     def take_key(self, player, cid, x):
@@ -838,7 +838,7 @@ class Cars:
         mine = self.mine(player.xuid)
         lines = [ui.intro("Department of Motor Vehicles: driver's licenses, car sales and registration."),
                  ui.kv("ID", f"§fNo. {self.id_number(player.xuid)}" if self.id_number(player.xuid) else "§7None") + "\n" + ui.kv("Driver's license", self.license_line(player.xuid)) + "\n" + ui.kv("Your cars", f"{len(mine)}/{MAX_CARS}")]
-        form = ActionForm(title=ui.title("DMV", "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("dmv", "DMV", "money"), content=ui.page(lines))
         if getattr(self.plugin, "govrecords", None) is not None:
             have = self.id_number(player.xuid)
             form.add_button(ui.button("My ID" if have else "Get an ID", f"No. {have}" if have else "For a license, a company or a loan"), icon=LICENSE_ICON, on_click=self.id_page)
@@ -883,7 +883,7 @@ class Cars:
     def license_page(self, player):
         lic = self.license(player.xuid)
         if lic is None:
-            form = ActionForm(title=ui.title("Driver's license", "money"), content=ui.page([
+            form = ActionForm(title=ui.app_title("dmv", "Driver's license", "money"), content=ui.page([
                 ui.intro("You need a license to drive any car, even your own. Passengers don't."),
                 ui.kv("Fee", money.fmt(LICENSE_FEE)) + ("\n" + ui.kv("ID", "§eGet one first, at this desk") if self.needs_id(player) else "") + "\n" + ui.kv("Driving School", self.driving_school_line(player)),
                 "§7Drive safely: staff can suspend a license for reckless driving or running people over.",
@@ -896,12 +896,12 @@ class Cars:
             card = "\n".join(["§l§fGALAXYSMP DRIVER LICENSE§r", "", ui.kv("Name", lic.get("name", player.name)), ui.kv("No.", lic["number"]),
                               ui.kv("Issued", issued), ui.kv("Status", status)])
             extra = "§7Talk to staff to get it back." if lic.get("status") != "valid" else "§7Show it with pride. Drive safe."
-            form = ActionForm(title=ui.title("Driver's license", "money"), content=ui.page([card, extra]))
+            form = ActionForm(title=ui.app_title("dmv", "Driver's license", "money"), content=ui.page([card, extra]))
         ui.back(form, self.dmv)
         player.send_form(form)
 
     def showroom(self, player):
-        form = ActionForm(title=ui.title("Buy a car", "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("cars", "Buy a car", "money"), content=ui.page([
             ui.intro(f"Every car comes registered with its own number plate. You can own {MAX_CARS}."),
             ui.kv("Your money", money.fmt(self.eco.get(player.xuid)))]))
         for m, (name, price, seats, speed, about) in enumerate(MODELS):
@@ -915,7 +915,7 @@ class Cars:
     def pick_color(self, player, m, then=None):
         name, price, seats, speed, about = MODELS[m]
         then = then or (lambda p, c: self.confirm_buy(p, m, c))
-        form = ActionForm(title=ui.title(name, "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("cars", name, "money"), content=ui.page([
             ui.intro(about), ui.kv("Seats", seats) + "\n" + ui.kv("Speed", speed_dots(speed)) + "\n" + ui.kv("Price", money.fmt(price)),
             "§7Pick a colour."]))
         for c, cname in enumerate(COLORS[:BASIC_COLORS]):
@@ -925,7 +925,7 @@ class Cars:
 
     def confirm_buy(self, player, m, c):
         name, price = MODELS[m][0], MODELS[m][1]
-        form = ActionForm(title=ui.title("Confirm", "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("cars", "Confirm", "money"), content=ui.page([
             ui.intro(f"A new {COLORS[c]} {name}, registered to you."),
             ui.kv("Price", money.fmt(price)) + "\n" + ui.kv("You have", money.fmt(self.eco.get(player.xuid))),
             "" if self.can_drive(player) else "§eYou'll also need a driver's license to drive it."]))
@@ -957,7 +957,7 @@ class Cars:
         self.cars[cid] = car
         player.send_message(f"§a§lCongratulations!§r §fYour new {car_name(car)} is registered with plate §b{car['plate']}§f.")
         self.celebrate(player, "§bNew car!", f"§f{car_name(car)} · {car['plate']}")
-        form = ActionForm(title=ui.title("It's yours!", "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("cars", "It's yours!", "money"), content=ui.page([
             ui.intro(f"Your {car_name(car)} is ready. Plate {car['plate']}."),
             "§7Bring it out any time with §f/car§7." + ("" if self.can_drive(player) else " §eGet a driver's license before you drive.")]))
         form.add_button(ui.button("Drive it home", "Bring it out here"), icon=ICON, on_click=lambda p: self.bring(p, cid))
@@ -968,7 +968,7 @@ class Cars:
 
     def registration(self, player):
         mine = self.mine(player.xuid)
-        form = ActionForm(title=ui.title("Registration", "money"), content=ui.intro("Pick a car to repaint it, give it a custom plate or sell it back."))
+        form = ActionForm(title=ui.app_title("cars", "Registration", "money"), content=ui.intro("Pick a car to repaint it, give it a custom plate or sell it back."))
         for cid in mine:
             car = self.cars[cid]
             form.add_button(ui.button(car_name(car), car["plate"]), icon=ICON, on_click=lambda p, c=cid: self.reg_page(p, c))
@@ -980,7 +980,7 @@ class Cars:
         if car is None or car["xuid"] != str(player.xuid):
             return
         back_for = int(car.get("paid", 0) * SELL_BACK)
-        form = ActionForm(title=ui.title(car_name(car), "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("cars", car_name(car), "money"), content=ui.page([
             ui.intro(f"Plate {car['plate']}"),
             ui.kv("Repaint", money.fmt(REPAINT_FEE)) + "\n" + ui.kv("Custom plate", money.fmt(PLATE_FEE)) + "\n" + ui.kv("Sell back", money.fmt(back_for))]))
         form.add_button(ui.button(f"Repaint · {money.fmt(REPAINT_FEE)}", "Any of the 8 colours"), icon="textures/ui/gsmp_mi_skins",
@@ -1018,7 +1018,7 @@ class Cars:
             except (ValueError, TypeError, IndexError):
                 return
             self.set_plate(p, cid, raw)
-        player.send_form(ModalForm(title=ui.title("Custom plate", "money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("cars", "Custom plate", "money"), controls=[
             TextInput(f"New plate ({money.fmt(PLATE_FEE)}). 2 to 7 letters, numbers and spaces.", "e.g. GALAXY1", car["plate"])],
             submit_button="Order plate", on_submit=submit))
 
@@ -1054,7 +1054,7 @@ class Cars:
     def confirm_sell(self, player, cid):
         car = self.cars[cid]
         back_for = int(car.get("paid", 0) * SELL_BACK)
-        form = ActionForm(title=ui.title("Sell it back?", "money"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("cars", "Sell it back?", "money"), content=ui.intro(
             f"The DMV pays {money.fmt(back_for)} for your {car_name(car)} ({car['plate']}). This can't be undone."))
         form.add_button(ui.button(f"Sell · {money.fmt(back_for)}", "The car and its keys are gone", "§c"), icon="textures/ui/gsmp_mi_coins",
                         on_click=lambda p: self.sell(p, cid))
@@ -1086,7 +1086,7 @@ class Cars:
         if not player.is_op:
             return
         rows = sorted(self.licenses.items(), key=lambda kv: kv[1].get("name", "").lower())
-        form = ActionForm(title=ui.title("Licenses", "staff"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("cars", "Licenses", "staff"), content=ui.intro(
             f"{len(rows)} driver's licenses. Tap one to suspend, restore or revoke it. Also: /dmv license <player> suspend|restore|revoke"))
         for x, lic in rows[:60]:
             form.add_button(ui.button(lic.get("name", "?"), f"{lic['number']} · {'valid' if lic.get('status') == 'valid' else 'suspended'}"),
@@ -1099,7 +1099,7 @@ class Cars:
         if lic is None:
             return self.staff_list(player)
         cars = [car_name(self.cars[c]) + " " + self.cars[c]["plate"] for c in self.mine(x)]
-        form = ActionForm(title=ui.title(lic.get("name", "?"), "staff"), content=ui.page([
+        form = ActionForm(title=ui.app_title("cars", lic.get("name", "?"), "staff"), content=ui.page([
             ui.kv("License", lic["number"]) + "\n" + ui.kv("Status", lic.get("status", "valid")),
             ui.kv("Cars", ", ".join(cars) or "none")]))
         name = lic.get("name", "")
@@ -1455,7 +1455,7 @@ class Cars:
             rows.append(f"§f{car_name(car)} §7{car['plate']}: " + (f"§a{plan['name']} ({plan['cover']}%)" if plan else "§8not insured"))
         if rows:
             lines.append("\n".join(rows))
-        form = ActionForm(title=ui.title("Car insurance", "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("cars", "Car insurance", "money"), content=ui.page(lines))
         for cid in mine:
             car = self.cars[cid]
             plan, _ = self.policy(car)
@@ -1474,7 +1474,7 @@ class Cars:
         if cur:
             left = max(0, int((pol["paid_until"] - time.time()) // 86400))
             lines.append(ui.kv("Now", f"{cur['name']}, {cur['cover']}%") + "\n" + ui.kv("Paid for", f"{left} more day{'s' if left != 1 else ''}"))
-        form = ActionForm(title=ui.title("Pick a plan", "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("cars", "Pick a plan", "money"), content=ui.page(lines))
         for plan in self.all_plans(car):
             if cur and plan["id"] == cur["id"]:
                 continue
@@ -1498,7 +1498,7 @@ class Cars:
             companies = register_companies(data or {}, False)
             if not companies:
                 return ui.say(p, "info", "You need to be the Founder or Co-Founder of a company (or bank) to sell insurance. See /business.")
-            form = ActionForm(title=ui.title("Sell car insurance", "money"), content=ui.intro(
+            form = ActionForm(title=ui.app_title("cars", "Sell car insurance", "money"), content=ui.intro(
                 "Pick your company. Premiums go to its bank account; claims are paid from your balance, so keep some money ready."))
             for c in companies:
                 rec = self.plans.get(str(c["id"]))
@@ -1538,7 +1538,7 @@ class Cars:
             self.insurance(p)
         weekly = rec.get("weekly", 30000)
         cover = COVER_CHOICES.index(rec["cover"]) if rec.get("cover") in COVER_CHOICES else 2
-        player.send_form(ModalForm(title=ui.title(f"{company['name']} Insurance", "money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("cars", f"{company['name']} Insurance", "money"), controls=[
             TextInput("Weekly price per car", "e.g. 300", f"{weekly / 100:g}"),
             Dropdown("Pays this much of each tow and repair", [f"{c}%" for c in COVER_CHOICES], cover),
             Dropdown("Selling", ["Yes", "Stop selling"], 0 if rec.get("open", True) else 1)],
@@ -1546,7 +1546,7 @@ class Cars:
 
     def repairs(self, player):
         fix = [c for c in self.mine(player.xuid) if self.cars[c].get("broken") and self.cars[c].get("at_dmv")]
-        form = ActionForm(title=ui.title("Repairs", "money"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("cars", "Repairs", "money"), content=ui.intro(
             "Cars towed here after a crash. A repair costs 10% of the car's price; insurance pays its share."))
         for cid in fix:
             car = self.cars[cid]

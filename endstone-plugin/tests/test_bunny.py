@@ -226,7 +226,8 @@ ok(S.BUNNY == BUNNY and BUNNY in S.PASSIVE["ground"], "wild bunnies are in the S
 
 pets, life, plugin, dim, owner = make()
 pets.command(owner, [])
-ok(owner.said("Penguin, Dumpling, Blub or Bunny"), "/pet with no pets names all four kinds")
+ok(any("Penguin, Dumpling, Blub or Bunny" in t for t in getattr(owner.forms[-1], "labels", [])), "/pet with no pets names all four kinds")
+owner.forms.clear()
 a = pet(pets, dim, BUNNY, "Clover", 5.0, 5.0)
 pets.command(owner, [])
 menu = owner.forms[-1]

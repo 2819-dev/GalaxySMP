@@ -90,6 +90,7 @@ def message_lines(messages, width=220):
 class Phone:
     def __init__(self, plugin):
         self.plugin = plugin
+        ui.HOME = self.home   # "Phone home" in every app (ui.close)
         self.eco = plugin.economy
         self.db = self.eco.db
         self.db.executescript("""
@@ -157,7 +158,7 @@ class Phone:
         ("search", "Search", "@search"), ("menu", "Main Menu", "@menu"), ("community", "Community", "@community"),
         ("biz", "Biz", "@biz"), ("bank", "Bank", "@bank"), ("gov", "Government", "government"),
         ("gps", "GPS", "gps"), ("jobs", "Jobs", "jobs"), ("cars", "Cars", "car"),
-        ("homes", "Homes", "homes"), ("plot", "My Plot", "plot"), ("shop", "Shop", "shop"),
+        ("homes", "Homes", "@homes"), ("plot", "My Plot", "plot"), ("shop", "Shop", "shop"),
         ("delivery", "Delivery", "@delivery"), ("mail", "Mail", "@mail"), ("friends", "Friends", "@friends"),
         ("quests", "Quests", "quests"), ("pets", "Pets", "pet"), ("events", "Events", "events"),
         ("games", "Minigames", "minigames"), ("news", "News", "paper"), ("profile", "Profile", "stats"),
@@ -185,8 +186,9 @@ class Phone:
             "@camera": self.camera_app, "@notes": self.notes,
             "@mail": lambda p: self.plugin.welcome.open_page(p, "mail"),
             "@friends": lambda p: self.plugin.welcome.open_page(p, "social"),
+            "@homes": lambda p: self.plugin.welcome.open_page(p, "play"),   # its Homes tab: go home, set or delete one
         }
-        need = {"@search": "finder", "@menu": "welcome", "@mail": "welcome", "@friends": "welcome"}
+        need = {"@search": "finder", "@menu": "welcome", "@mail": "welcome", "@friends": "welcome", "@homes": "welcome"}
         finder = getattr(self.plugin, "finder", None)
         out = []
         first = getattr(self.plugin, "newplayer", None)
@@ -208,12 +210,22 @@ class Phone:
             out.append((app, name, fn))
         return out
 
+    @staticmethod
+    def clock():
+        """The time on the phone: US Eastern time (most players), not the server's clock (UTC on most hosts)."""
+        try:
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            return datetime.now(ZoneInfo("America/New_York")).strftime("%-I:%M")
+        except Exception:
+            return time.strftime("%H:%M")
+
     def home(self, player):
         # 2.191: a real home screen: the clock, then every app as an icon, 3 to a row. Each icon says which row it's on
         # (a hidden marker), and the title says which rows there are, so the phone draws them without a grid.
         apps = self.apps_for(player)[:len(self.ROWS) * 3]
         rows = [self.ROWS[i // 3] for i in range(len(apps))]
-        title = ui.app_title("home", time.strftime("%H:%M")) + "".join(f"{ui.ROW}{r}" for r in dict.fromkeys(rows))
+        title = ui.app_title("home", self.clock()) + "".join(f"{ui.ROW}{r}" for r in dict.fromkeys(rows))
         form = ActionForm(title=title, content=f"§7{player.name}  ·  §f{self.eco.balance_text(player)}")
         for (app, name, fn), r in zip(apps, rows):
             form.add_button(f"{name}{ui.ROW}{r}", icon=ui.APP_TILE.format(app), on_click=fn)
@@ -230,10 +242,7 @@ class Phone:
         self.plugin.business.ask(player, method, path, data, done, busy=busy)
 
     def failed(self, player, answer):
-        if answer.get("linked") is False or (answer.get("ok") is False and "Link your account" in str(answer.get("error") or "")):
-            ui.say(player, "warn", "Link your account first: open /menu and pick Link Account. Then Community works on your phone.")
-            return True
-        return self.plugin.business.failed(player, answer)
+        return self.plugin.business.failed(player, answer)   # not linked / no answer: a page with what to do
 
     def community(self, player):
         def show(p, d):
@@ -268,21 +277,26 @@ class Phone:
             p.send_form(form)
         self.ask(player, "GET", f"/api/phone/community/{int(cid)}", None, show)
 
-    def write(self, player, cid, name):
+    def write(self, player, cid, name, draft=""):
         def submit(p, data):
             text = clean(self.first(data), 500)
             if not text:
                 return self.channel(p, cid)
 
             def done(p2, d):
-                if not self.failed(p2, d):
+                if d.get("ok", True):
                     try:
                         p2.play_sound(p2.location, "random.pop", 0.5, 1.6)
                     except Exception:
                         pass
-                self.channel(p2, cid)
+                    return self.channel(p2, cid)
+                err = str(d.get("error") or "")
+                if d.get("linked") is False or "link your account" in err.lower() or "didn't answer" in err:
+                    return self.failed(p2, d)   # its own page
+                ui.say(p2, "bad", err or "That wasn't sent.")
+                self.write(p2, cid, name, text)   # 2.192: the message is still there to fix, not lost
             self.ask(p, "POST", f"/api/phone/community/{int(cid)}/send", {"text": text}, done)
-        player.send_form(ModalForm(title=ui.app_title("community", f"#{name}", "social"), controls=[TextInput("Message", "Write something...", "")],
+        player.send_form(ModalForm(title=ui.app_title("community", f"#{name}", "social"), controls=[TextInput("Message", "Write something...", draft)],
                                    submit_button="Send", on_submit=submit, on_close=lambda p: self.channel(p, cid)))
 
     @staticmethod

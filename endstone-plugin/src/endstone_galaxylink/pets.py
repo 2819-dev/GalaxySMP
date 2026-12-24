@@ -353,7 +353,9 @@ class Pets:
             text = ""
         pets = self.named(player.xuid)
         if not pets:
-            return player.send_message("§eYou don't have a named pet yet. §7Tame a Penguin, Dumpling, Blub or Bunny and give it a name, then §f/pet§7 brings it to you.")
+            return ui.empty_page(self.plugin, player, "pets", "Pets", "Your pets, their homes and care",
+                                 ["§fYou don't have a named pet yet.", "§7Tame a Penguin, Dumpling, Blub or Bunny and give it a name "
+                                  "with a name tag. Then it shows up here."])
         if not text:
             return self.menu(player, pets)
         if text.lower() in ("list", "ls"):
@@ -404,7 +406,7 @@ class Pets:
         lines = [f"§7{len(rows)} pet{'s' if len(rows) != 1 else ''}  §8·  §a{happy} happy"
                  + (f"  §8·  §e{len(bored)} could use some fun" if bored else ""),
                  "§8Tap a pet to see how it is doing, bring it to you or choose its home. Pets can't come into spawn or another dimension."]
-        form = ActionForm(title=ui.title("My Pets", "pets"), content="\n".join(lines))
+        form = ActionForm(title=ui.app_title("pets", "My Pets", "pets"), content="\n".join(lines))
         if len(rows) > 1:
             form.add_button("§l§bBring everyone§r\n§7" + f"{len(rows)} pets", icon="textures/ui/gsmp_mi_users",
                             on_click=lambda p: self.bring(p, self.named(p.xuid)))
@@ -470,7 +472,7 @@ class Pets:
             lines += ["", f"§e{st['tip']}"]
         elif st["mood"] in ("Bored", "Lonely"):
             lines += ["", f"§e{TIPS.get(KIND_TYPE.get(pet['kind']), TIP)}"]
-        form = ActionForm(title=ui.title(f"{pet['name']}", "pets"), content="\n".join(lines))
+        form = ActionForm(title=ui.app_title("pets", f"{pet['name']}", "pets"), content="\n".join(lines))
         form.add_button(f"§lBring {pet['name']} to me", icon=KIND_ICON.get(pet["kind"]), on_click=lambda p: self.bring(p, [pet]))
         form.add_button(f"§lPlay with {pet['name']}§r\n§7It does a trick and has fun", icon="textures/ui/gsmp_mi_fireworks", on_click=lambda p: self.play_with(p, pet))
         form.add_button("§lSet its home here§r\n§7Where I'm standing now", icon="textures/ui/gsmp_mi_home", on_click=lambda p: self.set_home_here(p, pet))
@@ -550,7 +552,7 @@ class Pets:
         if tip:
             lines += ["", f"§e{tip}"]
         lines += ["", f"§8{H.BUILD.get(kind, '')}"]
-        form = ActionForm(title=ui.title(f"{pet['name']}'s habitat", "pets"), content="\n".join(lines))
+        form = ActionForm(title=ui.app_title("pets", f"{pet['name']}'s habitat", "pets"), content="\n".join(lines))
         form.add_button("§lCheck the spot I'm on§r\n§7See how it would suit " + pet["name"], icon="textures/ui/gsmp_mi_search", on_click=lambda p: self.habitat_page(p, pid, True))
         form.add_button("§lSet its home here", icon="textures/ui/gsmp_mi_home", on_click=lambda p: self.set_home_here(p, pet))
         ui.back(form, lambda p: self.page(p, pid))
@@ -573,7 +575,7 @@ class Pets:
                   "§fPet Shampoo§7: tap your pet with it for a bath.",
                   "§fToy Ball§7: tap your pet with it and it fetches the ball.",
                   "§fPet Bed§7: at night your pets sleep in a bed near them and heal. A hungry or dirty pet gets bored faster."]
-        form = ActionForm(title=ui.title("Pets & habitats", "pets"), content="\n".join(lines))
+        form = ActionForm(title=ui.app_title("pets", "Pets & habitats", "pets"), content="\n".join(lines))
         ui.back(form, lambda p: self.command(p, []))
         player.send_form(form)
 
@@ -730,7 +732,7 @@ class Pets:
             uid = p.unique_id
             self.plugin.server.scheduler.run_task(self.plugin, lambda: self.rename_later(uid, pid, what, raw), delay=2)
         try:
-            player.send_form(ModalForm(title=ui.title(f"Rename {pet['name']}", "pets"), controls=[TextInput("New name", f"e.g. {self.example(what)}", pet["name"])],
+            player.send_form(ModalForm(title=ui.app_title("pets", f"Rename {pet['name']}", "pets"), controls=[TextInput("New name", f"e.g. {self.example(what)}", pet["name"])],
                                        submit_button="Done", on_submit=submit))
         except Exception as e:
             self.plugin.logger.warning(f"Pet rename popup failed: {e}")
@@ -965,7 +967,7 @@ class Pets:
                 self.plugin.server.scheduler.run_task(
                     self.plugin, lambda: self.set_name_later(uid, aid, dim_name, pid, what, raw, baby), delay=2)
             try:
-                p.send_form(ModalForm(title=ui.title(f"Name your {'baby ' if baby else ''}{what}", "pets"),
+                p.send_form(ModalForm(title=ui.app_title("pets", f"Name your {'baby ' if baby else ''}{what}", "pets"),
                                       controls=[TextInput(label, f"e.g. {self.example(what)}", "")],
                                       submit_button="Done", on_submit=submit))
             except Exception as e:

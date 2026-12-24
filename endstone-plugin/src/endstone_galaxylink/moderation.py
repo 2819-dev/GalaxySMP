@@ -430,7 +430,7 @@ class Moderation:
             self.submit_report(p, target, REPORT_REASONS[int(v[2])], clean(v[3], 300))
 
         player.send_form(ModalForm(
-            title=ui.title("Report a player", "staff"),
+            title=ui.app_title("staff", "Report a player", "staff"),
             controls=[
                 Dropdown("Who are you reporting?", names, pick),
                 TextInput("Their name (only if they're not in the list)", "Gamertag", typed if typed and typed not in others else ""),
@@ -462,7 +462,7 @@ class Moderation:
     def panel(self, player):
         if not self.is_staff(player):
             return player.send_message("§cOnly staff can use /mod.")
-        form = ActionForm(title=ui.title("Moderation", "staff"), content=ui.intro("Choose a player or check reports."))
+        form = ActionForm(title=ui.app_title("staff", "Moderation", "staff"), content=ui.intro("Choose a player or check reports."))
         form.add_button(f"§lOnline players§r\n§7{len(self.plugin.server.online_players)} online", icon="textures/ui/gsmp_mi_users",
                         on_click=self.online_menu)
         form.add_button("§lFind a player§r\n§7Works for offline players too", icon="textures/ui/gsmp_mi_search", on_click=self.find_form)
@@ -475,7 +475,7 @@ class Moderation:
         player.send_form(form)
 
     def online_menu(self, player):
-        form = ActionForm(title=ui.title("Online players", "staff"), content=ui.intro("Tap a player."))
+        form = ActionForm(title=ui.app_title("staff", "Online players", "staff"), content=ui.intro("Tap a player."))
         for p in sorted(self.plugin.server.online_players, key=lambda x: x.name.lower()):
             tag = " §c(muted)" if self.muted(p) else ""
             form.add_button(f"{p.name}{tag}", on_click=lambda s, x=str(p.xuid), n=p.name: self.player_menu(s, x, n))
@@ -492,11 +492,11 @@ class Moderation:
             if not found:
                 return p.send_message(f"§cNo player called {name} has been on the server.")
             self.player_menu(p, *found)
-        player.send_form(ModalForm(title=ui.title("Find a player", "staff"), controls=[TextInput("Gamertag", "e.g. Steve123", "")],
+        player.send_form(ModalForm(title=ui.app_title("staff", "Find a player", "staff"), controls=[TextInput("Gamertag", "e.g. Steve123", "")],
                                    submit_button="Find", on_submit=submit))
 
     def muted_menu(self, player):
-        form = ActionForm(title=ui.title("Muted players", "staff"), content="Tap a player to unmute them." if self.mutes else "Nobody is muted.")
+        form = ActionForm(title=ui.app_title("staff", "Muted players", "staff"), content="Tap a player to unmute them." if self.mutes else "Nobody is muted.")
         for x, m in self.mutes.items():
             form.add_button(f"{m.get('name', x)}\n§8{time_left(m['until'])} left", on_click=lambda s, x=x, n=m.get("name", x): self.player_menu(s, x, n))
         ui.back(form, self.panel)
@@ -514,7 +514,7 @@ class Moderation:
             status.append(f"§cMuted ({time_left(m['until'])} left)")
         if banned:
             status.append("§4Banned")
-        form = ActionForm(title=ui.title(f"{name}", "staff"), content=" · ".join(status))
+        form = ActionForm(title=ui.app_title("staff", f"{name}", "staff"), content=" · ".join(status))
         form.add_button("§lWarn", icon="textures/ui/gsmp_mi_warning", on_click=lambda s: self.reason_form(s, "Warn " + name, lambda r: self.warn(s, xuid, name, r)))
         if m:
             form.add_button("§lUnmute", icon="textures/ui/gsmp_mi_unmute", on_click=lambda s: self.unmute(s, xuid, name))
@@ -549,7 +549,7 @@ class Moderation:
                 then(clean(v[1], 300) or (QUICK_REASONS[int(v[0]) - 1] if int(v[0]) > 0 else ""))
             except (ValueError, IndexError, TypeError):
                 pass
-        player.send_form(ModalForm(title=ui.title(title, "staff"), controls=[Dropdown("Quick reason", ["(none, or type below)"] + QUICK_REASONS, 0),
+        player.send_form(ModalForm(title=ui.app_title("staff", title, "staff"), controls=[Dropdown("Quick reason", ["(none, or type below)"] + QUICK_REASONS, 0),
                                                           TextInput("Or type a reason (the player sees it)", "e.g. Spamming chat", "")],
                                    submit_button="Confirm", on_submit=submit2))
 
@@ -578,7 +578,7 @@ class Moderation:
                     TextInput("Or type a reason (the player sees it)", "e.g. Bad language", "")]
         if custom:
             controls.append(TextInput("Custom length (optional): m = minutes, h = hours, d = days", "e.g. 2m, 45m, 3h, 2d", ""))
-        player.send_form(ModalForm(title=ui.title(title, "staff"), controls=controls, submit_button="Confirm", on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("staff", title, "staff"), controls=controls, submit_button="Confirm", on_submit=submit))
 
     def ban_form(self, player, xuid, name):
         self.length_form(player, "§4Ban " + name, BAN_CHOICES, lambda mins, r: self.ban(player, xuid, name, mins, r))
@@ -595,7 +595,7 @@ class Moderation:
     def history(self, player, xuid, name):
         rows = self.db.execute("SELECT kind, reason, minutes, by, t FROM mod_history WHERE xuid = ? ORDER BY t DESC LIMIT 15", (str(xuid),)).fetchall()
         lines = [f"§l{self.describe(k, m).capitalize()}§r by {b}, {ago(t)}{f': {r}' if r else ''}" for k, r, m, b, t in rows]
-        form = ActionForm(title=ui.title(f"History: {name}", "staff"), content="\n".join(lines) if lines else "No warnings, mutes, kicks or bans.")
+        form = ActionForm(title=ui.app_title("staff", f"History: {name}", "staff"), content="\n".join(lines) if lines else "No warnings, mutes, kicks or bans.")
         ui.back(form, lambda s: self.player_menu(s, xuid, name))
         player.send_form(form)
 
@@ -618,7 +618,7 @@ class Moderation:
                 return p.send_message("§cCouldn't reach the website. §7Reports are also on galaxymc.us (Staff Tools > Reports).")
             reports = data.get("reports") or []
             self._reports = {r["id"]: r for r in reports}
-            form = ActionForm(title=ui.title("Reports", "staff"), content=f"{len(reports)} open report{'s' if len(reports) != 1 else ''}." if reports else "There are no open reports.")
+            form = ActionForm(title=ui.app_title("staff", "Reports", "staff"), content=f"{len(reports)} open report{'s' if len(reports) != 1 else ''}." if reports else "There are no open reports.")
             for r in reports:
                 form.add_button(f"§l{r['target']}§r: {r['reason']}\n§8by {r['reporter']}", on_click=lambda s, i=r["id"]: self.report_menu(s, i))
             ui.back(form, self.panel)
@@ -630,7 +630,7 @@ class Moderation:
         if not r:
             return self.reports_menu(player)
         where = f"\n§7Where: {r.get('world') or 'Overworld'} {r['x']}, {r['y']}, {r['z']}" if r.get("x") is not None else ""
-        form = ActionForm(title=ui.title(f"Report: {r['target']}", "staff"),
+        form = ActionForm(title=ui.app_title("staff", f"Report: {r['target']}", "staff"),
                           content=f"§l{r['reason']}§r\n{r.get('details') or '(no details)'}\n\n§7Reported by {r['reporter']}{where}")
         found = self.known(r["target"])
         if found:
