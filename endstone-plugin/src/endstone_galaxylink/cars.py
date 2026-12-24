@@ -1005,6 +1005,8 @@ class Cars:
             return
         if car.get("cargo") or car.get("freight"):
             return ui.say(player, "bad", "Unload its cargo at a Loading Dock first.")
+        if getattr(self.plugin, "moving", None) and self.plugin.moving.in_car(cid):
+            return ui.say(player, "bad", "Unload the moving boxes first (Plot Manager > Moving day).")
         if cid in self.out:
             self.put_away(cid, quiet=True)
         back_for = int(car.get("paid", 0) * SELL_BACK)

@@ -366,7 +366,7 @@ Find your stores, rent and requests in your own company's **Locations** tab.` },
   // ---------- Homes and towns ----------
   { id: "plots", group: "Homes and towns", icon: "homes", title: "Plots and apartments",
     summary: "Claim land, add builders, upgrade, sell or rent.",
-    keywords: "plot claim shovel apartment roommate builder upgrade sell rent unclaim shop plot",
+    keywords: "plot claim shovel apartment roommate builder upgrade sell rent unclaim shop plot moving move boxes pack unpack furniture truck",
     body: `## Plots
 - **/plot shovel** gives you a Plot Claiming Shovel. Use it to claim your land.
 - **/plot** opens the Plot Manager: add builders, highlight the edges, teleport, unclaim.
@@ -377,6 +377,12 @@ Find your stores, rent and requests in your own company's **Locations** tab.` },
 - An apartment is your own floors inside a building. Other players can live above or below you.
 - Some apartments have daily rent from the server. Pay ahead, or it's freed after a few days unpaid.
 - Add up to 3 **roommates** who can build and share the rent.
+
+## Moving day
+- Open **/plot** > **Moving day** and stand in a room of your home. **Pack up this room** puts the furniture near you into moving boxes, 8 pieces a box. A fridge's food goes in the box with it.
+- Park a vehicle next to the boxes and tap **Load**. Each box takes one stack of cargo space: a Pickup holds 9 boxes, a Box Truck 27 and a Semi Truck 54.
+- Drive to your new home, stand inside it and tap **Unload here**, then **Unpack**. The furniture goes back to your inventory.
+- If your inventory is full, the rest stays in the box until you make room. Nothing is lost.
 
 Plot photos you add show on the Server Map and in the **Gallery**.` },
   { id: "towns", group: "Homes and towns", icon: "castle", title: "Towns",
