@@ -161,3 +161,42 @@ def lore(item):
     s = SEASONS[o["season"]]
     return [f"{s['colour']}{s['name']} Collection · {o['name']}", f"§7Limited: sold only in {s['name'].lower()}",
             "§7Cosmetic: no armor protection"]
+
+
+# ---------- work uniforms (uniforms.py): worn only during a work shift ----------
+# Same drawing rules as the outfits (resource-pack/draw_fashion.py), kept plain: two or three colours, one small detail.
+UNIFORMS = {
+    "police": dict(name="Police", colours=((34, 48, 96), (214, 178, 72), (22, 24, 34)), pieces={
+        "head": P("Police Cap", "cap", "solid"),
+        "chest": P("Police Shirt", "shirt", "badge"),
+        "legs": P("Police Trousers", "pants", "solid"),
+        "feet": P("Duty Shoes", "shoes", "solid", main=(28, 28, 32))}),
+    "firefighter": dict(name="Firefighter", colours=((176, 146, 84), (236, 220, 70), (190, 40, 36)), pieces={
+        "head": P("Fire Helmet", "bucket", "solid", main=(190, 40, 36)),
+        "chest": P("Turnout Coat", "coat", "reflect"),
+        "legs": P("Turnout Pants", "pants", "reflect"),
+        "feet": P("Fire Boots", "boots", "solid", main=(28, 28, 32))}),
+    "chef": dict(name="Chef", colours=((240, 240, 236), (40, 40, 44), (200, 200, 196)), pieces={
+        "head": P("Chef's Hat", "chefhat", "solid"),
+        "chest": P("Chef's Jacket", "coat", "buttons"),
+        "legs": P("Kitchen Pants", "pants", "solid", main=(40, 40, 44)),
+        "feet": P("Kitchen Shoes", "shoes", "solid", main=(28, 28, 32))}),
+    "cashier": dict(name="Cashier", colours=((36, 87, 235), (246, 246, 246), (24, 36, 90)), pieces={
+        "head": P("Store Visor", "visor", "solid"),
+        "chest": P("Store Polo", "tee", "nametag"),
+        "legs": P("Khaki Pants", "pants", "solid", main=(196, 176, 130)),
+        "feet": P("Work Shoes", "shoes", "solid", main=(28, 28, 32))}),
+}
+
+
+def uniform_id(job, slot):
+    return f"galaxysmp:uniform_{job}_{slot}"
+
+
+def uniform_pieces():
+    """Every uniform piece: [(item id, job, slot)]."""
+    return [(uniform_id(j, s), j, s) for j in UNIFORMS for s in SLOTS]
+
+
+def is_uniform(item):
+    return isinstance(item, str) and item.startswith("galaxysmp:uniform_")

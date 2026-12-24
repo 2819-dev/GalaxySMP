@@ -209,5 +209,8 @@
   },
   "galaxysmp:loading_dock": {
     "sound": "wood"
+  },
+  "galaxysmp:dealer_desk": {
+    "sound": "wood"
   }
 }

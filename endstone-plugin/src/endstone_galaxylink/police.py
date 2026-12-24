@@ -8,6 +8,8 @@ Police     Officers fine players near them (up to the fine limit) and arrest the
 Fines      A fine is due in a few days (Rules). Pay it with /police (cash or card) or contest it in court. When it is
            overdue it is taken from the player's cash once they have enough; until then they are on the Wanted Board.
            Fines and bail go to the government's bank account (galaxymc.us #Bank), like property tax.
+Tickets    Parking, speeding and other driving tickets are fines with a `kind` and the car's plate (Police.ticket): the
+           same paying, contesting, due dates and Wanted Board. Officers and cameras both write them that way.
 Jail       A prisoner is put on a free Jail Bunk near the officer and can't walk more than a few blocks from it, use
            teleport commands or leave by dying: they're put back. Time only counts while they are online. Bail (when
            the Rules allow it) gets them out early. At the end they're let out where they were arrested.
@@ -138,6 +140,10 @@ class Store:
                 judge_xuid TEXT, judge_name TEXT, verdict TEXT, ruling TEXT, at REAL, ruled_at REAL, statements TEXT DEFAULT '[]');
             CREATE INDEX IF NOT EXISTS court_cases_status ON court_cases (status);
         """)
+        have = {row[1] for row in db.execute("PRAGMA table_info(police_fines)").fetchall()}
+        for col, sort in (("kind", "TEXT NOT NULL DEFAULT 'fine'"), ("plate", "TEXT")):   # fine | parking | speeding | ...
+            if col not in have:
+                db.execute(f"ALTER TABLE police_fines ADD COLUMN {col} {sort}")
         db.commit()
 
     def _rows(self, sql, args=(), one=False):
@@ -147,11 +153,13 @@ class Store:
         return (rows[0] if rows else None) if one else rows
 
     # ---------- fines ----------
-    def add_fine(self, xuid, name, by_xuid, by_name, cents, reason, days, payee="government", payee_name=None, case_id=None, now=None):
+    def add_fine(self, xuid, name, by_xuid, by_name, cents, reason, days, payee="government", payee_name=None, case_id=None, now=None,
+                 kind="fine", plate=None):
         now = now or time.time()
-        cur = self.db.execute("INSERT INTO police_fines (xuid, name, by_xuid, by_name, cents, reason, at, due, payee, payee_name, case_id) "
-                              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                              (str(xuid), name, str(by_xuid or ""), by_name, int(cents), reason, now, now + days * 86400, str(payee), payee_name, case_id))
+        cur = self.db.execute("INSERT INTO police_fines (xuid, name, by_xuid, by_name, cents, reason, at, due, payee, payee_name, case_id, kind, plate) "
+                              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                              (str(xuid), name, str(by_xuid or ""), by_name, int(cents), reason, now, now + days * 86400, str(payee), payee_name, case_id,
+                               kind, plate))
         self.db.commit()
         return cur.lastrowid
 
@@ -418,6 +426,21 @@ class Police:
                 bank.government_income(cents, memo, agency, player)
             except Exception:
                 pass
+
+    def ticket(self, xuid, name, kind, cents, reason, by=None, plate=None):
+        """Writes a ticket: a fine with a kind ("parking", "speeding"...) and the car's plate. Returns its number.
+        `by` is the officer (a player), or None for a camera or anything else that writes tickets by itself."""
+        who = f"Officer {by.name}" if by is not None else "Traffic enforcement"
+        fid = self.store.add_fine(xuid, name, by.xuid if by is not None else "", by.name if by is not None else who, cents, reason,
+                                  self.rules["pay_days"], kind=kind, plate=plate)
+        label = f"{kind.replace('_', ' ')} ticket"
+        self.tell(xuid, name, f"§c§lYou got a {label}§r §7from {who}: §f{money.fmt(cents)}§7 ({reason})" + (f" for §f{plate}§7" if plate else "")
+                  + f". Pay within {self.rules['pay_days']} days or contest it in court: §f/police",
+                  toast=(f"§c{label.capitalize()}", f"{money.fmt(cents)}: {reason}"))
+        p = self.online(xuid)
+        if p is not None:
+            self.sound(p, "note.bass", 0.7)
+        return fid
 
     def pay_out(self, fine, cents):
         """Money from a paid fine goes where it's owed: the government, or the player a judge said to pay."""
@@ -756,6 +779,11 @@ class Police:
         form = ActionForm(title=ui.title("Police", "staff"), content=ui.page(lines))
         if x in self.jailed:
             form.add_button(ui.button("You're in jail", f"{mins(self.jailed[x]['left'] / 60)} left"), icon=JAIL_ICON, on_click=self.jail_page)
+        uni = getattr(self.plugin, "uniforms", None)
+        if uni is not None and self.role(x) in ("officer", "chief"):
+            on = uni.on_shift(player)
+            form.add_button(ui.button("End my shift" if on else "Start my shift", "Take off the uniform" if on else "Put on the police uniform"),
+                            icon="textures/ui/gsmp_mi_shirt", on_click=lambda p: uni.end(p, "Shift over. Your own clothes are back.") if uni.on_shift(p) else uni.start(p, "police"))
         form.add_button(ui.button("My fines", f"{len(fines)} unpaid · {money.fmt(owed)}" if fines else "Nothing to pay"), icon=FINE_ICON, on_click=self.my_fines)
         form.add_button(ui.button("Report a crime", "The police will look into it"), icon=WRITE_ICON, on_click=self.report_form)
         form.add_button(ui.button("Wanted Board", f"{len(self.store.wanted())} wanted"), icon=WANTED_ICON, on_click=self.wanted_page)
@@ -813,8 +841,9 @@ class Police:
         if not f or f["xuid"] != str(player.xuid):
             return
         to = "the government" if f["payee"] == "government" else f.get("payee_name") or "a player"
-        lines = [ui.intro(f"Fine #{f['id']}"),
-                 "\n".join([ui.kv("Amount", money.fmt(f["cents"])), ui.kv("Reason", f.get("reason") or "-"), ui.kv("Given by", f.get("by_name") or "-"),
+        ticket = f.get("kind") not in (None, "fine")
+        lines = [ui.intro(f"{f['kind'].replace('_', ' ').capitalize()} ticket #{f['id']}" if ticket else f"Fine #{f['id']}"),
+                 "\n".join(([ui.kv("Car", f["plate"])] if f.get("plate") else []) + [ui.kv("Amount", money.fmt(f["cents"])), ui.kv("Reason", f.get("reason") or "-"), ui.kv("Given by", f.get("by_name") or "-"),
                             ui.kv("Given", day(f["at"])), ui.kv("Due", day(f["due"])), ui.kv("Paid to", to), ui.kv("Status", f["status"].title())])]
         form = ActionForm(title=ui.title("Fine", "money"), content=ui.page(lines))
         if f["status"] in ("due", "overdue"):
