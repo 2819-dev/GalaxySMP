@@ -50,13 +50,10 @@ BEVEL.update({"policenavy", "policeblue", "darkwood", "oak", "mattress", "cork"}
 
 # ---------------------------------------------------------------- decals
 def check_band(face):
-    """The police check band: two rows of blue and white squares along the top of the desk's front."""
+    """The police check band: one row of blue and white squares along the top of the desk's front."""
     for x in range(face.w):
         for y in (1, 2):
-            face.px(x, y, "#2457eb" if (x // 2 + y) % 2 else "#f4f6fb")
-    face.rect(0, 3, face.w - 1, 3, "#c9cdd3")
-    for x in range(4, face.w - 2, 6):
-        face.rect(x, 6, x, face.h - 2, "#16234a")     # panel seams
+            face.px(x, y, "#2457eb" if (x // 2) % 2 else "#e6e9f0")
 
 
 def desk_back(face):
@@ -71,11 +68,6 @@ def monitor_screen(face):
     face.rect(1, 1, face.w - 2, face.h - 2, "#1d4fd6")
     face.rect(2, 2, face.w - 3, 2, "#9cc0ff")
     face.rect(2, 4, face.w - 5, 4, "#6f9cf5")
-
-
-def monitor_back(face):
-    face.rect(0, 0, face.w - 1, face.h - 1, "#2a2c30")
-    face.px(face.w // 2, face.h // 2, "#4fd38a")
 
 
 def bars_face(face):
@@ -98,19 +90,11 @@ def mattress_top(face):
 
 
 def board_face(face):
-    """Wanted posters on a cork board: three papers with a dark 'photo' and two text lines, and a red WANTED strip."""
-    w, h = face.w, face.h
-    for i, x0 in enumerate((1, 6, 11)):
-        if x0 + 4 > w - 1:
-            break
-        y0 = 2 if i != 1 else 3
-        face.rect(x0, y0, x0 + 3, y0 + 7, "#efeae0")
-        face.rect(x0, y0, x0 + 3, y0, "#c4352f")             # WANTED strip
-        face.rect(x0 + 1, y0 + 2, x0 + 2, y0 + 4, "#3a3f47")  # the photo
-        face.rect(x0, y0 + 6, x0 + 3, y0 + 6, "#9aa1a8")      # a line of text
-        face.px(x0 + 1, y0 - 1 if y0 > 0 else y0, "#c4352f")  # a pin
-    face.rect(2, h - 4, w - 3, h - 3, "#efeae0")             # a notice along the bottom
-    face.rect(3, h - 4, w - 6, h - 4, "#9aa1a8")
+    """Two plain wanted posters on a cork board: a red strip on top and a grey photo."""
+    for x0 in (2, 9):
+        face.rect(x0, 3, x0 + 4, 10, "#efeae0")
+        face.rect(x0, 3, x0 + 4, 3, "#c4352f")              # WANTED strip
+        face.rect(x0 + 1, 5, x0 + 3, 8, "#7d838b")          # the photo
 
 
 def frame_edge(face):
@@ -123,30 +107,21 @@ def stripes(face):
     """Red and white diagonal stripes, like a road barrier."""
     for y in range(face.h):
         for x in range(face.w):
-            face.px(x, y, "#c4352f" if ((x + y) // 3) % 2 else "#f0f2f4")
+            face.px(x, y, "#c4352f" if ((x + y) // 4) % 2 else "#f0f2f4")
 
 
 def bench_front(face):
-    """The judge's bench front: raised panels and a gold nameplate in the middle."""
+    """The judge's bench front: one plain raised panel and a gold nameplate."""
     w, h = face.w, face.h
-    for x0 in (1, w - 6):
-        face.rect(x0, 4, x0 + 4, h - 3, "#4d311c")
-        face.rect(x0 + 1, 5, x0 + 3, h - 4, "#664329")
-    face.rect(w // 2 - 3, 2, w // 2 + 2, 3, "#f2c94c")      # nameplate
-    face.rect(w // 2 - 2, 2, w // 2 + 1, 2, "#d4a62c")
-    face.rect(w // 2 - 1, 6, w // 2, h - 3, "#4d311c")       # a centre seam
+    face.rect(2, 5, w - 3, h - 3, "#4d311c")
+    face.rect(3, 6, w - 4, h - 4, "#5a3a22")
+    face.rect(w // 2 - 2, 2, w // 2 + 1, 3, "#e6b93a")      # nameplate
 
 
 def stand_front(face):
     w, h = face.w, face.h
-    face.rect(1, 2, w - 2, h - 2, "#664329")
-    face.rect(2, 3, w - 3, h - 3, "#5a3a22")
-    face.rect(w // 2 - 1, 4, w // 2, 5, "#f2c94c")           # a small seal
-
-
-def pew_back(face):
-    for x in range(2, face.w - 2, 4):
-        face.rect(x, 1, x, face.h - 2, "#765632")
+    face.rect(2, 2, w - 3, h - 2, "#4d311c")
+    face.rect(3, 3, w - 4, h - 3, "#5a3a22")
 
 
 # ---------------------------------------------------------------- the blocks
@@ -157,7 +132,7 @@ def police_desk():
         Cube([-8, 13, -8], [16, 1, 16], "quartz"),
         # the computer: a screen facing the officer (south) on a small stand, and a keyboard
         Cube([-1, 14, 2], [2, 1, 2], "black", hide=("down",)),
-        Cube([-4, 15, 2], [8, 6 - 1, 1], "black", decal={"south": monitor_screen, "north": monitor_back}, hide=("down",)),
+        Cube([-4, 15, 2], [8, 6 - 1, 1], "black", decal={"south": monitor_screen}, hide=("down",)),
         Cube([-3, 14, 4], [6, 1, 2], "steel", hide=("down",)),
     ]
 
@@ -196,8 +171,7 @@ def police_barrier():
     return [
         Cube([-7, 0, -1], [1, 10, 2], "black", hide=("down",)), Cube([6, 0, -1], [1, 10, 2], "black", hide=("down",)),
         Cube([-8, 0, -3], [3, 1, 6], "black"), Cube([5, 0, -3], [3, 1, 6], "black"),     # feet
-        Cube([-8, 8, -1], [16, 4, 1], "stripe", decal={"north": stripes, "south": stripes}),
-        Cube([-6, 4, -1], [12, 1, 1], "orange", hide=("down",)),
+        Cube([-8, 8, -2], [16, 4, 1], "stripe", decal={"north": stripes, "south": stripes}),
     ]
 
 
@@ -207,10 +181,8 @@ def judge_bench():
         Cube([-8, 14, -8], [16, 2, 16], "darkwood", decal={f: frame_edge for f in ("north", "east", "west")}),
         # the gavel and its block, on the judge's side
         Cube([2, 16, 1], [3, 1, 3], "darkwood", hide=("down",)),
-        Cube([3, 17, 0], [1, 1, 5], "oak", hide=("down",)),
+        Cube([3, 17, 0], [1, 1, 3], "oak", hide=("down",)),
         Cube([2, 17, 3], [3, 2, 2], "darkwood", hide=("down",)),
-        # a nameplate stand facing the court
-        Cube([-6, 16, -7], [6, 2, 1], "gold", hide=("down",)),
     ]
 
 
@@ -231,7 +203,7 @@ def court_bench():
     return [
         Cube([-8, 0, -4], [1, 6, 8], "oak", hide=("down",)), Cube([7, 0, -4], [1, 6, 8], "oak", hide=("down",)),
         Cube([-7, 5, -5], [14, 1, 8], "oak"),                                          # the seat
-        Cube([-8, 6, 3], [16, 8, 2], "oak", decal={"north": pew_back}, hide=("down",)),   # the back
+        Cube([-8, 6, 3], [16, 8, 2], "oak", hide=("down",)),   # the back
         Cube([-8, 14, 3], [16, 1, 2], "darkwood"),
     ]
 

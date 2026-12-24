@@ -6,7 +6,7 @@ A plain, modern all-in-one desktop computer in clean silver aluminium (the Minig
   * a slim aluminium stand: a flat foot and a neck that leans like a tilted strut (stepped cubes, no rotation),
   * a small keyboard and a mouse on the desk in front,
   * a clean flat back with a couple of tiny ports.  There is NO customer screen.
-The screen is a light-mode desktop: a soft colour-wave wallpaper, a thin translucent menu bar, a small window and a floating dock of flat app tiles.
+The screen is a plain blue wallpaper with a short row of app dots.
 Just an ordinary computer.
 
 Everything uses the building blocks of draw_computer.py (same grid: two texels per block unit, so no pixel is stretched).
@@ -17,29 +17,20 @@ Usage: python3 draw_desktop.py [block texture.png] [shop icon.png]      (also re
 import os
 import sys
 
-from pixelkit import Canvas, hx, mix
-from draw_computer import (FINISHES, dock, layout, menu_bar, paint_back, paint_front, paint_keyboard, paint_metal,
-                           wave_scene, window, write_model)
+from pixelkit import Canvas, mix
+from draw_computer import FINISHES, layout, paint_back, paint_front, paint_keyboard, paint_metal, write_model
+from blockart import calm_screen
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.join(HERE, "src", "models", "blocks", "galaxysmp_desktop_computer.geo.json")
 TEXTURE = os.path.join(HERE, "src", "textures", "blocks", "galaxysmp_desktop_computer.png")
 ICON = os.path.join(HERE, "src", "textures", "ui", "gsmp_computer_icon.png")
 
-APP_TILES = ["#4a90e2", "#52c77a", "#ff9f43", "#f0605a", "#ffd84a"]      # blue, green, orange, coral, yellow
 
 
 def light_screen(reg, x0, y0, w, h):
-    """The Computer's 28 x 16 screen: light-mode wallpaper, menu bar, a small window and a dock of five flat app tiles."""
-    wave_scene(reg, x0, y0, w, h, False)
-    menu_bar(reg, x0, y0, w, dark=False)
-    wx, wy = x0 + 2, y0 + 2
-    body, line = window(reg, wx, wy, 14, 7, False, hx("#4a90e2"))
-    reg.rect(wx + 5, wy + 2, wx + 11, wy + 3, hx("#4a90e2")); reg.hline(wy + 2, wx + 5, wx + 11, hx("#7ab4f2"))
-    reg.hline(wy + 5, wx + 5, wx + 12, line); reg.hline(wy + 6, wx + 5, wx + 9, line)
-    dock(reg, x0 + w // 2, y0 + h - 6, APP_TILES, 1, 1, False)
-    for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):         # round the corners of the glass
-        reg.px(x0 + x, y0 + y, mix(reg.get(x0 + x, y0 + y), hx("#0b0c10"), 0.6))
+    """The Computer's 28 x 16 screen: a plain blue wallpaper and a short row of app dots."""
+    calm_screen(reg, x0, y0, w, h, dock=4)
 
 
 # ---------------------------------------------------------------- the texture
