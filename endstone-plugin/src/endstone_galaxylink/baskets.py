@@ -148,9 +148,10 @@ class Baskets:
         if self.baskets.pop(str(p.xuid), None) is not None and why:
             ui.say(p, "warn", why)
 
-    def settle(self, customer, plot, expect=None):
+    def settle(self, customer, plot, expect=None, cut=0):
         """Pays for the basket (in this plot): money from the customer, items into their inventory, each shop chest's owner
-        paid. Returns (total, label) or None (and tells the customer why)."""
+        paid (their company, when the register is linked to one), minus `cut` cents kept back for the cashier.
+        Returns (total, label) or None (and tells the customer why)."""
         sc = self.plugin.shopchests
         total, items, lines = self.summary(customer.xuid, plot)
         if not lines:
@@ -158,6 +159,9 @@ class Baskets:
             return None
         if expect is not None and total != expect:
             ui.say(customer, "warn", f"Your basket changed: it's {money.exact(total)} now. Ask the cashier to ring it up again.")
+            return None
+        if any(sc.no_bank(s) for _, _, s in lines):
+            ui.say(customer, "bad", "This business can't take payments yet (it has no bank account). Nothing was charged.")
             return None
         if not self.eco.charge(customer, total):
             ui.say(customer, "bad", f"You need {money.exact(total)} for your basket.")
@@ -167,8 +171,15 @@ class Baskets:
             n = t * s["amount"]
             s["stock"] -= n
             sc.save(sid)
-            self.eco.add(s["owner"], s["owner_name"], t * s["price"])
-            sc._sale(s, sid, customer.xuid, customer.name, n, t * s["price"])
+            cost = t * s["price"]
+            kept = min(cut, cost)
+            cut -= kept
+            if cost > kept:
+                sc.pay_owner(s, cost - kept, n)
+            self.plugin.progress.add(customer, "shop_buys")
+            self.plugin.progress.did(customer, "shop_buy")
+            self.plugin.progress.bump(s["owner"], "shop_earned", cost, name=s["owner_name"])
+            sc._sale(s, sid, customer.xuid, customer.name, n, cost)
             dropped = money.give(customer, money.make_stacks(s["item"], n)) or dropped
             if s["owner"] != str(customer.xuid):
                 sc.tell_owner(s, f"§a{customer.name} bought {n}x {sc.item_name(s)} from your shop for {money.exact(t * s['price'])}.")

@@ -105,6 +105,15 @@ class GlassDoors:
                         and not states(left).get(UPPER):
                     st[HINGE] = True
                     lower.set_data(self.plugin.server.create_block_data(DOOR, dict(st)))
+                else:
+                    # ...or a single door on our right: that one becomes the mirror, so the order you place them in doesn't matter
+                    right = neighbour(lower, 1)
+                    rs = states(right)
+                    if str(right.type) == DOOR and rs.get(FACING) == st.get(FACING) and not rs.get(HINGE) and not rs.get(UPPER) \
+                            and partner(right) is None:
+                        for b in (right, d.get_block_at(*other_half(right))):
+                            if str(b.type) == DOOR:
+                                b.set_data(self.plugin.server.create_block_data(DOOR, {**states(b), HINGE: True}), False)
                 st[UPPER], st[OPEN] = True, False
                 top.set_data(self.plugin.server.create_block_data(DOOR, st))
             except Exception as e:

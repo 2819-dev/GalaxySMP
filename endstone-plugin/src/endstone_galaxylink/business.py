@@ -115,7 +115,7 @@ class Business:
         invited = [c for c in companies if c.get("invited") and not c.get("role")]
         port = data.get("portfolio") or {}
         lines = [ui.intro("Run a company with friends: hire a team, pay wages and trade shares. More tools on " + WEB + ".")]
-        stats = [ui.kv("Balance", money.fmt(int(me.get("balance") or 0)))]
+        stats = [ui.kv("Balance", money.fmt(self.plugin.economy.get(player.xuid)))]
         if port.get("positions"):
             stats.append(ui.kv("Your shares", f"{money.fmt(int(port.get('value') or 0))}  {'§a+' if port.get('pnl', 0) >= 0 else '§c'}{money.fmt(int(port.get('pnl') or 0))}§r"))
         lines.append("\n".join(stats))

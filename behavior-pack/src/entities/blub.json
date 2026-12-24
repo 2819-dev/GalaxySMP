@@ -212,7 +212,6 @@
   },
   "components": {
    "minecraft:physics": {},
-   "minecraft:jump.static": {},
    "minecraft:nameable": {},
    "minecraft:persistent": {},
    "minecraft:pushable": {

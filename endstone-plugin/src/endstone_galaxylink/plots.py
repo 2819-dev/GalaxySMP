@@ -283,7 +283,14 @@ class Plots:
         r = self.role(player, plot)
         if r in ("owner", "builder"):
             return True
+        if is_door and "button" not in t and "lever" not in t and self.let_in(player, plot):
+            return True
         return r == "visitor" and (is_door or is_box)
+
+    def let_in(self, player, plot):
+        """Someone who lives here let this player in from the Doorbell (furniture.py): doors open for them for a minute."""
+        furniture = getattr(self.plugin, "furniture", None)
+        return bool(furniture) and furniture.has_pass(player, plot)
 
     def deny(self, player, plot):
         who = "a protected area" if plot["kind"] == "area" else (

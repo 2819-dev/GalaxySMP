@@ -231,7 +231,7 @@ class Diagnostics:
         s = self.plugin.server
         info = {}
         for key, fn in (("endstone", lambda: str(s.version)), ("minecraft", lambda: str(s.minecraft_version)),
-                        ("plugin", lambda: str(self.plugin.description.version)), ("python", lambda: sys.version.split()[0]),
+                        ("plugin", lambda: str(sys.modules[type(self.plugin).__module__].VERSION)), ("python", lambda: sys.version.split()[0]),
                         ("system", lambda: " ".join(os.uname()[i] for i in (0, 2, 4))), ("host", lambda: os.uname()[1][:40]),
                         ("bootTime", boot_time), ("containerStart", container_start), ("cpuLimit", cpu_limit),
                         ("cpus", os.cpu_count), ("init", lambda: os.path.basename((_read("/proc/1/cmdline") or "").split("\x00")[0])[:60]),   # only the program's name (the full command can hold secrets)

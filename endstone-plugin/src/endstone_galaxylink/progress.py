@@ -553,6 +553,15 @@ class Progress:
             if qid.startswith("drive_"):
                 cars = getattr(self.plugin, "cars", None)
                 return bool(cars and cars.mine(str(player.xuid)))
+            if qid.startswith("bw_"):   # Bedwars isn't built yet: nobody can play it
+                bw = getattr(self.plugin, "bedwars", None)
+                return bool(bw) and bw.ready()
+            if qid == "mail_1":   # letters are sent at a Mailbox: once anybody has sent one, there is one
+                post = getattr(self.plugin, "postoffice", None)
+                return bool(post) and post.in_use()
+            if qid.startswith("shop_buy_"):   # somebody else's shop chest with something in it
+                shops = getattr(self.plugin, "shopchests", None)
+                return bool(shops) and shops.open_for(player.xuid)
             if qid == "school_1":
                 school = getattr(self.plugin, "school", None)
                 from endstone_galaxylink.school import COURSES

@@ -403,7 +403,7 @@ def stove():
 
 STOVE = dict(name="Cooking Stove", parts={"": stove()}, box=([-8, 0, -8], [16, 16, 16]), light=4, sound="metal",
              hardness=2.0, map="#d9dde2",
-             recipe=(["III", "IFI", "SSS"], {"I": "minecraft:iron_ingot", "F": "minecraft:furnace", "S": "minecraft:smooth_stone"}, 1))
+             recipe=(["III", "IFI", "SSS"], {"I": "minecraft:iron_ingot", "F": "minecraft:smoker", "S": "minecraft:smooth_stone"}, 1))
 
 
 def main():

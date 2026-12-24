@@ -85,6 +85,10 @@ class PostOffice:
         """)
         self.db.commit()
 
+    def in_use(self):
+        """Has anyone ever sent something? Then there is a Mailbox somewhere (daily quests ask)."""
+        return self.db.execute("SELECT 1 FROM post_mail LIMIT 1").fetchone() is not None
+
     # ---------- storage (plain data, easy to test) ----------
     def find_player(self, name):
         """(xuid, name) of a player who has joined before, by gamertag (any case, a leading dot is ignored)."""

@@ -116,6 +116,10 @@ COMMON = {
 }
 
 
+# hopping pets (movement.skip): the game allows one jump component, and with jump.static they slide instead of hopping
+HOPPING = {k: v for k, v in COMMON.items() if k != "minecraft:jump.static"}
+
+
 def pet_groups(tame_items, family, heal, follow_speed=1.2, attack=None, extra_tame=None):
     """Wild + tame + baby/adult groups for a tameable, breedable pet (owner set by Minecraft's tameable)."""
     tame = {
@@ -212,7 +216,7 @@ dgroups = pet_groups(["galaxysmp:dumpling_treat"], "dumpling", 6)
 for i in range(len(COLORS)):
     dgroups[f"galaxysmp:v{i}"] = {"minecraft:variant": {"value": i}}
 entity("dumpling", {
-    **COMMON,
+    **HOPPING,
     "minecraft:type_family": {"family": ["dumpling", "galaxysmp_pet", "mob"]},
     "minecraft:variant": {"value": 0},   # spawned ones pick a color; babies take a parent's color
     "minecraft:collision_box": {"width": 0.7, "height": 0.5},
@@ -346,7 +350,7 @@ client("blub", {"default": "textures/entity/galaxysmp_blub"}, "blub",
        egg=("#5487b6", "#60a2b2"))
 bgroups = pet_groups(["minecraft:glow_berries"], "blub", 6, extra_tame=["parrot_tame"])
 entity("blub", {
-    **COMMON,
+    **HOPPING,
     "minecraft:type_family": {"family": ["blub", "galaxysmp_pet", "mob"]},
     "minecraft:collision_box": {"width": 0.7, "height": 0.75},
     "minecraft:health": {"value": 10, "max": 10},

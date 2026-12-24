@@ -281,13 +281,8 @@ ok(all("bunny" in f and "galaxysmp_pet" in f for f in fams) and "galaxysmp_tamed
 ok(comp["minecraft:collision_box"] == {"width": 0.81666666, "height": 1.0} and g["galaxysmp:adult"]["minecraft:scale"]["value"] == 0.6
    and abs(0.81666666 * 0.6 - 0.49) < 0.001, "the same size as Minecraft's own rabbit: 0.49 wide, 0.6 high after the 0.6 scale")
 ok(comp["minecraft:movement"]["value"] > dump["components"]["minecraft:movement"]["value"], "it is quicker than a dumpling")
-power = comp["minecraft:jump.static"]["jump_power"]
-def hop_height(v):
-    y = top = 0.0
-    for _ in range(40):
-        y += v; top = max(top, y); v = (v - 0.08) * 0.98
-    return top
-ok(hop_height(power) > hop_height(0.42) and hop_height(power) < 1.5, f"it hops higher than a dumpling but still not over a fence ({hop_height(power):.2f} blocks)")
+ok("minecraft:jump.static" not in comp and "minecraft:jump.static" not in dump["components"],
+   "only one kind of jump: with a second one the game drops the hop and the pet slides")
 ok("minecraft:movement.skip" in comp and "minecraft:jump.dynamic" in comp, "it hops with the same movement settings as the dumpling")
 ok("can_path_over_water" not in comp["minecraft:navigation.walk"] and comp["minecraft:navigation.walk"]["avoid_water"], "it keeps out of the water")
 ok(comp["minecraft:health"]["max"] < dump["components"]["minecraft:health"]["max"] and comp["minecraft:damage_sensor"] == dump["components"]["minecraft:damage_sensor"],

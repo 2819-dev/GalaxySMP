@@ -90,7 +90,7 @@
      "icon": "textures/blocks/stonebrick"
     },
     {
-     "id": "minecraft:bricks",
+     "id": "minecraft:brick_block",
      "name": "Bricks",
      "buy": 15,
      "sell": null,

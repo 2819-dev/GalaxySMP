@@ -318,6 +318,9 @@ class Registers:
             ui.say(p2, "good", f"{reg['name']} is ready" + (f" for {reg['company_name']}" if c else "") + f". Who can ring up sales: {who}.")
             if c and reg["rule"] == "cashier":
                 p2.send_message("§7Hire cashiers in /business > your company > Team, with the job title Cashier.")
+            bank = getattr(self.plugin, "bank", None)
+            if c and bank is not None and not bank.banked(c["id"]):
+                ui.say(p2, "warn", f"It can't take payments yet: {c['name']} needs a bank account. Open one on the website, in #Bank > Business.")
 
         p.send_form(ModalForm(title=ui.title("Set up the register" if new else "Register settings", "shop"), controls=[
             Dropdown("Which business runs this checkout?", names, current),
@@ -902,19 +905,15 @@ class Registers:
         return None
 
     def pay_basket_bill(self, customer, bill, r):
-        """A cashier rang up the customer's basket: each shop chest owner is paid; the cashier's cut comes from the register owner."""
+        """A cashier rang up the customer's basket: the owner is paid, minus the cashier's cut."""
         bk = getattr(self.plugin, "baskets", None)
-        done = bk.settle(customer, r["plot"], expect=bill["total"]) if bk else None
+        earned = cut_of(bill["total"], r.get("cut")) if bill["cashier"] != r["owner"] else 0
+        done = bk.settle(customer, r["plot"], expect=bill["total"], cut=earned) if bk else None
         if not done:
             return self.tell(bill["cashier"], f"§c{customer.name} couldn't pay for their basket.")
         total, label = done
-        earned = 0
-        if bill["cashier"] != r["owner"]:
-            earned = cut_of(total, r.get("cut"))
-            if earned and self.eco.take(r["owner"], earned):
-                self.eco.add(bill["cashier"], bill["cashier_name"], earned)
-            else:
-                earned = 0
+        if earned:
+            self.eco.add(bill["cashier"], bill["cashier_name"], earned)
         r["sales"] = r.get("sales", 0) + 1
         r["total"] = r.get("total", 0) + total
         b = r.setdefault("by", {}).setdefault(bill["cashier"], {"name": bill["cashier_name"], "sales": 0, "total": 0, "earned": 0})

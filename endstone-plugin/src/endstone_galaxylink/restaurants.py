@@ -355,7 +355,7 @@ class Restaurants:
         p.send_form(form)
 
     def kitchen_guide(self, p, back):
-        lines = [ui.intro("Cook these at a Cooking Stove (crafted from 5 iron, a furnace and 3 smooth stone). Put the ingredients anywhere in its grid. "
+        lines = [ui.intro("Cook these at a Cooking Stove (crafted from 5 iron, a smoker and 3 smooth stone). Put the ingredients anywhere in its grid. "
             "Flour, dough, cheese and other groceries come from stores and factories: they can't be crafted.")]
         lines.append("\n".join(f"§f§l{d[0]}§r §7· fills {d[1]}\n§8{recipe_text(k)}" for k, d in DISHES.items()))
         form = ActionForm(title=ui.title("Kitchen guide", "shop"), content=ui.page(lines))

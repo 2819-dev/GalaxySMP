@@ -1498,6 +1498,9 @@ class GalaxyLink(Plugin):
             player = self.server.get_player(unique_id)
             if player is not None:
                 player.send_message(color + message)
+                if ok:   # the menu, Mail and First Steps know right away (not only after they rejoin)
+                    self.social.on_join(player)
+                    self.mail.on_join(player)
 
         # Talk to the player from the main server thread.
         self.server.scheduler.run_task(self, reply)

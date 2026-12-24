@@ -176,12 +176,15 @@ class Economy:
         if everything:
             rows = self.db.execute("SELECT xuid, name, cents FROM balances ORDER BY cents DESC LIMIT 2000").fetchall()
         elif self.dirty:
-            ids = list(self.dirty)[:500]
+            ids = sorted(self.dirty)[:500]
             marks = ",".join("?" * len(ids))
             rows = self.db.execute(f"SELECT xuid, name, cents FROM balances WHERE xuid IN ({marks})", ids).fetchall()
         else:
             return
-        self.dirty.clear()
+        if everything:
+            self.dirty.clear()
+        else:
+            self.dirty.difference_update(ids)   # more than 500: the rest go next time
         ops = set(self.get_config("ops") or []) | {str(p.xuid) for p in self.plugin.server.online_players if p.is_op}
         voice.send_json({"type": "balances", "players": [
             {"xuid": x, "name": n, "cents": c, "op": x in ops} for x, n, c in rows]})

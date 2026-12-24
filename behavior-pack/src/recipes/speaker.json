@@ -14,7 +14,7 @@
     ],
     "key": {
       "R": {
-        "item": "minecraft:redstone"
+        "item": "minecraft:noteblock"
       },
       "I": {
         "item": "minecraft:iron_ingot"

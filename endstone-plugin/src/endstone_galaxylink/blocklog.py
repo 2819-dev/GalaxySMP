@@ -164,7 +164,10 @@ class BlockLog:
                                 "§e/inspect§7 again to turn it off.")
 
     def is_inspecting(self, player):
-        return str(player.unique_id) in self.inspecting
+        key = str(player.unique_id)
+        if key in self.inspecting and not self.allowed(player, INSPECT_PERMISSION):   # no longer staff: blocks work normally again
+            self.inspecting.discard(key)
+        return key in self.inspecting
 
     def history_at(self, dim, x, y, z, limit=8):
         self.flush()

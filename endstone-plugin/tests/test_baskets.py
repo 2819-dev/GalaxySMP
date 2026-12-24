@@ -84,12 +84,15 @@ bread = {"plot": 7, "mode": "sell", "item": "minecraft:bread", "name": "Bread", 
 cake = {"plot": 7, "mode": "sell", "item": "minecraft:cake", "name": "Cake", "amount": 1, "price": 1000, "stock": 1, "owner": "8", "owner_name": "Baker"}
 given, told = [], []
 sc = types.SimpleNamespace(shops={5: bread, 6: cake}, save=lambda sid: None, _sale=lambda *a: None, item_name=lambda s: s["name"],
-                           tell_owner=lambda s, t: told.append((s["owner"], t)))
+                           tell_owner=lambda s, t: told.append((s["owner"], t)), no_bank=lambda s: closed[0],
+                           pay_owner=lambda s, cost, n: eco.add(s["owner"], s["owner_name"], cost))
+closed, quests = [False], []
+progress = types.SimpleNamespace(add=lambda p, k, n=1: quests.append((p.name, k)), did=lambda p, k: quests.append((p.name, k)), bump=lambda x, k, n, name="": quests.append((x, k, n)))
 money.give = lambda p, stacks: given.append((p.name, stacks)) or False
 money.make_stacks = lambda item, n: [(item, n)]
 eco = Eco()
 sched = types.SimpleNamespace(run_task=lambda plugin, fn, delay=0, period=0: fn())
-plugin = types.SimpleNamespace(economy=eco, plots=Plots(), shopchests=sc, server=types.SimpleNamespace(online_players=[owner, cust, cash], scheduler=sched))
+plugin = types.SimpleNamespace(economy=eco, plots=Plots(), shopchests=sc, progress=progress, server=types.SimpleNamespace(online_players=[owner, cust, cash], scheduler=sched))
 regs = R.Registers(plugin)
 plugin.registers = regs
 bk = B.Baskets(plugin)
@@ -120,6 +123,15 @@ ok(eco.get("3") == 3400 and bread["stock"] == 6 and cake["stock"] == 0, "paying 
 ok(eco.get("1") == 600 and eco.get("8") == 1000, "each shop chest's owner gets their part")
 ok(("Cust", [("minecraft:bread", 4)]) in given and ("Cust", [("minecraft:cake", 1)]) in given, "the customer gets the items")
 ok(bk.of("3") is None and regs.regs[k]["history"][0]["kind"] == "self", "the basket is empty and the sale is in the history")
+
+ok(("Cust", "shop_buy") in quests and ("1", "shop_earned", 600) in quests, "a basket counts for the same quests as buying from a shop chest")
+
+# a business without a bank account can't sell baskets either
+bk.add(cust, 5, 1)
+closed[0] = True
+ok(bk.settle(cust, 7) is None and eco.get("3") == 3400 and bread["stock"] == 6 and "bank account" in cust.msgs[-1], "no bank account: nothing is charged or taken")
+closed[0] = False
+bk.empty(cust)
 
 # a cashier rings up a basket
 bk.add(cust, 5, 1)

@@ -136,6 +136,10 @@ class ShopChests:
                 return sid
         return None
 
+    def open_for(self, xuid):
+        """Is there a shop chest this player can buy from right now (someone else's, in stock)? Daily quests ask."""
+        return any(s["mode"] == "sell" and str(s["owner"]) != str(xuid) and s["stock"] >= s["amount"] for s in self.shops.values())
+
     def item_name(self, s):
         return s.get("name") or money.pretty_id(s["item"])
 
@@ -398,7 +402,7 @@ class ShopChests:
                 _, items, _ = bk.summary(player.xuid, s["plot"])
                 form.add_button(f"§lAdd to basket§r\n§7Pay at the register{f' · {items} in your basket' if items else ''}",
                                 icon="textures/ui/gsmp_mi_add", on_click=lambda p: bk.add_form(p, sid))
-            else:
+            if not can:
                 form.add_button("§cOut of stock")
         else:
             have = self.plugin.shop.count(player, s["item"])

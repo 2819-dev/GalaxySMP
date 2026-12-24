@@ -357,6 +357,10 @@ class Furniture:
             return True
         if self.plugin.plots.role(p, plot) in ("owner", "builder"):
             return True
+        return self.has_pass(p, plot)
+
+    def has_pass(self, p, plot):
+        """Let in from the Doorbell, less than a minute ago."""
         return self.passes.get((plot["id"], str(p.xuid)), 0) > time.time()
 
     def check_lock(self, event):

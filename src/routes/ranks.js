@@ -374,7 +374,8 @@ export async function pluginAction(request, env) {
 export async function recordPlayers(env, list) {
   const players = (Array.isArray(list) ? list : [])
     .filter((p) => p && /^\d{1,20}$/.test(String(p.xuid || "")) && p.name)
-    .slice(0, 100);
+    .slice(0, 100)
+    .sort((a, b) => (String(a.xuid) < String(b.xuid) ? -1 : 1));  // same order as recordBalances, so they can't block each other
   if (!players.length) return;
   const sql = getDb(env);
   const results = await sql.transaction(players.map((p) => sql`

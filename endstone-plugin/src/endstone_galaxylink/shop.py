@@ -70,6 +70,7 @@ def add_new_items(shop):
     return shop
 
 
+FIXED_IDS = {"minecraft:bricks": "minecraft:brick_block"}   # names Bedrock doesn't know, in lists saved before 2.179
 LAPTOP = "galaxysmp:laptop"
 MODERN_BLOCKS = ["galaxysmp:tv", "galaxysmp:console", "galaxysmp:tablet", "galaxysmp:speaker"]
 
@@ -201,8 +202,9 @@ class Shop:
             for it in c.get("items", []):
                 if not it.get("id"):
                     continue
+                iid = FIXED_IDS.get(it["id"], it["id"])
                 items.append({
-                    "id": it["id"], "name": it.get("name") or money.pretty_id(it["id"]),
+                    "id": iid, "name": it.get("name") or money.pretty_id(iid),
                     "buy": money.to_cents(it.get("buy")) if it.get("buy") not in (None, "") else None,
                     "sell": money.to_cents(it.get("sell")) if it.get("sell") not in (None, "") else None,
                     "icon": it.get("icon") or "",

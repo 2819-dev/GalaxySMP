@@ -40,7 +40,8 @@ export async function loadShop(sql) {
 export async function recordBalances(env, list) {
   const players = (Array.isArray(list) ? list : [])
     .filter((p) => p && /^\d{1,20}$/.test(String(p.xuid || "")) && Number.isFinite(Number(p.cents)))
-    .slice(0, 2000);
+    .slice(0, 2000)
+    .sort((a, b) => (String(a.xuid) < String(b.xuid) ? -1 : 1));  // always the same order, so two saves at once can't block each other
   if (!players.length) return;
   const sql = getDb(env);
   for (let i = 0; i < players.length; i += 200) {
