@@ -12,7 +12,8 @@
 #     owner can upload the GalaxyLink plugin and edit files from a phone, like the BisectHosting file manager.
 #   - A firewall (SSH, web, Bedrock UDP 19132/19133), 2 GB of swap on small plans, automatic security updates.
 #   - The "gsmp" command: gsmp cmd <command> | log | restart | update | status | import [--test] | check
-#     (gsmp import copies the whole old BisectHosting server here over SFTP; gsmp check shows what arrived)
+#     (gsmp import copies the whole old BisectHosting server here over SFTP; gsmp check shows what arrived;
+#      gsmp xbox sets up Xbox Broadcast so console players can join from the Friends tab)
 #
 # World backups are already made every night by the GalaxyLink plugin and kept on galaxymc.us,
 # so restoring the old world is done from Control Panel > Server control > Backups.
@@ -133,7 +134,8 @@ case "\${1:-}" in
            echo "Endstone is now \$($BASE/venv/bin/endstone --version)."; sudo systemctl restart galaxysmp ;;
   import)  shift; sudo /usr/local/bin/gsmp-import "\$@" ;;
   check)   sudo /usr/local/bin/gsmp-check ;;
-  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version] | import [--test] | check" ;;
+  xbox)    shift; sudo /usr/local/bin/gsmp-xbox "\$@" ;;
+  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version] | import [--test] | check | xbox [signin]" ;;
 esac
 EOF
 chmod 755 /usr/local/bin/gsmp
@@ -261,6 +263,121 @@ echo "Done ($STAMP). economy.db check: $DBOK."
 echo "Wait a minute, then run: gsmp check"
 EOF
 chmod 755 /usr/local/bin/gsmp-import
+
+# gsmp xbox: Xbox Broadcast (MCXboxBroadcast), so console players can join from the Friends tab.
+cat > /usr/local/bin/gsmp-xbox <<'EOF'
+#!/usr/bin/env bash
+# Sets up Xbox Broadcast and signs it in to an Xbox account (once). Players add that account as a friend
+# and join GalaxySMP from the Friends tab (Xbox, PlayStation, Switch, phones). Running it again is safe.
+#   gsmp xbox          set up / update, and sign in if needed
+#   gsmp xbox signin   forget the account and sign in to a different one
+set -uo pipefail
+DIR=/srv/galaxysmp/xbox; SVC_USER=galaxysmp
+[ "$(id -u)" = 0 ] || { echo "Run it as: gsmp xbox"; exit 1; }
+if ! command -v java >/dev/null; then
+  echo "Installing Java (a minute)..."
+  DEBIAN_FRONTEND=noninteractive apt-get -y -q install openjdk-21-jre-headless >/dev/null || { echo "Java couldn't be installed."; exit 1; }
+fi
+mkdir -p "$DIR"
+echo "Downloading the newest Xbox Broadcast..."
+curl -fsSL -o "$DIR/MCXboxBroadcastStandalone.jar.new" https://github.com/MCXboxBroadcast/Broadcaster/releases/latest/download/MCXboxBroadcastStandalone.jar \
+  && mv "$DIR/MCXboxBroadcastStandalone.jar.new" "$DIR/MCXboxBroadcastStandalone.jar" \
+  || { [ -f "$DIR/MCXboxBroadcastStandalone.jar" ] || { echo "The download failed. Try again in a minute."; exit 1; }; echo "Download failed; keeping the copy already here."; }
+if [ ! -f "$DIR/config.yml" ]; then
+  MAXP="$(grep '^max-players=' /srv/galaxysmp/server/server.properties 2>/dev/null | cut -d= -f2 | tr -d '\r')"
+  cat > "$DIR/config.yml" <<CFG
+session:
+  # This server's own Bedrock port: the broadcaster runs on the same machine.
+  remote-address: 127.0.0.1
+  remote-port: 19132
+  update-interval: 30
+  query-server: true
+  config-fallback: true
+  session-info:
+    host-name: GalaxySMP
+    world-name: GalaxySMP
+    game-mode: Survival
+    players: 0
+    max-players: ${MAXP:-20}
+  hide-old-sessions: true
+  allow-ipv6: false
+friend-sync:
+  update-interval: 60
+  auto-friend: true
+  initial-invite: true
+  expiry:
+    # Keep everyone as a friend, even players who haven't joined in a while.
+    enabled: false
+    days: 15
+    check: 1800
+notifications:
+  enabled: false
+  webhook-url: ''
+debug-mode: false
+suppress-session-update-message: true
+config-version: 9
+CFG
+fi
+[ "${1:-}" = signin ] && rm -rf -- "$DIR/cache"
+chown -R "$SVC_USER:$SVC_USER" "$DIR"
+cat > /etc/systemd/system/galaxysmp-xbox.service <<UNIT
+[Unit]
+Description=GalaxySMP Xbox Broadcast (join from the Friends tab)
+After=network-online.target galaxysmp.service
+Wants=network-online.target
+
+[Service]
+User=$SVC_USER
+Group=$SVC_USER
+WorkingDirectory=$DIR
+ExecStart=/usr/bin/java -Xms64m -Xmx256m -jar $DIR/MCXboxBroadcastStandalone.jar
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable galaxysmp-xbox >/dev/null 2>&1
+MARK="$(date '+%Y-%m-%d %H:%M:%S')"
+systemctl restart galaxysmp-xbox
+echo "Starting Xbox Broadcast..."
+shown=0
+for i in $(seq 1 300); do   # up to 10 minutes for the sign-in
+  LOG="$(journalctl -u galaxysmp-xbox --since "$MARK" -o cat --no-pager 2>/dev/null)"
+  if echo "$LOG" | grep -q "Creation of Xbox LIVE session was successful"; then
+    WHO="$(echo "$LOG" | grep -o 'Successfully authenticated as .*' | tail -1 | sed 's/Successfully authenticated as //')"
+    echo
+    echo "====================================================================="
+    echo "  Xbox Broadcast is on${WHO:+, signed in as: $WHO}"
+    echo "  Players add that account as a friend on Xbox, then join GalaxySMP"
+    echo "  from the Friends tab in Minecraft. It starts by itself after a reboot."
+    echo "====================================================================="
+    exit 0
+  fi
+  if [ $shown = 0 ] && echo "$LOG" | grep -q "To sign in"; then
+    LINE="$(echo "$LOG" | grep -o 'To sign in.*' | tail -1)"
+    URL="$(echo "$LINE" | grep -oE 'https?://[^ ]+' | head -1)"; CODE="$(echo "$LINE" | grep -oE 'code [A-Z0-9-]+' | tail -1 | cut -d' ' -f2)"
+    echo
+    echo "====================================================================="
+    echo "  Sign in to the Xbox account the server should use:"
+    echo "  1. Open ${URL:-https://www.microsoft.com/link} on your phone or computer"
+    echo "  2. Enter the code: ${CODE:-(see the line below)}"
+    echo "  3. Sign in with that account's email and PASSWORD (not a code or app sign-in)"
+    [ -z "$CODE" ] && echo "  $LINE"
+    echo "  Waiting for you to finish (up to 10 minutes)..."
+    echo "====================================================================="
+    shown=1
+  fi
+  if echo "$LOG" | grep -q "Re-auth still failed\|invalid_grant"; then
+    echo "Microsoft refused the sign-in. Run: gsmp xbox signin   and sign in with email and password."; exit 1
+  fi
+  sleep 2
+done
+echo "Xbox Broadcast hasn't finished starting yet. Check it with: journalctl -u galaxysmp-xbox -n 30"
+exit 1
+EOF
+chmod 755 /usr/local/bin/gsmp-xbox
 
 cat > /usr/local/bin/gsmp-check <<'EOF'
 #!/usr/bin/env bash
