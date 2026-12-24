@@ -2312,6 +2312,11 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
 - A vehicle with moving boxes in it can't be sold until they're unloaded.
 - **Needs the update:** this uses **GalaxyLink 2.181.0**. No new packs are needed.`,
   },
+  {
+    id: "2026-12-24-editor",
+    title: "A new Editor for building the city",
+    body: "Our builders have a new tool: the Editor. They can fill, replace, copy, move and level whole areas with a few taps, build roads from the same menu, and undo any change. Expect new streets, parks and buildings to go up faster. The Editor is for admins only, and it never changes other players' plots, chests or furniture. The guide is in Community > #Support > Help Center: The Editor. Needs the update: GalaxyLink 2.183.0.",
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 
