@@ -608,5 +608,45 @@ fr.expire()
 ok("j2" not in fr.jobs and fr.docks[A]["bay"]["minecraft:iron_ingot"] == 64 and plugin.economy.get("1") == before + 5000,
    "an expired job: goods back in the pickup bay, pay back to the poster")
 
+# ---------- car dealerships ----------
+from endstone_galaxylink import dealer as DL
+plugin.dealers = dl = DL.Dealers(plugin)
+K = "Overworld:10:64:10"
+dl.desks[K] = {"name": "Boss Motors", "offer": 50, "owner": "7", "owner_name": "Boss", "plot": 3, "dim": "Overworld", "x": 10, "y": 64, "z": 10, "sold": 0, "profit": 0}
+plugin.economy.bal["7"] = 10_000_000
+before = plugin.economy.get("7")
+dl.stock(boss, K, 1, 2)
+lot = dl.lot(K)
+ok(len(lot) == 1 and plugin.economy.get("7") == before - C.MODELS[1][1] * DL.WHOLESALE // 100, "the dealer buys a new Sedan at wholesale")
+ok(cars.mine("7") == [], "lot cars don't count towards the dealer's own cars")
+lc = lot[0]
+cars.cars[lc]["price"] = 240000
+# test drive
+kim.location = Loc(10, 64, 12)
+plugin.economy.bal["3"] = 1_000_000
+dl.test_drive(kim, K, lc)
+ok("license" in kim.msgs[-1] and lc not in dl.tests, "no license: no test drive")
+cars.issue_license(kim)
+cars.last_out.clear()
+dl.test_drive(kim, K, lc)
+plugin.server.scheduler.run()
+ok(lc in dl.tests and lc in cars.out and "3" in cars.cars[lc]["keys"], "a test drive: the car comes out and the customer has a key")
+cars.out[lc].update({"x": 400, "z": 400})
+dl.tick()
+ok(lc not in dl.tests and "3" not in cars.cars[lc]["keys"] and "too far" in kim.msgs[-1], "driving too far ends the test drive")
+# buy it
+before_k, before_b = plugin.economy.get("3"), plugin.economy.get("7")
+dl.buy(kim, K, lc)
+ok(cars.cars[lc]["xuid"] == "3" and lc in cars.mine("3") and plugin.economy.get("3") == before_k - 240000, "bought from the dealership: registered to the customer")
+ok(plugin.economy.get("7") == before_b + 240000 and dl.desks[K]["sold"] == 1, "the dealership gets the sale")
+# sell a used car to the dealership
+before_k, before_b = plugin.economy.get("3"), plugin.economy.get("7")
+offer = DL.used_offer(C.MODELS[1][1], 50)
+dl.sell(kim, K, lc)
+ok(cars.cars[lc]["xuid"] == DL.lot_id(K) and plugin.economy.get("3") == before_k + offer and plugin.economy.get("7") == before_b - offer,
+   "a used car sold to the dealership: the dealer pays its offer")
+ok(lc in dl.lot(K) and "insurance" not in cars.cars[lc], "the used car is on the lot")
+dl.cleanup()
+
 print("ALL PASS" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

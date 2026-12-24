@@ -109,9 +109,14 @@ HEAD, BODY, ARM, LEG = (0, 0, 8, 8, 8), (16, 16, 8, 12, 4), (40, 16, 4, 12, 4), 
 SIDES = ("right", "front", "left", "back")
 
 
+def record(key):
+    """A seasonal outfit ("aurora") or a work uniform ("uniform:police")."""
+    return C.UNIFORMS[key.split(":", 1)[1]] if key.startswith("uniform:") else C.OUTFITS[key]
+
+
 class Cloth:
     def __init__(self, outfit, slot):
-        o = C.OUTFITS[outfit]
+        o = record(outfit)
         p = o["pieces"][slot]
         main, second, trim = o["colours"]
         self.main = tuple(p.get("main", main))
@@ -155,11 +160,13 @@ class Cloth:
 
 def draw_head(cl):
     s, dark, light = cl.style, shade(cl.main, 0.72), shade(cl.main, 1.18)
-    rows = {"beanie": 4, "cap": 3, "tophat": 4, "sunhat": 4, "bucket": 4, "beret": 2, "sailor": 3, "visor": 0, "crown": 0}[s]
+    rows = {"chefhat": 4, "beanie": 4, "cap": 3, "tophat": 4, "sunhat": 4, "bucket": 4, "beret": 2, "sailor": 3, "visor": 0, "crown": 0}[s]
     if s not in ("crown", "visor"):
         cl.cap(HEAD, "top")
         cl.band(HEAD, range(rows))
-    if s == "beanie":
+    if s == "chefhat":   # a plain white chef's hat with one soft fold line
+        cl.band(HEAD, (3,), fn=lambda n, u, v, h: shade(cl.main, 0.9))
+    elif s == "beanie":
         cl.band(HEAD, (2, 3), fn=lambda n, u, v, h: shade(cl.main, 0.82 if u % 2 else 0.94))   # the folded rib cuff
         cl.band(HEAD, (4,), ("back",))
         cl.column(HEAD, "top", (3, 4), (3, 4), cl.trim)   # a pom-pom
@@ -202,6 +209,14 @@ def draw_chest(cl):
                     cl.column(BODY, "front", (1 + i,), (2 + j,), cl.second)
         cl.band(ARM, (10,), fn=lambda n, u, v, h: cl.main)
         cl.band(BODY, (11,), fn=lambda n, u, v, h: shade(cl.main, 0.8) if u % 2 else cl.second)
+    if cl.pat == "badge":     # a small gold badge on the left of the chest
+        cl.column(BODY, "front", (5, 6), (3, 4), cl.second)
+    if cl.pat == "nametag":   # a white name tag
+        cl.column(BODY, "front", (5, 6), (3,), cl.second)
+    if cl.pat == "reflect":   # reflective stripes round the coat and the sleeves
+        stripe = lambda n, u, v, h: cl.second
+        cl.band(BODY, (8,), fn=stripe)
+        cl.band(ARM, (8,), fn=stripe)
     if s in ("parka", "coat", "raincoat", "cardigan", "jacket"):
         cl.column(BODY, "front", (4,), range(1, 12), dark)              # the zip / opening
     if cl.pat == "buttons":
@@ -235,6 +250,8 @@ def draw_legs(cl):
         cl.band(LEG, range(rows))
     if cl.pat == "sidestripe":
         cl.band(LEG, range(rows), ("right", "left"), fn=lambda n, u, v, h: cl.second if u % 4 in (1, 2) else None)
+    if cl.pat == "reflect":
+        cl.band(LEG, (8,), fn=lambda n, u, v, h: cl.second)
     if cl.pat == "denim":
         cl.band(LEG, (rows - 1,), fn=lambda n, u, v, h: shade(cl.main, 1.25))   # the hem
     if s == "pants":
@@ -273,6 +290,8 @@ def worn_texture(outfit, slot):
 
 # ---------------------------------------------------------------- the 16 x 16 icons
 ICONS = {
+    "chefhat": ["", "..mmmmmmmmmmm", ".mmmmmmmmmmmmm", ".mmmmmmmmmmmmm", "..mmmmmmmmmmm", "...mmmmmmmmm", "...mmmmmmmmm",
+                "...mmmmmmmmm", "...lllllllll", "...ddddddddd"],
     "beanie": ["", "", "", "......tt", ".....mmmm", "...mmmmmmmm", "..mmmmmmmmmm", "..mmmmmmmmmm", ".mmmmmmmmmmmm",
                ".mmmmmmmmmmmm", ".dddddddddddd", ".dddddddddddd", ".dddddddddddd"],
     "cap": ["", "", "", "", ".....mmmmm", "...mmmmmmmmm", "..mmmmmmmmmmm", "..mmmmmmmmmmm", "..mmmmmmmmmmm",
@@ -350,6 +369,14 @@ def icon(outfit, slot):
                 continue
             f = 1.08 - 0.16 * (x + y) / 28.0    # light from the top left
             im.putpixel((x, top + y), shade(c, f) + (255,))
+    if cl.pat in ("badge", "nametag") and slot == "chest":
+        for (x, y) in ((9, 5), (10, 5)) + (((9, 6), (10, 6)) if cl.pat == "badge" else ()):
+            im.putpixel((x, top + y), cl.second + (255,))
+    if cl.pat == "reflect":
+        for x in range(16):
+            for y in range(len(rows)):
+                if im.getpixel((x, top + y))[3] and y == (7 if slot == "chest" else 8):
+                    im.putpixel((x, top + y), cl.second + (255,))
     if cl.pat == "letter":   # the G on the chest
         for (x, y) in ((6, 5), (7, 5), (6, 6), (6, 7), (7, 7)):
             im.putpixel((x, top + y), cl.second + (255,))
@@ -381,10 +408,10 @@ GROUP = {"head": "minecraft:itemGroup.name.helmet", "chest": "minecraft:itemGrou
          "legs": "minecraft:itemGroup.name.leggings", "feet": "minecraft:itemGroup.name.boots"}
 
 
-def item_json(outfit, slot):
-    key = f"fashion_{outfit}_{slot}"
-    o = C.OUTFITS[outfit]
-    colour = C.SEASONS[o["season"]]["colour"]
+def item_json(outfit, slot, key=None):
+    key = key or f"fashion_{outfit}_{slot}"
+    o = record(outfit)
+    colour = C.SEASONS[o["season"]]["colour"] if "season" in o else "§f"
     return {"format_version": "1.21.40", "minecraft:item": {
         "description": {"identifier": f"galaxysmp:{key}",
                         "menu_category": {"category": "equipment", "group": GROUP[slot], "is_hidden_in_commands": False}},
@@ -396,12 +423,12 @@ def item_json(outfit, slot):
         }}}
 
 
-def attachable_json(outfit, slot):
-    key = f"fashion_{outfit}_{slot}"
+def attachable_json(outfit, slot, key=None, tex=None):
+    key = key or f"fashion_{outfit}_{slot}"
     return {"format_version": "1.10.0", "minecraft:attachable": {"description": {
         "identifier": f"galaxysmp:{key}",
         "materials": {"default": "armor", "enchanted": "armor_enchanted"},
-        "textures": {"default": f"textures/models/fashion/{outfit}_{slot}", "enchanted": "textures/misc/enchanted_item_glint"},
+        "textures": {"default": tex or f"textures/models/fashion/{outfit}_{slot}", "enchanted": "textures/misc/enchanted_item_glint"},
         "geometry": {"default": GEOMETRY[slot]},
         "scripts": {"parent_setup": HIDE[slot]},
         "render_controllers": ["controller.render.armor"]}}}
@@ -427,8 +454,16 @@ def main():
         item_tex["texture_data"][f"galaxysmp_{key}"] = {"textures": f"textures/items/galaxysmp_{key}"}
         write_json(os.path.join(BP, "items", f"{key}.json"), item_json(outfit, slot))
         write_json(os.path.join(RP, "attachables", f"{key}.json"), attachable_json(outfit, slot))
+    for item, job, slot in C.uniform_pieces():     # work uniforms (uniforms.py)
+        key, rec = item.split(":")[1], f"uniform:{job}"
+        worn_texture(rec, slot).save(os.path.join(tex, f"uniform_{job}_{slot}.png"))
+        icon(rec, slot).save(os.path.join(RP, "textures", "items", f"galaxysmp_{key}.png"))
+        item_tex["texture_data"][f"galaxysmp_{key}"] = {"textures": f"textures/items/galaxysmp_{key}"}
+        write_json(os.path.join(BP, "items", f"{key}.json"), item_json(rec, slot, key))
+        write_json(os.path.join(RP, "attachables", f"{key}.json"),
+                   attachable_json(rec, slot, key, f"textures/models/fashion/uniform_{job}_{slot}"))
     write_json(item_tex_path, item_tex)
-    print(f"{len(C.pieces())} pieces written")
+    print(f"{len(C.pieces())} pieces and {len(C.uniform_pieces())} uniform pieces written")
 
 
 # ---------------------------------------------------------------- a lookbook picture (not part of the pack)
@@ -466,15 +501,16 @@ def figure(outfit):
     return fig
 
 
-def preview(path):
+def preview(path, names=None):
     scale, cols = 8, 6
-    names = list(C.OUTFITS)
+    names = names or list(C.OUTFITS)
+    cols = min(cols, len(names))
     rows = (len(names) + cols - 1) // cols
     cw, ch = 16 * scale + 60, 32 * scale + 110
     sheet = Image.new("RGBA", (cols * cw, rows * ch), (12, 18, 44, 255))
     d = ImageDraw.Draw(sheet)
     for i, oid in enumerate(names):
-        o = C.OUTFITS[oid]
+        o = record(oid)
         x, y = (i % cols) * cw, (i // cols) * ch
         fig = figure(oid).resize((16 * scale, 32 * scale), Image.NEAREST)
         sheet.alpha_composite(fig, (x + 30, y + 20))
@@ -482,13 +518,16 @@ def preview(path):
             ic = icon(oid, s).resize((32, 32), Image.NEAREST)
             sheet.alpha_composite(ic, (x + 8 + j * 36, y + 32 * scale + 28))
         d.text((x + 10, y + 32 * scale + 66), o["name"], fill=(240, 244, 255))
-        d.text((x + 10, y + 32 * scale + 82), C.SEASONS[o["season"]]["name"] + " collection", fill=(150, 170, 220))
+        d.text((x + 10, y + 32 * scale + 82), C.SEASONS[o["season"]]["name"] + " collection" if "season" in o else "Work uniform",
+               fill=(150, 170, 220))
     sheet.save(path)
     print("preview:", path)
 
 
 if __name__ == "__main__":
-    if "--preview" in sys.argv:
+    if "--uniforms" in sys.argv:
+        preview(sys.argv[sys.argv.index("--uniforms") + 1], [f"uniform:{j}" for j in C.UNIFORMS])
+    elif "--preview" in sys.argv:
         preview(sys.argv[sys.argv.index("--preview") + 1])
     else:
         main()

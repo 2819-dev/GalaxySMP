@@ -286,5 +286,70 @@ fur.flip_switch(cat, switch)
 ok(lamp_in.st[F.LIT] is False and lamp_up.st[F.LIT] is True, "switch off: only this apartment's lights go off")
 ok(fur.light_area(switch, home)[4] == home["top"], "the switch's reach stops at the apartment's ceiling")
 
+# ---------- moving day ----------
+inv_mod = types.ModuleType("endstone.inventory")
+class ItemStack:
+    def __init__(self, t, amount=1, data=0):
+        self.type, self.amount, self.data, self.max_stack_size = types.SimpleNamespace(id=t), amount, data, 64
+inv_mod.ItemStack = ItemStack
+sys.modules["endstone.inventory"] = inv_mod
+class Inv:
+    def __init__(self, slots=36):
+        self.got, self.slots = [], slots
+    def get_item(self, i):
+        return None if i < self.slots - len(self.got) else object()
+    def add_item(self, stack):
+        self.got.append((stack.type.id, stack.amount))
+        return {}
+Blk.set_type = lambda self, t, update=True: setattr(self, "type", t)
+plugin.economy.set_config = lambda k, v: None
+from endstone_galaxylink.moving import Moving, fill_boxes, BOX_PIECES
+from endstone_galaxylink.freight import Freight
+ok(len(fill_boxes([("galaxysmp:sofa", [])] * (BOX_PIECES + 1))) == 2, "a box holds a set number of pieces")
+plugin.furniture = fur
+cat.dimension, cat.location, cat.inventory = d, types.SimpleNamespace(x=4.5, y=91, z=4.5), Inv()
+sofa = d.put(2, 91, 2, F.SOFA, {F.FACING: "north"})
+fr = d.put(6, 91, 6, F.FRIDGE, {F.FACING: "north"})
+fr_top = d.put(6, 92, 6, F.FRIDGE, {F.FACING: "north", F.PART: True})
+fur.save_fridge("Overworld:6:91:6", [{"id": "minecraft:bread", "amount": 5}])
+upstairs = d.put(3, 96, 3, F.SOFA)
+mv = Moving(plugin)
+plugin.moving = mv
+mv.pack(cat)
+boxes = mv.mine("300")
+packed = sum(sum(b["items"].values()) for b in boxes)
+ok(packed == 5, f"packing takes the sofa, the fridge (once), the lamp, the switch and the lock ({packed} pieces)")
+ok(str(sofa.type) == "minecraft:air" and str(fr.type) == "minecraft:air" and str(fr_top.type) == "minecraft:air", "...and they're gone from the room")
+ok(str(upstairs.type) == F.SOFA, "the apartment upstairs isn't touched")
+ok(fur.fridge_items("Overworld:6:91:6") == [] and any(b["food"] for b in boxes), "the fridge's food moved into its box")
+plugin.cars = types.SimpleNamespace(cars={"c1": {"model": 4, "xuid": "300", "color": 0}, "c2": {"model": 2, "xuid": "300", "color": 0}},
+                                    out={"c1": {"x": 8, "z": 8}, "c2": {"x": 7, "z": 7}},
+                                    may_use=lambda p, car: car["xuid"] == str(p.xuid))
+plugin.freight = Freight(plugin)
+ok(mv.trucks_near(cat, 4.5, 4.5) == ["c1"], "only your vehicles with cargo space can carry boxes")
+mv.load(cat, "c1")
+ok(all(b["car"] == "c1" for b in mv.mine("300")) and plugin.freight.used(plugin.cars.cars["c1"]) == len(boxes),
+   "loaded: each box takes a stack of cargo space")
+mv.unpack(cat)
+ok(not cat.inventory.got, "nothing can be unpacked while the boxes are in the truck")
+newhome = make(owner="300", x1=900, z1=900, x2=915, z2=915)
+cat.location = types.SimpleNamespace(x=905, y=70, z=905)
+plugin.cars.out["c1"] = {"x": 903, "z": 903}
+mv.unload(cat, "c1")
+ok(all(not b["car"] and b["at"]["pid"] == newhome["id"] for b in mv.mine("300")), "unloaded at the new home")
+cat.inventory = Inv(slots=3)
+mv.unpack(cat)
+first = cat.inventory.got
+left = mv.mine("300")
+ok(left and sum(n for _, n in cat.inventory.got) >= 1, "a full inventory: some unpacked, the rest stays in the box")
+cat.inventory = Inv()
+mv.unpack(cat)
+got = {}
+for t, n in first + cat.inventory.got:
+    got[t] = got.get(t, 0) + n
+ok(not mv.mine("300"), "everything unpacked: no boxes left")
+ok(got.get(F.FRIDGE) == 1 and got.get(F.SOFA) == 1 and got.get("minecraft:bread") == 5 and sum(got.values()) == 10,
+   "the furniture and the fridge food are back: nothing lost or doubled")
+
 print("\n" + ("All passed." if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)

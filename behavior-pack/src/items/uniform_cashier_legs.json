@@ -1,0 +1,28 @@
+{
+ "format_version": "1.21.40",
+ "minecraft:item": {
+  "description": {
+   "identifier": "galaxysmp:uniform_cashier_legs",
+   "menu_category": {
+    "category": "equipment",
+    "group": "minecraft:itemGroup.name.leggings",
+    "is_hidden_in_commands": false
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "galaxysmp_uniform_cashier_legs"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "\u00a7fKhaki Pants"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.legs",
+    "protection": 0
+   }
+  }
+ }
+}

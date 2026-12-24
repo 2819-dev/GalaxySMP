@@ -218,6 +218,9 @@
     "galaxysmp_loading_dock": {
       "textures": "textures/blocks/galaxysmp_loading_dock"
     },
+    "galaxysmp_dealer_desk": {
+      "textures": "textures/blocks/galaxysmp_dealer_desk"
+    },
     "galaxysmp_fire_desk": {
       "textures": "textures/blocks/galaxysmp_fire_desk"
     },

@@ -13,6 +13,9 @@ Tuning Station  a red mechanic's tool chest with drawers and a diagnostic screen
 Loading Dock  a wooden pallet with two cardboard boxes and a yellow-and-black dock post with a call button. A company's
            freight point (GalaxyLink freight.py): load and unload trucks parked nearby, and freight jobs between docks.
 
+Dealer Desk  a white showroom desk with a navy front, a blue GalaxySMP stripe, a monitor and a set of car keys. A car
+           dealership's counter (GalaxyLink dealer.py): the lot, test drives, buying and selling used cars.
+
 No crafting recipe for any of them: they're sold at the DMV ("Open a gas station"), and staff have it in the Creative inventory.
 
 Usage: python3 draw_fuel_pump.py [--preview out.png]
@@ -32,6 +35,7 @@ MAT.update({
     "hose": speckle_tile(["#202124", "#1b1c1f", "#26272a"], "hose"),
     "carton": speckle_tile(["#b98a55", "#ad7f4b", "#c4955f", "#a37543"], "carton"),
     "hazard": speckle_tile(["#e8b52e", "#dcaa27", "#f0bf3c"], "hazard"),
+    "navy": speckle_tile(["#1b2a4a", "#182644", "#1e2e50", "#16233f"], "navy"),
 })
 BEVEL.update({"pumpred", "pumpwhite", "hose", "carton", "hazard"})
 
@@ -75,6 +79,29 @@ def call_button(face):
     face.rect(1, 2, 1, 2, "#5ff08a")
 
 
+def desk_front(face):
+    face.rect(0, 2, face.w - 1, 3, "#2457eb")                # the blue stripe
+    face.rect(face.w // 2 - 2, 6, face.w // 2 + 1, 7, "#d6dade")   # a little car badge
+    face.rect(face.w // 2 - 1, 5, face.w // 2, 5, "#d6dade")
+
+
+def monitor(face):
+    face.rect(1, 1, face.w - 2, face.h - 2, "#12305e")
+    face.rect(2, 2, face.w - 3, 3, "#2457eb")
+    face.rect(2, 5, 5, 5, "#d6dade")
+
+
+def desk():
+    return [
+        Cube([-8, 0, -4], [16, 11, 8], "navy", decal={"north": desk_front}, hide=("down",)),             # the desk
+        Cube([-8, 11, -5], [16, 1, 10], "white"),                                                         # its top
+        Cube([0, 12, 1], [7, 5, 1], "black", decal={"north": monitor}, hide=("down",)),                   # monitor
+        Cube([3, 12, 2], [1, 1, 1], "black", hide=("down",)),
+        Cube([-5, 12, -2], [2, 1, 1], "steel", hide=("down",)),                                           # car keys
+        Cube([-3, 12, -2], [1, 1, 1], "red", hide=("down",)),
+    ]
+
+
 def dock():
     return [
         Cube([-7, 0, -7], [14, 1, 14], "wood", hide=("down",)),                                       # pallet boards
@@ -110,6 +137,7 @@ def pump():
 
 
 BLOCKS = {
+    "dealer_desk": dict(name="Dealer Desk", parts={"": desk()}, box=([-8, 0, -5], [16, 12, 10]), light=0, sound="wood", hardness=1.5, map="#1b2a4a"),
     "loading_dock": dict(name="Loading Dock", parts={"": dock()}, box=([-7, 0, -7], [14, 16, 14]), light=0, sound="wood", hardness=1.5, map="#b98a55"),
     "tuning_station": dict(name="Tuning Station", parts={"": tuning()}, box=([-6, 0, -5], [12, 16, 10]), light=2, sound="metal", hardness=2.0, map="#c4352f"),
     "fuel_pump": dict(name="Fuel Pump", parts={"": pump()}, box=([-6, 0, -5], [12, 16, 10]), light=3, sound="metal", hardness=2.0, map="#c4352f"),

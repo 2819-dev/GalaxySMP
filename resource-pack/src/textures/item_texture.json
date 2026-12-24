@@ -284,6 +284,54 @@
   "galaxysmp_pet_ball": {
    "textures": "textures/items/galaxysmp_pet_ball"
   },
+  "galaxysmp_uniform_police_head": {
+   "textures": "textures/items/galaxysmp_uniform_police_head"
+  },
+  "galaxysmp_uniform_police_chest": {
+   "textures": "textures/items/galaxysmp_uniform_police_chest"
+  },
+  "galaxysmp_uniform_police_legs": {
+   "textures": "textures/items/galaxysmp_uniform_police_legs"
+  },
+  "galaxysmp_uniform_police_feet": {
+   "textures": "textures/items/galaxysmp_uniform_police_feet"
+  },
+  "galaxysmp_uniform_firefighter_head": {
+   "textures": "textures/items/galaxysmp_uniform_firefighter_head"
+  },
+  "galaxysmp_uniform_firefighter_chest": {
+   "textures": "textures/items/galaxysmp_uniform_firefighter_chest"
+  },
+  "galaxysmp_uniform_firefighter_legs": {
+   "textures": "textures/items/galaxysmp_uniform_firefighter_legs"
+  },
+  "galaxysmp_uniform_firefighter_feet": {
+   "textures": "textures/items/galaxysmp_uniform_firefighter_feet"
+  },
+  "galaxysmp_uniform_chef_head": {
+   "textures": "textures/items/galaxysmp_uniform_chef_head"
+  },
+  "galaxysmp_uniform_chef_chest": {
+   "textures": "textures/items/galaxysmp_uniform_chef_chest"
+  },
+  "galaxysmp_uniform_chef_legs": {
+   "textures": "textures/items/galaxysmp_uniform_chef_legs"
+  },
+  "galaxysmp_uniform_chef_feet": {
+   "textures": "textures/items/galaxysmp_uniform_chef_feet"
+  },
+  "galaxysmp_uniform_cashier_head": {
+   "textures": "textures/items/galaxysmp_uniform_cashier_head"
+  },
+  "galaxysmp_uniform_cashier_chest": {
+   "textures": "textures/items/galaxysmp_uniform_cashier_chest"
+  },
+  "galaxysmp_uniform_cashier_legs": {
+   "textures": "textures/items/galaxysmp_uniform_cashier_legs"
+  },
+  "galaxysmp_uniform_cashier_feet": {
+   "textures": "textures/items/galaxysmp_uniform_cashier_feet"
+  },
   "galaxysmp_fire_hose": {
    "textures": "textures/items/galaxysmp_fire_hose"
   },
