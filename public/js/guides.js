@@ -559,6 +559,35 @@ You get a **Police & court** notification in the bell when you're taken to court
 - **Notes**: your own notes.
 
 Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` },
+  { id: "editor", group: "City life", icon: "map", title: "The Editor (admins)",
+    summary: "Fill, copy, move and undo lots of blocks with taps and menus.",
+    keywords: "editor world edit worldedit axiom wand fill replace clear copy paste move repeat stack undo redo flat level road build admin saved builds",
+    body: `Only admins can use the Editor. To let someone else use it, add **/editor** to their rank's commands in **/ranks**.
+
+## Pick an area
+- Type **/editor**. You get the **Editor Wand**.
+- Tap one corner, then the opposite corner. The menu opens by itself, and an outline shows the area.
+- **Change the selection** makes it taller, deeper or wider. Flying? **Put a corner where I stand** works in the air.
+- Tap the air with the wand, or type **/editor**, to open the menu again.
+
+## What you can do
+- **Fill** with any block: everything, only the empty spots, the floor, the walls or a hollow room.
+- **Replace** one block with another. Stairs and logs keep the way they face.
+- **Clear** takes everything away.
+- **Copy**, then tap where it should go. Turn it, nudge it, and press **Put it here**.
+- **Move or repeat** shifts the area, or makes a row of copies (handy for fences and pillars).
+- **Make it flat** levels the land at your first corner's height. Buildings stay.
+- **Build a road here** runs a road from your first corner to your second. Street signs, traffic lights and street lights are under **Roads and streets**.
+- **Save it for later** keeps a copy by name under **Saved builds**, so you can put it down anywhere.
+
+## Undo
+- **Undo** and **Redo** are in the menu. **/editor undo** is the quick way. Your last 30 changes are kept, also after a restart.
+- Roads have their own undo: **Roads and streets > Take away a road**.
+
+## What it leaves alone
+- Other players' plots, chests and other containers, signs, furniture, street lights, elevators, crates and minigame arenas never change. The Editor tells you how many blocks it left alone.
+- Protected areas, like spawn, can be changed by server operators.
+- One change can be up to 128 blocks long and wide, and 150,000 blocks in all. Big changes ask first.` },
   { id: "streets", group: "City life", icon: "map", title: "Streets, addresses and GPS",
     summary: "Name streets with street signs, get an address and find your way.",
     keywords: "traffic light stop sign speed limit speeding ticket street light street sign road builder crosswalk intersection sidewalk lanes address gps navigation directions map road avenue house number apartment",

@@ -2320,9 +2320,13 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
 - **Open your own garage:** buy a **Pay Station** at the DMV ($1,000), place it in your plot, set your price and paint parking spaces on the ground. The money goes to you or your company, and you can sell 7-day passes.
 - **Parking tickets:** police officers can ticket cars that haven't paid, block the way or stand by a **No Parking sign**. Crouch and tap a parked car to start. You always get 5 minutes to pay first at a meter or garage.
 - **Towing:** a towed car goes to the impound. Pay its tickets or contest them in court with **/police**, then pick it up at a Police Desk or the DMV.
-- **Needs the update:** this uses **icons pack 1.79.0** and **blocks pack 1.0.81** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.184.0**.`,
+- **Needs the update:** this uses **icons pack 1.79.0** and **blocks pack 1.0.81** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.185.0**.`,
   },
-  // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
+  {
+    id: "2026-12-24-editor",
+    title: "A new Editor for building the city",
+    body: "Our builders have a new tool: the Editor. They can fill, replace, copy, move and level whole areas with a few taps, build roads from the same menu, and undo any change. Expect new streets, parks and buildings to go up faster. The Editor is for admins only, and it never changes other players' plots, chests or furniture. The guide is in Community > #Support > Help Center: The Editor. Needs the update: GalaxyLink 2.184.0.",
+  },
   {
     id: "2026-12-24-hotels",
     title: "Hotels: rooms by the night, key cards and room service",
@@ -2334,6 +2338,7 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
 - **License:** a hotel needs an approved **Hotel** license before guests can check in.
 - **Needs the update:** this uses **icons pack 1.78.0** and **blocks pack 1.0.80** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.183.0**.`,
   },
+  // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

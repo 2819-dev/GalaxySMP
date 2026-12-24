@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.184.0"
+VERSION = "2.185.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -195,6 +195,7 @@ class GalaxyLink(Plugin):
         "phone": _cmd("Your phone: Community, Biz, Bank, GPS, Delivery, Camera and Notes (or buy one).", "/phone", "galaxylink.command.phone", ["cellphone"]),
         "gps": _cmd("GPS on your phone: shows the way to an address or place. /gps 123 Galaxy Ave, /gps stop.", "/gps [place: message]", "galaxylink.command.phone", ["directions"]),
         "street": _cmd("Admins: build roads and get street signs.", "/street", "galaxylink.command.street", ["streets", "streetsign"]),
+        "editor": _cmd("Admins: fill, replace, copy and move blocks, and build roads, with undo.", "/editor [undo: message]", "galaxylink.command.editor", ["edit"]),
         "afk": _cmd("Mark yourself as away (AFK), or back.", "/afk", "galaxylink.command.afk"),
         "tpd": _cmd("Teleport where staff sent you (like an accepted minigame).", "/tpd", "galaxylink.command.tpd"),
         "plotaxe": _cmd("Get the Plot Axe to make plots and protected areas.", "/plotaxe", "galaxylink.command.plotaxe"),
@@ -259,6 +260,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.school": _perm("Allows /school (changing licenses is for operators).", True),
         "galaxylink.command.bank": _perm("Allows /bank (the bank in game).", True),
         "galaxylink.command.street": _perm("Allows /street (server operators).", "op"),
+        "galaxylink.command.editor": _perm("Allows /editor: changing many blocks at once (server operators).", "op"),
         "galaxylink.command.phone": _perm("Allows /phone (the phone and its apps).", True),
         "galaxylink.command.report": _perm("Allows /report.", True),
         "galaxylink.command.shift": _perm("Allows /shift (the website decides who is staff).", True),
@@ -450,6 +452,8 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.traffic import Traffic
         self.traffic = Traffic(self)  # traffic lights, stop signs, speed limits, street lights
         self.roads = Roads(self)  # the Road Builder (/street, operators)
+        from endstone_galaxylink.editor import Editor
+        self.editor = Editor(self)  # the Editor (/editor, operators): change many blocks at once, with undo
         from endstone_galaxylink.gps import Gps
         self.gps = Gps(self)  # /gps: the way to an address or place
         from endstone_galaxylink.potm import PlayerOfTheMonth
@@ -544,6 +548,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._watched("drawing printed photos", self.phone.setup), delay=220)
         self.server.scheduler.run_task(self, self._watched("drawing logo signs", self.logosigns.setup), delay=230)
         self.server.scheduler.run_task(self, self._safe("logosigns.tick", self.logosigns.tick), delay=260, period=10)
+        self.server.scheduler.run_task(self, self._safe("editor.draw", self.editor.draw), delay=120, period=10)
         self.server.scheduler.run_task(self, self._safe("streets.tick", self.streets.tick), delay=300, period=200)
         self.server.scheduler.run_task(self, self._safe("gps.tick", self.gps.tick), delay=60, period=10)
         self.server.scheduler.run_task(self, self._safe("newplayer.tick", self.newplayer.tick), delay=70, period=20)
@@ -795,7 +800,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit", "gps.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "newplayer.on_quit", "roads.on_quit", "traffic.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "newplayer.on_quit", "roads.on_quit", "traffic.on_quit", "editor.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -960,6 +965,8 @@ class GalaxyLink(Plugin):
             return
         if self.roads.on_break(event):  # the Road Builder never breaks anything
             return
+        if self.editor.on_break(event):  # the Editor Wand never breaks anything
+            return
         if self.traffic.on_break(event):  # traffic signs and lights come down through their menu
             return
         if self.streets.on_break(event):  # a street sign comes down through its menu
@@ -1045,6 +1052,8 @@ class GalaxyLink(Plugin):
         if event.has_item and self.borders.on_interact(event):  # the Border Axe
             return
         if event.has_item and self.roads.on_interact(event):  # the Road Builder
+            return
+        if event.has_item and self.editor.on_interact(event):  # the Editor Wand
             return
         if event.has_item and self.cars.on_use(event):  # the Car Horn (while driving)
             return
@@ -1430,6 +1439,7 @@ class GalaxyLink(Plugin):
             "phone": lambda: self.phone.command(sender, args),
             "gps": lambda: self.gps.command(sender, args),
             "street": lambda: self.streets.command(sender, args),
+            "editor": lambda: self.editor.command(sender, args),
             "chatfilter": lambda: self.chatfilter.command(sender, args),
             "announcement": lambda: self.announcements.command(sender, args),
             "report": lambda: self.moderation.report_command(sender, args),
