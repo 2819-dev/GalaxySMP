@@ -484,6 +484,8 @@ class GalaxyLink(Plugin):
         self.fashion = Fashion(self)  # seasonal fashion: limited outfits sold in clothing stores
         from endstone_galaxylink.cars import Cars
         self.cars = Cars(self)        # cars and the DMV (licenses, buying, keys, crashes, insurance, fuel)
+        from endstone_galaxylink.firedept import FireDept
+        self.fire = FireDept(self)  # small safe building fires, firefighter shifts, the Fire Truck
         from endstone_galaxylink.fuel import Fuel
         self.fuel = Fuel(self)        # gas stations (Fuel Pumps players own)
         from endstone_galaxylink.tuning import Tuning
@@ -576,6 +578,8 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("bank.tick", self.bank.tick), delay=300, period=200)
         self.server.scheduler.run_task(self, self._safe("govrecords.tick", self.govrecords.tick), delay=600, period=200)
         self.server.scheduler.run_task(self, self._safe("police.tick", self.police.tick), delay=100, period=20)  # prisoners, overdue fines
+        self.server.scheduler.run_task(self, self._safe("fire.tick", self.fire.tick), delay=110, period=20)  # fires, clean-up, trucks
+        self.server.scheduler.run_task(self, self._safe("fire.spray", self.fire.spray_tick), delay=110, period=4)  # water, only while someone sprays
         self.server.scheduler.run_task(self, self._safe("npcs.tick", self.npcs.tick), delay=HOLD_TICKS, period=HOLD_TICKS)
         self.server.scheduler.run_task(self, self._safe("plans.tick", self.plans.tick), delay=CHECK_TICKS, period=CHECK_TICKS)
         self._base = settings.WEBSITE.rstrip("/")
@@ -756,6 +760,7 @@ class GalaxyLink(Plugin):
         self.bedwars.on_join(player)  # items from a Bedwars game they disconnected from come back
         self.pvp.on_join(player)      # ...and from PvP
         self.trades.on_join(player)   # trade items bought or returned while they were offline
+        later(self, player, self.fire.on_join, 20)  # a hose left over from a shift goes back
         later(self, player, self.police.on_join, 60)  # unpaid fines; prisoners back to their cell; court sentences start
         player.send_message("§7Need help? Type §e/guide§7 for server info, rules and commands.")
         self.refresh_tags()
@@ -774,7 +779,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit", "gps.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "newplayer.on_quit", "roads.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "fire.on_quit", "phone.on_quit", "newplayer.on_quit", "roads.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -965,6 +970,7 @@ class GalaxyLink(Plugin):
                 self.logger.error(f"Skills on break: {e}")
             self.jobs.on_break(event.player, event.block)
             self.glassdoors.on_break(event)  # the other half of a Glass Door goes too
+            self.fire.on_break(event)  # fire station blocks and Fire Alarms are forgotten
             self.police.on_break(event)  # a removed Jail Bunk, desk or bench is forgotten
             self.pizzatrays.on_break(event)  # a Pizza Tray's slices go to whoever broke it
             self.furniture.on_break(event)  # ...and of a Bed or Fridge (and the fridge's food)
@@ -987,6 +993,7 @@ class GalaxyLink(Plugin):
         self.plots.on_place(event)
         self.blocklog.log_place(event)
         if not event.cancelled:
+            self.fire.on_place(event)  # fire station blocks, hydrants and Fire Alarms register themselves
             self.police.on_place(event)  # police and court furniture registers itself
             self.logosigns.on_placed(event)  # a Logo Sign, Banner or Hanging Sign asks what goes on it
             self.streets.on_placed(event)  # a Street Sign asks for its name
@@ -1017,6 +1024,8 @@ class GalaxyLink(Plugin):
             return
         if event.has_item and self.cars.on_use(event):  # the Car Horn (while driving)
             return
+        if event.has_item and self.fire.on_use(event):  # the Fire Hose and Fire Extinguishers
+            return
         if self.buildcontest.on_interact(event):  # no ender chests while building
             return
         if self.crates.on_interact(event) or self.shopchests.on_interact(event):  # crates and shop chests
@@ -1036,6 +1045,8 @@ class GalaxyLink(Plugin):
         if self.fuel.on_interact(event):  # Fuel Pumps (gas stations)
             return
         if self.restaurants.on_interact(event):  # Cooking Stoves: a restaurant's Chefs may cook in its plot
+            return
+        if self.fire.on_interact(event):  # Fire Desk, Gear Locker, Fire Hydrant, Fire Alarm
             return
         if self.police.on_interact(event):  # Police Desk, Jail Bunk, Cell Door, Wanted Board, Judge's Bench, Witness Stand
             return

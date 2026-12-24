@@ -1,0 +1,7 @@
+[
+ {
+  "flipbook_texture": "textures/blocks/galaxysmp_flames",
+  "atlas_tile": "galaxysmp_flames",
+  "ticks_per_frame": 3
+ }
+]

@@ -217,6 +217,21 @@
     },
     "galaxysmp_loading_dock": {
       "textures": "textures/blocks/galaxysmp_loading_dock"
+    },
+    "galaxysmp_fire_desk": {
+      "textures": "textures/blocks/galaxysmp_fire_desk"
+    },
+    "galaxysmp_gear_locker": {
+      "textures": "textures/blocks/galaxysmp_gear_locker"
+    },
+    "galaxysmp_fire_hydrant": {
+      "textures": "textures/blocks/galaxysmp_fire_hydrant"
+    },
+    "galaxysmp_fire_alarm": {
+      "textures": "textures/blocks/galaxysmp_fire_alarm"
+    },
+    "galaxysmp_flames": {
+      "textures": "textures/blocks/galaxysmp_flames"
     }
   }
 }

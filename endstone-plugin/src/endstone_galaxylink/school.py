@@ -10,7 +10,7 @@
     The school  a Shop NPC with "School" switched on (staff: /shopnpc, then tap it and tick "Opens: School").
                 Lessons and tests happen within 16 blocks of one. Until the first School NPC exists, they work anywhere.
                 Your licenses can be seen anywhere. Staff can do everything anywhere.
-    Staff       /school grant <player> <course>, /school revoke <player> <course> (course: police, law, flight, driving),
+    Staff       /school grant <player> <course>, /school revoke <player> <course> (course: police, fire, law, flight, driving),
                 or /school > Licenses (staff). Taking a Police license or Law degree also takes the police or judge role.
                 People who were already officers, chiefs or judges when this shipped got their license automatically.
 """
@@ -133,12 +133,36 @@ COURSES = {
             ("Whose car can you drive?", "Your own, or one you were given a key to", "Anyone's", "Only staff cars", "None"),
         ],
     },
+    "fire": {
+        "name": "Fire Academy", "license": "Firefighter certificate", "fee": 25000, "icon": "textures/ui/gsmp_mi_flame",
+        "unlocks": "firefighter shifts at a fire station",
+        "about": "Learn how to use a fire hose and work a call with your crew.",
+        "lessons": [
+            ("On duty", "Tap a §fGear Locker§7 at a fire station to start a shift. You get a Fire Hose. When there's a fire, everyone on duty gets "
+                        "an alert and directions.\n\nEnd your shift at the locker too."),
+            ("The hose", "Hold the hose, aim at the bottom of the flames and press use. Keep pressing to keep spraying.\n\n"
+                         "The hose needs water: stay near a §fFire Hydrant§7 or a §fFire Truck§7. Crouch and use the hose for your shift menu."),
+            ("The Fire Truck", "Call the truck at the station. You need a driver's license to drive it, but not to ride along.\n\n"
+                               "Its tank empties while you spray. Park by a hydrant to fill it up. Drive carefully: the siren doesn't move walls."),
+            ("Safe fires", "Fires on GalaxySMP are small. They never spread, damage a building or hurt anyone.\n\n"
+                           "They only start while firefighters are on duty, in buildings with a §fFire Alarm§7. Leave the building the way you found it."),
+        ],
+        "questions": [
+            ("Where do you start a shift?", "At a Gear Locker in a fire station", "At the bank", "At the DMV", "Anywhere at night"),
+            ("Where should you aim the hose?", "At the bottom of the flames", "At the sky", "At other players", "Behind you"),
+            ("What does a hose need to work?", "A hydrant or a Fire Truck close by", "Lava", "A full moon", "Nothing"),
+            ("How do you fill up a Fire Truck's water?", "Park it by a hydrant or at the station", "Drive into a lake", "Buy fuel", "Wait for rain"),
+            ("When can a fire start in a building?", "While firefighters are on duty, if it has a Fire Alarm", "Any time, anywhere", "Only at night", "When someone sleeps"),
+            ("Do these fires damage buildings?", "No, never", "Yes, always", "Only wood", "Only on weekends"),
+            ("Who may drive the Fire Truck?", "A firefighter on duty with a driver's license", "Anyone", "Only the mayor", "Nobody"),
+        ],
+    },
 }
-ORDER = ["police", "law", "flight", "driving"]
+ORDER = ["police", "fire", "law", "flight", "driving"]
 
 
 def number_for(course, taken):
-    prefix = {"police": "POL", "law": "LAW", "flight": "PIL", "driving": "DRV"}.get(course, "LIC")
+    prefix = {"police": "POL", "fire": "FIR", "law": "LAW", "flight": "PIL", "driving": "DRV"}.get(course, "LIC")
     for _ in range(1000):
         n = f"{prefix}-{random.randrange(10000, 100000)}"
         if n not in taken:
@@ -247,6 +271,10 @@ class School:
             role = police.role(xuid)
             if (course == "police" and role in ("officer", "chief")) or (course == "law" and role == "judge"):
                 police.set_role(xuid, (rec or {}).get("name", ""), None)
+        if course == "fire" and getattr(self.plugin, "fire", None) is not None and police is not None:
+            p = police.online(xuid)
+            if p is not None:
+                self.plugin.fire.end_shift(p, quiet=True)
         jobs = getattr(self.plugin, "jobs", None)
         if course == "flight" and jobs is not None:
             info = jobs.data.get(xuid)
@@ -503,6 +531,7 @@ class School:
     def after_pass(self, player, course):
         tip = {"police": "Ask the Police Chief or staff to make you an officer.",
                "law": "Ask staff to make you a Judge.",
+               "fire": "Tap a Gear Locker at a fire station to start your first shift.",
                "flight": "Open /jobs and pick Pilot to earn money flying.",
                "driving": "Now get your driver's license at the DMV."}.get(course)
         if tip:

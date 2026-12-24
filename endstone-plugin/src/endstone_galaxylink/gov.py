@@ -29,7 +29,7 @@ STATUS = {"pending": "§6waiting§r", "approved": "§aapproved§r", "denied": "�
           "withdrawn": "§7withdrawn§r", "accepted": "§aaccepted§r", "declined": "§cdeclined§r", "open": "§6open§r", "valid": "§avalid§r"}
 STANDING = {"ok": "§aIn good standing§r", "open": "§6Filing open§r", "due": "§6Filing due§r", "late": "§cLate§r", "stopped": "§cSales stopped§r"}
 # the same kinds as AGENCY_KINDS in public/js/gov-math.js: (key, what it does, a name)
-KINDS = [("dmv", "Motor vehicles (DMV)", "Department of Motor Vehicles"), ("police", "Police", "Police Department"),
+KINDS = [("dmv", "Motor vehicles (DMV)", "Department of Motor Vehicles"), ("police", "Police", "Police Department"), ("fire", "Fire department", "Fire Department"),
          ("courts", "Courts", "Supreme Court"), ("school", "Education", "Department of Education"),
          ("airport", "Aviation", "Aviation Authority"), ("licensing", "Business licensing", "Business Bureau"),
          ("utilities", "Power and water", "Power and Water Department"), ("housing", "Housing", "Housing Department"),

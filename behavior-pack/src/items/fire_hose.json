@@ -1,0 +1,29 @@
+{
+ "format_version": "1.21.40",
+ "minecraft:item": {
+  "description": {
+   "identifier": "galaxysmp:fire_hose",
+   "menu_category": {
+    "category": "items"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "galaxysmp_fire_hose"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "Fire Hose"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:use_modifiers": {
+    "use_duration": 0.05
+   },
+   "minecraft:cooldown": {
+    "category": "galaxysmp_fire_hose",
+    "duration": 0.2
+   }
+  }
+ }
+}

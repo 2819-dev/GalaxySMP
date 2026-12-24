@@ -153,6 +153,9 @@ class Finder:
         if np is not None:
             out.append(("@firststeps", [], "First Steps", "A short guide: ID, job, bank account, home", "start new tutorial guide begin first steps help",
                         I("guide"), "Help"))
+        if getattr(self.plugin, "fire", None) is not None:
+            out.append(("@fire", [], "Fire department", "Work as a firefighter, get an extinguisher", "fire firefighter department truck hose station alarm hydrant extinguisher job",
+                        I("flame"), "City life"))
         return out
 
     def allowed(self, player, feature):
@@ -226,6 +229,8 @@ class Finder:
         cmd, args = feature[0], list(feature[1])
         if cmd == "@firststeps":
             return self.plugin.newplayer.open(player)
+        if cmd == "@fire":
+            return self.plugin.fire.station(player)
         if cmd in self.ASKS and not args:
             return self.ask_then_run(player, cmd)
         try:

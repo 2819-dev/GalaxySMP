@@ -90,7 +90,8 @@
     "semi_10": "textures/entity/cars/semi_10",
     "semi_11": "textures/entity/cars/semi_11",
     "semi_12": "textures/entity/cars/semi_12",
-    "semi_13": "textures/entity/cars/semi_13"
+    "semi_13": "textures/entity/cars/semi_13",
+    "fire_truck_1": "textures/entity/cars/fire_truck_1"
    },
    "geometry": {
     "golf_cart": "geometry.galaxysmp_car_golf_cart",
@@ -98,7 +99,8 @@
     "sports": "geometry.galaxysmp_car_sports",
     "pickup": "geometry.galaxysmp_car_pickup",
     "box_truck": "geometry.galaxysmp_car_box_truck",
-    "semi": "geometry.galaxysmp_car_semi"
+    "semi": "geometry.galaxysmp_car_semi",
+    "fire_truck": "geometry.galaxysmp_car_fire_truck"
    },
    "animations": {
     "wheels": "animation.galaxysmp_car.wheels"

@@ -53,8 +53,10 @@ MODELS = [
     ("Pickup", 300000, 4, 2, "Two in the cab, two in the back. Carries some cargo."),
     ("Box Truck", 500000, 2, 2, "A big cargo box for business deliveries."),
     ("Semi Truck", 1000000, 2, 1, "A long trailer: the most cargo of all."),
+    ("Fire Truck", 1200000, 4, 3, "The fire department's (firedept.py)."),
 ]
-CARGO_STACKS = [1, 3, 0, 9, 27, 54]   # stacks of cargo each model carries (freight.py)
+NOT_SOLD = {6}                 # models the DMV doesn't sell
+CARGO_STACKS = [1, 3, 0, 9, 27, 54, 0]   # stacks of cargo each model carries (freight.py)
 COLORS = ["Galaxy Blue", "Red", "Black", "White", "Silver", "Green", "Yellow", "Purple",
           # special paints: only from a tuning shop (tuning.py)
           "Matte Black", "Chrome", "Gold", "Hot Pink", "Sunset Orange", "Teal"]
@@ -80,7 +82,7 @@ DRIVER_RANGE = 4.0             # the driver walked further than this from the ca
 TOW_FEE = 7500                 # $75
 REPAIR_PCT = 10                # a repair costs 10% of the car's price
 CRASH_SPEED = 7.0              # blocks a second (25 km/h): stopping dead from this fast into a block is a crash
-BLOCKS_PER_PCT = [60, 45, 35, 40, 30, 22]   # how far each model goes on 1% of its tank
+BLOCKS_PER_PCT = [60, 45, 35, 40, 30, 22, 40]   # how far each model goes on 1% of its tank
 EMERGENCY_PCT = 10             # emergency fuel: 10% of a tank...
 EMERGENCY_FEE = 4000           # ...for $40
 WEEK = 7 * 86400
@@ -367,9 +369,15 @@ class Cars:
             return False
 
     # ---------- bringing cars out and putting them away ----------
-    def bring(self, player, cid):
+    def department(self, player, car):
+        """A Fire Truck, and this player is a firefighter on duty."""
+        fd = getattr(self.plugin, "fire", None)
+        return car.get("dept") == "fire" and fd is not None and fd.can_use_truck(player)
+
+    def bring(self, player, cid, at=None):
+        """Brings a car to the player (at: an exact spot, (x, y, z, yaw), for the fire station's truck bay)."""
         car = self.cars.get(cid)
-        if car is None or (car["xuid"] != str(player.xuid) and not player.is_op):
+        if car is None or (car["xuid"] != str(player.xuid) and not player.is_op and not self.department(player, car)):
             return
         if car.get("broken"):
             return ui.say(player, "bad", "This car is broken. " + ("Repair it at the DMV." if car.get("at_dmv") else "Call a tow truck in /car first."))
@@ -388,18 +396,21 @@ class Cars:
         l = player.location
         x, y, z = l.x, l.y, l.z
         dx, dz = forward(l.yaw, 3.0)
-        if self.clear(player, x + dx, y, z + dz):
+        yaw = l.yaw
+        if at is not None:
+            x, y, z, yaw = at
+        elif self.clear(player, x + dx, y, z + dz):
             x, z = x + dx, z + dz
         self.expecting = cid
         try:
-            self.cmd(f"execute in overworld run summon {CAR} {x:.2f} {y:.2f} {z:.2f} {l.yaw:.1f} 0 galaxysmp:spawn_{car['model']}_{car['color']}",
+            self.cmd(f"execute in overworld run summon {CAR} {x:.2f} {y:.2f} {z:.2f} {yaw:.1f} 0 galaxysmp:spawn_{car['model']}_{car['color']}",
                      quiet=False)
         finally:
             self.expecting = None
         if cid not in self.out:
             return ui.say(player, "bad", "Your car couldn't be brought here. Try a more open spot.")
         self.out[cid].update({"x": x, "y": y, "z": z})
-        ui.say(player, "good", f"Your {car_name(car)} ({car['plate']}) is here. Tap it to get in.")
+        ui.say(player, "good", f"{'The' if car.get('dept') else 'Your'} {car_name(car)} ({car['plate']}) is here. Tap it to get in.")
 
     def clear(self, player, x, y, z):
         """Is there room for a car here (air at the spot and the block above it)?"""
@@ -518,12 +529,17 @@ class Cars:
             return True
         x = str(player.xuid)
         owner = car["xuid"] == x
+        if car.get("dept") == "fire" and player.is_sneaking and self.department(player, car):
+            event.is_cancelled = True
+            from endstone_galaxylink.safety import later
+            later(self.plugin, player, self.plugin.fire.shift_page, 1)
+            return True
         if player.is_sneaking and (owner or player.is_op):
             event.is_cancelled = True
             from endstone_galaxylink.safety import later
             later(self.plugin, player, lambda p: self.car_page(p, cid), 1)
             return True
-        has_key = owner or x in car.get("keys", {}) or player.is_op
+        has_key = owner or x in car.get("keys", {}) or player.is_op or self.department(player, car)
         if car.get("locked", True) and not has_key:
             event.is_cancelled = True
             ui.say(player, "bad", f"This car is locked. It belongs to {car.get('name') or 'someone else'}.")
@@ -537,7 +553,8 @@ class Cars:
             return True
         if car.get("broken"):
             event.is_cancelled = True
-            ui.say(player, "bad", "This car crashed and won't start. Call a tow truck in /car to take it to the DMV.")
+            ui.say(player, "bad", "This Fire Truck crashed. Call another one from the station." if car.get("dept") else
+                   "This car crashed and won't start. Call a tow truck in /car to take it to the DMV.")
             return True
         if fuel_of(car) <= 0:
             event.is_cancelled = True
@@ -854,6 +871,8 @@ class Cars:
             ui.intro(f"Every car comes registered with its own number plate. You can own {MAX_CARS}."),
             ui.kv("Your money", money.fmt(self.eco.get(player.xuid)))]))
         for m, (name, price, seats, speed, about) in enumerate(MODELS):
+            if m in NOT_SOLD:
+                continue
             form.add_button(ui.button(f"{name} · {money.fmt(price)}", f"{seats} seats · {about}"), icon=ICON,
                             on_click=lambda p, m=m: self.pick_color(p, m))
         ui.back(form, self.dmv)
@@ -1172,6 +1191,9 @@ class Cars:
                 self.cmd(f"execute in overworld run playsound random.explode @a {at} 0.6 1.4")
         text = (f"§c§lThe engine flooded!§r §fCars can't drive through water. §7Call a tow truck in §f/car§7 to take it to the DMV." if water else
                 f"§c§lCrash!§r §fYou hit something at {kmh(speed)} km/h. Nobody's hurt, but the car won't start. §7Call a tow truck in §f/car§7 to take it to the DMV.")
+        if car.get("dept") == "fire":
+            self.plugin.fire.on_truck_crash(cid)
+            text = "§c§lCrash!§r §fNobody's hurt, but the Fire Truck won't start. §7It goes back to the station by itself and is fixed in a few minutes."
         if driver is not None:
             driver.send_message(text)
             try:
@@ -1205,7 +1227,7 @@ class Cars:
 
     def may_use(self, player, car):
         x = str(player.xuid)
-        return car["xuid"] == x or x in car.get("keys", {}) or player.is_op
+        return car["xuid"] == x or x in car.get("keys", {}) or player.is_op or self.department(player, car)
 
     # ---------- towing and repairs ----------
     def tow(self, player, cid):

@@ -209,5 +209,20 @@
   },
   "galaxysmp:loading_dock": {
     "sound": "wood"
+  },
+  "galaxysmp:fire_desk": {
+    "sound": "stone"
+  },
+  "galaxysmp:gear_locker": {
+    "sound": "metal"
+  },
+  "galaxysmp:fire_hydrant": {
+    "sound": "metal"
+  },
+  "galaxysmp:fire_alarm": {
+    "sound": "metal"
+  },
+  "galaxysmp:flames": {
+    "sound": "cloth"
   }
 }

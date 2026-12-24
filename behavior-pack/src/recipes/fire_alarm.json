@@ -1,0 +1,36 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "galaxysmp:fire_alarm"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "IDI",
+   "RBR"
+  ],
+  "key": {
+   "I": {
+    "item": "minecraft:iron_ingot"
+   },
+   "D": {
+    "item": "minecraft:red_dye"
+   },
+   "R": {
+    "item": "minecraft:redstone"
+   },
+   "B": {
+    "item": "minecraft:stone_button"
+   }
+  },
+  "unlock": {
+   "context": "AlwaysUnlocked"
+  },
+  "result": {
+   "item": "galaxysmp:fire_alarm",
+   "count": 1
+  }
+ }
+}

@@ -10,7 +10,8 @@
       "Geometry.sports",
       "Geometry.pickup",
       "Geometry.box_truck",
-      "Geometry.semi"
+      "Geometry.semi",
+      "Geometry.fire_truck"
      ]
     },
     "textures": {
@@ -98,7 +99,21 @@
       "Texture.semi_10",
       "Texture.semi_11",
       "Texture.semi_12",
-      "Texture.semi_13"
+      "Texture.semi_13",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1",
+      "Texture.fire_truck_1"
      ]
     }
    },

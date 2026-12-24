@@ -283,6 +283,12 @@
   },
   "galaxysmp_pet_ball": {
    "textures": "textures/items/galaxysmp_pet_ball"
+  },
+  "galaxysmp_fire_hose": {
+   "textures": "textures/items/galaxysmp_fire_hose"
+  },
+  "galaxysmp_fire_extinguisher": {
+   "textures": "textures/items/galaxysmp_fire_extinguisher"
   }
  }
 }

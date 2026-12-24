@@ -9,6 +9,7 @@ summons it). Cars have no spawn egg and no recipe: players only get them at the 
   model 3  Pickup       4 seats (2 in the cab, 2 in the bed)
   model 4  Box Truck    2 seats, a big cargo box (deliveries: GalaxyLink freight.py)
   model 5  Semi Truck   2 seats, a tractor with a long trailer, the most cargo
+  model 6  Fire Truck   4 seats, always red. Never sold: it belongs to the fire department (GalaxyLink firedept.py)
 
 Driving (behaviour pack): the first person in sits in the driver's seat and steers with the movement keys and the
 camera (like a horse). The engine is OFF until GalaxyLink turns it on for a licensed driver with a key; it turns off
@@ -34,8 +35,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RP = os.path.join(HERE, "src")
 BP = os.path.join(HERE, "..", "behavior-pack", "src")
 
-MODELS = ["golf_cart", "sedan", "sports", "pickup", "box_truck", "semi"]
-MODEL_NAMES = ["Golf Cart", "Sedan", "Sports Car", "Pickup", "Box Truck", "Semi Truck"]
+MODELS = ["golf_cart", "sedan", "sports", "pickup", "box_truck", "semi", "fire_truck"]
+MODEL_NAMES = ["Golf Cart", "Sedan", "Sports Car", "Pickup", "Box Truck", "Semi Truck", "Fire Truck"]
 # paint: (name, base, 3 close shades)  -- index = the galaxysmp:color property
 COLORS = [
     ("Galaxy Blue", ["#2457eb", "#2150d8", "#2b60f2", "#1d48c4"]),
@@ -56,7 +57,8 @@ COLORS = [
 ]
 BASIC_COLORS = 8           # the DMV sells the first 8; the rest are special paints from tuning shops
 # speed of each model with the engine on (minecraft:movement; a player walks at 0.1, a fast horse is about 0.33)
-SPEED = [0.2, 0.3, 0.38, 0.28, 0.24, 0.22]
+SPEED = [0.2, 0.3, 0.38, 0.28, 0.24, 0.22, 0.3]
+ONE_PAINT = {"fire_truck": 1}   # models that only come in one colour (every colour number shows this one)
 TUNE = [1.0, 1.1, 1.2, 1.3]   # engine upgrades from tuning shops: stage 0 (stock) to stage 3
 
 CAR_MAT = {
@@ -312,7 +314,61 @@ def semi():
     return c, seats
 
 
-BUILDERS = [golf_cart, sedan, sports, pickup, box_truck, semi]
+def shutter(face):
+    """A roll-up compartment door: plain slats and a handle at the bottom."""
+    for y in range(3, face.h - 2, 4):
+        face.rect(1, y, face.w - 2, y, "#8c939a")
+    face.rect(face.w // 2 - 2, face.h - 2, face.w // 2 + 1, face.h - 2, "#3b3f45")
+
+
+def fire_truck():
+    c = Car()
+    c.box([-15, 6, -42], [15, 20, -40], "p_paint")                     # flat front
+    c.pair([13, 6, -40], [15, 20, -12], "p_paint")                     # crew cab doors
+    c.box([-13, 6, -40], [13, 7, -12], "bed")                          # cab floor
+    c.box([-13, 7, -34], [13, 12, -28], "seat")                        # front seats
+    c.box([-13, 12, -28], [13, 22, -26], "seat")
+    c.box([-13, 7, -20], [13, 12, -14], "seat")                        # back seats
+    c.box([-13, 12, -14], [13, 22, -12], "seat")
+    c.box([-13, 18, -40], [13, 20, -38], "grille")                     # dashboard
+    c.box([5, 18, -38], [9, 22, -37], "grille")                        # steering wheel (driver on +x)
+    c.pair([13, 20, -42], [15, 38, -40], "p_paint")                    # A pillars
+    c.pair([13, 20, -27], [15, 38, -25], "p_paint")                    # B pillars
+    c.pair([13, 20, -14], [15, 38, -12], "p_paint")                    # C pillars
+    c.box([-15, 38, -42], [15, 40, -12], "p_paint")                    # cab roof
+    c.glass([-13, 20, -42], [13, 38, -41], ("north", "south"))         # windshield
+    c.windows([14, 20, -40], [15, 38, -27])                            # side windows
+    c.windows([14, 20, -25], [15, 38, -14])
+    c.box([-15, 8, -12], [15, 36, 46], "p_paint")                      # the body (pump and tank)
+    c.box([-14, 4, -12], [14, 8, 46], "steel")                         # chassis
+    c.pair([15, 16, -8], [16, 33, 16], "steel", decal={"east": shutter, "west": shutter})    # compartments
+    c.pair([15, 16, 20], [16, 33, 42], "steel", decal={"east": shutter, "west": shutter})
+    c.pair([15, 12, -40], [16, 14, 46], "cargo")                       # one white stripe
+    c.pair([5, 36, -10], [7, 38, 44], "rim")                           # the ladder
+    for z in range(-6, 42, 8):
+        c.box([-5, 36, z], [5, 37, z + 2], "rim")
+    c.box([-10, 40, -34], [10, 41, -30], "grille")                     # the light bar
+    c.pair([3, 41, -34], [10, 43, -30], "tail")
+    c.box([-3, 41, -34], [3, 43, -30], "light")
+    c.box([-15, 4, -44], [15, 8, -42], "rim")                          # bumpers
+    c.box([-15, 4, 46], [15, 8, 48], "rim")
+    c.pair([8, 11, -43], [14, 15, -42], "light")                       # headlights
+    c.box([-6, 10, -43], [6, 17, -42], "grille")
+    c.box([-3, 4, -45], [3, 7, -44], "plate")
+    c.box([-10, 10, 46], [10, 33, 47], "steel", decal={"south": shutter})   # rear door
+    c.pair([11, 11, 46], [15, 16, 47], "tail")
+    c.box([-3, 4, 48], [3, 7, 49], "plate")
+    c.wheels(13, 4, 6, -29, 31)
+    seats = [(0.35, 12, -31), (-0.35, 12, -31), (0.35, 12, -17), (-0.35, 12, -17)]
+    return c, seats
+
+
+BUILDERS = [golf_cart, sedan, sports, pickup, box_truck, semi, fire_truck]
+
+
+def paints(model):
+    """The colour numbers a model has a texture for."""
+    return [ONE_PAINT[model]] if model in ONE_PAINT else list(range(len(COLORS)))
 
 
 def build(car):
@@ -450,7 +506,7 @@ def entity_json(all_seats):
 
 # ---------------------------------------------------------------- resource pack
 def client_json():
-    textures = {f"{m}_{c}": f"textures/entity/cars/{m}_{c}" for m in MODELS for c in range(len(COLORS))}
+    textures = {f"{m}_{c}": f"textures/entity/cars/{m}_{c}" for m in MODELS for c in paints(m)}
     return {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": "galaxysmp:car",
         "materials": {"default": "entity_alphatest"},
@@ -465,7 +521,7 @@ def client_json():
 def render_controller():
     return {"format_version": "1.10.0", "render_controllers": {"controller.render.galaxysmp_car": {
         "arrays": {"geometries": {"Array.geo": [f"Geometry.{m}" for m in MODELS]},
-                   "textures": {"Array.skin": [f"Texture.{m}_{c}" for m in MODELS for c in range(len(COLORS))]}},
+                   "textures": {"Array.skin": [f"Texture.{m}_{ONE_PAINT.get(m, c)}" for m in MODELS for c in range(len(COLORS))]}},
         "geometry": "Array.geo[query.property('galaxysmp:model')]",
         "materials": [{"*": "Material.default"}],
         "textures": [f"Array.skin[query.property('galaxysmp:model') * {len(COLORS)} + query.property('galaxysmp:color')]"]}}}
@@ -566,7 +622,7 @@ def main():
         car, seats = make()
         all_seats.append(seats)
         geo = None
-        for col in range(len(COLORS)):
+        for col in paints(model):
             use_paint(col)
             img, W, H, bones, faces, spots = build(car)
             os.makedirs(os.path.join(RP, "textures", "entity", "cars"), exist_ok=True)
@@ -574,7 +630,7 @@ def main():
             if geo is None:
                 geo = geometry(model, W, H, bones)
                 write(os.path.join(RP, "models", "entity", f"galaxysmp_car_{model}.geo.json"), geo)
-            if prev_path and col in ((0, 9), (1, 8), (10, 6), (3, 13), (3, 0), (1, 4))[m]:
+            if prev_path and col in ((0, 9), (1, 8), (10, 6), (3, 13), (3, 0), (1, 4), (1,))[m]:
                 shown.append((f"{MODEL_NAMES[m]} ({COLORS[col][0]})",
                               [(c, fn, f.p) for b, i, fn, f in faces for c in [car.bones[b][i]]]))
     write(os.path.join(BP, "entities", "car.json"), entity_json(all_seats))

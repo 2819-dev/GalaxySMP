@@ -11,7 +11,7 @@
      "type": "int",
      "range": [
       0,
-      5
+      6
      ],
      "default": 1,
      "client_sync": true
@@ -415,6 +415,80 @@
    "galaxysmp:engine_semi_3": {
     "minecraft:movement": {
      "value": 0.286
+    }
+   },
+   "galaxysmp:seats_fire_truck": {
+    "minecraft:rideable": {
+     "seat_count": 4,
+     "controlling_seat": 0,
+     "crouching_skip_interact": true,
+     "pull_in_entities": false,
+     "family_types": [
+      "player"
+     ],
+     "interact_text": "action.interact.ride.galaxysmp_car",
+     "seats": [
+      {
+       "position": [
+        0.35,
+        0.5,
+        1.938
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      },
+      {
+       "position": [
+        -0.35,
+        0.5,
+        1.938
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      },
+      {
+       "position": [
+        0.35,
+        0.5,
+        1.062
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      },
+      {
+       "position": [
+        -0.35,
+        0.5,
+        1.062
+       ],
+       "min_rider_count": 0,
+       "max_rider_count": 4,
+       "lock_rider_rotation": 181
+      }
+     ]
+    }
+   },
+   "galaxysmp:engine_fire_truck_0": {
+    "minecraft:movement": {
+     "value": 0.3
+    }
+   },
+   "galaxysmp:engine_fire_truck_1": {
+    "minecraft:movement": {
+     "value": 0.33
+    }
+   },
+   "galaxysmp:engine_fire_truck_2": {
+    "minecraft:movement": {
+     "value": 0.36
+    }
+   },
+   "galaxysmp:engine_fire_truck_3": {
+    "minecraft:movement": {
+     "value": 0.39
     }
    },
    "galaxysmp:engine_off": {
@@ -1536,6 +1610,174 @@
      ]
     }
    },
+   "galaxysmp:spawn_6_0": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 0
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_1": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 1
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_2": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 2
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_3": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 3
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_4": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 4
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_5": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 5
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_6": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 6
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_7": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 7
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_8": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 8
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_9": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 9
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_10": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 10
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_11": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 11
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_12": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 12
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
+   "galaxysmp:spawn_6_13": {
+    "set_property": {
+     "galaxysmp:model": 6,
+     "galaxysmp:color": 13
+    },
+    "add": {
+     "component_groups": [
+      "galaxysmp:seats_fire_truck",
+      "galaxysmp:engine_off"
+     ]
+    }
+   },
    "galaxysmp:paint_0": {
     "set_property": {
      "galaxysmp:color": 0
@@ -1635,7 +1877,11 @@
         "galaxysmp:engine_semi_0",
         "galaxysmp:engine_semi_1",
         "galaxysmp:engine_semi_2",
-        "galaxysmp:engine_semi_3"
+        "galaxysmp:engine_semi_3",
+        "galaxysmp:engine_fire_truck_0",
+        "galaxysmp:engine_fire_truck_1",
+        "galaxysmp:engine_fire_truck_2",
+        "galaxysmp:engine_fire_truck_3"
        ]
       },
       "set_property": {
@@ -2193,6 +2439,98 @@
         "galaxysmp:engine_semi_3"
        ]
       }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 6
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 0
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_fire_truck_0"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 6
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 1
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_fire_truck_1"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 6
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 2
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_fire_truck_2"
+       ]
+      }
+     },
+     {
+      "filters": {
+       "all_of": [
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:model",
+         "operator": "==",
+         "value": 6
+        },
+        {
+         "test": "int_property",
+         "domain": "galaxysmp:tune",
+         "operator": "==",
+         "value": 3
+        }
+       ]
+      },
+      "add": {
+       "component_groups": [
+        "galaxysmp:engine_fire_truck_3"
+       ]
+      }
      }
     ]
    },
@@ -2242,7 +2580,11 @@
       "galaxysmp:engine_semi_0",
       "galaxysmp:engine_semi_1",
       "galaxysmp:engine_semi_2",
-      "galaxysmp:engine_semi_3"
+      "galaxysmp:engine_semi_3",
+      "galaxysmp:engine_fire_truck_0",
+      "galaxysmp:engine_fire_truck_1",
+      "galaxysmp:engine_fire_truck_2",
+      "galaxysmp:engine_fire_truck_3"
      ]
     },
     "add": {
@@ -2280,7 +2622,11 @@
       "galaxysmp:engine_semi_0",
       "galaxysmp:engine_semi_1",
       "galaxysmp:engine_semi_2",
-      "galaxysmp:engine_semi_3"
+      "galaxysmp:engine_semi_3",
+      "galaxysmp:engine_fire_truck_0",
+      "galaxysmp:engine_fire_truck_1",
+      "galaxysmp:engine_fire_truck_2",
+      "galaxysmp:engine_fire_truck_3"
      ]
     },
     "add": {
