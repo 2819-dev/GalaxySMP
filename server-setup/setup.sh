@@ -139,7 +139,8 @@ case "\${1:-}" in
   check)   sudo /usr/local/bin/gsmp-check ;;
   xbox)    shift; sudo /usr/local/bin/gsmp-xbox "\$@" ;;
   addon)   shift; sudo /usr/local/bin/gsmp-addon "\$@" ;;
-  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version] | import [--test] | check | xbox [signin] | addon [file]" ;;
+  dbfix)   sudo /usr/local/bin/gsmp-dbfix ;;
+  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version] | import [--test] | check | xbox [signin] | addon [file] | dbfix" ;;
 esac
 EOF
 chmod 755 /usr/local/bin/gsmp
@@ -240,8 +241,9 @@ echo "Stopping this server and putting the old server's files in place..."
 systemctl stop galaxysmp
 STAMP="$(date +%Y%m%d-%H%M)"
 [ -f "$BASE/server-before-first-import.tgz" ] || tar -C "$BASE" -czf "$BASE/server-before-first-import.tgz" --exclude='server/bedrock_server' server 2>/dev/null || true
-rsync -a --exclude='/worlds/' "$ROOT"/ "$SERVER"/
-mkdir -p "$SERVER/worlds"
+rsync -a --exclude='/worlds/' --exclude='/plugins/' "$ROOT"/ "$SERVER"/
+mkdir -p "$SERVER/worlds" "$SERVER/plugins"
+rsync -a --delete "$ROOT/plugins"/ "$SERVER/plugins"/   # exact copy: no leftover economy.db-wal/-shm from an earlier run
 rsync -a --delete "$ROOT/worlds"/ "$SERVER/worlds"/      # the worlds match Bisect exactly (no leftover files)
 if [ $TEST = 1 ]; then
   T="$(mktemp -d)"; unzip -q "$ZIP" -d "$T"
@@ -466,6 +468,58 @@ systemctl start galaxysmp
 [ $rc = 0 ] && echo "Done. The server is starting with the new packs." || echo "The add-on wasn't installed (see above). The server was started again unchanged."
 EOF
 chmod 755 /usr/local/bin/gsmp-addon
+
+# gsmp dbfix: repairs the plugin's economy.db (money, plots, homes, shops...) if its check fails.
+cat > /usr/local/bin/gsmp-dbfix <<'EOF'
+#!/usr/bin/env bash
+# 1. stops the server cleanly, 2. saves the current economy.db (+ -wal/-shm) to /srv/galaxysmp/db-backup-<date>,
+# 3. rebuilds a clean database from it (sqlite3 .recover), 4. compares it with the copy made at the move,
+# 5. puts the repaired one in place only if it passes, otherwise the move copy (asks first), 6. starts the server.
+set -uo pipefail
+BASE=/srv/galaxysmp; S="$BASE/server"; SVC_USER=galaxysmp
+[ "$(id -u)" = 0 ] || { echo "Run it as: gsmp dbfix"; exit 1; }
+DB="$(find "$S/plugins" -name economy.db 2>/dev/null | head -1)"
+[ -n "$DB" ] || { echo "economy.db wasn't found."; exit 1; }
+MOVE="$(find "$BASE/import/plugins" -name economy.db 2>/dev/null | head -1)"
+STAMP="$(date +%Y%m%d-%H%M%S)"; BK="$BASE/db-backup-$STAMP"; mkdir -p "$BK"
+TABLES="config balances plots homes ah cars police_fines pets pet_book mail post_mail shop_chests warps orders trades player_stats"
+counts() { for t in $TABLES; do printf '%s=%s ' "$t" "$(sqlite3 "$1" "SELECT COUNT(*) FROM $t" 2>/dev/null || echo -)"; done; }
+echo "1. Stopping the server (it saves first)..."
+systemctl stop galaxysmp
+for i in $(seq 1 60); do pgrep -u "$SVC_USER" -x bedrock_server >/dev/null || break; sleep 1; done
+echo "2. Saving the current files to $BK"
+cp -a "$DB"* "$BK"/
+echo "3. Checking and repairing (on the saved copy)..."
+WORK="$BK/work"; mkdir -p "$WORK"; cp -a "$DB"* "$WORK"/
+echo "   Problems found:"; sqlite3 "$WORK/economy.db" 'PRAGMA integrity_check' 2>&1 | head -8 | sed 's/^/     /'
+sqlite3 "$WORK/economy.db" ".recover" 2>/dev/null | sqlite3 "$BK/recovered.db" >/dev/null 2>&1
+if ! sqlite3 "$BK/recovered.db" 'SELECT 1 FROM balances LIMIT 1' >/dev/null 2>&1; then
+  # Ubuntu's sqlite3 can't always .recover: rebuild from a dump instead (every row that can still be read)
+  rm -f -- "$BK/recovered.db"
+  sqlite3 "$WORK/economy.db" ".dump" 2>/dev/null | sqlite3 "$BK/recovered.db" >/dev/null 2>&1
+fi
+REC="$(sqlite3 "$BK/recovered.db" 'PRAGMA integrity_check' 2>&1 | head -1)"
+echo "   Repaired copy check: $REC"
+echo "4. Rows (current / repaired / copy from the move):"
+echo "   now:      $(counts "$WORK/economy.db")"
+echo "   repaired: $(counts "$BK/recovered.db")"
+if [ -n "$MOVE" ]; then T="$(mktemp -d)"; cp -a "$MOVE"* "$T"/; echo "   move:     $(counts "$T/economy.db")"; echo "   (move copy check: $(sqlite3 "$T/economy.db" 'PRAGMA integrity_check' 2>&1 | head -1))"; rm -rf -- "$T"; fi
+USE=""
+if [ "$REC" = ok ] && [ "$(sqlite3 "$BK/recovered.db" 'SELECT COUNT(*) FROM balances' 2>/dev/null || echo 0)" -gt 0 ]; then
+  USE="$BK/recovered.db"; echo "5. Using the repaired database (keeps everything since the move)."
+elif [ -n "$MOVE" ]; then
+  read -r -p "5. The repair didn't work. Use the copy from the move instead? Changes since the move are lost. (yes/no) " ok </dev/tty
+  [ "$ok" = yes ] && { T2="$BK/move"; mkdir -p "$T2"; cp -a "$MOVE"* "$T2"/; sqlite3 "$T2/economy.db" 'PRAGMA wal_checkpoint(TRUNCATE)' >/dev/null; USE="$T2/economy.db"; }
+fi
+if [ -z "$USE" ]; then echo "Nothing was changed. The server is starting again with the same file. Send this output to Claude."; systemctl start galaxysmp; exit 1; fi
+rm -f -- "$DB-wal" "$DB-shm"
+cp "$USE" "$DB"
+chown "$SVC_USER:$SVC_USER" "$DB"
+echo "   In place: $(sqlite3 "file:$DB?mode=ro" 'PRAGMA integrity_check' 2>&1 | head -1)"
+systemctl start galaxysmp
+echo "Done. The old files are kept in $BK. Send this output to Claude."
+EOF
+chmod 755 /usr/local/bin/gsmp-dbfix
 
 cat > /usr/local/bin/gsmp-check <<'EOF'
 #!/usr/bin/env bash
