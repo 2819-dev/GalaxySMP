@@ -2,7 +2,7 @@
 # GalaxySMP server setup for a fresh Ubuntu 24.04 VPS (made for OVHcloud VPS, works on any x86-64 VPS).
 #
 # Run once, as root or with sudo:
-#   curl -fsSL https://galaxymc.us/server-setup.sh | sudo bash
+#   curl -fsSL https://setup.galaxymc.us | sudo bash
 #
 # What it sets up:
 #   - Endstone (Bedrock Dedicated Server + plugins) in /srv/galaxysmp, running all the time as the
@@ -28,7 +28,7 @@ SVC_USER=galaxysmp
 say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31mSetup stopped: %s\033[0m\n' "$*" >&2; exit 1; }
 
-[ "$(id -u)" = 0 ] || die "run it with sudo (curl -fsSL https://galaxymc.us/server-setup.sh | sudo bash)."
+[ "$(id -u)" = 0 ] || die "run it with sudo (curl -fsSL https://setup.galaxymc.us | sudo bash)."
 [ "$(uname -m)" = x86_64 ] || die "this VPS isn't x86-64. Bedrock servers and Endstone only run on Intel/AMD (x86-64) servers."
 . /etc/os-release
 [ "${ID:-}" = ubuntu ] || die "this script is for Ubuntu (24.04). This VPS runs ${PRETTY_NAME:-something else}."
@@ -203,7 +203,8 @@ cat <<EOF
   WRITE DOWN THE FILES PASSWORD NOW. It's also saved in $FB_PASS_FILE.
 
   The server is downloading Bedrock now (about a minute).
-  Next: upload the GalaxyLink .whl into the "plugins" folder in Files,
-  then restart from the website or with: gsmp restart
+  Wait until the old server closes before you upload the GalaxyLink .whl
+  into the "plugins" folder: both servers would report to galaxymc.us.
+  Then restart with: gsmp restart
 =====================================================================
 EOF

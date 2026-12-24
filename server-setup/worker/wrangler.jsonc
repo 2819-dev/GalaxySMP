@@ -1,0 +1,11 @@
+{
+ "name": "galaxysmp-setup",
+ "main": "index.js",
+ "compatibility_date": "2026-12-01",
+ "routes": [
+  {
+   "pattern": "setup.galaxymc.us",
+   "custom_domain": true
+  }
+ ]
+}
