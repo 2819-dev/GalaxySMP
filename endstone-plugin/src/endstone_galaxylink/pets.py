@@ -11,6 +11,7 @@
   for its page: Fun, Settled in, Habitat, Home; bring it, set its home where you stand, send it home, see what it likes
   around it, rename it, keep it little forever. /pet home <name> sets a home, /pet guide explains habitats.
 - Pets play by themselves, look before they leap, have a Fun meter and get used to a home they like (petlife.py, habitat.py).
+- Pet care (petcare.py): tap your pet with Pet Food, Pet Shampoo or a Toy Ball; Pet Beds and Food Bowls look after pets by themselves.
 - Pets level up (1 to 20) from time spent with their owner, playing and tricks, and get perks at 5, 10, 15 and 20 (petlevels.py).
 """
 
@@ -25,6 +26,7 @@ from endstone_galaxylink.floating import dim_cmd
 from endstone_galaxylink.petlife import PetLife, YOUNG_TAG, TIP, TIPS
 from endstone_galaxylink import habitat as H
 from endstone_galaxylink import petlevels as LV
+from endstone_galaxylink import petcare as PC
 from endstone_galaxylink.safety import alive, find_actor
 
 NAME_MAX = 20
@@ -82,7 +84,7 @@ class Pets:
                           ("fun", "REAL"), ("young", "INTEGER"),                                        # its Fun meter, and "little forever"
                           ("settled", "REAL"), ("comfort", "REAL"), ("home_dim", "TEXT"), ("home_x", "REAL"),   # habitat: how settled in it is,
                           ("home_y", "REAL"), ("home_z", "REAL"), ("home_manual", "INTEGER"),                  # how comfortable, and its home
-                          ("stays", "INTEGER"), ("xp", "REAL")):                                                       # lives at its home (1), follows its owner (0), by its home (NULL)
+                          ("stays", "INTEGER"), ("xp", "REAL"), ("fed", "REAL"), ("clean", "REAL")):                                                       # lives at its home (1), follows its owner (0), by its home (NULL)
             if col not in have:
                 self.db.execute(f"ALTER TABLE pet_book ADD COLUMN {col} {kind}")
         self.db.commit()
@@ -92,6 +94,7 @@ class Pets:
         self.unsynced = set()       # owners whose pet list the website has not heard about yet (the voice link was down)
         self.pending_pid = {}       # actor id -> pet id whose tag is about to be written (see pet_id)
         self.life = PetLife(self)   # play, ledges, falls and the Fun meter
+        self.care = PC.PetCare(self)  # feeding, washing, fetch, beds and bowls
 
     # ---------- My Pets (in game on the Profile page, and on galaxymc.us profiles) ----------
     def pet_id(self, actor):
@@ -441,6 +444,8 @@ class Pets:
         lines = [f"§7{pet['kind'].title()}" + (" §b· stays little forever" if pet["young"] else "") + (f" §8· {hab['name']}" if hab else ""), "",
                  lvl_line, perk_line,
                  f"§fFun §8     {H.bar(st['fun'], 14, fun_col)} {fun_col}{st['mood']}",
+                 "§fFed §8     {} {}{}".format(H.bar(st['fed'], 14, PC.label(st['fed'], PC.FED_LABELS)[1]), *reversed(PC.label(st['fed'], PC.FED_LABELS))),
+                 "§fClean §8   {} {}{}".format(H.bar(st['clean'], 14, PC.label(st['clean'], PC.CLEAN_LABELS)[1]), *reversed(PC.label(st['clean'], PC.CLEAN_LABELS))),
                  f"§fSettled §8 {H.bar(st['settled'], 14, st['tier_colour'])} {st['tier_colour']}{st['tier']}"]
         if st["comfort"] is not None:
             lines.append(f"§fHabitat §8 {H.bar(st['comfort'], 14, st['level_colour'])} {st['level_colour']}{st['level']}")
@@ -457,6 +462,10 @@ class Pets:
             lines.append("§fLives §8    §7" + ("at its home §8(it stays there when you walk away)" if self.life.stays_home(self.life.fam_of(pid)) else "with you §8(it follows you around)"))
         else:
             lines.append("§fHome §8     §7not chosen yet. §8It picks a comfortable spot itself, or you can set it below.")
+        if st["fed"] < PC.HUNGRY:
+            lines += ["", f"§6{pet['name']} is hungry. §7Tap it with Pet Food, or fill a Food Bowl near it."]
+        elif st["clean"] < PC.DIRTY:
+            lines += ["", f"§6{pet['name']} needs a bath. §7Tap it with Pet Shampoo."]
         if st["tip"]:
             lines += ["", f"§e{st['tip']}"]
         elif st["mood"] in ("Bored", "Lonely"):
@@ -559,6 +568,11 @@ class Pets:
         lines += ["", "§l§fLevels§r", "§7Pets level up (1 to 20) from time spent near you, playing, tricks and saying hello. "
                   "AFK time doesn't count. Every few levels brings a perk:"]
         lines += [f"{LV.colour(lv)}Lv {lv} §f{name}§7: {what}" for lv, name, what in LV.PERKS]
+        lines += ["", "§l§fCare§r", "§7Pets get hungry and grubby while they're with you. Buy Pet Supplies in a store or the Shop:",
+                  "§fPet Food§7: tap your pet with it, or fill a §fFood Bowl§7 and hungry pets nearby eat by themselves.",
+                  "§fPet Shampoo§7: tap your pet with it for a bath.",
+                  "§fToy Ball§7: tap your pet with it and it fetches the ball.",
+                  "§fPet Bed§7: at night your pets sleep in a bed near them and heal. A hungry or dirty pet gets bored faster."]
         form = ActionForm(title=ui.title("Pets & habitats", "pets"), content="\n".join(lines))
         ui.back(form, lambda p: self.command(p, []))
         player.send_form(form)
@@ -646,6 +660,7 @@ class Pets:
             "ok": f"§a{name} §7trots over to play!",
             "far": f"§e{name} §7is too far away to play. §8Bring it to you first with /pet {name}.",
             "busy": f"§e{name} §7is busy right now. Try again in a moment.",
+            "waking": f"§e{name} §7was asleep and is waking up. Try again in a moment.",
             "sitting": f"§e{name} §7is sitting. Let it up first, then play.",
             "spawn": f"§e{name} §7can't play inside spawn.",
             "rest": f"§7{name} needs a short rest: try again in {secs} s.",
@@ -1050,7 +1065,15 @@ class Pets:
 
     # ---------- your own pet: crouch + tap ----------
     def on_owner_tap(self, player, actor, kind):
-        """Crouch + tap your Blub: on or off your shoulder. Returns True when it handled the tap."""
+        """Pet Food, Shampoo or a Toy Ball (petcare.py); crouch + tap your Blub: on or off your shoulder. True when it handled the tap."""
+        try:
+            from endstone_galaxylink.money import item_id
+            hand = player.inventory.item_in_main_hand
+            held = item_id(hand) if hand is not None else None
+        except Exception:
+            held = None
+        if held in (PC.FOOD, PC.SHAMPOO, PC.BALL):
+            return self.care.on_pet_tap(player, actor, held)
         if kind != "galaxysmp:blub" or not player.is_sneaking:
             return False
         uid = str(player.unique_id)

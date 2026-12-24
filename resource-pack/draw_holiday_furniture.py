@@ -73,8 +73,8 @@ MAT.update({
     "water": speckle_tile(["#7fb6d9", "#74abce", "#8ac1e3"], "water"),
     "stem": speckle_tile(["#3f8a3a", "#367c32", "#4a9944"], "stem"),
     "rose": speckle_tile(["#c4202c", "#b01a26", "#d92c38", "#9c1520"], "rose"),
-    "wicker": wicker_tile(["#c9a065", "#b38a52", "#9c7441"]),
-    "wicker_dark": wicker_tile(["#a77d4a", "#946b3c", "#7c5830"]),
+    "wicker": wicker_tile(["#c39a60", "#b88f56", "#ab824b"]),
+    "wicker_dark": wicker_tile(["#9f7645", "#976f40", "#8c663a"]),
     "grass": speckle_tile(["#7cc45a", "#6fb54f", "#8ad366", "#5fa242"], "egg_grass"),
     "egg_pink": speckle_tile(["#f29ac0", "#ec8db6", "#f7a9ca"], "egg_pink", (80, 10, 10)),
     "egg_blue": speckle_tile(["#8fc8f2", "#83bdea", "#9dd3f8"], "egg_blue", (80, 10, 10)),
@@ -116,31 +116,25 @@ BEVEL.update({"crate", "rocket_r", "rocket_b", "rocket_g", "rocket_y", "wicker",
 
 
 # ---------------------------------------------------------------- decals
-def crate_front(face):         # dark boards round the edge, and a stencilled star
+def crate_front(face):         # dark boards along the top and bottom
     for x in range(face.w):
-        face.px(x, 0, "#6b4a2b"); face.px(x, face.h - 1, "#5e4025")
-    m, n = face.w // 2, face.h // 2
-    for dx, dy in ((0, -2), (0, -1), (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (0, 1), (-1, 2), (1, 2)):
-        face.px(m + dx, n + dy, "#3a2a18")
+        face.px(x, 0, "#6b4a2b"); face.px(x, face.h - 1, "#6b4a2b")
 
 
-def rocket_band(col):          # a white band near the top of a rocket
+def rocket_band(face):         # a white band near the top of a rocket
+    for x in range(face.w):
+        face.px(x, 1, "#f4f1e8")
+
+
+def egg_stripe(face):          # painted egg: one pink band with a row of white dots
+    face.rect(0, 1, face.w - 1, 3, "#e88ab4")
+    for x in range(1, face.w, 3):
+        face.px(x, 2, "#ffffff")
+
+
+def inside(col):               # the top of a bowl or basket: its rim, and the dark inside
     def f(face):
-        for x in range(face.w):
-            face.px(x, 1, "#f4f1e8")
-            face.px(x, 2, col)
-    return f
-
-
-def stripes(cols):             # painted egg: coloured bands and a row of dots
-    def f(face):
-        for i, y in enumerate(range(1, face.h, 3)):
-            c = cols[i % len(cols)]
-            for x in range(face.w):
-                face.px(x, y, c)
-        for x in range(1, face.w, 3):
-            if face.h > 4:
-                face.px(x, face.h // 2 + 1, "#ffffff")
+        face.rect(1, 1, face.w - 2, face.h - 2, col)
     return f
 
 
@@ -151,18 +145,13 @@ def egg_band(col):             # one painted band round a small egg
     return f
 
 
-def jar_label(face):           # a paper label with a little bee-yellow honeycomb
-    for x in range(face.w):
-        for y in range(1, 3):
-            face.px(x, y, "#f4ecd8")
-    face.px(face.w // 2, 2, "#e69a1e")
+def jar_label(face):           # a plain paper label
+    face.rect(1, 2, face.w - 2, 3, "#f4ecd8")
 
 
-def lantern_pane(face):        # gold frame bars over the glowing panes
+def lantern_pane(face):        # gold corner posts beside the glowing panes
     for y in range(face.h):
-        face.px(0, y, "#d4a62c"); face.px(face.w - 1, y, "#d4a62c")
-    for x in range(face.w):
-        face.px(x, face.h // 2, "#e6b93a")
+        face.px(0, y, "#e6b93a"); face.px(face.w - 1, y, "#e6b93a")
 
 
 LETTERS = {   # 4 x 5 pixel Hebrew letters for the dreidel's sides
@@ -185,8 +174,7 @@ def letter(name):
 
 
 def filling(face):             # the jam in the middle of a hamantasch
-    m, n = face.w // 2, face.h // 2
-    face.px(m, n, "#5a1f3c"); face.px(m - 1, n, "#672646")
+    face.px(1, 1, "#5a1f3c")
 
 
 def plate_rim(face):           # a thin raised-looking ring round the plate's top
@@ -211,26 +199,18 @@ def crust_line(face):          # the crust along the bottom of the cheesecake's 
 def firework_crate():
     c = [Cube([-6, 0, -6], [12, 7, 12], "crate", decal={"north": crate_front, "south": crate_front}),
          Cube([-6, 7, -6], [12, 1, 12], "crate_dark", hide=("down",))]
-    rockets = [(-4, -4, "rocket_r", "#e0473c"), (0, -4, "rocket_b", "#4a8dd2"), (3, -3, "rocket_y", "#f8dc76"),
-               (-4, 0, "rocket_g", "#4aab55"), (0, 0, "rocket_r", "#e0473c"), (3, 1, "rocket_b", "#4a8dd2"),
-               (-3, 3, "rocket_y", "#f8dc76"), (1, 3, "rocket_g", "#4aab55")]
-    for i, (x, z, mat, col) in enumerate(rockets):
-        h = 6 + (i * 5) % 4
-        side = rocket_band(col)
-        c.append(Cube([x, 8, z], [2, h, 2], mat, hide=("down",), decal={f: side for f in ("north", "south", "east", "west")}))
+    for x, z, h, mat in ((-4, -4, 6, "rocket_r"), (2, -4, 5, "rocket_b"), (-4, 2, 5, "rocket_b"), (2, 2, 6, "rocket_r")):
+        c.append(Cube([x, 8, z], [2, h, 2], mat, hide=("down",), bevel=False,
+                      decal={f: rocket_band for f in ("north", "south", "east", "west")}))
         c.append(Cube([x + 0.5, 8 + h, z + 0.5], [1, 1, 1], "fuse", hide=("down",), bevel=False))
     return c
 
 
 def rose_vase():
-    c = [Cube([-3, 0, -3], [6, 7, 6], "vase", bevel=False),
-         Cube([-2.5, 0.5, -2.5], [5, 4, 5], "water", hide=("down",), bevel=False),
-         Cube([-3, 7, -3], [6, 1, 6], "vase", hide=("down",), bevel=False)]
-    for x, z, h in ((-1.5, -1.5, 8), (0.5, -1, 10), (-1, 0.5, 9), (1, 1, 7), (-0.5, -0.5, 11)):
-        c.append(Cube([x, 4, z], [1, h, 1], "stem", hide=("down", "up"), bevel=False))
+    c = [Cube([-3, 0, -3], [6, 5, 6], "water")]                          # a plain light blue vase
+    for x, z, h in ((-2, 0, 4), (1, 1, 6), (0, -2, 8)):
+        c.append(Cube([x, 5, z], [1, h - 1, 1], "stem", hide=("down", "up"), bevel=False))
         c.append(Cube([x - 1, 4 + h, z - 1], [3, 3, 3], "rose"))
-    c.append(Cube([1.5, 9, -2], [2, 1, 1], "stem", bevel=False))        # a couple of leaves
-    c.append(Cube([-3, 10, 0.5], [2, 1, 1], "stem", bevel=False))
     return c
 
 
@@ -239,25 +219,23 @@ EGGS = [("egg_pink", "#e04f8f"), ("egg_blue", "#3e7fc4"), ("egg_yellow", "#e6a92
 
 def easter_basket():
     c = [Cube([-6, 0, -6], [12, 6, 12], "wicker"),
-         Cube([-5, 5, -5], [10, 1, 10], "grass", hide=("down",)),
+         Cube([-5, 6, -5], [10, 1, 10], "grass", hide=("down",)),
          Cube([-6.5, 6, -0.5], [1, 9, 1], "wicker_dark", hide=("down",)),     # the handle
          Cube([5.5, 6, -0.5], [1, 9, 1], "wicker_dark", hide=("down",)),
          Cube([-6.5, 15, -0.5], [13, 1, 1], "wicker_dark")]
-    for i, (x, z) in enumerate(((-4, -4), (0, -4), (-2, 0), (2, -1), (-4, 1.5), (1.5, 2))):
+    for i, (x, z) in enumerate(((-4, -4), (1, -4), (-4, 1), (1, 1))):
         mat, band = EGGS[i % len(EGGS)]
         side = egg_band(band)
-        c.append(Cube([x, 6, z], [3, 4, 3], mat, decal={f: side for f in ("north", "south", "east", "west")}))
+        c.append(Cube([x, 7, z], [3, 3, 3], mat, decal={f: side for f in ("north", "south", "east", "west")}))
     return c
 
 
 def painted_egg():
-    cols = ["#e04f8f", "#3e7fc4", "#e6a92a"]
-    side = stripes(cols)
-    sides = {f: side for f in ("north", "south", "east", "west")}
+    sides = {f: egg_stripe for f in ("north", "south", "east", "west")}
     return [Cube([-3, 0, -3], [6, 1, 6], "egg_mint", hide=("down",)),
-            Cube([-4, 1, -4], [8, 3, 8], "egg_mint", decal=sides, hide=("down",)),
+            Cube([-4, 1, -4], [8, 3, 8], "egg_mint", hide=("down",)),
             Cube([-5, 4, -5], [10, 5, 10], "egg_mint", decal=sides, hide=("down",)),
-            Cube([-4, 9, -4], [8, 3, 8], "egg_mint", decal=sides, hide=("down",)),
+            Cube([-4, 9, -4], [8, 3, 8], "egg_mint", hide=("down",)),
             Cube([-3, 12, -3], [6, 2, 6], "egg_mint", hide=("down",)),
             Cube([-1.5, 14, -1.5], [3, 1, 3], "egg_mint", hide=("down",))]
 
@@ -265,14 +243,11 @@ def painted_egg():
 def apples_honey():
     return [Cube([-7, 0, -7], [14, 1, 14], "plate", decal={"up": plate_rim}),
             Cube([-5, 1, -5], [4, 4, 4], "apple", hide=("down",)),
-            Cube([-3.5, 5, -3.5], [1, 2, 1], "date", hide=("down",), bevel=False),
+            Cube([-3.5, 5, -3.5], [1, 1, 1], "date", hide=("down",), bevel=False),
             Cube([-5, 1, 0], [4, 4, 4], "apple", hide=("down",)),
             Cube([-3.5, 5, 1.5], [1, 1, 1], "date", hide=("down",), bevel=False),
-            Cube([-1, 1, 2.5], [3, 3, 3], "apple", hide=("down",)),
             Cube([1, 1, -4], [5, 6, 5], "honey", hide=("down",), decal={"north": jar_label}),
-            Cube([1, 1, -4], [5, 6, 5], "jar", hide=("down",), bevel=False),
-            Cube([1.5, 7, -3.5], [4, 1, 4], "lid", hide=("down",)),
-            Cube([3, 8, -2], [1, 3, 1], "silver", hide=("down",), bevel=False)]      # the honey dipper
+            Cube([1.5, 7, -3.5], [4, 1, 4], "lid", hide=("down",))]
 
 
 def sukkah_lantern():
@@ -311,30 +286,26 @@ def dreidel():
 
 def fruit_bowl():
     return [Cube([-3, 0, -3], [6, 1, 6], "bowl"),
-            Cube([-6, 1, -6], [12, 4, 12], "bowl", hide=("down",)),
-            Cube([-5.5, 4.5, -5.5], [11, 0.5, 11], "dark", hide=("down",), bevel=False),
+            Cube([-6, 1, -6], [12, 4, 12], "bowl", decal={"up": inside("#4a2f1c")}, hide=("down",)),
             Cube([-4, 5, -4], [4, 4, 4], "pomegranate", hide=("down",)),
             Cube([-2.5, 9, -2.5], [1, 1, 1], "date", hide=("down",), bevel=False),
             Cube([1, 5, -3], [3, 3, 3], "fig", hide=("down",)),
             Cube([0, 5, 1], [4, 2, 3], "grape", hide=("down",)),
-            Cube([0.5, 7, 1.5], [3, 1, 2], "grape", hide=("down",)),
-            Cube([-4, 5, 1], [3, 1.5, 2], "date", hide=("down",)),
-            Cube([-3.5, 6.5, 2.5], [2, 1, 2], "date", hide=("down",))]
+            Cube([-4, 5, 1], [3, 1, 3], "date", hide=("down",))]
 
 
 def purim_basket():
-    c = [Cube([-5, 0, -5], [10, 5, 10], "wicker"),
-         Cube([-4.5, 4.5, -4.5], [9, 0.5, 9], "dark", hide=("down",), bevel=False),
-         Cube([-1, 5, 2], [2, 7, 2], "rocket_r", hide=("down",), decal={"north": rocket_band("#f2c94c")}),   # a bottle of juice
-         Cube([-0.5, 12, 2.5], [1, 1, 1], "fuse", hide=("down",), bevel=False),
-         Cube([1.5, 5, 1], [3, 3, 3], "apple", hide=("down",)),
-         Cube([-4, 5, 1.5], [3, 1, 3], "cookie", hide=("down",))]
-    for x, z in ((-4, -4), (0, -4), (-2, -1)):                        # hamantaschen
-        c.append(Cube([x, 5, z], [3, 1, 3], "pastry", hide=("down",), decal={"up": filling}))
-    c += [Cube([-5.5, 3, -5.5], [11, 1, 0.5], "ribbon", bevel=False),   # a purple ribbon and bow on the front
-          Cube([-2, 2, -6], [2, 3, 0.5], "ribbon", bevel=False),
-          Cube([0, 2, -6], [2, 3, 0.5], "ribbon", bevel=False)]
-    return c
+    sides = {f: basket_ribbon for f in ("north", "south", "east", "west")}
+    return [Cube([-5, 0, -5], [10, 5, 10], "wicker", decal=dict(sides, up=inside("#6e4f2c"))),
+            Cube([-3, 5, 1], [2, 6, 2], "rocket_r", hide=("down",), bevel=False, decal={f: rocket_band for f in ("north", "south", "east", "west")}),   # a bottle of juice
+            Cube([-2.5, 11, 1.5], [1, 1, 1], "fuse", hide=("down",), bevel=False),
+            Cube([1, 5, 1], [3, 3, 3], "apple", hide=("down",)),
+            Cube([-4, 5, -4], [3, 1, 3], "pastry", hide=("down",), decal={"up": filling}),      # hamantaschen
+            Cube([1, 5, -4], [3, 1, 3], "pastry", hide=("down",), decal={"up": filling})]
+
+
+def basket_ribbon(face):       # one purple ribbon round the basket
+    face.rect(0, 2, face.w - 1, 2, "#8a58bf")
 
 
 def seder_plate():
@@ -345,7 +316,6 @@ def seder_plate():
             Cube([3, 1, 0], [3, 1, 3], "charoset", hide=("down",)),           # charoset
             Cube([-2, 1, 3], [3, 1.5, 3], "herb", hide=("down",)),            # karpas
             Cube([2, 1, 4], [3, 1, 2], "herb", hide=("down",)),               # chazeret
-            Cube([-1.5, 1, -1.5], [3, 0.5, 3], "plate", hide=("down",), bevel=False),
             Cube([-6, 1, 5], [5, 1, 2.5], "matzah", hide=("down",), decal={"up": matzah_dots})]
 
 
@@ -353,8 +323,8 @@ def cheesecake():
     side = {f: crust_line for f in ("north", "south", "east", "west")}
     c = [Cube([-6, 0, -6], [12, 1, 12], "plate", hide=("down",)),
          Cube([-5, 1, -5], [10, 7, 10], "cream", decal=side, hide=("down",))]
-    for x, z in ((-3, -3), (0, -3.5), (2.5, -2), (-3.5, 0.5), (1, 1), (-1, 3), (3, 2.5)):
-        c.append(Cube([x, 8, z], [1.5, 1, 1.5], "berry", hide=("down",), bevel=False))
+    for x, z in ((-4, -4), (2, -4), (-1, -1), (-4, 2), (2, 2)):
+        c.append(Cube([x, 8, z], [2, 1, 2], "berry", hide=("down",), bevel=False))
     return c
 
 

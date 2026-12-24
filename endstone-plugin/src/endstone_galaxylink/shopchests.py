@@ -393,6 +393,11 @@ class ShopChests:
                                     on_click=lambda p, t=times: self.buy(p, sid, t, after))
             if can:
                 form.add_button("§lBuy a different amount", on_click=lambda p: self.amount_form(p, sid, after))
+            bk = getattr(self.plugin, "baskets", None)
+            if can and bk is not None and bk.can_basket(s):
+                _, items, _ = bk.summary(player.xuid, s["plot"])
+                form.add_button(f"§lAdd to basket§r\n§7Pay at the register{f' · {items} in your basket' if items else ''}",
+                                icon="textures/ui/gsmp_mi_add", on_click=lambda p: bk.add_form(p, sid))
             else:
                 form.add_button("§cOut of stock")
         else:

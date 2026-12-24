@@ -765,7 +765,9 @@ class Registers:
         if not people:
             return ui.say(p, "warn", f"Nobody is standing near you. Customers need to be within {NEAR} blocks of you.")
         goods = self.products(r)
-        options = [f"{s.get('name') or money.pretty_id(s['item'])}: {s['amount']} for {money.exact(s['price'])}" for _, s in goods] + ["Custom amount (type it below)"]
+        options = [f"{s.get('name') or money.pretty_id(s['item'])}: {s['amount']} for {money.exact(s['price'])}" for _, s in goods] + ["Custom amount (type it below)",
+                   "The customer's shopping basket"]
+        bk = getattr(self.plugin, "baskets", None)
 
         def submit(p2, data):
             try:
@@ -776,7 +778,12 @@ class Registers:
             customer = people[who] if 0 <= who < len(people) else None
             if customer is None:
                 return
-            if what < len(goods):
+            if what == len(goods) + 1:
+                b_total, b_items, _ = bk.summary(customer.xuid, r["plot"]) if bk else (0, 0, [])
+                if not b_items:
+                    return ui.say(p2, "warn", f"{customer.name}'s basket is empty.")
+                bill = {"kind": "basket", "total": b_total, "label": f"Basket ({b_items} items)"}
+            elif what < len(goods):
                 sid, s = goods[what]
                 qty = max(1, min(qty, 64))
                 bill = {"kind": "item", "sid": sid, "times": qty, "total": s["price"] * qty,
@@ -834,6 +841,8 @@ class Registers:
         total = bill["total"]
         sc = getattr(self.plugin, "shopchests", None)
         s = None
+        if bill["kind"] == "basket":
+            return self.pay_basket_bill(customer, bill, r)
         if bill["kind"] == "item":
             s = sc.shops.get(bill["sid"]) if sc else None
             if s is None or s["stock"] < bill["times"] * s["amount"]:
@@ -892,6 +901,50 @@ class Registers:
                 return r["company"]
         return None
 
+    def pay_basket_bill(self, customer, bill, r):
+        """A cashier rang up the customer's basket: each shop chest owner is paid; the cashier's cut comes from the register owner."""
+        bk = getattr(self.plugin, "baskets", None)
+        done = bk.settle(customer, r["plot"], expect=bill["total"]) if bk else None
+        if not done:
+            return self.tell(bill["cashier"], f"§c{customer.name} couldn't pay for their basket.")
+        total, label = done
+        earned = 0
+        if bill["cashier"] != r["owner"]:
+            earned = cut_of(total, r.get("cut"))
+            if earned and self.eco.take(r["owner"], earned):
+                self.eco.add(bill["cashier"], bill["cashier_name"], earned)
+            else:
+                earned = 0
+        r["sales"] = r.get("sales", 0) + 1
+        r["total"] = r.get("total", 0) + total
+        b = r.setdefault("by", {}).setdefault(bill["cashier"], {"name": bill["cashier_name"], "sales": 0, "total": 0, "earned": 0})
+        b.update(name=bill["cashier_name"], sales=b["sales"] + 1, total=b["total"] + total, earned=b.get("earned", 0) + earned)
+        self.record(bill["reg"], "till", customer, label, total, by=bill["cashier_name"], earned=earned)
+        self.receipt(customer, bill["reg"], label, total, by=bill["cashier_name"])
+        ui.say(customer, "good", f"Paid {money.exact(total)} for your basket: {label}.")
+        self.tell(bill["cashier"], f"§a{customer.name} paid {money.exact(total)} for their basket." + (f" §7You earned {money.exact(earned)}." if earned else ""))
+
+    def pay_basket(self, p, k):
+        """Self checkout for a shopping basket."""
+        r = self.regs.get(k)
+        bk = getattr(self.plugin, "baskets", None)
+        if not r or not bk:
+            return
+        done = bk.settle(p, r["plot"])
+        if not done:
+            return
+        total, label = done
+        r["sales"] = r.get("sales", 0) + 1
+        r["total"] = r.get("total", 0) + total
+        self.record(k, "self", p, label, total)
+        self.receipt(p, k, label, total)
+        ui.say(p, "good", f"Paid {money.exact(total)} for your basket: {label}.")
+        try:
+            from endstone_galaxylink import fx
+            fx.purchase(self.plugin, p)
+        except Exception:
+            pass
+
     def tell(self, xuid, text):
         for q in self.plugin.server.online_players:
             if str(q.xuid) == str(xuid):
@@ -911,7 +964,16 @@ class Registers:
             lines.append("§7Ask a cashier to ring you up.")
         elif not goods:
             lines.append("§7Nothing is for sale here right now.")
+        bk = getattr(self.plugin, "baskets", None)
+        b_total, b_items, _ = bk.summary(p.xuid, r["plot"]) if bk else (0, 0, [])
+        if b_items and not r.get("self", True):
+            lines.append(f"§7Your basket: {b_items} items, {money.exact(b_total)}. Ask a cashier to ring it up.")
         form = ActionForm(title=ui.title(shop, "shop"), content=ui.page(lines))
+        if b_items and r.get("self", True):
+            form.add_button(ui.button("§aPay for your basket", f"{b_items} items · {money.exact(b_total)}"), icon="textures/ui/gsmp_mi_coins",
+                            on_click=lambda p2: self.pay_basket(p2, k))
+        if b_items:
+            form.add_button(ui.button("Your basket", "See or change it"), icon="textures/ui/gsmp_mi_items", on_click=lambda p2: bk.show(p2))
         sc = self.plugin.shopchests
         for sid, s in goods:
             form.add_button(ui.button(s.get("name") or money.pretty_id(s["item"]), f"{s['amount']} for {money.exact(s['price'])} · {s['stock']:,} in stock"),

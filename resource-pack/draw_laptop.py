@@ -2,7 +2,7 @@
 
 A plain, modern thin-and-light notebook, open on the desk:
   * a silver aluminium body with a slim base (a darker bottom plate under a thin deck), thin black bezel, a tiny camera dot,
-  * the screen shows a soft colour-wave wallpaper, a thin translucent menu bar, a small round clock and a small floating dock of five flat app tiles,
+  * the screen shows a plain blue wallpaper and a short row of app dots,
   * the keyboard deck has speaker grilles, a keyboard with a function row and a space bar, and a big trackpad; two USB-C ports on one side,
   * the lid back is plain, clean aluminium with no marks of any kind.
 It is just a normal, modern laptop.
@@ -19,12 +19,11 @@ Texture layout (x, y, width x height), 64 x 64:
 
 Usage: python3 draw_laptop.py [block texture.png] [shop icon.png]      (also rewrites src/models/blocks/galaxysmp_laptop.geo.json)
 """
-import math
 import os
 import sys
 
 from pixelkit import Canvas, bone, cube_faces, hx, mix, write_geo
-from blockart import brushed, crop, lerp_stops, text, vgrad
+from blockart import brushed, calm_screen, crop, vgrad
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.join(HERE, "src", "models", "blocks", "galaxysmp_laptop.geo.json")
@@ -98,85 +97,9 @@ def write_model():
 
 
 # ---------------------------------------------------------------- the screen
-# A soft colour-wave wallpaper: a blue sky and three ribbons (azure, green-teal, sand-orange).  Each ribbon is a smooth curve; below it the colour runs from a light
-# rim down to a deeper tone, and it casts a soft shadow on the ribbon behind it.  Hard edges (no blending between blue and teal) keep the colours clean.
-SKY = [(0, hx("#173f93")), (0.4, hx("#2358bd")), (0.75, hx("#3f82dc")), (1, hx("#62a0ea"))]
-# (base height, slope, wave size, waves across, phase, rim, top, bottom, depth in rows)
-RIBBONS = [
-    (0.40, -0.26, 0.10, 0.85, 0.15, "#bfe0ff", "#5aa8f6", "#2d67cf", 7),
-    (0.60, -0.20, 0.10, 1.00, 0.70, "#d6f7e4", "#47ca9b", "#208e6e", 6),
-    (0.80, -0.16, 0.09, 0.90, 0.25, "#fff2cc", "#f9ca6a", "#ee7c38", 5),
-]
-# the flat app tiles of the dock: graphite, blue, green, yellow, red
-TILES = ["#3a4252", "#3f86ee", "#4cc36d", "#f7c63e", "#e8554a"]
-
-
-def wave_wallpaper(reg, x0, y0, w, h):
-    """The wallpaper only (no menu bar or widgets), drawn into the rectangle (x0, y0, w, h)."""
-    for y in range(h):
-        for x in range(w):
-            u, v = (x + 0.5) / w, (y + 0.5) / h
-            col = lerp_stops(SKY, v)
-            for base, slope, amp, freq, phase, rim, top, bot, depth in RIBBONS:
-                curve = base + slope * (u - 0.5) + amp * math.sin(2 * math.pi * (u * freq + phase))
-                d = (v - curve) * h                                  # rows below the curve (negative above it)
-                if d < -1.7:
-                    continue
-                if d < 0:                                            # the soft shadow this ribbon casts on the one behind it (plain darkening keeps the hue)
-                    col = mix(col, (0, 0, 0), 0.26 * (1 + d / 1.7))
-                    continue
-                col = mix(hx(top), hx(bot), min(1.0, d / depth))
-                if d < 1.0:                                          # the light rim along the top edge of the ribbon
-                    col = mix(col, hx(rim), 0.85)
-                elif d < 2.0:
-                    col = mix(col, hx(rim), 0.22)
-            reg.px(x0 + x, y0 + y, col)
-
-
-def tile(reg, x, y, col):
-    """A flat 3 x 3 app tile: a lighter top row, a slightly darker bottom row and rounded corners."""
-    for dy in range(3):
-        for dx in range(3):
-            c = col
-            if dy == 0:
-                c = mix(col, (255, 255, 255), 0.25)
-            elif dy == 2:
-                c = mix(col, (20, 24, 40), 0.16)
-            if dx in (0, 2) and dy in (0, 2):
-                c = mix(reg.get(x + dx, y + dy), c, 0.5)
-            reg.px(x + dx, y + dy, c)
-
-
 def home_screen(reg, x0, y0, w=26, h=16):
-    """The desktop: wave wallpaper, a thin translucent menu bar, a small round clock and a floating dock of five flat tiles."""
-    x1, y1 = x0 + w - 1, y0 + h - 1
-    wave_wallpaper(reg, x0, y0, w, h)
-    # the menu bar: one dark, see-through row; a bold title and three menus on the left, status marks and a battery on the right
-    for x in range(x0, x1 + 1):
-        reg.tint(x, y0, hx("#08142e"), 0.55)
-    reg.hline(y0, x0 + 1, x0 + 2, hx("#ffffff"))
-    for a, b in ((4, 5), (7, 9), (11, 12)):
-        reg.hline(y0, x0 + a, x0 + b, hx("#aab9d0"))
-    reg.px(x1 - 7, y0, hx("#dfe8f4")); reg.px(x1 - 5, y0, hx("#dfe8f4"))
-    reg.hline(y0, x1 - 3, x1 - 1, hx("#ffffff"))
-    # the clock widget: a small round clock in dark frosted glass (5 x 5), top right, with its hands at three o'clock
-    wx, wy = x1 - 6, y0 + 2
-    for yy in range(5):
-        for xx in range(5):
-            if xx in (0, 4) and yy in (0, 4):
-                continue                                                      # round the corners
-            reg.tint(wx + xx, wy + yy, hx("#03070d"), 0.62)
-    for hx_, hy_ in ((2, 1), (2, 2), (3, 2)):                                 # the hands: the long one up, the short one to the right (three o'clock)
-        reg.px(wx + hx_, wy + hy_, hx("#ffffff"))
-    reg.tint(wx + 2, wy, hx("#ffffff"), 0.7)                                  # the tip of the long hand fades into the rim
-    # the dock: a frosted white bar floating a little above the bottom edge, with five flat tiles
-    dx0, dx1, dy0, dy1 = x0 + 2, x0 + 22, y1 - 5, y1 - 1
-    for yy in range(dy0, dy1 + 1):
-        for xx in range(dx0, dx1 + 1):
-            reg.tint(xx, yy, hx("#ffffff"), 0.6)
-    reg.hline(dy0, dx0 + 1, dx1 - 1, mix(reg.get(dx0 + 1, dy0), hx("#ffffff"), 0.5))
-    for i, c in enumerate(TILES):
-        tile(reg, dx0 + 1 + i * 4, dy0 + 1, hx(c))
+    """The desktop: a plain blue wallpaper and a short row of app dots."""
+    calm_screen(reg, x0, y0, w, h, dock=4)
 
 
 # ---------------------------------------------------------------- the texture

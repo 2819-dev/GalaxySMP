@@ -22,9 +22,34 @@ export const GUIDES = [
 - In game, type **/link** with the code. Your money, town, work and rank now show on the website.
 
 ## First steps
+- Your first join starts **First Steps**: a short guide to an ID, a job, a bank account and a home. See the **First Steps for new players** guide.
 - **/guide** shows the rules and every command.
-- **/daily** gives you a reward each day, and **/quests** has 3 new quests every day.
+- **Search** in the GalaxySMP Menu (the compass in your last hotbar slot) finds any feature: type a word like bank, car or job.
+- **/daily** gives you a reward each day, and **Quests** (in Search) has 3 new quests every day.
 - Need help? **/support** in game, or open a ticket in #Support.` },
+  { id: "first-steps", group: "Getting started", icon: "sparkles", title: "First Steps for new players",
+    summary: "Your first day: an ID, a job, a bank account and a home.",
+    keywords: "first steps new player start begin tutorial guide onboarding id job bank account home plot apartment phone help",
+    body: `The first time you join, you get a **phone** and a short guide called **First Steps**. It takes you from joining to a life in the city.
+
+## The four steps
+- **Get your ID** at the DMV. It costs $25.
+- **Start your first job.** Your first job is free and comes with the tools it needs. The step is done when you earn your first pay.
+- **Open your bank account.** Link your website account, then deposit any amount.
+- **Find a home.** Claim a free plot or an apartment, or save a spot in the wild as your home.
+
+You can do them in any order, and skip any of them.
+
+## Finding your way
+- A bar at the top of the screen shows your next step.
+- **First Steps** is the first app on your phone while you're working on it. It's also in Search and the Help menu.
+- When a step is at a place, tap **Take me to...** and GPS shows the way.
+
+## Rewards
+New players earn **$50 for each step** and **$250** more for doing all four. If you joined before First Steps existed you can still open it from the Help menu, without the rewards.
+
+## For staff
+Give an NPC the **First Steps** action to make a guide at spawn. The steps use your DMV clerk, ATMs, bank counters and free plots when they exist. Without a DMV clerk or an ATM, players get the ID or open the bank right on the page.` },
   { id: "rules", group: "Getting started", icon: "shield", title: "Rules and staying safe",
     summary: "Be kind, play fair and keep personal details private.",
     keywords: "rules ban mute report safety grief cheat swear personal information appeal",
@@ -42,16 +67,34 @@ If you think a ban or mute was a mistake, send an appeal from the **Ban appeals*
     keywords: "commands home sethome tpa teleport spawn back homes",
     body: `## Getting around
 - **/spawn**: back to spawn.
-- **/sethome** and **/home**: save a spot and go back to it. **/homes** lists them. More homes come with Galaxy+ and Pro+.
+- **/sethome** and **/home**: save a spot and go back to it. **Servers, Homes & Warps** in the GalaxySMP Menu lists them. More homes come with Galaxy+ and Pro+.
 - **/tpa <player>**: ask to teleport to a friend. **/tpahere** asks them to come to you. **/tpaccept** or **/tpdeny** to answer.
 - **/back**: return to where you died or last teleported from.
 
 ## Handy ones
 - **/profile <player>**: anyone's profile, online or not.
-- **/stats** and **/achievements**: your progress.
+- **Stats** and **Achievements** (in Search): your progress.
 - **/map**: a map item that shows the area around you.
 
 The Help Center below has the full list under **All commands**.` },
+
+  { id: "search", group: "Getting started", icon: "compass", title: "Search: find anything",
+    summary: "Find any feature from the GalaxySMP Menu or your phone, without typing commands.",
+    keywords: "search find menu compass phone feature commands where how open",
+    body: `You don't need to remember commands. **Search** finds any feature and opens it.
+
+## Where it is
+- **GalaxySMP Menu:** use the compass in your last hotbar slot (or type **/menu**), then tap **Search**.
+- **Phone:** the first app on the home screen.
+- **Help menu:** **/guide** has a Search button too.
+
+## How to use it
+- Tap **Search** and type a word, like **bank**, **car**, **job**, **fish** or **home**. Tap a result to open it.
+- Or browse the groups: Getting around, Money and work, City life, Friends and fun, You, and Help.
+- Things that need a name or amount, like paying a player or sending a message, ask for it in a short form.
+
+## Fewer commands
+Some commands are now only in Search and the menus: your homes list, quests, achievements, stats, skills, cosmetics, your membership, the server goal and the richest players. Everything works the same. You just open it from Search instead of typing it.` },
 
   // ---------- Money and business ----------
   { id: "money", group: "Money and business", icon: "coins", title: "Money, jobs and selling",
@@ -59,7 +102,7 @@ The Help Center below has the full list under **All commands**.` },
     keywords: "money earn jobs sell shop auction ah trade trades swap gift offer pay baltop daily quests cash fisher pilot shop demand limit skills levels rest bonus teamwork bounty bounties world event merchant boom crash frenzy",
     body: `## Earning
 - **/jobs**: pick a job (Miner, Lumberjack, Farmer, Hunter, Digger, Builder, Fisher, or Pilot with a Pilot license) and get paid while you play. Each job pays up to **$300 a day**.
-- **/daily** and **/quests**: daily rewards and three quests a day ($15, $35 and $75). The three quests always come from different parts of the server, like fishing, a restaurant dish, a drive or a dungeon.
+- **/daily** and **Quests** (in Search): daily rewards and three quests a day ($15, $35 and $75). The three quests always come from different parts of the server, like fishing, a restaurant dish, a drive or a dungeon.
 - **/sell**: sell items to the server shop. **/shop** buys and sells by category.
 - **Shop demand:** the server shop pays full price for your first **$400** of sales each day, half price up to $1,500, then a fifth. **/sell** shows where you are. Selling to players (shop chests, the Auction House, the Farmers Market) is never limited.
 - **/ah**: the Auction House. **/ah sell <price>** lists the item in your hand for 48 hours.
@@ -80,7 +123,7 @@ Prices follow one scale: an hour of mixed play earns about **$250**, and a week 
 - **A month or more**: a Sports Car ($8,000), an elytra ($30,000), a beacon ($20,000).
 
 ## Skills
-**/skills** shows five skills that grow from what you do, whatever your job: **Mining** (Haste from level 10), **Farming** (a chance of an extra crop), **Cooking** (food fills more), **Driving** (less fuel) and **Fishing** (a chance of a bonus fish). Levels go from 1 to 20.
+**Skills** (in Search) shows five skills that grow from what you do, whatever your job: **Mining** (Haste from level 10), **Farming** (a chance of an extra crop), **Cooking** (food fills more), **Driving** (less fuel) and **Fishing** (a chance of a bonus fish). Levels go from 1 to 20.
 
 ## Rest bonus
 Back after 3 or more days away? Your first hour pays **+50%** job pay (on top of the daily limit) and **double skill XP**.
@@ -90,7 +133,7 @@ Every few hours something happens for a while: a **Traveling Merchant** (**/merc
 
 ## Paying people
 - **/pay <player> <amount>** sends money. You can type 2.5k for $2,500.
-- **/money** shows your cash and **/baltop** the richest players.
+- **/money** shows your cash, and **Richest players** in Search shows the top.
 
 Cash is what you carry in game. Your bank account is separate: see the **Galaxy Bank** guide.` },
   { id: "bank", group: "Money and business", icon: "bank", title: "Galaxy Bank, cards and credit",
@@ -149,6 +192,22 @@ A plot with a mortgage can't be sold or rented out until it's paid off. See your
 - Link a **Cash Register** in your plot to the company. Cashiers bill customers from the plot's shop chests.
 - Sell to other companies with invoices and wholesale.
 - A corporation can sell shares on the **stock exchange** to raise money.` },
+  { id: "store-shopping", group: "Money and business", icon: "briefcase", title: "Shopping baskets and anti-theft alarms",
+    summary: "Fill a basket from the shelves, pay at the register, and stop shoplifters.",
+    keywords: "basket shopping cart checkout register shelf shop chest alarm anti theft shoplifting security store",
+    body: `In any store that has a **Cash Register**, you can shop with a basket.
+
+## Shopping
+- Tap a shop chest and pick **Add to basket**. Nothing is charged yet.
+- Tap a **Shopping Basket** block to see your basket and remove things.
+- Pay for everything at once at the **Cash Register**: tap it and pick **Pay for your basket**, or ask a cashier to ring it up. You get a paper receipt.
+- If you leave the store without paying, everything goes back on the shelves.
+
+## Anti-Theft Alarm
+- Craft it from 3 iron ingots, 2 redstone and a note block.
+- Put it on the wall above your store's door and tap it to turn it on. Tap again to turn it off.
+- When someone walks out under it with an unpaid basket, it beeps and flashes red, the items go back on the shelves, and you get a message.
+- Only the store owner can turn it on or take it down.` },
   { id: "company-kinds", group: "Money and business", icon: "briefcase", title: "Company kinds, reports and taxes",
     summary: "Sole proprietorship, LLC or corporation, what they cost and what they file.",
     keywords: "llc corporation sole proprietorship filing fee formation register registry report income tax return late fee suspended sales stopped convert",
@@ -504,12 +563,22 @@ Crafty Cola, Berry Soda, Citrus Soda, Root Beer, Apple Juice and Milkshakes come
 - Any business can stock fashion at wholesale and sell it from shop chests or a register.
 - Outfits are only sold during their season, so collect them while you can.` },
   { id: "pets", group: "City life", icon: "paw", title: "Pets",
-    summary: "Penguins, Dumplings, Blubs and Bunnies that level up.",
-    keywords: "pet penguin dumpling blub bunny level perk tame",
+    summary: "Penguins, Dumplings, Blubs and Bunnies that level up, and how to feed, wash and play with them.",
+    keywords: "pet penguin dumpling blub bunny level perk tame feed food bowl wash shampoo bath ball fetch bed sleep hungry dirty supplies",
     body: `- Tame a penguin with fish. It follows you, fights for you, and only you can use it.
-- **/pet** lists your pets: bring one to you, send it home, play or do tricks.
+- **/pet** lists your pets: bring one to you, send it home, play or do tricks. Each pet's page shows its Fun, Fed and Clean meters.
 - Pets **level up** (1 to 20) from time with you, play and tricks. Levels 5, 10, 15 and 20 unlock perks.
-- Your pets and their levels show on your website profile.` },
+- Your pets and their levels show on your website profile.
+
+## Pet care
+Pets slowly get hungry and grubby while they're with you (never while you're away). A hungry or dirty pet gets bored faster, and a hungry one levels up more slowly.
+- **Pet Food:** tap your pet with it to feed it.
+- **Food Bowl:** tap it with Pet Food to fill it (4 servings). Hungry pets nearby walk over and eat by themselves, so pets that live at home stay fed.
+- **Pet Shampoo:** tap your pet with it for a bubbly bath. Each bottle is one bath.
+- **Toy Ball:** tap your pet with it and it runs after the ball and brings it back. The ball is never used up.
+- **Pet Bed:** at night, pets near a bed curl up and sleep in it. They heal while they sleep and don't get hungry or bored. Play with a pet to wake it up.
+
+Pet Supplies can't be crafted. Buy them in a store or under **Pet Supplies** in the Shop. Companies can make them in a factory and sell them.` },
 
   // ---------- Fun and events ----------
   { id: "events", group: "Fun and events", icon: "calendar", title: "Events, leagues and clubs",
@@ -602,7 +671,7 @@ Add GalaxySMP to your home screen for the app version, with phone notifications.
     summary: "Galaxy+ and Pro+, ranks, crates and gift cards.",
     keywords: "store buy rank galaxy+ pro+ plan subscription crate key gift card donate",
     body: `- The **Store** sells ranks, crate keys, cosmetics and gift cards.
-- **Galaxy+** and **Pro+** are monthly plans with perks like more homes, hosting minigames and chat pictures. **/plan** shows yours.
+- **Galaxy+** and **Pro+** are monthly plans with perks like more homes, hosting minigames and chat pictures. **My membership** in Search shows yours.
 - Crate odds are listed on the **Crate Odds** page.
 - Gift cards can be sent to a friend.` },
 ];

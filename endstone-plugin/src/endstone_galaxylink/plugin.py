@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.171.0"
+VERSION = "2.176.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -208,7 +208,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.ranks": _perm("Allows managing ranks with /ranks (server operators).", "op"),
         "galaxylink.command.money": _perm("Allows /money.", True),
         "galaxylink.command.pay": _perm("Allows /pay.", True),
-        "galaxylink.command.baltop": _perm("Allows /baltop.", True),
+        "galaxylink.command.baltop": _perm("Allows /baltop.", "op"),  # 2.174: opens from Search instead (fewer commands)
         "galaxylink.command.shop": _perm("Allows /shop.", True),
         "galaxylink.command.sell": _perm("Allows /sell.", True),
         "galaxylink.command.ah": _perm("Allows the Auction House.", True),
@@ -232,10 +232,10 @@ class GalaxyLink(Plugin):
         "galaxylink.command.setspawn": _perm("Allows /setspawn (server operators).", "op"),
         "galaxylink.command.home": _perm("Allows /home.", True),
         "galaxylink.command.sethome": _perm("Allows /sethome.", True),
-        "galaxylink.command.delhome": _perm("Allows /delhome.", True),
-        "galaxylink.command.homes": _perm("Allows /homes.", True),
+        "galaxylink.command.delhome": _perm("Allows /delhome.", "op"),  # 2.174: opens from Search instead (fewer commands)
+        "galaxylink.command.homes": _perm("Allows /homes.", "op"),  # 2.174: opens from Search instead (fewer commands)
         "galaxylink.command.back": _perm("Allows /back.", True),
-        "galaxylink.command.plan": _perm("Allows /plan.", True),
+        "galaxylink.command.plan": _perm("Allows /plan.", "op"),  # 2.174: opens from Search instead (fewer commands)
         "galaxylink.command.plot": _perm("Allows /plot.", True),
         "galaxylink.command.plotaxe": _perm("Allows /plotaxe (server operators).", "op"),
         "galaxylink.command.rtp": _perm("Allows /rtp (random teleport into the wild).", True),
@@ -251,7 +251,7 @@ class GalaxyLink(Plugin):
         "galaxylink.command.trade": _perm("Allows /trade.", True),
         "galaxylink.command.business": _perm("Allows /business (Galaxy Business in game).", True),
         "galaxylink.command.police": _perm("Allows /police and /court.", True),
-        "galaxylink.command.skills": _perm("Allows /skills.", True),
+        "galaxylink.command.skills": _perm("Allows /skills.", "op"),  # 2.174: opens from Search instead (fewer commands)
         "galaxylink.command.worldevent": _perm("Allows /worldevent (starting and stopping events is for operators).", True),
         "galaxylink.command.merchant": _perm("Allows /merchant.", True),
         "galaxylink.command.bounty": _perm("Allows /bounty.", True),
@@ -265,13 +265,13 @@ class GalaxyLink(Plugin):
         "galaxylink.command.warp": _perm("Allows /warp.", True),
         "galaxylink.command.setwarp": _perm("Allows /setwarp (Galaxy Pro+ only).", True),
         "galaxylink.command.delwarp": _perm("Allows /delwarp (your own warp; staff: any).", True),
-        "galaxylink.command.goal": _perm("Allows /goal.", True),
+        "galaxylink.command.goal": _perm("Allows /goal.", "op"),  # 2.174: opens from Search instead (fewer commands)
         "galaxylink.command.dm": _perm("Allows /dm and /r.", True),
         "galaxylink.command.ranktags": _perm("Allows /ranktags (operators).", "op"),
         "galaxylink.command.elevator": _perm("Allows /elevator (plans decide who can build).", True),
         "galaxylink.command.votecomputer": _perm("Allows /votecomputer (staff only: checked when used).", True),
         "galaxylink.command.jobs": _perm("Allows /jobs.", True),
-        "galaxylink.command.cosmetics": _perm("Allows /cosmetics.", True),
+        "galaxylink.command.cosmetics": _perm("Allows /cosmetics.", "op"),  # 2.174: opens from Search instead (fewer commands)
         "galaxylink.command.crates": _perm("Allows /crates (operators, or give it with a rank).", "op"),
         "galaxylink.command.giant": _perm("Allows /giant (nobody by default: the owner, or give it with a rank).", False),
         "galaxylink.command.legend": _perm("Allows /legend (the command only works for the owner).", "op"),
@@ -284,9 +284,9 @@ class GalaxyLink(Plugin):
         "galaxylink.command.winter": _perm("Allows /winter (turning the event on or off is for operators).", True),
         "galaxylink.command.holiday": _perm("Allows /holiday (starting or stopping a holiday is for operators).", True),
         "galaxylink.command.fashion": _perm("Allows /fashion (changing the season is for operators).", True),
-        "galaxylink.command.quests": _perm("Allows /quests.", True),
-        "galaxylink.command.achievements": _perm("Allows /achievements.", True),
-        "galaxylink.command.stats": _perm("Allows /stats.", True),
+        "galaxylink.command.quests": _perm("Allows /quests.", "op"),  # 2.174: opens from Search instead (fewer commands)
+        "galaxylink.command.achievements": _perm("Allows /achievements.", "op"),  # 2.174: opens from Search instead (fewer commands)
+        "galaxylink.command.stats": _perm("Allows /stats.", "op"),  # 2.174: opens from Search instead (fewer commands)
         "galaxylink.command.mod": _perm("Allows /mod: warn, mute, kick, reports (operators, or give it with a rank).", "op"),
         "galaxylink.command.modban": _perm("Allows banning and unbanning in /mod (operators, or give it with a rank).", "op"),
         "galaxylink.command.inspect": _perm("Allows /inspect (operators, or give it with a rank).", "op"),
@@ -432,10 +432,14 @@ class GalaxyLink(Plugin):
         self.furniture = Furniture(self)  # Home Furniture: sofas, beds, fridges, ovens, sinks, the TV
         from endstone_galaxylink.registers import Registers
         self.registers = Registers(self)
+        from endstone_galaxylink.baskets import Baskets
+        self.baskets = Baskets(self)  # store shopping baskets and Anti-Theft Alarms
         from endstone_galaxylink.logosigns import LogoSigns
         self.logosigns = LogoSigns(self)  # Logo Signs, Banners and Hanging Signs: a logo or picture on a wall
         from endstone_galaxylink.postoffice import PostOffice
         self.postoffice = PostOffice(self)  # Mailboxes: letters and parcels to any player, even offline
+        from endstone_galaxylink.finder import Finder
+        self.finder = Finder(self)  # Search in the Main Menu, the phone and /guide: finds any feature without a command
         from endstone_galaxylink.phone import Phone
         self.phone = Phone(self)  # the Phone item: Community, Biz, Bank, GPS, Delivery, Camera and Notes
         from endstone_galaxylink.streets import Streets
@@ -443,6 +447,8 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.gps import Gps
         self.gps = Gps(self)  # /gps: the way to an address or place
         from endstone_galaxylink.potm import PlayerOfTheMonth
+        from endstone_galaxylink.newplayer import NewPlayer
+        self.newplayer = NewPlayer(self)  # First Steps: the guided start (ID, job, bank, home)
         self.potm = PlayerOfTheMonth(self)  # Player of the Month: Voting Computers
         from endstone_galaxylink.dms import DirectMessages
         self.dms = DirectMessages(self)
@@ -504,6 +510,7 @@ class GalaxyLink(Plugin):
             self.logger.warning(f"Couldn't check the world's packs: {e}")
         self.server.scheduler.run_task(self, self.ranks.refresh_pictures, delay=40)  # plan tags, even before ranks arrive
         self.server.scheduler.run_task(self, self._safe("elevators.tick", self.elevators.tick), delay=2, period=2)
+        self.server.scheduler.run_task(self, self._safe("baskets.tick", self.baskets.tick), delay=40, period=10)
         self.server.scheduler.run_task(self, self._safe("penguins.tick", self.penguins.tick), delay=40, period=10)
         self.server.scheduler.run_task(self, self._safe("pets.tick", self.pets.tick), delay=40, period=3)
         self.server.scheduler.run_task(self, self._safe("portals.tick", self.portals.tick), delay=40, period=4)
@@ -521,6 +528,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("logosigns.tick", self.logosigns.tick), delay=260, period=10)
         self.server.scheduler.run_task(self, self._safe("streets.tick", self.streets.tick), delay=300, period=200)
         self.server.scheduler.run_task(self, self._safe("gps.tick", self.gps.tick), delay=60, period=10)
+        self.server.scheduler.run_task(self, self._safe("newplayer.tick", self.newplayer.tick), delay=70, period=20)
         self.server.scheduler.run_task(self, self._safe("phone.tick", self.phone.tick), delay=40, period=1)  # photos being taken
         self.server.scheduler.run_task(self, self._safe("parkour.tick", self.parkour.tick), delay=40, period=4)
         self.server.scheduler.run_task(self, self._safe("arcade.tick", self.arcade.tick), delay=40, period=5)  # Spleef and races
@@ -727,8 +735,10 @@ class GalaxyLink(Plugin):
         if brand_new:  # very first join: welcome kit (after the welcome screen)
             if welcomed:
                 self.welcome.after(player, self.servercontrol.welcome)
+                self.welcome.after(player, self.newplayer.begin)   # First Steps: ID, job, bank, home
             else:
                 later(self, player, self.servercontrol.welcome, 40)
+                later(self, player, self.newplayer.begin, 45)
         self.shopchests.on_join(player)
         self.elevators.check_tool(player)
         self.cosmetics.on_join(player)
@@ -762,7 +772,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit", "gps.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "newplayer.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -928,6 +938,7 @@ class GalaxyLink(Plugin):
         if self.streets.on_break(event):  # a street sign comes down through its menu
             return
         self.registers.on_break(event)  # a set-up Cash Register: only its owner may remove it
+        self.baskets.on_break(event)  # an Anti-Theft Alarm that's on: only its owner may remove it
         if event.cancelled:
             return
         self.fuel.on_break(event)  # a gas station's pump: only its owner may remove it
@@ -953,6 +964,7 @@ class GalaxyLink(Plugin):
             self.police.on_break(event)  # a removed Jail Bunk, desk or bench is forgotten
             self.pizzatrays.on_break(event)  # a Pizza Tray's slices go to whoever broke it
             self.furniture.on_break(event)  # ...and of a Bed or Fridge (and the fridge's food)
+            self.pets.care.on_break(event)  # a Pet Bed or Food Bowl is forgotten (a bowl's food goes to whoever broke it)
 
     @event_handler
     def on_block_place(self, event: BlockPlaceEvent):
@@ -975,6 +987,7 @@ class GalaxyLink(Plugin):
             self.logosigns.on_placed(event)  # a Logo Sign, Banner or Hanging Sign asks what goes on it
             self.streets.on_placed(event)  # a Street Sign asks for its name
             self.furniture.on_placed(event)  # a Bed's head or a Fridge's top half
+            self.pets.care.on_placed(event)  # Pet Beds and Food Bowls are remembered for the pets
             self.progress.on_place(event.player)
             self.jobs.on_place(event.player, event.block)
 
@@ -1008,6 +1021,8 @@ class GalaxyLink(Plugin):
             return
         if self.registers.on_interact(event):  # Cash Registers (shop checkout, cashiers)
             return
+        if self.baskets.on_interact(event):  # Anti-Theft Alarms and Shopping Basket blocks
+            return
         if self.postoffice.on_interact(event):  # Mailboxes (Post Office)
             return
         if self.bank.on_interact(event):  # ATMs and Bank Counters
@@ -1029,9 +1044,12 @@ class GalaxyLink(Plugin):
         if self.minigames.on_interact(event):  # Minigame Computer
             return
         self.plots.on_interact(event)
+        if self.furniture.check_lock(event):  # a Door Lock keeps the door next to it shut for people who don't live there
+            return
         self.glassdoors.on_interact(event)  # Glass Door: open/close and its top half (after the plot rules)
         self.pizzatrays.on_interact(event)  # Pizza Tray (after the plot rules)
         self.furniture.on_interact(event)  # Home Furniture: sit, sleep, fridge, oven, sink, TV (after the plot rules)
+        self.pets.care.on_interact(event)  # Food Bowls: fill with Pet Food (after the plot rules)
 
     @event_handler
     def on_actor_explode(self, event: ActorExplodeEvent):

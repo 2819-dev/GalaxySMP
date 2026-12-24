@@ -174,6 +174,13 @@ class Phone:
         clock = time.strftime("%H:%M")
         form = ActionForm(title=ui.title("Phone", "home"), content=ui.page([ui.intro(f"{clock}  ·  {player.name}"),
                                                                              ui.kv("Cash", self.eco.balance_text(player))]))
+        first = getattr(self.plugin, "newplayer", None)
+        if first is not None and first.active(player):
+            form.add_button(ui.button("First Steps", first.count_text(player)), icon="textures/ui/gsmp_mi_star", on_click=first.open)
+        finder = getattr(self.plugin, "finder", None)
+        if finder is not None:
+            form.add_button(ui.button("Search", "Find any feature: bank, car, jobs..."), icon="textures/ui/gsmp_mi_search",
+                            on_click=lambda p: finder.open(p, back=self.home))
         form.add_button(ui.button("Community", "Chat in the website's channels"), icon=ICON["community"], on_click=self.community)
         form.add_button(ui.button("Biz", "Your businesses, jobs and shares"), icon=ICON["biz"], on_click=self.biz)
         form.add_button(ui.button("Bank", "Accounts, cards, loans and transfers"), icon=ICON["bank"], on_click=self.bank)

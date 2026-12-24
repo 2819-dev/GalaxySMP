@@ -10,7 +10,7 @@ import { toPlugin } from "./economy.js";
 export const DEFAULT_KIT = {
   enabled: true, money: 25000, message: "Welcome to GalaxySMP! Here's a starter kit to get you going.",
   items: [{ id: "minecraft:stone_sword", count: 1 }, { id: "minecraft:stone_pickaxe", count: 1 }, { id: "minecraft:stone_axe", count: 1 },
-    { id: "minecraft:bread", count: 16 }, { id: "minecraft:red_bed", count: 1 }],
+    { id: "minecraft:bread", count: 16 }, { id: "minecraft:bed", count: 1 }],
 };
 const DEFAULT_BANNER = "GalaxySMP is down for maintenance. We'll be back soon!";
 

@@ -34,26 +34,26 @@
       "minecraft:light_emission": 15,
       "minecraft:collision_box": {
         "origin": [
-          -5,
-          3,
-          -5
+          -4,
+          5,
+          -4
         ],
         "size": [
-          10,
-          13,
-          10
+          8,
+          11,
+          8
         ]
       },
       "minecraft:selection_box": {
         "origin": [
-          -5,
-          3,
-          -5
+          -4,
+          5,
+          -4
         ],
         "size": [
-          10,
-          13,
-          10
+          8,
+          11,
+          8
         ]
       },
       "minecraft:display_name": "Pendant Light"

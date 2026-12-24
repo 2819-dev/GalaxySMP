@@ -1,7 +1,7 @@
 """Draws the Mailbox (Post Office) and writes every file it needs in both packs.
 
 Mailbox   a street mail drop box in GalaxySMP blue on four short navy legs, with a rounded top, a pull-down letter
-          slot with a chrome handle, and a white envelope on the front and sides. Tapping one opens the Post Office
+          slot and a white envelope on the front. Tapping one opens the Post Office
           (GalaxyLink postoffice.py): read letters, pick up parcels, send letters and items to any player, even offline.
 
 Same texture rules as the Shop Furniture (draw_shop_furniture.py, whose helpers this uses): one texel per model unit,
@@ -40,25 +40,9 @@ def envelope(face, x0, y0):
 
 
 def front(face):
-    """The pull-down slot door: a navy outline round the dark slot, a chrome handle under it, and the envelope."""
-    w = face.w
-    for x in range(2, w - 2):
-        face.px(x, 1, "#16234a")
-        face.px(x, 2, "#0b1020")      # the slot
-        face.px(x, 3, "#16234a")
-    face.px(1, 2, "#16234a"); face.px(w - 2, 2, "#16234a")
-    for x in range(w // 2 - 1, w // 2 + 1):
-        face.px(x, 4, "#d6dade")      # handle
-    envelope(face, (w - 5) // 2, 6)
-
-
-def side(face):
-    envelope(face, (face.w - 5) // 2, 3)
-
-
-def top_front(face):   # a thin lighter band where the dome meets the body
-    for x in range(face.w):
-        face.px(x, face.h - 1, "#3a6cf5")
+    """A plain dark letter slot, and the envelope under it."""
+    face.rect(2, 2, face.w - 3, 2, "#0b1020")
+    envelope(face, (face.w - 5) // 2 + 1, 5)
 
 
 # ---------------------------------------------------------------- the block
@@ -67,9 +51,8 @@ def mailbox():
     for x, z in ((-6, -5), (4, -5), (-6, 3), (4, 3)):
         c.append(Cube([x, 0, z], [2, 3, 2], "navy", hide=("down", "up")))
     c.append(Cube([-6, 3, -5], [12, 9, 10], "mailblue",
-                  decal={"north": front, "east": side, "west": side}))
-    c.append(Cube([-5, 12, -5], [10, 2, 10], "mailblue", hide=("down",), decal={"north": top_front}))
-    c.append(Cube([-3, 14, -5], [6, 1, 10], "mailblue", hide=("down",)))
+                  decal={"north": front}))
+    c.append(Cube([-5, 12, -4], [10, 2, 8], "mailblue", hide=("down",)))
     return c
 
 

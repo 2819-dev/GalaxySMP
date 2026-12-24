@@ -6,24 +6,20 @@ A shop till built like a modern all-in-one desktop computer, in a plain soft-blu
   * a small keyboard and a mouse on the desk in front,
   * a thin flat customer panel on a short arm on the back of the slab.  It faces the players (+z) and shows two flat
     buttons: gold "Join" and green "Watch".
-The big screen is a dark-mode desktop: a soft colour-wave wallpaper, a thin translucent menu bar, a small window
-and a floating dock with four flat game tiles.  Just an ordinary computer.
+The big screen is a plain dark wallpaper with one gold play button.  Just an ordinary computer.
 
-The decorative Computer (draw_desktop.py) reuses the building blocks in this file (layout, cubes, metal, keyboard,
-wallpaper, dock) with its own silver finish, a light-mode screen and NO customer panel.
+The decorative Computer (draw_desktop.py) reuses the building blocks in this file (layout, cubes, metal, keyboard) with its own silver finish, a blue screen and NO customer panel.
 
 Every face uses exactly two texels per block unit, so no pixel on any screen is stretched.
 The model front is -z (the screen faces -z); the game rotates the block.
 
 Usage: python3 draw_computer.py [texture.png]        (also rewrites src/models/blocks/galaxysmp_computer.geo.json)
 """
-import colorsys
-import math
 import os
 import sys
 
 from pixelkit import Canvas, bone, cube_faces, hx, mix, write_geo
-from blockart import brushed, crop, lerp_stops, vgrad
+from blockart import brushed, calm_screen, crop, vgrad
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.join(HERE, "src", "models", "blocks", "galaxysmp_computer.geo.json")
@@ -202,143 +198,15 @@ def paint_back(b, fin):
 
 
 # ---------------------------------------------------------------- screen pieces shared by both computers
-def _stay_blue_or_green(c):
-    """Where the blue and the green ribbons blend the result can turn cyan; nudge such a colour to the nearer side (a bluer blue or a greener green)."""
-    hh, ss, vv = colorsys.rgb_to_hsv(c[0] / 255, c[1] / 255, c[2] / 255)
-    if 0.465 < hh < 0.535 and ss > 0.25:
-        hh = 0.46 if hh < 0.5 else 0.54
-        return tuple(int(round(v * 255)) for v in colorsys.hsv_to_rgb(hh, ss, vv)) + (255,)
-    return c
-
-
-def wallpaper(reg, x0, y0, w, h, bg, ribbons):
-    """A soft abstract colour-wave wallpaper: a diagonal gradient and a few smooth silky ribbons painted back to front.
-    bg = [(t, colour)...] (t runs from the top left to the bottom right).
-    ribbon = dict(y=middle height, slope, amp, wl (wave length in px), ph (phase), th (half thickness), tw (thickness wobble),
-                  cols=[(t, colour)...] (t 0 = upper edge, 1 = lower edge))."""
-    for y in range(h):
-        for x in range(w):
-            t = (x / (w - 1) * 0.55 + y / (h - 1) * 0.45)
-            reg.px(x0 + x, y0 + y, lerp_stops(bg, t))
-    for rb in ribbons:
-        for x in range(w):
-            for y in range(h):
-                px, py = x + 0.5, y + 0.5
-                yc = rb["y"] + rb["slope"] * px + rb["amp"] * math.sin(2 * math.pi * px / rb["wl"] + rb["ph"])
-                half = rb["th"] * (1 + rb.get("tw", 0.3) * math.sin(2 * math.pi * px / (rb["wl"] * 1.7) + rb["ph"] * 0.5 + 1.0))
-                d = (py - yc) / half
-                if abs(d) >= 1.0:
-                    continue
-                a = min(1.0, (1 - abs(d)) * 2.4)
-                col = lerp_stops(rb["cols"], (d + 1) / 2)
-                reg.px(x0 + x, y0 + y, _stay_blue_or_green(mix(reg.get(x0 + x, y0 + y), col, a)))
-
-
-def _stops(cols):
-    return [(t, hx(c)) for t, c in cols]
-
-
-def wave_scene(reg, x0, y0, w, h, dark):
-    """The wallpaper both computers use: soft blue, teal and orange ribbons flowing down to the right.
-    Light mode is airy (pale sky, silky blues); dark mode is the same picture in deep navy tones."""
-    if dark:
-        bg = _stops([(0, "#0e1a2f"), (0.6, "#14233c"), (1, "#1f2233")])
-        blue_l = _stops([(0, "#2e5ea8"), (0.5, "#21457f"), (1, "#183362")])
-        blue = _stops([(0, "#5b9be8"), (0.4, "#2f69c2"), (0.8, "#1f4a92"), (1, "#173a78")])
-        teal = _stops([(0, "#6fdcb4"), (0.45, "#27a67e"), (1, "#145e49")])
-        org = _stops([(0, "#ffbd7e"), (0.45, "#ee8238"), (1, "#a24f1e")])
-    else:
-        bg = _stops([(0, "#e2f0fb"), (0.6, "#f1f5f6"), (1, "#fdeedd")])
-        blue_l = _stops([(0, "#d4ecfc"), (0.5, "#8cc4f4"), (1, "#5a9ae6")])
-        blue = _stops([(0, "#a9d8fa"), (0.4, "#4f98e8"), (0.8, "#2f66c0"), (1, "#234f9c")])
-        teal = _stops([(0, "#b4ecd0"), (0.45, "#46c49a"), (1, "#238a68")])
-        org = _stops([(0, "#ffe0b2"), (0.45, "#f79c50"), (1, "#e0722e")])
-    wallpaper(reg, x0, y0, w, h, bg, [
-        dict(y=-1, slope=0.30, amp=1.5, wl=18, ph=0.2, th=2.5, tw=0.3, cols=blue_l),
-        dict(y=4, slope=0.30, amp=2.0, wl=24, ph=0.5, th=3.5, tw=0.3, cols=blue),
-        dict(y=8, slope=0.28, amp=2.4, wl=20, ph=1.6, th=2.8, tw=0.3, cols=teal),
-        dict(y=12.5, slope=0.24, amp=2.0, wl=22, ph=2.8, th=3.0, tw=0.3, cols=org)])
-
-
-def menu_bar(reg, x0, y0, w, dark):
-    """The thin translucent bar at the top of the screen (one row) with menu names on the left and three status marks on the right."""
-    for x in range(x0, x0 + w):
-        reg.tint(x, y0, hx("#05070b") if dark else hx("#ffffff"), 0.55)
-    ink = hx("#e9edf5") if dark else hx("#2c3442")
-    dim = hx("#9aa4b8") if dark else hx("#5a6474")
-    reg.hline(y0, x0 + 2, x0 + 3, ink)                                    # the bold app name
-    for a, b in ((6, 7), (9, 11), (13, 14)):
-        reg.hline(y0, x0 + a, x0 + b, dim)
-    reg.hline(y0, x0 + w - 11, x0 + w - 10, dim)                          # status: a signal mark, a battery and the time
-    reg.hline(y0, x0 + w - 8, x0 + w - 6, dim)
-    reg.hline(y0, x0 + w - 4, x0 + w - 2, ink)
-
-
-def window(reg, x, y, w, h, dark, accent):
-    """A small window: a title bar with three traffic-light dots, a sidebar and a few lines of content; a 1 px soft shadow."""
-    body = hx("#1f2531") if dark else hx("#fbfcfd")
-    bar = hx("#2d3545") if dark else hx("#e9edf2")
-    side = hx("#252c3a") if dark else hx("#e8edf4")
-    line = hx("#586178") if dark else hx("#b9c1cf")
-    for i in range(h):                                                    # shadow below and to the right
-        reg.tint(x + w, y + 1 + i, hx("#000000"), 0.22)
-    for i in range(w):
-        reg.tint(x + 1 + i, y + h, hx("#000000"), 0.28)
-    reg.rect(x, y, x + w - 1, y + h - 1, body)
-    reg.hline(y, x, x + w - 1, bar)
-    for i, c in enumerate(("#ff5f57", "#febc2e", "#28c840")):
-        reg.px(x + 1 + i * 2, y, hx(c))
-    reg.rect(x, y + 1, x + 2, y + h - 1, side)
-    reg.vline(x + 3, y + 1, y + h - 1, mix(body, hx("#000000"), 0.1))
-    for i in range(3):                                                    # sidebar items
-        reg.hline(y + 2 + i * 2, x + 1, x + 1 + (1 if i == 1 else 0), accent if i == 0 else line)
-    return body, line
-
-
-def dock(reg, cx, y, tiles, gap, pad, dark):
-    """A small floating dock: a translucent rounded pill (5 rows) with a row of flat 3 x 3 tiles whose corners are rounded."""
-    n = len(tiles)
-    w = n * 3 + (n - 1) * gap + 2 * pad
-    x0, h = cx - w // 2, 5
-    for yy in range(y, y + h):
-        for xx in range(x0, x0 + w):
-            if (xx in (x0, x0 + w - 1)) and (yy in (y, y + h - 1)):      # the pill's corners stay clear
-                continue
-            reg.tint(xx, yy, hx("#0a0d13") if dark else hx("#ffffff"), 0.92 if dark else 0.90)
-    reg.hline(y, x0 + 1, x0 + w - 2, mix(reg.get(x0 + 1, y), hx("#ffffff"), 0.16 if dark else 0.0))
-    tx = x0 + pad
-    for c in tiles:
-        c = hx(c) if isinstance(c, str) else c
-        corners = [(tx, y + 1), (tx + 2, y + 1), (tx, y + 3), (tx + 2, y + 3)]
-        under = [reg.get(ex, ey) for ex, ey in corners]
-        reg.rect(tx, y + 1, tx + 2, y + 3, c)
-        reg.hline(y + 1, tx, tx + 2, mix(c, (255, 255, 255), 0.25))
-        reg.hline(y + 3, tx, tx + 2, mix(c, (0, 0, 0), 0.14))
-        for (ex, ey), u in zip(corners, under):
-            reg.px(ex, ey, mix(u, c, 0.72))
-        tx += 3 + gap
-
-
 # ---------------------------------------------------------------- the dark-mode desktop of the Minigame Computer
-GAME_TILES = ["#f2b73a", "#4cc470", "#ea5a52", "#4a8be6"]               # gold, green, red, blue
 
 
 def dark_screen(reg, x0, y0, w, h):
-    """The Minigame Computer's 28 x 16 screen: dark-mode wallpaper, menu bar, a small launcher window and a dock of four game tiles."""
-    wave_scene(reg, x0, y0, w, h, True)
-    menu_bar(reg, x0, y0, w, dark=True)
-    wx, wy = x0 + 2, y0 + 2
-    window(reg, wx, wy, 14, 7, True, hx("#f2b73a"))
-    # a game banner (gold, sloping to orange), a title and a play button
-    for i in range(8):
-        reg.vline(wx + 5 + i, wy + 2, wy + 4, mix(hx("#f6c54a"), hx("#e8892a"), i / 7))
-    reg.hline(wy + 2, wx + 5, wx + 12, mix(hx("#f6c54a"), hx("#ffffff"), 0.3))
-    reg.hline(wy + 3, wx + 6, wx + 9, hx("#fff3cf"))
-    reg.rect(wx + 5, wy + 5, wx + 8, wy + 5, hx("#586178")); reg.rect(wx + 10, wy + 5, wx + 12, wy + 5, hx("#4cc470"))
-    reg.hline(wy + 6, wx + 5, wx + 10, hx("#3a4358"))
-    dock(reg, x0 + w // 2, y0 + h - 6, GAME_TILES, 2, 1, True)
-    for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):         # round the corners of the glass
-        reg.px(x0 + x, y0 + y, mix(reg.get(x0 + x, y0 + y), hx("#0b0c10"), 0.6))
+    """The Minigame Computer's 28 x 16 screen: a dark wallpaper with one gold play button, so it reads as "games" from far away."""
+    calm_screen(reg, x0, y0, w, h, sky=("#16233f", "#1c2c4e"), hill="#121c33")
+    cx, cy = x0 + w // 2 - 2, y0 + h // 2
+    for i in range(5):                                                     # a triangle pointing right
+        reg.vline(cx + i, cy - (4 - i), cy + (4 - i), hx("#f2b73a"))
 
 
 def customer_panel(c):

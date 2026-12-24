@@ -5,7 +5,7 @@ summons it). Cars have no spawn egg and no recipe: players only get them at the 
 
   model 0  Golf Cart    2 seats, slow, a canopy roof
   model 1  Sedan        4 seats, everyday car
-  model 2  Sports Car   2 seats, fast, a convertible with a spoiler
+  model 2  Sports Car   2 seats, fast, a convertible
   model 3  Pickup       4 seats (2 in the cab, 2 in the bed)
   model 4  Box Truck    2 seats, a big cargo box (deliveries: GalaxyLink freight.py)
   model 5  Semi Truck   2 seats, a tractor with a long trailer, the most cargo
@@ -74,7 +74,7 @@ CAR_MAT = {
 }
 for k, v in CAR_MAT.items():
     MAT[k] = v
-S.BEVEL |= {"tire", "rim", "grille", "seat", "canvas", "bed"}
+S.BEVEL |= {"seat", "canvas"}
 
 
 def use_paint(i):
@@ -88,25 +88,45 @@ class Car:
         self.bones = {"body": [], "wheel_fl": [], "wheel_fr": [], "wheel_bl": [], "wheel_br": []}
         self.pivots = {"body": [0, 0, 0]}
 
-    def box(self, a, b, mat, bone="body", hide=(), mats=None):
+    def box(self, a, b, mat, bone="body", hide=(), mats=None, decal=None):
         o = [min(a[i], b[i]) for i in range(3)]
-        s = [abs(b[i] - a[i]) for i in range(3)]
-        self.bones[bone].append(Cube(o, s, mat, hide=hide, mats=mats))
+        s = [round(abs(b[i] - a[i]), 4) for i in range(3)]
+        self.bones[bone].append(Cube(o, s, mat, hide=hide, mats=mats, decal=decal))
+
+    def glass(self, a, b, faces):
+        """A car window: clear, with one short glint near the top corner."""
+        both = {f: glint for f in faces}
+        self.box(a, b, "clear", decal=both, hide=[f for f in FACES if f not in faces])
 
     def pair(self, a, b, mat, **kw):
         """A box and its mirror image across x = 0."""
         self.box(a, b, mat, **kw)
         self.box([-b[0], a[1], a[2]], [-a[0], b[1], b[2]], mat, **kw)
 
+    def windows(self, a, b):
+        """A side window and its mirror image across x = 0."""
+        self.glass(a, b, ("east", "west"))
+        self.glass([-b[0], a[1], a[2]], [-a[0], b[1], b[2]], ("east", "west"))
+
     def wheels(self, x_in, width, radius, zf, zb):
-        """Four wheels: tyre plus a hub cap on the outer side. zf/zb: front and back axle (front is -z)."""
+        """Four round wheels: a tyre (a wide middle and a narrower top and bottom) and a small flat hub cap.
+        zf/zb: front and back axle (front is -z). They sit 0.1 off the body's own planes, so nothing flickers."""
+        cut = 1 if radius < 5 else 2
         for name, side, z in (("wheel_fl", 1, zf), ("wheel_fr", -1, zf), ("wheel_bl", 1, zb), ("wheel_br", -1, zb)):
-            x0, x1 = (x_in, x_in + width) if side > 0 else (-x_in - width, -x_in)
-            self.box([x0, 0, z - radius], [x1, 2 * radius, z + radius], "tire", bone=name)
-            hub = radius - 2
-            hx0, hx1 = (x1, x1 + 1) if side > 0 else (x0 - 1, x0)
-            self.box([hx0, radius - hub, z - hub], [hx1, radius + hub, z + hub], "rim", bone=name)
-            self.pivots[name] = [0 if False else (x0 + x1) / 2, radius, z]
+            x0, x1 = (x_in + 0.1, x_in + width + 0.1) if side > 0 else (-x_in - width - 0.1, -x_in - 0.1)
+            r, n = radius, radius - cut
+            self.box([x0, cut, z - r], [x1, 2 * r - cut, z + r], "tire", bone=name)
+            self.box([x0, 2 * r - cut, z - n], [x1, 2 * r, z + n], "tire", bone=name, hide=("down",))
+            self.box([x0, 0, z - n], [x1, cut, z + n], "tire", bone=name, hide=("up",))
+            hub = max(2, radius - 3)
+            hx0, hx1 = (x1 - 0.9, x1 + 0.1) if side > 0 else (x0 - 0.1, x0 + 0.9)
+            self.box([hx0, r - hub, z - hub], [hx1, r + hub, z + hub], "rim", bone=name)
+            self.pivots[name] = [(x0 + x1) / 2, radius, z]
+
+
+def glint(face):
+    for k in range(3):
+        face.px(face.w - 4 - k, 2 + k, "#e9f6f8")
 
 
 def golf_cart():
@@ -116,11 +136,11 @@ def golf_cart():
     c.box([-11, 8, -11], [11, 9, 7], "bed")                            # floor mat
     c.box([-11, 9, -1], [11, 12, 6], "seat")                           # bench
     c.box([-11, 12, 5], [11, 20, 7], "seat")                           # back rest
-    c.box([-12, 8, 7], [12, 13, 20], "p_dark")                         # rear deck
+    c.box([-12, 8, 7], [12, 13, 20], "p_paint")                         # rear deck
     c.pair([10, 13, -12], [11, 34, -11], "rim")                        # canopy poles
     c.pair([10, 13, 8], [11, 34, 9], "rim")
     c.box([-13, 34, -13], [13, 36, 11], "canvas")                      # canopy roof
-    c.box([-10, 13, -12], [10, 28, -11], "glass")                      # windshield
+    c.glass([-10, 13, -12], [10, 28, -11], ("north", "south"))                      # windshield
     c.box([5, 11, -11], [7, 17, -9], "grille")                         # steering column (driver on +x)
     c.box([3, 17, -10], [9, 18, -8], "grille")                         # steering wheel
     c.pair([7, 9, -21], [11, 12, -20], "light")                        # headlights
@@ -128,7 +148,7 @@ def golf_cart():
     c.box([-12, 3, -21], [12, 5, -20], "grille")                       # front bumper
     c.box([-12, 3, 20], [12, 5, 21], "grille")
     c.box([-3, 5, 21], [3, 7, 22], "plate")                            # number plate
-    c.wheels(9, 3, 4, -13, 13)
+    c.wheels(9, 3, 4, -14, 14)
     seats = [(0.35, 12, -2), (-0.35, 12, -2)]
     return c, seats
 
@@ -149,19 +169,19 @@ def sedan():
     c.pair([12, 13, 0], [14, 29, 2], "p_paint")                        # B pillars
     c.pair([12, 13, 12], [14, 29, 14], "p_paint")                      # C pillars
     c.box([-14, 29, -12], [14, 31, 14], "p_paint")                     # roof
-    c.box([-12, 15, -12], [12, 29, -11], "glass")                      # windshield
-    c.box([-12, 14, 13], [12, 29, 14], "glass")                        # rear window
-    c.pair([13, 13, -10], [14, 29, 0], "glass")                        # side windows
-    c.pair([13, 13, 2], [14, 29, 12], "glass")
-    c.pair([14, 16, -11], [16, 18, -9], "p_dark")                      # mirrors
-    c.box([-14, 3, -31], [14, 6, -30], "rim")                          # bumpers
-    c.box([-14, 3, 30], [14, 6, 31], "rim")
+    c.glass([-12, 15, -12], [12, 29, -11], ("north", "south"))                      # windshield
+    c.glass([-12, 14, 13], [12, 29, 14], ("north", "south"))                        # rear window
+    c.windows([13, 13, -10], [14, 29, 0])                        # side windows
+    c.windows([13, 13, 2], [14, 29, 12])
+    c.pair([14, 16, -11], [16, 18, -9], "p_paint")                      # mirrors
+    c.box([-14, 3, -31], [14, 6, -30], "grille")                          # bumpers
+    c.box([-14, 3, 30], [14, 6, 31], "grille")
     c.pair([8, 8, -31], [13, 11, -30], "light")                        # headlights
     c.box([-6, 7, -31], [6, 11, -30], "grille")                        # grille
     c.box([-3, 3, -32], [3, 6, -31], "plate")
     c.pair([9, 9, 30], [13, 12, 31], "tail")                           # tail lights
     c.box([-3, 7, 31], [3, 10, 32], "plate")
-    c.wheels(12, 4, 5, -19, 19)
+    c.wheels(12, 3, 5, -20, 21)
     seats = [(0.35, 8, -4), (-0.35, 8, -4), (0.35, 8, 8), (-0.35, 8, 8)]
     return c, seats
 
@@ -174,22 +194,20 @@ def sports():
     c.box([-12, 3, -8], [12, 4, 12], "bed")                            # floor
     c.box([-11, 4, -2], [11, 7, 5], "seat")                            # two bucket seats
     c.box([-11, 7, 5], [11, 16, 8], "seat")
-    c.box([-1, 4, -6], [1, 10, 5], "grille")                           # centre console
+    c.box([-1, 4, -6], [1, 10, 4], "grille")                           # centre console
     c.box([-12, 10, -8], [12, 12, -6], "grille")                       # dashboard
     c.box([4, 10, -6], [8, 14, -5], "grille")                          # steering wheel
-    c.box([-12, 10, -9], [12, 17, -8], "glass")                        # low windshield
-    c.pair([12, 10, -9], [14, 17, -7], "p_dark")                       # windshield frame
-    c.box([-14, 17, -9], [14, 18, -7], "p_dark")
-    c.pair([8, 11, 25], [10, 14, 27], "grille")                        # spoiler posts
-    c.box([-14, 14, 24], [14, 15, 28], "grille")                       # spoiler wing
+    c.glass([-12, 10, -9], [12, 17, -8], ("north", "south"))                        # low windshield
+    c.pair([12, 11, -9], [14, 17, -7], "p_paint")                       # windshield frame
+    c.box([-14, 17, -9], [14, 18, -7], "p_paint")
+    c.box([-14, 11, 26], [14, 13, 29], "p_paint", hide=("down",))      # a small lip spoiler
     c.box([-14, 2, -30], [14, 4, -29], "grille")                       # splitter
     c.pair([8, 7, -30], [13, 9, -29], "light")                         # slim headlights
     c.box([-7, 4, -30], [7, 7, -29], "grille")                         # air intake
     c.box([-3, 3, -31], [3, 5, -30], "plate")
     c.pair([7, 8, 29], [13, 10, 30], "tail")                           # light bar
     c.box([-3, 4, 29], [3, 7, 30], "plate")
-    c.pair([4, 2, 29], [6, 4, 31], "rim")                              # exhausts
-    c.wheels(12, 4, 5, -18, 19)
+    c.wheels(12, 3, 4, -18, 20)
     seats = [(0.35, 7, 1), (-0.35, 7, 1)]
     return c, seats
 
@@ -206,22 +224,22 @@ def pickup():
     c.pair([13, 17, -14], [15, 33, -12], "p_paint")                    # A pillars
     c.pair([13, 17, 2], [15, 33, 4], "p_paint")                        # back of the cab
     c.box([-15, 33, -14], [15, 35, 4], "p_paint")                      # cab roof
-    c.box([-13, 19, -14], [13, 33, -13], "glass")                      # windshield
-    c.box([-13, 17, 3], [13, 33, 4], "glass")                          # rear window
+    c.glass([-13, 19, -14], [13, 33, -13], ("north", "south"))                      # windshield
+    c.glass([-13, 17, 3], [13, 33, 4], ("north", "south"))                          # rear window
     c.box([-13, 7, 3], [13, 17, 4], "p_paint")                         # cab back wall (below the window)
-    c.pair([14, 17, -12], [15, 33, 2], "glass")                        # side windows
-    c.pair([15, 20, -13], [17, 23, -11], "p_dark")                     # mirrors
+    c.windows([14, 17, -12], [15, 33, 2])                        # side windows
+    c.pair([15, 20, -13], [17, 23, -11], "p_paint")                     # mirrors
     c.box([-15, 6, 4], [15, 8, 32], "bed")                             # bed floor
     c.pair([13, 8, 4], [15, 17, 32], "p_paint")                        # bed walls
     c.box([-13, 8, 31], [13, 17, 32], "p_paint")                       # tailgate
-    c.box([-15, 4, -33], [15, 8, -32], "rim")                          # bumpers
-    c.box([-15, 4, 32], [15, 8, 33], "rim")
+    c.box([-15, 4, -33], [15, 8, -32], "grille")                          # bumpers
+    c.box([-15, 4, 32], [15, 8, 33], "grille")
     c.pair([8, 11, -33], [14, 15, -32], "light")
     c.box([-7, 9, -33], [7, 16, -32], "grille")
     c.box([-3, 4, -34], [3, 7, -33], "plate")
     c.pair([11, 11, 32], [14, 16, 33], "tail")
     c.box([-3, 9, 32], [3, 12, 33], "plate")
-    c.wheels(13, 4, 6, -22, 20)
+    c.wheels(13, 3, 6, -23, 19)
     seats = [(0.35, 12, -5), (-0.35, 12, -5), (0.35, 8, 14), (-0.35, 8, 24)]
     return c, seats
 

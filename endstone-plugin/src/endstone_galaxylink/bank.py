@@ -413,6 +413,9 @@ class Bank:
                 return
             if answer.get("message"):
                 ui.say(p, "good", answer["message"])
+            first = getattr(self.plugin, "newplayer", None)
+            if path == "/api/bank/deposit" and first is not None:
+                first.did(p, "bank")   # First Steps
             self.refresh_soon()
             (then or self.open)(p) if then is not False else None
         self.ask(player, "POST", path, data, done)

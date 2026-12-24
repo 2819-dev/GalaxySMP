@@ -37,16 +37,12 @@ BEVEL.update({"pumpred", "pumpwhite", "hose", "carton", "hazard"})
 
 
 def pump_front(face):
-    """White cabinet front (10 wide): the price screen, two grade buttons and a fuel badge."""
+    """White cabinet front (10 wide): the price screen and three grade buttons."""
     w = face.w
-    face.rect(1, 2, w - 2, 6, "#0b1020")                 # screen bezel
-    face.rect(2, 3, w - 3, 5, "#16301c")                 # the screen
-    face.rect(3, 3, w - 5, 3, "#5ff08a")                 # price digits
-    face.rect(3, 5, w - 4, 5, "#3fc46a")
-    face.rect(2, 8, 3, 9, "#f2c94c")                     # grade buttons
-    face.rect(5, 8, 6, 9, "#2a8a4a")
-    face.rect(w - 4, 8, w - 3, 9, "#2457eb")
-    face.rect(2, 12, w - 3, 12, "#c9cdd3")               # a chrome strip
+    face.rect(1, 2, w - 2, 6, "#1b1e23")                 # the screen
+    face.rect(3, 4, w - 4, 4, "#5fd488")                 # price digits
+    for x, col in ((1, "#d9b13f"), (4, "#3f8a55"), (7, "#2f5fd0")):   # grade buttons
+        face.rect(x, 8, x + 1, 9, col)
 
 
 def header_front(face):
@@ -54,18 +50,15 @@ def header_front(face):
 
 
 def drawers(face):
-    """Tool chest front (12 wide): four drawers with chrome handles."""
-    for i, y in enumerate((1, 5, 8, 11)):
-        face.rect(1, y, face.w - 2, y, "#8f241f")           # drawer seam
-        face.rect(face.w // 2 - 2, y + 1, face.w // 2 + 1, y + 1, "#d6dade")   # handle
+    """Tool chest front (12 wide): three drawers with plain handles."""
+    for y in (1, 5, 9):
+        face.rect(1, y, face.w - 2, y, "#9c2d28")           # drawer seam
+        face.rect(face.w // 2 - 2, y + 2, face.w // 2 + 1, y + 2, "#d6dade")   # handle
 
 
 def scan_screen(face):
-    face.rect(1, 1, face.w - 2, face.h - 2, "#0b1020")
-    face.rect(2, 2, face.w - 3, face.h - 3, "#12305e")
-    face.rect(2, face.h - 4, 4, face.h - 3, "#5ff08a")      # a little bar graph
-    face.rect(5, face.h - 5, 6, face.h - 3, "#f2c94c")
-    face.rect(7, face.h - 6, 8, face.h - 3, "#e0574f")
+    face.rect(1, 1, face.w - 2, face.h - 2, "#12305e")
+    face.rect(2, face.h - 3, face.w - 3, face.h - 3, "#5fd488")
 
 
 def tape(face):
@@ -101,7 +94,6 @@ def tuning():
         Cube([-6, 15, -5], [12, 1, 10], "steel"),                                                     # steel top
         Cube([-4, 16, 0], [8, 7, 1], "black", decal={"north": scan_screen}, hide=("down",)),          # diagnostic screen
         Cube([-1, 16, 1], [2, 2, 2], "black", hide=("down",)),                                        # its stand
-        Cube([2, 16, -4], [3, 1, 2], "steel", hide=("down",)),                                        # a wrench
     ]
 
 
@@ -110,7 +102,7 @@ def pump():
         Cube([-6, 0, -5], [12, 2, 10], "black", hide=("down",)),                                      # island base
         Cube([-5, 2, -4], [10, 16, 8], "pumpwhite", decal={"north": pump_front, "south": pump_front}, hide=("down",)),
         Cube([-5, 18, -4], [10, 4, 8], "pumpred", decal={"north": header_front, "south": header_front}),  # red header
-        Cube([5, 6, -2], [1, 10, 1], "hose", hide=("down",)),                                         # hose down the side
+        Cube([5, 6, -2], [1, 9, 1], "hose", hide=("down",)),                                         # hose down the side
         Cube([5, 15, -2], [2, 1, 1], "hose"),
         Cube([5, 11, 0], [2, 4, 2], "steel"),                                                         # nozzle in its holster
         Cube([6, 10, 0], [1, 1, 2], "black"),

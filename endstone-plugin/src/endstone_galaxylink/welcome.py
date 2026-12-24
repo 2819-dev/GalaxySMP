@@ -388,15 +388,37 @@ class Welcome:
         # Play goes straight in (one tap); everything else about where to go is one button under it
         g = lambda n: f"textures/ui/gsmp_mg_{n}"
         form.add_button("§p§f§lPlay", icon=g("play"), on_click=lambda p: self.join(p, self.main_server()))
+        form.add_button("Search", icon=g("search"), on_click=lambda p: self.open_search(p))
         form.add_button("Servers, Homes & Warps", icon=g("servers"), on_click=lambda p: self.go(p, "play", st.get("ptab", 2)))
         form.add_button("Settings", icon=g("settings"), on_click=lambda p: self.go(p, "settings"))
-        form.add_button("Tutorial & Commands", icon=g("guide"), on_click=lambda p: self.go(p, "guide"))
-        form.add_button("Help", icon=g("help"), on_click=lambda p: self.ask_help(p))
+        first = getattr(self.plugin, "newplayer", None)
+        if first is not None and first.active(player):   # new players: their First Steps come before the tutorial
+            form.add_button("First Steps", icon=g("guide"), on_click=lambda p: self.leave_for(p, first.open))
+        else:
+            form.add_button("Tutorial & Commands", icon=g("guide"), on_click=lambda p: self.go(p, "guide"))
+        # (Help for staff is in Search: "Ask staff for help"; it used to be a sixth button)
         # after the main buttons: the live info tiles under them (friends online, daily reward, next event, players)
         for text, icon, click in self.live_tiles(player):
             form.add_button(text, icon=icon, on_click=click)
         self.send(player, form)
         self.music(player, True)
+
+    def open_search(self, player):
+        """Search from the Main Menu. Closing it comes back here; picking a result leaves the menu, then opens it."""
+        finder = getattr(self.plugin, "finder", None)
+        if finder is None:
+            return self.ask_help(player)
+        finder.open(player, back=lambda p: self.show(p), before=self.leave_menu)
+
+    def leave_menu(self, player):
+        st = self.state(player)
+        if st is None:
+            return
+        if st.get("reopened"):
+            self.open.pop(str(player.unique_id), None)
+            self.music(player, False)
+        else:
+            self.done(player, greet=False)
 
     def live_tiles(self, player):
         """The small live tiles on the Main Menu: [(text, icon, on_click)]. "§j§i§N" picks the tile's caption in the
@@ -1343,7 +1365,7 @@ class Welcome:
             from endstone_galaxylink.progress import ACHIEVEMENTS
             got = set(self.plugin.progress.stats(player).get("achievements") or [])
             best = sorted([a for a in ACHIEVEMENTS if a[0] in got], key=lambda a: -a[4])[:3]
-            lines += ["", f"§l§fTop achievements§r §7({len(got)}/{len(ACHIEVEMENTS)})"] + ([f"§6★ §f{a[1]}§7: {a[2]}" for a in best] or ["§7None yet. Type /achievements to see them."])
+            lines += ["", f"§l§fTop achievements§r §7({len(got)}/{len(ACHIEVEMENTS)})"] + ([f"§6★ §f{a[1]}§7: {a[2]}" for a in best] or ["§7None yet. Find them in Search: achievements."])
         except Exception:
             pass
         pets = getattr(self.plugin, "pets", None)
@@ -1510,6 +1532,22 @@ class Welcome:
                 fn(player)
             except Exception as e:
                 self.plugin.logger.warning(f"Main Menu: after-join step failed: {e}")
+
+    def leave_for(self, player, fn):
+        """Ends the Main Menu and opens something else in its place."""
+        st = self.state(player)
+        if st is not None and st.get("reopened"):
+            self.open.pop(str(player.unique_id), None)
+            self.music(player, False)
+        else:
+            self.done(player, greet=False)
+        from endstone_galaxylink.safety import later
+        later(self.plugin, player, fn, 5)
+
+    def open_link(self, player):
+        """The Link Account page, from anywhere in the game."""
+        self.open[str(player.unique_id)] = self.new_state(False, reopened=True, player=player)
+        self.go(player, "link")
 
     def after(self, player, fn):
         """Runs fn(player) once they start playing (or right away when there's no menu open)."""

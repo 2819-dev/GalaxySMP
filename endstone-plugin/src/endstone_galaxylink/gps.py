@@ -347,6 +347,8 @@ class Gps:
                 apt = t.get("box") and t["box"].get("apt")
                 up = (t["y"] - p.location.y) if apt else 0
                 ui.say(p, "good", f"You've arrived at §f{t['label']}§a." + (f" Go {'up' if up > 0 else 'down'} {abs(int(up))} blocks to its floor." if abs(up) > 3 else ""))
+                if t.get("hint"):
+                    ui.say(p, "info", t["hint"])
                 p.send_tip("§aYou've arrived")
                 self.sound(p, "random.levelup", 1.2)
                 continue

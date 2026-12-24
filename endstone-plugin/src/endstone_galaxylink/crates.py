@@ -171,7 +171,7 @@ class Crates:
             form.add_button(ui.button("Buy a Common key", money.exact(self.key_price), "§e"), icon="textures/ui/gsmp_mi_coins", on_click=self.buy_key)
         if not keys:
             form.add_button(ui.button("How do I get keys?", "Quests, daily rewards, events"), icon="textures/ui/gsmp_mi_edit", on_click=lambda p: p.send_message(
-                "§7Common keys: finish all 3 /quests in a day, or buy one in the /shop. Rare keys: day 7 of /daily. "
+                "§7Common keys: finish all 3 daily quests (Search: quests), or buy one in the /shop. Rare keys: day 7 of /daily. "
                 "Galaxy keys: events, staff, or a lucky prize in another crate."))
         ui.close(form)
         player.send_form(form)
@@ -259,7 +259,7 @@ class Crates:
     # ---------- staff ----------
     def admin_menu(self, player):
         if not self.allowed(player):
-            return player.send_message("§7Find the crates at spawn. Keys: /quests, /daily and the /shop.")
+            return player.send_message("§7Find the crates at spawn. Keys: daily quests (Search: quests), /daily and the /shop.")
         form = ActionForm(title=ui.title("Crates", "shop"), content=f"{len(self.blocks)} crate{'s' if len(self.blocks) != 1 else ''} placed. "
                                                      f"Common key price: {money.exact(self.key_price)}.")
         for kind, name, color in TYPES:

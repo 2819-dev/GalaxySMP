@@ -101,27 +101,9 @@
    "staff": false
   },
   {
-   "command": "/homes",
-   "description": "List your homes.",
-   "example": "/homes",
-   "staff": false
-  },
-  {
-   "command": "/delhome <name>",
-   "description": "Delete a home.",
-   "example": "/delhome base",
-   "staff": false
-  },
-  {
    "command": "/back",
    "description": "Go back to where you died or last teleported from.",
    "example": "/back",
-   "staff": false
-  },
-  {
-   "command": "/plan",
-   "description": "See your subscription plan (Galaxy Free, Galaxy+ or Pro+).",
-   "example": "/plan",
    "staff": false
   },
   {
@@ -158,12 +140,6 @@
    "command": "/pay <player> <amount>",
    "description": "Send money to another player. 2.5k means $2,500.",
    "example": "/pay Steve 2.5k",
-   "staff": false
-  },
-  {
-   "command": "/baltop",
-   "description": "See the richest players.",
-   "example": "/baltop",
    "staff": false
   },
   {
@@ -263,30 +239,9 @@
    "example": "/fashion"
   },
   {
-   "command": "/quests",
-   "description": "See today's 3 quests (easy, medium, hard) and your progress. New quests every day.",
-   "example": "/quests"
-  },
-  {
-   "command": "/achievements",
-   "description": "See your achievements. Badges show on your galaxymc.us profile.",
-   "example": "/achievements"
-  },
-  {
-   "command": "/stats [player]",
-   "description": "See your stats (playtime, blocks, mobs...) or another player's.",
-   "example": "/stats Steve123"
-  },
-  {
    "command": "/jobs",
    "description": "Pick a job (Miner, Lumberjack, Farmer, Hunter, Digger, Builder) and earn money while you play. Level up for up to 2x pay.",
    "example": "/jobs"
-  },
-  {
-   "command": "/cosmetics",
-   "description": "Pick a particle trail and your join effects (from the Store, Galaxy+ or Pro+).",
-   "example": "/cosmetics",
-   "staff": false
   },
   {
    "command": "Shop plots",
@@ -295,7 +250,7 @@
   },
   {
    "command": "Crates",
-   "description": "Tap a crate at spawn to see the prizes and open it with a key. Keys: finish all /quests (Common), /shop (Common), day 7 of /daily (Rare).",
+   "description": "Tap a crate at spawn to see the prizes and open it with a key. Keys: finish all daily quests (Common), /shop (Common), day 7 of /daily (Rare).",
    "example": "/shop"
   },
   {

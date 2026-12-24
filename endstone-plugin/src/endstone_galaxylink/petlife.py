@@ -42,6 +42,7 @@ from endstone_galaxylink.penguins import OWNABLE, PENGUIN, DUMPLING, BLUB, BUNNY
 from endstone_galaxylink.floating import dim_cmd
 from endstone_galaxylink import habitat as H
 from endstone_galaxylink import petlevels as LV
+from endstone_galaxylink import petcare as PC
 from endstone_galaxylink.safety import find_actor
 
 ROSTER_EVERY = 2.0      # seconds between looks at which tamed pets are near players
@@ -200,6 +201,7 @@ class Entry:
         self.guard_until = 0.0
         self.busy = False
         self.busy_until = 0.0
+        self.napping = False    # asleep in a Pet Bed (petcare.py): no Fun or Fed is lost
         self.next_play = time.time() + random.uniform(3, 8)
         self.owner_near = 0.0   # when the owner was last close to it (0: not since it was last looked at)
         self.greet_due = False  # the owner just came back: it runs over to say hello
@@ -227,6 +229,8 @@ class PetLife:
         self.scary = {}         # dimension name -> [(x, y, z, mob type)] of the wolves and foxes that scare a bunny
         self.fun = {}           # fun key -> Fun points
         self.xp = {}            # fun key -> level XP (petlevels.py)
+        self.fed = {}           # fun key -> Fed meter (petcare.py)
+        self.clean = {}         # fun key -> Clean meter
         self.trick_xp = {}      # fun key -> when a trick last gave XP
         self.perked = 0.0       # when the level perks were last given out
         self.dirty = set()
@@ -255,6 +259,39 @@ class PetLife:
     def add_fun(self, e, n):
         self.fun[e.fun_key] = max(0.0, min(100.0, self.fun_of(e.fun_key) + n))
         self.dirty.add(e.fun_key)
+
+    # ---------- care: Fed and Clean (petcare.py) ----------
+    def _meter(self, store, col, pid, start):
+        if pid in store:
+            return store[pid]
+        row = None
+        if not str(pid).startswith("~"):
+            try:
+                row = self.pets.db.execute(f"SELECT {col} FROM pet_book WHERE pet_id = ?", (pid,)).fetchone()
+            except Exception:
+                row = None
+        store[pid] = float(row[0]) if row and row[0] is not None else start
+        return store[pid]
+
+    def fed_of(self, pid):
+        return self._meter(self.fed, "fed", pid, PC.FED_START)
+
+    def clean_of(self, pid):
+        return self._meter(self.clean, "clean", pid, PC.CLEAN_START)
+
+    def add_fed(self, e, n):
+        self.fed[e.fun_key] = max(0.0, min(100.0, self.fed_of(e.fun_key) + n))
+        self.dirty.add(e.fun_key)
+
+    def add_clean(self, e, n):
+        self.clean[e.fun_key] = max(0.0, min(100.0, self.clean_of(e.fun_key) + n))
+        self.dirty.add(e.fun_key)
+
+    def entry_of(self, actor):
+        try:
+            return self.roster.get(actor.id)
+        except Exception:
+            return None
 
     # ---------- levels (petlevels.py) ----------
     def xp_of(self, pid):
@@ -328,7 +365,8 @@ class PetLife:
         try:
             for key in list(self.dirty):
                 if not key.startswith("~"):          # pets with no entry in the pet list have nothing to save into
-                    self.pets.db.execute("UPDATE pet_book SET fun = ?, xp = ? WHERE pet_id = ?", (round(self.fun_of(key), 1), round(self.xp_of(key), 2), key))
+                    self.pets.db.execute("UPDATE pet_book SET fun = ?, xp = ?, fed = ?, clean = ? WHERE pet_id = ?",
+                                         (round(self.fun_of(key), 1), round(self.xp_of(key), 2), round(self.fed_of(key), 1), round(self.clean_of(key), 1), key))
             for key in list(self.dirty_fam):
                 f = self.famdata.get(key)
                 if f is None or key.startswith("~"):
@@ -345,7 +383,7 @@ class PetLife:
 
     def forget(self, pid):
         """A pet that died or was removed: nothing about it is kept (its feelings, its home, its favourite spots)."""
-        for d in (self.fun, self.xp, self.trick_xp, self.famdata, self.cozy_places, self.greeted):
+        for d in (self.fun, self.xp, self.fed, self.clean, self.trick_xp, self.famdata, self.cozy_places, self.greeted):
             d.pop(pid, None)
         self.dirty.discard(pid)
         self.dirty_fam.discard(pid)
@@ -447,7 +485,7 @@ class PetLife:
         level = H.level_of(comfort) if comfort is not None else None
         e = next((x for x in self.roster.values() if x.pid == pid), None)
         lvl, into, needed = LV.level_of(self.xp_of(pid))
-        return {"pet_level": lvl, "xp_into": into, "xp_need": needed, "fun": self.fun_of(pid), "mood": label, "mood_colour": colour, "settled": fam["settled"], "tier": tier, "tier_colour": tcol,
+        return {"fed": self.fed_of(pid), "clean": self.clean_of(pid), "pet_level": lvl, "xp_into": into, "xp_need": needed, "fun": self.fun_of(pid), "mood": label, "mood_colour": colour, "settled": fam["settled"], "tier": tier, "tier_colour": tcol,
                 "comfort": comfort, "level": level[0] if level else None, "level_colour": level[1] if level else "§7",
                 "home": fam["home"], "rows": e.rows if e else [], "tip": e.tip if e else "", "loaded": e is not None}
 
@@ -474,6 +512,10 @@ class PetLife:
     def loss_factor(self, e):
         """How fast a pet gets bored: slower at a settled home or in a cozy spot, faster somewhere bare."""
         f = LV.bored_factor(self.level(e.fun_key))
+        if self.fed_of(e.fun_key) < PC.HUNGRY:
+            f *= 1.4
+        if self.clean_of(e.fun_key) < PC.DIRTY:
+            f *= 1.2
         if self.at_home(e):
             f *= 1.0 - 0.6 * e.fam["settled"] / 100.0
         c = e.fam["comfort"] if e.fam else None
@@ -764,12 +806,15 @@ class PetLife:
                         dt = min(5.0, now - e.aged)
                         e.aged = now
                         if dt > 0:
-                            self.add_fun(e, -FUN_LOSS * dt / 60.0 * self.loss_factor(e))
+                            if not e.napping:          # asleep in its bed: nothing is lost
+                                self.add_fun(e, -FUN_LOSS * dt / 60.0 * self.loss_factor(e))
+                                self.add_fed(e, -PC.FED_LOSS * dt / 60.0)
+                                self.add_clean(e, -PC.CLEAN_LOSS * dt / 60.0)
                         self.apply_mode(e, now)
                         owner = by_xuid.get(str(xuid))
                         self.meet(e, owner, dim.name, l, now)
                         if dt > 0 and self.together(owner, dim.name, l):
-                            self.add_xp(e, LV.XP_PER_MINUTE * dt / 60.0)
+                            self.add_xp(e, LV.XP_PER_MINUTE * dt / 60.0 * (0.5 if self.fed_of(e.fun_key) < PC.HUNGRY else 1.0))
                     elif kind in FISH:
                         fl = a.location          # read now, while this object is fresh; it is not kept
                         fish.setdefault(dim.name, []).append((a.id, fl.x, fl.y, fl.z))
@@ -1117,6 +1162,11 @@ class PetLife:
             if spot:
                 self.start(e, self.back_to_habitat(e, spot))
                 return True
+        care = getattr(self.pets, "care", None)
+        script = care.plan(e, now, lives_here) if care is not None else None
+        if script is not None:                # a hungry pet goes to its bowl; at night it sleeps in its bed
+            self.start(e, script, secs=PC.NAP_SECONDS + 30)
+            return True
         if due and lives_here and now - self.greeted.get(e.fun_key, 0.0) >= GREET_COOLDOWN and self.owner_spot(e) is not None:
             self.greeted[e.fun_key] = now
             self.start(e, self.greet(e))
@@ -1229,6 +1279,9 @@ class PetLife:
                 return "spawn", 0
         except Exception:
             return "far", 0
+        if e.napping:
+            e.napping = False                      # it wakes up (the nap ends at its next look)
+            return "waking", 0
         if e.busy:
             return "busy", 0
         if now < e.trick_at:
@@ -1270,7 +1323,11 @@ class PetLife:
                 continue
             e.next_mood = now + random.uniform(*MOOD_EVERY)
             fun = self.fun_of(e.fun_key)
-            if fun >= 80:
+            if self.clean_of(e.fun_key) < PC.DIRTY:          # a dirty pet has a little dust on it
+                self.at(e.actor, "particle minecraft:basic_smoke_particle {x} {y} {z}", dy=0.5)
+            elif self.fed_of(e.fun_key) < PC.HUNGRY and random.random() < 0.5:
+                self.say(e, "hungry", f"§6{self.name(e)} §7looks hungry. §8Feed it Pet Food, or fill a Food Bowl near it.", every=900)
+            elif fun >= 80:
                 self.at(e.actor, "particle minecraft:heart_particle {x} {y} {z}", dy=1.0)
             elif fun >= 55 and random.random() < 0.5:
                 self.at(e.actor, "particle minecraft:villager_happy {x} {y} {z}", dy=0.8)
@@ -1302,9 +1359,9 @@ class PetLife:
                     self.say(e, "homing", f"§b{self.name(e)} §7wandered off and went back home.", every=600)
         self.finish(e, "home", False)
 
-    def start(self, e, script):
+    def start(self, e, script, secs=25):
         """Runs a play script: a generator that yields the ticks to wait before its next move."""
-        e.busy, e.busy_until = True, time.time() + 25
+        e.busy, e.busy_until = True, time.time() + secs
         scheduler = self.plugin.server.scheduler
 
         def step():
@@ -1454,6 +1511,8 @@ class PetLife:
         """The fun part is over: fill the Fun meter, heal a little, maybe hearts. Rests a while before the next one."""
         gain = GAIN.get(toy, 6) if reached else 2
         self.add_fun(e, gain)
+        if reached and toy == "water":
+            self.add_clean(e, PC.SPLASH_CLEAN)     # a dip in the water
         if reached:
             now = time.time()
             if toy == "trick":

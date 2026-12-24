@@ -2,7 +2,7 @@
 
 Blocks (front of every model is -z, the north face, which turns to face the player when placed):
   Fireplace        brick fireplace with a stone hearth, a dark-wood mantel and a crackling fire (gives light)
-  Decorated Tree   a pine tree about one and a half blocks tall with baubles, lights and a gold star (glows softly)
+  Decorated Tree   a pine tree about one and a half blocks tall with red and gold baubles and a gold star (glows softly)
   Gift Box         a wrapped present with a gold ribbon and a bow
   Snow Globe       a glass globe on a wooden base with a snowy little tree inside
 
@@ -61,7 +61,7 @@ def flame_tile():
 def snow_glass_tile():
     """The globe's glass: clear, a light streak, and a few snowflakes floating inside."""
     t = [row[:] for row in S.glass_tile()]
-    for x, y in ((3, 4), (9, 2), (13, 7), (6, 9), (11, 12), (2, 12), (8, 6)):
+    for x, y in ((3, 4), (13, 7), (6, 9), (11, 12)):
         t[y][x] = hx("#ffffff")
     return t
 
@@ -97,62 +97,23 @@ def firebox(face):
                 face.px(x, y, "#5a2a18" if (x + y) % 3 else "#7a3a1e")
 
 
-def mantel_front(face):
-    """A thin lighter edge along the mantel's front, and three little gold hooks for stockings."""
-    for x in range(face.w):
-        face.px(x, 0, "#7a5634")
-    for x in (3, 8, 12):
-        face.px(x, face.h - 1, "#f2c94c")
-
-
-def stocking(col):
-    """A stocking hanging from the mantel (on the fireplace's brick front)."""
-    shape = ["WW.", "CC.", "CC.", "CC.", "CCC", ".CC"]
-    def f(face):
-        for x0 in (2, 11):
-            for dy, row in enumerate(shape):
-                for dx, ch in enumerate(row):
-                    if ch == "W":
-                        face.px(x0 + dx, dy, "#f4f8fb")
-                    elif ch == "C":
-                        face.px(x0 + dx, dy, col if x0 == 2 else "#2f6b3a")
-    return f
-
-
-BAUBLES = ["#d23a30", "#f2c94c", "#3e7fc4", "#e2e4e5", "#c44fbf"]
+BAUBLES = ["#c9352c", "#f2c94c"]
 
 
 def tree_side(seed):
-    """Baubles and a string of warm lights on a tier of the tree (each side a bit different)."""
+    """A few red and gold baubles on a tier of the tree (each side a bit different)."""
     def f(face):
-        k = seed
-        for x in range(1, face.w - 1, 3):  # a string of warm lights along the lower edge
-            face.px(x, face.h - 2, "#fff3cf" if (x // 3 + seed) % 2 == 0 else "#ffcf5a")
-        spots = ((2, 1), (face.w - 3, 0)) if face.w >= 8 else ((face.w // 2, 0),)
+        spots = ((2, 1), (face.w - 4, 2), (face.w // 2 - 1, face.h - 2)) if face.w >= 12 else ((1 + seed % 3, 1), (face.w - 3, 3)) if face.w >= 8 else ()
         for i, (x, y) in enumerate(spots):
-            if 0 <= x < face.w and y < face.h - 3:
-                c = BAUBLES[(i + k) % len(BAUBLES)]
-                face.px(x, y, c)
-                face.px(x, y + 1, S.shade(hx(c), 0.78))
+            face.px(x, y, BAUBLES[(i + seed) % len(BAUBLES)])
     return f
 
 
-def tree_top(face):
-    """The top of a tier: darker needles under the tier above, a few lights."""
-    for x, y in ((1, 1), (face.w - 2, 2), (2, face.h - 2), (face.w - 3, face.h - 2)):
-        face.px(x, y, "#fff3cf")
-
-
 def star_face(face):
-    shape = ["..X..", "XXXXX", ".XXX.", ".X.X.", "X...X"]
-    for y in range(face.h):
-        for x in range(face.w):
-            face.px(x, y, CLEAR)
+    shape = ["..X..", ".XXX.", "XXXXX", ".XXX.", "..X.."]
     for y, row in enumerate(shape):
         for x, ch in enumerate(row):
-            if ch == "X":
-                face.px(x, y, "#ffe880" if y < 2 else "#ffd84a")
-    face.px(2, 1, "#fffbe0")
+            face.px(x, y, "#ffd84a" if ch == "X" else CLEAR)
 
 
 def ribbon_v(face):           # a vertical gold band down the middle of a side
@@ -169,31 +130,20 @@ def ribbon_cross(face):       # the lid: the two bands crossing
         face.px(x, n - 1, "#f2c94c"); face.px(x, n, "#e6b93a")
 
 
-def snowy_top(face):          # snow along the top edge of the globe's base
-    for x in range(face.w):
-        if x % 3:
-            face.px(x, 0, "#f4f8fb")
-
-
-def plaque(face):             # a little gold plate on the globe's base
-    m = face.w // 2
-    face.rect(m - 2, 0, m + 1, 0, "#f2c94c")
-
-
 # ---------------------------------------------------------------- the blocks
 def fireplace():
     return [
         Cube([-8, 0, -8], [16, 2, 16], "hearth"),                                           # hearth, sticks out in front
         Cube([-8, 2, -5], [4, 11, 13], "brick", hide=("down",)),                            # left pillar
         Cube([4, 2, -5], [4, 11, 13], "brick", hide=("down",)),                             # right pillar
-        Cube([-4, 9, -5], [8, 4, 13], "brick", hide=("down", "up"), decal={"north": stocking("#c4352f")}),   # over the opening
+        Cube([-4, 9, -5], [8, 4, 13], "brick", hide=("down", "up")),   # over the opening
         Cube([-4, 2, 3], [8, 7, 5], "soot", hide=("down", "up"), decal={"north": firebox}),  # back of the firebox
         Cube([-4, 8, -5], [8, 1, 8], "soot", hide=("up", "north", "south", "east", "west")),  # firebox ceiling
         Cube([-3, 2, -1], [6, 1, 2], "logwood", hide=("down",)),                             # logs
         Cube([-2, 3, 0], [4, 1, 2], "logwood", hide=("down",)),
         Cube([-3, 2, 1], [6, 1, 1], "ember", hide=("down",)),
         Cube([-3, 3, -1], [6, 5, 1], "flame", hide=("up", "down", "east", "west"), bevel=False),   # the fire (see-through tile)
-        Cube([-8, 13, -7], [16, 2, 15], "mantel", decal={"north": mantel_front}),            # mantel shelf
+        Cube([-8, 13, -7], [16, 2, 15], "mantel"),            # mantel shelf
         Cube([-7, 15, 3], [14, 1, 5], "brick", hide=("down",)),                              # chimney breast lip
     ]
 
@@ -205,7 +155,6 @@ def tree():
     for i, (y, w, h) in enumerate(tiers):
         h0 = -w // 2
         side = {f: tree_side(i * 2 + j) for j, f in enumerate(("north", "east", "south", "west"))}
-        side["up"] = tree_top
         c.append(Cube([h0, y, h0], [w, h, w], "pine", decal=side, mats={"down": "pine_dark"}))
     c.append(Cube([-1, 23, -1], [2, 1, 2], "star", hide=("down",)))
     c.append(Cube([-2.5, 24, 0], [5, 5, 0.5], "star", decal={"north": star_face, "south": star_face},
@@ -222,11 +171,11 @@ def gift_box():
 
 
 def snow_globe():
-    return [Cube([-4, 0, -4], [8, 2, 8], "base", decal={"north": plaque}, hide=("down",)),
+    return [Cube([-4, 0, -4], [8, 2, 8], "base", hide=("down",)),
             Cube([-3, 2, -3], [6, 1, 6], "snow", hide=("down",)),
             Cube([-1, 3, -1], [2, 2, 2], "pine", hide=("down",)),
             Cube([-0.5, 5, -0.5], [1, 1, 1], "pine", hide=("down",)),
-            Cube([-4, 2, -4], [8, 8, 8], "snowglass", hide=("down",), bevel=False)]
+            Cube([-4, 2, -4], [8, 8, 8], "snowglass", decal={**{f: S.glass_edge("tlr") for f in ("north", "south", "east", "west")}, "up": S.glass_edge("tblr")}, hide=("down",), bevel=False)]
 
 
 BLOCKS = {

@@ -15,7 +15,7 @@ WARN_AT = [600, 300, 120, 60, 30, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
 DEFAULT_KIT = {"enabled": True, "money": 25000, "message": "Welcome to GalaxySMP! Here's a starter kit to get you going.",
                "items": [{"id": "minecraft:stone_sword", "count": 1}, {"id": "minecraft:stone_pickaxe", "count": 1},
                          {"id": "minecraft:stone_axe", "count": 1}, {"id": "minecraft:bread", "count": 16},
-                         {"id": "minecraft:red_bed", "count": 1}]}
+                         {"id": "minecraft:bed", "count": 1}]}
 
 
 def when_text(secs):
@@ -153,6 +153,8 @@ class ServerControl:
         given = []
         for it in (kit.get("items") or [])[:12]:
             item, count = str(it.get("id") or ""), max(1, min(int(it.get("count") or 1), 640))
+            if item.endswith("_bed"):
+                item = "minecraft:bed"   # Bedrock has one bed item; "red_bed" doesn't exist there
             try:
                 money.give(player, money.make_stacks(item, count))
                 given.append(f"{count}x {money.pretty_id(item)}")

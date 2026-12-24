@@ -12,6 +12,12 @@ Blocks (front of every model is -z, the north face, which turns to face the play
   Oven              a steel range with a black glass door, knobs and four burners on top (cooks raw food)
   Fridge            two blocks tall: a white fridge with a freezer on top. GalaxyLink adds the top half and keeps the food
                     you put in it (owner, roommates and members share it).
+  Light Switch      a plain white wall plate with a rocker (on the wall, like a button). Tapping it turns every Floor Lamp
+                    and Ceiling Light nearby (in the same plot) on or off.
+  Ceiling Light     a flat round light under the ceiling (on or off, with the switch or by tapping it)
+  Doorbell          a small dark plate with a gold button by the door: rings for everyone who lives there
+  Door Lock         a steel keypad by the door: while it's locked (red light), only the people who live there can open
+                    doors next to it. Residents tap it to lock or unlock (green light).
 (The Flat-screen TV already exists, draw_tv.py; GalaxyLink makes it work: channels, music.)
 
 Same texture rules as the Shop Furniture (draw_shop_furniture.py, whose helpers this uses): one texel per model unit,
@@ -19,6 +25,7 @@ Same texture rules as the Shop Furniture (draw_shop_furniture.py, whose helpers 
 Every block has a crafting recipe.
 
 Two-block pieces have a "galaxysmp:part" state: false is the block the player placed, true is the half GalaxyLink adds.
+Pieces that switch (lamps, the switch, the lock) have one on/off state ("toggle" in BLOCKS) with a model for each side.
 
 Usage: python3 draw_home_furniture.py [--preview out.png]
 Writes:  resource-pack/src/textures/blocks/galaxysmp_<key>.png, src/models/blocks/galaxysmp_<key>[_<part>].geo.json,
@@ -30,7 +37,7 @@ import os
 import sys
 
 import draw_shop_furniture as S
-from draw_shop_furniture import MAT, BEVEL, Cube, speckle_tile, plank_tile, hx
+from draw_shop_furniture import MAT, BEVEL, Cube, speckle_tile, plank_tile
 
 RP, BP = S.RP, S.BP
 
@@ -52,28 +59,19 @@ MAT.update({
     "ovenglass": speckle_tile(["#1d1f23", "#191b1e", "#23262a"], "ovenglass", (84, 10, 6)),
     "fridgewhite": speckle_tile(["#f1f3f4", "#eaeced", "#f6f7f8", "#e2e4e6"], "fridgewhite", (80, 10, 6, 4)),
 })
-BEVEL.update({"fabric", "cushion", "leather", "leather_d", "oak", "oak_d", "sheet", "blanket", "pillow", "headboard",
+MAT.update({
+    "shade_off": speckle_tile(["#d8cdb2", "#d1c5a8", "#ded4bb", "#c9bd9f"], "shade_off", (70, 14, 10, 6)),
+    "bulb_off": speckle_tile(["#d9d6cc", "#d1cec4", "#e0ddd4"], "bulb_off", (70, 18, 12)),
+    "plate": speckle_tile(["#eef0f1", "#e8eaeb", "#f4f5f6"], "plate", (84, 10, 6)),
+})
+BEVEL.update({"shade_off", "plate", "fabric", "cushion", "leather", "leather_d", "oak", "oak_d", "sheet", "blanket", "pillow", "headboard",
               "shade", "cabinet", "fridgewhite"})
 
 
 # ---------------------------------------------------------------- decals
-def seam_top(face):             # a stitched seam across a cushion's top, front to back
-    m = face.w // 2
+def seam_top(face):             # the line between the two seat cushions
     for y in range(face.h):
-        if y % 2 == 0:
-            face.px(m, y, "#6a727c")
-
-
-def cushion_front(face):        # the cushion's front edge is a bit lighter (piping)
-    for x in range(face.w):
-        face.px(x, 0, "#9097a0")
-
-
-def tufts(face):                # buttons on the armchair's back
-    for x in range(2, face.w - 1, 4):
-        for y in (2, 5):
-            if y < face.h:
-                face.px(x, y, "#7a4f28")
+        face.px(face.w // 2, y, "#727a84")
 
 
 def mug(face):
@@ -89,12 +87,6 @@ def blanket_fold(face):         # the blanket's turned-down edge on top of the b
 def blanket_stripe(face):       # a thin light stripe near the foot of the blanket
     for x in range(face.w):
         face.px(x, face.h - 3 if face.h > 4 else 0, "#5470a0")
-
-
-def headboard_panels(face):     # vertical channels on the padded headboard
-    for x in range(2, face.w - 1, 3):
-        for y in range(1, face.h - 1):
-            face.px(x, y, "#b2aca1")
 
 
 def lamp_glow(face):            # underside of the shade: the warm bulb
@@ -120,29 +112,12 @@ def drawer_line(face):          # a drawer under the counter top
     face.rect(m - 2, face.h - 3, m + 1, face.h - 3, "#8f949b")
 
 
-def oven_front(face):           # glass door with a handle bar, and a strip of knobs above it
+def oven_front(face):           # a plain dark glass door with a handle bar, and four knobs above it
     w, h = face.w, face.h
-    face.rect(2, 4, w - 3, h - 3, "#1b1d21")
-    face.rect(3, 5, w - 4, h - 4, "#2a2e34")
-    for x in range(4, w - 4):   # a glint across the glass
-        if (x // 2) % 3 == 0:
-            face.px(x, 6, "#3c424a")
-    face.rect(3, 3, w - 4, 3, "#d6dade")    # the handle
-    for x in range(2, w - 2, 3):            # knobs
+    face.rect(2, 5, w - 3, h - 3, "#1f2226")
+    face.rect(2, 3, w - 3, 3, "#c9cdd3")    # the handle
+    for x in (2, 5, 10, 13):                # knobs
         face.px(x, 1, "#2a2c30")
-    face.px(w - 3, 1, "#e0574f")            # the "on" light
-
-
-def burners(face):              # four burner rings on the black cooktop
-    for cx, cy in ((4, 4), (11, 4), (4, 11), (11, 11)):
-        for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, -1), (-1, 1), (1, 1)):
-            face.px(cx + dx, cy + dy, "#5a5e64")
-        face.px(cx, cy, "#3a3d42")
-
-
-def knobs(face):                # the back guard's clock
-    m = face.w // 2
-    face.rect(m - 2, 1, m + 1, 1, "#5bd1c7")
 
 
 def freezer_front(face):        # the freezer door: a handle near the bottom edge, a shadow gap below
@@ -167,9 +142,9 @@ def legs(x0, x1, z0, z1, h=1, mat="black"):
 def sofa():
     return legs(-7, 6, -6, 6) + [
         Cube([-8, 1, -7], [16, 4, 14], "fabric", hide=("down",)),                                     # base
-        Cube([-6, 5, -7], [12, 2, 11], "cushion", decal={"up": seam_top, "north": cushion_front}),     # seat cushions
+        Cube([-6, 5, -7], [12, 2, 11], "cushion", decal={"up": seam_top}),     # seat cushions
         Cube([-8, 5, 4], [16, 9, 3], "fabric"),                                                       # back
-        Cube([-6, 7, 2], [12, 6, 2], "cushion", decal={"north": cushion_front}),                       # back cushions
+        Cube([-6, 7, 2], [12, 6, 2], "cushion"),                       # back cushions
         Cube([-8, 5, -7], [2, 4, 11], "fabric"),                                                      # arms
         Cube([6, 5, -7], [2, 4, 11], "fabric"),
     ]
@@ -178,8 +153,8 @@ def sofa():
 def armchair():
     return legs(-6, 5, -6, 5, 2, "oak_d") + [
         Cube([-7, 2, -7], [14, 4, 13], "leather", hide=("down",)),
-        Cube([-5, 6, -7], [10, 2, 10], "leather", decal={"north": lambda f: [f.px(x, 0, "#c08a52") for x in range(f.w)]}),
-        Cube([-7, 6, 3], [14, 9, 3], "leather_d", decal={"north": tufts}),
+        Cube([-5, 6, -7], [10, 2, 10], "leather"),
+        Cube([-7, 6, 3], [14, 9, 3], "leather_d"),
         Cube([-7, 6, -7], [2, 5, 10], "leather_d"),
         Cube([5, 6, -7], [2, 5, 10], "leather_d"),
     ]
@@ -198,29 +173,62 @@ def bed_foot():
     return [
         Cube([-8, 0, -8], [16, 3, 16], "oak", hide=("south",)),                     # frame
         Cube([-8, 3, -8], [16, 4, 16], "blanket", decal={"north": blanket_stripe}, hide=("down", "south")),
-        Cube([-8, 0, -8], [1, 6, 1], "oak_d", hide=("down",)), Cube([7, 0, -8], [1, 6, 1], "oak_d", hide=("down",)),   # foot posts
     ]
 
 
 def bed_head():
     return [
-        Cube([-8, 0, -8], [16, 3, 16], "oak", hide=("north",)),
+        Cube([-8, 0, -8], [16, 3, 15], "oak", hide=("north", "south")),
         Cube([-8, 3, -8], [16, 4, 5], "blanket", decal={"up": blanket_fold}, hide=("down", "north")),
         Cube([-8, 3, -3], [16, 4, 10], "sheet", hide=("down",)),
         Cube([-7, 7, 1], [6, 2, 5], "pillow", hide=("down",)),
         Cube([1, 7, 1], [6, 2, 5], "pillow", hide=("down",)),
         Cube([-8, 0, 7], [16, 16, 1], "oak_d"),                                     # headboard frame
-        Cube([-7, 5, 6], [14, 10, 1], "headboard", decal={"north": headboard_panels}, hide=("south",)),
+        Cube([-7, 5, 6], [14, 10, 1], "headboard", hide=("south",)),
     ]
 
 
-def lamp():
+def lamp(on=True):
     return [
         Cube([-3, 0, -3], [6, 1, 6], "black", hide=("down",)),
         Cube([-0.5, 1, -0.5], [1, 10, 1], "black", hide=("down", "up")),
-        Cube([-4, 11, -4], [8, 5, 8], "shade", mats={"down": "bulb"}, decal={"down": lamp_glow}, hide=("up",)),
-        Cube([-3, 16, -3], [6, 1, 6], "shade", hide=("down",)),
+        Cube([-4, 11, -4], [8, 5, 8], "shade" if on else "shade_off", mats={"down": "bulb" if on else "bulb_off"},
+             decal={"down": lamp_glow} if on else {}),
     ]
+
+
+# ---------------------------------------------------------------- wall pieces (they sit against the block behind them: +z)
+def switch(on):
+    """A white rocker switch plate. The rocker's lit half is up when on."""
+    def rocker(face):
+        face.rect(0, 0, face.w - 1, face.h - 1, "#e4e6e8")
+        face.rect(0, 0 if on else face.h - 1, face.w - 1, 0 if on else face.h - 1, "#ffffff")
+    return [Cube([-2, 5, 7], [4, 6, 1], "plate", hide=("south",)),
+            Cube([-1, 6 if on else 7, 6], [2, 3, 1], "plate", decal={"north": rocker}, hide=("south",))]
+
+
+def ceiling_light(on):
+    return [Cube([-4, 15, -4], [8, 1, 8], "plate", hide=("up",), mats={"down": "bulb" if on else "bulb_off"},
+                 decal={"down": lambda f: [f.px(x, y, "#e4e6e8") for x in range(f.w) for y in range(f.h)
+                                           if x in (0, f.w - 1) or y in (0, f.h - 1)]})]
+
+
+def doorbell():
+    def button(face):
+        face.rect(0, 0, face.w - 1, face.h - 1, "#e6b93a")
+        face.px(0, 0, "#f8dc76")
+    return [Cube([-1.5, 7, 7], [3, 5, 1], "black", hide=("south",)),
+            Cube([-1, 8, 6], [2, 2, 1], "gold", decal={"north": button}, hide=("south",)),
+            Cube([-0.5, 11, 6.5], [1, 0.5, 0.5], "bulb", hide=("south",), bevel=False)]
+
+
+def door_lock(locked):
+    def keys(face):
+        for y in range(1, face.h - 2, 2):
+            for x in range(1, face.w - 1, 2):
+                face.px(x, y, "#d6dade")
+        face.rect(1, face.h - 2, face.w - 2, face.h - 2, "#e0574f" if locked else "#6fcf72")
+    return [Cube([-2, 5, 7], [4, 7, 1], "steel", decal={"north": keys}, hide=("south",))]
 
 
 def counter():
@@ -241,15 +249,14 @@ def sink():
         Cube([5, 12, -5], [3, 4, 8], "quartz", hide=("north", "south")),            # right
         Cube([-1, 16, 4], [2, 4, 1], "chrome", hide=("down",)),                     # the tap
         Cube([-1, 19, 0], [2, 1, 4], "chrome"),                                     # its spout
-        Cube([3, 16, 4], [1, 1, 1], "chrome", hide=("down",)),                      # handle
     ]
 
 
 def oven():
     return [
         Cube([-8, 0, -7], [16, 14, 15], "steel", decal={"north": oven_front}, hide=("down",)),
-        Cube([-8, 14, -8], [16, 1, 16], "black", decal={"up": burners}),
-        Cube([-8, 15, 6], [16, 3, 2], "steel", decal={"north": knobs}, hide=("down",)),
+        Cube([-8, 14, -8], [16, 1, 16], "black", decal={"up": S.burner_rings}),
+        Cube([-8, 15, 6], [16, 3, 2], "steel", hide=("down",)),
     ]
 
 
@@ -277,7 +284,7 @@ BLOCKS = {
     "home_bed": dict(name="Bed", parts={"": bed_foot(), "head": bed_head()}, box=([-8, 0, -8], [16, 7, 16]), light=0, sound="wood",
                      hardness=0.8, map="#2b3f63", extend="behind",
                      recipe=(["  W", "BBB", "PPP"], {"W": "minecraft:white_wool", "B": "minecraft:blue_wool", "P": "minecraft:dark_oak_planks"}, 1)),
-    "floor_lamp": dict(name="Floor Lamp", parts={"": lamp()}, box=([-4, 0, -4], [8, 16, 8]), light=14, sound="wood", hardness=0.5,
+    "floor_lamp": dict(name="Floor Lamp", parts={"": lamp(), "off": lamp(False)}, toggle=("galaxysmp:lit", True, "off"), box=([-4, 0, -4], [8, 16, 8]), light=14, sound="wood", hardness=0.5,
                        map="#efe3c6", recipe=(["WGW", " S ", " I "], {"W": "minecraft:white_wool", "G": "minecraft:glowstone_dust",
                                                                       "S": "minecraft:stick", "I": "minecraft:iron_ingot"}, 1)),
     "kitchen_counter": dict(name="Kitchen Counter", parts={"": counter()}, box=([-8, 0, -8], [16, 16, 16]), light=0, sound="wood",
@@ -292,12 +299,41 @@ BLOCKS = {
                    hardness=2.0, map="#f1f3f4", extend="above",
                    recipe=(["III", "ICI", "IRI"], {"I": "minecraft:iron_ingot", "C": "minecraft:chest", "R": "minecraft:redstone"}, 1)),
 }
+BLOCKS.update({
+    "light_switch": dict(name="Light Switch", parts={"": switch(False), "on": switch(True)}, toggle=("galaxysmp:on", False, "on"),
+                         box=None, select=([-2, 5, 6], [4, 6, 2]), light=0, sound="stone", hardness=0.3, map="#eef0f1",
+                         recipe=(["Q", "L"], {"Q": "minecraft:quartz", "L": "minecraft:lever"}, 1)),
+    "ceiling_light": dict(name="Ceiling Light", parts={"": ceiling_light(True), "off": ceiling_light(False)}, toggle=("galaxysmp:lit", True, "off"),
+                          box=None, select=([-4, 14, -4], [8, 2, 8]), light=15, sound="glass", hardness=0.3, map="#fff3cf",
+                          recipe=(["QQQ", " G "], {"Q": "minecraft:quartz_slab", "G": "minecraft:glowstone"}, 2)),
+    "doorbell": dict(name="Doorbell", parts={"": doorbell()}, box=None, select=([-2, 7, 6], [4, 5, 2]), light=0, sound="stone",
+                     hardness=0.3, map="#2a2c30", recipe=(["G", "B"], {"G": "minecraft:gold_nugget", "B": "minecraft:stone_button"}, 1)),
+    "door_lock": dict(name="Door Lock", parts={"": door_lock(True), "open": door_lock(False)}, toggle=("galaxysmp:locked", True, "open"),
+                      box=None, select=([-2, 5, 6], [4, 7, 2]), light=0, sound="metal", hardness=1.5, map="#9fa4ab",
+                      recipe=(["I", "T", "R"], {"I": "minecraft:iron_ingot", "T": "minecraft:tripwire_hook", "R": "minecraft:redstone"}, 1)),
+})
 TOP_BOX = {"home_bed": ([-8, 0, -8], [16, 16, 16]), "fridge": ([-7, 0, -7], [14, 15, 14])}   # the added half's box
 
 
 def block_json(key, spec):
     """Like the shop furniture's, plus a "galaxysmp:part" state (and its own model) for the two-block pieces."""
     data = S.block_json(key, spec)
+    if spec.get("toggle"):
+        state, default, other = spec["toggle"]
+        b = data["minecraft:block"]
+        b["description"]["states"] = {state: [default, not default]}
+        b["components"].pop("minecraft:light_emission", None)
+        perms = []
+        for d, rot in S.DIRS:
+            for value in (default, not default):
+                comps = {"minecraft:transformation": {"rotation": [0, rot, 0]},
+                         "minecraft:light_emission": spec["light"] if (value and spec["light"]) else 0}
+                if value != default:
+                    comps["minecraft:geometry"] = f"geometry.galaxysmp_{key}_{other}"
+                perms.append({"condition": f"q.block_state('minecraft:cardinal_direction') == '{d}' && "
+                                           f"q.block_state('{state}') == {str(value).lower()}", "components": comps})
+        b["permutations"] = perms
+        return data
     if not spec.get("extend"):
         return data
     b = data["minecraft:block"]
@@ -363,11 +399,14 @@ def main():
         with open(os.path.join(BP, "recipes", f"{key}.json"), "w") as f:
             json.dump(S.recipe_json(key, spec), f, indent=2)
         faces = S.faces_for_preview(spec, "", img, geos[""])
-        for part in [p for p in spec["parts"] if p]:   # the added half, where it goes
+        for part in [p for p in spec["parts"] if p and spec.get("extend")]:   # the added half, where it goes
             dx, dy, dz = (0, 16, 0) if spec["extend"] == "above" else (0, 0, 16)
             faces += [(Cube([c.o[0] + dx, c.o[1] + dy, c.o[2] + dz], c.s, c.mat), fn, pix)
                       for c, fn, pix in S.faces_for_preview(spec, part, img, geos[part])]
         shown.append((spec["name"], faces))
+        if spec.get("toggle"):
+            other = spec["toggle"][2]
+            shown.append((f"{spec['name']} ({other})", S.faces_for_preview(spec, other, img, geos[other])))
     with open(os.path.join(BP, "entities", "seat.json"), "w") as f:
         json.dump(SEAT, f, indent=2)
     with open(os.path.join(RP, "entity", "seat.entity.json"), "w") as f:
