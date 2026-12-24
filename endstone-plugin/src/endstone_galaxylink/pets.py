@@ -403,10 +403,9 @@ class Pets:
         rows = [(pet, self.life.status(pet["id"])) for pet in pets[:40]]
         happy = sum(1 for _, st in rows if st["fun"] >= 55)
         bored = [pet["name"] for pet, st in rows if st["fun"] < 30]
-        lines = [f"§7{len(rows)} pet{'s' if len(rows) != 1 else ''}  §8·  §a{happy} happy"
-                 + (f"  §8·  §e{len(bored)} could use some fun" if bored else ""),
-                 "§8Tap a pet to see how it is doing, bring it to you or choose its home. Pets can't come into spawn or another dimension."]
-        form = ActionForm(title=ui.app_title("pets", "My Pets", "pets"), content="\n".join(lines))
+        form = ActionForm(title=ui.app_title("pets", "My Pets", "pets"), content="Pets can't come into spawn or another dimension")
+        ui.Page(form).hero(["§7Your pets", f"§a{happy} happy" + (f"§7  ·  §e{len(bored)} could use some fun" if bored else ""),
+                            "§7Tap a pet to see how it is doing."], big=f"§l{len(rows)} pet{'s' if len(rows) != 1 else ''}")
         if len(rows) > 1:
             form.add_button("§l§bBring everyone§r\n§7" + f"{len(rows)} pets", icon="textures/ui/gsmp_mi_users",
                             on_click=lambda p: self.bring(p, self.named(p.xuid)))
@@ -496,7 +495,7 @@ class Pets:
         """Asks before a pet is removed: it is taken out of the world and the pet list for good."""
         from endstone.form import ActionForm
         name = pet["name"]
-        form = ActionForm(title=f"§l§cRemove {name}?",
+        form = ActionForm(title=ui.title(f"§cRemove {name}?"),
                           content=f"§f{name} §7will be taken out of the world and leave your pet list.\n\n§cThis can't be undone. {name} never comes back.")
         form.add_button(f"§lNo, keep {name}", on_click=lambda p: self.page(p, pet["id"]))
         form.add_button(f"§l§cYes, remove {name}", icon="textures/ui/gsmp_mi_close", on_click=lambda p: self.remove_pet(p, pet["id"]))

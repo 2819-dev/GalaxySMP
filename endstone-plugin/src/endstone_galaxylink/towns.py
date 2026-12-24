@@ -187,7 +187,7 @@ class Towns:
                            f"§fShared with {t['name']}." if shared else
                            f"§7Share this plot with §f{t['name']}§7: every citizen, official and the mayor can build here. "
                            "You stay the owner, and you can stop sharing at any time."])
-        form = ActionForm(title=ui.title("Share with my town", "build"), content=content)
+        form = ActionForm(title=ui.app_title("towns", "Share with my town", "build"), content=content)
 
         def toggle(p):
             if not plots._owns(p, pid):

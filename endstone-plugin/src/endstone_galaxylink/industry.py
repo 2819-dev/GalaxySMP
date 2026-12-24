@@ -136,7 +136,7 @@ class Industry:
             if stock:
                 lines.append(ui.section("In the warehouse") + "\n" + "\n".join(f"§f{s['name']}§r §7x{s['count']:,}" for s in stock[:12])
                              + (f"\n§7...and {len(stock) - 12} more" if len(stock) > 12 else ""))
-            form = ActionForm(title=ui.title(f"{c['name']}: Goods", "money"), content=ui.page(lines))
+            form = ActionForm(title=ui.app_title("biz", f"{c['name']}: Goods", "money"), content=ui.page(lines))
             form.add_button(ui.button("Put items in", "From your inventory"), icon="textures/ui/gsmp_mi_add", on_click=lambda p2: self.put_in(p2, c))
             if lead and stock:
                 form.add_button(ui.button("Take items out", "Into your inventory"), icon="textures/ui/gsmp_mi_items", on_click=lambda p2: self.take_out(p2, c, stock))
@@ -153,7 +153,7 @@ class Industry:
     def put_in(self, player, c):
         cid = int(c["id"])
         have = sorted(inventory_counts(player).items(), key=lambda kv: pretty(kv[0]))
-        form = ActionForm(title=ui.title("Put items in", "money"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("biz", "Put items in", "money"), content=ui.intro(
             "Tap an item to move it into the warehouse. Named, enchanted or damaged items stay with you." if have else "You have nothing to put in."))
         for item, n in have[:60]:
             form.add_button(ui.button(pretty(item), f"You have {n:,}"), on_click=lambda p, item=item: self.put_in_amount(p, c, item))
@@ -173,7 +173,7 @@ class Industry:
             if n is None:
                 return ui.say(p, "bad", f"Type a number from 1 to {have:,}.")
             self.deposit(p, c, item, n)
-        player.send_form(ModalForm(title=ui.title(f"Put in {pretty(item)}", "money"),
+        player.send_form(ModalForm(title=ui.app_title("biz", f"Put in {pretty(item)}", "money"),
                                    controls=[TextInput(f"How many? (you have {have:,})", str(have), str(have))],
                                    submit_button="Put in", on_submit=submit, on_close=lambda p: self.put_in(p, c)))
 
@@ -205,7 +205,7 @@ class Industry:
         self.secret_call(player, {"op": "deposit", "company": int(c["id"]), "item": item, "count": took, "ref": ref}, done)
 
     def take_out(self, player, c, stock):
-        form = ActionForm(title=ui.title("Take items out", "money"), content=ui.intro("Tap an item. You get as many as fit in your inventory."))
+        form = ActionForm(title=ui.app_title("biz", "Take items out", "money"), content=ui.intro("Tap an item. You get as many as fit in your inventory."))
         for s in stock[:60]:
             form.add_button(ui.button(s["name"], f"{s['count']:,} in the warehouse"), on_click=lambda p, s=s: self.take_out_amount(p, c, s))
         ui.back(form, lambda p: self.goods(p, c))
@@ -236,7 +236,7 @@ class Industry:
                 ui.say(p2, "good", a.get("message") or f"Took {n:,} {s['name']} out.")
                 self.goods(p2, c)
             self.secret_call(p, {"op": "withdraw", "company": int(c["id"]), "item": s["item"], "count": n, "ref": uuid.uuid4().hex, "groceries": True}, done)
-        player.send_form(ModalForm(title=ui.title(f"Take out {s['name']}", "money"),
+        player.send_form(ModalForm(title=ui.app_title("biz", f"Take out {s['name']}", "money"),
                                    controls=[TextInput(f"How many? (up to {most:,} fit)", str(most), str(most))],
                                    submit_button="Take out", on_submit=submit, on_close=lambda p: self.goods(p, c)))
 
@@ -250,7 +250,7 @@ class Industry:
                           "Orders finish by themselves, even when nobody is online.")]
         if not ok:
             lines.append("§cYou need a Factory license first: Licenses, on your company's page.")
-        form = ActionForm(title=ui.title("Factories", "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("biz", "Factories", "money"), content=ui.page(lines))
         for f in facs:
             orders = f.get("orders") or []
             sub = (f"Making {orders[0]['out']:,} {pretty(orders[0]['item'])} · ready in {mins_left(orders[0]['endsAt'])}" if orders and orders[0].get("running")
@@ -268,7 +268,7 @@ class Industry:
         for r in d.get("recipes") or []:
             ins = " + ".join(f"{n} {pretty(i)}" for i, n in r["in"])
             lines.append(f"§f{r['name']}§r §8({r['line']}, {r['secs']}s)§r\n§7{ins} -> {r['out'][1]} {pretty(r['out'][0])}")
-        form = ActionForm(title=ui.title("Recipes", "money"), content=ui.page(["\n\n".join(lines)]))
+        form = ActionForm(title=ui.app_title("biz", "Recipes", "money"), content=ui.page(["\n\n".join(lines)]))
         ui.back(form, lambda p: self.factories(p, c, d))
         player.send_form(form)
 
@@ -279,7 +279,7 @@ class Industry:
             except (ValueError, IndexError):
                 return
             self.act(p, f"/api/industry/{int(c['id'])}/factories", {"name": name}, lambda p2: self.goods(p2, c))
-        player.send_form(ModalForm(title=ui.title("Build a factory", "money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("biz", "Build a factory", "money"), controls=[
             TextInput(f"Name your factory. It costs {money.fmt(int(R.get('factoryPrice') or 0))} from the company's bank account.", "e.g. Northside Works", f"{c['name']} Factory")],
             submit_button="Build", on_submit=submit))
 
@@ -292,7 +292,7 @@ class Industry:
             lines.append(f"§f{o['out']:,} {pretty(o['item'])}§r §7({o['batches']} x {o['name']}) · {when} · by {o.get('by', '?')}")
         if not orders:
             lines.append("§7Nothing is being made.")
-        form = ActionForm(title=ui.title(f["name"], "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("biz", f["name"], "money"), content=ui.page(lines))
         ok = not d.get("required") or "factory" in (d.get("held") or [])
         if ok and len(orders) < int((d.get("rules") or {}).get("maxQueue") or 5):
             form.add_button(ui.button("Start an order", "Pick what to make"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.order_form(p, c, d, f))
@@ -323,7 +323,7 @@ class Industry:
             if n is None:
                 return ui.say(p, "bad", f"Type a number of batches from 1 to {top}.")
             self.act(p, f"/api/industry/{int(c['id'])}/factories/{f['id']}/orders", {"recipe": r["id"], "batches": n}, lambda p2: self.goods(p2, c))
-        player.send_form(ModalForm(title=ui.title(f"Order at {f['name']}", "money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("biz", f"Order at {f['name']}", "money"), controls=[
             Dropdown("What to make (the warehouse needs the raw materials)", names, first),
             TextInput(f"How many batches? (1 to {top})", "8", str(max(1, min(8, can(recipes[first]) if recipes else 1))))],
             submit_button="Start", on_submit=submit))
@@ -333,7 +333,7 @@ class Industry:
         cid = int(c["id"])
         mine = [x for x in d.get("listings") or [] if x.get("open")]
         lines = [ui.intro("Goods you sell in bulk to other companies. The money goes into your bank account; the goods go into their warehouse.")]
-        form = ActionForm(title=ui.title("Sell wholesale", "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("biz", "Sell wholesale", "money"), content=ui.page(lines))
         for x in mine:
             form.add_button(ui.button(f"{x['left']:,} {x['itemName']}", f"{money.exact(x['unit'])} each · {x['sold']:,} sold · tap to close"), icon="textures/ui/gsmp_mi_close",
                             on_click=lambda p, x=x: self.act(p, f"/api/industry/{cid}/wholesale/{x['id']}/close", {}, lambda p2: self.goods(p2, c)))
@@ -354,7 +354,7 @@ class Industry:
             if n is None or unit is None or unit < 1 or least is None:
                 return ui.say(p, "bad", "Check the numbers: how many, the price of one (like 2.50) and the smallest order.")
             self.act(p, f"/api/industry/{int(c['id'])}/wholesale", {"item": s["item"], "count": n, "unit": int(unit), "minBuy": least}, lambda p2: self.goods(p2, c))
-        player.send_form(ModalForm(title=ui.title(f"Sell {s['name']}", "money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("biz", f"Sell {s['name']}", "money"), controls=[
             TextInput(f"How many? (you have {s['count']:,})", str(s["count"]), str(s["count"])),
             TextInput("Price for one", "e.g. 2.50", ""),
             TextInput("Smallest order", "1", "1")], submit_button="List", on_submit=submit))
@@ -366,7 +366,7 @@ class Industry:
             if self.biz.failed(p, d):
                 return
             rows = [x for x in d.get("listings") or [] if int(x["seller"]["id"]) != cid]
-            form = ActionForm(title=ui.title("Buy wholesale", "money"), content=ui.intro(
+            form = ActionForm(title=ui.app_title("biz", "Buy wholesale", "money"), content=ui.intro(
                 f"Paid from {c['name']}'s bank account; the goods go into its warehouse." if rows else "Nothing is for sale right now."))
             for x in rows[:50]:
                 form.add_button(ui.button(f"{x['itemName']} · {money.exact(x['unit'])} each", f"{x['seller']['name']} · {x['left']:,} left" + (f" · at least {x['minBuy']}" if x["minBuy"] > 1 else "")),
@@ -385,7 +385,7 @@ class Industry:
                 return ui.say(p, "bad", f"Buy {x['minBuy']:,} to {x['left']:,}.")
             self.act(p, f"/api/industry/{int(c['id'])}/wholesale/buy", {"listing": x["id"], "count": n}, lambda p2: self.goods(p2, c))
         start = min(x["left"], max(x["minBuy"], 64))
-        player.send_form(ModalForm(title=ui.title(f"Buy {x['itemName']}", "money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("biz", f"Buy {x['itemName']}", "money"), controls=[
             TextInput(f"How many? ({x['minBuy']:,} to {x['left']:,} at {money.exact(x['unit'])} each)", str(start), str(start))],
             submit_button="Buy", on_submit=submit))
 
@@ -415,7 +415,7 @@ class Industry:
             permits = d.get("permits") or []
             if permits:
                 lines.append(ui.section("Permits") + "\n" + "\n".join(f"§f{x['kindName']}: {x['title']}§r §8{x['startsOn']} to {x['endsOn']}§r {STATUS.get(x['status'], x['status'])}" for x in permits[:8]))
-            form = ActionForm(title=ui.title(f"{c['name']}: Licenses", "money"), content=ui.page(lines))
+            form = ActionForm(title=ui.app_title("biz", f"{c['name']}: Licenses", "money"), content=ui.page(lines))
             if d.get("lead") and not d.get("institution"):
                 open_kinds = [(k, L) for k, L in kinds.items() if not by.get(k) or by[k]["status"] in ("denied", "revoked", "expired")]
                 if open_kinds:
@@ -448,7 +448,7 @@ class Industry:
             except (ValueError, IndexError, TypeError):
                 return
             self.act(p, f"/api/industry/{int(c['id'])}/licenses", {"kind": k, "note": note}, lambda p2: self.licenses(p2, c))
-        player.send_form(ModalForm(title=ui.title("Apply for a license", "money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("biz", "Apply for a license", "money"), controls=[
             Dropdown("License", [f"{L['name']} · {money.fmt(L['fee'])} · {L['blurb']}" for _, L in kinds], 0),
             TextInput("A note for the government (optional)", "e.g. A gas station by the highway at spawn", "")],
             submit_button="Apply", on_submit=submit))
@@ -477,7 +477,7 @@ class Industry:
             if use_here:
                 body["where"] = here
             self.act(p, "/api/industry/permits", body, lambda p2: self.licenses(p2, c))
-        player.send_form(ModalForm(title=ui.title("Apply for a permit", "money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("biz", "Apply for a permit", "money"), controls=[
             Dropdown("Kind", [f"{kinds[k]['name']} · {money.fmt(kinds[k]['fee'])} · {kinds[k]['blurb']}" for k in keys], 0),
             TextInput("What it's for", "e.g. Grand opening party", ""),
             TextInput("Details (optional)", "What happens, how big", ""),
@@ -505,7 +505,7 @@ class Industry:
             f = d.get("franchising") or {}
             if not brand and f.get("open"):
                 lines.append(f"§aSelling franchises:§r {f['royalty']}% royalty, {money.fmt(f['fee'])} to open one.")
-            form = ActionForm(title=ui.title(f"{c['name']}: Locations", "money"), content=ui.page([ui.intro("Branches you run yourself, and franchises other players run.")] + lines))
+            form = ActionForm(title=ui.app_title("biz", f"{c['name']}: Locations", "money"), content=ui.page([ui.intro("Branches you run yourself, and franchises other players run.")] + lines))
             if d.get("lead") and len(branches) < int((d.get("rules") or {}).get("maxBranches") or 10):
                 form.add_button(ui.button("Open a branch here", "Where you stand"), icon="textures/ui/gsmp_mi_map", on_click=lambda p2: self.branch_form(p2, c))
             if d.get("lead"):
@@ -531,7 +531,7 @@ class Industry:
             self.act(p, f"/api/industry/{int(c['id'])}/branches",
                      {"name": str(v[0] or "").strip()[:40], "place": str(v[1] or "").strip()[:80], "manager": str(v[2] or "").strip()[:32], "where": here},
                      lambda p2: self.locations(p2, c))
-        player.send_form(ModalForm(title=ui.title("Open a branch", "money"), controls=[
+        player.send_form(ModalForm(title=ui.app_title("biz", "Open a branch", "money"), controls=[
             TextInput("Branch name", "e.g. Downtown", ""),
             TextInput("Where (a name people know)", "e.g. Next to the bank at spawn", ""),
             TextInput("Manager (a gamertag from your team, optional)", "", "")], submit_button="Open", on_submit=submit))
@@ -543,7 +543,7 @@ class Industry:
             text.append(ui.kv("Where", a["place"]))
         if a.get("message"):
             text.append(f"§f\"{a['message']}\"")
-        form = ActionForm(title=ui.title("Franchise request", "money"), content=ui.page(text))
+        form = ActionForm(title=ui.app_title("biz", "Franchise request", "money"), content=ui.page(text))
         form.add_button(ui.button("§aAccept", "The fee moves to your account"), icon="textures/ui/gsmp_mi_check",
                         on_click=lambda p: self.act(p, f"/api/industry/{cid}/franchise/decide", {"app": a["id"], "accept": True}, lambda p2: self.locations(p2, c)))
         form.add_button(ui.button("§cDecline"), icon="textures/ui/gsmp_mi_close",
@@ -573,7 +573,7 @@ class Industry:
                     return
                 self.act(p2, f"/api/industry/{cid}/franchise/apply", {"company": co["id"], "place": str(v[1] or "").strip()[:80], "message": str(v[2] or "").strip()[:300]},
                          lambda p3: self.biz.company(p3, cid))
-            p.send_form(ModalForm(title=ui.title(f"Open a {c['name']} franchise", "money"), controls=[
+            p.send_form(ModalForm(title=ui.app_title("biz", f"Open a {c['name']} franchise", "money"), controls=[
                 Dropdown(f"{money.fmt(f['fee'])} to open, then {f['royalty']}% of what your company earns. With which company?", [f"{x['name']} ({x['ticker']})" for x in mine], 0),
                 TextInput("Where will it be?", "e.g. North town", ""),
                 TextInput("A message for them (optional)", "", "")], submit_button="Apply", on_submit=submit))
@@ -585,7 +585,7 @@ class Industry:
             if self.biz.failed(p, d):
                 return
             jobs = d.get("jobs") or []
-            form = ActionForm(title=ui.title("Find a job", "money"), content=ui.intro(
+            form = ActionForm(title=ui.app_title("biz", "Find a job", "money"), content=ui.intro(
                 "Open jobs at companies on the server. Tap one to apply." if jobs else "No company is hiring right now. Check back soon."))
             for j in jobs[:50]:
                 co = j["company"]
@@ -611,4 +611,4 @@ class Industry:
             msg = str(v[len(qs)] or "").strip()[:140] if len(v) > len(qs) else ""
             self.act(p, f"/api/stocks/{int(cid)}/jobs/apply", {"id": job["id"], "message": msg, "answers": answers}, back or (lambda p2: self.biz.company(p2, cid)))
         controls = [TextInput(q, "Your answer", "") for q in qs] + [TextInput("A short message for the Founder (optional)", "e.g. I mine every day and have a farm", "")]
-        player.send_form(ModalForm(title=ui.title(f"Apply: {job['title']}", "money"), controls=controls, submit_button="Apply", on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("biz", f"Apply: {job['title']}", "money"), controls=controls, submit_button="Apply", on_submit=submit))

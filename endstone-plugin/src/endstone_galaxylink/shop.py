@@ -475,7 +475,7 @@ class Shop:
             self.open_item(p, it, cat)
 
         player.send_form(ModalForm(
-            title=f"Buy {it['name']}",
+            title=ui.app_title("shop", f"Buy {it['name']}"),
             controls=[TextInput(f"How many? ({money.exact(it['buy'])} each, up to {MAX_BUY})", "e.g. 32", "64")],
             submit_button="Buy",
             on_submit=submit,

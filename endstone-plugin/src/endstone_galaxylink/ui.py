@@ -27,9 +27,16 @@ SUB_MAX = 46            # a button's grey line is clipped past about this many c
 SAY = {"good": "§a", "warn": "§e", "bad": "§c", "info": "§7"}
 
 
-def title(text, feature="home"):
-    """A form title: bold white (2.116: one calm colour everywhere, like the website; `feature` is kept for callers)."""
+def plain_title(text):
+    """A title that is only text (bold white): forms that keep the old centred look."""
     return f"§l§f{text}"
+
+
+def title(text, feature="home"):
+    """A form title: bold white (2.116: one calm colour everywhere, like the website; `feature` is kept for callers).
+    2.193: every menu opens in the phone, as a page of the phone's own (app "phone", the website's look), so all of
+    them look like the apps. Menus of an app of their own use app_title instead."""
+    return f"§l§f{text}{APP_MARK}§{APPS['phone']}{APP_LOOK}§{LOOKS['site']}"
 
 
 # 2.188: phone apps get their own screen: a phone on the screen in the app's own look (resource pack:
@@ -39,6 +46,7 @@ APPS = {"bank": "b", "biz": "d", "community": "c", "delivery": "6", "gov": "g", 
         "search": "9", "start": "5", "home": "h",
         # 2.192: the other menus open in the phone too (tiles: gsmp_app_<app>_tile)
         "jobs": "j", "shop": "s", "plot": "p", "cars": "q", "pets": "t", "quests": "u", "staff": "n", "police": "m", "dmv": "i",
+        "hotels": "1", "parking": "2", "fire": "3", "food": "4", "register": "7", "towns": "f", "editor": "v",
         "phone": "0"}   # a page of the phone itself (link your account, no connection)
 APP_LOOK = "§p§w"                         # the look: like bank.galaxymc.us, biz.galaxymc.us or the website
 LOOKS = {"bank": "1", "biz": "2", "site": "3"}
@@ -56,7 +64,7 @@ def app_title(app, text, feature="home"):
     if not code:
         return title(text, feature)
     lk = app if app in LOOKS else "site"
-    return title(text, feature) + f"{APP_MARK}§{code}{APP_LOOK}§{LOOKS[lk]}"
+    return plain_title(text) + f"{APP_MARK}§{code}{APP_LOOK}§{LOOKS[lk]}"
 
 
 class Page:
@@ -204,7 +212,12 @@ def button(label, sub="", colour=""):
 
 def page(form_lines):
     """Join the pieces of a page's text with one blank line between blocks (empty pieces are skipped)."""
-    return "\n\n".join(str(x) for x in form_lines if x)
+    # 2.193: the marker at the end shows this text in a card on the phone (a short line without it is the grey line
+    # under the title)
+    return "\n\n".join(str(x) for x in form_lines if x) + CARD
+
+
+CARD = "§r§p§k"
 
 
 def back(form, on_click, label="Back"):

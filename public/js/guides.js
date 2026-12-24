@@ -623,7 +623,7 @@ Each app looks like its real app on the website: **Bank** has your balance card,
 
 A phone you bought before is replaced by the one in your hotbar. Your photos and notes are still on it.
 
-Inside an app, tap **Phone home** to go back to your home screen. If an app needs your website account, it shows a **Link my account** button. If the website is busy, tap **Try again**.
+Every other menu in the game opens on the phone screen too, in the same look. Inside an app, tap **Phone home** to go back to your home screen. If an app needs your website account, it shows a **Link my account** button. If the website is busy, tap **Try again**.
 
 Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` },
   { id: "editor", group: "City life", icon: "map", title: "The Editor (admins)",

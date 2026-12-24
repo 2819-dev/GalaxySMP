@@ -15,6 +15,11 @@ class FakeForm:
     def __init__(self):
         self.buttons = []
 
+    def add_label(self, text, *a, **k):
+        self.__dict__.setdefault("labels", []).append(text)
+    add_header = add_label
+    def add_divider(self, *a, **k):
+        pass
     def add_button(self, text, icon=None, on_click=None):
         self.buttons.append((text, icon, on_click))
 
@@ -28,8 +33,8 @@ class FakePlayer:
 
 
 def test_title_and_intro():
-    assert ui.title("Pets", "pets") == "§l§fPets"
-    assert ui.title("X", "nope") == "§l§fX"
+    assert ui.title("Pets", "pets") == "§l§fPets§p§h§0§p§w§3"   # 2.193: every menu is a page of the phone
+    assert ui.plain_title("X") == "§l§fX"
     assert strip(ui.intro("Hello")) == "Hello\n"
     assert ui.intro("Hello", divider=False) == "§7Hello§r"
 
@@ -99,6 +104,6 @@ if __name__ == "__main__":
 
 # 2.188: phone apps
 assert ui.app_title("bank", "Cards") == "§l§fCards§p§h§b§p§w§1" and ui.app_title("gps", "GPS").endswith("§p§w§3")
-assert ui.app_title("nope", "Cards") == "§l§fCards"
+assert ui.app_title("nope", "Cards") == ui.title("Cards")
 assert len(set(ui.APPS.values())) == len(ui.APPS)
 print("app titles OK")

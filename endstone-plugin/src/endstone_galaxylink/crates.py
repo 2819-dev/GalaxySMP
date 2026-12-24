@@ -161,7 +161,7 @@ class Crates:
         total = sum(r["weight"] for r in rewards) or 1
         lines = [f"{reward_name(r)} §8({r['weight'] * 100 / total:.1f}%)" for r in sorted(rewards, key=lambda r: -r["weight"])]
         keys = self.plugin.progress.keys(player).get(kind, 0)
-        form = ActionForm(title=f"§l{color}{name}",
+        form = ActionForm(title=ui.title(f"{color}{name}"),
                           content=ui.page([ui.intro(f"Open it with a {name.replace(' Crate', '')} key."),
                                            ui.kv(f"{name.replace(' Crate', '')} keys", keys),
                                            ui.section("Possible prizes") + "\n" + "\n".join(lines)]))
@@ -290,7 +290,7 @@ class Crates:
         _, name, color = TYPE_BY_KEY[kind]
         rewards = self.rewards.setdefault(kind, [])
         total = sum(r["weight"] for r in rewards) or 1
-        form = ActionForm(title=f"{color}§lEdit {name}", content="Tap a prize to change its chance or remove it. "
+        form = ActionForm(title=ui.title(f"{color}Edit {name}"), content="Tap a prize to change its chance or remove it. "
                                                                  "Chances are weights: a prize with 20 is twice as likely as one with 10.")
         form.add_button("§l+ Add the item in my hand", icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.add_item(p, kind))
         form.add_button("§l+ Add a money prize", icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.add_money(p, kind))

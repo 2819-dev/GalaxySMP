@@ -779,37 +779,47 @@ class Police:
         self.station(player)
 
     def station(self, player):
+        # 2.193: the Police app: what you owe at the top, quick buttons, then your things and the officers' tools
         x = str(player.xuid)
         fines = self.store.open_fines(x)
         owed = sum(f["cents"] for f in fines if f["status"] != "contested")
         title = self.title_of(player)
-        lines = [ui.intro("GalaxySMP Police: fines, jail, crime reports and the Wanted Board.")]
+        form = ActionForm(title=ui.app_title("police", "Police", "staff"), content="Fines, jail, crime reports and the Wanted Board")
+        page = ui.Page(form)
+        hero = ["§7Fines to pay"]
         if title:
-            lines.append(ui.kv("You are", title + (f" · badge #{self.roles[x]['badge']}" if x in self.roles else "")))
-        form = ActionForm(title=ui.app_title("police", "Police", "staff"), content=ui.page(lines))
+            hero.append(f"§7You are §f{title}" + (f" · badge #{self.roles[x]['badge']}" if x in self.roles else ""))
+        page.hero(hero, big=f"§l{money.fmt(owed)}" if fines else "§lNothing")
+        page.quick("Fines", "file-text", self.my_fines)
+        page.quick("Report", "notebook-pen", self.report_form)
+        page.quick("Wanted", "target", self.wanted_page)
+        page.quick("Court", "gavel", lambda p: self.court(p))
+        mine = []
         if x in self.jailed:
-            form.add_button(ui.button("You're in jail", f"{mins(self.jailed[x]['left'] / 60)} left"), icon=JAIL_ICON, on_click=self.jail_page)
+            mine.append((ui.button("You're in jail", f"{mins(self.jailed[x]['left'] / 60)} left", "§e"), JAIL_ICON, self.jail_page))
+        parking = getattr(self.plugin, "parking", None)
+        for cid in (parking.impounded(x) if parking is not None else []):
+            mine.append((ui.button("Get your car back", f"{parking.cars.cars[cid]['plate']} is in the impound", "§e"), "textures/ui/gsmp_mi_truck",
+                         lambda p, c=cid: parking.impound_page(p, c)))
+        mine.append((ui.button("My record", "Fines, arrests and court rulings"), SEARCH_ICON,
+                     lambda p: self.record_page(p, str(p.xuid), p.name, self.station)))
+        page.section("You")
+        page.card(rows=mine)
+        work = []
         uni = getattr(self.plugin, "uniforms", None)
         if uni is not None and self.role(x) in ("officer", "chief"):
             on = uni.on_shift(player)
-            form.add_button(ui.button("End my shift" if on else "Start my shift", "Take off the uniform" if on else "Put on the police uniform"),
-                            icon="textures/ui/gsmp_mi_shirt", on_click=lambda p: uni.end(p, "Shift over. Your own clothes are back.") if uni.on_shift(p) else uni.start(p, "police"))
-        form.add_button(ui.button("My fines", f"{len(fines)} unpaid · {money.fmt(owed)}" if fines else "Nothing to pay"), icon=FINE_ICON, on_click=self.my_fines)
-        parking = getattr(self.plugin, "parking", None)
-        for cid in (parking.impounded(x) if parking is not None else []):
-            form.add_button(ui.button("Get your car back", f"{parking.cars.cars[cid]['plate']} is in the impound", "§e"), icon="textures/ui/gsmp_mi_truck",
-                            on_click=lambda p, c=cid: parking.impound_page(p, c))
-        form.add_button(ui.button("Report a crime", "The police will look into it"), icon=WRITE_ICON, on_click=self.report_form)
-        form.add_button(ui.button("Wanted Board", f"{len(self.store.wanted())} wanted"), icon=WANTED_ICON, on_click=self.wanted_page)
-        form.add_button(ui.button("My record", "Fines, arrests and court rulings"), icon=SEARCH_ICON,
-                        on_click=lambda p: self.record_page(p, str(p.xuid), p.name, self.station))
+            work.append((ui.button("End my shift" if on else "Start my shift", "Take off the uniform" if on else "Put on the police uniform"),
+                         "textures/ui/gsmp_mi_shirt", lambda p: uni.end(p, "Shift over. Your own clothes are back.") if uni.on_shift(p) else uni.start(p, "police")))
         if self.is_officer(player):
-            form.add_button(ui.button("Officer tools", f"{len(self.store.reports())} open reports · {len(self.jailed)} in jail"), icon=ICON, on_click=self.officer)
+            work.append((ui.button("Officer tools", f"{len(self.store.reports())} open reports · {len(self.jailed)} in jail"), ICON, self.officer))
         if self.is_chief(player) and not self.is_staff(player):
-            form.add_button(ui.button("Officers (chief)", "Hire and fire officers"), icon=USERS_ICON, on_click=self.people)
+            work.append((ui.button("Officers (chief)", "Hire and fire officers"), USERS_ICON, self.people))
         if self.is_staff(player):
-            form.add_button(ui.button("Setup (staff)", "People, rules, furniture, places"), icon=SETTINGS_ICON, on_click=self.setup)
-        form.add_button(ui.button("Court", "File a case, your cases, rulings"), icon=COURT_ICON, on_click=lambda p: self.court(p))
+            work.append((ui.button("Setup (staff)", "People, rules, furniture, places"), SETTINGS_ICON, self.setup))
+        if work:
+            page.section("On duty")
+            page.card(rows=work)
         ui.close(form)
         player.send_form(form)
 

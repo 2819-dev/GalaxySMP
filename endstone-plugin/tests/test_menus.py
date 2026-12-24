@@ -62,7 +62,8 @@ ok(plain(f.title) == "Daily Reward" and "Streak" in plain(f.content) and "This w
 ok(any("Daily quests" in plain(b[0]) for b in f.buttons) and plain(f.buttons[-1][0]) == "Close", "daily reward: quests button and Close")
 pr.quests_menu(me)
 f = me.last
-ok("EASY" in plain(f.content) and "MEDIUM" in plain(f.content) and "HARD" in plain(f.content) and "/" in plain(f.content), "quests page shows three quests with numbers")
+qt = " ".join(plain(t) for t in getattr(f, "labels", []))
+ok("EASY" in qt and "MEDIUM" in qt and "HARD" in qt and "/" in qt, "quests page shows three quests with numbers")
 pr.achievements_menu(me)
 f = me.last
 ok("STILL TO EARN" in plain(f.content) and "[ ]" in plain(f.content), "achievements page lists what is left")

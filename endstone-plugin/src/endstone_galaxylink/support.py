@@ -9,6 +9,7 @@ import json
 import time
 
 from endstone.form import ModalForm, TextInput
+from endstone_galaxylink import ui
 
 COOLDOWN = 60   # seconds between requests from the same player
 
@@ -38,7 +39,7 @@ class Support:
             self.send(p, text)
 
         player.send_form(ModalForm(
-            title="§l§bAsk staff for help",
+            title=ui.title("Ask staff for help"),
             controls=[TextInput("Tell staff what you need. They'll see it on the website and in game.",
                                 "e.g. My items disappeared after I died", clean(" ".join(args), 500))],
             submit_button="Send to staff", on_submit=submit))

@@ -322,7 +322,7 @@ class Restaurants:
     def home(self, p, plot=None):
         self.expire()
         mine = [o for o in self.orders.values() if o["customer"] == str(p.xuid)]
-        form = ActionForm(title=ui.title("Restaurants", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("food", "Restaurants", "shop"), content=ui.page([ui.intro(
             "Eat out, cook, or sell your crops. Stand inside a restaurant to see its menu and order.")]))
         if plot is not None and self.may_own(p, plot):
             form.add_button(ui.button("Open a restaurant here", "Set up this plot as a restaurant"), icon="textures/ui/gsmp_mi_add",
@@ -347,7 +347,7 @@ class Restaurants:
         for r in rows[:30]:
             by = r.get("company_name") or r.get("owner_name", "?")
             lines.append(f"§f§l{r['name']}§r §7· {by}\n§8{len(r.get('menu') or [])} dishes · near {r.get('x', 0)}, {r.get('z', 0)}")
-        form = ActionForm(title=ui.title("Restaurants", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("food", "Restaurants", "shop"), content=ui.page(lines))
         ui.back(form, lambda p2: self.home(p2))
         p.send_form(form)
 
@@ -355,7 +355,7 @@ class Restaurants:
         lines = [ui.intro("Different foods fill different amounts. A full hunger bar is 20 (10 drumsticks).")]
         for k in guide_order():
             lines.append(f"§f{food_name(k)}§r  §a{FOODS[k][1]}§7 · {staying_power(k)}" + ("  §8(GalaxySMP dish)" if k in DISHES else "  §8(drink)" if k in DRINKS else ""))
-        form = ActionForm(title=ui.title("Food guide", "shop"), content=ui.page([lines[0], "\n".join(lines[1:])]))
+        form = ActionForm(title=ui.app_title("food", "Food guide", "shop"), content=ui.page([lines[0], "\n".join(lines[1:])]))
         ui.back(form, back)
         p.send_form(form)
 
@@ -363,7 +363,7 @@ class Restaurants:
         lines = [ui.intro("Cook these at a Cooking Stove (crafted from 5 iron, a furnace and 3 smooth stone). Put the ingredients anywhere in its grid. "
             "Flour, dough, cheese and other groceries come from stores and factories: they can't be crafted.")]
         lines.append("\n".join(f"§f§l{d[0]}§r §7· fills {d[1]}\n§8{recipe_text(k)}" for k, d in DISHES.items()))
-        form = ActionForm(title=ui.title("Kitchen guide", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("food", "Kitchen guide", "shop"), content=ui.page(lines))
         ui.back(form, back)
         p.send_form(form)
 
@@ -409,7 +409,7 @@ class Restaurants:
                 p2.send_message("§7Hire staff in /business > your company > Team with the job title Chef or Waiter.")
             self.owner_menu(p2, rest)
 
-        p.send_form(ModalForm(title=ui.title("Restaurant settings", "shop"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("food", "Restaurant settings", "shop"), controls=[
             Dropdown("Which business runs it? (its bank account gets the takings)", names, cur),
             TextInput("Name", "Galaxy Diner", r.get("name") or ""),
             Toggle("Open: customers can order", bool(r.get("open", True))),
@@ -423,7 +423,7 @@ class Restaurants:
         lines = [ui.intro(f"{r['name']}" + (f" · {r['company_name']}" if r.get("company_name") else "") + (" · §aOpen" if r.get("open") else " · §cClosed")),
                  "\n".join([ui.kv("Orders served", f"{r.get('sales', 0):,}"), ui.kv("Taken", money.exact(int(r.get("total", 0)))),
                             ui.kv("Waiter's cut", f"{r.get('cut', 0)}%"), ui.kv("On the menu", str(len(r.get("menu") or [])))])]
-        form = ActionForm(title=ui.title("Your restaurant", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("food", "Your restaurant", "shop"), content=ui.page(lines))
         form.add_button(ui.button("Orders", f"{len(waiting)} waiting" if waiting else "No orders right now"), icon="textures/ui/gsmp_mi_library",
                         on_click=lambda p2: self.orders_menu(p2, pid, {"chef", "waiter", "owner"}))
         form.add_button(ui.button("Menu", "Add dishes and set prices"), icon=ICON, on_click=lambda p2: self.menu_editor(p2, pid))
@@ -450,7 +450,7 @@ class Restaurants:
         r = self.rests.get(pid)
         if r is None or r["owner"] != str(p.xuid):
             return
-        form = ActionForm(title=ui.title("Close for good?", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("food", "Close for good?", "shop"), content=ui.page([ui.intro(
             f"{r['name']} and its menu are removed. Open orders are refunded.")]))
         form.add_button(ui.button("Yes, close it"), icon="textures/ui/gsmp_mi_close", on_click=lambda p2: (self.close_down(pid), ui.say(p2, "info", "Your restaurant is closed.")))
         ui.back(form, lambda p2: self.reopen(p2, pid))
@@ -461,7 +461,7 @@ class Restaurants:
         if r is None:
             return
         menu = r.get("menu") or []
-        form = ActionForm(title=ui.title("Menu", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("food", "Menu", "shop"), content=ui.page([ui.intro(
             "Tap a dish to change its price or take it off. Your staff cook and serve them." if menu else "The menu is empty. Add a dish.")]))
         if len(menu) < MAX_MENU:
             form.add_button(ui.button("Add a dish"), icon="textures/ui/gsmp_mi_add", on_click=lambda p2: self.dish_form(p2, pid, None))
@@ -509,7 +509,7 @@ class Restaurants:
                     menu.append(row)
             self.save()
             self.menu_editor(p2, pid)
-        p.send_form(ModalForm(title=ui.title("Edit dish" if m else "Add a dish", "shop"), controls=controls,
+        p.send_form(ModalForm(title=ui.app_title("food", "Edit dish" if m else "Add a dish", "shop"), controls=controls,
                               submit_button="Save", on_submit=submit))
 
     def history(self, p, pid):
@@ -521,7 +521,7 @@ class Restaurants:
         for h in rows[:40]:
             lines.append(f"§f{h['what']}§r §7to {h['customer']}§r  §a{money.exact(h['total'])}§r\n§8served by {h['by']}"
                          + (f" · tip {money.exact(h['tip'])}" if h.get("tip") else ""))
-        form = ActionForm(title=ui.title("Sales history", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("food", "Sales history", "shop"), content=ui.page(lines))
         ui.back(form, lambda p2: self.reopen(p2, pid))
         p.send_form(form)
 
@@ -534,7 +534,7 @@ class Restaurants:
         intro = f"You work at {r['name']}: {names}."
         if "waiter" in jobs and r.get("cut"):
             intro += f" You earn {r['cut']}% of every bill you serve, plus tips."
-        form = ActionForm(title=ui.title(r["name"], "shop"), content=ui.page([ui.intro(intro)]))
+        form = ActionForm(title=ui.app_title("food", r["name"], "shop"), content=ui.page([ui.intro(intro)]))
         form.add_button(ui.button("Orders", f"{n} waiting" if n else "No orders right now"), icon="textures/ui/gsmp_mi_library",
                         on_click=lambda p2: self.orders_menu(p2, pid, jobs))
         if "chef" in jobs:
@@ -550,7 +550,7 @@ class Restaurants:
     def orders_menu(self, p, pid, jobs):
         self.expire()
         rows = sorted((o for o in self.orders.values() if o["plot"] == pid), key=lambda o: o["t"])
-        form = ActionForm(title=ui.title("Orders", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("food", "Orders", "shop"), content=ui.page([ui.intro(
             "Oldest first. Chefs cook and mark an order ready; a waiter brings it to the customer." if rows else "No orders right now.")]))
         for o in rows[:30]:
             state = "§aReady to serve" if o["status"] == "ready" else "Cooking"
@@ -567,7 +567,7 @@ class Restaurants:
         lines = [ui.intro(f"For {who_for(o)}"), "\n".join(
             [ui.kv(food_name(l["item"]), f"x{l['n']}") for l in o["lines"]] + [ui.kv("Bill", money.exact(o["total"]))]
             + ([ui.kv("Tip", money.exact(o["tip"]))] if o.get("tip") else []))]
-        form = ActionForm(title=ui.title("Order", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("food", "Order", "shop"), content=ui.page(lines))
         if "chef" in jobs and o["status"] != "ready":
             form.add_button(ui.button("Mark ready", "Tell the waiters it's cooked"), icon="textures/ui/gsmp_mi_add",
                             on_click=lambda p2: self.mark_ready(p2, oid, jobs))
@@ -675,7 +675,7 @@ class Restaurants:
             lines.append("§7Nothing on the menu yet.")
         else:
             lines.append("§7Pick a dish. You pay now; a waiter brings it to your table.")
-        form = ActionForm(title=ui.title(r["name"], "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("food", r["name"], "shop"), content=ui.page(lines))
         if r.get("open"):
             for m in menu:
                 form.add_button(ui.button(f"{food_name(m['item'])} · {money.exact(m['price'])}", fills(m["item"])),
@@ -703,7 +703,7 @@ class Restaurants:
             if tip is None:
                 return ui.say(p2, "bad", "A tip is a number like 2 or 5.50 (or leave it empty).")
             self.place_order(p2, pid, item, n, tip)
-        p.send_form(ModalForm(title=ui.title(food_name(item), "shop"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("food", food_name(item), "shop"), controls=[
             TextInput(f"How many? ({money.exact(m['price'])} each · {fills(item).lower()})", "1", "1"),
             TextInput("Tip for your waiter ($, optional)", "e.g. 2", ""),
         ], submit_button="Order", on_submit=submit))
@@ -740,7 +740,7 @@ class Restaurants:
     def my_orders(self, p):
         self.expire()
         mine = sorted((o for o in self.orders.values() if o["customer"] == str(p.xuid)), key=lambda o: o["t"])
-        form = ActionForm(title=ui.title("My orders", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("food", "My orders", "shop"), content=ui.page([ui.intro(
             "Tap an order that's still cooking to cancel it (you get your money back)." if mine else "No orders right now.")]))
         for o in mine:
             r = self.rests.get(o["plot"]) or {}
@@ -797,7 +797,7 @@ class Restaurants:
         rows = sorted(self.open_requests(), key=lambda q: -q["each"])
         key, _ = self.buyer_key(p)
         mine = [q for q in self.requests.values() if q["by_xuid"] == str(p.xuid)]
-        form = ActionForm(title=ui.title("Farmers Market", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("food", "Farmers Market", "shop"), content=ui.page([ui.intro(
             "Restaurants and stores buy crops here. Sell from your inventory and get paid at once. Best prices first."
             if rows else "Nobody is buying crops right now. Post a request to buy some yourself.")]))
         form.add_button(ui.button("Buy crops", "Post what you want and your price"), icon="textures/ui/gsmp_mi_add", on_click=lambda p2: self.request_form(p2))
@@ -837,7 +837,7 @@ class Restaurants:
                                   "by_xuid": str(p2.xuid), "by_name": name, "t": time.time()}
             self.save_requests()
             ui.say(p2, "good", f"Posted: buying {want:,} {CROPS[item]} at {money.exact(each)} each. {money.exact(cost)} is set aside for it.")
-        p.send_form(ModalForm(title=ui.title("Buy crops", "shop"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("food", "Buy crops", "shop"), controls=[
             Dropdown(f"What do you want? (buying for {name})", [CROPS[k] for k in crops], 0),
             TextInput("Price each ($)", "e.g. 0.50", ""),
             TextInput("How many?", "e.g. 64", "64"),
@@ -866,7 +866,7 @@ class Restaurants:
 
     def my_requests(self, p):
         mine = sorted((q for q in self.requests.values() if q["by_xuid"] == str(p.xuid)), key=lambda q: -q["t"])
-        form = ActionForm(title=ui.title("My requests", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("food", "My requests", "shop"), content=ui.page([ui.intro(
             "Tap a request to collect what farmers sold you, or to cancel it (you get back the money not spent).")]))
         for q in mine[:30]:
             name = CROPS.get(q["item"], money.pretty_id(q["item"]))
@@ -879,7 +879,7 @@ class Restaurants:
         q = self.requests.get(rid)
         if q is None:
             return
-        form = ActionForm(title=ui.title(CROPS.get(q["item"], "Request"), "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("food", CROPS.get(q["item"], "Request"), "shop"), content=ui.page([ui.intro(
             f"Bought {q['got']:,} of {q['want']:,} at {money.exact(q['each'])} each. {q['pantry']:,} waiting to collect.")]))
         if q["pantry"]:
             form.add_button(ui.button("Collect", f"{q['pantry']:,} into your inventory"), icon="textures/ui/gsmp_mi_add",
@@ -892,7 +892,7 @@ class Restaurants:
 
     def pantry(self, p, key, back):
         rows = [q for q in self.requests.values() if q["key"] == key and q["pantry"] > 0]
-        form = ActionForm(title=ui.title("Pantry", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("food", "Pantry", "shop"), content=ui.page([ui.intro(
             "Crops farmers sold to this restaurant. Tap to take them to the kitchen." if rows else "The pantry is empty.")]))
         for q in rows:
             form.add_button(ui.button(CROPS.get(q["item"], money.pretty_id(q["item"])), f"{q['pantry']:,} to collect"),

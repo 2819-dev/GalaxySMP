@@ -13718,9 +13718,9 @@
        }
       },
       {
-       "icon_phone": {
+       "icon_hotels": {
         "type": "image",
-        "texture": "textures/ui/gsmp_app_phone_tile",
+        "texture": "textures/ui/gsmp_app_hotels_tile",
         "size": [
          16,
          16
@@ -13734,7 +13734,145 @@
          },
          {
           "binding_type": "view",
-          "source_property_name": "(not ((#title_text - '§p§h§0') = #title_text))",
+          "source_property_name": "(not ((#title_text - '§p§h§1') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_parking": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_parking_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§2') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_fire": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_fire_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§3') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_food": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_food_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§4') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_register": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_register_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§7') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_towns": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_towns_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§f') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_editor": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_editor_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§v') = #title_text))",
           "target_property_name": "#visible"
          }
         ]
@@ -13767,7 +13905,7 @@
          },
          {
           "binding_type": "view",
-          "source_property_name": "(not (not ((#title_text - '§p§w§1') = #title_text)))",
+          "source_property_name": "((not (not ((#title_text - '§p§w§1') = #title_text))) and (not (not ((#title_text - '§p§h§0') = #title_text))))",
           "target_property_name": "#visible"
          }
         ],
@@ -13806,7 +13944,7 @@
          },
          {
           "binding_type": "view",
-          "source_property_name": "(not ((#title_text - '§p§w§1') = #title_text))",
+          "source_property_name": "((not ((#title_text - '§p§w§1') = #title_text)) or (not ((#title_text - '§p§h§0') = #title_text)))",
           "target_property_name": "#visible"
          }
         ],
@@ -13841,6 +13979,342 @@
      "bindings": [
       {
        "binding_name": "#form_text"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(not (not ((#form_text - '§p§k') = #form_text)))",
+       "target_property_name": "#visible"
+      }
+     ]
+    }
+   },
+   {
+    "info": {
+     "type": "stack_panel",
+     "orientation": "vertical",
+     "size": [
+      "100%",
+      "100%c"
+     ],
+     "controls": [
+      {
+       "pad0": {
+        "type": "panel",
+        "size": [
+         "100%",
+         4
+        ]
+       }
+      },
+      {
+       "info_bank": {
+        "type": "stack_panel",
+        "orientation": "vertical",
+        "size": [
+         "100%",
+         "100%c"
+        ],
+        "controls": [
+         {
+          "top": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_ap_bank_card_top",
+           "size": [
+            "100%",
+            9
+           ],
+           "bilinear": true
+          }
+         },
+         {
+          "mid": {
+           "type": "panel",
+           "size": [
+            "100%",
+            "100%c"
+           ],
+           "controls": [
+            {
+             "bg": {
+              "type": "image",
+              "texture": "textures/ui/gsmp_ap_bank_card_mid",
+              "size": [
+               "100%",
+               "100%sm"
+              ],
+              "bilinear": true,
+              "layer": 1
+             }
+            },
+            {
+             "text": {
+              "type": "label",
+              "text": "#form_text",
+              "color": [
+               1,
+               1,
+               1
+              ],
+              "font_scale_factor": 0.9,
+              "text_alignment": "left",
+              "size": [
+               "100% - 20px",
+               "default"
+              ],
+              "max_size": [
+               "100% - 20px",
+               "default"
+              ],
+              "font_type": "smooth",
+              "shadow": false,
+              "offset": [
+               10,
+               0
+              ],
+              "layer": 2,
+              "bindings": [
+               {
+                "binding_name": "#form_text"
+               }
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "bot": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_ap_bank_card_bot",
+           "size": [
+            "100%",
+            9
+           ],
+           "bilinear": true
+          }
+         }
+        ],
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§w§1') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "info_biz": {
+        "type": "stack_panel",
+        "orientation": "vertical",
+        "size": [
+         "100%",
+         "100%c"
+        ],
+        "controls": [
+         {
+          "top": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_ap_biz_card_top",
+           "size": [
+            "100%",
+            9
+           ],
+           "bilinear": true
+          }
+         },
+         {
+          "mid": {
+           "type": "panel",
+           "size": [
+            "100%",
+            "100%c"
+           ],
+           "controls": [
+            {
+             "bg": {
+              "type": "image",
+              "texture": "textures/ui/gsmp_ap_biz_card_mid",
+              "size": [
+               "100%",
+               "100%sm"
+              ],
+              "bilinear": true,
+              "layer": 1
+             }
+            },
+            {
+             "text": {
+              "type": "label",
+              "text": "#form_text",
+              "color": [
+               1,
+               1,
+               1
+              ],
+              "font_scale_factor": 0.9,
+              "text_alignment": "left",
+              "size": [
+               "100% - 20px",
+               "default"
+              ],
+              "max_size": [
+               "100% - 20px",
+               "default"
+              ],
+              "font_type": "smooth",
+              "shadow": false,
+              "offset": [
+               10,
+               0
+              ],
+              "layer": 2,
+              "bindings": [
+               {
+                "binding_name": "#form_text"
+               }
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "bot": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_ap_biz_card_bot",
+           "size": [
+            "100%",
+            9
+           ],
+           "bilinear": true
+          }
+         }
+        ],
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§w§2') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "info_site": {
+        "type": "stack_panel",
+        "orientation": "vertical",
+        "size": [
+         "100%",
+         "100%c"
+        ],
+        "controls": [
+         {
+          "top": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_ap_site_card_top",
+           "size": [
+            "100%",
+            9
+           ],
+           "bilinear": true
+          }
+         },
+         {
+          "mid": {
+           "type": "panel",
+           "size": [
+            "100%",
+            "100%c"
+           ],
+           "controls": [
+            {
+             "bg": {
+              "type": "image",
+              "texture": "textures/ui/gsmp_ap_site_card_mid",
+              "size": [
+               "100%",
+               "100%sm"
+              ],
+              "bilinear": true,
+              "layer": 1
+             }
+            },
+            {
+             "text": {
+              "type": "label",
+              "text": "#form_text",
+              "color": [
+               1,
+               1,
+               1
+              ],
+              "font_scale_factor": 0.9,
+              "text_alignment": "left",
+              "size": [
+               "100% - 20px",
+               "default"
+              ],
+              "max_size": [
+               "100% - 20px",
+               "default"
+              ],
+              "font_type": "smooth",
+              "shadow": false,
+              "offset": [
+               10,
+               0
+              ],
+              "layer": 2,
+              "bindings": [
+               {
+                "binding_name": "#form_text"
+               }
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "bot": {
+           "type": "image",
+           "texture": "textures/ui/gsmp_ap_site_card_bot",
+           "size": [
+            "100%",
+            9
+           ],
+           "bilinear": true
+          }
+         }
+        ],
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§w§3') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      }
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_text"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(not ((#form_text - '§p§k') = #form_text))",
+       "target_property_name": "#visible"
       }
      ]
     }
@@ -19240,6 +19714,468 @@
          {
           "binding_type": "view",
           "source_property_name": "(not ((#title_text - '§p§h§i') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_hotels": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_hotels_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§1') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_hotels": {
+        "type": "label",
+        "text": "Hotels",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§1') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_parking": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_parking_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§2') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_parking": {
+        "type": "label",
+        "text": "Parking",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§2') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_fire": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_fire_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§3') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_fire": {
+        "type": "label",
+        "text": "Fire Dept.",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§3') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_food": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_food_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§4') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_food": {
+        "type": "label",
+        "text": "Restaurants",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§4') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_register": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_register_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§7') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_register": {
+        "type": "label",
+        "text": "Register",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§7') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_towns": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_towns_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§f') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_towns": {
+        "type": "label",
+        "text": "Towns",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§f') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "icon_editor": {
+        "type": "image",
+        "texture": "textures/ui/gsmp_app_editor_tile",
+        "size": [
+         16,
+         16
+        ],
+        "bilinear": true,
+        "offset": [
+         4,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§v') = #title_text))",
+          "target_property_name": "#visible"
+         }
+        ]
+       }
+      },
+      {
+       "name_editor": {
+        "type": "label",
+        "text": "Editor",
+        "color": [
+         1,
+         1,
+         1
+        ],
+        "font_scale_factor": 0.85,
+        "text_alignment": "left",
+        "size": [
+         "100% - 26px",
+         9
+        ],
+        "max_size": [
+         "100% - 26px",
+         9
+        ],
+        "font_type": "smooth",
+        "shadow": false,
+        "offset": [
+         24,
+         0
+        ],
+        "anchor_from": "left_middle",
+        "anchor_to": "left_middle",
+        "bindings": [
+         {
+          "binding_name": "#title_text"
+         },
+         {
+          "binding_type": "view",
+          "source_property_name": "(not ((#title_text - '§p§h§v') = #title_text))",
           "target_property_name": "#visible"
          }
         ]

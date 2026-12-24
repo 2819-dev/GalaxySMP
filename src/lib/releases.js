@@ -2418,6 +2418,15 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
 - **Fixed:** a Community message that couldn't be sent is kept so you can fix it, Biz no longer shows two Start buttons, and the clock shows US Eastern time.
 - **Needs the update:** this uses **icons pack 1.85.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.192.0**.`,
   },
+  {
+    id: "2026-12-24-every-menu-in-the-phone",
+    title: "Every menu now looks like an app",
+    body: `All the menus in the game got the same new look as the phone apps.
+- **One look everywhere:** every menu opens on your phone screen, with a big title, its details in a card, and rows you can tap. Hotels, Parking, the Fire Department, Restaurants, Cash Registers, Towns, the Editor and Biz pages (malls, factories, construction) each show their own app icon.
+- **New layouts:** **Cars**, the **DMV**, the **Police**, **My Plot**, **Pets** and **Daily Quests** now work like Bank and Biz: the important number at the top (your license, fines to pay, your plot, quests done), round quick buttons, and lists in cards.
+- **Still the same:** what each menu does hasn't changed. The Main Menu keeps its own full-screen look.
+- **Needs the update:** this uses **icons pack 1.86.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.193.0**.`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 

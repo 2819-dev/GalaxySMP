@@ -204,7 +204,8 @@ HOME_ICONS = {"gps": "map-pin", "delivery": "package", "camera": "camera", "note
               "menu": "layout-grid", "jobs": "briefcase", "cars": "car", "homes": "house", "plot": "building", "shop": "store",
               "mail": "mail", "friends": "users", "quests": "list-checks", "pets": "paw-print", "events": "party-popper",
               "games": "gamepad-2", "news": "newspaper", "profile": "user", "help": "circle-question-mark", "staff": "shield",
-              "police": "shield-check", "dmv": "id-card", "phone": "smartphone"}
+              "police": "shield-check", "dmv": "id-card", "phone": "smartphone",
+              "hotels": "bed", "parking": "car", "fire": "flame", "food": "cookie", "register": "coins", "towns": "castle", "editor": "blocks"}
 
 
 def phone_window(name, top, bg):

@@ -319,7 +319,7 @@ class Registers:
             if c and reg["rule"] == "cashier":
                 p2.send_message("§7Hire cashiers in /business > your company > Team, with the job title Cashier.")
 
-        p.send_form(ModalForm(title=ui.title("Set up the register" if new else "Register settings", "shop"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("register", "Set up the register" if new else "Register settings", "shop"), controls=[
             Dropdown("Which business runs this checkout?", names, current),
             TextInput("Name (shown to customers)", "Checkout", r.get("name") or "Checkout"),
             Dropdown("Who can ring up sales (needs a business)", [t for _, t in RULES], rule_i),
@@ -334,7 +334,7 @@ class Registers:
         lines = [ui.intro(f"{r['name']}" + (f" · {r['company_name']} ({r['ticker']})" if r.get("company") else " · your shop")),
                  "\n".join([ui.kv("Sales", f"{r.get('sales', 0):,}"), ui.kv("Taken", money.exact(int(r.get("total", 0)))),
                             ui.kv("Cashier's cut", f"{r.get('cut', 0)}%"), ui.kv("Items for sale", str(len(self.products(r))))])]
-        form = ActionForm(title=ui.title("Cash Register", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("register", "Cash Register", "shop"), content=ui.page(lines))
         form.add_button(ui.button("Ring up a sale", "Bill a customer standing nearby"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p2: self.ring_form(p2, k))
         form.add_button(ui.button("Sales history", f"The last {len(r.get('history') or [])} sales, with receipts"), icon="textures/ui/gsmp_mi_library",
                         on_click=lambda p2: self.history(p2, k))
@@ -353,7 +353,7 @@ class Registers:
         lines = [ui.intro(f"{r['name']}: every sale rung up here, by cashier.")]
         lines.append("\n".join(ui.kv(b["name"], f"{b['sales']:,} sales · {money.exact(b['total'])} · earned {money.exact(b.get('earned', 0))}") for b in rows[:20])
                      or "§7No sales yet.")
-        form = ActionForm(title=ui.title("Sales by cashier", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("register", "Sales by cashier", "shop"), content=ui.page(lines))
         ui.back(form, lambda p2: self.owner_menu(p2, k))
         p.send_form(form)
 
@@ -367,7 +367,7 @@ class Registers:
         for h in rows[:40]:
             by = f" · {h['by']}" if h.get("by") else ""
             lines.append(f"§f{h['what']}§r §7to {h['customer']}§r  §a{money.exact(h['total'])}§r\n§8{when_text(h['t'])} · {how.get(h['kind'], h['kind'])}{by}")
-        form = ActionForm(title=ui.title("Sales history", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("register", "Sales history", "shop"), content=ui.page(lines))
         ui.back(form, lambda p2: self.owner_menu(p2, k))
         p.send_form(form)
 
@@ -430,7 +430,7 @@ class Registers:
         intro = f"You work at {r['company_name']}: {names}."
         if "cashier" in jobs and r.get("cut"):
             intro += f" You earn {r['cut']}% of every sale you ring up."
-        form = ActionForm(title=ui.title(r["name"], "shop"), content=ui.page([ui.intro(intro)]))
+        form = ActionForm(title=ui.app_title("register", r["name"], "shop"), content=ui.page([ui.intro(intro)]))
         if "cashier" in jobs:
             form.add_button(ui.button("Ring up a sale", "Bill a customer standing nearby"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p2: self.ring_form(p2, k))
         self.job_buttons(form, k, jobs)
@@ -460,7 +460,7 @@ class Registers:
             return
         sc = self.plugin.shopchests
         rows = sorted(self.shelves(r), key=lambda x: x[1]["stock"] // max(1, x[1]["amount"]))
-        form = ActionForm(title=ui.title("Restock shelves", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("register", "Restock shelves", "shop"), content=ui.page([ui.intro(
             "Tap an item to put every one you carry into its shop chest. The stock belongs to the shop owner." if rows else "This shop has no shop chests yet.")]))
         for sid, s in rows[:40]:
             have = self.plugin.shop.count(p, s["item"])
@@ -496,7 +496,7 @@ class Registers:
             here = self.plugin.plots.at_player(q)
             if here and here["id"] == plot["id"]:
                 people.append(q)
-        form = ActionForm(title=ui.title("Security", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("register", "Security", "shop"), content=ui.page([ui.intro(
             "Pick someone to move just outside the shop. Use it for players who are causing trouble." if people else "Nobody else is in the shop right now.")]))
         for q in people[:30]:
             form.add_button(ui.button(q.name, "Ask to leave"), on_click=lambda p2, uid=q.unique_id: self.ask_to_leave(p2, k, uid))
@@ -565,7 +565,7 @@ class Registers:
         self.expire()
         goods = self.delivery_goods(cid)
         name = next((r.get("company_name") for r in self.regs.values() if str(r.get("company")) == str(cid)), "this business")
-        form = ActionForm(title=ui.title("Order for delivery", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("register", "Order for delivery", "shop"), content=ui.page([ui.intro(
             f"Pick something from {name}. You pay now; a courier brings it to you. If nobody delivers it within 24 hours, you get your money back."
             if goods else "Nothing is for sale for delivery right now."), ui.kv("Your balance", self.eco.balance_text(p))]))
         sc = self.plugin.shopchests
@@ -591,7 +591,7 @@ class Registers:
             except (ValueError, IndexError, TypeError):
                 return
             self.place_order(p2, k, sid, times)
-        p.send_form(ModalForm(title=ui.title("Order for delivery", "shop"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("register", "Order for delivery", "shop"), controls=[
             TextInput(f"How many? ({s['amount']} {self.plugin.shopchests.item_name(s)} for {money.exact(s['price'])} each time)", "1", "1")],
             submit_button="Order", on_submit=submit))
 
@@ -629,7 +629,7 @@ class Registers:
         waiting = [o for o in self.orders.values() if o["company"] == r["company"] and o["status"] == "waiting"]
         mine = [o for o in self.orders.values() if o.get("courier") == str(p.xuid) and o["status"] == "out"]
         fee = lambda o: f" · you earn {money.exact(o['fee'])}" if o["fee"] else ""
-        form = ActionForm(title=ui.title("Deliveries", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("register", "Deliveries", "shop"), content=ui.page([ui.intro(
             "Pick up an order, then find the customer and hand it over (be within 6 blocks of them)." if waiting or mine else "No orders right now.")]))
         for o in sorted(mine, key=lambda o: o["t"]):
             form.add_button(ui.button(f"Hand over: {o['label']}", f"To {o['customer_name']}{fee(o)}"), icon="textures/ui/gsmp_mi_send",
@@ -661,7 +661,7 @@ class Registers:
     def my_orders(self, p, back=None):
         """/business: deliveries to hand over (couriers) and your own orders (customers)."""
         carry, mine = self.courier_orders(p.xuid), self.customer_orders(p.xuid)
-        form = ActionForm(title=ui.title("Deliveries", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("register", "Deliveries", "shop"), content=ui.page([ui.intro(
             "Orders you're delivering, and orders on their way to you." if carry or mine else "No deliveries right now.")]))
         for o in carry:
             form.add_button(ui.button(f"Hand over: {o['label']}", f"To {o['customer_name']}"), icon="textures/ui/gsmp_mi_send",
@@ -795,7 +795,7 @@ class Registers:
                 bill = {"kind": "custom", "total": cents, "label": str(v[4]).strip()[:40] or "Custom sale"}
             self.send_bill(p2, customer, k, bill)
 
-        p.send_form(ModalForm(title=ui.title("Ring up a sale", "shop"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("register", "Ring up a sale", "shop"), controls=[
             Dropdown("Customer", [q.name for q in people], 0),
             Dropdown("What are they buying?", options, 0),
             TextInput("How many trades (items from this shop)", "1", "1"),
@@ -821,7 +821,7 @@ class Registers:
         shop = r.get("company_name") or f"{r['owner_name']}'s shop"
         lines = [ui.intro(f"{bill['cashier_name']} at {shop} rang up:"),
                  "\n".join([ui.kv(bill["label"], money.exact(bill["total"])), ui.kv("Your balance", self.eco.balance_text(customer))])]
-        form = ActionForm(title=ui.title(f"Pay {money.exact(bill['total'])}?", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("register", f"Pay {money.exact(bill['total'])}?", "shop"), content=ui.page(lines))
         form.add_button(ui.button("Pay", money.exact(bill["total"])), icon="textures/ui/gsmp_mi_coins", on_click=lambda p2: self.pay(p2))
         form.add_button(ui.button("No thanks", "Decline the bill"), icon=ui.CLOSE_ICON, on_click=lambda p2: self.decline(p2))
         customer.send_form(form)
@@ -968,7 +968,7 @@ class Registers:
         b_total, b_items, _ = bk.summary(p.xuid, r["plot"]) if bk else (0, 0, [])
         if b_items and not r.get("self", True):
             lines.append(f"§7Your basket: {b_items} items, {money.exact(b_total)}. Ask a cashier to ring it up.")
-        form = ActionForm(title=ui.title(shop, "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("register", shop, "shop"), content=ui.page(lines))
         if b_items and r.get("self", True):
             form.add_button(ui.button("§aPay for your basket", f"{b_items} items · {money.exact(b_total)}"), icon="textures/ui/gsmp_mi_coins",
                             on_click=lambda p2: self.pay_basket(p2, k))

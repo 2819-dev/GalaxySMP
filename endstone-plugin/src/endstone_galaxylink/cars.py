@@ -676,30 +676,37 @@ class Cars:
         self.menu(sender)
 
     def menu(self, player):
+        # 2.193: the Cars app: your license at the top, quick buttons, then your cars as rows in a card
         mine, keyed = self.mine(player.xuid), self.keyed(player.xuid)
-        lines = [ui.intro("Your cars. Bring one to you, lock it, or share a key."),
-                 ui.kv("Driver's license", self.license_line(player.xuid)) + "\n" + ui.kv("Cars", f"{len(mine)}/{MAX_CARS}")]
-        if not mine:
-            lines.append("§7You don't have a car yet. Cars are sold at the §fDMV§7, along with driver's licenses.")
-        if keyed:
-            lines.append(ui.section("Keys you have") + "\n" + "\n".join(
-                f"§f{car_name(self.cars[c])} §7{self.cars[c]['plate']}, {self.cars[c].get('name', '')}'s" for c in keyed))
-        form = ActionForm(title=ui.app_title("cars", "My Cars", "home"), content=ui.page(lines))
-        for cid in mine:
-            car = self.cars[cid]
-            state = ("§cImpounded§8" if car.get("impound") else "§cCrashed§8" if car.get("broken") else "Out" if cid in self.out else "In the garage") + f" · fuel {fuel_of(car):.0f}%"
-            form.add_button(ui.button(f"{car_name(car)}", f"{car['plate']} · {state}"), icon=ICON, on_click=lambda p, c=cid: self.car_page(p, c))
-        form.add_button(ui.button("Insurance", "Cover for crashes, or sell it as a company"), icon="textures/ui/gsmp_mi_shield", on_click=self.insurance)
+        form = ActionForm(title=ui.app_title("cars", "My Cars", "home"), content="Bring a car, lock it, or share a key")
+        page = ui.Page(form)
+        page.hero(["§7Driver's license", f"§7Cars §f{len(mine)}/{MAX_CARS}"], big=f"§l{self.license_line(player.xuid)}")
         freight = getattr(self.plugin, "freight", None)
+        parking = getattr(self.plugin, "parking", None)
+        page.quick("Insurance", "shield", self.insurance)
+        if parking is not None and parking.lots:
+            page.quick("Parking", "map", parking.find)
+        if freight is not None:
+            page.quick("Freight", "package", freight.board)
+        if self.at_dmv(player) or player.is_op:
+            page.quick("DMV", "id-card", self.dmv)
+        page.section("My cars")
+        if mine:
+            rows = []
+            for cid in mine:
+                car = self.cars[cid]
+                state = ("§cImpounded§7" if car.get("impound") else "§cCrashed§7" if car.get("broken") else "Out" if cid in self.out
+                         else "In the garage") + f" · fuel {fuel_of(car):.0f}%"
+                rows.append((ui.button(car_name(car), f"{car['plate']} · {state}"), ICON, lambda p, c=cid: self.car_page(p, c)))
+            page.card(rows=rows)
+        else:
+            page.card(["§fYou don't have a car yet.", "§7Cars and driver's licenses are", "§7sold at the DMV."])
+        if keyed:
+            page.section("Keys you have")
+            page.card([f"§f{car_name(self.cars[c])} §7{self.cars[c]['plate']}, {self.cars[c].get('name', '')}'s" for c in keyed])
         if freight is not None:
             n = sum(1 for j in freight.jobs.values() if not j.get("driver"))
-            form.add_button(ui.button("Freight jobs", f"{n} open · drive goods between businesses"), icon="textures/ui/gsmp_mi_truck",
-                            on_click=freight.board)
-        parking = getattr(self.plugin, "parking", None)
-        if parking is not None and parking.lots:
-            form.add_button(ui.button("Find parking", "Garages and meters, closest first"), icon="textures/ui/gsmp_mi_map", on_click=parking.find)
-        if self.at_dmv(player) or player.is_op:
-            form.add_button(ui.button("DMV", "Licenses, buying and selling cars"), icon=LICENSE_ICON, on_click=self.dmv)
+            page.line(f"§7{n} freight job{'s' if n != 1 else ''} open: drive goods between businesses.")
         ui.close(form)
         player.send_form(form)
 
@@ -835,48 +842,48 @@ class Cars:
         self.dmv(sender)
 
     def dmv(self, player):
+        # 2.193: the DMV app: your papers at the top, quick buttons, your cars, then businesses you can open
         mine = self.mine(player.xuid)
-        lines = [ui.intro("Department of Motor Vehicles: driver's licenses, car sales and registration."),
-                 ui.kv("ID", f"§fNo. {self.id_number(player.xuid)}" if self.id_number(player.xuid) else "§7None") + "\n" + ui.kv("Driver's license", self.license_line(player.xuid)) + "\n" + ui.kv("Your cars", f"{len(mine)}/{MAX_CARS}")]
-        form = ActionForm(title=ui.app_title("dmv", "DMV", "money"), content=ui.page(lines))
+        idn = self.id_number(player.xuid)
+        form = ActionForm(title=ui.app_title("dmv", "DMV", "money"), content="Licenses, car sales and registration")
+        page = ui.Page(form)
+        page.hero(["§7Driver's license", f"§7ID §f{'No. ' + str(idn) if idn else 'none yet'}§7  ·  cars §f{len(mine)}/{MAX_CARS}"],
+                  big=f"§l{self.license_line(player.xuid)}")
         if getattr(self.plugin, "govrecords", None) is not None:
-            have = self.id_number(player.xuid)
-            form.add_button(ui.button("My ID" if have else "Get an ID", f"No. {have}" if have else "For a license, a company or a loan"), icon=LICENSE_ICON, on_click=self.id_page)
-        form.add_button(ui.button("Driver's license", "Needed to drive any car" if not self.license(player.xuid) else "See your license"),
-                        icon=LICENSE_ICON, on_click=self.license_page)
-        form.add_button(ui.button("Buy a car", "Cars, pickups and trucks"), icon=ICON, on_click=self.showroom)
+            page.quick("My ID" if idn else "Get ID", "id-card", self.id_page)
+        page.quick("License", "file-text", self.license_page)
+        page.quick("Buy a car", "car", self.showroom)
+        page.quick("Insurance", "shield", self.insurance)
         parking = getattr(self.plugin, "parking", None)
-        for cid in (parking.impounded(player.xuid) if parking is not None else []):
-            form.add_button(ui.button("Get your car back", f"{self.cars[cid]['plate']} is in the impound", "§e"), icon="textures/ui/gsmp_mi_truck",
-                            on_click=lambda p, c=cid: parking.impound_page(p, c))
+        rows = [(ui.button("Get your car back", f"{self.cars[cid]['plate']} is in the impound", "§e"), "textures/ui/gsmp_mi_truck",
+                 lambda p, c=cid: parking.impound_page(p, c)) for cid in (parking.impounded(player.xuid) if parking is not None else [])]
         fix = [c for c in mine if self.cars[c].get("broken") and self.cars[c].get("at_dmv")]
         if fix:
-            form.add_button(ui.button("Repairs", f"{len(fix)} car{'s' if len(fix) != 1 else ''} waiting to be fixed", "§e"),
-                            icon="textures/ui/gsmp_mi_build", on_click=self.repairs)
+            rows.append((ui.button("Repairs", f"{len(fix)} car{'s' if len(fix) != 1 else ''} waiting to be fixed", "§e"),
+                         "textures/ui/gsmp_mi_build", self.repairs))
         if mine:
-            form.add_button(ui.button("Registration", "Repaint, custom plate, sell back"), icon=KEY_ICON, on_click=self.registration)
-        form.add_button(ui.button("Insurance", "Galaxy Insurance and company plans"), icon="textures/ui/gsmp_mi_shield", on_click=self.insurance)
-        stations = getattr(self.plugin, "fuel", None)
-        if stations is not None:
-            form.add_button(ui.button("Open a gas station", f"Buy a Fuel Pump · {money.fmt(stations.PUMP_PRICE)}"), icon="textures/ui/gsmp_mi_fuel",
-                            on_click=stations.buy_pump)
-        tuning = getattr(self.plugin, "tuning", None)
-        if tuning is not None:
-            form.add_button(ui.button("Open a tuning shop", f"Buy a Tuning Station · {money.fmt(tuning.STATION_PRICE)}"),
-                            icon="textures/ui/gsmp_mi_wrench", on_click=tuning.buy_station)
-        dealers = getattr(self.plugin, "dealers", None)
-        if dealers is not None:
-            form.add_button(ui.button("Open a car dealership", f"Buy a Dealer Desk · {money.fmt(dealers.DESK_PRICE)}"),
-                            icon="textures/ui/gsmp_mi_store", on_click=dealers.buy_desk)
+            rows.append((ui.button("Registration", "Repaint, custom plate, sell back"), KEY_ICON, self.registration))
+        if rows:
+            page.section("Your cars")
+            page.card(rows=rows)
+        biz = []
+        stations, tuning, dealers = getattr(self.plugin, "fuel", None), getattr(self.plugin, "tuning", None), getattr(self.plugin, "dealers", None)
         freight = getattr(self.plugin, "freight", None)
+        if stations is not None:
+            biz.append((ui.button("Gas station", f"A Fuel Pump · {money.fmt(stations.PUMP_PRICE)}"), "textures/ui/gsmp_mi_fuel", stations.buy_pump))
+        if tuning is not None:
+            biz.append((ui.button("Tuning shop", f"A Tuning Station · {money.fmt(tuning.STATION_PRICE)}"), "textures/ui/gsmp_mi_wrench", tuning.buy_station))
+        if dealers is not None:
+            biz.append((ui.button("Car dealership", f"A Dealer Desk · {money.fmt(dealers.DESK_PRICE)}"), "textures/ui/gsmp_mi_store", dealers.buy_desk))
         if freight is not None:
-            form.add_button(ui.button("Open a loading dock", f"For your company's deliveries · {money.fmt(freight.DOCK_PRICE)}"),
-                            icon="textures/ui/gsmp_mi_box", on_click=freight.buy_dock)
+            biz.append((ui.button("Loading dock", f"For deliveries · {money.fmt(freight.DOCK_PRICE)}"), "textures/ui/gsmp_mi_box", freight.buy_dock))
         if parking is not None:
-            form.add_button(ui.button("Open a parking garage", f"Buy a Pay Station · {money.fmt(parking.STATION_PRICE)}"),
-                            icon=ICON, on_click=parking.buy_station)
+            biz.append((ui.button("Parking garage", f"A Pay Station · {money.fmt(parking.STATION_PRICE)}"), ICON, parking.buy_station))
+        if biz:
+            page.section("Open a business")
+            page.card(rows=biz)
         if player.is_op:
-            form.add_button(ui.button("Licenses (staff)", f"{len(self.licenses)} issued"), icon="textures/ui/gsmp_mi_shield", on_click=self.staff_list)
+            page.row(ui.button("Licenses (staff)", f"{len(self.licenses)} issued"), "textures/ui/gsmp_mi_shield", self.staff_list)
         ui.close(form)
         player.send_form(form)
 

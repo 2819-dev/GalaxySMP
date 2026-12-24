@@ -808,7 +808,7 @@ class FireDept:
         r = self.pay.get(str(p.xuid))
         if r:
             lines.append(ui.kv("Your fires", r.get("fires", 0)) + "\n" + ui.kv("Earned today", f"{money.fmt(self.earned_today(p.xuid))} of {money.fmt(DAY_CAP)}"))
-        form = ActionForm(title=ui.title("Fire department", "info"), content="")
+        form = ActionForm(title=ui.app_title("fire", "Fire department", "info"), content="")
         if self.on_duty(p):
             form.add_button(ui.button("My shift", "Fire Truck, fires, end shift", "§a"), icon=ICON, on_click=self.shift_page)
         elif self.removed(p):
@@ -847,7 +847,7 @@ class FireDept:
             return self.station(p)
         lines = [ui.intro("Hold the hose and press use to spray. It needs a Fire Hydrant or a Fire Truck close by."),
                  ui.kv("Earned today", f"{money.fmt(self.earned_today(p.xuid))} of {money.fmt(DAY_CAP)}")]
-        form = ActionForm(title=ui.title("My shift", "info"), content="")
+        form = ActionForm(title=ui.app_title("fire", "My shift", "info"), content="")
         for f in self.fires.values():
             left = f"{len(f['cells'])} flames left" if f["cells"] else "Nobody there yet"
             form.add_button(ui.button(f"Go to: {f['label']}", left, "§c"), icon=ICON, on_click=lambda q, f=f: self.alert(q, f) if f["key"] in self.fires else None)
@@ -869,7 +869,7 @@ class FireDept:
         state = f"§cFire! {len(f['cells'] or {})} flames left" if f else "Fires are off" if a.get("off") else "§aAll clear"
         lines = [ui.intro("Small fires can start in a room with a Fire Alarm while firefighters are on duty. They never spread, damage or hurt anything."),
                  ui.kv("Building", self.label(key)) + "\n" + ui.kv("Now", state)]
-        form = ActionForm(title=ui.title("Fire Alarm", "info"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("fire", "Fire Alarm", "info"), content=ui.page(lines))
         if self.may_manage(p, key):
             form.add_button(ui.button("Name and fires", "What it's called, fires on or off"), icon=I + "edit", on_click=lambda q: self.alarm_form(q, key))
         if self.is_chief(p) and not f:
@@ -905,7 +905,7 @@ class FireDept:
             if not v[1] and key in self.fires:
                 self.finish(self.fires[key], "quiet")
             ui.say(q, "good", "Saved." if v[1] else "Saved. No fires will start here.")
-        p.send_form(ModalForm(title=ui.title("Fire Alarm", "info"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("fire", "Fire Alarm", "info"), controls=[
             TextInput("Building name (empty: its address)", "Galaxy Diner", a.get("name", "")), Toggle("Fires can start here", not a.get("off"))],
             submit_button="Save", on_submit=submit))
 
@@ -939,7 +939,7 @@ class FireDept:
         rows = {x: {"name": r.get("name", "?"), "role": "Firefighter"} for (x, c), r in self.plugin.school.rows.items() if c == "fire" and r.get("status") == "passed"}
         for x, r in self.people.items():
             rows[x] = {"name": r["name"], "role": "Fire Chief" if r["role"] == "chief" else "Off the team"}
-        form = ActionForm(title=ui.title("Team", "staff"), content=ui.intro("Anyone who passes the Fire Academy can work shifts." if rows else "Nobody has passed the Fire Academy yet."))
+        form = ActionForm(title=ui.app_title("fire", "Team", "staff"), content=ui.intro("Anyone who passes the Fire Academy can work shifts." if rows else "Nobody has passed the Fire Academy yet."))
         if self.is_staff(p):
             form.add_button(ui.button("Appoint a Fire Chief", "Practice fires and the team"), icon=I + "invite", on_click=self.chief_form)
         for x, r in sorted(rows.items(), key=lambda kv: kv[1]["name"].lower())[:60]:
@@ -949,7 +949,7 @@ class FireDept:
         p.send_form(form)
 
     def member(self, p, x, r):
-        form = ActionForm(title=ui.title(r["name"], "staff"), content=ui.kv("Role", r["role"]))
+        form = ActionForm(title=ui.app_title("fire", r["name"], "staff"), content=ui.kv("Role", r["role"]))
         if r["role"] != "Firefighter":
             if r["role"] != "Fire Chief" or self.is_staff(p):
                 form.add_button(ui.button("Make a firefighter", "They can work shifts"), icon=I + "check", on_click=lambda q: self.set_role(q, x, r["name"], None))
@@ -989,7 +989,7 @@ class FireDept:
             if not self.plugin.school.has(found[0], "fire"):
                 self.plugin.school.give(found[0], found[1], "fire", by=q.name)
             self.set_role(q, str(found[0]), found[1], "chief")
-        p.send_form(ModalForm(title=ui.title("Appoint a Fire Chief", "staff"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("fire", "Appoint a Fire Chief", "staff"), controls=[
             Dropdown("Player", names, 0), TextInput("Or type their name", "Gamertag", "")], submit_button="Appoint", on_submit=submit))
 
     # ---------- setup ----------
@@ -1002,7 +1002,7 @@ class FireDept:
                  "3. Put Fire Alarms in buildings and Fire Hydrants on streets.",
                  f"{ui.kv('Stations', n['desk'])}\n{ui.kv('Lockers', n['locker'])}\n{ui.kv('Hydrants', n['hydrant'])}\n{ui.kv('Fire Alarms', len(self.alarms))}\n"
                  f"{ui.kv('Truck bay', 'Set' if self.bay else 'Not set')}"]
-        form = ActionForm(title=ui.title("Fire department setup", "staff"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("fire", "Fire department setup", "staff"), content=ui.page(lines))
         for ident, name, about in FURNITURE:
             form.add_button(ui.button(f"Get: {name}", about), icon=I + "items", on_click=lambda q, i=ident: self.give(q, i))
         form.add_button(ui.button("Set the truck bay here", "Face the way the truck should drive out"), icon=I + "truck", on_click=self.set_bay)
@@ -1045,6 +1045,6 @@ class FireDept:
             self.save("rules")
             self.next_fire = None
             ui.say(q, "good", "Saved.")
-        p.send_form(ModalForm(title=ui.title("Fires", "staff"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("fire", "Fires", "staff"), controls=[
             Toggle("Fires can start", self.rules["on"]), TextInput("Minutes between fires, about", "10", str(self.rules["every"]))],
             submit_button="Save", on_submit=submit))

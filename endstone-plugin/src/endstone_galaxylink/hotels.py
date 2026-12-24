@@ -586,7 +586,7 @@ class Hotels:
             ui.say(p2, "good", f"{hotel['name']} is " + ("set up. Now add rooms." if new else "saved."))
             self.owner_menu(p2, pid)
 
-        p.send_form(ModalForm(title=ui.title("Hotel settings", "shop"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("hotels", "Hotel settings", "shop"), controls=[
             Dropdown("Which business runs it? (its bank account gets the money, and it needs a Hotel license)", names, cur),
             TextInput("Name", "Galaxy Hotel", h.get("name") or ""),
             Toggle("Open: new guests can check in", bool(h.get("open", True))),
@@ -607,7 +607,7 @@ class Hotels:
         if not total:
             lines.append("§fAdd a room: §7put a Key Card Lock on the hallway wall next to the room's door, then tap it. "
                          "The space behind the door becomes the room.")
-        form = ActionForm(title=ui.title("Your hotel", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("hotels", "Your hotel", "shop"), content=ui.page(lines))
         form.add_button(ui.button("Rooms", f"{total} room{'s' if total != 1 else ''} · prices and guests"), icon=ICON, on_click=lambda p2: self.rooms_menu(p2, pid))
         form.add_button(ui.button("Check in a guest", "Someone standing at the desk"), icon="textures/ui/gsmp_mi_users", on_click=lambda p2: self.pick_guest(p2, pid))
         r = self.plugin.restaurants.rests.get(pid)
@@ -625,7 +625,7 @@ class Hotels:
         r = rest.rests.get(pid)
         if r is not None:
             return rest.owner_menu(p, r)
-        form = ActionForm(title=ui.title("Room service", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("hotels", "Room service", "shop"), content=ui.page([ui.intro(
             "Room service is a restaurant in your hotel's plot. Guests order from their room; your Chefs cook and your Waiters bring it to the door."),
             "§7Set up the restaurant next, then add dishes to its menu."]))
         form.add_button(ui.button("Set up the kitchen", "Name, business, waiter's cut"), icon="textures/ui/gsmp_mi_add", on_click=lambda p2: rest.setup(p2))
@@ -642,7 +642,7 @@ class Hotels:
         for s in rows[:40]:
             lines.append(f"§fRoom {s['room']}§r §7· {s['guest']} · {nights_text(s['nights'])}  §a{money.exact(s['paid'])}§r\n§8{when_text(s['t'])}"
                          + (f" · checked in by {s['by']}" if s.get("by") else ""))
-        form = ActionForm(title=ui.title("Past stays", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("hotels", "Past stays", "shop"), content=ui.page(lines))
         ui.back(form, lambda p2: self.owner_menu(p2, pid))
         p.send_form(form)
 
@@ -652,7 +652,7 @@ class Hotels:
             return
         if any(self.stay(r) for r in h["rooms"].values()):
             return ui.say(p, "warn", "You have guests. Turn off \"Open\" in Settings so nobody new checks in, and close when the last guest has left.")
-        form = ActionForm(title=ui.title("Close for good?", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("hotels", "Close for good?", "shop"), content=ui.page([ui.intro(
             f"{h['name']} and its room list are removed. Your building stays.")]))
 
         def yes(p2):
@@ -702,7 +702,7 @@ class Hotels:
             self.cells.pop(pid, None)
             self.save()
             ui.say(p2, "good", f"Room {no} is ready: {money.exact(price)} a night. Its door is locked now, and guests get a key card.")
-        p.send_form(ModalForm(title=ui.title("Add a room", "shop"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("hotels", "Add a room", "shop"), controls=[
             TextInput(f"Found a room of {size_text(cells)} blocks behind this door. Room number", "101", next_number(h["rooms"])),
             TextInput("Price a night ($)", "e.g. 50", ""),
         ], submit_button="Add room", on_submit=submit))
@@ -728,7 +728,7 @@ class Hotels:
         h = self.hotels.get(pid)
         if h is None:
             return
-        form = ActionForm(title=ui.title("Rooms", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("hotels", "Rooms", "shop"), content=ui.page([ui.intro(
             "To add a room, put a Key Card Lock on the hallway wall next to its door and tap it.")]))
         for no, r in sorted(h["rooms"].items(), key=lambda kv: (len(kv[0]), kv[0])):
             b = self.stay(r)
@@ -746,7 +746,7 @@ class Hotels:
         rows = [ui.kv("Price", f"{money.exact(r['price'])} a night"), ui.kv("Size", f"{r['size']} blocks")]
         if b:
             rows += [ui.kv("Guest", b["name"]), ui.kv("Checks out in", left_text(b["until"]))]
-        form = ActionForm(title=ui.title(f"Room {no}", "shop"), content=ui.page([ui.intro("Taken" if b else "Free"), "\n".join(rows)]))
+        form = ActionForm(title=ui.app_title("hotels", f"Room {no}", "shop"), content=ui.page([ui.intro("Taken" if b else "Free"), "\n".join(rows)]))
         if h["owner"] == str(p.xuid) or p.is_op:
             form.add_button(ui.button("Number and price", "A new price counts for new nights"), icon="textures/ui/gsmp_mi_edit", on_click=lambda p2: self.edit_room(p2, pid, no))
             if not b:
@@ -775,7 +775,7 @@ class Hotels:
                 self.cells.pop(pid, None)
             self.save()
             self.room_admin(p2, pid, got[0])
-        p.send_form(ModalForm(title=ui.title(f"Room {no}", "shop"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("hotels", f"Room {no}", "shop"), controls=[
             TextInput("Room number", "101", no), TextInput("Price a night ($)", "e.g. 50", f"{r['price'] / 100:g}")], submit_button="Save", on_submit=submit))
 
     def remove_room(self, p, pid, no):
@@ -798,7 +798,7 @@ class Hotels:
             return
         total, free = len(h["rooms"]), len(self.free_rooms(h))
         intro = f"You work at {h['name']}. {free} of {total} rooms are free." + (f" You earn {h['cut']}% of the first night when you check a guest in." if h.get("cut") else "")
-        form = ActionForm(title=ui.title(h["name"], "shop"), content=ui.page([ui.intro(intro)]))
+        form = ActionForm(title=ui.app_title("hotels", h["name"], "shop"), content=ui.page([ui.intro(intro)]))
         form.add_button(ui.button("Check in a guest", "Someone standing at the desk"), icon="textures/ui/gsmp_mi_users", on_click=lambda p2: self.pick_guest(p2, pid))
         form.add_button(ui.button("Rooms", "Who is staying where"), icon=ICON, on_click=lambda p2: self.rooms_menu(p2, pid))
         form.add_button(ui.button("Get a room yourself", "Check in as a guest"), icon=KEY_ICON, on_click=lambda p2: self.guest_menu(p2, pid))
@@ -816,7 +816,7 @@ class Hotels:
             b = q.location
             if q.unique_id != p.unique_id and q.dimension.name == p.dimension.name and math.dist((a.x, a.y, a.z), (b.x, b.y, b.z)) <= NEAR:
                 near.append(q)
-        form = ActionForm(title=ui.title("Check in a guest", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("hotels", "Check in a guest", "shop"), content=ui.page([ui.intro(
             "Who is checking in?" if near else f"Nobody is at the desk. Guests have to stand within {NEAR} blocks.")]))
         for q in near[:20]:
             form.add_button(ui.button(q.name), icon="textures/ui/gsmp_mi_users", on_click=lambda p2, x=str(q.xuid): self.offer_form(p2, pid, x))
@@ -842,7 +842,7 @@ class Hotels:
             if q2 is None:
                 return ui.say(p2, "warn", "They left.")
             price, by = r["price"], (str(p2.xuid), p2.name)
-            form = ActionForm(title=ui.title(h["name"], "shop"), content=ui.page([ui.intro(f"{p2.name} at the front desk has a room for you."),
+            form = ActionForm(title=ui.app_title("hotels", h["name"], "shop"), content=ui.page([ui.intro(f"{p2.name} at the front desk has a room for you."),
                 "\n".join([ui.kv("Room", f"{no} ({r['size']})"), ui.kv("Stay", nights_text(n)), ui.kv("Total", money.exact(price * n)),
                            ui.kv("Your balance", self.eco.balance_text(q2))])]))
             form.add_button(ui.button("Check in", f"Pay {money.exact(price * n)} and get your key card"), icon=KEY_ICON,
@@ -850,7 +850,7 @@ class Hotels:
             ui.close(form, "No thanks")
             q2.send_form(form)
             ui.say(p2, "info", f"Offered {q2.name} room {no} for {nights_text(n)}.")
-        p.send_form(ModalForm(title=ui.title(f"A room for {q.name}", "shop"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("hotels", f"A room for {q.name}", "shop"), controls=[
             Dropdown("Room", [f"{no} · {money.exact(r['price'])} a night" for no, r in rooms], 0),
             Dropdown("How long?", [nights_text(n) for n in range(1, MAX_NIGHTS + 1)], 0)], submit_button="Offer it", on_submit=submit))
 
@@ -861,7 +861,7 @@ class Hotels:
             return sender.send_message("Players only.")
         mine = self.stays_of(sender.xuid)
         rows = sorted((h for h in self.hotels.values() if self.taking_guests(h) and h["rooms"]), key=lambda h: (not self.free_rooms(h), -h.get("sales", 0)))
-        form = ActionForm(title=ui.title("Hotels", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("hotels", "Hotels", "shop"), content=ui.page([ui.intro(
             "Rooms by the night. Go to a hotel's Front Desk to check in." if rows else "No hotels are open yet."),
             "" if rows else "§7Want to open one? Craft a Front Desk, place it in your own plot and tap it."]))
         for h, no, r in mine:
@@ -882,7 +882,7 @@ class Hotels:
         if here is not None and str(here["id"]) == pid:
             return self.guest_menu(p, pid)
         free = self.free_rooms(h)
-        form = ActionForm(title=ui.title(h["name"], "shop"), content=ui.page([ui.intro(f"Run by {h.get('company_name') or h['owner_name']}"),
+        form = ActionForm(title=ui.app_title("hotels", h["name"], "shop"), content=ui.page([ui.intro(f"Run by {h.get('company_name') or h['owner_name']}"),
             "\n".join([ui.kv("Free rooms", f"{len(free)} of {len(h['rooms'])}")] + ([ui.kv("From", f"{money.exact(min(r['price'] for _, r in free))} a night")] if free else []))]))
         form.add_button(ui.button("Take me there", "GPS to the Front Desk"), icon="textures/ui/gsmp_mi_map", on_click=lambda p2: self.way(p2, h, h["name"], h["lobby"]))
         ui.back(form, lambda p2: self.command(p2))
@@ -906,7 +906,7 @@ class Hotels:
             lines.append("§eEvery room is taken. Come back later.")
         else:
             lines.append("§7Pick a room. A night is 24 hours from when you check in.")
-        form = ActionForm(title=ui.title("Front Desk", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("hotels", "Front Desk", "shop"), content=ui.page(lines))
         for no in mine:
             form.add_button(ui.button(f"Your room: {no}", "Room service, key cards, check out"), icon=KEY_ICON, on_click=lambda p2, no=no: self.room_page(p2, pid, no))
         for no, r in free[:40]:
@@ -931,7 +931,7 @@ class Hotels:
             except (ValueError, IndexError, TypeError):
                 return
             (self.stay_longer if longer else self.check_in)(p2, pid, no, n, price)
-        p.send_form(ModalForm(title=ui.title(f"Room {no}", "shop"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("hotels", f"Room {no}", "shop"), controls=[
             Dropdown(("How many more nights? " if longer else f"{r['size']} blocks. How long do you want to stay? ") + f"You have {self.eco.balance_text(p)}.",
                      [f"{nights_text(n)} · {money.exact(price * n)}" for n in range(1, most + 1)], 0)],
             submit_button="Pay" if longer else "Check in", on_submit=submit))
@@ -1010,7 +1010,7 @@ class Hotels:
         b = r["booking"]
         mine = b["xuid"] == str(p.xuid)
         lines = [ui.intro(h["name"] + ("" if mine else f" · {b['name']}'s room")), ui.kv("Checkout in", left_text(b["until"]))]
-        form = ActionForm(title=ui.title(f"Room {no}", "shop"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("hotels", f"Room {no}", "shop"), content=ui.page(lines))
         rest = self.plugin.restaurants
         kitchen = rest.rests.get(pid)
         if kitchen is not None and kitchen.get("open") and kitchen.get("menu"):
@@ -1076,7 +1076,7 @@ class Hotels:
         if got is None:
             return
         back = sum(got[1]["due"])
-        form = ActionForm(title=ui.title("Check out?", "shop"), content=ui.page([ui.intro(
+        form = ActionForm(title=ui.app_title("hotels", "Check out?", "shop"), content=ui.page([ui.intro(
             "Take your things with you: anything left in the room stays with the hotel."),
             f"You get {money.exact(back)} back for nights that haven't started." if back else "§7The night you're in isn't refunded."]))
 

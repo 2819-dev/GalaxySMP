@@ -33,6 +33,7 @@ APPS = {"bank": "b", "biz": "d", "community": "c", "delivery": "6", "gov": "g", 
         "search": "9", "start": "5", "home": "h",
         # 2.192: the other menus open in the phone too
         "jobs": "j", "shop": "s", "plot": "p", "cars": "q", "pets": "t", "quests": "u", "staff": "n", "police": "m", "dmv": "i",
+        "hotels": "1", "parking": "2", "fire": "3", "food": "4", "register": "7", "towns": "f", "editor": "v",
         "phone": "0"}
 LOOKS = {"bank": "1", "biz": "2", "site": "3"}
 MARK, LOOK, PART, ZONE = "\u00a7p\u00a7h", "\u00a7p\u00a7w", "\u00a7p\u00a7u", "\u00a7p\u00a7v"
@@ -260,15 +261,33 @@ def small_panel(kind):
                    {"button": f"@server_form.gsmp_ap_{kind}", "label": none, "header": none, "divider": none})
 
 
+GENERIC = has(MARK + "\u00a7" + APPS["phone"])   # a page of the phone itself: any other menu
+IN_CARD = has("\u00a7p\u00a7k", "#form_text")
+
+
+def TEXT_IS(cond):
+    return [{"binding_name": "#form_text"}, {"binding_type": "view", "source_property_name": cond, "target_property_name": "#visible"}]
+
+
 TITLE = label("#title_text", WHITE, 1.45, size=("100% - 24px", 14), bindings=[{"binding_name": "#title_text"}])
 d["gsmp_ap_page"] = stack([
     {"top_pad": gap(2)},
     {"title_row": {"type": "panel", "size": ["100%", 18], "controls": [
         {f"icon_{app}": img(f"textures/ui/gsmp_app_{app}_tile", (16, 16), anchor_from="left_middle", anchor_to="left_middle",
-                            bindings=when(has(MARK + "\u00a7" + code)))} for app, code in APPS.items() if app not in ("home", "bank")] + [
-        {"t_icon": dict(TITLE, offset=[21, 0], anchor_from="left_middle", anchor_to="left_middle", bindings=when(f"(not {look('bank')})"))},
-        {"t_plain": dict(TITLE, anchor_from="left_middle", anchor_to="left_middle", bindings=when(look("bank")))}]}},
-    {"sub": label("#form_text", GREY, 0.85, size=("100% - 2px", "default"), bindings=[{"binding_name": "#form_text"}])},
+                            bindings=when(has(MARK + "\u00a7" + code)))} for app, code in APPS.items() if app not in ("home", "bank", "phone")] + [
+        {"t_icon": dict(TITLE, offset=[21, 0], anchor_from="left_middle", anchor_to="left_middle",
+                        bindings=when(f"((not {look('bank')}) and (not {GENERIC}))"))},
+        {"t_plain": dict(TITLE, anchor_from="left_middle", anchor_to="left_middle", bindings=when(f"({look('bank')} or {GENERIC})"))}]}},
+    # 2.193: page text from ui.page (marker §p§k) is a card of white text; a short line without it is the grey line
+    {"sub": label("#form_text", GREY, 0.85, size=("100% - 2px", "default"), bindings=TEXT_IS(f"(not {IN_CARD})"))},
+    {"info": stack([{"pad0": gap(4)}] + [
+        {f"info_{t}": stack([{"top": img(f"textures/ui/gsmp_ap_{t}_card_top", ("100%", 9))},
+                             {"mid": {"type": "panel", "size": ["100%", "100%c"], "controls": [
+                                 {"bg": img(f"textures/ui/gsmp_ap_{t}_card_mid", ("100%", "100%sm"), layer=1)},
+                                 {"text": label("#form_text", WHITE, 0.9, size=("100% - 20px", "default"), offset=[10, 0], layer=2,
+                                                bindings=[{"binding_name": "#form_text"}])}]}},
+                             {"bot": img(f"textures/ui/gsmp_ap_{t}_card_bot", ("100%", 9))}], bindings=when(look(t)))} for t in LOOKS],
+                   bindings=TEXT_IS(IN_CARD))},
     {"gap1": gap(6)},
     {"top": factory_panel("top", f"({IN_TOP} and {NOT_ROWS})")},
     {"gap2": gap(4)},
@@ -380,7 +399,8 @@ d["gsmp_ap_side_tab"] = side_tab()
 NAMES = {"bank": "Galaxy Bank", "biz": "Galaxy Business", "community": "Community", "delivery": "Delivery", "gov": "Government",
          "gps": "GPS", "camera": "Camera", "notes": "Notes", "search": "Search", "start": "First Steps",
          "jobs": "Jobs", "shop": "Shop", "plot": "My Plot", "cars": "Cars", "pets": "Pets", "quests": "Quests", "staff": "Staff",
-         "police": "Police", "dmv": "DMV", "phone": "Phone"}
+         "police": "Police", "dmv": "DMV", "phone": "Phone", "hotels": "Hotels", "parking": "Parking",
+         "fire": "Fire Dept.", "food": "Restaurants", "register": "Register", "towns": "Towns", "editor": "Editor"}
 d["gsmp_ap_side"] = stack([
     {"pad": gap(4)},
     {"brand": {"type": "panel", "size": ["100%", 20], "controls": [

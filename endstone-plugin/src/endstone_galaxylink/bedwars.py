@@ -594,7 +594,7 @@ class Bedwars:
 
     def confirm_leave(self, player):
         playing = self.game and self.players.get(str(player.unique_id), {}).get("alive")
-        form = ActionForm(title="§l§cLeave Bedwars?", content=(
+        form = ActionForm(title=ui.title("§cLeave Bedwars?"), content=(
             "You'll get your own items back and return to where you were." +
             ("\n\n§eYou're still in the game, so your team loses a player." if playing else "")))
         form.add_button("§c§lLeave", icon="textures/ui/gsmp_mi_close", on_click=lambda p: self.leave(p))
@@ -1935,7 +1935,7 @@ class Bedwars:
         _k, name, color, *_ = TEAM[key]
         t = self.cfg["teams"].get(key) or {}
         mark = lambda v: "§a✔" if v else "§c✘"
-        form = ActionForm(title=f"{color}§l{name} team", content=(
+        form = ActionForm(title=ui.title(f"{color}{name} team"), content=(
             f"{mark(t.get('spawn'))} §fSpawn point\n{mark(t.get('bed'))} §fBed\n{mark(t.get('gen'))} §fIron and gold generator\n"
             f"{mark(t.get('shop'))} §fItem Shop §7(optional)\n{mark(t.get('upgrades'))} §fTeam Upgrades NPC §7(optional)\n\n"
             "§7Stand on the spot and tap its button. For the bed, stand right next to it."))

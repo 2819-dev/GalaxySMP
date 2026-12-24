@@ -629,15 +629,15 @@ class Progress:
         midnight = datetime.datetime.combine(now.date() + datetime.timedelta(days=1), datetime.time(), tzinfo=TZ)
         left = int((midnight - now).total_seconds())
         bonus = "§6All done! You earned today's bonus key." if finished == len(quests) and quests else "§7Finish all three for a free Common crate key."
-        content = ui.page([
-            ui.intro(f"Three goals a day. {finished}/{len(quests)} done."),
-            "\n\n".join(blocks),
-            bonus,
-            f"§7New quests in §f{ui.countdown(left)}§7.",
-        ])
-        form = ActionForm(title=ui.app_title("quests", "Daily Quests", "progress"), content=content)
-        form.add_button(ui.button("Daily reward", "Your streak and today's gift"), icon="textures/ui/gsmp_mi_gift", on_click=self.daily_menu)
-        form.add_button(ui.button("Achievements", "Long-term goals"), icon="textures/ui/gsmp_mi_trophy", on_click=self.achievements_menu)
+        # 2.193: like an app: how many are done at the top, quick buttons, then each quest in its own card
+        form = ActionForm(title=ui.app_title("quests", "Daily Quests", "progress"), content="Three goals a day")
+        page = ui.Page(form)
+        page.hero(["§7Done today", f"§7New quests in §f{ui.countdown(left)}", bonus], big=f"§l{finished} of {len(quests)}")
+        page.quick("Daily gift", "gift", self.daily_menu)
+        page.quick("Trophies", "trophy", self.achievements_menu)
+        page.section("Today's quests")
+        for b in blocks:
+            page.card(b.split("\n"))
         ui.close(form)
         player.send_form(form)
 

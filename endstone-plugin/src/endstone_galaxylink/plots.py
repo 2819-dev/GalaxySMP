@@ -1380,13 +1380,15 @@ class Plots:
         center = ((plot["x1"] + plot["x2"]) // 2, plot["y0"] + 1, (plot["z1"] + plot["z2"]) // 2)
         names = ', '.join(m['name'] for m in members.values())
         apt = bool(plot.get("apt"))
-        content = ui.page([
-            ui.intro(f"{self.label(plot)} · {plot['dim']} {center[0]}, {center[2]}" + (f" · floor y={plot['bottom']}" if apt else "")),
-            ui.kv("Size", f"{plot['x2'] - plot['x1'] + 1} x {plot['z2'] - plot['z1'] + 1}" + (f", {plot['top'] - plot['bottom'] + 1} tall" if apt else ""), 8) + "\n"
-            + ui.kv("Members", ui.clip(names, 40) if names else "none", 8)
-            + ("\n" + ui.kv("Rent", self.lease_text(plot), 8) if plot.get("lease") else ""),
-        ])
-        form = ActionForm(title=ui.app_title("plot", "Plot Manager", "build"), content=content)
+        # 2.193: like an app: the plot in a card at the top, then what you can do
+        form = ActionForm(title=ui.app_title("plot", "My Plot", "build"),
+                          content=f"{plot['dim']} {center[0]}, {center[2]}" + (f" · floor y={plot['bottom']}" if apt else ""))
+        hero = [f"§7{'Apartment' if apt else 'Plot'}",
+                f"§7Size §f{plot['x2'] - plot['x1'] + 1} x {plot['z2'] - plot['z1'] + 1}" + (f", {plot['top'] - plot['bottom'] + 1} tall" if apt else ""),
+                f"§7Members §f{ui.clip(names, 30) if names else 'none'}"]
+        if plot.get("lease"):
+            hero.append(f"§7Rent §f{self.lease_text(plot)}")
+        ui.Page(form).hero(hero, big=f"§l{ui.clip(self.label(plot), 22)}")
         form.add_button(ui.button("Members", f"{len(members)} added · Builders and Visitors"), icon="textures/ui/gsmp_mi_users",
                         on_click=lambda p: self.members_menu(p, pid))
         form.add_button(ui.button(f"Highlight: {'§aOn' if lit else '§cOff'}", "Show the border around your plot"),

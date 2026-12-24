@@ -341,7 +341,7 @@ class Editor:
             text = ui.intro(f"Selected: {w} x {l}, {h} high ({total(w * h * l)}). What do you want to do?")
         else:
             text = ui.intro("Hold the Editor Wand and tap two corners to pick an area. Then this menu shows what you can do with it.")
-        form = ActionForm(title=ui.title("Editor", "build"), content=text)
+        form = ActionForm(title=ui.app_title("editor", "Editor", "build"), content=text)
         add = lambda name, sub, icon, go: form.add_button(ui.button(name, sub), icon=I(icon), on_click=go)
         if got:
             add("Fill", "Solid, walls, floor or a hollow room", "blocks", self.fill_menu)
@@ -403,7 +403,7 @@ class Editor:
             cb = tuple(n[i + 3] if a[i] == b[i] else n[i] for i in range(3))
             first["a"], first["b"] = (ca[0], ca[1], ca[2]), cb
             self.menu(q)
-        p.send_form(ModalForm(title=ui.title("Change the selection", "build"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("editor", "Change the selection", "build"), controls=[
             Slider("Taller by (blocks)", -32, 64, 1, 0), Slider("Deeper by (blocks)", -32, 64, 1, 0), Slider("Wider on every side by (blocks)", -16, 16, 1, 0),
             Dropdown("Or", ["Keep this selection", "Start over with new corners"], 0)], submit_button="Done", on_submit=submit, on_close=self.menu))
 
@@ -460,7 +460,7 @@ class Editor:
             done(q, block)
 
         def rows(q, head, blocks, again):
-            form = ActionForm(title=ui.title(head, "build"), content="" if blocks else ui.intro("No block has that name. Try another word, like brick or oak."))
+            form = ActionForm(title=ui.app_title("editor", head, "build"), content="" if blocks else ui.intro("No block has that name. Try another word, like brick or oak."))
             for b in blocks:
                 form.add_button(ui.button(nice(b).capitalize()), icon=I("blocks"), on_click=lambda r, b=b: chosen(r, b))
             ui.back(form, again)
@@ -473,11 +473,11 @@ class Editor:
                 except (ValueError, IndexError, TypeError):
                     return
                 rows(r, "Pick a block", self.find(word), ask)
-            q.send_form(ModalForm(title=ui.title("Find a block", "build"), controls=[TextInput("Part of its name", "e.g. brick, oak, blue concrete", "")], submit_button="Search",
+            q.send_form(ModalForm(title=ui.app_title("editor", "Find a block", "build"), controls=[TextInput("Part of its name", "e.g. brick, oak, blue concrete", "")], submit_button="Search",
                                   on_submit=submit, on_close=main))
 
         def main(q):
-            form = ActionForm(title=ui.title(title, "build"), content=ui.intro(text))
+            form = ActionForm(title=ui.app_title("editor", title, "build"), content=ui.intro(text))
             form.add_button(ui.button("Find a block", "Type part of its name"), icon=I("search"), on_click=ask)
             if air:
                 form.add_button(ui.button("Nothing", "Leaves the spot empty"), icon=I("trash"), on_click=lambda r: done(r, AIR))
@@ -741,7 +741,7 @@ class Editor:
         return f" {total(sum(left.values()))} left alone ({', '.join(w for w, _ in most[:3])}{'...' if len(most) > 3 else ''})."
 
     def ask(self, p, label, n, left, go):
-        form = ActionForm(title=ui.title(f"{label}?", "build"), content=ui.page([
+        form = ActionForm(title=ui.app_title("editor", f"{label}?", "build"), content=ui.page([
             ui.intro("Nothing has changed yet."), ui.kv("Changes", total(n)),
             "§e" + self.stays(left).strip() if left else "", "§7You can undo it in the Editor menu."]))
         form.add_button(ui.button("Do it", label), icon=I("check"), on_click=go)
@@ -796,7 +796,7 @@ class Editor:
 
     # ---------- fill, replace, clear, flat ----------
     def fill_menu(self, p):
-        form = ActionForm(title=ui.title("Fill", "build"), content=ui.intro("Which part of the selection?"))
+        form = ActionForm(title=ui.app_title("editor", "Fill", "build"), content=ui.intro("Which part of the selection?"))
         for shape, name, sub, icon in (("all", "Everything", "One solid block of it", "blocks"), ("empty", "Only the empty spots", "What's there stays", "add"), ("floor", "Floor", "The lowest layer", "menu"),
                                        ("walls", "Walls", "The four sides", "bricks"), ("room", "Hollow room", "Walls, floor and ceiling", "home")):
             form.add_button(ui.button(name, sub), icon=I(icon), on_click=lambda q, s=shape, n=name: self.pick(q, "Fill with", "Pick a block.", lambda r, b: self.fill(r, s, b), self.fill_menu))
@@ -852,7 +852,7 @@ class Editor:
             q = alive(self.plugin, uid)
             if q is None:
                 return
-            form = ActionForm(title=ui.title("Replace", "build"), content=ui.intro("Which block should go?"))
+            form = ActionForm(title=ui.app_title("editor", "Replace", "build"), content=ui.intro("Which block should go?"))
             for t, k in sorted(kinds.items(), key=lambda v: (v[0] == AIR, -v[1]))[:40]:
                 form.add_button(ui.button("Empty spots" if t == AIR else nice(t).capitalize(), total(k)), icon=I("blocks"),
                                 on_click=lambda r, t=t: self.pick(r, "Replace with", f"What should take the place of {'the empty spots' if t == AIR else nice(t)}?", lambda s, b: self.replace(s, t, b), self.replace_menu, air=True))
@@ -992,7 +992,7 @@ class Editor:
         def air(q):
             s["air"] = not s["air"]
             self.place_menu(q)
-        form = ActionForm(title=ui.title("Put it here?", "build"), content=ui.intro(f"{w} x {l}, {h} high. The green outline shows the spot. Close this to look around, then tap another spot or tap the air to come back."))
+        form = ActionForm(title=ui.app_title("editor", "Put it here?", "build"), content=ui.intro(f"{w} x {l}, {h} high. The green outline shows the spot. Close this to look around, then tap another spot or tap the air to come back."))
         add = lambda name, sub, icon, go: form.add_button(ui.button(name, sub), icon=I(icon), on_click=go)
         add("Put it here", total(self.clip[uid].count()), "check", self.place)
         add("Turn it", f"Now turned {s['turn'] * 90} degrees" if s["turn"] else "A quarter turn to the right", "refresh", turn)
@@ -1020,7 +1020,7 @@ class Editor:
             if s and s["at"]:
                 s["at"] = (s["at"][0] + dx * n, s["at"][1] + dy * n, s["at"][2] + dz * n)
                 self.place_menu(q)
-        p.send_form(ModalForm(title=ui.title("Nudge it", "build"), controls=[Dropdown("Which way?", names, 0), Slider("Blocks", 1, 20, 1, 1)], submit_button="Nudge", on_submit=submit,
+        p.send_form(ModalForm(title=ui.app_title("editor", "Nudge it", "build"), controls=[Dropdown("Which way?", names, 0), Slider("Blocks", 1, 20, 1, 1)], submit_button="Nudge", on_submit=submit,
                               on_close=self.place_menu))
 
     def ways(self, p):
@@ -1071,7 +1071,7 @@ class Editor:
                 return
             if got:
                 self.repeat(q, w, max(1, copies), max(0, gap)) if what else self.move(q, w, max(1, n))
-        p.send_form(ModalForm(title=ui.title("Move or repeat", "build"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("editor", "Move or repeat", "build"), controls=[
             Dropdown("What?", ["Move it", "Repeat it (a row of copies)"], 0), Dropdown("Which way?", names, 0), Slider("Move: how many blocks", 1, 100, 1, 1),
             Slider("Repeat: how many copies", 1, 20, 1, 1), Slider("Repeat: empty blocks between copies", 0, 30, 1, 0)], submit_button="Go", on_submit=submit, on_close=self.menu))
 
@@ -1147,11 +1147,11 @@ class Editor:
             self.db.commit()
             ui.say(q, "good", f"Saved as §f{name}§a. You'll find it in the Editor under Saved builds.")
             self.menu(q)
-        p.send_form(ModalForm(title=ui.title("Save it for later", "build"), controls=[TextInput("Name", "e.g. Bus stop", "")], submit_button="Save", on_submit=submit, on_close=self.menu))
+        p.send_form(ModalForm(title=ui.app_title("editor", "Save it for later", "build"), controls=[TextInput("Name", "e.g. Bus stop", "")], submit_button="Save", on_submit=submit, on_close=self.menu))
 
     def builds(self, p):
         rows = self.db.execute("SELECT id, name, blocks, size FROM editor_builds ORDER BY name COLLATE NOCASE").fetchall()
-        form = ActionForm(title=ui.title("Saved builds", "build"), content=ui.intro("Pick one to put it down." if rows else "Nothing here yet. Copy something, tap a spot, and choose Save it for later."))
+        form = ActionForm(title=ui.app_title("editor", "Saved builds", "build"), content=ui.intro("Pick one to put it down." if rows else "Nothing here yet. Copy something, tap a spot, and choose Save it for later."))
         for i, name, n, size in rows:
             w, h, l = json.loads(size)
             form.add_button(ui.button(name, f"{w} x {l}, {h} high, {total(n)}"), icon=I("star"), on_click=lambda q, i=i: self.build(q, i))
@@ -1174,11 +1174,11 @@ class Editor:
             self.builds(q)
 
         def sure(q):
-            form = ActionForm(title=ui.title(f"Delete {row[0]}?", "build"), content=ui.intro("This can't be undone. Places where you put it down stay as they are."))
+            form = ActionForm(title=ui.app_title("editor", f"Delete {row[0]}?", "build"), content=ui.intro("This can't be undone. Places where you put it down stay as they are."))
             form.add_button(ui.button("Delete it", row[0]), icon=I("trash"), on_click=delete)
             ui.back(form, lambda r: self.build(r, i))
             q.send_form(form)
-        form = ActionForm(title=ui.title(row[0], "build"), content=ui.intro(f"Saved by {row[1]}."))
+        form = ActionForm(title=ui.app_title("editor", row[0], "build"), content=ui.intro(f"Saved by {row[1]}."))
         form.add_button(ui.button("Put it down", "Then tap where it should go"), icon=I("add"), on_click=use)
         form.add_button(ui.button("Delete", "Take it off this list"), icon=I("trash"), on_click=sure)
         ui.back(form, self.builds)

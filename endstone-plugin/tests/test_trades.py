@@ -18,6 +18,11 @@ form_mod = types.ModuleType("endstone.form")
 class Form:
     def __init__(self, title="", content="", **k):
         self.title, self.content, self.buttons = title, content, []
+    def add_label(self, text, *a, **k):
+        self.__dict__.setdefault("labels", []).append(text)
+    add_header = add_label
+    def add_divider(self, *a, **k):
+        pass
     def add_button(self, text, icon=None, on_click=None):
         self.buttons.append((text, on_click))
 form_mod.ActionForm = Form

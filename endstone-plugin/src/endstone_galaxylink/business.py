@@ -455,7 +455,7 @@ class Business:
 
     def fire_confirm(self, player, c, e):
         cid = int(c["id"])
-        form = ActionForm(title="§l§cLet " + e["name"] + " go?", content=ui.intro(f"They stop working at {c['name']} and get no more wages."))
+        form = ActionForm(title=ui.app_title("biz", "§cLet " + e["name"] + " go?"), content=ui.intro(f"They stop working at {c['name']} and get no more wages."))
         form.add_button("§c§lYes, let them go", icon="textures/ui/gsmp_mi_trash",
                         on_click=lambda p: self.act(p, f"/api/stocks/{cid}/employees/remove", {"name": e["name"]}, lambda p2: self.team(p2, c)))
         ui.back(form, lambda p: self.employee(p, c, e), "No, keep them")

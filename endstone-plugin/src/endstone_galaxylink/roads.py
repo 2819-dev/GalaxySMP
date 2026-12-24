@@ -248,7 +248,7 @@ class Roads:
 
     # ---------- /street ----------
     def menu(self, player):
-        form = ActionForm(title=ui.title("Streets", "build"), content=ui.intro("Tools for building the city. Only admins see this."))
+        form = ActionForm(title=ui.app_title("editor", "Streets", "build"), content=ui.intro("Tools for building the city. Only admins see this."))
         form.add_button(ui.button("Build a road", "Lanes, sidewalks and signs in one go"), icon=ICON["road"], on_click=self.give)
         form.add_button(ui.button("Get a street sign", "For a road you built yourself"), icon=ICON["sign"], on_click=self.streets.give_sign)
         form.add_button(ui.button("Signs and lights", "Traffic lights, stop signs, speed limits, street lights"), icon=ICON["lights"], on_click=self.plugin.traffic.menu)
@@ -349,7 +349,7 @@ class Roads:
                 return ui.say(pl, "bad", "That didn't work. Tap the end of the road again.")
             self.choice[str(pl.unique_id)] = {"size": size, "sw": sw, "surface": surface, "cross": cross, "limit": limit, "lamps": lamps}
             self.check(pl, self.shape(a, b, size, sw, surface, name, sfx, CROSS[cross][0], limits[limit], lamps))
-        p.send_form(ModalForm(title=ui.title("Build a road", "build"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("editor", "Build a road", "build"), controls=[
             Dropdown(f"{r['t1'] - r['t0'] + 1} blocks long, {way}. How wide?", [f"{s['name']} ({s['about']})" for s in SIZES], old["size"]),
             Slider("Sidewalk on each side, in blocks", 1, 4, 1, old["sw"]),
             TextInput("Street name (leave empty for no signs)", "e.g. Galaxy", same["name"] if same else ""),
@@ -564,7 +564,7 @@ class Roads:
                 most = sorted(built.items(), key=lambda q: -q[1])[:3]
                 rows.append(f"§eThis removes {sum(built.values()):,} blocks that look built, like {', '.join(short(b).replace('_', ' ') for b, _ in most)}.")
             rows.append("§7You can take it away again later with /street.")
-            form = ActionForm(title=ui.title("Build it?", "build"), content=ui.page(rows))
+            form = ActionForm(title=ui.app_title("editor", "Build it?", "build"), content=ui.page(rows))
             form.add_button(ui.button("Build the road", f"{size['name']}, {len(changes):,} blocks"), icon=ICON["go"], on_click=lambda q: self.build(q, r))
             ui.close(form, "Cancel")
             p.send_form(form)
@@ -635,7 +635,7 @@ class Roads:
         self.start(player, r, job)
 
     def list(self, player):
-        form = ActionForm(title=ui.title("Take away a road", "build"), content=ui.intro("Newest first. Pick one to put back what was there before."))
+        form = ActionForm(title=ui.app_title("editor", "Take away a road", "build"), content=ui.intro("Newest first. Pick one to put back what was there before."))
         for rid, r in sorted(self.roads.items(), reverse=True)[:40]:
             x, z = cell(r, (r["t0"] + r["t1"]) // 2, 0)
             form.add_button(ui.button(road_name(r), f"{r['t1'] - r['t0'] + 1} blocks at {x}, {z}" + ("" if r.get("status") == "ready" else " · not finished")), icon=ICON["road"],
@@ -650,7 +650,7 @@ class Roads:
         later = [o for i, o in self.roads.items() if i > rid and touch(r, o)]
         if later:
             return ui.say(player, "bad", f"{road_name(later[-1])} was built onto {road_name(r)} later. Take that one away first.")
-        form = ActionForm(title=ui.title(f"Take away {road_name(r)}?", "build"), content=ui.page([
+        form = ActionForm(title=ui.app_title("editor", f"Take away {road_name(r)}?", "build"), content=ui.page([
             ui.intro("The land goes back to how it was before the road."), "Its signs and lights go too. Anything that was built on the road since then stays."]))
         form.add_button(ui.button("Take it away", road_name(r)), icon=ICON["undo"], on_click=lambda p: self.undo(p, rid))
         ui.back(form, self.list)

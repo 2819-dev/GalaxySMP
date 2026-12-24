@@ -307,7 +307,7 @@ class Parking:
 
     def sign_page(self, p, k):
         r = self.signs.get(k)
-        form = ActionForm(title=ui.title("No parking", "staff"), content=ui.page([
+        form = ActionForm(title=ui.app_title("parking", "No parking", "staff"), content=ui.page([
             ui.intro("Cars parked here can be ticketed or towed by the police."), ui.kv("Covers", f"{r} blocks around it" if r else "Nothing yet")]))
         if self.police.is_staff(p):
             for n in SIGN_RANGES:
@@ -362,7 +362,7 @@ class Parking:
             self.save()
             ui.say(p2, "good", f"{new['name']}: " + (f"{money.fmt(rate)} an hour." if rate else "free parking."))
             self.settings(p2, k)
-        p.send_form(ModalForm(title=ui.title("Parking", "money"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("parking", "Parking", "money"), controls=[
             TextInput("Name", "e.g. Main Street parking", lot.get("name", "")),
             TextInput("Price per hour ($, 0 = free)", "e.g. 8", f"{lot.get('rate', DEFAULT_RATE) / 100:g}")] + ([
                 TextInput("Price of a 7-day pass ($, 0 = no passes)", "e.g. 60", f"{lot.get('week', 0) / 100:g}")] if garage else []),
@@ -393,7 +393,7 @@ class Parking:
         lines = [ui.intro(lot["name"]), "\n".join(rows)]
         if not mine and lot["rate"]:
             lines.append(f"§7Park your car {'in a space' if lot.get('spaces') else 'here'}, then tap the {self.word(lot)} again.")
-        form = ActionForm(title=ui.title("Parking", "money"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("parking", "Parking", "money"), content=ui.page(lines))
         for cid in mine:
             left = self.paid_until(cid, k) - time.time()
             state = "Parks free here" if self.free_here(cid, lot) or not lot["rate"] else f"Paid, {mins(left / 60)} left" if left > 0 else "Not paid"
@@ -414,7 +414,7 @@ class Parking:
         if self.free_here(cid, lot) or not lot["rate"]:
             return ui.say(p, "good", "This car parks here for free.")
         left = self.paid_until(cid, k) - time.time()
-        form = ActionForm(title=ui.title(car_name(car), "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("parking", car_name(car), "money"), content=ui.page([
             ui.intro(f"{lot['name']} · {car['plate']}"), ui.kv("Paid for", mins(left / 60) if left > 0 else "Nothing yet")]))
         for m in TIMES:
             if max(0, left) + m * 60 <= MAX_AHEAD:
@@ -469,7 +469,7 @@ class Parking:
             return
         n = len(lot.get("spaces") or [])
         cover = f"{n} painted" if n else f"{METER_RANGE} blocks around it" if lot["kind"] == "meter" else "The whole plot" if lot["owner"] != CITY else f"{CITY_RANGE} blocks around it"
-        form = ActionForm(title=ui.title(lot["name"], "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("parking", lot["name"], "money"), content=ui.page([
             ui.intro("City parking." if lot["owner"] == CITY else f"{lot['owner_name']}'s parking."),
             "\n".join([ui.kv("Spaces", cover), ui.kv("Earned", money.fmt(lot.get("earned", 0)))])]))
         form.add_button(ui.button("Name and price", f"{money.fmt(lot['rate'])} an hour" if lot["rate"] else "Free"), icon="textures/ui/gsmp_mi_edit",
@@ -507,7 +507,7 @@ class Parking:
                 lot["company"], lot["company_name"] = (int(c["id"]), c["name"]) if c else (None, None)
                 self.save()
                 ui.say(p3, "good", f"The money goes to {c['name']}'s bank account." if c else "The money goes to your own balance.")
-            p2.send_form(ModalForm(title=ui.title("Who gets the money", "money"), controls=[
+            p2.send_form(ModalForm(title=ui.app_title("parking", "Who gets the money", "money"), controls=[
                 Dropdown("Parking money goes to", ["My own balance"] + [c["name"] for c in companies], cur)], submit_button="Save", on_submit=submit))
         biz.ask(p, "GET", "/api/stocks", None, got, busy=False)
 
@@ -520,7 +520,7 @@ class Parking:
             except (ValueError, TypeError, IndexError):
                 return
             self.paint(p2, k, n, length, paint)
-        p.send_form(ModalForm(title=ui.title("Paint parking spaces", "money"), controls=[
+        p.send_form(ModalForm(title=ui.app_title("parking", "Paint parking spaces", "money"), controls=[
             Dropdown("You're standing at the front left corner of the first space, looking in. How many spaces, to your right?", [str(i) for i in range(1, 11)], 3),
             Dropdown("Size", [n for n, _ in LONGS], 0), Dropdown("Paint", [n for n, _ in PAINTS], 0)], submit_button="Paint", on_submit=submit))
 
@@ -598,7 +598,7 @@ class Parking:
         if lot is None or not self.runs(p, lot):
             return
         cars = self.cars_in(k)
-        form = ActionForm(title=ui.title("Cars parked here", "money"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("parking", "Cars parked here", "money"), content=ui.intro(
             f"Tap a car that hasn't paid. You can have it towed after {TOW_AFTER // 60} minutes." if cars else "No cars right now."))
         for cid in cars:
             car = self.cars.cars[cid]
@@ -631,7 +631,7 @@ class Parking:
         if lot is None or car is None or cid not in self.cars_in(k):
             return
         late = self.unpaid_for(cid, k)
-        form = ActionForm(title=ui.title(car_name(car), "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("parking", car_name(car), "money"), content=ui.page([
             ui.intro(lot["name"]), "\n".join([ui.kv("Plate", car["plate"]), ui.kv("Owner", car.get("name", "?")), ui.kv("Parking", self.state(cid, k))]),
             "" if late >= TOW_AFTER else f"§7A car can be towed when it hasn't paid for {TOW_AFTER // 60} minutes."]))
         if late >= TOW_AFTER and self.police.is_officer(p):
@@ -682,7 +682,7 @@ class Parking:
         if not self.police.is_officer(p):
             return
         cars = sorted((c for c in self.cars.out if c in self.cars.cars and self.near(p, c) and self.cars.cars[c]["xuid"] != str(p.xuid)), key=lambda c: self.offence(c) is None)
-        form = ActionForm(title=ui.title("Parked cars", "staff"), content=ui.intro(
+        form = ActionForm(title=ui.app_title("parking", "Parked cars", "staff"), content=ui.intro(
             "Cars near you. You can also crouch and tap a car." if cars else f"No cars within {OFFICER_RANGE} blocks of you."))
         for cid in cars[:30]:
             car = self.cars.cars[cid]
@@ -722,7 +722,7 @@ class Parking:
         lately = time.time() - self.ticketed.get(cid, 0)
         if lately < TICKET_GAP:
             rows.append(ui.kv("Last ticket", ago(lately).capitalize()))
-        form = ActionForm(title=ui.title(car_name(car), "staff"), content=ui.page([ui.intro("Police actions on this car."), "\n".join(rows), f"§7{no}" if no else ""]))
+        form = ActionForm(title=ui.app_title("parking", car_name(car), "staff"), content=ui.page([ui.intro("Police actions on this car."), "\n".join(rows), f"§7{no}" if no else ""]))
         if not no:
             if lately >= TICKET_GAP:
                 if wrong:
@@ -762,7 +762,7 @@ class Parking:
             return ui.say(p, "bad", no)
         car, wrong = self.cars.cars[cid], self.offence(cid)
         reasons = ([wrong[1]] if wrong else []) + (["Crashed and left behind"] if car.get("broken") else []) + ["Blocking the way"]
-        form = ActionForm(title=ui.title("Tow it?", "staff"), content=ui.page([
+        form = ActionForm(title=ui.app_title("parking", "Tow it?", "staff"), content=ui.page([
             ui.intro(f"{car_name(car)} · {car['plate']}"), f"§7{car.get('name', 'The owner')} pays {money.fmt(self.police.rules['tow_fee'])} to get it back, and can contest it in court."]))
         for why in reasons:
             form.add_button(ui.button(why, "Tow it to the impound"), icon=TOW_ICON, on_click=lambda p2, w=why: self.officer_tow(p2, cid, w))
@@ -818,7 +818,7 @@ class Parking:
         if car is None or not car.get("impound") or car["xuid"] != str(p.xuid):
             return
         owed, imp = self.owed(car), car["impound"]
-        form = ActionForm(title=ui.title("In the impound", "money"), content=ui.page([
+        form = ActionForm(title=ui.app_title("parking", "In the impound", "money"), content=ui.page([
             ui.intro(f"{car_name(car)} · {car['plate']}"),
             "\n".join([ui.kv("Why", imp["why"]), ui.kv("Towed by", imp["by"]), ui.kv("Towed", ago(time.time() - imp["at"]).capitalize()),
                        ui.kv("To pay", money.fmt(sum(f["cents"] for f in owed)) if owed else "§aNothing")]),
@@ -865,7 +865,7 @@ class Parking:
         """/car > Find parking: the closest lots and meters, with GPS."""
         l = p.location
         rows = sorted((math.dist((l.x, l.z), (lot["x"], lot["z"])), k) for k, lot in self.lots.items() if lot["dim"] == p.dimension.name)
-        form = ActionForm(title=ui.title("Find parking", "home"), content=ui.intro("Closest first. GPS shows the way." if rows else "There's no paid parking here yet."))
+        form = ActionForm(title=ui.app_title("parking", "Find parking", "home"), content=ui.intro("Closest first. GPS shows the way." if rows else "There's no paid parking here yet."))
         seen = set()
         for d, k in rows:
             lot = self.lots[k]

@@ -159,7 +159,7 @@ class Construction:
         mine, work, jobs = d.get("mine") or [], d.get("work") or [], d.get("open") or []
         builders = [c for c in d.get("companies") or [] if c.get("builder")]
         others = [j for j in jobs if not j.get("mine")]
-        form = ActionForm(title=ui.title("Build jobs", "build"), content=ui.page([
+        form = ActionForm(title=ui.app_title("biz", "Build jobs", "build"), content=ui.page([
             ui.intro("Need something built? Post it with your budget. Construction companies send you plans, you approve one, and you pay stage by stage."),
             "" if builders or not others else "§7Want to take these jobs? Start a business in the Construction industry."]))
         form.add_button(ui.button("Post a build job", "You pay nothing until you approve a plan"), icon=ICON + "add", on_click=lambda p: self.post_form(p, d))
@@ -187,7 +187,7 @@ class Construction:
         return f"{what} · {who or 'up to ' + money.fmt(int(j.get('budget') or 0))}"
 
     def browse(self, player, jobs):
-        form = ActionForm(title=ui.title("Open jobs", "build"), content=ui.intro("Builds waiting for a construction company. The newest are first." if jobs else "No open build jobs right now. Check back soon."))
+        form = ActionForm(title=ui.app_title("biz", "Open jobs", "build"), content=ui.intro("Builds waiting for a construction company. The newest are first." if jobs else "No open build jobs right now. Check back soon."))
         for j in jobs[:40]:
             form.add_button(ui.button(j["title"], f"Up to {money.fmt(int(j['budget']))} · {j.get('days')} days · {(j.get('client') or {}).get('name', '?')}"),
                             icon=ICON + "bricks", on_click=lambda p, i=j["id"]: self.job(p, i))
@@ -229,7 +229,7 @@ class Construction:
                     Dropdown("Where? To build on your plot, stand in it first.", [s[1] for s in spots], 0)]
         if companies:
             controls.append(Dropdown("Who pays", ["Me (my checking account)", *[c["name"] for c in companies]], 0))
-        player.send_form(ModalForm(title=ui.title("Post a build job", "build"), controls=controls, submit_button="Post it", on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("biz", "Post a build job", "build"), controls=controls, submit_button="Post it", on_submit=submit))
 
     def site_ok(self, player, plot):
         return plot.get("kind") == "plot" and bool(plot.get("owner")) and self.client_may(plot, str(player.xuid))
@@ -269,7 +269,7 @@ class Construction:
                 lines.append(f"§6Needs more work: {cur['answer']}")
         if j["status"] == "building" and (d.get("crew") or d.get("builder")):
             lines.append("§7Your team can build there until the job ends. Chests that aren't yours stay closed." if j.get("plot") else "")
-        form = ActionForm(title=ui.title(j["title"], "build"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("biz", j["title"], "build"), content=ui.page(lines))
         cur = next((s for s in stages if s["status"] in ("accepted", "submitted")), None)
         if can.get("review") and cur:
             form.add_button(ui.button(f"§aApprove \"{cur['name']}\"", f"Pays {money.fmt(int(cur['cents']))} to the company"), icon=ICON + "check",
@@ -335,7 +335,7 @@ class Construction:
             lines.append(f"§6Asked to change: {pl['note']}")
         if pl.get("images"):
             lines.append(f"§7This plan has {len(pl['images'])} picture{'s' if len(pl['images']) != 1 else ''}. See them on biz.galaxymc.us, under Jobs.")
-        form = ActionForm(title=ui.title(pl["company"]["name"], "build"), content=ui.page(lines))
+        form = ActionForm(title=ui.app_title("biz", pl["company"]["name"], "build"), content=ui.page(lines))
         if d.get("client") and j["status"] == "open":
             if pl["status"] == "sent":
                 form.add_button(ui.button("§aApprove this plan", f"The bank holds {ui.money(int(pl['price']))}"), icon=ICON + "check", on_click=lambda p: self.sure(
@@ -372,7 +372,7 @@ class Construction:
             if had and cents == int(had["price"]) and parts == [s["name"] for s in had["stages"]]:
                 body["stages"] = had["stages"]   # same price and stages: keep the amounts that were set on the website
             self.biz.act(p, f"{PATH}/{int(j['id'])}/plans", body, lambda p2: self.job(p2, j["id"]))
-        player.send_form(ModalForm(title=ui.title("Change your plan" if had else "Send a plan", "build"), submit_button="Send", on_submit=submit, controls=[
+        player.send_form(ModalForm(title=ui.app_title("biz", "Change your plan" if had else "Send a plan", "build"), submit_button="Send", on_submit=submit, controls=[
             TextInput((f"§6The client asked: {had['note']}§r\n" if had and had.get("note") else "") + "What will you build?", "Red brick walls, dark oak beams, big windows...", had["text"] if had else ""),
             TextInput(f"Your price (up to {ui.money(budget)})", "e.g. 1200", plain(had["price"]) if had else ""),
             TextInput("Days you need (1 to 60)", "7", str(had["days"] if had else min(7, int(j.get("days") or 7)))),
@@ -396,11 +396,11 @@ class Construction:
             if not text and not empty:
                 return ui.say(p, "warn", "Nothing was written, so nothing changed.")
             done(p, text)
-        player.send_form(ModalForm(title=ui.title(title, "build"), controls=[TextInput(label, hint, start)], submit_button=button, on_submit=submit))
+        player.send_form(ModalForm(title=ui.app_title("biz", title, "build"), controls=[TextInput(label, hint, start)], submit_button=button, on_submit=submit))
 
     @staticmethod
     def sure(player, title, text, button, yes, no):
-        form = ActionForm(title=ui.title(title, "build"), content=ui.intro(text))
+        form = ActionForm(title=ui.app_title("biz", title, "build"), content=ui.intro(text))
         form.add_button(ui.button(button), icon=ICON + "check", on_click=yes)
         ui.back(form, no)
         player.send_form(form)
