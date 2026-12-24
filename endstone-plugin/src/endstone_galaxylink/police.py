@@ -58,13 +58,15 @@ FURNITURE = [(DESK, "Police Desk", "Pay fines, report a crime, officers' tools")
 ROLES = {"officer": "Police Officer", "chief": "Police Chief", "judge": "Judge"}
 DEFAULTS = {"max_fine": 500000, "max_jail": 30, "pay_days": 3, "bail_per_minute": 10000, "filing_fee": 0,
             "court_max_fine": 2500000, "court_max_jail": 60,
-            "parking_fine": 2500, "no_parking_fine": 5000, "blocking_fine": 7500, "tow_fee": 10000}
+            "parking_fine": 2500, "no_parking_fine": 5000, "blocking_fine": 7500, "tow_fee": 10000,
+            "speeding": 2500}
 RULE_LABELS = [("max_fine", "Biggest fine an officer can give ($)", "money"), ("max_jail", "Longest arrest (minutes)", "int"),
                ("pay_days", "Days to pay a fine", "int"), ("bail_per_minute", "Bail per minute left ($, 0 = no bail)", "money"),
                ("filing_fee", "Fee to file a court case ($)", "money"), ("court_max_fine", "Biggest fine a judge can give ($)", "money"),
                ("court_max_jail", "Longest jail sentence a judge can give (minutes)", "int"),
                ("parking_fine", "Ticket: parked without paying ($)", "money"), ("no_parking_fine", "Ticket: no parking zone ($)", "money"),
-               ("blocking_fine", "Ticket: blocking the way ($)", "money"), ("tow_fee", "Fee for a towed car ($)", "money")]
+               ("blocking_fine", "Ticket: blocking the way ($)", "money"), ("tow_fee", "Fee for a towed car ($)", "money"),
+               ("speeding", "Speeding ticket ($, 0 = none; double from 20 km/h over the limit, triple from 30)", "money")]
 FINE_RANGE = 16          # officers fine players this close (staff: anywhere)
 ARREST_RANGE = 6         # ...and arrest players this close
 CELL_RADIUS = 5          # a prisoner further than this from their bunk is put back
@@ -787,6 +789,11 @@ class Police:
         form = ActionForm(title=ui.title("Police", "staff"), content=ui.page(lines))
         if x in self.jailed:
             form.add_button(ui.button("You're in jail", f"{mins(self.jailed[x]['left'] / 60)} left"), icon=JAIL_ICON, on_click=self.jail_page)
+        uni = getattr(self.plugin, "uniforms", None)
+        if uni is not None and self.role(x) in ("officer", "chief"):
+            on = uni.on_shift(player)
+            form.add_button(ui.button("End my shift" if on else "Start my shift", "Take off the uniform" if on else "Put on the police uniform"),
+                            icon="textures/ui/gsmp_mi_shirt", on_click=lambda p: uni.end(p, "Shift over. Your own clothes are back.") if uni.on_shift(p) else uni.start(p, "police"))
         form.add_button(ui.button("My fines", f"{len(fines)} unpaid · {money.fmt(owed)}" if fines else "Nothing to pay"), icon=FINE_ICON, on_click=self.my_fines)
         parking = getattr(self.plugin, "parking", None)
         for cid in (parking.impounded(x) if parking is not None else []):

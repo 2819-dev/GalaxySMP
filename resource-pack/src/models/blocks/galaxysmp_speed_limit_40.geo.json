@@ -1,0 +1,169 @@
+{
+ "format_version": "1.12.0",
+ "minecraft:geometry": [
+  {
+   "description": {
+    "identifier": "geometry.galaxysmp_speed_limit_40",
+    "texture_width": 64,
+    "texture_height": 64,
+    "visible_bounds_width": 2,
+    "visible_bounds_height": 2,
+    "visible_bounds_offset": [
+     0,
+     0.5,
+     0
+    ]
+   },
+   "bones": [
+    {
+     "name": "root",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -6.0,
+        0,
+        -2
+       ],
+       "size": [
+        12,
+        16,
+        1
+       ],
+       "uv": {
+        "north": {
+         "uv": [
+          48,
+          0
+         ],
+         "uv_size": [
+          12,
+          16
+         ]
+        },
+        "south": {
+         "uv": [
+          0,
+          16
+         ],
+         "uv_size": [
+          12,
+          16
+         ]
+        },
+        "east": {
+         "uv": [
+          0,
+          32
+         ],
+         "uv_size": [
+          1,
+          16
+         ]
+        },
+        "west": {
+         "uv": [
+          1,
+          32
+         ],
+         "uv_size": [
+          1,
+          16
+         ]
+        },
+        "up": {
+         "uv": [
+          48,
+          48
+         ],
+         "uv_size": [
+          12,
+          1
+         ]
+        },
+        "down": {
+         "uv": [
+          0,
+          49
+         ],
+         "uv_size": [
+          12,
+          1
+         ]
+        }
+       }
+      },
+      {
+       "origin": [
+        -1,
+        0,
+        -1
+       ],
+       "size": [
+        2,
+        13,
+        2
+       ],
+       "uv": {
+        "south": {
+         "uv": [
+          18,
+          32
+         ],
+         "uv_size": [
+          2,
+          13
+         ]
+        },
+        "east": {
+         "uv": [
+          20,
+          32
+         ],
+         "uv_size": [
+          2,
+          13
+         ]
+        },
+        "west": {
+         "uv": [
+          22,
+          32
+         ],
+         "uv_size": [
+          2,
+          13
+         ]
+        },
+        "up": {
+         "uv": [
+          44,
+          32
+         ],
+         "uv_size": [
+          2,
+          2
+         ]
+        },
+        "down": {
+         "uv": [
+          46,
+          32
+         ],
+         "uv_size": [
+          2,
+          2
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

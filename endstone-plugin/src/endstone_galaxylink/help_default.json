@@ -184,12 +184,12 @@
   },
   {
    "command": "/car",
-   "description": "Your cars: bring one to you, put it away, lock the doors, give friends a key, fuel, insurance, and a tow truck after a crash. Cars and driver's licenses come from the DMV. Tuning shops sell engine stages, special paints and horns; get the Car Horn item here.",
+   "description": "Your cars: bring one to you, put it away, lock the doors, give friends a key, fuel, insurance, a tow truck after a crash, and where to park. Cars and driver's licenses come from the DMV. Tuning shops sell engine stages, special paints and horns; get the Car Horn item here.",
    "example": "/car"
   },
   {
    "command": "/police",
-   "description": "Police: pay or contest your fines, report a crime, see the Wanted Board and your record. Officers fine and arrest players here.",
+   "description": "Police: pay or contest your fines, report a crime, get a towed car back, see the Wanted Board and your record. Officers fine and arrest players and write parking tickets here.",
    "example": "/police"
   },
   {
@@ -219,7 +219,7 @@
   },
   {
    "command": "/street",
-   "description": "Build a road between two spots, with lanes, sidewalks and street signs, or take one away again. You can also get a single street sign here. Plots along a street get an address by themselves.",
+   "description": "Build a road between two spots, with lanes, sidewalks and street signs, or take one away again. You can also get street signs, traffic lights, stop signs, speed limits and street lights here. Plots along a street get an address by themselves.",
    "example": "/street",
    "staff": true
   },

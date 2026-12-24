@@ -366,7 +366,7 @@ Find your stores, rent and requests in your own company's **Locations** tab.` },
   // ---------- Homes and towns ----------
   { id: "plots", group: "Homes and towns", icon: "homes", title: "Plots and apartments",
     summary: "Claim land, add builders, upgrade, sell or rent.",
-    keywords: "plot claim shovel apartment roommate builder upgrade sell rent unclaim shop plot",
+    keywords: "plot claim shovel apartment roommate builder upgrade sell rent unclaim shop plot moving move boxes pack unpack furniture truck",
     body: `## Plots
 - **/plot shovel** gives you a Plot Claiming Shovel. Use it to claim your land.
 - **/plot** opens the Plot Manager: add builders, highlight the edges, teleport, unclaim.
@@ -377,6 +377,12 @@ Find your stores, rent and requests in your own company's **Locations** tab.` },
 - An apartment is your own floors inside a building. Other players can live above or below you.
 - Some apartments have daily rent from the server. Pay ahead, or it's freed after a few days unpaid.
 - Add up to 3 **roommates** who can build and share the rent.
+
+## Moving day
+- Open **/plot** > **Moving day** and stand in a room of your home. **Pack up this room** puts the furniture near you into moving boxes, 8 pieces a box. A fridge's food goes in the box with it.
+- Park a vehicle next to the boxes and tap **Load**. Each box takes one stack of cargo space: a Pickup holds 9 boxes, a Box Truck 27 and a Semi Truck 54.
+- Drive to your new home, stand inside it and tap **Unload here**, then **Unpack**. The furniture goes back to your inventory.
+- If your inventory is full, the rest stays in the box until you make room. Nothing is lost.
 
 Plot photos you add show on the Server Map and in the **Gallery**.` },
   { id: "towns", group: "Homes and towns", icon: "castle", title: "Towns",
@@ -407,7 +413,7 @@ Mayors can require building permits on shared plots. A permit needs both the may
   // ---------- City life ----------
   { id: "cars", group: "City life", icon: "compass", title: "Cars, the DMV and airports",
     summary: "Get a driver's license, buy a car or truck, fuel, insurance, deliveries and flights.",
-    keywords: "car truck box truck semi drive license dmv driving school fuel gas station insurance crash water tuning cargo freight delivery loading dock airport flight fare",
+    keywords: "car dealership dealer test drive used car truck box truck semi drive license dmv driving school fuel gas station insurance crash water tuning cargo freight delivery loading dock airport flight fare parking park meter garage pay station space ticket tow towed impound",
     body: `## Getting on the road
 - Get an **ID** at the DMV desk ($25). It only shows your gamertag and a number. You also need it to start a company or get a loan. If you already had a license or a company, you have one.
 - Take **Driving School** at the school (**/school**), then get your **driver's license** at the same desk.
@@ -420,6 +426,19 @@ Mayors can require building permits on shared plots. A permit needs both the may
 - Driving fast into a wall is a crash, and deep water floods the engine. Stopping near a wall on purpose is fine.
 - After a crash, the car won't start until it's fixed at the DMV. **Insurance** pays for tows and repairs. Galaxy Insurance at the DMV costs 1.5% of the car's price a week (at least $15); banks and companies can sell their own plans.
 - **Tuning Stations** add engine stages, special paints and horns.
+
+## Car dealerships
+- Anyone can open a dealership: buy a **Dealer Desk** at the DMV and place it in your showroom (your own plot). Tap it to name it and choose what you pay for used cars.
+- Order new cars for your lot at 85% of the DMV price, then set each car's price. A lot holds 12 cars, and they don't count towards your own 3.
+- Customers tap the desk to see the lot, take a free 2-minute **test drive** (a driver's license is needed), buy a car on the spot, or sell their own car to the dealership.
+- Sales can go to your company's bank account.
+
+## Parking
+- **Find parking** in **/car** lists garages and meters near you, with GPS.
+- At a **Parking Meter** or **Pay Station**, park, tap it, and pick your car and how long. You're told when your time is almost up. Some garages sell a 7-day pass.
+- If you don't pay, or you park by a **No Parking sign** or block the way, police can write a ticket or tow your car. You get 5 minutes before an unpaid car can be ticketed.
+- A **towed** car waits in the impound. Open **/police > Get your car back**, pay its tickets (or contest them in court), then pick it up at a Police Desk or the DMV.
+- **Open a garage:** buy a Pay Station at the DMV ($1,000) and place it in your plot. Tap it to set your price, sell passes and paint parking spaces on the ground. You can have a car towed when it hasn't paid for 10 minutes.
 
 ## Deliveries and freight jobs
 - Vehicles carry cargo: the Golf Cart 1 stack, the Sedan 3, the Pickup 9, the Box Truck 27 and the Semi Truck 54. The Sports Car has no room.
@@ -492,10 +511,11 @@ Start a petition to ask for something, and other players can sign it. The govern
 - Staff can give an NPC the **Government** action with **/shopnpc**. Name it like an agency and it opens that agency.` },
   { id: "police", group: "City life", icon: "gavel", title: "Police and courts",
     summary: "Fines, jail, reporting crimes, court cases and rulings.",
-    keywords: "police fine jail bail wanted report crime court case judge ruling witness contest record",
+    keywords: "police fine parking ticket tow impound jail bail wanted report crime court case judge ruling witness contest record",
     body: `## Police
 - **Police Officers** can fine and jail players who break the law. Staff appoint them. When the government has laws, the officer picks which one was broken.
 - **/police** lets you pay or contest a fine, report a crime, see the Wanted Board and your record.
+- **Officers:** crouch and tap a parked car to write a parking ticket or tow it. **/police > Officer tools > Parked cars** lists the cars near you and what's wrong with them.
 - Unpaid fines become overdue and can be taken from your money. Jail time only counts while you're online.
 
 ## Courts
@@ -504,6 +524,28 @@ Start a petition to ask for something, and other players can sign it. The govern
 - The judge rules and can order a payment, a fine or jail time.
 
 You get a **Police & court** notification in the bell when you're taken to court, called in, or a case is decided.` },
+  { id: "uniforms", group: "City life", icon: "shield", title: "Work uniforms and shifts",
+    summary: "Police, firefighters, chefs and cashiers wear a uniform while they're on shift.",
+    keywords: "uniform shift work duty clock in out police firefighter chef cook cashier clothes armor outfit",
+    body: `Some jobs come with a uniform you wear while you work.
+
+## Who gets one
+- **Police**: Police Officers and Chiefs.
+- **Firefighter**: firefighters of the fire department.
+- **Chef**: anyone a business hired with a job title that says Chef or Cook.
+- **Cashier**: anyone a business hired with a job title that says Cashier.
+- Founders and Co-Founders of a business can wear the chef and cashier uniforms.
+
+## Start and end a shift
+- Open **Search** in the GalaxySMP Menu and pick **Work shift**. Police can also use the **Police** menu.
+- Pick your job. Whatever you're wearing goes into safekeeping, and the uniform goes on.
+- The uniform stays in place during the shift, even if you die. It gives no armor protection.
+- End your shift in the same place, and your own clothes or armor go straight back on.
+
+## Your own things are safe
+- If you leave the game or the server restarts during a shift, your shift ends and your clothes come back the next time you join.
+- If something is already in an armor slot, the saved item goes into your inventory instead.
+- If you're in a minigame like Bedwars, your clothes are kept with the rest of your things until the game ends.` },
   { id: "phones", group: "City life", icon: "phone", title: "Phones and the Camera",
     summary: "Chat, bank, order delivery and take photos from your phone.",
     keywords: "phone camera photo gallery notes delivery chat community biz bank app gps",
@@ -519,7 +561,7 @@ You get a **Police & court** notification in the bell when you're taken to court
 Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` },
   { id: "streets", group: "City life", icon: "map", title: "Streets, addresses and GPS",
     summary: "Name streets with street signs, get an address and find your way.",
-    keywords: "street sign road builder crosswalk intersection sidewalk lanes address gps navigation directions map road avenue house number apartment",
+    keywords: "traffic light stop sign speed limit speeding ticket street light street sign road builder crosswalk intersection sidewalk lanes address gps navigation directions map road avenue house number apartment",
     body: `## Street signs
 - Only admins can get a **Street Sign**, with **/street > Get a street sign** or **/give**. It can't be bought or crafted.
 - Place it on the ground. Type the street's name and pick the ending: St, Ave, Rd, Way, Ct and more, or none (like Broadway). For a corner, add the cross street.
@@ -528,12 +570,20 @@ Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` }
 
 ## Building roads (admins)
 - Type **/street** and choose **Build a road**. Hold the **Road Builder**, tap the ground where the middle of the road starts, then tap where it ends (12 to 300 blocks away).
-- Pick a size: **Side street** (5 blocks wide), **Street** (9, one lane each way) or **Main road** (19, two lanes each way, best for trucks). Then pick the sidewalk, the name and the surface. Nothing changes until you press **Build the road**.
+- Pick a size: **Side street** (5 blocks wide), **Street** (9, one lane each way) or **Main road** (19, two lanes each way, best for trucks). Then pick the sidewalk, the name, the surface, what stands at crossings, the speed limit and street lights. Nothing changes until you press **Build the road**.
 - Plants, trees and small hills in the way are cleared and dips are filled. On a slope the road climbs 1 block every 3.
 - Cross another road and you get an intersection with crosswalks and a corner sign. End at another road and you get a T-junction.
 - It won't build through plots, chests, furniture or water.
 - Roads run straight. For a turn, start a new road where the last one ended and give it its own name.
-- Changed your mind? **/street > Take away a road** puts the land back, newest road first.
+- Changed your mind? **/street > Take away a road** puts the land back, newest road first. Its signs and lights go with it.
+
+## Traffic lights and road signs
+- **Traffic lights** take turns by themselves: green, yellow, red. **Street lights** turn on when it gets dark.
+- The Road Builder adds them for you. The usual choice is traffic lights where a main road crosses, stop signs everywhere else, and a speed limit of 30, 40 or 50 km/h by road size.
+- For a road you built by hand, admins get them in **/street > Signs and lights**. Stand on the road and place it at the side: the front faces you.
+- One **Speed Limit** sign sets the limit for the whole road. Tap it to change the limit on all its signs.
+- Drive more than 10 km/h over the limit and you get a warning first. Keep going and you get a **speeding ticket**: $25, double from 20 km/h over and triple from 30. Pay or contest it in **/police**.
+- Staff change the ticket price in **/police setup > Rules** (0 turns tickets off). Officers can still fine anyone who runs a red light or a stop sign.
 
 ## Addresses
 - Plots next to a street get a house number by themselves. Change yours in the **Plot Manager > Address**, or make it **Unlisted** so GPS and the map won't show it.

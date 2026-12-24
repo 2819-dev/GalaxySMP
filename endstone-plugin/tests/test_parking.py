@@ -208,6 +208,10 @@ ok(not has(cop, "Tow") and "your own car" in cop.forms[-1].content, "officers ca
 cop.location.x = 500
 ok("within" in park.why_not(cop, bobs), "officers have to be there")
 cop.location.x = 0.5
+cars.cars[cops]["xuid"] = "lot:1"
+park.police_page(cop, cops)
+ok(not has(cop, "Tow") and "dealership" in cop.forms[-1].content, "a dealership's test car is left alone")
+cars.cars[cops]["xuid"] = "2"
 cars.out.pop(cops)
 
 # ---------- towing ----------

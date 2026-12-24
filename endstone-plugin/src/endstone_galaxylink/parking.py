@@ -697,6 +697,8 @@ class Parking:
             return "Only police officers can do that."
         if car["xuid"] == str(p.xuid):
             return "That's your own car."
+        if str(car["xuid"]).startswith("lot:"):
+            return "It's a dealership's test car. It goes back by itself."
         if cid in self.cars.driving or cid not in self.parked:
             return "Someone is driving it. Ask them to move, or fine the driver."
         owner = self.cars.online(car["xuid"])
