@@ -247,7 +247,7 @@ def pickup():
 def box_truck():
     c = Car()
     c.box([-15, 6, -42], [15, 18, -32], "p_paint")                     # short hood
-    c.pair([13, 6, -32], [15, 20, -16], "p_paint")                     # cab doors
+    c.pair([13, 6, -32], [15, 20, -17], "p_paint")                     # cab doors
     c.box([-13, 6, -32], [13, 7, -16], "bed")                          # cab floor
     c.box([-13, 7, -26], [13, 12, -20], "seat")                        # bench seat
     c.box([-13, 12, -20], [13, 22, -18], "seat")
@@ -280,7 +280,7 @@ def semi():
     c = Car()
     c.box([-15, 8, -60], [15, 24, -40], "p_paint")                     # long hood
     c.box([-8, 10, -61], [8, 22, -60], "rim")                          # chrome grille
-    c.pair([13, 8, -40], [15, 26, -20], "p_paint")                     # cab doors
+    c.pair([13, 8, -40], [15, 26, -26], "p_paint")                     # cab doors
     c.box([-13, 8, -40], [13, 9, -20], "bed")                          # cab floor
     c.box([-13, 9, -33], [13, 14, -27], "seat")                        # seats
     c.box([-13, 14, -27], [13, 24, -25], "seat")
@@ -293,7 +293,7 @@ def semi():
     c.box([-15, 46, -40], [15, 50, -26], "p_paint")                    # cab roof
     c.box([-13, 50, -30], [13, 54, -16], "p_dark")                     # air deflector
     c.pair([15, 28, -39], [18, 36, -37], "p_dark")                     # mirrors
-    c.pair([10, 24, -18], [12, 60, -16], "rim")                        # exhaust stacks
+    c.pair([10, 24, -17], [12, 60, -15], "rim")                        # exhaust stacks
     c.box([-15, 4, -61], [15, 8, -60], "rim")                          # bumper
     c.pair([9, 12, -61], [14, 16, -60], "light")
     c.box([-3, 5, -62], [3, 8, -61], "plate")

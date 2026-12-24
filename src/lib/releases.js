@@ -2243,6 +2243,17 @@ Your pets keep their names, levels and homes.
 
 Already playing? Find First Steps in Search or the Help menu to see what you haven't done yet. The rewards are for new players.`,
   },
+  {
+    id: "2026-12-24-trucks-and-freight",
+    title: "Trucks, deliveries and better driving",
+    body: `Cars can now do real work for businesses.
+- **Trucks:** the DMV now sells the **Box Truck** ($5,000) and the **Semi Truck** ($10,000), the vehicles with the most cargo space.
+- **Cargo:** every vehicle carries goods. A Pickup holds 9 stacks, a Box Truck 27 and a Semi Truck 54.
+- **Loading Docks:** businesses buy one at the DMV and place it at their factory, warehouse or store. Park by it to load goods from your company's warehouse or your inventory, unload, and collect deliveries into the warehouse.
+- **Freight jobs:** Founders and Co-Founders can pay a driver to take goods to another business's dock. Drivers find jobs in **/car > Freight jobs**, follow the GPS, and get paid when they deliver.
+- **Better driving:** stopping close to a wall no longer counts as a crash, cars no longer hop, and driving into deep water floods the engine (call a tow truck).
+- **Needs the update:** this uses **icons pack 1.74.0** and **blocks pack 1.0.75** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.177.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
