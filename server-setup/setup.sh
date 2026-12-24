@@ -18,8 +18,11 @@
 # so restoring the old world is done from Control Panel > Server control > Backups.
 #
 # Safe to run again: it keeps the world, settings, plugins and the File Browser password.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'rc=$?; printf "\n\033[1;31mSetup stopped at line %s: %s (exit code %s).\nSend this to Claude. Running the same command again is safe.\033[0m\n" "$LINENO" "$BASH_COMMAND" "$rc" >&2' ERR
 
+main() {
+exec </dev/null   # nothing below may read the rest of this script from the pipe
 FILES_DOMAIN="${FILES_DOMAIN:-files.galaxymc.us}"
 ENDSTONE_VERSION="${ENDSTONE_VERSION:-0.11.18}"
 BASE=/srv/galaxysmp
@@ -218,14 +221,21 @@ if ! command -v filebrowser >/dev/null; then
 fi
 FB_DB="$BASE/filebrowser.db"
 FB_PASS_FILE=/root/galaxysmp-files-password.txt
+systemctl stop galaxysmp-files 2>/dev/null || true   # File Browser locks its database while it runs
 if [ ! -f "$FB_DB" ]; then
-  FB_PASS="$(tr -dc 'A-HJ-NP-Za-km-z2-9' < /dev/urandom | head -c 16)"
-  filebrowser config init -d "$FB_DB" >/dev/null
-  filebrowser config set -d "$FB_DB" --address 127.0.0.1 --port 8080 --root "$SERVER" --branding.name "GalaxySMP files" >/dev/null
-  filebrowser users add owner "$FB_PASS" --perm.admin -d "$FB_DB" >/dev/null
-  echo "$FB_PASS" > "$FB_PASS_FILE"; chmod 600 "$FB_PASS_FILE"
-  chown "$SVC_USER:$SVC_USER" "$FB_DB"
+  filebrowser config init -d "$FB_DB" >/dev/null 2>&1
+  filebrowser config set -d "$FB_DB" --address 127.0.0.1 --port 8080 --root "$SERVER" --branding.name "GalaxySMP files" >/dev/null 2>&1
 fi
+if [ ! -s "$FB_PASS_FILE" ]; then
+  FB_PASS="$(python3 -c 'import secrets; a="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"; print("".join(secrets.choice(a) for _ in range(16)))')"
+  if filebrowser users find owner -d "$FB_DB" >/dev/null 2>&1; then
+    filebrowser users update owner --password "$FB_PASS" -d "$FB_DB" >/dev/null 2>&1
+  else
+    filebrowser users add owner "$FB_PASS" --perm.admin -d "$FB_DB" >/dev/null 2>&1
+  fi
+  echo "$FB_PASS" > "$FB_PASS_FILE"; chmod 600 "$FB_PASS_FILE"
+fi
+chown "$SVC_USER:$SVC_USER" "$FB_DB"
 cat > /etc/systemd/system/galaxysmp-files.service <<EOF
 [Unit]
 Description=GalaxySMP File Browser
@@ -278,7 +288,7 @@ cat <<EOF
 
   Server address : $IP   port 19132   (play.galaxymc.us once the DNS is set)
   Files          : https://$FILES_DOMAIN   (http://$IP is NOT used)
-  Files login    : owner / $(cat "$FB_PASS_FILE" 2>/dev/null || echo "(unchanged, see $FB_PASS_FILE)")
+  Files login    : owner / $(cat "$FB_PASS_FILE")
 
   WRITE DOWN THE FILES PASSWORD NOW. It's also saved in $FB_PASS_FILE.
 
@@ -288,3 +298,6 @@ cat <<EOF
   Then restart with: gsmp restart
 =====================================================================
 EOF
+}
+
+main "$@"
