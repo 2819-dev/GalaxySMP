@@ -209,5 +209,14 @@
   },
   "galaxysmp:loading_dock": {
     "sound": "wood"
+  },
+  "galaxysmp:parking_meter": {
+    "sound": "metal"
+  },
+  "galaxysmp:parking_station": {
+    "sound": "metal"
+  },
+  "galaxysmp:no_parking_sign": {
+    "sound": "metal"
   }
 }

@@ -217,6 +217,15 @@
     },
     "galaxysmp_loading_dock": {
       "textures": "textures/blocks/galaxysmp_loading_dock"
+    },
+    "galaxysmp_parking_meter": {
+      "textures": "textures/blocks/galaxysmp_parking_meter"
+    },
+    "galaxysmp_parking_station": {
+      "textures": "textures/blocks/galaxysmp_parking_station"
+    },
+    "galaxysmp_no_parking_sign": {
+      "textures": "textures/blocks/galaxysmp_no_parking_sign"
     }
   }
 }

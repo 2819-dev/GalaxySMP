@@ -123,3 +123,6 @@ tile.galaxysmp:fuel_pump.name=Fuel Pump
 entity.galaxysmp:car.name=Car
 action.interact.ride.galaxysmp_car=Get in
 item.galaxysmp:car_horn.name=Car Horn
+tile.galaxysmp:parking_meter.name=Parking Meter
+tile.galaxysmp:parking_station.name=Parking Pay Station
+tile.galaxysmp:no_parking_sign.name=No Parking Sign

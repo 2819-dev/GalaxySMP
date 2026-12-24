@@ -28,6 +28,7 @@ FEATURES = [
     ("gps", [], "GPS", "Directions to an address, shop or place", "gps directions address map navigate find street", I("map"), "Getting around"),
     ("map", [], "Server map", "The map item (same as galaxymc.us/map)", "map world", I("map"), "Getting around"),
     ("car", [], "My cars", "Bring your car, put it away, lock it, keys", "car cars vehicle drive truck keys", I("car"), "Getting around"),
+    ("car", ["parking"], "Find parking", "Garages and meters near you", "parking park garage meter space spot", I("map"), "Getting around"),
     ("dmv", [], "DMV", "Driver's license, buy a car, registration", "dmv license driving car buy registration id", I("license"), "Getting around"),
     ("airport", [], "Airport", "Book a flight", "airport flight fly plane travel", I("plane"), "Getting around"),
     # money and work
@@ -47,7 +48,7 @@ FEATURES = [
     ("plan", [], "My membership", "Your Galaxy+ / Pro+ plan", "plan membership subscription galaxy+ pro+ rank", I("crown"), "Money and work"),
     # city life
     ("government", [], "Government", "Agencies, papers, laws, petitions", "government gov agency laws vote petition mayor president tax", I("gavel"), "City life"),
-    ("police", [], "Police", "Fines, report a crime, Wanted Board", "police crime fine jail wanted cop report", I("shield"), "City life"),
+    ("police", [], "Police", "Fines and tickets, a towed car, report a crime", "police crime fine ticket tow towed impound jail wanted cop report", I("shield"), "City life"),
     ("court", [], "Court", "File a case, contest a fine", "court judge case lawyer fine contest", I("gavel"), "City life"),
     ("school", [], "School", "Courses that unlock jobs", "school course class learn license police judge pilot", I("guide"), "City life"),
     ("plot", [], "My plot", "Claim, manage, sell or rent plots", "plot land claim house property rent", I("build"), "City life"),
@@ -252,7 +253,7 @@ class Finder:
         if before is not None:
             self.before[str(player.unique_id)] = before
         feats = self.features(player)
-        by = {f[0]: f for f in feats}
+        by = {f[0]: f for f in reversed(feats)}   # the first one of a command: "My cars", not "Find parking"
         form = ActionForm(title=ui.title("Search"), content=ui.intro("Find anything on GalaxySMP. Tap Search and type a word, like bank, car or fish."))
         form.add_button(ui.button("Search", "Type what you're looking for"), icon=I("search"), on_click=lambda p: self.ask(p, back))
         for key in POPULAR:

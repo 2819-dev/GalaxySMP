@@ -490,6 +490,8 @@ class GalaxyLink(Plugin):
         self.tuning = Tuning(self)    # tuning shops (Tuning Stations players own: engine, paint, horn)
         from endstone_galaxylink.freight import Freight
         self.freight = Freight(self)  # Loading Docks, cargo in trucks and freight jobs between businesses
+        from endstone_galaxylink.parking import Parking
+        self.parking = Parking(self)  # meters, garages, No Parking signs, parking tickets, towing and the impound
         from endstone_galaxylink.airport import Airports
         self.airports = Airports(self)  # airports staff set up: flights across the map
         from endstone_galaxylink.restaurants import Restaurants
@@ -544,6 +546,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("holidays.tick", self.holidays.tick), delay=20, period=20)  # midnight gifts, New Year
         self.server.scheduler.run_task(self, self._safe("legend.tick", self.legend.tick), delay=10, period=10)  # Beluga arrows, George's Armor
         self.server.scheduler.run_task(self, self._safe("cars.tick", self.cars.tick), delay=40, period=10)  # drivers, strays
+        self.server.scheduler.run_task(self, self._safe("parking.tick", self.parking.tick), delay=60, period=60)  # parked cars, paid time
         self.server.scheduler.run_task(self, self._safe("giant.tick", self.giant.tick), delay=20, period=1)  # players held by a giant
         self.server.scheduler.run_task(self, self._safe("giant.check_permissions", self.giant.check_permissions), delay=40, period=20)
         self.server.scheduler.run_task(self, self._safe("cosmetics.tick", self.cosmetics.tick), delay=TRAIL_TICKS, period=TRAIL_TICKS)
@@ -948,6 +951,7 @@ class GalaxyLink(Plugin):
         self.fuel.on_break(event)  # a gas station's pump: only its owner may remove it
         self.tuning.on_break(event)  # a tuning shop's station: only its owner may remove it
         self.freight.on_break(event)  # a Loading Dock: only its owner, and only when it's empty
+        self.parking.on_break(event)  # a parking meter, pay station or No Parking sign: only its owner or staff
         if event.cancelled:
             return
         self.plots.on_break(event)
@@ -990,6 +994,7 @@ class GalaxyLink(Plugin):
             self.police.on_place(event)  # police and court furniture registers itself
             self.logosigns.on_placed(event)  # a Logo Sign, Banner or Hanging Sign asks what goes on it
             self.streets.on_placed(event)  # a Street Sign asks for its name
+            self.parking.on_placed(event)  # a No Parking sign starts working; a meter says how to set it up
             self.furniture.on_placed(event)  # a Bed's head or a Fridge's top half
             self.pets.care.on_placed(event)  # Pet Beds and Food Bowls are remembered for the pets
             self.progress.on_place(event.player)
@@ -1042,6 +1047,8 @@ class GalaxyLink(Plugin):
         if self.tuning.on_interact(event):  # Tuning Stations (tuning shops)
             return
         if self.freight.on_interact(event):  # Loading Docks (freight)
+            return
+        if self.parking.on_interact(event):  # Parking Meters, Pay Stations and No Parking signs
             return
         if self.elevators.on_interact(event):  # call buttons and the floor panel
             return
