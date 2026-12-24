@@ -105,11 +105,12 @@ Wants=network-online.target
 User=$SVC_USER
 Group=$SVC_USER
 WorkingDirectory=$BASE
-# Commands typed with "gsmp cmd" are added to console.in and reach the server console.
-ExecStart=/bin/sh -c 'tail -n0 -F $BASE/console.in 2>/dev/null | $BASE/venv/bin/endstone -s $SERVER -y --no-interactive'
-# A clean stop: "stop" saves the world first.
-ExecStop=/bin/sh -c 'echo stop >> $BASE/console.in; for i in \$\$(seq 1 60); do kill -0 \${MAINPID} 2>/dev/null || exit 0; pgrep -u $SVC_USER -x bedrock_server >/dev/null || exit 0; sleep 1; done'
-TimeoutStopSec=90
+# Endstone itself is the main process, so a stop reaches it directly. Commands typed with "gsmp cmd" are added to
+# console.in and fed to the server console.
+ExecStart=/bin/bash -c 'exec $BASE/venv/bin/endstone -s $SERVER -y --no-interactive < <(tail -n0 -F $BASE/console.in 2>/dev/null)'
+# A clean stop: Ctrl+C (SIGINT) makes Bedrock save the world and the plugins close their data before it exits.
+KillSignal=SIGINT
+TimeoutStopSec=120
 KillMode=mixed
 Restart=always
 RestartSec=10
@@ -556,6 +557,11 @@ say "Starting everything"
 systemctl daemon-reload
 systemctl enable --now galaxysmp-files >/dev/null
 systemctl enable caddy >/dev/null && systemctl restart caddy
+# Older setups stopped the server the hard way: stop a running one cleanly (Ctrl+C) before it restarts with the new service.
+if pgrep -u "$SVC_USER" -x bedrock_server >/dev/null; then
+  pkill -INT -u "$SVC_USER" -f "$BASE/venv/bin/endstone" || true
+  for i in $(seq 1 90); do pgrep -u "$SVC_USER" -x bedrock_server >/dev/null || break; sleep 1; done
+fi
 systemctl enable galaxysmp >/dev/null && systemctl restart galaxysmp
 
 IP="$(curl -fsS4 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
