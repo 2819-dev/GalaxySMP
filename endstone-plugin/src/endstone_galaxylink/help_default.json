@@ -219,7 +219,7 @@
   },
   {
    "command": "/street",
-   "description": "Get a street sign. Place it and type the street's name (Galaxy Ave, Main St, Ocean Way). Plots along the street get an address by themselves.",
+   "description": "Build a road between two spots, with lanes, sidewalks and street signs, or take one away again. You can also get a single street sign here. Plots along a street get an address by themselves.",
    "example": "/street",
    "staff": true
   },
