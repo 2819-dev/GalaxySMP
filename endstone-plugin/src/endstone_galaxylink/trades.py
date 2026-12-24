@@ -318,8 +318,8 @@ class Trades:
         incoming = [self.row(r[0]) for r in self.db.execute("SELECT id FROM trades WHERE status = 'held' AND buyer = ? ORDER BY id", (xuid,)).fetchall()]
         outgoing = [self.row(r[0]) for r in self.db.execute("SELECT id FROM trades WHERE status = 'held' AND seller = ? ORDER BY id", (xuid,)).fetchall()]
         if not incoming and not outgoing:
-            player.send_message("§7No trades right now. Offer an item to another player at §egalaxymc.us/trades§7 (while you're online in game).")
-            return
+            return ui.empty_page(self.plugin, player, "phone", "Trades", "Swap items with other players",
+                                 ["§fNo trades right now.", "§7Offer an item to another player", "§7at galaxymc.us/trades while you're", "§7online in game."])
         form = ActionForm(title=ui.title("Trades", "money"), content=ui.intro("Offers to you, and your offers waiting for an answer."))
         for t in incoming:
             form.add_button(f"§a{self.gives(t)}§r\n§7from {t['seller_name']} · for {self.wants(t)}", on_click=lambda p, i=t["id"]: self.answer_form(p, i))

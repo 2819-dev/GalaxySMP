@@ -109,7 +109,8 @@ class Business:
             page.card(["§fThis app needs your", "§fgalaxymc.us account.", "§7Link it once, with a phone", "§7or a computer."])
             welcome = getattr(self.plugin, "welcome", None)
             if welcome is not None:
-                page.primary("Link my account", welcome.open_link)
+                phone = getattr(self.plugin, "phone", None)
+                page.primary("Link my account", lambda p: welcome.open_link(p, back=phone.home if phone is not None else None))
         else:
             page.card(["§fThe website didn't answer.", "§7It may be busy or restarting.", "§7Try again in a moment."])
             last = self.last_get.get(str(player.unique_id))

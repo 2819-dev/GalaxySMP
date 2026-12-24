@@ -167,7 +167,7 @@ alice = Player("Alice", "x1")
 # everyone gets one (2.191): /phone without a phone puts one in the last hotbar slot
 gave = []
 plugin.welcome = types.SimpleNamespace(give_compass=lambda p: gave.append(p.name), open_menu=lambda p: opened.append(("menu",)),
-                                       open_page=lambda p, s: opened.append(("page", s)))
+                                       open_page=lambda p, s, back=None: opened.append(("page", s)))
 ph.command(alice)
 ok(gave == ["Alice"] and PH.ui.APPS["home"] in alice.forms[-1].title, "/phone without a phone gives one and opens it")
 alice.inventory.items.append(Stack(PH.PHONE_ITEM))

@@ -54,7 +54,8 @@ class Leagues:
             if status != 200 or not data.get("ok"):
                 return ui.say(p, "bad", error_of(status, data, "Leagues couldn't be fetched right now."))
             if not data.get("team"):
-                return ui.say(p, "info", "Leagues are for teams. Make or join one on galaxymc.us (Community > Friends > Team), then sign up in Community > Events > Leagues.")
+                return ui.empty_page(self.plugin, p, "phone", "Leagues", "Team sports seasons",
+                                     ["§fLeagues are for teams.", "§7Make or join a team on galaxymc.us", "§7(Community > Friends > Team), then", "§7sign up in Community > Events."])
             self.home(p, data)
         self._call(player, {"action": "mine"}, show)
 

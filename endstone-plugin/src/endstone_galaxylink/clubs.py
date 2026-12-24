@@ -53,7 +53,8 @@ class Clubs:
         for c in clubs:
             self.colors[c.get("id")] = c.get("color")
         if not clubs:
-            return ui.say(player, "info", "You're not in a club yet. Find or start one on galaxymc.us (Community > Town Chat > Clubs).")
+            return ui.empty_page(self.plugin, player, "phone", "Clubs", "Groups for things you like",
+                                 ["§fYou're not in a club yet.", "§7Find or start one on galaxymc.us", "§7(Community > Town Chat > Clubs)."])
         online = {str(p.xuid) for p in self.plugin.server.online_players}
         form = ActionForm(title=ui.title("My clubs", "social"), content=ui.intro("Tap a club. Type /club <message> to talk in the one you picked."))
         for c in clubs[:10]:

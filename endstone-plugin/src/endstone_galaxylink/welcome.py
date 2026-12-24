@@ -247,12 +247,13 @@ class Welcome:
             self.open[str(player.unique_id)] = self.new_state(False, reopened=True, player=player)
         self.show(player)
 
-    def open_page(self, player, screen):
-        """One page of the Main Menu (mail, social, profile...), from the phone."""
+    def open_page(self, player, screen, back=None):
+        """One page of the Main Menu (mail, social, profile...), from the phone. `back`: what closing it opens."""
         if self.in_minigame(player):
             return player.send_message("§cThe Main Menu isn't available during a minigame.")
         if not self.waiting(player):
             self.open[str(player.unique_id)] = self.new_state(False, reopened=True, player=player)
+            self.open[str(player.unique_id)]["back_to"] = back
         self.go(player, screen)
 
     def travel(self, player, name):
@@ -1410,6 +1411,12 @@ class Welcome:
         if st is None or st["screen"] == "joining":
             return
         st["closes"] += 1
+        if st.get("back_to") and st.get("reopened"):   # opened from the phone: closing goes back to the phone
+            back = st["back_to"]
+            self.open.pop(str(player.unique_id), None)
+            self.music(player, False)
+            from endstone_galaxylink.safety import later
+            return later(self.plugin, player, back, 2)
         delay = 2 if st["screen"] != "title" else 10   # the game was still loading: try again in half a second
         delay = max(delay, min(100, st["closes"] - 10))   # (and wait longer and longer if it keeps closing: at most 5 seconds)
         if st["screen"] == "title" and st.get("reopened"):
@@ -1552,9 +1559,10 @@ class Welcome:
         from endstone_galaxylink.safety import later
         later(self.plugin, player, fn, 5)
 
-    def open_link(self, player):
-        """The Link Account page, from anywhere in the game."""
+    def open_link(self, player, back=None):
+        """The Link Account page, from anywhere in the game. `back`: what closing it opens (the phone)."""
         self.open[str(player.unique_id)] = self.new_state(False, reopened=True, player=player)
+        self.open[str(player.unique_id)]["back_to"] = back
         self.go(player, "link")
 
     def after(self, player, fn):

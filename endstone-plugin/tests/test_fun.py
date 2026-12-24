@@ -166,7 +166,7 @@ alice.forms[-1].on_submit(alice, json.dumps(["2", " 1"]))
 ok(calls[-1][1]["action"] == "report" and calls[-1][1]["home"] == 2 and calls[-1][1]["away"] == 1, "reporting a score")
 answers[("/api/plugin/leagues", "mine")] = (200, {"ok": True, "team": None, "leagues": []})
 lg.command(bob)
-ok("Leagues are for teams" in bob.got[-1], "no team: told how to get one")
+ok("Leagues are for teams" in " ".join(getattr(bob.forms[-1], "labels", [])), "no team: told how to get one")
 
 # ---------- fishing ----------
 rng = random.Random(1)
@@ -208,7 +208,7 @@ fi.tick()
 ok("is over" in alice.got[-1], "the end is announced")
 fi.update({"tournaments": []})
 fi.command(bob)
-ok("No fishing tournament" in bob.got[-1], "nothing planned: says so")
+ok("No tournament is planned" in " ".join(getattr(bob.forms[-1], "labels", [])), "nothing planned: says so")
 
 print("ALL PASS" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

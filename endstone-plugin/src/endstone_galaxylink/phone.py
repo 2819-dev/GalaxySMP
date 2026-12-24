@@ -184,9 +184,9 @@ class Phone:
             "@menu": lambda p: self.plugin.welcome.open_menu(p),
             "@community": self.community, "@biz": self.biz, "@bank": self.bank, "@delivery": self.delivery,
             "@camera": self.camera_app, "@notes": self.notes,
-            "@mail": lambda p: self.plugin.welcome.open_page(p, "mail"),
-            "@friends": lambda p: self.plugin.welcome.open_page(p, "social"),
-            "@homes": lambda p: self.plugin.welcome.open_page(p, "play"),   # its Homes tab: go home, set or delete one
+            "@mail": lambda p: self.plugin.welcome.open_page(p, "mail", back=self.home),
+            "@friends": lambda p: self.plugin.welcome.open_page(p, "social", back=self.home),
+            "@homes": lambda p: self.plugin.welcome.open_page(p, "play", back=self.home),   # its Homes tab: go home, set or delete one
         }
         need = {"@search": "finder", "@menu": "welcome", "@mail": "welcome", "@friends": "welcome", "@homes": "welcome"}
         finder = getattr(self.plugin, "finder", None)

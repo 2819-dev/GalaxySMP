@@ -141,10 +141,13 @@ class Airports:
     # ---------- the departures board ----------
     def open(self, player):
         if not self.ports:
-            return ui.say(player, "info", "There are no airports yet.")
+            return ui.empty_page(self.plugin, player, "phone", "Airport", "Flights between cities",
+                                 ["§fThere are no airports yet.", "§7When staff open one, you can book", "§7flights there."])
         code = self.here(player)
         if code is None and not player.is_op:
-            return ui.say(player, "bad", "Go to an airport to book a flight.")
+            return ui.empty_page(self.plugin, player, "gps", "Airport", "Flights between cities",
+                                 ["§fGo to an airport to book a flight.", "§7Airports: §f" + ", ".join(self.ports)[:120]],
+                                 [("Directions with GPS", lambda p: self.plugin.gps.home(p))] if getattr(self.plugin, "gps", None) else [])
         self.board(player, code)
 
     def board(self, player, code):

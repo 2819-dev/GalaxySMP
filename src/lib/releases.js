@@ -2427,6 +2427,15 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
 - **Still the same:** what each menu does hasn't changed. The Main Menu keeps its own full-screen look.
 - **Needs the update:** this uses **icons pack 1.86.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.193.0**.`,
   },
+  {
+    id: "2026-12-24-menu-fixes-after-testing",
+    title: "Menu fixes after testing",
+    body: `We tapped through about 700 menus on a test server. Fixes:
+- **Bricks** can be bought in the Shop again (Building Blocks).
+- **Back to your phone:** closing Link Account, Mail, Friends or Homes after opening them from the phone takes you back to the phone, not the Main Menu.
+- **No more chat-only answers:** Town, Clubs, Leagues, Warps, the Airport, Trades, the Traveling Merchant and Fishing now show a page when there's nothing yet, with what to do next.
+- **Needs the update:** **GalaxyLink 2.194.0** (the icons pack stays 1.86.0).`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 

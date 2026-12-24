@@ -180,8 +180,8 @@ class Towns:
             return
         t = self.town_of(player.xuid)
         if t is None:
-            player.send_message("§7You're not in a town. §eFound or join one on galaxymc.us (Community > #Town Chat).")
-            return
+            return ui.empty_page(self.plugin, player, "towns", "Town", "Your town, its warp and its news",
+                                 ["§fYou're not in a town yet.", "§7Found or join one on galaxymc.us", "§7(Community > #Town Chat)."])
         shared = plot.get("town") == t["id"]
         content = ui.page([ui.intro(plots.label(plot)),
                            f"§fShared with {t['name']}." if shared else
