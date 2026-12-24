@@ -2254,6 +2254,14 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
 - **Better driving:** stopping close to a wall no longer counts as a crash, cars no longer hop, and driving into deep water floods the engine (call a tow truck).
 - **Needs the update:** this uses **icons pack 1.74.0** and **blocks pack 1.0.75** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.177.0**.`,
   },
+  {
+    id: "2026-12-24-pet-fixes",
+    title: "Pet fixes: no fall damage again, and Dumpling Treats in the recipe book",
+    body: `Two small fixes for pets, found on the test server.
+- **No fall damage:** Dumplings, Blubs and Bunnies are safe from falls again, and Penguins from drowning and freezing. The game had stopped reading that setting.
+- **Dumpling Treats:** the recipe (wheat, kelp and sugar) now shows in the recipe book once you have kelp.
+- **Needs the update:** this uses **blocks pack 1.0.76** (in the new GalaxySMP.mcaddon).`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
