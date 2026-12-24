@@ -2292,6 +2292,17 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
 
 - **Needs the update:** work uniforms need **GalaxyLink 2.180.0** and the new add-on (icons pack 1.76.0, blocks pack 1.0.78).`,
   },
+  {
+    id: "2026-12-24-road-builder",
+    title: "City building: roads in one go",
+    body: "Our builders can now lay a complete road between two spots: lanes, center line, sidewalks and street signs. Roads that cross get an intersection with crosswalks and a corner sign, and roads follow gentle slopes. Expect the city streets to grow, and any plot next to a named street gets its address automatically. Needs the update: GalaxyLink 2.178.0 or newer.",
+  },
+  {
+    id: "2026-12-24-traffic",
+    title: "Traffic lights, speed limits and street lights",
+    body: "City roads now have working traffic lights, stop signs, speed limit signs and street lights that turn on at night. Watch your speed: go well over the limit and you get a warning first, then a speeding ticket. You can pay it or contest it in court with /police. The guide is in Community > #Support > Help Center: Streets, addresses and GPS. Needs the update: GalaxyLink 2.182.0 and the new add-on (icons pack 1.77.0, blocks pack 1.0.79).",
+  },
+  // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
@@ -2677,14 +2688,14 @@ Your 2026 Wrapped and your past recaps all have the new design. Watch them at ga
     body: "Galaxy Wrapped now opens with your year in big glossy pieces and a burst of light. Card titles and questions sit in bold white ovals, headlines are larger, and the share picture matches.",
   },
   {
-    id: "2026-12-24-road-builder",
-    title: "City building: roads in one go",
-    body: "Our builders can now lay a complete road between two spots: lanes, center line, sidewalks and street signs. Roads that cross get an intersection with crosswalks and a corner sign, and roads follow gentle slopes. Expect the city streets to grow, and any plot next to a named street gets its address automatically.",
-  },
-  {
-    id: "2026-12-24-traffic",
-    title: "Traffic lights, speed limits and street lights",
-    body: "City roads now have working traffic lights, stop signs, speed limit signs and street lights that turn on at night. Watch your speed: go well over the limit and you get a warning first, then a speeding ticket. You can pay it or contest it in court with /police. The guide is in Community > #Support > Help Center: Streets, addresses and GPS.",
+    id: "2026-12-24-moving-day",
+    title: "Moving day: take your furniture to your new home",
+    body: `Moving to a new plot or apartment no longer means breaking and carrying every piece by hand. Open **/plot** and tap **Moving day**.
+- **Pack up a room:** stand in a room of your home and the furniture around you goes into moving boxes, 8 pieces a box. Beds and fridges go in whole, and a fridge's food goes into the box with it.
+- **Load a truck:** park a vehicle next to the boxes and load them. Each box takes one stack of cargo space, so a Pickup carries 9 boxes, a Box Truck 27 and a Semi Truck 54. Bigger moves can take more than one trip.
+- **Unpack:** drive to your new home, unload the boxes there and unpack them. Everything goes back to your inventory. If it's full, the rest waits in the box, so nothing is ever lost.
+- A vehicle with moving boxes in it can't be sold until they're unloaded.
+- **Needs the update:** this uses **GalaxyLink 2.181.0**. No new packs are needed.`,
   },
 ];
 

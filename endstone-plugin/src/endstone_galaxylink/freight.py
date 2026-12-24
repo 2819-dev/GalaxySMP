@@ -87,6 +87,10 @@ class Freight:
         n = stacks(car.get("cargo") or {})
         for job in (car.get("freight") or {}).values():
             n += stacks(job)
+        moving = getattr(self.plugin, "moving", None)
+        if moving is not None:
+            cid = next((c for c, v in self.cars.cars.items() if v is car), None)
+            n += moving.in_car(cid) if cid else 0   # moving boxes: a stack each
         return n
 
     def room(self, car, item):

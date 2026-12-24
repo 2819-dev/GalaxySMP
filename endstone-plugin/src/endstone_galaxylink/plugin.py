@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.181.0"
+VERSION = "2.182.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -494,6 +494,8 @@ class GalaxyLink(Plugin):
         self.tuning = Tuning(self)    # tuning shops (Tuning Stations players own: engine, paint, horn)
         from endstone_galaxylink.freight import Freight
         self.freight = Freight(self)  # Loading Docks, cargo in trucks and freight jobs between businesses
+        from endstone_galaxylink.moving import Moving
+        self.moving = Moving(self)    # Moving day: furniture into boxes, into a truck, unpacked at the new home
         from endstone_galaxylink.dealer import Dealers
         self.dealers = Dealers(self)  # car dealerships: a lot of new and used cars, test drives
         self.dealers.cleanup()

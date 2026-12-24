@@ -420,6 +420,8 @@ class Dealers:
             return ui.say(p, "bad", "Dealerships don't buy crashed cars. Get it repaired at the DMV first.")
         if car.get("cargo") or car.get("freight"):
             return ui.say(p, "bad", "Unload its cargo at a Loading Dock first.")
+        if getattr(self.plugin, "moving", None) and self.plugin.moving.in_car(cid):
+            return ui.say(p, "bad", "Unload the moving boxes first (Plot Manager > Moving day).")
         if len(self.lot(k)) >= LOT_MAX:
             return ui.say(p, "bad", "The dealership's lot is full.")
         if d["owner"] == str(p.xuid):
