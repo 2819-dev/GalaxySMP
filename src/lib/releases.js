@@ -2271,6 +2271,16 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
 - **Dumpling Treats:** the recipe (wheat, kelp and sugar) now shows in the recipe book once you have kelp.
 - **Needs the update:** this uses **blocks pack 1.0.76** (in the new GalaxySMP.mcaddon).`,
   },
+  {
+    id: "2026-12-24-car-dealerships",
+    title: "Car dealerships",
+    body: `You can now run your own car dealership.
+- **Open one:** buy a **Dealer Desk** at the DMV and place it in your showroom. Tap it to name the dealership, choose what you pay for used cars, and send sales to your company's bank account if you like.
+- **Stock the lot:** order new cars at 85% of the DMV price and set each car's price. A lot holds 12 cars.
+- **Test drives:** customers can take any car on the lot for a free 2-minute drive. They need a driver's license, and the car goes back by itself.
+- **Used cars:** players can sell their car to a dealership for its offer, and the dealership resells it.
+- **Needs the update:** this uses **icons pack 1.75.0** and **blocks pack 1.0.77** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.179.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).
