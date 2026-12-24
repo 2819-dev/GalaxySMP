@@ -95,6 +95,9 @@ fi
 chown -R "$SVC_USER:$SVC_USER" "$BASE"
 
 say "Creating the galaxysmp service"
+# A server you stopped on purpose stays stopped (start it with: gsmp start).
+KEEP_STOPPED=0
+[ -f /etc/systemd/system/galaxysmp.service ] && ! systemctl is-active --quiet galaxysmp && KEEP_STOPPED=1
 cat > /etc/systemd/system/galaxysmp.service <<EOF
 [Unit]
 Description=GalaxySMP (Endstone Bedrock server)
@@ -616,7 +619,11 @@ if pgrep -u "$SVC_USER" -x bedrock_server >/dev/null; then
   pkill -INT -u "$SVC_USER" -f "$BASE/venv/bin/endstone" || true
   for i in $(seq 1 90); do pgrep -u "$SVC_USER" -x bedrock_server >/dev/null || break; sleep 1; done
 fi
-systemctl enable galaxysmp >/dev/null && systemctl restart galaxysmp
+if [ "$KEEP_STOPPED" = 1 ]; then
+  systemctl enable galaxysmp >/dev/null; echo "The game server was stopped, so it stays stopped. Start it with: gsmp start"
+else
+  systemctl enable galaxysmp >/dev/null && systemctl restart galaxysmp
+fi
 
 IP="$(curl -fsS4 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
 cat <<EOF
