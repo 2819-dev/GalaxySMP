@@ -7,6 +7,8 @@ summons it). Cars have no spawn egg and no recipe: players only get them at the 
   model 1  Sedan        4 seats, everyday car
   model 2  Sports Car   2 seats, fast, a convertible
   model 3  Pickup       4 seats (2 in the cab, 2 in the bed)
+  model 4  Box Truck    2 seats, a big cargo box (deliveries: GalaxyLink freight.py)
+  model 5  Semi Truck   2 seats, a tractor with a long trailer, the most cargo
 
 Driving (behaviour pack): the first person in sits in the driver's seat and steers with the movement keys and the
 camera (like a horse). The engine is OFF until GalaxyLink turns it on for a licensed driver with a key; it turns off
@@ -32,8 +34,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RP = os.path.join(HERE, "src")
 BP = os.path.join(HERE, "..", "behavior-pack", "src")
 
-MODELS = ["golf_cart", "sedan", "sports", "pickup"]
-MODEL_NAMES = ["Golf Cart", "Sedan", "Sports Car", "Pickup"]
+MODELS = ["golf_cart", "sedan", "sports", "pickup", "box_truck", "semi"]
+MODEL_NAMES = ["Golf Cart", "Sedan", "Sports Car", "Pickup", "Box Truck", "Semi Truck"]
 # paint: (name, base, 3 close shades)  -- index = the galaxysmp:color property
 COLORS = [
     ("Galaxy Blue", ["#2457eb", "#2150d8", "#2b60f2", "#1d48c4"]),
@@ -54,7 +56,7 @@ COLORS = [
 ]
 BASIC_COLORS = 8           # the DMV sells the first 8; the rest are special paints from tuning shops
 # speed of each model with the engine on (minecraft:movement; a player walks at 0.1, a fast horse is about 0.33)
-SPEED = [0.2, 0.3, 0.38, 0.28]
+SPEED = [0.2, 0.3, 0.38, 0.28, 0.24, 0.22]
 TUNE = [1.0, 1.1, 1.2, 1.3]   # engine upgrades from tuning shops: stage 0 (stock) to stage 3
 
 CAR_MAT = {
@@ -67,6 +69,8 @@ CAR_MAT = {
     "seat": speckle_tile(["#34302d", "#2f2b28", "#3a3632", "#2a2623"], "seat"),
     "canvas": speckle_tile(["#ecebe6", "#e4e3dd", "#f2f1ec", "#dcdbd4"], "canvas", (78, 10, 8, 4)),
     "bed": speckle_tile(["#2b2d31", "#26282c", "#313338", "#222428"], "bed"),
+    "cargo": speckle_tile(["#e4e6e8", "#dcdee1", "#eaecee", "#d3d6d9"], "cargo"),
+    "steel": speckle_tile(["#6d737b", "#666c74", "#747a82", "#5e646c"], "steel"),
 }
 for k, v in CAR_MAT.items():
     MAT[k] = v
@@ -240,7 +244,75 @@ def pickup():
     return c, seats
 
 
-BUILDERS = [golf_cart, sedan, sports, pickup]
+def box_truck():
+    c = Car()
+    c.box([-15, 6, -42], [15, 18, -32], "p_paint")                     # short hood
+    c.pair([13, 6, -32], [15, 20, -17], "p_paint")                     # cab doors
+    c.box([-13, 6, -32], [13, 7, -16], "bed")                          # cab floor
+    c.box([-13, 7, -26], [13, 12, -20], "seat")                        # bench seat
+    c.box([-13, 12, -20], [13, 22, -18], "seat")
+    c.box([-13, 18, -32], [13, 20, -30], "grille")                     # dashboard
+    c.box([5, 18, -30], [9, 22, -29], "grille")                        # steering wheel (driver on +x)
+    c.pair([13, 20, -32], [15, 38, -30], "p_paint")                    # A pillars
+    c.box([-15, 38, -32], [15, 40, -15], "p_paint")                    # cab roof
+    c.box([-15, 6, -17], [15, 38, -15], "p_paint")                     # back of the cab
+    c.box([-13, 20, -32], [13, 38, -31], "glass")                      # windshield
+    c.pair([14, 20, -30], [15, 38, -17], "glass")                      # side windows
+    c.pair([15, 24, -31], [18, 30, -29], "p_dark")                     # big mirrors
+    c.box([-16, 8, -14], [16, 50, 46], "cargo")                        # the cargo box
+    c.pair([16, 22, -14], [17, 26, 46], "p_paint")                     # stripe along the box
+    c.box([-14, 10, 46], [14, 48, 47], "steel")                        # roll-up door
+    c.box([-16, 4, -14], [16, 8, 46], "steel")                         # chassis
+    c.box([-15, 4, -43], [15, 8, -42], "rim")                          # front bumper
+    c.pair([8, 11, -43], [14, 15, -42], "light")
+    c.box([-7, 9, -43], [7, 17, -42], "grille")
+    c.box([-3, 4, -44], [3, 7, -43], "plate")
+    c.pair([12, 11, 47], [15, 16, 48], "tail")
+    c.box([-3, 5, 47], [3, 8, 48], "plate")
+    c.wheels(13, 4, 6, -34, 34)
+    c.box([9, 0, 28], [13, 12, 40], "tire", bone="wheel_bl")           # dual rear tyres
+    c.box([-13, 0, 28], [-9, 12, 40], "tire", bone="wheel_br")
+    seats = [(0.35, 12, -23), (-0.35, 12, -23)]
+    return c, seats
+
+
+def semi():
+    c = Car()
+    c.box([-15, 8, -60], [15, 24, -40], "p_paint")                     # long hood
+    c.box([-8, 10, -61], [8, 22, -60], "rim")                          # chrome grille
+    c.pair([13, 8, -40], [15, 26, -26], "p_paint")                     # cab doors
+    c.box([-13, 8, -40], [13, 9, -20], "bed")                          # cab floor
+    c.box([-13, 9, -33], [13, 14, -27], "seat")                        # seats
+    c.box([-13, 14, -27], [13, 24, -25], "seat")
+    c.box([-13, 24, -40], [13, 26, -38], "grille")                     # dashboard
+    c.box([5, 24, -38], [9, 28, -37], "grille")                        # steering wheel
+    c.pair([13, 26, -40], [15, 46, -38], "p_paint")                    # A pillars
+    c.box([-13, 26, -40], [13, 46, -39], "glass")                      # windshield
+    c.pair([14, 26, -38], [15, 44, -26], "glass")                      # side windows
+    c.box([-15, 8, -26], [15, 50, -14], "p_paint")                     # sleeper
+    c.box([-15, 46, -40], [15, 50, -26], "p_paint")                    # cab roof
+    c.box([-13, 50, -30], [13, 54, -16], "p_dark")                     # air deflector
+    c.pair([15, 28, -39], [18, 36, -37], "p_dark")                     # mirrors
+    c.pair([10, 24, -17], [12, 60, -15], "rim")                        # exhaust stacks
+    c.box([-15, 4, -61], [15, 8, -60], "rim")                          # bumper
+    c.pair([9, 12, -61], [14, 16, -60], "light")
+    c.box([-3, 5, -62], [3, 8, -61], "plate")
+    c.box([-12, 6, -14], [12, 10, 64], "steel")                        # frame and the trailer's chassis
+    c.box([-16, 12, -10], [16, 52, 64], "cargo")                       # trailer
+    c.pair([16, 26, -10], [17, 30, 64], "p_paint")                     # stripe
+    c.box([-14, 14, 64], [14, 50, 65], "steel")                        # trailer doors
+    c.pair([11, 16, 65], [15, 20, 66], "tail")
+    c.box([-3, 8, 65], [3, 11, 66], "plate")
+    c.wheels(13, 4, 6, -50, -6)
+    c.box([9, 0, 4], [13, 12, 16], "tire", bone="wheel_bl")            # tractor's second axle
+    c.box([-13, 0, 4], [-9, 12, 16], "tire", bone="wheel_br")
+    for z in (44, 56):                                                 # trailer axles
+        c.pair([12, 0, z - 6], [17, 12, z + 6], "tire")
+    seats = [(0.35, 14, -30), (-0.35, 14, -30)]
+    return c, seats
+
+
+BUILDERS = [golf_cart, sedan, sports, pickup, box_truck, semi]
 
 
 def build(car):
@@ -349,7 +421,6 @@ def entity_json(all_seats):
         "minecraft:physics": {},
         "minecraft:movement.basic": {},
         "minecraft:navigation.walk": {"avoid_water": False},
-        "minecraft:jump.static": {},
         "minecraft:input_ground_controlled": {},
         "minecraft:is_tamed": {},
         "minecraft:behavior.player_ride_tamed": {},
@@ -503,7 +574,7 @@ def main():
             if geo is None:
                 geo = geometry(model, W, H, bones)
                 write(os.path.join(RP, "models", "entity", f"galaxysmp_car_{model}.geo.json"), geo)
-            if prev_path and col in ((0, 9), (1, 8), (10, 6), (3, 13))[m]:
+            if prev_path and col in ((0, 9), (1, 8), (10, 6), (3, 13), (3, 0), (1, 4))[m]:
                 shown.append((f"{MODEL_NAMES[m]} ({COLORS[col][0]})",
                               [(c, fn, f.p) for b, i, fn, f in faces for c in [car.bones[b][i]]]))
     write(os.path.join(BP, "entities", "car.json"), entity_json(all_seats))

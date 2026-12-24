@@ -872,6 +872,92 @@ ok(life.loss_factor(e) == 0.75 and life.status(pid)["pet_level"] == 10, "a Lv 10
 life.perked = 0; life.tick()
 ok(any("health_boost" in c for c in plugin.server.lines), "perks are given out")
 
+# ---------- pet care (petcare.py) ----------
+from endstone_galaxylink import petcare as PC
+class Stack:
+    def __init__(s, item, n): s.type, s.amount = types.SimpleNamespace(id=item), n
+def holding(player, item, n=1):
+    player.inventory = types.SimpleNamespace(item_in_main_hand=Stack(item, n) if item else None)
+    player.is_sneaking, player.is_op = False, False
+    player.send_popup = lambda m: player.sent.append(plain(m))
+pets, life, plugin, dim, owner = make()
+bub = pet(pets, dim, BLUB, "Bubbles", 5.0, 5.0)
+pid = pets.named("1")[0]["id"]
+e = watch(life)["Bubbles"]
+ok(life.fed_of(pid) == PC.FED_START and life.clean_of(pid) == PC.CLEAN_START, "a new pet starts fairly fed and clean")
+e.aged = time.time() - 60
+life.refresh(time.time())
+ok(abs(life.fed_of(pid) - (PC.FED_START - PC.FED_LOSS * 5 / 60)) < 0.01 and life.clean_of(pid) < PC.CLEAN_START, "pets slowly get hungry and grubby while you're with them")
+life.fed[pid] = 20.0
+f0 = life.loss_factor(e)
+life.fed[pid] = 90.0
+ok(f0 > life.loss_factor(e), "a hungry pet gets bored faster")
+life.fed[pid] = 20.0
+holding(owner, PC.FOOD, 3)
+ok(pets.on_owner_tap(owner, bub, BLUB) and abs(life.fed_of(pid) - 65.0) < 0.01 and owner.inventory.item_in_main_hand.amount == 2,
+   "tapping your pet with Pet Food feeds it and uses one up")
+life.fed[pid] = 99.0; pets.care.last.clear()
+pets.on_owner_tap(owner, bub, BLUB)
+ok(owner.inventory.item_in_main_hand.amount == 2 and owner.said("is full"), "a full pet doesn't eat")
+life.clean[pid] = 10.0; pets.care.last.clear()
+holding(owner, PC.SHAMPOO, 1)
+ok(pets.on_owner_tap(owner, bub, BLUB) and owner.inventory.item_in_main_hand is None, "Pet Shampoo is used up for a bath")
+plugin.server.run_all()
+ok(life.clean_of(pid) == 100.0 and plugin.server.said("bubble"), "after the bath the pet is clean (with bubbles)")
+pets.care.last.clear()
+holding(owner, PC.BALL, 1)
+fun0 = life.fun_of(pid)
+ok(pets.on_owner_tap(owner, bub, BLUB) and owner.inventory.item_in_main_hand is not None, "a Toy Ball is thrown (and never used up)")
+plugin.server.run_all()
+ok(life.fun_of(pid) > fun0 and owner.said("brought the ball back"), f"the pet fetches the ball and has fun ({fun0:.0f} -> {life.fun_of(pid):.0f})")
+pets.care.last.clear()
+pets.on_owner_tap(owner, bub, BLUB)
+ok(owner.said("catching its breath"), "fetch has a short rest")
+holding(owner, None)
+ok(not pets.on_owner_tap(owner, bub, BLUB), "an empty hand still does what it did before")
+# the Food Bowl: a hungry pet walks over and eats
+serv = {}
+pets.care.servings = lambda b: serv.get((b.x, b.y, b.z), 0) if b is not None else 0
+pets.care.set_servings = lambda b, n: serv.__setitem__((b.x, b.y, b.z), n)
+_gb = dim.get_block_at
+dim.get_block_at = lambda x, y, z: types.SimpleNamespace(type=dim.blocks.get((x, y, z), "minecraft:air"), x=x, y=y, z=z, dimension=dim)
+dim.blocks[(12, 64, 5)] = PC.BOWL
+pets.care.remember("Overworld", 12, 64, 5, PC.BOWL)
+serv[(12, 64, 5)] = 2
+life.fed[pid] = 30.0
+e.busy, e.next_play = False, 0
+ok(life.consider(e, time.time()), "a hungry pet near a filled bowl goes to eat")
+plugin.server.run_all()
+ok(serv[(12, 64, 5)] == 1 and life.fed_of(pid) >= 74 and abs(bub.location.x - 12.5) < 2, f"it eats one serving (fed {life.fed_of(pid):.0f}, x {bub.location.x:.1f})")
+life.fed[pid] = 90.0
+e.busy, e.next_play = False, 0
+plugin.server.level.time = 15000
+dim.blocks[(5, 64, 9)] = PC.BED
+pets.care.remember("Overworld", 5, 64, 9, PC.BED)
+life.consider(e, time.time())
+for _ in range(60):
+    if e.napping: break
+    plugin.server.run_tasks()
+ok(e.napping, "at night a pet curls up in a Pet Bed near it")
+f1 = life.fed_of(pid); e.aged = time.time() - 60; life.refresh(time.time())
+ok(life.fed_of(pid) == f1, "a sleeping pet doesn't get hungry")
+ok(life.play_with(owner, pid)[0] == "waking" and not e.napping, "playing with a sleeping pet wakes it up")
+plugin.server.run_all()
+plugin.server.level.time = 3000
+e.busy, e.next_play = False, 0
+with force("friend"): life.consider(e, time.time())
+ok(not e.napping, "in the day it doesn't go to bed")
+life.flush()
+l2 = L.PetLife(pets)
+ok(abs(l2.fed_of(pid) - life.fed_of(pid)) < 0.1 and abs(l2.clean_of(pid) - life.clean_of(pid)) < 0.1, "Fed and Clean are saved and come back")
+ok(set(pets.care.spots.values()) == {PC.BOWL, PC.BED} and len(PC.PetCare(pets).spots) == 2, "beds and bowls are remembered")
+dim.blocks.pop((12, 64, 5))
+ok(pets.care.check(dim, (12, 64, 5), PC.BOWL) is None and len(pets.care.spots) == 1, "a bowl that is gone is forgotten")
+st = life.status(pid)
+pets.page(owner, pid)
+ok("Fed" in plain(owner.forms[-1].content) and "Clean" in plain(owner.forms[-1].content), "a pet's page shows Fed and Clean")
+dim.get_block_at = _gb
+
 # ---------- the pacing from Pets.tick never raises ----------
 pets, life, plugin, dim, owner = make()
 pet(pets, dim, BLUB, "Bubbles", 5.0, 5.0)

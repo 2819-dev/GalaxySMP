@@ -18,6 +18,11 @@
     "item": "minecraft:sugar"
    }
   ],
+  "unlock": [
+   {
+    "item": "minecraft:kelp"
+   }
+  ],
   "result": {
    "item": "galaxysmp:dumpling_treat",
    "count": 4

@@ -200,5 +200,14 @@
   },
   "galaxysmp:anti_theft_alarm": {
     "sound": "metal"
+  },
+  "galaxysmp:pet_cushion": {
+    "sound": "cloth"
+  },
+  "galaxysmp:pet_bowl": {
+    "sound": "metal"
+  },
+  "galaxysmp:loading_dock": {
+    "sound": "wood"
   }
 }

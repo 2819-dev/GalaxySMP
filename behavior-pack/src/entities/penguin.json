@@ -345,11 +345,11 @@
     "triggers": [
      {
       "cause": "drowning",
-      "deals_damage": false
+      "deals_damage": "no"
      },
      {
       "cause": "freezing",
-      "deals_damage": false
+      "deals_damage": "no"
      }
     ]
    },

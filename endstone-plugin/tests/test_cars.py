@@ -63,16 +63,18 @@ def groups_used(ev):
 used = set().union(*(groups_used(e) for e in ent["events"].values()))
 ok(used <= set(groups), f"every event's component groups exist {used - set(groups)}")
 ok(groups["galaxysmp:engine_off"]["minecraft:movement"]["value"] == 0, "engine off: the car can't move")
-ok(all(groups[f"galaxysmp:engine_{n}_0"]["minecraft:movement"]["value"] > 0.1 for n in ("golf_cart", "sedan", "sports", "pickup")),
+ok(all(groups[f"galaxysmp:engine_{n}_0"]["minecraft:movement"]["value"] > 0.1 for n in ("golf_cart", "sedan", "sports", "pickup", "box_truck", "semi")),
    "engine on: faster than walking")
 ok(all(groups[f"galaxysmp:engine_{n}_{t + 1}"]["minecraft:movement"]["value"] > groups[f"galaxysmp:engine_{n}_{t}"]["minecraft:movement"]["value"]
-       for n in ("golf_cart", "sedan", "sports", "pickup") for t in range(3)), "every engine stage is faster")
+       for n in ("golf_cart", "sedan", "sports", "pickup", "box_truck", "semi") for t in range(3)), "every engine stage is faster")
+ok(len(C.MODELS) == 6 and len(C.CARGO_STACKS) == 6 and len(C.BLOCKS_PER_PCT) == 6, "trucks: Box Truck and Semi Truck")
+ok("minecraft:jump.static" not in ent["components"], "cars don't hop")
 ok(all(f"galaxysmp:tune_{t}" in ent["events"] for t in range(len(C.TUNE_NAMES))), "a tune event for every stage")
 ok(props["galaxysmp:tune"]["range"] == [0, len(C.TUNE_NAMES) - 1], "tune property covers every stage")
 horn = json.load(open(os.path.join(bp, "items", "car_horn.json")))["minecraft:item"]
 ok(horn["description"]["identifier"] == C.HORN_ITEM, "the Car Horn item exists")
 ok(os.path.exists(os.path.join(bp, "blocks", "tuning_station.json")), "the Tuning Station block exists")
-for m, name in enumerate(("golf_cart", "sedan", "sports", "pickup")):
+for m, name in enumerate(("golf_cart", "sedan", "sports", "pickup", "box_truck", "semi")):
     ride = groups[f"galaxysmp:seats_{name}"]["minecraft:rideable"]
     ok(ride["seat_count"] == C.MODELS[m][2] == len(ride["seats"]) and ride["controlling_seat"] == 0, f"{name}: {ride['seat_count']} seats, first one drives")
 comp = ent["components"]
@@ -154,8 +156,9 @@ class Dim:
     def __init__(self):
         self.actors = []
         self.solid = set()
+        self.water = set()
     def get_block_at(self, x, y, z):
-        return types.SimpleNamespace(type="minecraft:stone" if (x, z) in self.solid else "minecraft:air")
+        return types.SimpleNamespace(type="minecraft:stone" if (x, z) in self.solid else "minecraft:water" if (x, z) in self.water else "minecraft:air")
 
 class Player:
     def __init__(self, name, xuid, op=False):
@@ -347,9 +350,14 @@ def drive_to(x, z):
     cars.tick()
 drive_to(0, 3); drive_to(0, 8); drive_to(0, 13)    # 10 blocks a second
 ok(C.fuel_of(car2) < 100, f"driving uses fuel ({C.fuel_of(car2):.2f}%)")
+DIM.solid.add((0, 15))
+drive_to(0, 13.2)                                    # stopped on purpose a little before a wall
+ok(not car2.get("broken"), "parking near a wall isn't a crash")
+DIM.solid.discard((0, 15))
+drive_to(0, 13.2); drive_to(0, 8.2); drive_to(0, 3.2); drive_to(0, 8.2); drive_to(0, 13.2)
 DIM.solid.add((0, 14))
 commands.clear()
-drive_to(0, 13.2)                                    # stopped dead with stone in front
+drive_to(0, 13.3)                                    # stopped dead with stone in front
 ok(car2.get("broken") and c2 not in cars.driving and any("engine_off" in c for c in commands), "crashed: broken, engine off")
 h, cancelled = tap(alex, a2)
 ok(cancelled and "won't start" in alex.msgs[-1], "a crashed car won't start")
@@ -503,6 +511,102 @@ ap.fly(sam, "GSA", 35000)
 ok("already on a flight" in sam.msgs[-1], "a short cooldown between flights")
 ap.command(staff, ["remove", "NTH"])
 ok("NTH" not in ap.ports, "staff remove airports")
+
+# ---------- deep water floods the engine ----------
+cars.buy(sam, 0, 2) if len(cars.mine("2")) < 1 else None
+plugin.economy.bal["1"] = 50_000_000
+cars.buy(alex, 4, 0) if len(cars.mine("1")) < C.MAX_CARS else None
+truck = next((c for c in cars.mine("1") if cars.cars[c]["model"] == 4), None)
+if truck is None:   # make room for the truck: sell a golf cart
+    gc = next(c for c in cars.mine("1") if cars.cars[c]["model"] == 0 and not cars.cars[c].get("broken"))
+    cars.sell(alex, gc)
+    cars.buy(alex, 4, 0)
+    truck = next(c for c in cars.mine("1") if cars.cars[c]["model"] == 4)
+tcar = cars.cars[truck]
+cars.last_out.clear()
+cars.bring(alex, truck)
+plugin.server.scheduler.run()
+cars.motion.pop(truck, None)
+DIM.water.add((50, 50))
+cars.out[truck].update({"x": 49.5, "y": 64, "z": 49.5})
+cars.drive_step(truck, cars.out[truck], alex)
+cars.out[truck].update({"x": 50.5, "y": 64, "z": 50.5})
+ok(cars.drive_step(truck, cars.out[truck], alex) and tcar.get("broken", {}).get("water"), "driving into deep water floods the engine")
+tcar.pop("broken", None); cars.save_car(truck)
+DIM.water.clear()
+
+# ---------- freight ----------
+from endstone_galaxylink import freight as FR
+calls = []
+class Industry:
+    stock = {"minecraft:iron_ingot": 1000}
+    def load(self, p, cid, then):
+        then(p, {"stock": [{"item": i, "name": i.split(":")[1], "count": n} for i, n in self.stock.items()], "lead": True})
+    def secret_call(self, p, body, done):
+        calls.append(body)
+        if body["op"] == "withdraw":
+            if self.stock.get(body["item"], 0) < body["count"]:
+                return done(p, {"ok": False, "error": "Not enough"})
+            self.stock[body["item"]] -= body["count"]
+        else:
+            self.stock[body["item"]] = self.stock.get(body["item"], 0) + body["count"]
+        done(p, {"ok": True})
+plugin.industry = Industry()
+plugin.freight = fr = FR.Freight(plugin)
+ok(fr.hold(tcar) == 27 and fr.room(tcar, "minecraft:iron_ingot") == 27 * 64, "a Box Truck carries 27 stacks")
+A, B = "Overworld:0:64:0", "Overworld:300:64:400"
+fr.docks[A] = {"name": "Acme Factory", "company": 5, "company_name": "Acme", "owner": "1", "owner_name": "Alex", "plot": 1, "dim": "Overworld", "x": 0, "y": 64, "z": 0, "bay": {}}
+fr.docks[B] = {"name": "Boss Store", "company": 7, "company_name": "Boss Shop", "owner": "7", "owner_name": "Boss", "plot": 3, "dim": "Overworld", "x": 300, "y": 64, "z": 400, "bay": {}}
+cars.out[truck].update({"x": 3, "z": 3})
+ok(fr.parked(alex, A) == [truck] and fr.parked(alex, B) == [], "the truck is parked by the factory dock")
+fr.withdraw(alex, A, truck, "minecraft:iron_ingot", 200)
+ok(tcar["cargo"]["minecraft:iron_ingot"] == 200 and Industry.stock["minecraft:iron_ingot"] == 800, "loaded warehouse goods into the truck")
+ok(fr.used(tcar) == 4, "200 items take 4 stacks")
+fr.unload(alex, A, [truck])
+ok(fr.docks[A]["bay"]["minecraft:iron_ingot"] == 200 and not tcar["cargo"], "unloaded into the bay")
+fr.to_warehouse(alex, A, "minecraft:iron_ingot")
+ok(Industry.stock["minecraft:iron_ingot"] == 1000 and not fr.docks[A]["bay"], "collected into the warehouse")
+# a freight job: Alex's company ships 640 iron to Boss Store, Sam drives
+before = plugin.economy.get("1")
+fr.jobs["j1"] = {"id": "j1", "from": A, "to": B, "goods": {"minecraft:iron_ingot": 640}, "pay": 15000, "poster": "1", "poster_name": "Alex",
+                 "at": __import__("time").time(), "driver": None}
+plugin.economy.bal["2"] = 10_000_000
+cars.issue_license(sam) if cars.license("2") is None else None
+cars.licenses["2"]["status"] = "valid"
+cars.buy(sam, 3, 0)
+pick = next(c for c in cars.mine("2") if cars.cars[c]["model"] == 3)
+fr.take(sam, "j1")
+ok(fr.jobs["j1"]["driver"] is None and "free stack" in sam.msgs[-1], "640 items need 10 stacks: a Pickup (9) is too small")
+cars.buy(sam, 5, 1)
+semi = next(c for c in cars.mine("2") if cars.cars[c]["model"] == 5)
+fr.take(sam, "j1")
+ok(fr.jobs["j1"]["driver"] == "2", "with a Semi Truck the driver can take the job")
+cars.last_out.clear()
+cars.bring(sam, semi)
+plugin.server.scheduler.run()
+cars.out[semi].update({"x": 2, "z": 2})
+fr.load_job(sam, A, "j1")
+scar = cars.cars[semi]
+ok("j1" in scar.get("freight", {}) and fr.jobs["j1"]["car"] == semi, "loaded the job at the pickup dock")
+cars.out[semi].update({"x": 301, "z": 401})
+fr.deliver(sam, B, "j1")
+ok("j1" in fr.jobs and "driven" in sam.msgs[-1], "goods teleported there don't count: they must be driven")
+scar["odometer"] = scar.get("odometer", 0) + 500
+sam_before = plugin.economy.get("2")
+fr.deliver(sam, B, "j1")
+ok("j1" not in fr.jobs and fr.docks[B]["bay"]["minecraft:iron_ingot"] == 640 and plugin.economy.get("2") == sam_before + 15000,
+   "delivered: the goods are in the store's bay and the driver is paid")
+cars.sell(sam, pick)
+ok(pick not in cars.cars, "an empty pickup can be sold")
+scar["cargo"] = {"minecraft:stone": 5}
+cars.sell(sam, semi)
+ok(semi in cars.cars and "Unload" in sam.msgs[-1], "a car with cargo can't be sold")
+# expiry
+fr.jobs["j2"] = {"id": "j2", "from": A, "to": B, "goods": {"minecraft:iron_ingot": 64}, "pay": 5000, "poster": "1", "poster_name": "Alex", "at": 0, "driver": None}
+before = plugin.economy.get("1")
+fr.expire()
+ok("j2" not in fr.jobs and fr.docks[A]["bay"]["minecraft:iron_ingot"] == 64 and plugin.economy.get("1") == before + 5000,
+   "an expired job: goods back in the pickup bay, pay back to the poster")
 
 print("ALL PASS" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

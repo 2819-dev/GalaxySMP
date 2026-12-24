@@ -1364,6 +1364,16 @@ export const PENDING = [
     "ALTER TABLE gov_notices ADD COLUMN IF NOT EXISTS until timestamptz",
     "INSERT INTO schema_migrations (version) VALUES ('0172_gov_alerts') ON CONFLICT DO NOTHING",
   ]],
+  // the Shop's Pet Supplies, for a price list an Admin saved before they existed
+  ["0173_pet_supplies", [
+    `UPDATE economy_config SET value = jsonb_set(value, '{categories}', (value->'categories') || '[{"id":"pets","name":"Pet Supplies","icon":"textures/items/galaxysmp_pet_food","items":[{"id":"galaxysmp:pet_food","name":"Pet Food","buy":6,"sell":null,"icon":"textures/items/galaxysmp_pet_food"},{"id":"galaxysmp:pet_shampoo","name":"Pet Shampoo","buy":12,"sell":null,"icon":"textures/items/galaxysmp_pet_shampoo"},{"id":"galaxysmp:pet_ball","name":"Toy Ball","buy":25,"sell":null,"icon":"textures/items/galaxysmp_pet_ball"},{"id":"galaxysmp:pet_cushion","name":"Pet Bed","buy":80,"sell":null,"icon":"textures/ui/gsmp_mi_bed"},{"id":"galaxysmp:pet_bowl","name":"Food Bowl","buy":30,"sell":null,"icon":"textures/ui/gsmp_mi_cookie"}]}]'::jsonb)
+     WHERE key = 'shop' AND jsonb_typeof(value->'categories') = 'array' AND NOT value->'categories' @> '[{"id":"pets"}]'::jsonb`,
+    "INSERT INTO schema_migrations (version) VALUES ('0173_pet_supplies') ON CONFLICT DO NOTHING",
+  ]],
+  ["0174_first_steps", [
+    "ALTER TABLE players ADD COLUMN IF NOT EXISTS first_steps jsonb",
+    "INSERT INTO schema_migrations (version) VALUES ('0174_first_steps') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

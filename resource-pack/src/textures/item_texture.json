@@ -274,6 +274,15 @@
   },
   "galaxysmp_milkshake": {
    "textures": "textures/items/galaxysmp_milkshake"
+  },
+  "galaxysmp_pet_food": {
+   "textures": "textures/items/galaxysmp_pet_food"
+  },
+  "galaxysmp_pet_shampoo": {
+   "textures": "textures/items/galaxysmp_pet_shampoo"
+  },
+  "galaxysmp_pet_ball": {
+   "textures": "textures/items/galaxysmp_pet_ball"
   }
  }
 }

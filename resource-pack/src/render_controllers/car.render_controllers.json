@@ -8,7 +8,9 @@
       "Geometry.golf_cart",
       "Geometry.sedan",
       "Geometry.sports",
-      "Geometry.pickup"
+      "Geometry.pickup",
+      "Geometry.box_truck",
+      "Geometry.semi"
      ]
     },
     "textures": {
@@ -68,7 +70,35 @@
       "Texture.pickup_10",
       "Texture.pickup_11",
       "Texture.pickup_12",
-      "Texture.pickup_13"
+      "Texture.pickup_13",
+      "Texture.box_truck_0",
+      "Texture.box_truck_1",
+      "Texture.box_truck_2",
+      "Texture.box_truck_3",
+      "Texture.box_truck_4",
+      "Texture.box_truck_5",
+      "Texture.box_truck_6",
+      "Texture.box_truck_7",
+      "Texture.box_truck_8",
+      "Texture.box_truck_9",
+      "Texture.box_truck_10",
+      "Texture.box_truck_11",
+      "Texture.box_truck_12",
+      "Texture.box_truck_13",
+      "Texture.semi_0",
+      "Texture.semi_1",
+      "Texture.semi_2",
+      "Texture.semi_3",
+      "Texture.semi_4",
+      "Texture.semi_5",
+      "Texture.semi_6",
+      "Texture.semi_7",
+      "Texture.semi_8",
+      "Texture.semi_9",
+      "Texture.semi_10",
+      "Texture.semi_11",
+      "Texture.semi_12",
+      "Texture.semi_13"
      ]
     }
    },

@@ -57,6 +57,7 @@ ACTIONS = [
     ("airport", "Airport check-in", "textures/ui/gsmp_mi_plane"),
     ("school", "School", "textures/ui/gsmp_mi_library"),
     ("gov", "Government", "textures/ui/gsmp_mi_business"),   # named like an agency: opens that agency
+    ("guide", "First Steps", "textures/ui/gsmp_mi_star"),   # a Guide at spawn for new players
 ]
 
 
@@ -274,6 +275,8 @@ class NpcManager:
             p.airports.open(player)
         elif key == "school":
             p.school.open(player)
+        elif key == "guide":
+            p.newplayer.open(player)
         elif key == "gov":
             p.gov.open_named(player, name)
         elif key == "balance":

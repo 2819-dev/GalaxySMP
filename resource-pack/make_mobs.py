@@ -221,7 +221,7 @@ entity("dumpling", {
     "minecraft:movement.skip": {},
     "minecraft:jump.dynamic": {},
     "minecraft:navigation.walk": {"can_path_over_water": True, "avoid_water": True, "avoid_damage_blocks": True},
-    "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": False}]},
+    "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": "no"}]},
     "minecraft:behavior.panic": {"priority": 1, "speed_multiplier": 1.4},
     "minecraft:behavior.breed": {"priority": 2, "speed_multiplier": 1.0},
     "minecraft:behavior.random_stroll": {"priority": 7, "speed_multiplier": 0.9},
@@ -235,6 +235,7 @@ write(os.path.join(BP, "items", "dumpling_treat.json"), {"format_version": "1.21
 write(os.path.join(BP, "recipes", "dumpling_treat.json"), {"format_version": "1.21.40", "minecraft:recipe_shapeless": {
     "description": {"identifier": "galaxysmp:dumpling_treat"}, "tags": ["crafting_table"],
     "ingredients": [{"item": "minecraft:wheat"}, {"item": "minecraft:kelp"}, {"item": "minecraft:sugar"}],
+    "unlock": [{"item": "minecraft:kelp"}],
     "result": {"item": "galaxysmp:dumpling_treat", "count": 4}}})
 im = Image.new("RGBA", (16, 16)); d = ImageDraw.Draw(im)
 d.ellipse((2, 5, 13, 13), fill=(70, 50, 40, 255)); d.ellipse((3, 5, 12, 11), fill=(245, 235, 215, 255))   # bowl + rice
@@ -352,7 +353,7 @@ entity("blub", {
     "minecraft:movement": {"value": 0.3},
     "minecraft:movement.skip": {}, "minecraft:jump.dynamic": {},
     "minecraft:navigation.walk": {"avoid_water": True, "avoid_damage_blocks": True},
-    "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": False}]},
+    "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": "no"}]},
     "minecraft:behavior.panic": {"priority": 1, "speed_multiplier": 1.5},
     "minecraft:behavior.breed": {"priority": 2, "speed_multiplier": 1.0},
     "minecraft:behavior.random_stroll": {"priority": 7, "speed_multiplier": 1.0},

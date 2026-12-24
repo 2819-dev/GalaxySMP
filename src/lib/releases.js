@@ -271,7 +271,8 @@ Compare on any profile now also lists the achievements you both have, and the on
     id: "2026-11-24b",
     title: "GalaxySMP merch is coming to the Store",
     body: `The Store is getting a Merch section with real GalaxySMP gear, made to order and shipped to your door. You'll see the exact shipping cost before you pay, can pay with a card or Galaxy Credits, and get a notification with tracking when your order ships. The first items will appear in the Store soon.`,
-  },  {
+  },
+  {
     id: "2026-11-25a",
     title: "Store cart, packs, bundles and a fairer economy",
     body: `**Shopping cart:** every Store item now has Add to cart next to Buy now. Check out everything at once with one payment, by card or Galaxy Credits, and one promo code for the whole cart. To send a gift, use Buy now on the item.
@@ -963,7 +964,8 @@ Find it at galaxymc.us/partner.`,
 - **The cause:** a pet that started playing with a fish could, in a very small number of cases, touch that fish a moment after it had despawned. The plugin now remembers only where the fish was, looks the fish up again each time, and stops playing if it has gone.
 - **Safer pets:** pet effects, particles and messages now confirm the pet is still in the world before they use it.
 - **Plugin update:** this ships in **GalaxyLink 2.104.1**. Replace the plugin file on the server and restart once to use it.`,
-  },  {
+  },
+  {
     id: "2026-12-04-pets-live-at-home",
     title: "Pets: they live at home and explore their whole room",
     body: `Pets are now smarter about the place you give them.
@@ -1450,7 +1452,8 @@ Find it at galaxymc.us/partner.`,
 - **Fair play:** players can't hurt each other during the hunt, and leaving the arena pulls you back in. Type **/leave** to drop out.
 - **For staff:** start one from **Minigame Center > Minigame Staff > Giant Hunt**. The arena is where you stand, and you choose the giant (or a random player), the sign-up time, the length and the prize.
 - **Needs:** **GalaxyLink 2.127.0** and the giant size add-on.`,
-  },  {
+  },
+  {
     id: "2026-12-21-shop-jobs",
     title: "Shop jobs, delivery, receipts and live price signs",
     body: `Shops with a Cash Register get new jobs, delivery, receipts and price signs, and wages can now pay themselves.
@@ -1473,7 +1476,8 @@ Find it at galaxymc.us/partner.`,
 - **Snowball Fight:** a new free-for-all in PvP, in the Frost Fort. Snowballs only, and they never run out: knock everyone else off the fort. Find it at the top of PvP > Free-for-all, or in /winter.
 - **Limited winter furniture:** a Fireplace with a real fire, a Decorated Tree with lights and a star, a Gift Box and a Snow Globe. You can't craft them: they come from the daily gifts and the Winter Shop in /winter, only while the event runs. Anything you place stays for good.
 - **Needs the update:** this uses **icons pack 1.52.0** and **blocks pack 1.0.54** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.129.0**.`,
-  },  {
+  },
+  {
     id: "2026-12-21-pet-levels",
     title: "Pet levels and perks",
     body: `Your Penguins, Dumplings, Blubs and Bunnies now level up, from Level 1 to Level 20.
@@ -1481,7 +1485,8 @@ Find it at galaxymc.us/partner.`,
 - **Perks:** Level 5 **Quick healer** (slowly heals while you're around), Level 10 **Sturdy** (4 extra hearts, and it gets bored more slowly), Level 15 **Tough** (takes less damage) and Level 20 **Best friend** (8 extra hearts and a golden sparkle).
 - **Where to see it:** each pet's level, XP and perks are in **/pet**, and the Habitat guide there lists every perk. Pet levels also show under **My Pets** on player profiles.
 - **Needs the update:** the in-game part uses **GalaxyLink 2.130.0**.`,
-  },  {
+  },
+  {
     id: "2026-12-21-apartments",
     title: "Apartments: your own space in a building",
     body: `Plots used to reach from the sky all the way down, so a building could only ever have one owner. Apartments fix that.
@@ -1659,7 +1664,8 @@ Find it at galaxymc.us/partner.`,
     id: "2026-12-21-pm-bank-logo-interlock",
     title: "PM Bank has a new logo",
     body: `PM Bank's logo has been redesigned: a bold P set in front of an M so the two letters interlock, in two shades of green, next to the name PM Bank. It appears on every PM Bank card and on your balance in #Bank and the Galaxy Bank app when PM Bank is your bank.`,
-  },  {
+  },
+  {
     id: "2026-12-21-map-places",
     title: "The Server Map now shows towns, businesses, landmarks and player places",
     body: `The Server Map has new places to find and visit. Towns appear around their shared plots in the town's colour, businesses can pin where they are, staff mark official landmarks with a gold star, and every player can add up to 5 places worth a visit: a build, a farm or a view. Use "Add a place" on the map and tap the spot. Filter the Places list by Towns, Businesses, Landmarks or Player places, and tap any place to read about it or visit it in game. The map legend colours are fixed too.`,
@@ -1864,7 +1870,8 @@ While a plot has a mortgage, it can't be sold, rented out or given up. Miss a we
 - **Jobs:** every open job in one list with search, and one-tap applications.
 - **Companies:** all your companies in one place with Manage and Page buttons, plus Start a company and company search. Company pages have a new **Posts** tab, and the company workspace now shows its main tabs up front with the rest under **More tools**.
 - **Removed:** Projects and gigs, the Showcase, the Talent marketplace, mentors, co-founder matching, hiring fairs, trending skills, sponsored spots, referrals, bookings, share gifts, streaks, collections and saved replies.`,
-  },  {
+  },
+  {
     id: "2026-12-21-business-plans-store",
     title: "Business plans in the Store, company logos and a new #Business",
     body: `More updates for Galaxy Business.
@@ -2184,7 +2191,8 @@ Your pets keep their names, levels and homes.
 - **Doorbell:** anyone can ring it. Everyone who lives there hears about it, wherever they are. If you're home, you can tap **Let them in** to open your locked doors for that visitor for one minute.
 - **Door Lock:** put it next to a door. While it shows a red light, only the owner, roommates and Builders can open doors next to it. Residents tap it to lock or unlock it, and it shows a green light when unlocked.
 - **Needs the update:** this uses **icons pack 1.69.0**, **blocks pack 1.0.71** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.172.0**.`,
-  },  {
+  },
+  {
     id: "2026-12-24-store-baskets-alarms",
     title: "Shopping baskets and anti-theft alarms",
     body: `Stores with a Cash Register now work like real stores: fill a basket from the shelves, pay at the register, and alarms catch anyone who walks out without paying.
@@ -2216,6 +2224,52 @@ Your pets keep their names, levels and homes.
 - **Screens:** the TV, Tablet, Laptop and Computers show one clean picture instead of tiny icons.
 - **No more flickering:** we fixed surfaces that flickered on cars, beds, the police barrier, fruit bowls, street signs and other pieces.
 - **Needs the update:** this uses **icons pack 1.72.0** and **blocks pack 1.0.73** (both in the new GalaxySMP.mcaddon).`,
+  },
+  {
+    id: "2026-12-24-pet-care",
+    title: "Pet care: feed, wash and play with your pets",
+    body: `Your Penguins, Dumplings, Blubs and Bunnies now need a little looking after, and there are new Pet Supplies to do it with.
+- **Fed and Clean:** every pet has two new meters next to Fun, shown on its page in **/pet**. They only go down while your pet is with you, never while you're away. A hungry or dirty pet gets bored faster, and a hungry one levels up more slowly.
+- **Pet Food:** tap your pet with it to feed it.
+- **Food Bowl:** tap it with Pet Food to fill it (4 servings). Hungry pets nearby walk over and eat by themselves, so pets that live at home stay fed while you're out.
+- **Pet Shampoo:** tap your pet with it for a bubbly bath. Penguins also get a little cleaner when they play in the water.
+- **Toy Ball:** tap your pet with it, and it runs after the ball and brings it back. The ball is never used up.
+- **Pet Bed:** at night, pets near a bed curl up and sleep. They heal while they sleep and don't get hungry or bored. Play with a pet to wake it up.
+- **Where to get them:** Pet Supplies can't be crafted. Buy them in a store, or under **Pet Supplies** in the Shop. Companies can make them in a factory (the new Pet Supplies line) and sell them in their stores.
+- **Needs the update:** this uses **icons pack 1.73.0** and **blocks pack 1.0.74** (both in the new GalaxySMP.mcaddon), and **GalaxyLink 2.175.0**.`,
+  },
+  {
+    id: "2026-12-24-first-steps",
+    title: "First Steps: a guided start for new players",
+    body: `New players now get a short guide that takes them from their first join to a life in the city. Arriving with the next server update (GalaxyLink 2.176.0):
+
+- **Four steps:** get an ID, start a first job, open a bank account and find a home. Do them in any order, or skip any of them.
+- **A phone to start with.** First Steps is the first app on it, and a bar at the top of the screen shows what to do next.
+- **GPS leads the way** to the DMV, an ATM or a free plot, and tells you what to do when you get there.
+- **Tools for your first job** are included.
+- **Rewards:** $50 for each step, and $250 more for doing all four.
+- **Fixed:** the bed in the starter kit now arrives. New players weren't getting it.
+
+Already playing? Find First Steps in Search or the Help menu to see what you haven't done yet. The rewards are for new players.`,
+  },
+  {
+    id: "2026-12-24-trucks-and-freight",
+    title: "Trucks, deliveries and better driving",
+    body: `Cars can now do real work for businesses.
+- **Trucks:** the DMV now sells the **Box Truck** ($5,000) and the **Semi Truck** ($10,000), the vehicles with the most cargo space.
+- **Cargo:** every vehicle carries goods. A Pickup holds 9 stacks, a Box Truck 27 and a Semi Truck 54.
+- **Loading Docks:** businesses buy one at the DMV and place it at their factory, warehouse or store. Park by it to load goods from your company's warehouse or your inventory, unload, and collect deliveries into the warehouse.
+- **Freight jobs:** Founders and Co-Founders can pay a driver to take goods to another business's dock. Drivers find jobs in **/car > Freight jobs**, follow the GPS, and get paid when they deliver.
+- **Better driving:** stopping close to a wall no longer counts as a crash, cars no longer hop, and driving into deep water floods the engine (call a tow truck).
+- **Needs the update:** this uses **icons pack 1.74.0** and **blocks pack 1.0.75** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.177.0**.`,
+  },
+  {
+    id: "2026-12-24-pet-fixes",
+    title: "Pet fixes: no fall damage again, and Dumpling Treats in the recipe book",
+    body: `Two small fixes for pets, found on the test server.
+- **No fall damage:** Dumplings, Blubs and Bunnies are safe from falls again, and Penguins from drowning and freezing. The game had stopped reading that setting.
+- **Dumpling Treats:** the recipe (wheat, kelp and sugar) now shows in the recipe book once you have kelp.
+- **Needs the update:** this uses **blocks pack 1.0.76** (in the new GalaxySMP.mcaddon).`,
   },
 ];
 
@@ -2600,7 +2654,8 @@ Your 2026 Wrapped and your past recaps all have the new design. Watch them at ga
     id: "2026-12-22-wrapped-year",
     title: "Galaxy Wrapped: finishing touches",
     body: "Galaxy Wrapped now opens with your year in big glossy pieces and a burst of light. Card titles and questions sit in bold white ovals, headlines are larger, and the share picture matches.",
-  },  {
+  },
+  {
     id: "2026-12-24-road-builder",
     title: "City building: roads in one go",
     body: "Our builders can now lay a complete road between two spots: lanes, center line, sidewalks and street signs. Roads that cross get an intersection with crosswalks and a corner sign, and roads follow gentle slopes. Expect the city streets to grow, and any plot next to a named street gets its address automatically.",

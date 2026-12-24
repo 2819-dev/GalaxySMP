@@ -22,10 +22,34 @@ export const GUIDES = [
 - In game, type **/link** with the code. Your money, town, work and rank now show on the website.
 
 ## First steps
+- Your first join starts **First Steps**: a short guide to an ID, a job, a bank account and a home. See the **First Steps for new players** guide.
 - **/guide** shows the rules and every command.
 - **Search** in the GalaxySMP Menu (the compass in your last hotbar slot) finds any feature: type a word like bank, car or job.
 - **/daily** gives you a reward each day, and **Quests** (in Search) has 3 new quests every day.
 - Need help? **/support** in game, or open a ticket in #Support.` },
+  { id: "first-steps", group: "Getting started", icon: "sparkles", title: "First Steps for new players",
+    summary: "Your first day: an ID, a job, a bank account and a home.",
+    keywords: "first steps new player start begin tutorial guide onboarding id job bank account home plot apartment phone help",
+    body: `The first time you join, you get a **phone** and a short guide called **First Steps**. It takes you from joining to a life in the city.
+
+## The four steps
+- **Get your ID** at the DMV. It costs $25.
+- **Start your first job.** Your first job is free and comes with the tools it needs. The step is done when you earn your first pay.
+- **Open your bank account.** Link your website account, then deposit any amount.
+- **Find a home.** Claim a free plot or an apartment, or save a spot in the wild as your home.
+
+You can do them in any order, and skip any of them.
+
+## Finding your way
+- A bar at the top of the screen shows your next step.
+- **First Steps** is the first app on your phone while you're working on it. It's also in Search and the Help menu.
+- When a step is at a place, tap **Take me to...** and GPS shows the way.
+
+## Rewards
+New players earn **$50 for each step** and **$250** more for doing all four. If you joined before First Steps existed you can still open it from the Help menu, without the rewards.
+
+## For staff
+Give an NPC the **First Steps** action to make a guide at spawn. The steps use your DMV clerk, ATMs, bank counters and free plots when they exist. Without a DMV clerk or an ATM, players get the ID or open the bank right on the page.` },
   { id: "rules", group: "Getting started", icon: "shield", title: "Rules and staying safe",
     summary: "Be kind, play fair and keep personal details private.",
     keywords: "rules ban mute report safety grief cheat swear personal information appeal",
@@ -382,19 +406,26 @@ Mayors can require building permits on shared plots. A permit needs both the may
 
   // ---------- City life ----------
   { id: "cars", group: "City life", icon: "compass", title: "Cars, the DMV and airports",
-    summary: "Get a driver's license, buy a car, fuel, insurance and flights.",
-    keywords: "car drive license dmv driving school fuel gas station insurance crash tuning airport flight fare",
+    summary: "Get a driver's license, buy a car or truck, fuel, insurance, deliveries and flights.",
+    keywords: "car truck box truck semi drive license dmv driving school fuel gas station insurance crash water tuning cargo freight delivery loading dock airport flight fare",
     body: `## Getting on the road
 - Get an **ID** at the DMV desk ($25). It only shows your gamertag and a number. You also need it to start a company or get a loan. If you already had a license or a company, you have one.
 - Take **Driving School** at the school (**/school**), then get your **driver's license** at the same desk.
 - See your ID, license, plates and fines in the **Government app**: gov.galaxymc.us.
-- Buy a car at the DMV: the Golf Cart is $1,000, the Sedan $2,500, the Pickup $3,000 and the Sports Car $8,000. A license is $150.
+- Buy a car at the DMV: the Golf Cart is $1,000, the Sedan $2,500, the Pickup $3,000 and the Sports Car $8,000. Trucks: the Box Truck is $5,000 and the Semi Truck $10,000. A license is $150.
 - **/car** brings it to you, puts it away, locks it and gives friends a key.
 
 ## Fuel, crashes and insurance
 - Cars use fuel. Fill up at a gas station's Fuel Pump.
+- Driving fast into a wall is a crash, and deep water floods the engine. Stopping near a wall on purpose is fine.
 - After a crash, the car won't start until it's fixed at the DMV. **Insurance** pays for tows and repairs. Galaxy Insurance at the DMV costs 1.5% of the car's price a week (at least $15); banks and companies can sell their own plans.
 - **Tuning Stations** add engine stages, special paints and horns.
+
+## Deliveries and freight jobs
+- Vehicles carry cargo: the Golf Cart 1 stack, the Sedan 3, the Pickup 9, the Box Truck 27 and the Semi Truck 54. The Sports Car has no room.
+- A business buys a **Loading Dock** at the DMV and places it in its plot, like a factory, warehouse or store. Park by it and tap it to load goods from your company's warehouse or your inventory, unload, and collect deliveries into the warehouse.
+- Founders and Co-Founders can post a **freight job**: goods from the warehouse, another dock to take them to, and the driver's pay.
+- Any licensed driver finds jobs in **/car > Freight jobs**. GPS shows the way to the pickup and the delivery. You're paid when you deliver, and the goods must be driven there. A job that isn't finished in 48 hours goes back.
 
 ## Airports
 At an airport, **/airport** shows the departures board. Pick a destination, pay the fare and fly.` },
@@ -497,7 +528,7 @@ Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` }
 
 ## Building roads (admins)
 - Type **/street** and choose **Build a road**. Hold the **Road Builder**, tap the ground where the middle of the road starts, then tap where it ends (12 to 300 blocks away).
-- Pick a size: **Side street** (5 blocks wide), **Street** (9, one lane each way) or **Main road** (19, two lanes each way). Then pick the sidewalk, the name and the surface. Nothing changes until you press **Build the road**.
+- Pick a size: **Side street** (5 blocks wide), **Street** (9, one lane each way) or **Main road** (19, two lanes each way, best for trucks). Then pick the sidewalk, the name and the surface. Nothing changes until you press **Build the road**.
 - Plants, trees and small hills in the way are cleared and dips are filled. On a slope the road climbs 1 block every 3.
 - Cross another road and you get an intersection with crosswalks and a corner sign. End at another road and you get a T-junction.
 - It won't build through plots, chests, furniture or water.
@@ -541,12 +572,22 @@ Crafty Cola, Berry Soda, Citrus Soda, Root Beer, Apple Juice and Milkshakes come
 - Any business can stock fashion at wholesale and sell it from shop chests or a register.
 - Outfits are only sold during their season, so collect them while you can.` },
   { id: "pets", group: "City life", icon: "paw", title: "Pets",
-    summary: "Penguins, Dumplings, Blubs and Bunnies that level up.",
-    keywords: "pet penguin dumpling blub bunny level perk tame",
+    summary: "Penguins, Dumplings, Blubs and Bunnies that level up, and how to feed, wash and play with them.",
+    keywords: "pet penguin dumpling blub bunny level perk tame feed food bowl wash shampoo bath ball fetch bed sleep hungry dirty supplies",
     body: `- Tame a penguin with fish. It follows you, fights for you, and only you can use it.
-- **/pet** lists your pets: bring one to you, send it home, play or do tricks.
+- **/pet** lists your pets: bring one to you, send it home, play or do tricks. Each pet's page shows its Fun, Fed and Clean meters.
 - Pets **level up** (1 to 20) from time with you, play and tricks. Levels 5, 10, 15 and 20 unlock perks.
-- Your pets and their levels show on your website profile.` },
+- Your pets and their levels show on your website profile.
+
+## Pet care
+Pets slowly get hungry and grubby while they're with you (never while you're away). A hungry or dirty pet gets bored faster, and a hungry one levels up more slowly.
+- **Pet Food:** tap your pet with it to feed it.
+- **Food Bowl:** tap it with Pet Food to fill it (4 servings). Hungry pets nearby walk over and eat by themselves, so pets that live at home stay fed.
+- **Pet Shampoo:** tap your pet with it for a bubbly bath. Each bottle is one bath.
+- **Toy Ball:** tap your pet with it and it runs after the ball and brings it back. The ball is never used up.
+- **Pet Bed:** at night, pets near a bed curl up and sleep in it. They heal while they sleep and don't get hungry or bored. Play with a pet to wake it up.
+
+Pet Supplies can't be crafted. Buy them in a store or under **Pet Supplies** in the Shop. Companies can make them in a factory and sell them.` },
 
   // ---------- Fun and events ----------
   { id: "events", group: "Fun and events", icon: "calendar", title: "Events, leagues and clubs",

@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.175.0"
+VERSION = "2.178.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -449,6 +449,8 @@ class GalaxyLink(Plugin):
         from endstone_galaxylink.gps import Gps
         self.gps = Gps(self)  # /gps: the way to an address or place
         from endstone_galaxylink.potm import PlayerOfTheMonth
+        from endstone_galaxylink.newplayer import NewPlayer
+        self.newplayer = NewPlayer(self)  # First Steps: the guided start (ID, job, bank, home)
         self.potm = PlayerOfTheMonth(self)  # Player of the Month: Voting Computers
         from endstone_galaxylink.dms import DirectMessages
         self.dms = DirectMessages(self)
@@ -486,6 +488,8 @@ class GalaxyLink(Plugin):
         self.fuel = Fuel(self)        # gas stations (Fuel Pumps players own)
         from endstone_galaxylink.tuning import Tuning
         self.tuning = Tuning(self)    # tuning shops (Tuning Stations players own: engine, paint, horn)
+        from endstone_galaxylink.freight import Freight
+        self.freight = Freight(self)  # Loading Docks, cargo in trucks and freight jobs between businesses
         from endstone_galaxylink.airport import Airports
         self.airports = Airports(self)  # airports staff set up: flights across the map
         from endstone_galaxylink.restaurants import Restaurants
@@ -526,6 +530,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("logosigns.tick", self.logosigns.tick), delay=260, period=10)
         self.server.scheduler.run_task(self, self._safe("streets.tick", self.streets.tick), delay=300, period=200)
         self.server.scheduler.run_task(self, self._safe("gps.tick", self.gps.tick), delay=60, period=10)
+        self.server.scheduler.run_task(self, self._safe("newplayer.tick", self.newplayer.tick), delay=70, period=20)
         self.server.scheduler.run_task(self, self._safe("phone.tick", self.phone.tick), delay=40, period=1)  # photos being taken
         self.server.scheduler.run_task(self, self._safe("parkour.tick", self.parkour.tick), delay=40, period=4)
         self.server.scheduler.run_task(self, self._safe("arcade.tick", self.arcade.tick), delay=40, period=5)  # Spleef and races
@@ -732,8 +737,10 @@ class GalaxyLink(Plugin):
         if brand_new:  # very first join: welcome kit (after the welcome screen)
             if welcomed:
                 self.welcome.after(player, self.servercontrol.welcome)
+                self.welcome.after(player, self.newplayer.begin)   # First Steps: ID, job, bank, home
             else:
                 later(self, player, self.servercontrol.welcome, 40)
+                later(self, player, self.newplayer.begin, 45)
         self.shopchests.on_join(player)
         self.elevators.check_tool(player)
         self.cosmetics.on_join(player)
@@ -767,7 +774,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit", "gps.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "roads.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "newplayer.on_quit", "roads.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -940,6 +947,7 @@ class GalaxyLink(Plugin):
             return
         self.fuel.on_break(event)  # a gas station's pump: only its owner may remove it
         self.tuning.on_break(event)  # a tuning shop's station: only its owner may remove it
+        self.freight.on_break(event)  # a Loading Dock: only its owner, and only when it's empty
         if event.cancelled:
             return
         self.plots.on_break(event)
@@ -960,6 +968,7 @@ class GalaxyLink(Plugin):
             self.police.on_break(event)  # a removed Jail Bunk, desk or bench is forgotten
             self.pizzatrays.on_break(event)  # a Pizza Tray's slices go to whoever broke it
             self.furniture.on_break(event)  # ...and of a Bed or Fridge (and the fridge's food)
+            self.pets.care.on_break(event)  # a Pet Bed or Food Bowl is forgotten (a bowl's food goes to whoever broke it)
 
     @event_handler
     def on_block_place(self, event: BlockPlaceEvent):
@@ -982,6 +991,7 @@ class GalaxyLink(Plugin):
             self.logosigns.on_placed(event)  # a Logo Sign, Banner or Hanging Sign asks what goes on it
             self.streets.on_placed(event)  # a Street Sign asks for its name
             self.furniture.on_placed(event)  # a Bed's head or a Fridge's top half
+            self.pets.care.on_placed(event)  # Pet Beds and Food Bowls are remembered for the pets
             self.progress.on_place(event.player)
             self.jobs.on_place(event.player, event.block)
 
@@ -1031,6 +1041,8 @@ class GalaxyLink(Plugin):
             return
         if self.tuning.on_interact(event):  # Tuning Stations (tuning shops)
             return
+        if self.freight.on_interact(event):  # Loading Docks (freight)
+            return
         if self.elevators.on_interact(event):  # call buttons and the floor panel
             return
         if self.potm.on_interact(event):  # Voting Computers (Player of the Month)
@@ -1043,6 +1055,7 @@ class GalaxyLink(Plugin):
         self.glassdoors.on_interact(event)  # Glass Door: open/close and its top half (after the plot rules)
         self.pizzatrays.on_interact(event)  # Pizza Tray (after the plot rules)
         self.furniture.on_interact(event)  # Home Furniture: sit, sleep, fridge, oven, sink, TV (after the plot rules)
+        self.pets.care.on_interact(event)  # Food Bowls: fill with Pet Food (after the plot rules)
 
     @event_handler
     def on_actor_explode(self, event: ActorExplodeEvent):

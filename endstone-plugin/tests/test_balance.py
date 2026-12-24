@@ -173,7 +173,7 @@ ok(J.PILOT_BLOCKS_PER_CENT == 5, "Pilots earn $2 per 1,000 blocks")
 
 # ---------- cars ----------
 prices = [m[1] for m in C.MODELS]
-ok(prices == [100000, 250000, 800000, 300000], "car prices: Golf Cart $1K, Sedan $2.5K, Sports Car $8K, Pickup $3K")
+ok(prices == [100000, 250000, 800000, 300000, 500000, 1000000], "car prices: Golf Cart $1K, Sedan $2.5K, Sports Car $8K, Pickup $3K, Box Truck $5K, Semi Truck $10K")
 cars = C.Cars.__new__(C.Cars)
 cars.plans = {}
 weekly = [cars.plan(C.SERVER_PLAN, {"model": i})["weekly"] for i in range(4)]

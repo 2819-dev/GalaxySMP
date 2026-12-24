@@ -166,7 +166,7 @@ ICONS = {
     "snowflake": ("snowflake", SKY), "calendar": ("calendar-days", AMBER),
     "car": ("car", SKY), "license": ("id-card", SKY), "key": ("key", AMBER), "fuel": ("fuel", AMBER),
     "gavel": ("hammer", AMBER),
-    "plane": ("plane", SKY), "wrench": ("wrench", SLATE),
+    "plane": ("plane", SKY), "wrench": ("wrench", SLATE), "truck": ("truck", AMBER), "box": ("package", AMBER),
     "shirt": ("shirt", PINK),
     # the phone and its apps
     "phone": ("smartphone", INDIGO), "chat": ("message-circle", VIOLET), "wallet": ("wallet", TEAL), "camera": ("camera", PINK),

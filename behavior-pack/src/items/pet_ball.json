@@ -1,0 +1,27 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "galaxysmp:pet_ball",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "galaxysmp_pet_ball"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "Toy Ball"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:tags": {
+        "tags": [
+          "galaxysmp:pet_supply"
+        ]
+      }
+    }
+  }
+}
