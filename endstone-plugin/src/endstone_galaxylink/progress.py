@@ -287,7 +287,7 @@ class Progress:
         if not new and s.get("last_daily") != str(self.today()):
             player.send_message("§6Your daily reward is ready! §eType /daily§6 to claim it.")
         elif new:
-            player.send_message("§6Welcome! §7Type §e/daily§7 every day for a reward and §e/quests§7 for today's quests.")
+            player.send_message("§6Welcome! §7Type §e/daily§7 every day for a reward. Today's quests are in the §eGalaxySMP Menu > Search§7.")
         self.quests_for(player)
 
     def on_quit(self, player):

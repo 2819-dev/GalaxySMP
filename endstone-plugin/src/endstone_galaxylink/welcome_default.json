@@ -105,7 +105,7 @@
  "tabs": [
   {
    "title": "Getting Started",
-   "text": "**Your first steps**\n- Type **/daily** every day for free rewards.\n- **/quests** and **/achievements** give you money and goals.\n- **/spawn** takes you back to spawn, **/rtp** sends you into the wild.\n- Save spots with **/sethome**, go back with **/home**.\n- Lost? **/guide** opens the full help menu."
+   "text": "**Your first steps**\n- Type **/daily** every day for free rewards.\n- Daily quests and achievements give you money and goals. Find them, and everything else, with **Search** in the GalaxySMP Menu.\n- **/spawn** takes you back to spawn, **/rtp** sends you into the wild.\n- Save spots with **/sethome**, go back with **/home**.\n- Lost? **/guide** opens the full help menu."
   },
   {
    "title": "Plots",

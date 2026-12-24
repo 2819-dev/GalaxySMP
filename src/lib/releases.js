@@ -2195,6 +2195,18 @@ Your pets keep their names, levels and homes.
 - **Needs the update:** this uses **icons pack 1.70.0**, **blocks pack 1.0.72** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.173.0**.`,
   },
   {
+    id: "2026-12-24-search-everything",
+    title: "Search: find anything without typing commands",
+    body: `You no longer need to remember commands to find things on GalaxySMP.
+- **Search:** open the GalaxySMP Menu (the compass in your last hotbar slot), tap **Search** and type a word like bank, car, job or fish. Tap a result and it opens.
+- **Browse:** the Search page also shows popular features and groups like Getting around, Money and work, City life, and Friends and fun.
+- **Everywhere:** Search is also the first app on your phone and a button in the help menu.
+- **No typing names:** paying a player, teleport requests, calls and messages ask for the name in a short form.
+- **Fewer commands:** your homes list, quests, achievements, stats, skills, cosmetics, your membership, the server goal and the richest players now open from Search instead of a command.
+- **Help:** "Ask staff for help" moved from the Main Menu into Search.
+- **Needs the update:** this uses **icons pack 1.71.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.174.0**.`,
+  },
+  {
     id: "2026-12-24-simpler-art",
     title: "Simpler, cleaner furniture and cars",
     body: `Furniture and cars now share one simple style, so they look at home next to vanilla blocks. Everything you've already placed or bought updates by itself.
@@ -2203,7 +2215,7 @@ Your pets keep their names, levels and homes.
 - **Cars:** rounder wheels, clearer windows and plain bumpers. Speeds and seats haven't changed.
 - **Screens:** the TV, Tablet, Laptop and Computers show one clean picture instead of tiny icons.
 - **No more flickering:** we fixed surfaces that flickered on cars, beds, the police barrier, fruit bowls, street signs and other pieces.
-- **Needs the update:** this uses **icons pack 1.71.0** and **blocks pack 1.0.73** (both in the new GalaxySMP.mcaddon).`,
+- **Needs the update:** this uses **icons pack 1.72.0** and **blocks pack 1.0.73** (both in the new GalaxySMP.mcaddon).`,
   },
 ];
 

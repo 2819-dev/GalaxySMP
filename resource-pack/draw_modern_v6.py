@@ -173,7 +173,7 @@ ICONS = {
     "notes": ("notebook-pen", AMBER), "image": ("image", SKY),
 }
 
-GLYPHS = {"play": "play", "servers": "map", "settings": "settings", "guide": "book-open", "help": "circle-question-mark"}
+GLYPHS = {"play": "play", "search": "search", "servers": "map", "settings": "settings", "guide": "book-open", "help": "circle-question-mark"}
 
 if __name__ == "__main__":
     main()
