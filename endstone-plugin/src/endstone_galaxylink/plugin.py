@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.171.0"
+VERSION = "2.173.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -432,6 +432,8 @@ class GalaxyLink(Plugin):
         self.furniture = Furniture(self)  # Home Furniture: sofas, beds, fridges, ovens, sinks, the TV
         from endstone_galaxylink.registers import Registers
         self.registers = Registers(self)
+        from endstone_galaxylink.baskets import Baskets
+        self.baskets = Baskets(self)  # store shopping baskets and Anti-Theft Alarms
         from endstone_galaxylink.logosigns import LogoSigns
         self.logosigns = LogoSigns(self)  # Logo Signs, Banners and Hanging Signs: a logo or picture on a wall
         from endstone_galaxylink.postoffice import PostOffice
@@ -502,6 +504,7 @@ class GalaxyLink(Plugin):
             self.logger.warning(f"Couldn't check the world's packs: {e}")
         self.server.scheduler.run_task(self, self.ranks.refresh_pictures, delay=40)  # plan tags, even before ranks arrive
         self.server.scheduler.run_task(self, self._safe("elevators.tick", self.elevators.tick), delay=2, period=2)
+        self.server.scheduler.run_task(self, self._safe("baskets.tick", self.baskets.tick), delay=40, period=10)
         self.server.scheduler.run_task(self, self._safe("penguins.tick", self.penguins.tick), delay=40, period=10)
         self.server.scheduler.run_task(self, self._safe("pets.tick", self.pets.tick), delay=40, period=3)
         self.server.scheduler.run_task(self, self._safe("portals.tick", self.portals.tick), delay=40, period=4)
@@ -926,6 +929,7 @@ class GalaxyLink(Plugin):
         if self.streets.on_break(event):  # a street sign comes down through its menu
             return
         self.registers.on_break(event)  # a set-up Cash Register: only its owner may remove it
+        self.baskets.on_break(event)  # an Anti-Theft Alarm that's on: only its owner may remove it
         if event.cancelled:
             return
         self.fuel.on_break(event)  # a gas station's pump: only its owner may remove it
@@ -1005,6 +1009,8 @@ class GalaxyLink(Plugin):
             return
         if self.registers.on_interact(event):  # Cash Registers (shop checkout, cashiers)
             return
+        if self.baskets.on_interact(event):  # Anti-Theft Alarms and Shopping Basket blocks
+            return
         if self.postoffice.on_interact(event):  # Mailboxes (Post Office)
             return
         if self.bank.on_interact(event):  # ATMs and Bank Counters
@@ -1024,6 +1030,8 @@ class GalaxyLink(Plugin):
         if self.minigames.on_interact(event):  # Minigame Computer
             return
         self.plots.on_interact(event)
+        if self.furniture.check_lock(event):  # a Door Lock keeps the door next to it shut for people who don't live there
+            return
         self.glassdoors.on_interact(event)  # Glass Door: open/close and its top half (after the plot rules)
         self.pizzatrays.on_interact(event)  # Pizza Tray (after the plot rules)
         self.furniture.on_interact(event)  # Home Furniture: sit, sleep, fridge, oven, sink, TV (after the plot rules)

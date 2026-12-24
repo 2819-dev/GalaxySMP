@@ -2175,6 +2175,36 @@ Your pets keep their names, levels and homes.
 
 **Needs the update:** this uses **icons pack 1.68.0** and **blocks pack 1.0.70** (both in the new GalaxySMP.mcaddon).`,
   },
+  {
+    id: "2026-12-24-home-utilities",
+    title: "Light switches, doorbells and door locks",
+    body: `Four new pieces for apartments and houses, all simple and made to look at home next to vanilla blocks. Craft them at a crafting table.
+- **Light Switch:** put it on a wall and tap it to turn every Floor Lamp and Ceiling Light in the room on or off. A switch only reaches lights in its own plot or apartment, never the neighbours'.
+- **Ceiling Light:** a flat light under the ceiling. Use a switch, or tap the light itself.
+- **Doorbell:** anyone can ring it. Everyone who lives there hears about it, wherever they are. If you're home, you can tap **Let them in** to open your locked doors for that visitor for one minute.
+- **Door Lock:** put it next to a door. While it shows a red light, only the owner, roommates and Builders can open doors next to it. Residents tap it to lock or unlock it, and it shows a green light when unlocked.
+- **Needs the update:** this uses **icons pack 1.69.0**, **blocks pack 1.0.71** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.172.0**.`,
+  },  {
+    id: "2026-12-24-store-baskets-alarms",
+    title: "Shopping baskets and anti-theft alarms",
+    body: `Stores with a Cash Register now work like real stores: fill a basket from the shelves, pay at the register, and alarms catch anyone who walks out without paying.
+- **Add to basket:** tap a shop chest in a store and pick **Add to basket**. Nothing is charged until you pay. Tap a **Shopping Basket** block to see your basket or remove things.
+- **Pay at the register:** tap the Cash Register and pick **Pay for your basket**, or ask a cashier to ring it up. You pay for everything at once and get a paper receipt.
+- **Anti-Theft Alarm:** a new block you craft from 3 iron ingots, 2 redstone and a note block. Put it on the wall above your store's door and tap it to turn it on. If someone walks out under it with an unpaid basket, it beeps and flashes red, the items go back on the shelves, and the owner gets a message.
+- **Leaving without paying:** a basket you don't pay for goes back on the shelves when you leave the store. Nothing can be stolen.
+- **Needs the update:** this uses **icons pack 1.70.0**, **blocks pack 1.0.72** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.173.0**.`,
+  },
+  {
+    id: "2026-12-24-simpler-art",
+    title: "Simpler, cleaner furniture and cars",
+    body: `Furniture and cars now share one simple style, so they look at home next to vanilla blocks. Everything you've already placed or bought updates by itself.
+- **Calmer surfaces:** the speckled noise on sofas, fridges, counters, car paint and more is much softer.
+- **Less clutter:** store shelves, drinks fridges, clothes racks, display cases, the fireplace, the decorated tree, bank and police furniture and the holiday pieces lost their busy little extras.
+- **Cars:** rounder wheels, clearer windows and plain bumpers. Speeds and seats haven't changed.
+- **Screens:** the TV, Tablet, Laptop and Computers show one clean picture instead of tiny icons.
+- **No more flickering:** we fixed surfaces that flickered on cars, beds, the police barrier, fruit bowls, street signs and other pieces.
+- **Needs the update:** this uses **icons pack 1.71.0** and **blocks pack 1.0.73** (both in the new GalaxySMP.mcaddon).`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

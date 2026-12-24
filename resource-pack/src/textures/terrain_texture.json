@@ -193,6 +193,21 @@
     },
     "galaxysmp_pizza_tray_veggie": {
       "textures": "textures/blocks/galaxysmp_pizza_tray_veggie"
+    },
+    "galaxysmp_light_switch": {
+      "textures": "textures/blocks/galaxysmp_light_switch"
+    },
+    "galaxysmp_ceiling_light": {
+      "textures": "textures/blocks/galaxysmp_ceiling_light"
+    },
+    "galaxysmp_doorbell": {
+      "textures": "textures/blocks/galaxysmp_doorbell"
+    },
+    "galaxysmp_door_lock": {
+      "textures": "textures/blocks/galaxysmp_door_lock"
+    },
+    "galaxysmp_anti_theft_alarm": {
+      "textures": "textures/blocks/galaxysmp_anti_theft_alarm"
     }
   }
 }

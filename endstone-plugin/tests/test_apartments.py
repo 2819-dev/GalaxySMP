@@ -217,5 +217,74 @@ ok(F.COOK["minecraft:beef"] == "minecraft:cooked_beef" and "minecraft:cooked_bee
    "the oven cooks raw food; only food goes in the fridge")
 ok(F.cook_time(1) < F.cook_time(64) <= 30 + 64 * 3, "bigger stacks take a little longer")
 
+# ---------- light switches, doorbells and door locks ----------
+class Blk:
+    def __init__(self, d, x, y, z, t="minecraft:air", st=None):
+        self.dimension, self.x, self.y, self.z, self.type, self.st = d, x, y, z, t, dict(st or {})
+    @property
+    def data(self):
+        return types.SimpleNamespace(block_states=self.st)
+    def set_data(self, data):
+        self.type, self.st = data[0], dict(data[1])
+class Dim:
+    name = "Overworld"
+    def __init__(self):
+        self.blocks = {}
+    def put(self, x, y, z, t, st=None):
+        self.blocks[(x, y, z)] = Blk(self, x, y, z, t, st)
+        return self.blocks[(x, y, z)]
+    def get_block_at(self, x, y, z):
+        return self.blocks.get((x, y, z)) or Blk(self, x, y, z)
+class Ev:
+    def __init__(self, player, block):
+        self.player, self.block, self.action, self.has_block, self.is_cancelled = player, block, 1, True, False
+ev_mod = types.ModuleType("endstone.event")
+ev_mod.PlayerInteractEvent = types.SimpleNamespace(Action=types.SimpleNamespace(RIGHT_CLICK_BLOCK=1))
+sys.modules["endstone.event"] = ev_mod
+plugin.server.create_block_data = lambda t, st: (t, st)
+for q in (cat, dan, eve, bob, ann):
+    q.is_sneaking = False
+    q.send_popup = q.send_message
+    q.play_sound = lambda *a: None
+fur = F.Furniture(plugin)
+fur._cmd = lambda line: None
+home = plots.new_apartment(plots.apartment_box("Overworld", 0, 0, 9, 9, 90, 5)[0], "Tower 4A", "all", 0, 0, "staff")
+home["status"] = "ready"
+cat.tools.add("shovel")
+plots.claim(cat, home["id"])
+ok(home["owner"] == "300", "Cat owns the test apartment")
+home["roommates"] = {"400": {"name": "Dan"}}
+home["members"] = {"eve": {"name": "Eve", "role": "visitor"}}
+d = Dim()
+door = d.put(5, 91, 0, "minecraft:wooden_door")
+lock = d.put(6, 92, 0, F.LOCK, {F.LOCKED: True})
+e = Ev(eve, door)
+ok(fur.check_lock(e) and e.is_cancelled, "a locked door stays shut for a Visitor")
+e = Ev(dan, door)
+ok(not fur.check_lock(e) and not e.is_cancelled, "...but opens for a roommate")
+e = Ev(bob, door)
+ok(fur.check_lock(e), "...and stays shut for a stranger")
+fur.let_in(cat, "Bob", "200", home["id"])
+e = Ev(bob, door)
+ok(not fur.check_lock(e), "after the doorbell, a resident can let them in")
+fur.passes[(home["id"], "200")] = time.time() - 1
+ok(fur.check_lock(Ev(bob, door)), "...for a minute only")
+fur.toggle_lock(eve, lock)
+ok(lock.st[F.LOCKED] is True, "a Visitor can't unlock it")
+fur.toggle_lock(cat, lock)
+ok(lock.st[F.LOCKED] is False and not fur.check_lock(Ev(bob, door)), "the owner unlocks it: anyone can open the door")
+far_door = d.put(20, 91, 20, "minecraft:wooden_door")
+ok(not fur.check_lock(Ev(bob, far_door)), "a door without a lock next to it isn't affected")
+# the light switch only reaches lights in its own apartment
+lamp_in = d.put(3, 91, 3, F.LAMP, {F.LIT: True})
+lamp_up = d.put(3, 95, 3, F.CEILING, {F.LIT: True})    # the apartment above (y 95+)
+switch = d.put(1, 92, 1, F.SWITCH, {F.ON: False})
+up = plots.new_apartment(plots.apartment_box("Overworld", 0, 0, 9, 9, 95, 5)[0], "Tower 5A", "all", 0, 0, "staff")
+fur.flip_switch(cat, switch)
+ok(switch.st[F.ON] is True and lamp_in.st[F.LIT] is True and lamp_up.st[F.LIT] is True, "switch on: lights on (the upstairs one isn't touched)")
+fur.flip_switch(cat, switch)
+ok(lamp_in.st[F.LIT] is False and lamp_up.st[F.LIT] is True, "switch off: only this apartment's lights go off")
+ok(fur.light_area(switch, home)[4] == home["top"], "the switch's reach stops at the apartment's ceiling")
+
 print("\n" + ("All passed." if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)

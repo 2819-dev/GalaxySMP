@@ -12,6 +12,12 @@ Blocks (front of every model is -z, the north face, which turns to face the play
   Oven              a steel range with a black glass door, knobs and four burners on top (cooks raw food)
   Fridge            two blocks tall: a white fridge with a freezer on top. GalaxyLink adds the top half and keeps the food
                     you put in it (owner, roommates and members share it).
+  Light Switch      a plain white wall plate with a rocker (on the wall, like a button). Tapping it turns every Floor Lamp
+                    and Ceiling Light nearby (in the same plot) on or off.
+  Ceiling Light     a flat round light under the ceiling (on or off, with the switch or by tapping it)
+  Doorbell          a small dark plate with a gold button by the door: rings for everyone who lives there
+  Door Lock         a steel keypad by the door: while it's locked (red light), only the people who live there can open
+                    doors next to it. Residents tap it to lock or unlock (green light).
 (The Flat-screen TV already exists, draw_tv.py; GalaxyLink makes it work: channels, music.)
 
 Same texture rules as the Shop Furniture (draw_shop_furniture.py, whose helpers this uses): one texel per model unit,
@@ -19,6 +25,7 @@ Same texture rules as the Shop Furniture (draw_shop_furniture.py, whose helpers 
 Every block has a crafting recipe.
 
 Two-block pieces have a "galaxysmp:part" state: false is the block the player placed, true is the half GalaxyLink adds.
+Pieces that switch (lamps, the switch, the lock) have one on/off state ("toggle" in BLOCKS) with a model for each side.
 
 Usage: python3 draw_home_furniture.py [--preview out.png]
 Writes:  resource-pack/src/textures/blocks/galaxysmp_<key>.png, src/models/blocks/galaxysmp_<key>[_<part>].geo.json,
@@ -52,7 +59,12 @@ MAT.update({
     "ovenglass": speckle_tile(["#1d1f23", "#191b1e", "#23262a"], "ovenglass", (84, 10, 6)),
     "fridgewhite": speckle_tile(["#f1f3f4", "#eaeced", "#f6f7f8", "#e2e4e6"], "fridgewhite", (80, 10, 6, 4)),
 })
-BEVEL.update({"fabric", "cushion", "leather", "leather_d", "oak", "oak_d", "sheet", "blanket", "pillow", "headboard",
+MAT.update({
+    "shade_off": speckle_tile(["#d8cdb2", "#d1c5a8", "#ded4bb", "#c9bd9f"], "shade_off", (70, 14, 10, 6)),
+    "bulb_off": speckle_tile(["#d9d6cc", "#d1cec4", "#e0ddd4"], "bulb_off", (70, 18, 12)),
+    "plate": speckle_tile(["#eef0f1", "#e8eaeb", "#f4f5f6"], "plate", (84, 10, 6)),
+})
+BEVEL.update({"shade_off", "plate", "fabric", "cushion", "leather", "leather_d", "oak", "oak_d", "sheet", "blanket", "pillow", "headboard",
               "shade", "cabinet", "fridgewhite"})
 
 
@@ -176,12 +188,47 @@ def bed_head():
     ]
 
 
-def lamp():
+def lamp(on=True):
     return [
         Cube([-3, 0, -3], [6, 1, 6], "black", hide=("down",)),
         Cube([-0.5, 1, -0.5], [1, 10, 1], "black", hide=("down", "up")),
-        Cube([-4, 11, -4], [8, 5, 8], "shade", mats={"down": "bulb"}, decal={"down": lamp_glow}),
+        Cube([-4, 11, -4], [8, 5, 8], "shade" if on else "shade_off", mats={"down": "bulb" if on else "bulb_off"},
+             decal={"down": lamp_glow} if on else {}),
     ]
+
+
+# ---------------------------------------------------------------- wall pieces (they sit against the block behind them: +z)
+def switch(on):
+    """A white rocker switch plate. The rocker's lit half is up when on."""
+    def rocker(face):
+        face.rect(0, 0, face.w - 1, face.h - 1, "#e4e6e8")
+        face.rect(0, 0 if on else face.h - 1, face.w - 1, 0 if on else face.h - 1, "#ffffff")
+    return [Cube([-2, 5, 7], [4, 6, 1], "plate", hide=("south",)),
+            Cube([-1, 6 if on else 7, 6], [2, 3, 1], "plate", decal={"north": rocker}, hide=("south",))]
+
+
+def ceiling_light(on):
+    return [Cube([-4, 15, -4], [8, 1, 8], "plate", hide=("up",), mats={"down": "bulb" if on else "bulb_off"},
+                 decal={"down": lambda f: [f.px(x, y, "#e4e6e8") for x in range(f.w) for y in range(f.h)
+                                           if x in (0, f.w - 1) or y in (0, f.h - 1)]})]
+
+
+def doorbell():
+    def button(face):
+        face.rect(0, 0, face.w - 1, face.h - 1, "#e6b93a")
+        face.px(0, 0, "#f8dc76")
+    return [Cube([-1.5, 7, 7], [3, 5, 1], "black", hide=("south",)),
+            Cube([-1, 8, 6], [2, 2, 1], "gold", decal={"north": button}, hide=("south",)),
+            Cube([-0.5, 11, 6.5], [1, 0.5, 0.5], "bulb", hide=("south",), bevel=False)]
+
+
+def door_lock(locked):
+    def keys(face):
+        for y in range(1, face.h - 2, 2):
+            for x in range(1, face.w - 1, 2):
+                face.px(x, y, "#d6dade")
+        face.rect(1, face.h - 2, face.w - 2, face.h - 2, "#e0574f" if locked else "#6fcf72")
+    return [Cube([-2, 5, 7], [4, 7, 1], "steel", decal={"north": keys}, hide=("south",))]
 
 
 def counter():
@@ -237,7 +284,7 @@ BLOCKS = {
     "home_bed": dict(name="Bed", parts={"": bed_foot(), "head": bed_head()}, box=([-8, 0, -8], [16, 7, 16]), light=0, sound="wood",
                      hardness=0.8, map="#2b3f63", extend="behind",
                      recipe=(["  W", "BBB", "PPP"], {"W": "minecraft:white_wool", "B": "minecraft:blue_wool", "P": "minecraft:dark_oak_planks"}, 1)),
-    "floor_lamp": dict(name="Floor Lamp", parts={"": lamp()}, box=([-4, 0, -4], [8, 16, 8]), light=14, sound="wood", hardness=0.5,
+    "floor_lamp": dict(name="Floor Lamp", parts={"": lamp(), "off": lamp(False)}, toggle=("galaxysmp:lit", True, "off"), box=([-4, 0, -4], [8, 16, 8]), light=14, sound="wood", hardness=0.5,
                        map="#efe3c6", recipe=(["WGW", " S ", " I "], {"W": "minecraft:white_wool", "G": "minecraft:glowstone_dust",
                                                                       "S": "minecraft:stick", "I": "minecraft:iron_ingot"}, 1)),
     "kitchen_counter": dict(name="Kitchen Counter", parts={"": counter()}, box=([-8, 0, -8], [16, 16, 16]), light=0, sound="wood",
@@ -252,12 +299,41 @@ BLOCKS = {
                    hardness=2.0, map="#f1f3f4", extend="above",
                    recipe=(["III", "ICI", "IRI"], {"I": "minecraft:iron_ingot", "C": "minecraft:chest", "R": "minecraft:redstone"}, 1)),
 }
+BLOCKS.update({
+    "light_switch": dict(name="Light Switch", parts={"": switch(False), "on": switch(True)}, toggle=("galaxysmp:on", False, "on"),
+                         box=None, select=([-2, 5, 6], [4, 6, 2]), light=0, sound="stone", hardness=0.3, map="#eef0f1",
+                         recipe=(["Q", "L"], {"Q": "minecraft:quartz", "L": "minecraft:lever"}, 1)),
+    "ceiling_light": dict(name="Ceiling Light", parts={"": ceiling_light(True), "off": ceiling_light(False)}, toggle=("galaxysmp:lit", True, "off"),
+                          box=None, select=([-4, 14, -4], [8, 2, 8]), light=15, sound="glass", hardness=0.3, map="#fff3cf",
+                          recipe=(["QQQ", " G "], {"Q": "minecraft:quartz_slab", "G": "minecraft:glowstone"}, 2)),
+    "doorbell": dict(name="Doorbell", parts={"": doorbell()}, box=None, select=([-2, 7, 6], [4, 5, 2]), light=0, sound="stone",
+                     hardness=0.3, map="#2a2c30", recipe=(["G", "B"], {"G": "minecraft:gold_nugget", "B": "minecraft:stone_button"}, 1)),
+    "door_lock": dict(name="Door Lock", parts={"": door_lock(True), "open": door_lock(False)}, toggle=("galaxysmp:locked", True, "open"),
+                      box=None, select=([-2, 5, 6], [4, 7, 2]), light=0, sound="metal", hardness=1.5, map="#9fa4ab",
+                      recipe=(["I", "T", "R"], {"I": "minecraft:iron_ingot", "T": "minecraft:tripwire_hook", "R": "minecraft:redstone"}, 1)),
+})
 TOP_BOX = {"home_bed": ([-8, 0, -8], [16, 16, 16]), "fridge": ([-7, 0, -7], [14, 15, 14])}   # the added half's box
 
 
 def block_json(key, spec):
     """Like the shop furniture's, plus a "galaxysmp:part" state (and its own model) for the two-block pieces."""
     data = S.block_json(key, spec)
+    if spec.get("toggle"):
+        state, default, other = spec["toggle"]
+        b = data["minecraft:block"]
+        b["description"]["states"] = {state: [default, not default]}
+        b["components"].pop("minecraft:light_emission", None)
+        perms = []
+        for d, rot in S.DIRS:
+            for value in (default, not default):
+                comps = {"minecraft:transformation": {"rotation": [0, rot, 0]},
+                         "minecraft:light_emission": spec["light"] if (value and spec["light"]) else 0}
+                if value != default:
+                    comps["minecraft:geometry"] = f"geometry.galaxysmp_{key}_{other}"
+                perms.append({"condition": f"q.block_state('minecraft:cardinal_direction') == '{d}' && "
+                                           f"q.block_state('{state}') == {str(value).lower()}", "components": comps})
+        b["permutations"] = perms
+        return data
     if not spec.get("extend"):
         return data
     b = data["minecraft:block"]
@@ -323,11 +399,14 @@ def main():
         with open(os.path.join(BP, "recipes", f"{key}.json"), "w") as f:
             json.dump(S.recipe_json(key, spec), f, indent=2)
         faces = S.faces_for_preview(spec, "", img, geos[""])
-        for part in [p for p in spec["parts"] if p]:   # the added half, where it goes
+        for part in [p for p in spec["parts"] if p and spec.get("extend")]:   # the added half, where it goes
             dx, dy, dz = (0, 16, 0) if spec["extend"] == "above" else (0, 0, 16)
             faces += [(Cube([c.o[0] + dx, c.o[1] + dy, c.o[2] + dz], c.s, c.mat), fn, pix)
                       for c, fn, pix in S.faces_for_preview(spec, part, img, geos[part])]
         shown.append((spec["name"], faces))
+        if spec.get("toggle"):
+            other = spec["toggle"][2]
+            shown.append((f"{spec['name']} ({other})", S.faces_for_preview(spec, other, img, geos[other])))
     with open(os.path.join(BP, "entities", "seat.json"), "w") as f:
         json.dump(SEAT, f, indent=2)
     with open(os.path.join(RP, "entity", "seat.entity.json"), "w") as f:
