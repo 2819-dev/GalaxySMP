@@ -2318,6 +2318,17 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
     body: "Our builders have a new tool: the Editor. They can fill, replace, copy, move and level whole areas with a few taps, build roads from the same menu, and undo any change. Expect new streets, parks and buildings to go up faster. The Editor is for admins only, and it never changes other players' plots, chests or furniture. The guide is in Community > #Support > Help Center: The Editor. Needs the update: GalaxyLink 2.183.0.",
   },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
+  {
+    id: "2026-12-24-hotels",
+    title: "Hotels: rooms by the night, key cards and room service",
+    body: `You can now stay at a hotel, or run your own.
+- **Stay the night:** pick a room at the **Front Desk** and pay by the night (24 hours). Your **Key Card** opens your door, and only yours. Find hotels in **Search > Hotels**.
+- **Your key card does the rest:** use it for room service, extra cards for friends, more nights, or to check out. Nights you haven't started are refunded if you leave early.
+- **Run a hotel:** craft a Front Desk and **Key Card Locks**. Put a lock next to a room's door and tap it: the space behind the door becomes a room with your price.
+- **Hotel staff:** Receptionists check guests in and earn a cut. Housekeepers can open every room. Waiters bring room service to the door.
+- **License:** a hotel needs an approved **Hotel** license before guests can check in.
+- **Needs the update:** this uses **icons pack 1.78.0** and **blocks pack 1.0.80** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.183.0**.`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

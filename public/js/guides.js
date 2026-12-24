@@ -316,7 +316,7 @@ Tap the sign to change its picture, size or look (whole picture or fill, backgro
 - With a Business licensing agency, the fees go to it. See **Government, laws and petitions**.
 - A license lasts 30 days. Ask to renew it in the last 10 days: renewals need approval too.
 - Your company's **HQ** has a management card for its **industry** (mall, restaurant, hotel, factory and more). If that industry needs a license, the card stays locked until it's approved.
-- A mall needs a **Mall** license. There are also licenses for hotels and entertainment, such as arcades and theaters.
+- A mall needs a **Mall** license. A hotel needs a **Hotel** license before guests can check in: see **Hotels**. There is also one for entertainment, such as arcades and theaters.
 
 ## Permits
 - **Street vendor**, **Pop-up store** and **Market day** permits let the Founder and Co-Founders set up a Cash Register in a public area.
@@ -635,6 +635,33 @@ Dishes are cooked from ingredients: flour, pizza dough, pizza sauce, cheese, pep
 
 ## Drinks
 Crafty Cola, Berry Soda, Citrus Soda, Root Beer, Apple Juice and Milkshakes come from factories and stores only.` },
+  { id: "hotels", group: "City life", icon: "homes", title: "Hotels",
+    summary: "Stay the night with a key card, or run a hotel with rooms and room service.",
+    keywords: "hotel motel resort room night key card front desk check in check out room service receptionist housekeeper guest lobby stay",
+    body: `## Staying at a hotel
+- Open **Search** and pick **Hotels** to see which ones have free rooms. GPS takes you there.
+- Tap the **Front Desk**, pick a room and how many nights (up to 7). A night is **24 hours** from when you check in.
+- You get a **Key Card**. Your room's door only opens for you, for anyone carrying one of its cards, and for the hotel's owner, builders and staff.
+- **Use the key card** for room service, the way to your room, extra cards for up to 3 friends, more nights, or to check out. Lost a card? A new one cancels the old ones.
+- You can use the bed, chests and furniture in your room, but you can't build.
+- Check out early and you get back the nights that haven't started. **Take your things with you**: what's left in the room stays with the hotel.
+
+## Running a hotel
+1. Build it in your own plot. Craft a **Front Desk** (gold ingot, 2 quartz slabs, 5 dark oak planks and a book), place it in the lobby and tap it. Link your company.
+2. Your company needs a **Hotel** license before guests can check in. Apply in **/business > your company > Licenses**.
+3. Craft **Key Card Locks** (2 iron ingots and a redstone make 2). Put one on the **hallway wall next to each room's door** and tap it to set the room number and price. The closed space behind that door becomes the room, with its bathroom.
+4. The light on the lock is **green** when the room is free and **red** when it's taken.
+
+- Everyone can use the hotel's other doors. Put a **Door Lock** next to doors that are only for you.
+- Each night's price goes to the hotel when that night starts.
+
+## Hotel staff
+Set these job titles in **/business > Team**:
+- **Receptionist**, **Front Desk**, **Concierge** or **Manager**: checks guests in and earns the desk's cut of the first night.
+- **Housekeeper** or **Cleaner**: can open every room.
+
+## Room service
+Tap the Front Desk and pick **Room service** to open a kitchen (a restaurant in the same plot). Guests order from their room, Chefs cook, and the Waiter with the order can open that room's door.` },
   { id: "fashion", group: "City life", icon: "sparkles", title: "Seasonal fashion",
     summary: "Limited outfits each season, sold by clothing stores.",
     keywords: "fashion outfit clothes season store wear hat shoes",
