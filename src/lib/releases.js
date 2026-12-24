@@ -2302,6 +2302,16 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
     title: "Traffic lights, speed limits and street lights",
     body: "City roads now have working traffic lights, stop signs, speed limit signs and street lights that turn on at night. Watch your speed: go well over the limit and you get a warning first, then a speeding ticket. You can pay it or contest it in court with /police. The guide is in Community > #Support > Help Center: Streets, addresses and GPS. Needs the update: GalaxyLink 2.182.0 and the new add-on (icons pack 1.77.0, blocks pack 1.0.79).",
   },
+  {
+    id: "2026-12-24-moving-day",
+    title: "Moving day: take your furniture to your new home",
+    body: `Moving to a new plot or apartment no longer means breaking and carrying every piece by hand. Open **/plot** and tap **Moving day**.
+- **Pack up a room:** stand in a room of your home and the furniture around you goes into moving boxes, 8 pieces a box. Beds and fridges go in whole, and a fridge's food goes into the box with it.
+- **Load a truck:** park a vehicle next to the boxes and load them. Each box takes one stack of cargo space, so a Pickup carries 9 boxes, a Box Truck 27 and a Semi Truck 54. Bigger moves can take more than one trip.
+- **Unpack:** drive to your new home, unload the boxes there and unpack them. Everything goes back to your inventory. If it's full, the rest waits in the box, so nothing is ever lost.
+- A vehicle with moving boxes in it can't be sold until they're unloaded.
+- **Needs the update:** this uses **GalaxyLink 2.181.0**. No new packs are needed.`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 
@@ -2686,16 +2696,6 @@ Your 2026 Wrapped and your past recaps all have the new design. Watch them at ga
     id: "2026-12-22-wrapped-year",
     title: "Galaxy Wrapped: finishing touches",
     body: "Galaxy Wrapped now opens with your year in big glossy pieces and a burst of light. Card titles and questions sit in bold white ovals, headlines are larger, and the share picture matches.",
-  },
-  {
-    id: "2026-12-24-moving-day",
-    title: "Moving day: take your furniture to your new home",
-    body: `Moving to a new plot or apartment no longer means breaking and carrying every piece by hand. Open **/plot** and tap **Moving day**.
-- **Pack up a room:** stand in a room of your home and the furniture around you goes into moving boxes, 8 pieces a box. Beds and fridges go in whole, and a fridge's food goes into the box with it.
-- **Load a truck:** park a vehicle next to the boxes and load them. Each box takes one stack of cargo space, so a Pickup carries 9 boxes, a Box Truck 27 and a Semi Truck 54. Bigger moves can take more than one trip.
-- **Unpack:** drive to your new home, unload the boxes there and unpack them. Everything goes back to your inventory. If it's full, the rest waits in the box, so nothing is ever lost.
-- A vehicle with moving boxes in it can't be sold until they're unloaded.
-- **Needs the update:** this uses **GalaxyLink 2.181.0**. No new packs are needed.`,
   },
 ];
 
