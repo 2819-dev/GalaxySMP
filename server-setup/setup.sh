@@ -143,7 +143,9 @@ case "\${1:-}" in
   xbox)    shift; sudo /usr/local/bin/gsmp-xbox "\$@" ;;
   addon)   shift; sudo /usr/local/bin/gsmp-addon "\$@" ;;
   dbfix)   sudo /usr/local/bin/gsmp-dbfix ;;
-  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version] | import [--test] | check | xbox [signin] | addon [file] | dbfix" ;;
+  dbsave)  sudo -u $SVC_USER /usr/local/bin/gsmp-dbsave ;;
+  dbrestore) shift; sudo /usr/local/bin/gsmp-dbrestore "\$@" ;;
+  *)       echo "gsmp cmd <command> | log | status | restart | stop | start | update [version] | import [--test] | check | xbox [signin] | addon [file] | dbfix | dbsave | dbrestore [name]" ;;
 esac
 EOF
 chmod 755 /usr/local/bin/gsmp
@@ -524,6 +526,92 @@ echo "Done. The old files are kept in $BK. Send this output to Claude."
 EOF
 chmod 755 /usr/local/bin/gsmp-dbfix
 
+# Hourly copies of economy.db (money, plots, homes, shops...): the nightly plugin backup saves only the world.
+# Uses SQLite's own backup (safe while the server runs), checks every copy, and never lets a bad copy push out good ones.
+mkdir -p "$BASE/db-hourly"; chown "$SVC_USER:$SVC_USER" "$BASE/db-hourly"
+cat > /usr/local/bin/gsmp-dbsave <<'EOF'
+#!/usr/bin/env bash
+# Runs as the server's user (so SQLite never leaves root-owned files next to economy.db).
+# Keeps: the 48 newest good hourly copies, plus the first good copy of each day for 14 days. Bad copies go to bad/ (newest 5).
+set -uo pipefail
+BASE=/srv/galaxysmp; S="$BASE/server"; D="$BASE/db-hourly"
+mkdir -p "$D/hourly" "$D/daily" "$D/bad"
+DB="$(find "$S/plugins" -name economy.db 2>/dev/null | head -1)"
+[ -n "$DB" ] || { echo "economy.db wasn't found"; exit 0; }
+STAMP="$(date +%Y%m%d-%H%M%S)"; DAY="${STAMP%%-*}"
+TMP="$D/.saving-$STAMP.db"; rm -f -- "$TMP"
+if ! sqlite3 "$DB" ".timeout 20000" ".backup '$TMP'" 2>"$D/.err"; then
+  echo "WARNING: economy.db could not be copied: $(head -c 300 "$D/.err"). Older good copies are untouched. Run: gsmp check"; rm -f -- "$TMP"; exit 1
+fi
+CHECK="$(sqlite3 "$TMP" 'PRAGMA integrity_check' 2>&1 | head -1)"
+BAL="$(sqlite3 "$TMP" 'SELECT COUNT(*) FROM balances' 2>/dev/null || echo 0)"
+if [ "$CHECK" != ok ] || [ "${BAL:-0}" -lt 1 ]; then
+  mv -- "$TMP" "$D/bad/economy-$STAMP.db"
+  ls -1t "$D/bad"/economy-*.db 2>/dev/null | tail -n +6 | xargs -r rm -f --
+  echo "WARNING: economy.db failed its check ($CHECK, balances=$BAL). Kept in $D/bad. Older good copies are untouched. Run: gsmp check"
+  exit 1
+fi
+mv -- "$TMP" "$D/hourly/economy-$STAMP.db"
+[ -e "$D/daily/economy-$DAY.db" ] || cp -- "$D/hourly/economy-$STAMP.db" "$D/daily/economy-$DAY.db"
+ls -1t "$D/hourly"/economy-*.db | tail -n +49 | xargs -r rm -f --
+ls -1t "$D/daily"/economy-*.db | tail -n +15 | xargs -r rm -f --
+echo "economy.db saved: $D/hourly/economy-$STAMP.db (check ok, balances=$BAL)"
+EOF
+chmod 755 /usr/local/bin/gsmp-dbsave
+cat > /etc/systemd/system/galaxysmp-dbsave.service <<UNIT
+[Unit]
+Description=GalaxySMP hourly copy of economy.db
+[Service]
+Type=oneshot
+User=$SVC_USER
+Nice=10
+ExecStart=/usr/local/bin/gsmp-dbsave
+UNIT
+cat > /etc/systemd/system/galaxysmp-dbsave.timer <<UNIT
+[Unit]
+Description=GalaxySMP hourly copy of economy.db
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=120
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
+
+# gsmp dbrestore: lists the saved copies, or puts one back (the current file is saved first).
+cat > /usr/local/bin/gsmp-dbrestore <<'EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+BASE=/srv/galaxysmp; S="$BASE/server"; D="$BASE/db-hourly"; SVC_USER=galaxysmp
+[ "$(id -u)" = 0 ] || { echo "Run it as: gsmp dbrestore"; exit 1; }
+counts() { for t in balances plots homes ah cars; do printf '%s=%s ' "$t" "$(sqlite3 "file:$1?mode=ro" "SELECT COUNT(*) FROM $t" 2>/dev/null || echo -)"; done; }
+if [ -z "${1:-}" ]; then
+  echo "Saved copies of economy.db (newest first). Restore one with: gsmp dbrestore <name>"
+  for f in $(ls -1t "$D/hourly"/economy-*.db "$D/daily"/economy-*.db 2>/dev/null); do
+    printf '  %-32s %s\n' "$(basename "$(dirname "$f")")/$(basename "$f")" "$(counts "$f")"
+  done
+  exit 0
+fi
+F="$1"; [ -f "$F" ] || F="$D/$1"; [ -f "$F" ] || F="$D/hourly/$1"
+[ -f "$F" ] || { echo "Not found: $1 (run gsmp dbrestore to see the list)"; exit 1; }
+[ "$(sqlite3 "file:$F?mode=ro" 'PRAGMA integrity_check' 2>&1 | head -1)" = ok ] || { echo "That copy doesn't pass its check. Pick another."; exit 1; }
+DB="$(find "$S/plugins" -name economy.db 2>/dev/null | head -1)"
+[ -n "$DB" ] || DB="$S/plugins/galaxylink/economy.db"
+echo "Restore $F"
+echo "  that copy: $(counts "$F")"
+[ -f "$DB" ] && echo "  now:       $(counts "$DB")"
+read -r -p "Everything since that copy is lost (the current file is saved first). Restore it? (yes/no) " ok </dev/tty
+[ "$ok" = yes ] || { echo "Nothing was changed."; exit 0; }
+systemctl stop galaxysmp
+for i in $(seq 1 60); do pgrep -u "$SVC_USER" -x bedrock_server >/dev/null || break; sleep 1; done
+BK="$BASE/db-backup-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$BK"; cp -a "$DB"* "$BK"/ 2>/dev/null
+rm -f -- "$DB-wal" "$DB-shm"
+cp -- "$F" "$DB"; chown "$SVC_USER:$SVC_USER" "$DB"
+echo "In place: $(sqlite3 "file:$DB?mode=ro" 'PRAGMA integrity_check' 2>&1 | head -1). The old file is kept in $BK."
+systemctl start galaxysmp && echo "Server started."
+EOF
+chmod 755 /usr/local/bin/gsmp-dbrestore
+
 cat > /usr/local/bin/gsmp-check <<'EOF'
 #!/usr/bin/env bash
 # What's on this server now: compare the numbers with the old server / the website.
@@ -545,6 +633,7 @@ fi
 echo "Network        : $(grep -E '^(server-port|server-udp-ports|transport)=' "$S/server.properties" | tr '\n' ' ')"
 [ -n "$db" ] && echo "economy.db     : $(sqlite3 "file:$db?mode=ro" 'PRAGMA quick_check' 2>&1 | head -1)"
 echo "Settings       : $(grep -E '^(gamemode|difficulty|max-players|level-name)=' "$S/server.properties" | tr '\n' ' ')"
+echo "economy copies : $(ls -1 /srv/galaxysmp/db-hourly/hourly/economy-*.db 2>/dev/null | wc -l) hourly, newest $(ls -1t /srv/galaxysmp/db-hourly/hourly/economy-*.db 2>/dev/null | head -1 | xargs -r basename)$( [ -n "$(ls /srv/galaxysmp/db-hourly/bad 2>/dev/null)" ] && echo '  (some copies FAILED their check: tell Claude)')"
 EOF
 chmod 755 /usr/local/bin/gsmp-check
 
@@ -614,6 +703,8 @@ say "Starting everything"
 systemctl daemon-reload
 systemctl enable --now galaxysmp-files >/dev/null
 systemctl enable caddy >/dev/null && systemctl restart caddy
+systemctl enable --now galaxysmp-dbsave.timer >/dev/null
+systemctl start --no-block galaxysmp-dbsave.service || true   # first copy right away
 # Older setups stopped the server the hard way: stop a running one cleanly (Ctrl+C) before it restarts with the new service.
 if pgrep -u "$SVC_USER" -x bedrock_server >/dev/null; then
   pkill -INT -u "$SVC_USER" -f "$BASE/venv/bin/endstone" || true
