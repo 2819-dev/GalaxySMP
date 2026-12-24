@@ -38,6 +38,7 @@ TOOLS = {
                                                     "§7Sneak + right-click a plot: edit it"]),
     "shovel": ("minecraft:golden_shovel", "§b§lPlot Claiming Shovel", ["§7Right-click inside a plot", "§7(white concrete edge) to claim it"]),
     "manager": ("minecraft:clock", "§a§lPlot Manager", ["§7Use it to manage your plot"]),
+    "road": ("minecraft:iron_shovel", "§b§lRoad Builder", ["§7Tap where the road starts,", "§7then where it ends", "§7(Admins only)"]),
     "elevator": ("minecraft:nether_star", "§b§lElevator Tool", ["§7Use it to build and manage elevators", "§7(Staff, Galaxy+ and Galaxy Pro+)"]),
 }
 BOTTOM = {"Overworld": -64, "Nether": 0, "TheEnd": 0}

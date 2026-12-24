@@ -1,7 +1,7 @@
 """Streets, street signs and addresses.
 
 Street Sign (galaxysmp:street_sign, resource-pack/draw_street_signs.py): no recipe and never sold. Admins get it with
-/street or /give. Place it on the ground and type a name, pick the ending (St, Ave, Way...) and, for a corner, the cross street. A
+/street (which also has the Road Builder, roads.py) or /give. Place it on the ground and type a name, pick the ending (St, Ave, Way...) and, for a corner, the cross street. A
 pole goes up with green New York style blades on top. The first blade runs left to right as you place it, the same way as
 its street; the cross street's blade sits above it, the other way. The blades are galaxysmp:street_blade entities (one per
 name) that spell the name letter by letter through their own numbers (c0 ... c17, sfx); the name tag "gsmp_street_<id>_<a|b>"
@@ -619,6 +619,30 @@ class Streets:
             money.give(player, self.make_item())
         ui.say(player, "good", "The street sign is down." + (" It's back in your inventory." if player.is_op else ""))
 
+    def swap(self, add, remove=(), settle=True):
+        """Puts up finished signs and takes others down in one go (roads.py), so no street is without a sign in between.
+        Their area must be loaded. Returns the new signs' ids."""
+        for sid in remove:
+            s = self.signs.pop(sid)
+            dim = self._dim(s["dim"])
+            for c in self.poles(s):
+                if str(dim.get_block_at(*c).type) == POLE:
+                    self._set(dim, c, "minecraft:air")
+            self.hide(sid, s)
+            self.db.execute("DELETE FROM street_signs WHERE id = ?", (sid,))
+        ids = []
+        for s in add:
+            for c in self.poles(s):
+                self._set(self._dim(s["dim"]), c, POLE)
+            ids.append(self._save("street_signs", None, s))
+            self.signs[ids[-1]] = s
+        self.db.commit()
+        if settle:
+            self.changed()
+        for sid in ids:
+            self.soon(lambda i=sid: self.show(i))
+        return ids
+
     def forget(self, sid):
         s = self.signs.pop(sid)
         self.soon(lambda: self.hide(sid, s))
@@ -636,8 +660,13 @@ class Streets:
             return sender.send_message("Players only.")
         if not sender.is_op:   # the command is for operators already; signs are never sold or crafted
             return ui.say(sender, "bad", "Only admins can get street signs.")
-        money.give(sender, self.make_item())
-        ui.say(sender, "good", "Here's a street sign. Place it at the side of the street, facing the way you want to read it.")
+        self.plugin.roads.menu(sender)
+
+    def give_sign(self, player):
+        if not player.is_op:
+            return
+        money.give(player, self.make_item())
+        ui.say(player, "good", "Here's a street sign. Place it at the side of the street, facing the way you want to read it.")
 
     # ---------- changing an address ----------
     def plot_form(self, player, pid):

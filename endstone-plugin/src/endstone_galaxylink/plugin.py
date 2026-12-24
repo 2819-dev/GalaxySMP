@@ -193,7 +193,7 @@ class GalaxyLink(Plugin):
                        "/school [args: message]", "galaxylink.command.school", ["licenses", "academy"]),
         "phone": _cmd("Your phone: Community, Biz, Bank, GPS, Delivery, Camera and Notes (or buy one).", "/phone", "galaxylink.command.phone", ["cellphone"]),
         "gps": _cmd("GPS on your phone: shows the way to an address or place. /gps 123 Galaxy Ave, /gps stop.", "/gps [place: message]", "galaxylink.command.phone", ["directions"]),
-        "street": _cmd("Admins: get a street sign.", "/street", "galaxylink.command.street", ["streets", "streetsign"]),
+        "street": _cmd("Admins: build roads and get street signs.", "/street", "galaxylink.command.street", ["streets", "streetsign"]),
         "afk": _cmd("Mark yourself as away (AFK), or back.", "/afk", "galaxylink.command.afk"),
         "tpd": _cmd("Teleport where staff sent you (like an accepted minigame).", "/tpd", "galaxylink.command.tpd"),
         "plotaxe": _cmd("Get the Plot Axe to make plots and protected areas.", "/plotaxe", "galaxylink.command.plotaxe"),
@@ -440,6 +440,8 @@ class GalaxyLink(Plugin):
         self.phone = Phone(self)  # the Phone item: Community, Biz, Bank, GPS, Delivery, Camera and Notes
         from endstone_galaxylink.streets import Streets
         self.streets = Streets(self)  # street signs, streets and addresses
+        from endstone_galaxylink.roads import Roads
+        self.roads = Roads(self)  # the Road Builder (/street, operators)
         from endstone_galaxylink.gps import Gps
         self.gps = Gps(self)  # /gps: the way to an address or place
         from endstone_galaxylink.potm import PlayerOfTheMonth
@@ -760,7 +762,7 @@ class GalaxyLink(Plugin):
         # each one on its own, so one problem doesn't stop the others
         for part in ("ranks.forget", "plates.on_quit", "galaxymap.on_quit", "parkour.on_quit", "collection.on_quit", "gps.on_quit",
                      "teleports.on_quit", "progress.on_quit", "bedwars.on_quit", "penguins.on_quit", "welcome.on_quit", "social.on_quit", "mail.on_quit",
-                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit"):
+                     "pets.on_quit", "portals.on_quit", "sift.on_quit", "borders.on_quit", "calls.on_quit", "pvp.on_quit", "raids.on_quit", "dungeons.on_quit", "gamechat.on_quit", "legend.on_quit", "giant.on_quit", "postoffice.on_quit", "bank.on_quit", "arcade.on_quit", "cars.on_quit", "police.on_quit", "phone.on_quit", "roads.on_quit"):
             obj, fn = part.split(".")
             try:
                 getattr(getattr(self, obj), fn)(p)
@@ -923,6 +925,8 @@ class GalaxyLink(Plugin):
             return
         if self.logosigns.on_break(event):  # a Logo Sign (and the wall that holds it) comes down through its menu
             return
+        if self.roads.on_break(event):  # the Road Builder never breaks anything
+            return
         if self.streets.on_break(event):  # a street sign comes down through its menu
             return
         self.registers.on_break(event)  # a set-up Cash Register: only its owner may remove it
@@ -992,6 +996,8 @@ class GalaxyLink(Plugin):
         if event.has_item and self.portals.on_interact(event):  # the Portal Axe
             return
         if event.has_item and self.borders.on_interact(event):  # the Border Axe
+            return
+        if event.has_item and self.roads.on_interact(event):  # the Road Builder
             return
         if event.has_item and self.cars.on_use(event):  # the Car Horn (while driving)
             return

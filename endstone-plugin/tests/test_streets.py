@@ -217,6 +217,7 @@ gp.home(bob); ok(not any("sign" in b[0].lower() for b in bob.forms[-1].buttons),
 given = []; was, S.money.give = S.money.give, lambda p, i: given.append(p)
 bob.is_op, hillel.is_op = False, True
 st.command(bob); ok(not given and "Only admins" in bob.msgs[-1], "a player can't get a street sign")
+plugin.roads = types.SimpleNamespace(menu=st.give_sign)
 st.command(hillel); ok(given == [hillel], "an admin gets one with /street")
 S.money.give, hillel.is_op = was, False
 dim.w[(70, 64, 70)] = (S.ITEM, {S.FACING: "south"})
