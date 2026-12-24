@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.179.0"
+VERSION = "2.180.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -482,6 +482,8 @@ class GalaxyLink(Plugin):
         self.holidays = Holidays(self)  # holiday events all year: gifts, a holiday game, the Holiday Shop
         from endstone_galaxylink.fashion import Fashion
         self.fashion = Fashion(self)  # seasonal fashion: limited outfits sold in clothing stores
+        from endstone_galaxylink.uniforms import Uniforms
+        self.uniforms = Uniforms(self)  # work uniforms that go on with a shift (police, firefighters, chefs, cashiers)
         from endstone_galaxylink.cars import Cars
         self.cars = Cars(self)        # cars and the DMV (licenses, buying, keys, crashes, insurance, fuel)
         from endstone_galaxylink.fuel import Fuel
@@ -544,6 +546,7 @@ class GalaxyLink(Plugin):
         self.server.scheduler.run_task(self, self._safe("jobs.tick", self.jobs.tick), delay=100, period=100)
         self.server.scheduler.run_task(self, self._safe("fishing.tick", self.fishing.tick), delay=100, period=60)  # fishing tournament announcements
         self.server.scheduler.run_task(self, self._safe("servercontrol.tick", self.servercontrol.tick), delay=20, period=20)
+        self.server.scheduler.run_task(self, self._safe("uniforms.tick", self.uniforms.tick), delay=100, period=100)  # shifts end with the job; stray uniforms
         self.server.scheduler.run_task(self, self._safe("holidays.tick", self.holidays.tick), delay=20, period=20)  # midnight gifts, New Year
         self.server.scheduler.run_task(self, self._safe("legend.tick", self.legend.tick), delay=10, period=10)  # Beluga arrows, George's Armor
         self.server.scheduler.run_task(self, self._safe("cars.tick", self.cars.tick), delay=40, period=10)
@@ -687,6 +690,7 @@ class GalaxyLink(Plugin):
                                   else f"§8[§a+§8] §7{player.name}")
         except Exception:
             pass
+        later(self, player, self.uniforms.on_join, 20)  # a work shift cut short (left or a restart): clothes back
         later(self, player, self.penguins.on_join, 40)  # normal speed and hearts (a fresh player object, only if they're still online)
         try:
             self.dungeons.on_join(player)   # logged off inside a dungeon: back to spawn

@@ -2281,6 +2281,17 @@ Already playing? Find First Steps in Search or the Help menu to see what you hav
 - **Used cars:** players can sell their car to a dealership for its offer, and the dealership resells it.
 - **Needs the update:** this uses **icons pack 1.75.0** and **blocks pack 1.0.77** (in the new GalaxySMP.mcaddon), and **GalaxyLink 2.179.0**.`,
   },
+  {
+    id: "2026-12-24-work-uniforms",
+    title: "Work uniforms for police, firefighters, chefs and cashiers",
+    body: `Jobs now come with a uniform. Open **Search** in the GalaxySMP Menu and pick **Work shift**, or use the Police menu if you're an officer, then start your shift.
+
+- **Four uniforms:** Police (cap, shirt with a badge, trousers and duty shoes), Firefighter (red helmet and a turnout coat with reflective stripes), Chef (chef's hat and jacket) and Cashier (store visor, polo with a name tag and khakis).
+- **Who can wear them:** police officers and chiefs, firefighters, and business employees whose job title says Chef, Cook or Cashier. Founders and Co-Founders can wear the chef and cashier uniforms.
+- **Your things are safe:** what you're wearing is put into safekeeping when the shift starts and goes back on when it ends. If you leave or the server restarts mid-shift, everything comes back the next time you join. The uniform stays on during the shift and gives no armor protection.
+
+- **Needs the update:** work uniforms need **GalaxyLink 2.180.0** and the new add-on (icons pack 1.76.0, blocks pack 1.0.78).`,
+  },
 ];
 
 // Ideas the server team posts in #Suggestions as @GalaxySMP so players can vote on them (each posted once).

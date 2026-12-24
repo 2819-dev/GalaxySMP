@@ -510,6 +510,28 @@ Start a petition to ask for something, and other players can sign it. The govern
 - The judge rules and can order a payment, a fine or jail time.
 
 You get a **Police & court** notification in the bell when you're taken to court, called in, or a case is decided.` },
+  { id: "uniforms", group: "City life", icon: "shield", title: "Work uniforms and shifts",
+    summary: "Police, firefighters, chefs and cashiers wear a uniform while they're on shift.",
+    keywords: "uniform shift work duty clock in out police firefighter chef cook cashier clothes armor outfit",
+    body: `Some jobs come with a uniform you wear while you work.
+
+## Who gets one
+- **Police**: Police Officers and Chiefs.
+- **Firefighter**: firefighters of the fire department.
+- **Chef**: anyone a business hired with a job title that says Chef or Cook.
+- **Cashier**: anyone a business hired with a job title that says Cashier.
+- Founders and Co-Founders of a business can wear the chef and cashier uniforms.
+
+## Start and end a shift
+- Open **Search** in the GalaxySMP Menu and pick **Work shift**. Police can also use the **Police** menu.
+- Pick your job. Whatever you're wearing goes into safekeeping, and the uniform goes on.
+- The uniform stays in place during the shift, even if you die. It gives no armor protection.
+- End your shift in the same place, and your own clothes or armor go straight back on.
+
+## Your own things are safe
+- If you leave the game or the server restarts during a shift, your shift ends and your clothes come back the next time you join.
+- If something is already in an armor slot, the saved item goes into your inventory instead.
+- If you're in a minigame like Bedwars, your clothes are kept with the rest of your things until the game ends.` },
   { id: "phones", group: "City life", icon: "phone", title: "Phones and the Camera",
     summary: "Chat, bank, order delivery and take photos from your phone.",
     keywords: "phone camera photo gallery notes delivery chat community biz bank app gps",
