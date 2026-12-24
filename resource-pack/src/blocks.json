@@ -185,5 +185,8 @@
   },
   "galaxysmp:pizza_tray": {
     "sound": "metal"
+  },
+  "galaxysmp:loading_dock": {
+    "sound": "wood"
   }
 }

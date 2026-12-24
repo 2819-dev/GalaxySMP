@@ -480,6 +480,8 @@ class GalaxyLink(Plugin):
         self.fuel = Fuel(self)        # gas stations (Fuel Pumps players own)
         from endstone_galaxylink.tuning import Tuning
         self.tuning = Tuning(self)    # tuning shops (Tuning Stations players own: engine, paint, horn)
+        from endstone_galaxylink.freight import Freight
+        self.freight = Freight(self)  # Loading Docks, cargo in trucks and freight jobs between businesses
         from endstone_galaxylink.airport import Airports
         self.airports = Airports(self)  # airports staff set up: flights across the map
         from endstone_galaxylink.restaurants import Restaurants
@@ -930,6 +932,7 @@ class GalaxyLink(Plugin):
             return
         self.fuel.on_break(event)  # a gas station's pump: only its owner may remove it
         self.tuning.on_break(event)  # a tuning shop's station: only its owner may remove it
+        self.freight.on_break(event)  # a Loading Dock: only its owner, and only when it's empty
         if event.cancelled:
             return
         self.plots.on_break(event)
@@ -1016,6 +1019,8 @@ class GalaxyLink(Plugin):
         if self.police.on_interact(event):  # Police Desk, Jail Bunk, Cell Door, Wanted Board, Judge's Bench, Witness Stand
             return
         if self.tuning.on_interact(event):  # Tuning Stations (tuning shops)
+            return
+        if self.freight.on_interact(event):  # Loading Docks (freight)
             return
         if self.elevators.on_interact(event):  # call buttons and the floor panel
             return

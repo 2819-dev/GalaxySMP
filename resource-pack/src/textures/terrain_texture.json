@@ -193,6 +193,9 @@
     },
     "galaxysmp_pizza_tray_veggie": {
       "textures": "textures/blocks/galaxysmp_pizza_tray_veggie"
+    },
+    "galaxysmp_loading_dock": {
+      "textures": "textures/blocks/galaxysmp_loading_dock"
     }
   }
 }

@@ -50,8 +50,11 @@ MODELS = [
     ("Golf Cart", 100000, 2, 1, "Small and easy. Great for spawn and the Shop District."),
     ("Sedan", 250000, 4, 3, "The everyday car. Room for four."),
     ("Sports Car", 800000, 2, 4, "The fastest car on the server. Convertible."),
-    ("Pickup", 300000, 4, 2, "Two in the cab, two in the back."),
+    ("Pickup", 300000, 4, 2, "Two in the cab, two in the back. Carries some cargo."),
+    ("Box Truck", 500000, 2, 2, "A big cargo box for business deliveries."),
+    ("Semi Truck", 1000000, 2, 1, "A long trailer: the most cargo of all."),
 ]
+CARGO_STACKS = [1, 3, 0, 9, 27, 54]   # stacks of cargo each model carries (freight.py)
 COLORS = ["Galaxy Blue", "Red", "Black", "White", "Silver", "Green", "Yellow", "Purple",
           # special paints: only from a tuning shop (tuning.py)
           "Matte Black", "Chrome", "Gold", "Hot Pink", "Sunset Orange", "Teal"]
@@ -77,7 +80,7 @@ DRIVER_RANGE = 4.0             # the driver walked further than this from the ca
 TOW_FEE = 7500                 # $75
 REPAIR_PCT = 10                # a repair costs 10% of the car's price
 CRASH_SPEED = 7.0              # blocks a second (25 km/h): stopping dead from this fast into a block is a crash
-BLOCKS_PER_PCT = [60, 45, 35, 40]   # how far each model goes on 1% of its tank
+BLOCKS_PER_PCT = [60, 45, 35, 40, 30, 22]   # how far each model goes on 1% of its tank
 EMERGENCY_PCT = 10             # emergency fuel: 10% of a tank...
 EMERGENCY_FEE = 4000           # ...for $40
 WEEK = 7 * 86400
@@ -170,7 +173,7 @@ class Cars:
         self.cars = {cid: json.loads(d) for cid, d in self.db.execute("SELECT id, data FROM cars").fetchall()}
         self.licenses = {x: json.loads(d) for x, d in self.db.execute("SELECT xuid, data FROM licenses").fetchall()}
         self.plans = {k: json.loads(d) for k, d in self.db.execute("SELECT id, data FROM car_insurers").fetchall()}   # company plans
-        self.motion = {}       # car id -> (x, y, z, speed) at the last check, while someone drives it
+        self.motion = {}       # car id -> (x, y, z, speed, heading x, heading z) at the last check, while someone drives it
         self.quest_blocks = {}  # driver xuid -> blocks driven not yet counted towards quests
         self.billed = 0.0      # when insurance was last billed
         self.out = {}          # car id -> {"aid", "x", "y", "z", "at"}: cars in the world right now (runtime ids: never kept over a restart)
@@ -596,6 +599,9 @@ class Cars:
         if now - self.billed > 60:
             self.billed = now
             self.bill_insurance()
+            freight = getattr(self.plugin, "freight", None)
+            if freight is not None:
+                freight.expire()
         for cid, xuid in list(self.driving.items()):
             p, o = self.online(xuid), self.out.get(cid)
             if o is None:
@@ -656,6 +662,11 @@ class Cars:
             state = ("§cCrashed§8" if car.get("broken") else "Out" if cid in self.out else "In the garage") + f" · fuel {fuel_of(car):.0f}%"
             form.add_button(ui.button(f"{car_name(car)}", f"{car['plate']} · {state}"), icon=ICON, on_click=lambda p, c=cid: self.car_page(p, c))
         form.add_button(ui.button("Insurance", "Cover for crashes, or sell it as a company"), icon="textures/ui/gsmp_mi_shield", on_click=self.insurance)
+        freight = getattr(self.plugin, "freight", None)
+        if freight is not None:
+            n = sum(1 for j in freight.jobs.values() if not j.get("driver"))
+            form.add_button(ui.button("Freight jobs", f"{n} open · drive goods between businesses"), icon="textures/ui/gsmp_mi_truck",
+                            on_click=freight.board)
         if self.at_dmv(player) or player.is_op:
             form.add_button(ui.button("DMV", "Licenses, buying and selling cars"), icon=LICENSE_ICON, on_click=self.dmv)
         ui.close(form)
@@ -678,6 +689,7 @@ class Cars:
                             ui.kv("Condition", "§cCrashed: won't start" if broken else "§aGood"),
                             ui.kv("Engine", TUNE_NAMES[int(car.get("tune") or 0)]),
                             ui.kv("Horn", HORNS.get(car.get("horn") or "classic", HORNS["classic"])[0]),
+                            ui.kv("Cargo", self.plugin.freight.cargo_line(car) if getattr(self.plugin, "freight", None) else "§7None"),
                             ui.kv("Insurance", f"{plan['name']} ({plan['cover']}%)" if plan else "§7None"),
                             ui.kv("Doors", "Locked" if car.get("locked", True) else "§aUnlocked"),
                             ui.kv("Keys given", ", ".join(keys.values()) or "nobody")])]
@@ -792,7 +804,7 @@ class Cars:
             form.add_button(ui.button("My ID" if have else "Get an ID", f"No. {have}" if have else "For a license, a company or a loan"), icon=LICENSE_ICON, on_click=self.id_page)
         form.add_button(ui.button("Driver's license", "Needed to drive any car" if not self.license(player.xuid) else "See your license"),
                         icon=LICENSE_ICON, on_click=self.license_page)
-        form.add_button(ui.button("Buy a car", "Golf Cart, Sedan, Sports Car, Pickup"), icon=ICON, on_click=self.showroom)
+        form.add_button(ui.button("Buy a car", "Cars, pickups and trucks"), icon=ICON, on_click=self.showroom)
         fix = [c for c in mine if self.cars[c].get("broken") and self.cars[c].get("at_dmv")]
         if fix:
             form.add_button(ui.button("Repairs", f"{len(fix)} car{'s' if len(fix) != 1 else ''} waiting to be fixed", "§e"),
@@ -808,6 +820,10 @@ class Cars:
         if tuning is not None:
             form.add_button(ui.button("Open a tuning shop", f"Buy a Tuning Station · {money.fmt(tuning.STATION_PRICE)}"),
                             icon="textures/ui/gsmp_mi_wrench", on_click=tuning.buy_station)
+        freight = getattr(self.plugin, "freight", None)
+        if freight is not None:
+            form.add_button(ui.button("Open a loading dock", f"For your company's deliveries · {money.fmt(freight.DOCK_PRICE)}"),
+                            icon="textures/ui/gsmp_mi_box", on_click=freight.buy_dock)
         if player.is_op:
             form.add_button(ui.button("Licenses (staff)", f"{len(self.licenses)} issued"), icon="textures/ui/gsmp_mi_shield", on_click=self.staff_list)
         ui.close(form)
@@ -987,6 +1003,8 @@ class Cars:
         car = self.cars.get(cid)
         if car is None or car["xuid"] != str(player.xuid):
             return
+        if car.get("cargo") or car.get("freight"):
+            return ui.say(player, "bad", "Unload its cargo at a Loading Dock first.")
         if cid in self.out:
             self.put_away(cid, quiet=True)
         back_for = int(car.get("paid", 0) * SELL_BACK)
@@ -1055,7 +1073,8 @@ class Cars:
         if d is None:
             return False
         fx, fz = dx / n, dz / n
-        for ahead in (1.3, 1.9):
+        # only a block the car's box (1.8 wide) is touching: stopping on purpose a little before a wall isn't a crash
+        for ahead in (1.0, 1.25):
             for up in (0.5, 1.2):
                 try:
                     t = str(d.get_block_at(math.floor(x + fx * ahead), math.floor(y + up), math.floor(z + fz * ahead)).type)
@@ -1075,14 +1094,19 @@ class Cars:
             return False
         prev = self.motion.get(cid)
         if prev is None:
-            self.motion[cid] = (x, y, z, 0.0)
+            self.motion[cid] = (x, y, z, 0.0, 0.0, 0.0)
             return False
-        px, py, pz, pspeed = prev
+        px, py, pz, pspeed, hx, hz = prev
         dist = math.dist((x, z), (px, pz))
         speed = dist / 0.5
         if dist > 20:      # a teleport, not driving
             dist, speed = 0.0, 0.0
-        self.motion[cid] = (x, y, z, speed)
+        if dist > 0.3:     # the way it's heading (kept while it stands still, so a dead stop still knows what's in front)
+            hx, hz = x - px, z - pz
+        self.motion[cid] = (x, y, z, speed, hx, hz)
+        if self.in_water(x, y, z):
+            self.crash(cid, max(speed, pspeed), driver, water=True)
+            return True
         if dist > 0:
             skills = getattr(self.plugin, "skills", None)
             factor = skills.fuel_factor(driver) if skills is not None and driver is not None else 1.0
@@ -1100,7 +1124,7 @@ class Cars:
                         prog.did(driver, "drive", int(owed))
                     owed -= int(owed)
                 self.quest_blocks[key] = owed
-        if is_crash(pspeed, speed, self.blocked(x, y, z, x - px if dist else 0, z - pz if dist else 0) if speed < 1.0 else False):
+        if is_crash(pspeed, speed, self.blocked(x, y, z, hx, hz) if speed < 1.0 else False):
             self.crash(cid, pspeed, driver)
             return True
         if fuel_of(car) <= 0:
@@ -1119,24 +1143,40 @@ class Cars:
             self.save_car(cid)
         return False
 
-    def crash(self, cid, speed, driver):
+    def in_water(self, x, y, z):
+        """Driven into deep water (over the wheels: the block above the one the car stands in is water)."""
+        d = self.overworld()
+        if d is None:
+            return False
+        try:
+            return "water" in str(d.get_block_at(math.floor(x), math.floor(y + 1.0), math.floor(z)).type)
+        except Exception:
+            return False
+
+    def crash(self, cid, speed, driver, water=False):
         car = self.cars[cid]
         o = self.out.get(cid) or {}
         car["broken"] = {"at": time.time(), "kmh": kmh(speed), "x": round(o.get("x") or 0), "z": round(o.get("z") or 0)}
+        if water:
+            car["broken"]["water"] = True
         car.pop("_dirty", None)
         car.pop("_warned", None)
         self.save_car(cid)
         self.engine(cid, False)
         if o.get("x") is not None:
             at = f"{o['x']:.1f} {o['y'] + 1:.1f} {o['z']:.1f}"
-            self.cmd(f"execute in overworld run particle minecraft:large_explosion {at}")
-            self.cmd(f"execute in overworld run playsound random.explode @a {at} 0.6 1.4")
-        text = f"§c§lCrash!§r §fYou hit something at {kmh(speed)} km/h. Nobody's hurt, but the car won't start. §7Call a tow truck in §f/car§7 to take it to the DMV."
+            if water:
+                self.cmd(f"execute in overworld run playsound random.fizz @a {at} 0.8 0.8")
+            else:
+                self.cmd(f"execute in overworld run particle minecraft:large_explosion {at}")
+                self.cmd(f"execute in overworld run playsound random.explode @a {at} 0.6 1.4")
+        text = (f"§c§lThe engine flooded!§r §fCars can't drive through water. §7Call a tow truck in §f/car§7 to take it to the DMV." if water else
+                f"§c§lCrash!§r §fYou hit something at {kmh(speed)} km/h. Nobody's hurt, but the car won't start. §7Call a tow truck in §f/car§7 to take it to the DMV.")
         if driver is not None:
             driver.send_message(text)
             try:
                 from endstone_galaxylink.announcements import show_title
-                show_title(self.plugin, driver, "§cCrash!", "§fThe car won't start", 5, 40, 10)
+                show_title(self.plugin, driver, "§cFlooded!" if water else "§cCrash!", "§fThe car won't start", 5, 40, 10)
             except Exception:
                 pass
         owner = self.online(car["xuid"])

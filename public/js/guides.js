@@ -347,19 +347,26 @@ Mayors can require building permits on shared plots. A permit needs both the may
 
   // ---------- City life ----------
   { id: "cars", group: "City life", icon: "compass", title: "Cars, the DMV and airports",
-    summary: "Get a driver's license, buy a car, fuel, insurance and flights.",
-    keywords: "car drive license dmv driving school fuel gas station insurance crash tuning airport flight fare",
+    summary: "Get a driver's license, buy a car or truck, fuel, insurance, deliveries and flights.",
+    keywords: "car truck box truck semi drive license dmv driving school fuel gas station insurance crash water tuning cargo freight delivery loading dock airport flight fare",
     body: `## Getting on the road
 - Get an **ID** at the DMV desk ($25). It only shows your gamertag and a number. You also need it to start a company or get a loan. If you already had a license or a company, you have one.
 - Take **Driving School** at the school (**/school**), then get your **driver's license** at the same desk.
 - See your ID, license, plates and fines in the **Government app**: gov.galaxymc.us.
-- Buy a car at the DMV: the Golf Cart is $1,000, the Sedan $2,500, the Pickup $3,000 and the Sports Car $8,000. A license is $150.
+- Buy a car at the DMV: the Golf Cart is $1,000, the Sedan $2,500, the Pickup $3,000 and the Sports Car $8,000. Trucks: the Box Truck is $5,000 and the Semi Truck $10,000. A license is $150.
 - **/car** brings it to you, puts it away, locks it and gives friends a key.
 
 ## Fuel, crashes and insurance
 - Cars use fuel. Fill up at a gas station's Fuel Pump.
+- Driving fast into a wall is a crash, and deep water floods the engine. Stopping near a wall on purpose is fine.
 - After a crash, the car won't start until it's fixed at the DMV. **Insurance** pays for tows and repairs. Galaxy Insurance at the DMV costs 1.5% of the car's price a week (at least $15); banks and companies can sell their own plans.
 - **Tuning Stations** add engine stages, special paints and horns.
+
+## Deliveries and freight jobs
+- Vehicles carry cargo: the Golf Cart 1 stack, the Sedan 3, the Pickup 9, the Box Truck 27 and the Semi Truck 54. The Sports Car has no room.
+- A business buys a **Loading Dock** at the DMV and places it in its plot, like a factory, warehouse or store. Park by it and tap it to load goods from your company's warehouse or your inventory, unload, and collect deliveries into the warehouse.
+- Founders and Co-Founders can post a **freight job**: goods from the warehouse, another dock to take them to, and the driver's pay.
+- Any licensed driver finds jobs in **/car > Freight jobs**. GPS shows the way to the pickup and the delivery. You're paid when you deliver, and the goods must be driven there. A job that isn't finished in 48 hours goes back.
 
 ## Airports
 At an airport, **/airport** shows the departures board. Pick a destination, pay the fare and fly.` },

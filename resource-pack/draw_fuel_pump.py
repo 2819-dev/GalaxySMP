@@ -10,7 +10,10 @@ small palettes, light from the top left. Front is -z (north), which turns to fac
 Tuning Station  a red mechanic's tool chest with drawers and a diagnostic screen on top. A player opens a tuning shop
            the same way (GalaxyLink tuning.py): engine upgrades, special paints and horns for cars parked nearby.
 
-No crafting recipe for either: they're sold at the DMV ("Open a gas station"), and staff have it in the Creative inventory.
+Loading Dock  a wooden pallet with two cardboard boxes and a yellow-and-black dock post with a call button. A company's
+           freight point (GalaxyLink freight.py): load and unload trucks parked nearby, and freight jobs between docks.
+
+No crafting recipe for any of them: they're sold at the DMV ("Open a gas station"), and staff have it in the Creative inventory.
 
 Usage: python3 draw_fuel_pump.py [--preview out.png]
 """
@@ -27,8 +30,10 @@ MAT.update({
     "pumpred": speckle_tile(["#c4352f", "#b9302a", "#cd3e37", "#ac2a25"], "pumpred"),
     "pumpwhite": speckle_tile(["#e6e8ea", "#dfe1e3", "#eceef0", "#d6d8da"], "pumpwhite", (78, 10, 8, 4)),
     "hose": speckle_tile(["#202124", "#1b1c1f", "#26272a"], "hose"),
+    "carton": speckle_tile(["#b98a55", "#ad7f4b", "#c4955f", "#a37543"], "carton"),
+    "hazard": speckle_tile(["#e8b52e", "#dcaa27", "#f0bf3c"], "hazard"),
 })
-BEVEL.update({"pumpred", "pumpwhite", "hose"})
+BEVEL.update({"pumpred", "pumpwhite", "hose", "carton", "hazard"})
 
 
 def pump_front(face):
@@ -63,6 +68,32 @@ def scan_screen(face):
     face.rect(7, face.h - 6, 8, face.h - 3, "#e0574f")
 
 
+def tape(face):
+    face.rect(0, face.h // 2, face.w - 1, face.h // 2, "#d9c49a")          # packing tape across the box
+
+
+def stripes(face):
+    for y in range(0, face.h, 4):
+        face.rect(0, y, face.w - 1, min(face.h - 1, y + 1), "#1d1e21")      # black hazard bands
+
+
+def call_button(face):
+    face.rect(0, 1, face.w - 1, 3, "#1d1e21")
+    face.rect(1, 2, 1, 2, "#5ff08a")
+
+
+def dock():
+    return [
+        Cube([-7, 0, -7], [14, 1, 14], "wood", hide=("down",)),                                       # pallet boards
+        Cube([-7, 1, -7], [2, 1, 14], "wood"), Cube([-1, 1, -7], [2, 1, 14], "wood"), Cube([5, 1, -7], [2, 1, 14], "wood"),
+        Cube([-7, 2, -7], [14, 1, 14], "wood"),
+        Cube([-6, 3, -1], [7, 7, 7], "carton", decal={"north": tape, "up": tape, "east": tape}),      # boxes
+        Cube([-5, 10, 0], [5, 5, 5], "carton", decal={"north": tape, "up": tape}),
+        Cube([3, 3, -6], [3, 13, 3], "hazard", decal={"north": stripes, "east": stripes, "west": stripes, "south": stripes}),  # dock post
+        Cube([3, 12, -7], [3, 4, 1], "black", decal={"north": call_button}),                           # call button
+    ]
+
+
 def tuning():
     return [
         Cube([-6, 0, -5], [12, 2, 10], "black", hide=("down",)),                                      # wheels base
@@ -87,6 +118,7 @@ def pump():
 
 
 BLOCKS = {
+    "loading_dock": dict(name="Loading Dock", parts={"": dock()}, box=([-7, 0, -7], [14, 16, 14]), light=0, sound="wood", hardness=1.5, map="#b98a55"),
     "tuning_station": dict(name="Tuning Station", parts={"": tuning()}, box=([-6, 0, -5], [12, 16, 10]), light=2, sound="metal", hardness=2.0, map="#c4352f"),
     "fuel_pump": dict(name="Fuel Pump", parts={"": pump()}, box=([-6, 0, -5], [12, 16, 10]), light=3, sound="metal", hardness=2.0, map="#c4352f"),
 }
