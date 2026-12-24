@@ -26,6 +26,12 @@ class Form:
         s.buttons.append((text, icon, on_click))
         return s
 
+    def add_label(s, text):
+        s.__dict__.setdefault('labels', []).append(text)
+        return s
+
+    add_header = add_label
+
 
 endstone.form.ActionForm = Form
 endstone.form.ModalForm = Form
@@ -91,14 +97,15 @@ biz = B.Business(plugin)
 
 biz.command(me, [])
 f = me.last
-ok(plain(f.title) == "Business" and "$5K" in plain(f.content), "/business opens with your balance")
+texts = " | ".join(plain(x) for x in getattr(f, "labels", []))
+ok(plain(f.title) == "Companies" and "$5K" in texts, "/business opens with your balance")
 labels = [plain(b[0]) for b in f.buttons]
 ok(any("Diamond Diggers (DIGS)" in x and "payday ready" in x and "1 applicant" in x for x in labels), "your company shows what needs you")
-ok(any(x.startswith("Start a business") and "1 of 3" in x for x in labels), "start a business shows the slots")
-ok(any("Browse businesses" in x and "1 invite" in x for x in labels) and labels[-1] == "Close", "browse (with invites) and Close")
+ok(any(x.startswith("+ Start a company") and "1 of 3" in x for x in labels), "start a business shows the slots")
+ok(any(x.startswith("Invites") and "1 company" in x for x in labels) and "Browse" in labels and labels[-1] in ("Browse", "Logos", "Build"), "browse (with invites) and the tab bar")
 ok(calls[-1]["uuid"] == "u1" and calls[-1]["path"] == "/api/stocks", "asks the website for this player")
 
-f.buttons[0][2](me)    # Diamond Diggers
+next(b for b in f.buttons if plain(b[0]).startswith("Diamond Diggers"))[2](me)    # Diamond Diggers
 f = me.last
 labels = [plain(b[0]) for b in f.buttons]
 ok(plain(f.title) == "Diamond Diggers (DIGS)" and "Founder" in plain(f.content) and "600" in plain(f.content), "company page: role and shares")

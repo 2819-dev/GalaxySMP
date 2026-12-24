@@ -170,7 +170,7 @@ class Phone:
         regs = getattr(self.plugin, "registers", None)
         orders = len(regs.customer_orders(player.xuid)) + len(regs.courier_orders(player.xuid)) if regs is not None else 0
         clock = time.strftime("%H:%M")
-        # 2.188: a real home screen: the clock, then the apps as a grid of icons (4 across). Names only on the icons;
+        # 2.188: a real home screen: the clock, then the apps as a grid of icons (3 across). Names only on the icons;
         # the number of orders on the way goes after Delivery.
         tile = ui.APP_TILE.format
         count = lambda name, n: f"{name} {n}" if n else name

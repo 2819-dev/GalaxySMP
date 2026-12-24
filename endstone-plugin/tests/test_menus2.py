@@ -17,6 +17,13 @@ class Form:
         s.title, s.content, s.buttons = title, content, []
     def add_button(s, text, icon=None, on_click=None):
         s.buttons.append((text, icon, on_click)); return s
+
+    def add_label(s, text):
+        s.__dict__.setdefault('labels', []).append(text)
+        return s
+
+    add_header = add_label
+
 endstone.form.ActionForm = Form
 import endstone_galaxylink.plots as PL, endstone_galaxylink.crates as CR, endstone_galaxylink.cosmetics as CO, endstone_galaxylink.pvp as PV
 for m in (PL, CR, CO, PV):

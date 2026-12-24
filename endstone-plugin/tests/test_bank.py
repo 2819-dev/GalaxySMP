@@ -27,6 +27,12 @@ class Form:
         s.buttons.append((text, icon, on_click))
         return s
 
+    def add_label(s, text):
+        s.__dict__.setdefault('labels', []).append(text)
+        return s
+
+    add_header = add_label
+
 
 class Meta:
     def __init__(s):
@@ -162,14 +168,15 @@ eco.set("11", "Alex", 1000)     # $10 cash
 bank.command(me)
 f = me.last
 labels = [plain(b[0]) for b in f.buttons]
-ok(plain(f.title) == "Bank" and "$1.2K" in plain(f.content) and "690 (Good)" in plain(f.content), "/bank shows checking and the score")
-ok("Property tax due: $20" in plain(f.content) and any(x.startswith("Property tax") for x in labels), "property tax due shows")
-ok(any(x.startswith("Company accounts") for x in labels) and labels[-1] == "Close", "company accounts and Close")
+texts = " | ".join(plain(x) for x in getattr(f, "labels", []))
+ok(plain(f.title) == "Home" and "Checking  $1.2K" in texts and any("690" in x and "Good" in x for x in labels), "/bank shows checking and the score")
+ok(any(x.startswith("Due soon") and "$20" in x for x in labels), "property tax due shows")
+ok(labels[-5:] == ["Home", "Cards", "Credit", "Business", "More"], "the tab bar like the Galaxy Bank app")
 f.buttons[0][2](me)                                   # Deposit
 me.last.on_submit(me, json.dumps(["2.5k", 1]))
 ok(calls[-2][1]["path"] == "/api/bank/deposit" and calls[-2][1]["data"] == {"amount": 250000, "to": "savings"}, "deposit 2.5k into savings")
 next(b for b in f.buttons if plain(b[0]).startswith("Cards"))[2](me)
-ok("Get a card" in plain(me.last.buttons[0][0]), "no card yet: offer one")
+ok(any(plain(b[0]) == "New card" for b in me.last.buttons), "no card yet: offer one")
 me.last.buttons[0][2](me)
 names = [plain(b[0]).split("\n")[0] for b in me.last.buttons]
 ok(names[:2] == ["Bank Card", "Nova Platinum"] and "Nova Black" not in names, "card choices: basic card, the banks' cards, no uninvited black card (" + ", ".join(names) + ")")

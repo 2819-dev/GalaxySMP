@@ -17,6 +17,12 @@ class Form:
     def add_button(s, text, icon=None, on_click=None):
         s.buttons.append((text, icon, on_click))
 
+    def add_label(s, text):
+        s.__dict__.setdefault('labels', []).append(text)
+        return s
+
+    add_header = add_label
+
 
 endstone.form.ActionForm = endstone.form.ModalForm = Form
 endstone.form.Dropdown = endstone.form.TextInput = lambda *a, **k: a

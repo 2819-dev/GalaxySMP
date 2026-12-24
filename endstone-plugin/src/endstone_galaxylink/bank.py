@@ -456,7 +456,84 @@ class Bank:
         open_tax = [b for b in d["taxes"]["bills"] if b["status"] in ("due", "overdue")]
         if open_tax:
             lines.append(f"§eProperty tax due: {money.exact(sum(b['cents'] - b['paid'] for b in open_tax))}")
-        form = ActionForm(title=ui.app_title("bank", "Bank"), content=ui.page(lines))
+        if pl and pl["kind"] == "branch":
+            form = ActionForm(title=ui.title("Bank"), content=ui.page(lines))   # a branch is a place in the world, not the phone
+            self.branch_buttons(form, player, d, pl, cards, cash_here, open_tax)
+            ui.close(form)
+        else:
+            form = self.home_page(player, d, cards, cash_here, open_tax)
+        player.send_form(form)
+
+    # ---------- 2.189: the app pages, laid out like bank.galaxymc.us ----------
+    TABS = (("home", "Home", "house"), ("card", "Cards", "credit-card"), ("loans", "Credit", "trending-up"),
+            ("business", "Business", "briefcase"), ("more", "More", "settings"))
+
+    def tab_bar(self, page, current):
+        go = {"home": self.open, "card": lambda p: self.fetch(p, self.cards_page), "loans": lambda p: self.fetch(p, self.loans_page),
+              "business": lambda p: self.fetch(p, self.companies_page), "more": lambda p: self.fetch(p, self.more_page)}
+        page.tabs([(k, n, g, go[k]) for k, n, g in self.TABS], current)
+
+    def fetch(self, player, show):
+        self.ask(player, "GET", "/api/bank", None, lambda p, d: None if self.failed(p, d) else show(p, d))
+
+    KINDS = {"deposit": "Deposit", "withdraw": "Withdrawal", "transfer": "Move", "sent": "Sent", "received": "Received",
+             "card": "Card purchase", "card payment": "Card payment", "loan": "Loan", "loan payment": "Loan payment",
+             "interest": "Interest", "property tax": "Property tax", "sale": "Sale", "payroll": "Payroll", "contract": "Contract"}
+
+    def home_page(self, player, d, cards, cash_here, open_tax):
+        a, s = d["accounts"], d["score"]
+        bank = d.get("bank") or {"name": "Galaxy Bank"}
+        form = ActionForm(title=ui.app_title("bank", "Home"), content="Your money and what's due")
+        page = ui.Page(form)
+        total = a["checking"]["balance"] + a["savings"]["balance"]
+        page.hero([f"§l{bank['name'].upper()}§r\n§7Total in the bank",
+                   f"§7Checking  §f§l{money.exact(a['checking']['balance'])}",
+                   f"§7Savings  §f§l{money.exact(a['savings']['balance'])}",
+                   f"§7Cash in game  §f§l{self.eco.balance_text(player)}"], big=f"§l{money.exact(total)}")
+        if cash_here:
+            page.quick("Deposit", "arrow-down-to-line", lambda p: self.money_form(p, "deposit", d))
+            page.quick("Withdraw", "arrow-up-from-line", lambda p: self.money_form(p, "withdraw", d))
+        page.quick("Send", "send", lambda p: self.send_form(p, d))
+        page.quick("Cards", "credit-card", lambda p: self.cards_page(p, d))
+        if not cash_here:
+            page.quick("Credit", "trending-up", lambda p: self.loans_page(p, d))
+        page.card(rows=[(f"§7Credit score\n§f§l{s['score']}§r§7  {s['band']}",
+                         "textures/ui/gsmp_mi_star", lambda p: self.loans_page(p, d))])
+        c = cards[0] if cards else None
+        page.card(rows=[(f"§7Main card\n§f§l•••• {c['last4']}" if c else "§7Cards\n§f§lNo card yet",
+                         "textures/ui/gsmp_mi_tag", lambda p: self.cards_page(p, d))])
+        due = sum(b["cents"] - b["paid"] for b in open_tax)
+        daily = sum(l["daily"] for l in d["loans"] if l["status"] == "active" and l["kind"] == "personal")
+        page.card(rows=[("§7Due soon\n" + (f"§f§l{money.exact(due)}§r§7  tax" if due else
+                                             f"§f§l{money.exact(daily)}/day" if daily else "§f§lNothing due"),
+                         "textures/ui/gsmp_mi_check", lambda p: self.tax_page(p, d) if open_tax else self.loans_page(p, d))])
+        acts = (d.get("activity") or [])[:5]
+        if acts:
+            page.section("Recent activity")
+            lines = []
+            for t in acts:
+                sign = "+" if t["cents"] >= 0 else "-"
+                memo = f" §7· {ui.clip(t['memo'], 18)}" if t.get("memo") else ""
+                lines.append(f"§f{self.KINDS.get(t['kind'], str(t['kind']).capitalize())}{memo}\n{'§a' if t['cents'] >= 0 else '§f'}"
+                             f"{sign}{money.exact(abs(t['cents']))}")
+            page.card(lines=lines)
+        page.line(f"§7Your account number is {a['checking'].get('number', '')}. Bank money is safe when you're offline.")
+        self.tab_bar(page, "home")
+        return form
+
+    def more_page(self, player, d):
+        form = ActionForm(title=ui.app_title("bank", "More"), content="Contracts, property tax and your bank")
+        page = ui.Page(form)
+        bills = d["taxes"]["bills"]
+        open_tax = [b for b in bills if b["status"] in ("due", "overdue")]
+        page.card(rows=[(ui.button("Contracts", "Paid jobs from companies"), "textures/ui/gsmp_mi_write", self.contracts),
+                        (ui.button("Property tax", f"{len(open_tax)} to pay" if open_tax else "All paid"), "textures/ui/gsmp_mi_home",
+                         lambda p: self.tax_page(p, d))])
+        self.tab_bar(page, "more")
+        player.send_form(form)
+
+    def branch_buttons(self, form, player, d, pl, cards, cash_here, open_tax):
+        bank = d.get("bank") or {"name": "Bank"}
         if cash_here:
             form.add_button(ui.button("Deposit cash", "From your cash into the bank"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.money_form(p, "deposit", d))
             form.add_button(ui.button("Withdraw cash", "From the bank to your cash"), icon="textures/ui/gsmp_mi_coins", on_click=lambda p: self.money_form(p, "withdraw", d))
@@ -464,7 +541,7 @@ class Bank:
         form.add_button(ui.button("Cards", f"{len(cards)} card{'s' if len(cards) != 1 else ''}" if cards else "Pay in game with your bank money"), icon="textures/ui/gsmp_mi_tag", on_click=lambda p: self.cards_page(p, d))
         loans = [l for l in d["loans"] if l["status"] != "paid" and l["kind"] == "personal"]
         form.add_button(ui.button("Loans", f"{len(loans)} open" if loans else f"Borrow up to {money.exact(d['offers']['loan'])}"), icon="textures/ui/gsmp_mi_up", on_click=lambda p: self.loans_page(p, d))
-        if pl and pl["kind"] == "branch" and pl.get("bank") and bank.get("id") != pl["bank"]:
+        if pl.get("bank") and bank.get("id") != pl["bank"]:
             form.add_button(ui.button(f"Bank with {pl['name'] or 'this bank'}", "Move your checking and savings here"), icon="textures/ui/gsmp_mi_home",
                             on_click=lambda p: self.switch_confirm(p, pl))
         if open_tax or d["taxes"]["bills"]:
@@ -472,10 +549,7 @@ class Bank:
         if d.get("companies"):
             form.add_button(ui.button("Company accounts", f"{len(d['companies'])} compan{'ies' if len(d['companies']) != 1 else 'y'}"), icon="textures/ui/gsmp_mi_users", on_click=lambda p: self.companies_page(p, d))
         form.add_button(ui.button("Contracts", "Paid jobs from companies"), icon="textures/ui/gsmp_mi_write", on_click=self.contracts)
-        if pl:
-            self.place_admin_button(form, player, pl)
-        ui.close(form)
-        player.send_form(form)
+        self.place_admin_button(form, player, pl)
 
     def switch_confirm(self, player, pl):
         form = ActionForm(title=ui.app_title("bank", "Change bank?"), content=ui.page([
@@ -583,15 +657,22 @@ class Bank:
     # ---------- cards ----------
     def cards_page(self, player, d):
         cards = d.get("cards") or ([d["card"]] if d.get("card") else [])
-        lines = [ui.intro("Your cards"), "§7Keep a card in your inventory and buy as usual: shops, shop chests and Cash Registers. Your main card pays first."]
-        form = ActionForm(title=ui.app_title("bank", "Cards"), content=ui.page(lines))
-        for c in cards:
-            sub = f"{money.exact(c['available'])} to spend" + (" · frozen" if c["frozen"] else "") + (" · main" if c.get("primary") else "")
-            form.add_button(ui.button(f"{c.get('label', 'Card')} ••{c['last4']}", sub), icon="textures/ui/gsmp_mi_tag", on_click=lambda p, c=c: self.card_page(p, c, d))
+        form = ActionForm(title=ui.app_title("bank", "Cards"), content="Pay in game with the cards in your wallet")
+        page = ui.Page(form)
+        bank = (d.get("bank") or {}).get("name") or "Galaxy Bank"
+        if cards:   # the main card, drawn like the card picture in the app
+            c = cards[0]
+            page.hero([f"§l{bank.upper()}", f"§f••••  §l{c['last4']}", f"§7{str(c.get('label', 'Card')).upper()}" + ("  §c· FROZEN" if c["frozen"] else ""),
+                       f"§7Can spend  §f§l{money.exact(c['available'])}"])
+            page.quick("Open", "credit-card", lambda p, c=c: self.card_page(p, c, d))
         if d["settings"].get("cardsOn", True) and len(cards) < 6:
-            form.add_button(ui.button("Get a card", "Debit, credit, charge, prepaid and more"), icon="textures/ui/gsmp_mi_add",
-                            on_click=lambda p: self.ask(p, "GET", "/api/bank/institutions", None, lambda p2, x: self.new_card_page(p2, x, d)))
-        ui.back(form, self.open)
+            page.quick("New card", "plus", lambda p: self.ask(p, "GET", "/api/bank/institutions", None, lambda p2, x: self.new_card_page(p2, x, d)))
+        if cards:
+            page.section("Your cards")
+            page.card(rows=[(ui.button(f"{c.get('label', 'Card')} ••{c['last4']}", f"{money.exact(c['available'])} to spend" + (" · frozen" if c["frozen"] else "")
+                                       + (" · main" if c.get("primary") else "")), "textures/ui/gsmp_mi_tag", lambda p, c=c: self.card_page(p, c, d)) for c in cards])
+        page.line("§7Keep a card in your inventory and buy as usual: shops, shop chests and Cash Registers. Your main card pays first.")
+        self.tab_bar(page, "card")
         player.send_form(form)
 
     def new_card_page(self, player, x, d):
@@ -699,25 +780,30 @@ class Bank:
 
     # ---------- loans ----------
     def loans_page(self, player, d):
-        o = d["offers"]
+        o, sc = d["offers"], d["score"]
         loans = [l for l in d["loans"] if l["kind"] in ("personal", "mortgage") and not l.get("foreclosed")]
-        lines = [ui.intro("Loans"), ui.kv("Credit score", f"{d['score']['score']} ({d['score']['band']})"),
-                 ui.kv("You can borrow", f"{money.exact(o['loan'])} at {o['rateBp'] / 100:g}% a week")]
+        form = ActionForm(title=ui.app_title("bank", "Credit"), content="Your credit score, and loans to borrow and pay back")
+        page = ui.Page(form)
+        page.hero(["§7Credit score", f"§f{sc['band']}  §7· you can borrow §f§l{money.exact(o['loan'])}§r§7 at {o['rateBp'] / 100:g}% a week",
+                   f"§7Card limit  §f§l{money.exact(o.get('card', 0))}"], big=f"§l{sc['score']}")
+        if d["settings"]["loansOn"] and o["loan"] > 0:
+            page.quick("Borrow", "plus", lambda p: self.loan_form(p, d))
+        rows, lines = [], []
         for l in loans:
             mort = l["kind"] == "mortgage"
             state = ("paid off" if l["status"] == "paid" else "in default" if l["status"] == "defaulted"
                      else f"{money.exact(l.get('weekly') or 0)} a week" if mort else f"{money.exact(l['daily'])} a day")
             what = f"Mortgage #{l['id']} ({l.get('plotLabel') or 'plot'})" if mort else f"Loan #{l['id']}"
-            lines.append(f"§f{what}: §l{money.exact(l['owed'])}§r§7 left · {state}")
-        lines.append("§7Mortgages: stand in a plot that's for sale (or an apartment with a price) and use §f/plot buy§7.")
-        form = ActionForm(title=ui.app_title("bank", "Loans"), content=ui.page(lines))
-        if d["settings"]["loansOn"] and o["loan"] > 0:
-            form.add_button(ui.button("Take a loan", f"Up to {money.exact(o['loan'])}"), icon="textures/ui/gsmp_mi_add", on_click=lambda p: self.loan_form(p, d))
-        for l in loans:
             if l["status"] != "paid":
-                form.add_button(ui.button(f"Pay {'mortgage' if l['kind'] == 'mortgage' else 'loan'} #{l['id']}", f"{money.exact(l['owed'])} from checking"), icon="textures/ui/gsmp_mi_coins",
-                                on_click=lambda p, l=l: self.act(p, f"/api/bank/loans/{l['id']}/pay", {}))
-        ui.back(form, self.open)
+                rows.append((ui.button(f"Pay {what}", f"{money.exact(l['owed'])} left · {state}"), "textures/ui/gsmp_mi_coins",
+                             lambda p, l=l: self.act(p, f"/api/bank/loans/{l['id']}/pay", {})))
+            else:
+                lines.append(f"§f{what}  §7paid off")
+        if rows or lines:
+            page.section("Your loans")
+            page.card(lines=lines, rows=rows)
+        page.line("§7Mortgages: stand in a plot that's for sale (or an apartment with a price) and use §f/plot buy§7.")
+        self.tab_bar(page, "loans")
         player.send_form(form)
 
     def loan_form(self, player, d):
@@ -763,12 +849,19 @@ class Bank:
 
     # ---------- company accounts ----------
     def companies_page(self, player, d):
-        form = ActionForm(title=ui.app_title("bank", "Company accounts"), content=ui.page([ui.intro("Sales go into the company's own account"),
-                                                                              "§7Sales at your Cash Registers and shop chests, and invoices, land here."]))
-        for c in d["companies"]:
-            form.add_button(ui.button(c["name"], f"{money.exact(c['balance'])} · ${c['ticker']}"), icon="textures/ui/gsmp_mi_users",
-                            on_click=lambda p, c=c: self.ask(p, "GET", f"/api/bank/company/{c['id']}", None, lambda p2, x: self.company_page(p2, x, d)))
-        ui.back(form, self.open)
+        form = ActionForm(title=ui.app_title("bank", "Business banking"), content="The accounts of the companies you run")
+        page = ui.Page(form)
+        cos = d.get("companies") or []
+        if cos:
+            page.hero(["§7Total in your companies", f"§7{len(cos)} compan{'ies' if len(cos) != 1 else 'y'}"],
+                      big=f"§l{money.exact(sum(c['balance'] for c in cos))}")
+            page.section("Companies")
+            page.card(rows=[(ui.button(c["name"], f"{money.exact(c['balance'])} · ${c['ticker']}"), "textures/ui/gsmp_mi_users",
+                             lambda p, c=c: self.ask(p, "GET", f"/api/bank/company/{c['id']}", None, lambda p2, x: self.company_page(p2, x, d)))
+                            for c in cos])
+        else:
+            page.card(lines=["§fYou don't run a company yet.", "§7Start one in Biz. Its sales, invoices and payroll go through its own account here."])
+        self.tab_bar(page, "business")
         player.send_form(form)
 
     def company_bank_page(self, player, x, again):

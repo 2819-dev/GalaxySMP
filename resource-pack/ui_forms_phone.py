@@ -1,17 +1,22 @@
-# The phone and its apps (2.188), on top of ui_forms_modern.py and ui_forms_v6.py (run those first, then this; all
-# three are safe to run again).
+# The phone and its apps (2.188, laid out like the real apps in 2.189), on top of ui_forms_modern.py and
+# ui_forms_v6.py (run those first, then this; all three are safe to run again).
 #
-# A form whose title ends with the hidden marker §p§h§<code> (ui.app_title in the plugin) opens as a phone on the
-# screen instead of the usual window:
-#   * a portrait phone with a dark bezel, the camera cut-out, a status bar and a home bar at the bottom (tap it to close)
-#   * as tall as the screen allows (a few pixels from the top and bottom), so on a tablet it almost fills the screen;
-#     the width follows the height like a real phone (60 %), but never narrower than the rows need (200)
-#   * the app's own header: its home screen icon, the title and a round close button, over the app's own colours
-#     (textures by draw_modern_v6.py: gsmp_app_<app>_win / _tile)
-#   * the phone's home screen (app "home") has no header: a big clock (the title), a line under it (the form text) and
-#     the buttons as a grid of app icons, 4 across, like a real phone
+# A form whose title ends with the hidden marker from ui.app_title (§p§h§<app> and §p§w§<look>) opens as a phone:
+#   * a real phone shape: as tall as the screen allows and about half as wide (52 %), on every screen, so on a
+#     tablet it is simply bigger; a dark bezel, the camera cut-out, a status bar, the home bar (tap it to close)
+#   * the app's own look (bank / biz / site: textures by draw_modern_v6.py), like bank.galaxymc.us and biz.galaxymc.us
+#   * the page scrolls under a big title (the form title) and a grey line (the form text), like the real apps
+# The page is built from the form's elements (buttons, labels, headers) and hidden markers at the end of their
+# text (ui.py writes them, see ui.APP_*), so the plugin can make the same parts as the real apps:
+#   §p§u§1 / §2 / §3   a card: its top, a line inside it (label, header = big text, or a button = a row in the card),
+#                      its bottom.  §4 / §5 / §6 the same for the big balance card ("hero").
+#   §p§u§7             a quick action: round icon tiles in one row, 4 across
+#   §p§u§8 / §9        a tab in the bar at the bottom (§9 = the page you are on), 5 across
+#   §p§u§a             a big pill button (the real apps' main button)
+#   §p§v               the part above the quick actions (the balance card); everything else goes below them
+#   no marker          buttons are rows (icon, two lines, chevron); labels are plain lines; headers are big lines
+# The phone's home screen (app "home") is the clock and a grid of the app icons, 3 across (up to 12).
 # Menus and input forms both work this way. Forms without the marker look exactly as before.
-import copy
 import json
 import os
 import re
@@ -20,105 +25,333 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 P = os.path.join(HERE, "src", "ui", "server_form.json")
 s = open(P).read()
 d = json.loads(re.sub(r"^\s*//.*$", "", s, flags=re.M))
+for k in [k for k in d if k.startswith(("gsmp_phone", "gsmp_app_", "gsmp_ap_"))]:
+    del d[k]
 
-# the same codes as APPS in endstone-plugin/src/endstone_galaxylink/ui.py (each a real colour code, so it never shows)
+# the same codes as endstone-plugin/src/endstone_galaxylink/ui.py (each a real colour code, so it never shows)
 APPS = {"bank": "b", "biz": "d", "community": "c", "delivery": "6", "gov": "g", "gps": "a", "camera": "8", "notes": "e",
         "search": "9", "start": "5", "home": "h"}
-MARK = "\u00a7p\u00a7h"
+LOOKS = {"bank": "1", "biz": "2", "site": "3"}
+MARK, LOOK, PART, ZONE = "\u00a7p\u00a7h", "\u00a7p\u00a7w", "\u00a7p\u00a7u", "\u00a7p\u00a7v"
+SMOOTH = {"font_type": "smooth", "shadow": False}
+WHITE, GREY, DARK = [1, 1, 1], [0.66, 0.69, 0.82], [0.07, 0.07, 0.1]
+ACCENT = {"bank": [0.31, 0.42, 1.0], "biz": [1.0, 0.36, 0.57], "site": [0.36, 0.55, 1.0]}
+TAB_ON = {"bank": WHITE, "biz": [1.0, 0.36, 0.57], "site": WHITE}
 
 
-def has(text):
-    return f"(not ((#title_text - '{text}') = #title_text))"
+def has(text, prop="#title_text"):
+    return f"(not (({prop} - '{text}') = {prop}))"
+
+
+def look(name):
+    return has(LOOK + "\u00a7" + LOOKS[name])
+
+
+def part(code):
+    return has(PART + "\u00a7" + code, "#form_button_text")
+
+
+ANY_PART = "(" + " or ".join(part(c) for c in "123456") + ")"
+QUICK, TAB = part("7"), f"({part('8')} or {part('9')})"
+IN_TOP = has(ZONE, "#form_button_text")
+HOME = has(MARK + "\u00a7h")
+NOT_ROWS = f"((not {QUICK}) and (not {TAB}))"
 
 
 def when(cond):
     return [{"binding_name": "#title_text"}, {"binding_type": "view", "source_property_name": cond, "target_property_name": "#visible"}]
 
 
-HOME = has(MARK + "\u00a7h")
-SMOOTH = {"font_type": "smooth", "shadow": False}
-COLL = lambda name, over: {"binding_name": name, "binding_name_override": over, "binding_type": "collection",
-                           "binding_collection_name": "form_buttons"}
+def coll(name, over=None):
+    b = {"binding_name": name, "binding_type": "collection", "binding_collection_name": "form_buttons"}
+    if over:
+        b["binding_name_override"] = over
+    return b
 
 
-def close_button(name, size, tex, hover, glyph=None):
-    face = lambda t: {"type": "image", "texture": t, "size": ["100%", "100%"], "bilinear": True, "controls": [
-        {"x": {"type": "image", "texture": glyph, "size": [10, 10], "bilinear": True, "layer": 1}}] if glyph else []}
-    return {f"{name}@common.button": {"$pressed_button_name": "button.menu_exit", "size": size, "layer": 8,
-                                      "sound_name": "random.click", "controls": [
-        {"default": face(tex)}, {"hover": face(hover)}, {"pressed": face(hover)}]}}
+def item_when(cond):
+    """Bindings for a control inside one form element: its text, the title (for the look) and when to show."""
+    return [coll("#form_button_text"), {"binding_name": "#title_text"},
+            {"binding_type": "view", "source_property_name": cond, "target_property_name": "#visible"}]
 
 
-# a home screen icon: the app's square icon (the button's picture) with its name under it
-d["gsmp_app_tile"] = {"type": "panel", "size": ["25%", 50], "controls": [
-    {"button@common.button": {"$pressed_button_name": "button.form_button_click", "size": [44, 49], "anchor_from": "top_middle",
+def label(text, colour=WHITE, scale=1.0, align="left", size=("100%", "default"), **kw):
+    o = dict({"type": "label", "text": text, "color": colour, "font_scale_factor": scale, "text_alignment": align,
+              "size": list(size), "max_size": [size[0], "default"] if size[1] == "default" else list(size)}, **SMOOTH)
+    o.update(kw)
+    return o
+
+
+def img(tex, size=("100%", "100%"), **kw):
+    o = {"type": "image", "texture": tex, "size": list(size), "bilinear": True}
+    o.update(kw)
+    return o
+
+
+def stack(controls, orient="vertical", size=("100%", "100%c"), **kw):
+    o = {"type": "stack_panel", "orientation": orient, "size": list(size), "controls": controls}
+    o.update(kw)
+    return o
+
+
+def gap(h):
+    return {"type": "panel", "size": ["100%", h]}
+
+
+def themed(name, make):
+    """One copy of a control for each look, shown when the title has that look."""
+    return [{f"{name}_{t}": dict(make(t), bindings=when(look(t)))} for t in LOOKS]
+
+
+ELEMENT_TEXT = "#form_button_text"
+TEXT_B = [coll("#form_button_text")]
+ICON_B = [coll("#form_button_texture", "#texture"), coll("#form_button_texture_file_system", "#texture_file_system")]
+
+
+def card_line(kind, big=False):
+    """A label or header inside a card (kind 'card') or the balance card (kind 'hero')."""
+    code = "2" if kind == "card" else "5"
+    text = label(ELEMENT_TEXT, WHITE, 1.55 if big else 0.9, size=("100% - 20px", "default"), offset=[10, 0], bindings=TEXT_B)
+    return {f"{kind}_line": {"type": "panel", "size": ["100%", "100%c"], "bindings": item_when(part(code)), "controls":
+        themed("bg", lambda t: img(f"textures/ui/gsmp_ap_{t}_{kind}_mid", ("100%", "100%sm"), layer=1)) + [
+        {"text": stack([{"pad": gap(2.5)}, {"t": text}, {"pad2": gap(2.5)}], layer=2)}]}}
+
+
+def caps(kind):
+    top, bot = ("1", "3") if kind == "card" else ("4", "6")
+    return [{f"{kind}_{piece}": {"type": "panel", "size": ["100%", 9], "bindings": item_when(part(code)),
+                                 "controls": themed("cap", lambda t, piece=piece: img(f"textures/ui/gsmp_ap_{t}_{kind}_{piece}"))}}
+            for code, piece in ((top, "top"), (bot, "bot"))]
+
+
+def element(zone_cond, kids):
+    return stack(kids, bindings=[coll("#form_button_text"), {"binding_type": "view", "source_property_name": zone_cond,
+                                                             "target_property_name": "#visible"}])
+
+
+def label_el(zone_cond, big=False):
+    plain = label(ELEMENT_TEXT, WHITE, 1.2 if big else 0.9, size=("100% - 4px", "default"), offset=[2, 0], bindings=TEXT_B)
+    card, hero = caps("card"), caps("hero")
+    return element(zone_cond, [card[0], hero[0], card_line("card", big), card_line("hero", big),
+                               {"plain": stack([{"pad": gap(3 if big else 2)}, {"t": plain}, {"pad2": gap(2)}],
+                                               bindings=item_when(f"(not {ANY_PART})"))}, card[1], hero[1]])
+
+
+def row_button(t, flat=False):
+    """A row: the icon on the left, the text (two lines) next to it and a chevron."""
+    tex = (lambda x: "textures/ui/gsmp_m_fill" if x == "default" else f"textures/ui/gsmp_ap_{t}_inrow_hover") if flat else \
+        (lambda x: f"textures/ui/gsmp_ap_{t}_row" if x == "default" else f"textures/ui/gsmp_ap_{t}_row_hover")
+    h = 28 if flat else 32
+    return {"type": "panel", "size": ["100%", h + (0 if flat else 3)], "controls": [
+        {"b@common_buttons.light_text_button": {
+            "$pressed_button_name": "button.form_button_click", "anchor_from": "top_left", "anchor_to": "top_left",
+            "size": ["100% - 8px" if flat else "100%", h], "offset": [4, 0] if flat else [0, 0], "layer": 2,
+            "$default_button_texture": tex("default"), "$hover_button_texture": tex("hover"), "$pressed_button_texture": tex("hover"),
+            "$locked_button_texture": tex("default"), "$default_text_color": WHITE, "$hover_text_color": WHITE,
+            "$pressed_text_color": WHITE, "$locked_text_color": GREY, "$button_text": "#form_button_text",
+            "$button_text_binding_type": "collection", "$button_text_grid_collection_name": "form_buttons", "$font_type": "smooth",
+            "$font_scale_factor": 0.85, "$anchor": "left_middle", "$text_alignment": "left", "$new_ui_label_offset": [28, 0],
+            "$button_text_max_size": ["100% - 40px", 20],
+            "bindings": [{"binding_type": "collection_details", "binding_collection_name": "form_buttons"}]}},
+        {"icon": img("", (20, 20), offset=[9 if flat else 5, 0], anchor_from="left_middle", anchor_to="left_middle", layer=6,
+                     bindings=ICON_B + [{"binding_type": "view", "source_property_name": "(not ((#texture = '') or (#texture = 'loading')))",
+                                         "target_property_name": "#visible"}])},
+        {"chev": label(">", GREY, 0.9, size=(8, 10), anchor_from="right_middle", anchor_to="right_middle",
+                       offset=[-8 if flat else -6, 0], layer=6)}]}
+
+
+def primary_button(t):
+    tex = lambda x: f"textures/ui/gsmp_ap_{t}_primary" + ("" if x == "default" else "_hover")
+    col = DARK if t == "biz" else WHITE
+    return {"type": "panel", "size": ["100%", 30], "controls": [
+        {"b@common_buttons.light_text_button": {
+            "$pressed_button_name": "button.form_button_click", "size": ["100%", 24], "anchor_from": "top_middle", "anchor_to": "top_middle",
+            "$default_button_texture": tex("default"), "$hover_button_texture": tex("hover"), "$pressed_button_texture": tex("hover"),
+            "$locked_button_texture": tex("default"), "$default_text_color": col, "$hover_text_color": col, "$pressed_text_color": col,
+            "$locked_text_color": col, "$button_text": "#form_button_text", "$button_text_binding_type": "collection",
+            "$button_text_grid_collection_name": "form_buttons", "$font_type": "smooth", "$font_scale_factor": 0.9,
+            "bindings": [{"binding_type": "collection_details", "binding_collection_name": "form_buttons"}]}}]}
+
+
+def button_el(zone_cond):
+    kids = []
+    for t in LOOKS:
+        kids.append({f"row_{t}": dict(row_button(t), bindings=item_when(f"({look(t)} and (not {ANY_PART}) and (not {part('a')}))"))})
+        kids.append({f"inrow_{t}": dict(row_button(t, True), bindings=item_when(f"({look(t)} and {part('2')})"))})
+        kids.append({f"hrow_{t}": dict(row_button(t, True), bindings=item_when(f"({look(t)} and {part('5')})"))})
+        kids.append({f"primary_{t}": dict(primary_button(t), bindings=item_when(f"({look(t)} and {part('a')})"))})
+    # a row inside a card sits on the card's middle piece: the backs are under the rows
+    backs = [{f"{kind}_back": {"type": "panel", "size": ["100%", 28], "bindings": item_when(part(code)),
+                               "controls": themed("bg", lambda t, kind=kind: img(f"textures/ui/gsmp_ap_{t}_{kind}_mid", layer=1))}}
+             for kind, code in (("card", "2"), ("hero", "5"))]
+    holder = {"holder": {"type": "panel", "size": ["100%", "100%c"], "controls": [
+        {"backs": dict(stack(backs), layer=1)}, {"fg": dict(stack(kids), layer=2)}]}}
+    card, hero = caps("card"), caps("hero")
+    return element(zone_cond, [card[0], hero[0], holder, card[1], hero[1]])
+
+
+def factory(name, orient, size, ids):
+    return stack([], orient, size, factory={"name": "buttons", "control_ids": ids}, collection_name="form_buttons",
+                 bindings=[{"binding_name": "#form_button_contents", "binding_name_override": "#collection_length"}])
+
+
+def factory_panel(name, zone_cond):
+    """A list of the form's elements (one control per element), showing only those that belong here."""
+    d[f"gsmp_ap_{name}_button"] = button_el(zone_cond)
+    d[f"gsmp_ap_{name}_label"] = label_el(zone_cond)
+    d[f"gsmp_ap_{name}_header"] = label_el(zone_cond, big=True)
+    return factory(name, "vertical", ("100%", "100%c"), {
+        "button": f"@server_form.gsmp_ap_{name}_button", "label": f"@server_form.gsmp_ap_{name}_label",
+        "header": f"@server_form.gsmp_ap_{name}_header", "divider": "@server_form.gsmp_ap_divider"})
+
+
+d["gsmp_ap_divider"] = {"type": "panel", "size": ["100%", 6]}
+d["gsmp_ap_none"] = {"type": "panel", "size": [0, 0]}
+
+
+def small_tile(kind):
+    """A quick action (kind 'quick') or a tab (kind 'tab'), from one form button."""
+    quick = kind == "quick"
+    w, h = ("25%", 44) if quick else ("20%", 26)
+    face = []
+    for t in LOOKS:
+        if quick:
+            face += [{f"tile_{t}": img(f"textures/ui/gsmp_ap_{t}_quick_tile", ("100% - 2px", "100% - 4px"), layer=1, bindings=when(look(t)))},
+                     {f"circle_{t}": img(f"textures/ui/gsmp_ap_{t}_quick", (18, 18), offset=[0, 5], anchor_from="top_middle",
+                                         anchor_to="top_middle", layer=2, bindings=when(look(t)))},
+                     {f"glyph_{t}": img("", (11, 11), offset=[0, 8.5], anchor_from="top_middle", anchor_to="top_middle", layer=3,
+                                        color=ACCENT[t], bindings=ICON_B + when(look(t)))}]
+        else:
+            on = f"({look(t)} and {part('9')})"
+            face += [{f"on_{t}": img(f"textures/ui/gsmp_ap_{t}_tab_on", ("100% - 3px", "100% - 2px"), layer=1, bindings=item_when(on))},
+                     {f"glyph_on_{t}": img("", (11, 11), offset=[0, 3], anchor_from="top_middle", anchor_to="top_middle", layer=3,
+                                           color=TAB_ON[t], bindings=ICON_B + item_when(on))},
+                     {f"name_on_{t}": label(ELEMENT_TEXT, TAB_ON[t], 0.62, "center", ("100%", 8), offset=[0, 15], layer=3,
+                                            anchor_from="top_middle", anchor_to="top_middle", bindings=item_when(on))}]
+    if not quick:
+        face = [{f"bar_{t}": img(f"textures/ui/gsmp_ap_{t}_tabbar", ("100% + 4px", "100% + 2px"), layer=0, bindings=when(look(t)))}
+                for t in LOOKS] + face
+    if quick:
+        face += [{"name": label(ELEMENT_TEXT, WHITE, 0.6, "center", ("100% - 2px", 8), offset=[0, 28], layer=3,
+                                anchor_from="top_middle", anchor_to="top_middle", bindings=TEXT_B)}]
+    else:
+        face += [{"glyph_off": img("", (11, 11), offset=[0, 3], anchor_from="top_middle", anchor_to="top_middle", layer=3,
+                                   color=[0.58, 0.61, 0.74], bindings=ICON_B + item_when(part("8")))},
+                 {"name_off": label(ELEMENT_TEXT, [0.62, 0.65, 0.78], 0.62, "center", ("100%", 8), offset=[0, 15], layer=3,
+                                    anchor_from="top_middle", anchor_to="top_middle", bindings=item_when(part("8")))}]
+    btn = {"b@common.button": {"$pressed_button_name": "button.form_button_click", "size": ["100% - 4px", "100% - 4px"], "layer": 4,
+                               "sound_name": "random.click",
+                               "bindings": [{"binding_type": "collection_details", "binding_collection_name": "form_buttons"}], "controls": [
+        {"default": {"type": "panel", "size": ["100%", "100%"]}},
+        {"hover": img("textures/ui/gsmp_app_hover", alpha=0.6)}, {"pressed": img("textures/ui/gsmp_app_press", alpha=0.6)}]}}
+    return {"type": "panel", "size": [w, h], "bindings": [coll("#form_button_text"), {
+        "binding_type": "view", "source_property_name": QUICK if quick else TAB, "target_property_name": "#visible"}],
+        "controls": face + [btn]}
+
+
+def small_panel(kind):
+    d[f"gsmp_ap_{kind}"] = small_tile(kind)
+    none = "@server_form.gsmp_ap_none"
+    return factory(kind, "horizontal", ("100%", "100%c"),
+                   {"button": f"@server_form.gsmp_ap_{kind}", "label": none, "header": none, "divider": none})
+
+
+TITLE = label("#title_text", WHITE, 1.45, size=("100% - 24px", 14), bindings=[{"binding_name": "#title_text"}])
+d["gsmp_ap_page"] = stack([
+    {"top_pad": gap(2)},
+    {"title_row": {"type": "panel", "size": ["100%", 18], "controls": [
+        {f"icon_{app}": img(f"textures/ui/gsmp_app_{app}_tile", (16, 16), anchor_from="left_middle", anchor_to="left_middle",
+                            bindings=when(has(MARK + "\u00a7" + code)))} for app, code in APPS.items() if app not in ("home", "bank")] + [
+        {"t_icon": dict(TITLE, offset=[21, 0], anchor_from="left_middle", anchor_to="left_middle", bindings=when(f"(not {look('bank')})"))},
+        {"t_plain": dict(TITLE, anchor_from="left_middle", anchor_to="left_middle", bindings=when(look("bank")))}]}},
+    {"sub": label("#form_text", GREY, 0.85, size=("100% - 2px", "default"), bindings=[{"binding_name": "#form_text"}])},
+    {"gap1": gap(6)},
+    {"top": factory_panel("top", f"({IN_TOP} and {NOT_ROWS})")},
+    {"gap2": gap(4)},
+    {"quick": small_panel("quick")},
+    {"gap3": gap(4)},
+    {"main": factory_panel("main", f"((not {IN_TOP}) and {NOT_ROWS})")},
+    {"end": gap(34)}], size=("100% - 6px", "100%c"))   # room to scroll the last rows above the tab bar
+
+d["gsmp_ap_scroll@common.scrolling_panel"] = {"anchor_to": "top_left", "anchor_from": "top_left", "$show_background": False,
+                                              "size": ["100%", "100%"], "$scrolling_content": "server_form.gsmp_ap_page",
+                                              "$scroll_size": [3, "100% - 4px"], "$scrolling_pane_size": ["100% - 2px", "100% - 2px"],
+                                              "$scrolling_pane_offset": [1, 0], "$scroll_bar_right_padding_size": [0, 0]}
+# the tab bar: each tab draws its own piece of the bar, so a page without tabs has no bar
+d["gsmp_ap_tabs"] = {"type": "panel", "size": ["100%", 28], "controls": [{"tabs": dict(small_panel("tab"), layer=2, anchor_from="bottom_middle",
+                                                                                      anchor_to="bottom_middle")}]}
+
+# ---------- the home screen ----------
+d["gsmp_app_tile"] = {"type": "panel", "size": ["33.3%", 46], "controls": [
+    {"button@common.button": {"$pressed_button_name": "button.form_button_click", "size": [40, 45], "anchor_from": "top_middle",
                               "anchor_to": "top_middle", "sound_name": "random.click",
                               "bindings": [{"binding_type": "collection_details", "binding_collection_name": "form_buttons"}],
                               "controls": [
         {"default": {"type": "panel", "size": ["100%", "100%"]}},
-        {"hover": {"type": "image", "texture": "textures/ui/gsmp_app_hover", "size": ["100%", "100%"], "bilinear": True}},
-        {"pressed": {"type": "image", "texture": "textures/ui/gsmp_app_press", "size": ["100%", "100%"], "bilinear": True}}]}},
-    {"icon": {"type": "image", "size": [30, 30], "offset": [0, 3], "anchor_from": "top_middle", "anchor_to": "top_middle",
-              "bilinear": True, "layer": 3, "bindings": [COLL("#form_button_texture", "#texture"),
-                                                         COLL("#form_button_texture_file_system", "#texture_file_system")]}},
-    {"name": dict({"type": "label", "size": ["100% - 2px", 10], "max_size": ["100% - 2px", 10], "offset": [0, 36],
-                   "anchor_from": "top_middle", "anchor_to": "top_middle", "text_alignment": "center", "color": [0.93, 0.94, 1],
-                   "font_scale_factor": 0.8, "layer": 3, "text": "#form_button_text",
-                   "bindings": [COLL("#form_button_text", "#form_button_text")]}, **SMOOTH)}]}
-
-d["gsmp_phone_home"] = {"type": "stack_panel", "size": ["100%", "100%"], "orientation": "vertical", "controls": [
-    {"gap": {"type": "panel", "size": ["100%", 6]}},
-    {"clock": dict({"type": "label", "size": ["100%", 20], "text_alignment": "center", "font_scale_factor": 1.9, "color": [1, 1, 1],
-                    "text": "#title_text", "bindings": [{"binding_name": "#title_text"}]}, **SMOOTH)},
-    {"line": dict({"type": "label", "size": ["100% - 8px", "default"], "max_size": ["100% - 8px", 24], "text_alignment": "center",
-                   "color": [0.75, 0.78, 0.92], "text": "#form_text", "bindings": [{"binding_name": "#form_text"}]}, **SMOOTH)},
-    {"gap2": {"type": "panel", "size": ["100%", 8]}},
-    {"apps": {"type": "grid", "size": ["100%", 150], "grid_dimensions": [4, 3], "grid_item_template": "server_form.gsmp_app_tile",
+        {"hover": img("textures/ui/gsmp_app_hover")}, {"pressed": img("textures/ui/gsmp_app_press")}]}},
+    {"icon": img("", (28, 28), offset=[0, 3], anchor_from="top_middle", anchor_to="top_middle", layer=3, bindings=ICON_B)},
+    {"name": label("#form_button_text", [0.93, 0.94, 1], 0.72, "center", ("100% - 2px", 10), offset=[0, 33], anchor_from="top_middle",
+                   anchor_to="top_middle", layer=3, bindings=TEXT_B)}]}
+d["gsmp_phone_home"] = stack([
+    {"gap": gap(4)},
+    {"clock": label("#title_text", WHITE, 1.8, "center", ("100%", 19), bindings=[{"binding_name": "#title_text"}])},
+    {"line": label("#form_text", [0.75, 0.78, 0.92], 0.85, "center", ("100% - 8px", "default"), bindings=[{"binding_name": "#form_text"}])},
+    {"gap2": gap(8)},
+    {"apps": {"type": "grid", "size": ["100%", 184], "grid_dimensions": [3, 4], "grid_item_template": "server_form.gsmp_app_tile",
               "grid_fill_direction": "horizontal", "collection_name": "form_buttons",
-              "bindings": [{"binding_name": "#form_button_length", "binding_name_override": "#maximum_grid_items"}]}}]}
+              "bindings": [{"binding_name": "#form_button_length", "binding_name_override": "#maximum_grid_items"}]}},
+    {"end": gap(6)}], size=("100% - 4px", "100%c"))
+d["gsmp_phone_home_scroll@common.scrolling_panel"] = {"anchor_to": "top_left", "anchor_from": "top_left", "$show_background": False,
+                                                      "size": ["100%", "100%"], "$scrolling_content": "server_form.gsmp_phone_home",
+                                                      "$scroll_size": [3, "100% - 4px"], "$scrolling_pane_size": ["100% - 2px", "100% - 2px"],
+                                                      "$scrolling_pane_offset": [1, 0], "$scroll_bar_right_padding_size": [0, 0]}
 
 
-def phone(body):
-    """The phone around `body` (the scrolling content of a menu or an input form)."""
-    frames = [{f"frame_{app}": {"type": "image", "texture": f"textures/ui/gsmp_app_{app}_win", "size": ["100%", "100%"],
-                                "bilinear": True, "layer": 1, "bindings": when(has(MARK + "\u00a7" + code))}}
-              for app, code in APPS.items()]
-    icons = [{f"icon_{app}": {"type": "image", "texture": f"textures/ui/gsmp_app_{app}_tile", "size": [18, 18], "bilinear": True,
-                              "anchor_from": "left_middle", "anchor_to": "left_middle", "layer": 2,
-                              "bindings": when(has(MARK + "\u00a7" + code))}}
-             for app, code in APPS.items() if app != "home"]
-    header = {"header": {"type": "panel", "size": ["100% - 24px", 22], "anchor_from": "top_left", "anchor_to": "top_left",
-                         "offset": [12, 17], "layer": 6, "bindings": when(f"(not {HOME})"), "controls": icons + [
-        {"title": dict({"type": "label", "size": ["100% - 46px", 12], "max_size": ["100% - 46px", 12], "offset": [24, 0],
-                        "anchor_from": "left_middle", "anchor_to": "left_middle", "text_alignment": "left", "color": [1, 1, 1],
-                        "font_scale_factor": 1.15, "layer": 2, "text": "#title_text", "bindings": [{"binding_name": "#title_text"}]}, **SMOOTH)},
-        {"close": {"type": "panel", "size": [16, 16], "anchor_from": "right_middle", "anchor_to": "right_middle", "layer": 3,
-                   "controls": [close_button("x", [16, 16], "textures/ui/gsmp_app_x", "textures/ui/gsmp_app_x_hover",
-                                             "textures/ui/gsmp_app_x_glyph")]}}]}}
-    app_body = {"app": {"type": "panel", "size": ["100% - 14px", "100% - 60px"], "anchor_from": "top_left", "anchor_to": "top_left",
-                        "offset": [7, 45], "layer": 5, "bindings": when(f"(not {HOME})"), "controls": [body]}}
-    home_body = {"home": {"type": "panel", "size": ["100% - 16px", "100% - 34px"], "anchor_from": "top_left", "anchor_to": "top_left",
-                          "offset": [8, 18], "layer": 5, "bindings": when(HOME), "controls": [{"grid@server_form.gsmp_phone_home": {}}]}}
+def close_button(name, size, tex, hover, glyph=None):
+    face = lambda t: img(t, controls=[{"x": img(glyph, (9, 9), layer=1)}] if glyph else [])
+    return {f"{name}@common.button": {"$pressed_button_name": "button.menu_exit", "size": size, "layer": 8, "sound_name": "random.click",
+                                      "controls": [{"default": face(tex)}, {"hover": face(hover)}, {"pressed": face(hover)}]}}
+
+
+def phone(form):
+    """The phone around a menu (form 'long') or an input form (form 'custom')."""
+    frames = [{f"frame_{t}": img(f"textures/ui/gsmp_app_{t}_win", layer=1, bindings=when(f"({look(t)} and (not {HOME}))"))} for t in LOOKS]
+    frames.append({"frame_home": img("textures/ui/gsmp_app_home_win", layer=1, bindings=when(HOME))})
     status = [
-        {"island": {"type": "image", "texture": "textures/ui/gsmp_app_island", "size": [36, 10], "bilinear": True, "layer": 6,
-                    "anchor_from": "top_middle", "anchor_to": "top_middle", "offset": [0, 5]}},
-        {"brand": dict({"type": "label", "text": "GalaxySMP", "size": ["default", 8], "font_scale_factor": 0.75, "color": [0.9, 0.92, 1],
-                        "anchor_from": "top_left", "anchor_to": "top_left", "offset": [17, 6.5], "layer": 6}, **SMOOTH)},
-        {"signal": {"type": "image", "texture": "textures/ui/gsmp_app_status", "size": [24, 7.2], "bilinear": True, "layer": 6,
-                    "anchor_from": "top_right", "anchor_to": "top_right", "offset": [-15, 6.5]}},
-        {"homebar": {"type": "panel", "size": [60, 10], "anchor_from": "bottom_middle", "anchor_to": "bottom_middle", "offset": [0, -2],
-                     "layer": 7, "controls": [close_button("bar", [60, 10], "textures/ui/gsmp_m_fill", "textures/ui/gsmp_m_fill")]}},
-        {"homebar_line": {"type": "image", "texture": "textures/ui/gsmp_app_homebar", "size": [48, 4], "bilinear": True, "layer": 8,
-                          "anchor_from": "bottom_middle", "anchor_to": "bottom_middle", "offset": [0, -5]}}]
+        {"island": img("textures/ui/gsmp_app_island", (34, 9), layer=6, anchor_from="top_middle", anchor_to="top_middle", offset=[0, 4.5])},
+        {"brand": label("GalaxySMP", [0.92, 0.94, 1], 0.62, size=("default", 7), anchor_from="top_left", anchor_to="top_left",
+                        offset=[13, 6], layer=6)},
+        {"signal": img("textures/ui/gsmp_app_status", (20, 6), layer=6, anchor_from="top_right", anchor_to="top_right", offset=[-12, 6])},
+        {"close": {"type": "panel", "size": [15, 15], "anchor_from": "top_right", "anchor_to": "top_right", "offset": [-8, 18], "layer": 9,
+                   "bindings": when(f"(not {HOME})"), "controls": [
+            close_button("x", [15, 15], "textures/ui/gsmp_app_x", "textures/ui/gsmp_app_x_hover", "textures/ui/gsmp_app_x_glyph")]}},
+        {"homebar": {"type": "panel", "size": [56, 9], "anchor_from": "bottom_middle", "anchor_to": "bottom_middle", "offset": [0, -1],
+                     "layer": 9, "controls": [close_button("bar", [56, 9], "textures/ui/gsmp_m_fill", "textures/ui/gsmp_m_fill")]}},
+        {"homebar_line": img("textures/ui/gsmp_app_homebar", (40, 3), layer=9, anchor_from="bottom_middle", anchor_to="bottom_middle",
+                             offset=[0, -4])}]
+    if form == "long":
+        body = [
+            {"app": {"type": "panel", "size": ["100% - 14px", "100% - 28px"], "anchor_from": "top_left", "anchor_to": "top_left",
+                     "offset": [7, 17], "layer": 5, "bindings": when(f"(not {HOME})"), "controls": [{"page@server_form.gsmp_ap_scroll": {}}]}},
+            {"tabs": {"type": "panel", "size": ["100% - 8px", 28], "anchor_from": "bottom_middle", "anchor_to": "bottom_middle",
+                      "offset": [0, -9], "layer": 6, "bindings": when(f"(not {HOME})"), "controls": [{"bar@server_form.gsmp_ap_tabs": {}}]}},
+            {"home": {"type": "panel", "size": ["100% - 14px", "100% - 30px"], "anchor_from": "top_left", "anchor_to": "top_left",
+                      "offset": [7, 16], "layer": 5, "bindings": when(HOME), "controls": [{"grid@server_form.gsmp_phone_home_scroll": {}}]}}]
+    else:
+        body = [
+            {"head": {"type": "panel", "size": ["100% - 34px", 18], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [10, 18],
+                      "layer": 5, "controls": [{"t": dict(TITLE, anchor_from="left_middle", anchor_to="left_middle")}]}},
+            {"app": {"type": "panel", "size": ["100% - 14px", "100% - 52px"], "anchor_from": "top_left", "anchor_to": "top_left",
+                     "offset": [7, 40], "layer": 5, "controls": [{"form@server_form.custom_form_panel": {}}]}}]
     return {"type": "panel", "size": ["100%", "100%"], "controls": [
-        {"shade": {"type": "image", "texture": "textures/ui/Black", "alpha": 0.45, "size": ["100%", "100%"], "layer": 0}},
-        {"device": {"type": "panel", "size": ["60%y", "100% - 12px"], "min_size": [200, "100% - 12px"],
-                    "max_size": ["100% - 12px", "100% - 12px"], "layer": 2, "offset": "@server_form.gsmp_in_pop",
-                    "controls": frames + status + [header, app_body] + ([home_body] if "long" in str(body) else [])}}]}
+        {"shade": img("textures/ui/Black", alpha=0.5, layer=0, bilinear=False)},
+        {"device": {"type": "panel", "size": ["52%y", "100% - 10px"], "max_size": ["100% - 10px", "100% - 10px"], "layer": 2,
+                    "offset": "@server_form.gsmp_in_pop", "controls": frames + status + body}}]}
 
 
-d["gsmp_phone_long"] = phone({"long_form_panel@server_form.long_form_panel": {}})
-d["gsmp_phone_custom"] = phone({"custom_form_panel@server_form.custom_form_panel": {}})
+d["gsmp_phone_long"] = phone("long")
+d["gsmp_phone_custom"] = phone("custom")
+
 # menus: the phone when the title has the marker, otherwise the existing screens
 lf = d["long_form"]["controls"]
 lf[:] = [c for c in lf if "phone@server_form.gsmp_phone_long" not in c]
@@ -136,4 +369,4 @@ fac["custom_form"] = "@server_form.gsmp_custom_switch"
 out = json.dumps(d, indent=1, ensure_ascii=False)
 head = "".join(l for l in s.splitlines(True) if l.lstrip().startswith("//"))
 open(P, "w").write(head + out + "\n")
-print("phone screens added:", len(APPS), "apps")
+print("phone screens:", len(APPS), "apps,", len(LOOKS), "looks")

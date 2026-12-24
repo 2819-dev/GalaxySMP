@@ -18,6 +18,13 @@ class Form:
         s.title, s.content, s.buttons = title, content, []
     def add_button(s, text, icon=None, on_click=None):
         s.buttons.append((text, icon, on_click)); return s
+
+    def add_label(s, text):
+        s.__dict__.setdefault('labels', []).append(text)
+        return s
+
+    add_header = add_label
+
 endstone.form.ActionForm = Form
 import endstone_galaxylink.progress as PR, endstone_galaxylink.helpmenu as HM, endstone_galaxylink.cards as CD
 import endstone_galaxylink.goals as GL, endstone_galaxylink.jobs as JB, endstone_galaxylink.economy as EC

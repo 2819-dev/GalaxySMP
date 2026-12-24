@@ -98,7 +98,7 @@ if __name__ == "__main__":
     print("ui OK")
 
 # 2.188: phone apps
-assert ui.app_title("bank", "Cards") == "§l§fCards§p§h§b"
+assert ui.app_title("bank", "Cards") == "§l§fCards§p§h§b§p§w§1" and ui.app_title("gps", "GPS").endswith("§p§w§3")
 assert ui.app_title("nope", "Cards") == "§l§fCards"
 assert len(set(ui.APPS.values())) == len(ui.APPS)
 print("app titles OK")

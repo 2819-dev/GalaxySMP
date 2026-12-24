@@ -32,18 +32,96 @@ def title(text, feature="home"):
     return f"§l§f{text}"
 
 
-# 2.188: phone apps get their own screen: a phone on the screen with the app's header and colours (resource pack:
-# ui_forms_phone.py). The marker goes at the END of the title and is made of real colour codes, so it never shows.
+# 2.188: phone apps get their own screen: a phone on the screen in the app's own look (resource pack:
+# ui_forms_phone.py). The markers go at the END of a text and are made of real colour codes, so they never show.
 APP_MARK = "§p§h"
 APPS = {"bank": "b", "biz": "d", "community": "c", "delivery": "6", "gov": "g", "gps": "a", "camera": "8", "notes": "e",
         "search": "9", "start": "5", "home": "h"}
+APP_LOOK = "§p§w"                         # the look: like bank.galaxymc.us, biz.galaxymc.us or the website
+LOOKS = {"bank": "1", "biz": "2", "site": "3"}
 APP_TILE = "textures/ui/gsmp_app_{}_tile"   # an app's home screen icon
+GLYPH = "textures/ui/gsmp_ag_{}"            # a white line icon for quick actions and tabs (tinted by the phone)
+# 2.189: the parts of an app page, like the real apps (see ui_forms_phone.py)
+PART = "§p§u§"
+TOP = "§p§v"                               # above the quick actions
 
 
 def app_title(app, text, feature="home"):
     """A title that opens the form as `app` on the phone (see APPS). Unknown apps get a plain title."""
     code = APPS.get(app)
-    return title(text, feature) + (f"{APP_MARK}§{code}" if code else "")
+    if not code:
+        return title(text, feature)
+    lk = app if app in LOOKS else "site"
+    return title(text, feature) + f"{APP_MARK}§{code}{APP_LOOK}§{LOOKS[lk]}"
+
+
+class Page:
+    """Builds an app page like the real apps: a balance card, quick actions, cards of lines and rows, and tabs.
+
+    Every method adds to `form` (an ActionForm) in order. Cards are opened and closed around their lines."""
+
+    def __init__(self, form):
+        self.form = form
+
+    def _label(self, text, code, top=False, big=False):
+        t = f"{text}§r{PART}{code}" + (TOP if top else "")
+        (self.form.add_header if big else self.form.add_label)(t)
+
+    # the big balance card at the top (above the quick actions)
+    def hero(self, lines, big=None):
+        """`big` is the large number; `lines` the smaller lines (strings), all inside one blue card."""
+        self._label("", "4", True)
+        if big is not None:
+            for small in (lines[:1] if lines else []):
+                self._label(small, "5", True)
+            self._label(big, "5", True, big=True)
+            lines = lines[1:]
+        for line in lines:
+            self._label(line, "5", True)
+        self._label("", "6", True)
+        return self
+
+    def quick(self, text, glyph, on_click):
+        """A quick action: a round icon tile in the row under the balance card (4 across)."""
+        self.form.add_button(f"{text}§r{PART}7", icon=GLYPH.format(glyph), on_click=on_click)
+        return self
+
+    def card(self, lines=(), rows=(), big=None):
+        """A card: optional big text, lines, then rows (text, icon, on_click) inside the same card."""
+        self._label("", "1")
+        if big is not None:
+            self._label(big, "2", big=True)
+        for line in lines:
+            self._label(line, "2")
+        for text, icon, on_click in rows:
+            self.form.add_button(f"{text}§r{PART}2", icon=icon, on_click=on_click)
+        self._label("", "3")
+        return self
+
+    def section(self, text):
+        """A title over the next part, like "Recent activity"."""
+        self.form.add_header(f"§l{text}")
+        return self
+
+    def line(self, text):
+        self.form.add_label(text)
+        return self
+
+    def row(self, text, icon, on_click):
+        """A row of its own: icon, text (two lines with ui.button) and a chevron."""
+        self.form.add_button(text, icon=icon, on_click=on_click)
+        return self
+
+    def primary(self, text, on_click):
+        """The big pill button (the real apps' main button)."""
+        self.form.add_button(f"{text}§r{PART}a", on_click=on_click)
+        return self
+
+    def tabs(self, tabs, current):
+        """The tab bar at the bottom: (key, name, glyph, on_click), 5 of them; `current` is the page you're on."""
+        for key, name, glyph, on_click in tabs:
+            self.form.add_button(f"{name}§r{PART}{'9' if key == current else '8'}", icon=GLYPH.format(glyph), on_click=on_click)
+        return self
 
 
 def intro(text, divider=True):

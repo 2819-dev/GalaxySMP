@@ -116,43 +116,65 @@ class Business:
         mine = [c for c in companies if c.get("role")]
         invited = [c for c in companies if c.get("invited") and not c.get("role")]
         port = data.get("portfolio") or {}
-        lines = [ui.intro("Run a company with friends: hire a team, pay wages and trade shares. More tools on " + WEB + ".")]
-        stats = [ui.kv("Balance", money.fmt(int(me.get("balance") or 0)))]
+        # 2.189: laid out like the Companies page of biz.galaxymc.us
+        form = ActionForm(title=ui.app_title("biz", "Companies", "money"), content="Your companies, jobs and shares")
+        page = ui.Page(form)
+        hero = ["§l§fMy business", f"§7Balance  §f§l{money.fmt(int(me.get('balance') or 0))}"]
         if port.get("positions"):
-            stats.append(ui.kv("Your shares", f"{money.fmt(int(port.get('value') or 0))}  {'§a+' if port.get('pnl', 0) >= 0 else '§c'}{money.fmt(int(port.get('pnl') or 0))}§r"))
-        lines.append("\n".join(stats))
-        form = ActionForm(title=ui.app_title("biz", "Business", "money"), content=ui.page(lines))
-        for c in mine:
-            form.add_button(ui.button(f"{c['name']} ({c['ticker']})", self.badge(c)), icon="textures/ui/gsmp_mi_coins",
-                            on_click=lambda p, cid=c["id"]: self.company(p, cid))
+            pnl = int(port.get("pnl") or 0)
+            hero.append(f"§7Shares  §f§l{money.fmt(int(port.get('value') or 0))}§r {'§a+' if pnl >= 0 else '§c'}{money.fmt(pnl)}")
+        todo = sum(int((c.get("todo") or {}).get("applications") or 0) for c in mine)
+        if todo:
+            hero.append(f"§c●§r §f§l{todo} applicant{'s' if todo != 1 else ''}")
+        page.hero(hero)
         limit, have = rules.get("maxCompanies"), int(rules.get("companies") or 0)
-        if limit is None or have < int(limit):
-            room = "" if limit is None else f"{have} of {limit} slots used · "
-            form.add_button(ui.button("Start a business", f"{room}from {money.fmt(SEED_MIN)}"), icon="textures/ui/gsmp_mi_add", on_click=self.found_form)
+        can_start = limit is None or have < int(limit)
+        others = [c for c in companies if not c.get("role")]
+        ind = getattr(self.plugin, "industry", None)
+        build = getattr(self.plugin, "construction", None)
+        signs = getattr(self.plugin, "logosigns", None)
+        if can_start:
+            page.quick("Start", "plus", self.found_form)
+        if ind is not None:
+            page.quick("Jobs", "briefcase", ind.find_job)
+        page.quick("Browse", "search", lambda p: self.browse(p, others))
+        if build is not None:
+            page.quick("Build", "house", build.open)
+        page.section("My companies")
+        if mine:
+            page.card(rows=[(ui.button(f"{c['name']} ({c['ticker']})", self.badge(c)), "textures/ui/gsmp_mi_coins",
+                             lambda p, cid=c["id"]: self.company(p, cid)) for c in mine])
+        else:
+            page.card(lines=["§7You don't run or work at a company yet. Start one, or find a job."])
+        if can_start:
+            room = "" if limit is None else f" ({have} of {limit} used)"
+            page.primary(f"+ Start a company{room}", self.found_form)
+        more = []
         regs = getattr(self.plugin, "registers", None)
         if regs is not None:
             carry, orders = regs.courier_orders(player.xuid), regs.customer_orders(player.xuid)
             if carry or orders:
                 bits = ([f"{len(carry)} to hand over"] if carry else []) + ([f"{len(orders)} on the way to you"] if orders else [])
-                form.add_button(ui.button("Deliveries", " · ".join(bits)), icon="textures/ui/gsmp_mi_send",
-                                on_click=lambda p: regs.my_orders(p, back=self.open))
+                more.append((ui.button("Deliveries", " · ".join(bits)), "textures/ui/gsmp_mi_send", lambda p: regs.my_orders(p, back=self.open)))
         fashion = getattr(self.plugin, "fashion", None)
         if fashion is not None and mine:
-            form.add_button(ui.button("Seasonal Fashion", f"Stock the {fashion.name()} collection"), icon="textures/ui/gsmp_mi_shirt",
-                            on_click=fashion.stock_start)
-        signs = getattr(self.plugin, "logosigns", None)
+            more.append((ui.button("Seasonal Fashion", f"Stock the {fashion.name()} collection"), "textures/ui/gsmp_mi_shirt", fashion.stock_start))
         if signs is not None:
-            form.add_button(ui.button("Logo signs", "Your logo or a picture on a wall"), icon="textures/ui/gsmp_mi_image", on_click=signs.shop)
-        others = [c for c in companies if not c.get("role")]
-        ind = getattr(self.plugin, "industry", None)
+            more.append((ui.button("Logo signs", "Your logo or a picture on a wall"), "textures/ui/gsmp_mi_image", signs.shop))
+        if invited:
+            more.append((ui.button("Invites", f"{len(invited)} compan{'ies' if len(invited) != 1 else 'y'} invited you"), "textures/ui/gsmp_mi_users",
+                         lambda p: self.browse(p, others)))
+        if more:
+            page.section("More")
+            page.card(rows=more)
+        tabs = [("home", "Home", "building", self.open), ("browse", "Browse", "search", lambda p: self.browse(p, others))]
         if ind is not None:
-            form.add_button(ui.button("Find a job", "Companies that are hiring"), icon="textures/ui/gsmp_mi_search", on_click=ind.find_job)
-        build = getattr(self.plugin, "construction", None)
+            tabs.insert(1, ("jobs", "Jobs", "briefcase", ind.find_job))
         if build is not None:
-            form.add_button(ui.button("Build jobs", "Hire a construction company, or be one"), icon="textures/ui/gsmp_mi_bricks", on_click=build.open)
-        form.add_button(ui.button("Browse businesses", f"{len(others)} on the market" + (f" · {len(invited)} invite{'s' if len(invited) != 1 else ''}" if invited else "")),
-                        icon="textures/ui/gsmp_mi_search", on_click=lambda p: self.browse(p, others))
-        ui.close(form)
+            tabs.append(("build", "Build", "house", build.open))
+        if signs is not None:
+            tabs.append(("signs", "Logos", "file-text", signs.shop))
+        page.tabs(tabs[:5], "home")
         player.send_form(form)
 
     @staticmethod

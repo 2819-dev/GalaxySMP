@@ -2367,12 +2367,23 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
     id: "2026-12-24-real-phone",
     title: "Your phone now looks like a real phone",
     body: `Opening your phone now brings up a real phone on your screen.
-- **A home screen:** the clock, your cash and your apps as icons, four across. Tap one to open it.
+- **A home screen:** the clock, your cash and your apps as icons. Tap one to open it.
 - **Its size fits your screen:** the phone is as tall as your screen allows. On a tablet it almost fills the screen.
 - **Each app has its own look:** Bank, Biz, Community, Government, GPS, Delivery, Camera and Notes each have their own header, icon and colours, in the style of the Galaxy Bank and Galaxy Business apps.
 - **The same with commands:** **/bank**, **/business**, **/gps** and **/government** open in the same app look.
 - **Put it away:** tap the **X** at the top or the bar at the bottom.
 - **Needs the update:** this uses **icons pack 1.81.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.188.0**.`,
+  },
+  {
+    id: "2026-12-24-phone-apps-like-the-real-apps",
+    title: "Phone apps now look like the real Galaxy Bank and Galaxy Business apps",
+    body: `The apps on your phone are now laid out like the real apps on bank.galaxymc.us and biz.galaxymc.us.
+- **A normal phone shape:** the phone is tall and narrow on every screen, like a real phone. On a tablet it's simply bigger.
+- **Bank:** a Home page with your total in a blue balance card, round **Deposit**, **Withdraw**, **Send** and **Cards** buttons, your credit score, main card and what's due, and your recent activity. The **Cards** page shows your card like a real card. Switch pages with the tabs at the bottom: Home, Cards, Credit, Business and More.
+- **Biz:** the Companies page from the Business app, with a "My business" card, quick buttons (Start, Jobs, Browse, Build), your companies, a **+ Start a company** button and tabs at the bottom.
+- **The real app icons:** Bank, Biz, Government and Community use the same icons as their apps on the website.
+- **The same with commands:** **/bank** and **/business** open these same pages. Bank branches and ATMs keep their own screens.
+- **Needs the update:** this uses **icons pack 1.82.0** (in the new GalaxySMP.mcaddon) and **GalaxyLink 2.189.0**.`,
   },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];

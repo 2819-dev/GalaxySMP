@@ -608,7 +608,7 @@ You get a **Police & court** notification in the bell when you're taken to court
     keywords: "phone camera photo gallery notes delivery chat community biz bank app gps",
     body: `Buy a phone with **/phone**. Hold it and use it (or type **/phone**) and it comes up on your screen like a real phone: the clock, your cash, and your apps as icons. Tap an app to open it. Tap the **X** or the bar at the bottom to put the phone away. On a tablet the phone is bigger and almost fills the screen.
 
-Each app has its own look, and it looks the same when you open it with a command (for example **/bank** or **/business**). Its apps:
+Each app looks like its real app on the website: **Bank** has your balance card, round buttons for Deposit, Withdraw, Send and Cards, and tabs at the bottom (Home, Cards, Credit, Business, More). **Biz** opens on your companies, with quick buttons and tabs too. It looks the same when you open it with a command (for example **/bank** or **/business**). Its apps:
 
 - **Search**: find any feature, like a car, jobs or homes.
 - **Community**: read and write in the website's channels.

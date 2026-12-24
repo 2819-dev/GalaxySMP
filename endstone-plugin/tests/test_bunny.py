@@ -35,6 +35,13 @@ class Form:
         s.title, s.content, s.buttons = title, content, []
     def add_button(s, text, icon=None, on_click=None):
         s.buttons.append((text, on_click)); return s
+
+    def add_label(s, text):
+        s.__dict__.setdefault('labels', []).append(text)
+        return s
+
+    add_header = add_label
+
 class Modal:                         # the real one only accepts real players
     def __init__(s, title="", controls=None, submit_button="", on_submit=None, **k):
         s.title, s.controls, s.on_submit = title, controls or [], on_submit

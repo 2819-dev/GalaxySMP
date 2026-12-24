@@ -174,28 +174,35 @@ ICONS = {
     "notes": ("notebook-pen", AMBER), "image": ("image", SKY),
 }
 
-# 2.188: the phone and its apps. gsmp_app_<app>_win is the whole phone: a thin dark bezel, the app's coloured header
-# (status bar + title) and the app's own background; gsmp_app_<app>_icon is the app's glyph for its header and
-# gsmp_app_<app>_tile its home screen icon. Colours follow the real apps: bank.galaxymc.us (navy, blue gradient),
-# biz.galaxymc.us (charcoal, pink), the website (navy, #2457eb). ui_forms_v6.py shows them (ui.py APPS picks the app).
-APP_HEAD = 40     # UI units: a 15-unit status bar, then the title row
-APPS = [  # (app, header left, header right, background, glyph, glyph colour on the tile, tile is flat)
-    ("bank", (61, 170, 244), (33, 73, 221), (11, 14, 26), "landmark", (255, 255, 255), False),
-    ("biz", (29, 28, 40), (29, 28, 40), (14, 13, 22), "briefcase", (255, 92, 146), True),
-    ("community", (36, 87, 235), (53, 103, 242), (10, 12, 27), "message-circle", (255, 255, 255), False),
-    ("delivery", (242, 112, 64), (226, 84, 40), (16, 14, 22), "package", (255, 255, 255), False),
-    ("gov", (20, 48, 86), (30, 72, 132), (10, 14, 26), "gavel", (255, 196, 64), False),
-    ("gps", (18, 170, 140), (10, 140, 116), (9, 16, 22), "map-pin", (255, 255, 255), False),
-    ("camera", (30, 32, 40), (30, 32, 40), (8, 9, 12), "camera", (255, 255, 255), True),
-    ("notes", (240, 192, 80), (222, 170, 44), (20, 18, 14), "notebook-pen", (52, 38, 8), False),
-    ("search", (36, 87, 235), (53, 103, 242), (10, 12, 27), "search", (255, 255, 255), False),
-    ("start", (124, 92, 255), (88, 64, 230), (12, 11, 28), "star", (255, 255, 255), False),
-    ("home", (16, 19, 42), (16, 19, 42), None, "smartphone", (233, 235, 248), True),
-]
+# 2.188 / 2.189: the phone and its apps, drawn like the real apps (bank.galaxymc.us, biz.galaxymc.us, galaxymc.us).
+# ui_forms_phone.py lays them out; ui.py APPS picks the app. Three looks ("themes"):
+#   bank  the Galaxy Bank app: deep navy with a soft blue glow at the top, navy cards, a blue balance card,
+#         round quick actions, a blue sign-in style button
+#   biz   the Galaxy Business app: near-black charcoal, charcoal cards, pink accents, a white pill button
+#   site  everything else (Community, Government, GPS, Delivery, Camera, Notes): the website's navy and #2457eb
+# Textures: gsmp_app_<theme>_win (the whole phone: bezel + background), gsmp_ap_<theme>_<part> (cards in three
+# pieces so a card can hold any number of lines, buttons, tabs), gsmp_ag_<glyph> (white line glyphs, tinted in the
+# UI) and gsmp_app_<app>_tile (home screen icons: the real app icons where an app has one).
+APP_THEMES = {
+    "bank": dict(top=(26, 40, 92), bg=(11, 14, 26), card=(22, 27, 54), edge=(40, 48, 92), hero=((40, 56, 132), (24, 30, 70)),
+                 hero_edge=(62, 76, 150), accent=(79, 107, 255), quick=(30, 44, 118), tab_on=(30, 40, 96),
+                 primary=((61, 170, 244), (33, 73, 221)), hover=(34, 40, 78)),
+    "biz": dict(top=(14, 13, 22), bg=(14, 13, 22), card=(23, 22, 33), edge=(43, 42, 58), hero=((23, 22, 33), (23, 22, 33)),
+                hero_edge=(43, 42, 58), accent=(255, 92, 146), quick=(58, 28, 46), tab_on=(62, 26, 44),
+                primary=((245, 245, 250), (245, 245, 250)), hover=(36, 35, 50)),
+    "site": dict(top=(16, 20, 46), bg=(10, 12, 27), card=(21, 25, 51), edge=(37, 43, 77), hero=((33, 44, 104), (24, 29, 62)),
+                 hero_edge=(51, 58, 102), accent=(36, 87, 235), quick=(26, 40, 104), tab_on=(27, 36, 86),
+                 primary=((36, 87, 235), (36, 87, 235)), hover=(30, 36, 70)),
+}
+APP_GLYPHS = ["arrow-down-to-line", "arrow-up-from-line", "arrow-left-right", "send", "credit-card", "trending-up", "house",
+              "building", "file-text", "users", "plus", "settings", "briefcase", "search", "landmark", "wallet", "chart-line",
+              "message-circle", "map-pin", "package", "camera", "notebook-pen", "star", "gavel"]
+REAL_ICONS = {"bank": "bank/icon-192.png", "biz": "biz/icon-192.png", "gov": "gov/icon-192.png", "community": "img/icon-192.png"}
+HOME_ICONS = {"gps": "map-pin", "delivery": "package", "camera": "camera", "notes": "notebook-pen", "search": "search", "start": "star"}
 
 
-def app_window(app, h1, h2, body, line=None):
-    w, h, head = 48, 64, APP_HEAD
+def phone_window(name, top, bg):
+    w, h = 48, 96
     k = X * SS
     W, H = w * k, h * k
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -211,51 +218,69 @@ def app_window(app, h1, h2, body, line=None):
     b = round(2.5 * k)
     screen = Image.new("L", (W, H), 0)
     ImageDraw.Draw(screen).rounded_rectangle((b, b, W - 1 - b, H - 1 - b), radius=12.5 * k, fill=255)
-    if body is None:      # the home screen: a calm galaxy wallpaper, navy at the top to deep indigo below
-        fill = Image.new("RGBA", (1, H))
-        for y in range(H):
-            t = y / (H - 1)
-            fill.putpixel((0, y), (round(18 + 14 * t), round(22 + 4 * t), round(52 + 34 * t), 255))
-        fill = fill.resize((W, H))
-    else:
-        # calm like the real apps: the header is the background a shade lighter, with a thin line in the app's colours
-        fill = Image.new("RGBA", (W, H), body + (255,))
-        ImageDraw.Draw(fill).rectangle((0, 0, W, head * k), fill=tuple(min(255, c + 9) for c in body) + (255,))
-        band = Image.new("RGBA", (W, 1))
-        for x in range(W):
-            t = x / (W - 1)
-            band.putpixel((x, 0), tuple(round(h1[i] + (h2[i] - h1[i]) * t) for i in range(3)) + (255,))
-        fill.paste(band.resize((W, max(1, round(1.2 * k)))), (0, head * k))
-    img.paste(fill, (0, 0), screen)
+    fill = Image.new("RGBA", (1, H))
+    for y in range(H):      # the colour at the top fades into the background, like the real apps' glow
+        t = min(1.0, y / (H * 0.55))
+        fill.putpixel((0, y), tuple(round(top[i] + (bg[i] - top[i]) * t) for i in range(3)) + (255,))
+    img.paste(fill.resize((W, H)), (0, 0), screen)
     img = img.resize((w * X, h * X), Image.LANCZOS)
-    save(f"gsmp_app_{app}_win", img, (w, h), [17, head + 2, 17, 17])
+    # the middle stretches: the glow stays at the top, the bottom keeps its rounded corners
+    save(f"gsmp_app_{name}_win", img, (w, h), [17, 60, 17, 17])
+
+
+def card_pieces(name, fill, edge, grad=None, r=9):
+    full = rounded(48, 48, r, fill + (255,) if fill else None, edge + (255,), 0.6, grad=grad)
+    cut = lambda y0, y1: full.crop((0, y0 * X, 48 * X, y1 * X))
+    save(f"{name}_top", cut(0, 12), (48, 12), [12, 10, 12, 1])
+    save(f"{name}_mid", cut(18, 30), (48, 12), [12, 1, 12, 1])
+    save(f"{name}_bot", cut(36, 48), (48, 12), [12, 1, 12, 10])
+    save(name, full, (48, 48), [12, 12, 12, 12])
 
 
 def draw_apps():
-    for app, h1, h2, body, icon, ink, flat in APPS:
-        line = {"gov": ((255, 196, 64),) * 2, "camera": ((120, 124, 140),) * 2}.get(app) or ((ink, ink) if flat else (h1, h2))
-        app_window(app, line[0], line[1], body)
-        save(f"gsmp_app_{app}_icon", glyph(icon, 14 * X, (255, 255, 255, 255) if not flat or app == "home" else ink + (255,), 2.2), (14, 14))
-        # the home screen icon: a rounded square in the app's colours with its glyph, like a phone app
-        if flat:
-            tile = rounded(34, 34, 9, h1 + (255,), (255, 255, 255, 46))
-        else:
-            tile = rounded(34, 34, 9, None, grad=(h1 + (255,), h2 + (255,)))
-        g = glyph(icon, 18 * X, ink + (255,), 2.0)
-        tile.alpha_composite(g, ((34 * X - g.width) // 2, (34 * X - g.height) // 2))
+    for t, c in APP_THEMES.items():
+        phone_window(t, c["top"], c["bg"])
+        card_pieces(f"gsmp_ap_{t}_card", c["card"], c["edge"])
+        card_pieces(f"gsmp_ap_{t}_hero", None, c["hero_edge"], grad=(c["hero"][0] + (255,), c["hero"][1] + (255,)), r=9)
+        save(f"gsmp_ap_{t}_row", rounded(48, 37, 9, c["card"] + (255,), c["edge"] + (255,), 0.6), (48, 37), [12, 12, 12, 12])
+        save(f"gsmp_ap_{t}_row_hover", rounded(48, 37, 9, c["hover"] + (255,), c["accent"] + (200,), 0.6), (48, 37), [12, 12, 12, 12])
+        save(f"gsmp_ap_{t}_inrow_hover", rounded(48, 30, 7, (255, 255, 255, 16)), (48, 30), [10, 10, 10, 10])
+        save(f"gsmp_ap_{t}_quick", rounded(24, 24, 12, c["quick"] + (255,)), (24, 24))
+        save(f"gsmp_ap_{t}_quick_tile", rounded(30, 36, 8, c["card"] + (255,), c["edge"] + (255,), 0.6), (30, 36), [9, 9, 9, 9])
+        save(f"gsmp_ap_{t}_quick_tile_hover", rounded(30, 36, 8, c["hover"] + (255,), c["accent"] + (200,), 0.6), (30, 36), [9, 9, 9, 9])
+        save(f"gsmp_ap_{t}_tab_on", rounded(30, 26, 8, c["tab_on"] + (255,)), (30, 26), [9, 9, 9, 9])
+        bar = Image.new("RGBA", (16 * X, 20 * X), tuple(max(0, v - 2) for v in c["bg"]) + (255,))
+        ImageDraw.Draw(bar).rectangle((0, 0, 16 * X, max(1, X // 2)), fill=c["edge"] + (255,))     # a thin line on top
+        save(f"gsmp_ap_{t}_tabbar", bar, (16, 20), [0, 2, 0, 0])
+        p1, p2 = c["primary"]
+        save(f"gsmp_ap_{t}_primary", rounded(48, 24, 12, None, grad=(p1 + (255,), p2 + (255,))), (48, 24), [12, 12, 12, 12])
+        save(f"gsmp_ap_{t}_primary_hover", rounded(48, 24, 12, None, grad=(tuple(min(255, v + 18) for v in p1) + (255,),
+                                                                            tuple(min(255, v + 18) for v in p2) + (255,))), (48, 24), [12, 12, 12, 12])
+    phone_window("home", (24, 30, 72), (30, 24, 84))
+    for g in APP_GLYPHS:
+        save(f"gsmp_ag_{g}", glyph(g, 16 * X, (255, 255, 255, 255), 2.0), (16, 16))
+    pub = os.path.join(os.path.dirname(HERE), "public")
+    for app, path in REAL_ICONS.items():
+        ic = Image.open(os.path.join(pub, path)).convert("RGBA").resize((34 * X, 34 * X), Image.LANCZOS)
+        mask = Image.new("L", ic.size, 0)      # the same rounded corners as the other icons
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, ic.width - 1, ic.height - 1), radius=9 * X, fill=255)
+        ic.putalpha(Image.composite(ic.getchannel("A"), Image.new("L", ic.size, 0), mask))
+        save(f"gsmp_app_{app}_tile", ic, (34, 34))
+    for app, g in HOME_ICONS.items():       # apps without a real icon: the same look as the Galaxy Bank icon
+        tile = rounded(34, 34, 9, (11, 15, 44, 255), (40, 48, 92, 255), 0.6)
+        gl = glyph(g, 19 * X, (240, 243, 255, 255), 2.1)
+        tile.alpha_composite(gl, ((34 * X - gl.width) // 2, (34 * X - gl.height) // 2))
         save(f"gsmp_app_{app}_tile", tile, (34, 34))
     save("gsmp_app_hover", rounded(46, 50, 10, (255, 255, 255, 24)), (46, 50))      # behind a home screen icon
     save("gsmp_app_press", rounded(46, 50, 10, (255, 255, 255, 40)), (46, 50))
     save("gsmp_app_island", rounded(36, 10, 5, (0, 0, 0, 255)), (36, 10))           # the camera cut-out at the top
     save("gsmp_app_homebar", rounded(48, 4, 2, (255, 255, 255, 200)), (48, 4))       # the bar at the bottom (closes)
-    save("gsmp_app_homebar_hover", rounded(48, 4, 2, (255, 255, 255, 255)), (48, 4))
     st = Image.new("RGBA", (30 * X, 9 * X), (0, 0, 0, 0))                           # signal, wifi and battery
-    for i, (name, x) in enumerate((("signal", 0), ("wifi", 10), ("battery-full", 20))):
-        g = glyph(name, 9 * X, (255, 255, 255, 235), 2.4)
-        st.alpha_composite(g, (x * X, 0))
+    for name, x in (("signal", 0), ("wifi", 10), ("battery-full", 20)):
+        st.alpha_composite(glyph(name, 9 * X, (255, 255, 255, 235), 2.4), (x * X, 0))
     save("gsmp_app_status", st, (30, 9))
-    save("gsmp_app_x", rounded(16, 16, 8, (255, 255, 255, 34)), (16, 16))           # the round close button in the header
-    save("gsmp_app_x_hover", rounded(16, 16, 8, (255, 255, 255, 64)), (16, 16))
+    save("gsmp_app_x", rounded(16, 16, 8, (255, 255, 255, 30)), (16, 16))           # the round close button
+    save("gsmp_app_x_hover", rounded(16, 16, 8, (255, 255, 255, 60)), (16, 16))
     save("gsmp_app_x_glyph", glyph("x", 10 * X, (255, 255, 255, 255), 2.6), (10, 10))
 
 GLYPHS = {"play": "play", "search": "search", "servers": "map", "settings": "settings", "guide": "book-open", "help": "circle-question-mark"}

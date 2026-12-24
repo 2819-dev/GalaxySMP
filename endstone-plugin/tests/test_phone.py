@@ -174,7 +174,7 @@ ph.command(alice)
 home = alice.forms[-1]
 labels = " | ".join(b[0] for b in home.buttons)
 ok(all(a in labels for a in ("Community", "Biz", "Bank", "Delivery", "Camera", "Notes")), "home screen has the six apps")
-ok("Delivery 1" in labels and home.title.endswith(ui_app("home")), "Delivery shows orders on the way; the home screen is the phone")
+ok("Delivery 1" in labels and ui_app("home") in home.title, "Delivery shows orders on the way; the home screen is the phone")
 button(home, "Biz")[1](alice); button(home, "Bank")[1](alice)
 ok(opened[-2:] == [("biz",), ("bank",)], "Biz and Bank open the business and bank menus")
 used = types.SimpleNamespace(item=Stack(PH.PHONE_ITEM), player=alice, is_cancelled=False)

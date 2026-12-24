@@ -28,6 +28,13 @@ class Form:
         s.title, s.content, s.buttons = title, content, []
     def add_button(s, text, icon=None, on_click=None):
         s.buttons.append((text, on_click)); return s
+
+    def add_label(s, text):
+        s.__dict__.setdefault('labels', []).append(text)
+        return s
+
+    add_header = add_label
+
 endstone.level.Location = Loc
 endstone.form.ActionForm = Form
 class Modal:                         # the real one only accepts real players
