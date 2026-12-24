@@ -547,7 +547,7 @@ You get a **Police & court** notification in the bell when you're taken to court
 Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` },
   { id: "streets", group: "City life", icon: "map", title: "Streets, addresses and GPS",
     summary: "Name streets with street signs, get an address and find your way.",
-    keywords: "street sign road builder crosswalk intersection sidewalk lanes address gps navigation directions map road avenue house number apartment",
+    keywords: "traffic light stop sign speed limit speeding ticket street light street sign road builder crosswalk intersection sidewalk lanes address gps navigation directions map road avenue house number apartment",
     body: `## Street signs
 - Only admins can get a **Street Sign**, with **/street > Get a street sign** or **/give**. It can't be bought or crafted.
 - Place it on the ground. Type the street's name and pick the ending: St, Ave, Rd, Way, Ct and more, or none (like Broadway). For a corner, add the cross street.
@@ -556,12 +556,20 @@ Shared Camera photos appear on the website in **#Builds > Gallery > Camera**.` }
 
 ## Building roads (admins)
 - Type **/street** and choose **Build a road**. Hold the **Road Builder**, tap the ground where the middle of the road starts, then tap where it ends (12 to 300 blocks away).
-- Pick a size: **Side street** (5 blocks wide), **Street** (9, one lane each way) or **Main road** (19, two lanes each way, best for trucks). Then pick the sidewalk, the name and the surface. Nothing changes until you press **Build the road**.
+- Pick a size: **Side street** (5 blocks wide), **Street** (9, one lane each way) or **Main road** (19, two lanes each way, best for trucks). Then pick the sidewalk, the name, the surface, what stands at crossings, the speed limit and street lights. Nothing changes until you press **Build the road**.
 - Plants, trees and small hills in the way are cleared and dips are filled. On a slope the road climbs 1 block every 3.
 - Cross another road and you get an intersection with crosswalks and a corner sign. End at another road and you get a T-junction.
 - It won't build through plots, chests, furniture or water.
 - Roads run straight. For a turn, start a new road where the last one ended and give it its own name.
-- Changed your mind? **/street > Take away a road** puts the land back, newest road first.
+- Changed your mind? **/street > Take away a road** puts the land back, newest road first. Its signs and lights go with it.
+
+## Traffic lights and road signs
+- **Traffic lights** take turns by themselves: green, yellow, red. **Street lights** turn on when it gets dark.
+- The Road Builder adds them for you. The usual choice is traffic lights where a main road crosses, stop signs everywhere else, and a speed limit of 30, 40 or 50 km/h by road size.
+- For a road you built by hand, admins get them in **/street > Signs and lights**. Stand on the road and place it at the side: the front faces you.
+- One **Speed Limit** sign sets the limit for the whole road. Tap it to change the limit on all its signs.
+- Drive more than 10 km/h over the limit and you get a warning first. Keep going and you get a **speeding ticket**: $25, double from 20 km/h over and triple from 30. Pay or contest it in **/police**.
+- Staff change the ticket price in **/police setup > Rules** (0 turns tickets off). Officers can still fine anyone who runs a red light or a stop sign.
 
 ## Addresses
 - Plots next to a street get a house number by themselves. Change yours in the **Plot Manager > Address**, or make it **Unlisted** so GPS and the map won't show it.

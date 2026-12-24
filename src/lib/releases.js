@@ -2681,6 +2681,11 @@ Your 2026 Wrapped and your past recaps all have the new design. Watch them at ga
     title: "City building: roads in one go",
     body: "Our builders can now lay a complete road between two spots: lanes, center line, sidewalks and street signs. Roads that cross get an intersection with crosswalks and a corner sign, and roads follow gentle slopes. Expect the city streets to grow, and any plot next to a named street gets its address automatically.",
   },
+  {
+    id: "2026-12-24-traffic",
+    title: "Traffic lights, speed limits and street lights",
+    body: "City roads now have working traffic lights, stop signs, speed limit signs and street lights that turn on at night. Watch your speed: go well over the limit and you get a warning first, then a speeding ticket. You can pay it or contest it in court with /police. The guide is in Community > #Support > Help Center: Streets, addresses and GPS.",
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).

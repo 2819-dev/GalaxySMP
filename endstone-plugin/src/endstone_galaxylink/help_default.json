@@ -219,7 +219,7 @@
   },
   {
    "command": "/street",
-   "description": "Build a road between two spots, with lanes, sidewalks and street signs, or take one away again. You can also get a single street sign here. Plots along a street get an address by themselves.",
+   "description": "Build a road between two spots, with lanes, sidewalks and street signs, or take one away again. You can also get street signs, traffic lights, stop signs, speed limits and street lights here. Plots along a street get an address by themselves.",
    "example": "/street",
    "staff": true
   },
