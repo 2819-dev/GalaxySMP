@@ -2453,6 +2453,11 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
 - The phone's own apps (Bank, Biz, Community, Delivery, Government, GPS, Camera, Notes and Search) still open on the phone.
 - **Needs the update:** **GalaxyLink 2.195.0** (the icons pack stays 1.86.0).`,
   },
+  {
+    id: "2026-12-25-console-files",
+    title: "Safer server files",
+    body: `Behind the scenes, the way we manage the server's files moved into our own website. It replaces an outside tool that no longer gets security fixes. Nothing changes for you in the game.`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 

@@ -1,9 +1,9 @@
 // The server console (galaxymc.us/console, owner only). The live log and status arrive over a WebSocket from the helper on
 // the game server's machine; every button is a normal request, checked by the website and again by the helper.
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
-import { toast, copyText } from "/js/site.js";
+import { toast, copyText, iconEl } from "/js/site.js";
 
-const LATEST_HELPER = 1;                 // VERSION in /console-agent/agent.py
+const LATEST_HELPER = 2;                 // VERSION in /console-agent/agent.py
 const KEEP = 2000;
 const root = document.getElementById("console-root");
 const nice = (t) => new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -23,7 +23,7 @@ const ui = {};
 // ---------- asking the server ----------
 async function act(action, args = {}) {
   const r = await postJson("/api/console/action", { action, args });
-  if (r.job) { seen.delete(r.job); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  if (r.job && !action.startsWith("file_")) { seen.delete(r.job); window.scrollTo({ top: 0, behavior: "smooth" }); }
   return r;
 }
 const tryAct = (action, args) => act(action, args).catch((e) => toast(e.message));
@@ -174,8 +174,8 @@ function installsTab() {
         h("div", { class: "cn-row" }, btn("Upload an add-on", () => pack.click(), "primary"), pack)),
       h("section", { class: "panel" }, h("h2", { text: "Minecraft version" }), ui.endstone,
         h("div", { class: "cn-row" }, btn("Update", () => confirmAct("Update Minecraft and Endstone?", "This installs the newest version and restarts the server. Do it when Minecraft updated and players can't join any more. There's no button to go back to the version before.", "Update", "endstone")))),
-      h("section", { class: "panel" }, h("h2", { text: "Files" }), para("Settings, worlds and everything else on the server."),
-        h("div", { class: "cn-row" }, h("a", { class: "btn btn-secondary btn-sm", href: "https://files.galaxymc.us", target: "_blank", rel: "noopener", text: "Open Files" })))));
+      h("section", { class: "panel" }, h("h2", { text: "Something else?" }), para("Settings, worlds and everything else on the server are under Files."),
+        h("div", { class: "cn-row" }, btn("Open Files", () => pickTab("files"))))));
 }
 
 function backupsTab() {
@@ -217,7 +217,7 @@ function toolsTab() {
         actions: [{ label: "Cancel" }, { label: "Unlink", kind: "danger", onClick: async () => { const r = await postJson("/api/console/unlink"); toast(r.message); } }] }), "ghost"))));
 }
 
-const TABS = { console: ["Console", consoleTab], installs: ["Install", installsTab], backups: ["Backups", backupsTab], xbox: ["Xbox", xboxTab], tools: ["Tools", toolsTab] };
+const TABS = { console: ["Console", consoleTab], installs: ["Install", installsTab], files: ["Files", filesTab], backups: ["Backups", backupsTab], xbox: ["Xbox", xboxTab], tools: ["Tools", toolsTab] };
 
 function build() {
   built = true;
@@ -247,6 +247,7 @@ function pickTab(key) {
   for (const b of ui.tabs.children) b.setAttribute("aria-selected", String(b.dataset.key === key));
   for (const [k, p] of Object.entries(ui.panels)) p.hidden = k !== key;
   if (key === "backups") drawWorlds();
+  if (key === "files") openFolder(folder);
   if (key === "console") toEnd();
 }
 
@@ -309,6 +310,10 @@ function drawStatus() {
       x.exists ? btn("Update and restart it", () => tryAct("xbox")) : null,
       x.exists ? btn("Use another account", () => confirmAct("Sign in with another account?", "The account it uses now is forgotten, and you get a code to sign in with a different one.", "Continue", "xbox", { fresh: true }, "primary"), "ghost") : null));
   });
+  redraw("oldfiles", [status.version, status.oldFiles], () => {
+    ui.oldFiles.hidden = !status.oldFiles;
+    if (tab === "files") openFolder(folder);
+  });
   const old = status.version < LATEST_HELPER;
   ui.helper.textContent = `The helper on your server is ${old ? "out of date" : "up to date"}.${link?.linkedAt ? ` Linked on ${nice(link.linkedAt)}.` : ""}`;
   ui.helperBtn.hidden = !old;
@@ -331,6 +336,7 @@ function drawJobs() {
         j.code ? h("span", { class: "cn-code", text: j.code }) : null,
         h("div", { class: "cn-row" }, h("a", { class: "btn btn-primary", href: /^https:\/\//.test(j.link || "") ? j.link : "https://www.microsoft.com/link", target: "_blank", rel: "noopener", text: "Open the sign-in page" }),
           j.code ? btn("Copy the code", () => copyText(j.code), "secondary", false) : null)) : null,
+      j.file ? h("div", { class: "cn-row", style: "margin-top:12px" }, h("a", { class: "btn btn-primary btn-sm", href: fileUrl(j.file), download: j.file.name, text: "Save the file" })) : null,
       j.lines.length ? out : null);
   }));
 }
@@ -360,6 +366,179 @@ function drawAll() {
   drawStatus(); drawJobs();
 }
 
+// ---------- files ----------
+const PART = 32 * 1024 * 1024, BIGGEST = 2 * 1024 ** 3;
+const TEXT_FILE = /\.(txt|json|properties|toml|ya?ml|cfg|conf|ini|md|log|lang|js|py|csv|xml|mcfunction)$/i;
+let folder = "", trash = [];
+const join = (dir, name) => (dir ? `${dir}/${name}` : name);
+const ask = async (action, args) => (await act(action, args)).data;
+
+function filesTab() {
+  const pick = h("input", { type: "file", multiple: true, hidden: true });
+  pick.addEventListener("change", () => { const files = [...pick.files]; pick.value = ""; sendFiles(files); });
+  ui.crumbs = h("nav", { class: "cn-crumbs", "aria-label": "Folder" });
+  ui.files = h("ul", { class: "cn-list cn-files" });
+  ui.sending = h("p", { class: "text-2", role: "status", hidden: true });
+  ui.fileTools = h("div", { class: "cn-row" }, btn("Upload", () => pick.click(), "primary"), pick, btn("New folder", newFolder), btn("New file", () => editor(null)), btn("Trash", trashDialog, "ghost"));
+  ui.oldFiles = h("section", { class: "panel", hidden: true }, h("h2", { text: "Remove the old Files site" }),
+    para("files.galaxymc.us isn't getting security fixes any more, and this page replaces it. Try an upload and a download here first. Your own files stay."),
+    h("div", { class: "cn-row" }, btn("Remove the old site", () => confirmAct("Remove the old Files site?", "files.galaxymc.us stops working and its program is removed from the server. The game keeps running and none of your files are deleted.", "Remove", "old_files_remove"))));
+  const box = h("section", { class: "panel" }, ui.crumbs, ui.fileTools, ui.sending, ui.files);
+  box.addEventListener("dragover", (e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); });
+  box.addEventListener("drop", (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); sendFiles([...e.dataTransfer.files]); } });
+  return h("div", { class: "cn-stack" }, box, ui.oldFiles);
+}
+
+async function openFolder(path) {
+  if (!ui.files || !link?.online || !status) return;
+  if (status.version < 2) {
+    ui.fileTools.hidden = true;
+    ui.files.replaceChildren(h("li", {}, h("div", { text: "Files needs a small update of the helper on your server. The game keeps running." }),
+      btn("Update the helper", () => act("self_update").then(() => toast("Updating. Files opens by itself in a minute.")).catch((e) => toast(e.message)), "primary")));
+    return;
+  }
+  ui.fileTools.hidden = false;
+  let d;
+  try { d = await ask("file_list", { path }); } catch (e) {
+    if (path && path === folder) { folder = ""; toast(e.message); openFolder(""); } else toast(e.message);
+    return;
+  }
+  folder = d.path; trash = d.trash;
+  const parts = folder ? folder.split("/") : [];
+  const crumb = (text, to, here) => h("button", { type: "button", text, "aria-current": here ? "true" : null, onclick: () => openFolder(to) });
+  ui.crumbs.replaceChildren(crumb("Server", "", !parts.length), ...parts.flatMap((p, i) => [h("span", { "aria-hidden": "true", text: "/" }), crumb(p, parts.slice(0, i + 1).join("/"), i === parts.length - 1)]));
+  ui.files.replaceChildren(...(d.items.length ? d.items.map((f) => h("li", {},
+    h("button", { type: "button", class: "cn-file", disabled: f.link, onclick: () => (f.dir ? openFolder(join(folder, f.name)) : fileDialog(f)) }, iconEl(f.dir ? "folder" : "file"),
+      h("span", {}, h("b", { text: f.name }), h("small", { text: f.link ? "Link" : f.dir ? "Folder" : `${size(f.size)} · ${nice(f.at)}` }))),
+    f.link ? null : btn("More", () => fileDialog(f), "ghost"))) : [h("li", {}, h("div", { class: "text-3", text: "This folder is empty." }))]));
+  if (d.more) ui.files.append(h("li", {}, h("div", { class: "text-3", text: `And ${d.more} more that aren't shown.` })));
+}
+
+function fileDialog(f) {
+  const path = join(folder, f.name);
+  let dlg;
+  const go = (text, fn, kind = "secondary") => btn(text, () => { dlg.close(); fn(); }, kind);
+  dlg = openDialog({ title: f.name, body: h("div", {}, para(f.dir ? `Folder, changed ${nice(f.at)}` : `${size(f.size)}, changed ${nice(f.at)}`),
+    h("div", { class: "cn-row", style: "margin-top:12px" },
+      f.dir ? go("Open", () => openFolder(path), "primary") : TEXT_FILE.test(f.name) || f.size < 100_000 ? go("Open and edit", () => editor(path), "primary") : null,
+      f.dir ? null : go("Download", () => startDownload(path)),
+      go("Rename or move", () => moveDialog(f)), go("Delete", () => openDialog({ title: `Delete ${f.name}?`, body: para(`It goes to the trash, where you can put it back for 7 days.${f.dir ? " Everything inside goes with it." : ""}`),
+        actions: [{ label: "Cancel" }, { label: "Delete", kind: "danger", onClick: async () => { await ask("file_delete", { path }); toast("Moved to the trash."); openFolder(folder); } }] }), "danger"))),
+  actions: [{ label: "Close" }] });
+}
+
+function moveDialog(f) {
+  const name = h("input", { class: "input", id: "cn-name", maxlength: 200, value: f.name }), dir = h("input", { class: "input", id: "cn-dir", maxlength: 500, value: folder, placeholder: "Empty for the main folder" });
+  openDialog({ title: "Rename or move", body: h("div", {}, field("Name", name), field("Folder", dir)), actions: [{ label: "Cancel" }, { label: "Save", kind: "primary", onClick: async () => {
+    const n = name.value.trim();
+    if (!n || n.includes("/")) throw new Error("Type a name without a slash.");
+    const to = join(dir.value.trim().replace(/^\/+|\/+$/g, ""), n);
+    if (to !== join(folder, f.name)) await ask("file_move", { path: join(folder, f.name), to });
+    openFolder(folder);
+  } }] });
+}
+function newFolder() {
+  const name = h("input", { class: "input", id: "cn-name", maxlength: 200 });
+  openDialog({ title: "New folder", body: field("Name", name), actions: [{ label: "Cancel" }, { label: "Create", kind: "primary", onClick: async () => {
+    const n = name.value.trim();
+    if (!n || n.includes("/")) throw new Error("Type a name without a slash.");
+    await ask("file_mkdir", { path: join(folder, n) }); openFolder(folder);
+  } }] });
+  name.focus();
+}
+function trashDialog() {
+  const list = trash.length ? h("ul", { class: "cn-list" }, ...trash.map((t) => h("li", {}, h("div", {}, h("b", { text: t.path }), h("div", { class: "text-3 small", text: `Deleted ${nice(t.at)}` })),
+    btn("Put back", async (e) => { e.target.disabled = true; try { await ask("file_restore", { id: t.id }); toast("It's back."); dlg.close(); openFolder(folder); } catch (err) { toast(err.message); e.target.disabled = false; } }))))
+    : para("The trash is empty.");
+  const dlg = openDialog({ title: "Trash", body: h("div", { class: "cn-stack" }, para("Deleted files stay here for 7 days."), list), actions: [{ label: "Close" }] });
+}
+
+async function editor(path) {
+  let d = { text: "", hash: null };
+  if (path) try { d = await ask("file_open", { path }); } catch (e) { toast(e.message); return; }
+  const dir = folder, name = h("input", { class: "input", id: "cn-name", maxlength: 200, placeholder: "e.g. notes.txt" });
+  // a text box always uses plain line ends: keep the file's own kind
+  const crlf = d.text.includes("\r\n");
+  const area = h("textarea", { class: "input cn-edit", "aria-label": "Text", spellcheck: "false", autocapitalize: "off", autocomplete: "off" });
+  area.value = d.text;
+  let saved = area.value;
+  const on = status?.game?.state === "active";
+  const dlg = openDialog({ title: path ? path.split("/").pop() : "New file", body: h("div", {}, path ? null : field("Name", name),
+    d.inUse && on ? h("p", { class: "note warn small", text: "The running server is using this file. Stop the server to change it." }) : on && path ? h("p", { class: "text-3 small", style: "margin:0 0 8px", text: "Most changes start working after a restart." }) : null, area),
+  actions: [{ label: "Close", onClick: () => { if (area.value !== saved && !leave) { leave = true; throw new Error("You have changes that aren't saved. Press Close again to throw them away."); } } },
+    { label: "Save", kind: "primary", onClick: async () => {
+      const text = crlf ? area.value.replace(/\n/g, "\r\n") : area.value;
+      const n = name.value.trim();
+      if (!path && (!n || n.includes("/"))) throw new Error("Type a name without a slash.");
+      if (/\.json$/i.test(path || n) && text.trim() && !anyway) try { JSON.parse(text.replace(/^\ufeff/, "")); } catch (e) { anyway = true; throw new Error(`There's a mistake in this JSON (${e.message}). Fix it, or press Save again to save it anyway.`); }
+      if (path) await ask("file_write", { path, text, hash: d.hash }); else await ask("file_write", { path: join(dir, n), text, new: true });
+      saved = area.value; toast("Saved."); openFolder(folder);
+    } }] });
+  let leave = false, anyway = false;
+  area.addEventListener("input", () => { leave = anyway = false; });
+  dlg.dialog.classList.add("cn-editor");
+  // Escape, the X and a click outside must not throw changes away
+  const careful = (e) => {
+    const out = e.type === "cancel" || e.target === dlg.dialog || e.target.closest?.(".dialog-head .icon-btn");
+    if (out && area.value !== saved) { e.preventDefault(); e.stopImmediatePropagation(); dlg.dialog.querySelector(".form-error").textContent = "You have changes that aren't saved. Save them, or press Close."; }
+  };
+  dlg.dialog.addEventListener("cancel", careful, true); dlg.dialog.addEventListener("click", careful, true);
+}
+
+// Uploads go in parts, one file after the other.
+let sending = false;
+async function sendFiles(files) {
+  if (sending) { toast("Wait until the other upload is done."); return; }
+  const dir = folder, say = (t) => { ui.sending.hidden = !t; ui.sending.textContent = t; };
+  sending = true;
+  try {
+    for (const f of files) {
+      if (f.size > BIGGEST) throw new Error(`${f.name} is too big (2 GB at most).`);
+      const there = (await ask("file_list", { path: dir })).items.find((x) => x.name === f.name);
+      if (there?.dir) throw new Error(`There's a folder called ${f.name}.`);
+      if (there && !await sure(`Replace ${f.name}?`, "There's already a file with that name. The one on the server is replaced for good.", "Replace")) continue;
+      const parts = Math.max(1, Math.ceil(f.size / PART));
+      let id = null;
+      for (let n = 0; n < parts; n++) {
+        say(`Uploading ${f.name}: ${Math.round((n / parts) * 100)}%. Keep this page open.`);
+        for (let tries = 0; ; tries++) {
+          const res = await fetch(`/api/console/upload?part=${n}${id ? `&id=${id}` : ""}`, { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream" }, body: f.slice(n * PART, (n + 1) * PART) }).catch(() => null);
+          const r = await res?.json().catch(() => null);
+          if (res?.ok && r) { id = r.file; break; }
+          if (tries === 3 || (res && res.status < 500)) throw new Error(r?.error || "The upload was cut off. Try again.");
+          await new Promise((ok) => setTimeout(ok, 2000 * (tries + 1)));
+        }
+      }
+      say(`Saving ${f.name} on the server.`);
+      const r = await act("file_put", { file: id, parts, size: f.size, path: join(dir, f.name), replace: Boolean(there) });
+      const end = await finished(r.job);
+      if (end.state !== "done") throw new Error(end.note);
+      seen.add(end.id); drawJobs();
+      toast(`${f.name} is uploaded.`);
+    }
+  } catch (e) { toast(e.message); }
+  sending = false; say(""); openFolder(folder);
+}
+const sure = (title, text, label) => new Promise((done) => {
+  const d = openDialog({ title, body: para(text), actions: [{ label: "Cancel" }, { label, kind: "danger", onClick: () => done(true) }] });
+  d.dialog.addEventListener("close", () => done(false));
+});
+// a job's end, also when it was already over before we started waiting
+const ends = new Map();
+const finished = (id) => (jobs.files?.id === id && jobs.files.state !== "running" ? Promise.resolve(jobs.files) : new Promise((done) => ends.set(id, done)));
+const wanted = new Set();           // downloads asked for on this page: they start by themselves
+const fileUrl = (f) => `/api/console/download?id=${encodeURIComponent(f.id)}&parts=${f.parts}&name=${encodeURIComponent(f.name)}`;
+async function startDownload(path) {
+  const r = await tryAct("file_get", { path });
+  if (!r?.job) return;
+  wanted.add(r.job);
+  finished(r.job).then(jobEnded);          // a small file can be ready before this line runs
+}
+function jobEnded(j) {
+  ends.get(j.id)?.(j); ends.delete(j.id);
+  if (j.file && wanted.delete(j.id)) { const a = h("a", { href: fileUrl(j.file), download: j.file.name }); document.body.append(a); a.click(); a.remove(); }
+}
+
 // ---------- the connection ----------
 let wait = 1000;
 function connect() {
@@ -377,7 +556,7 @@ function connect() {
       for (const j of m.jobs) if (j.state !== "running" && Date.now() - j.at > 10 * 60e3) seen.add(j.id);
       drawAll(); if (built) drawLog();
     } else if (m.type === "log") { if (built) addLines(m.lines.map(parse)); else lines.push(...m.lines.map(parse)); }
-    else if (m.type === "job") { jobs[lane(m.job)] = m.job; drawAll(); if (m.job.kind === "db_save" && m.job.state === "done") toast("Copy saved."); }
+    else if (m.type === "job") { jobs[lane(m.job)] = m.job; drawAll(); if (m.job.state !== "running") jobEnded(m.job); if (m.job.kind === "db_save" && m.job.state === "done") toast("Copy saved."); }
   };
   ws.onclose = () => {
     clearInterval(beat);
@@ -390,7 +569,7 @@ function connect() {
     wait = Math.min(wait * 2, 30_000);
   };
 }
-const lane = (j) => (j.kind.startsWith("xbox") ? "xbox" : "game");
+const lane = (j) => (j.kind.startsWith("xbox") ? "xbox" : j.kind.startsWith("file_") ? "files" : "game");
 
 (async () => {
   const me = await getJson("/api/me").catch(() => null);

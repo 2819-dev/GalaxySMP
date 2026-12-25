@@ -198,6 +198,9 @@ const routes = [
   ["POST", "/api/console/unlink", (req, env) => serverconsole.unlink(req, env)],
   ["POST", "/api/console/action", (req, env) => serverconsole.action(req, env)],
   ["PUT", "/api/console/upload", (req, env, ctx, url) => serverconsole.upload(req, env, ctx, url)],
+  ["GET", "/api/console/download", (req, env, ctx, url) => serverconsole.download(req, env, ctx, url)],
+  ["PUT", "/api/plugin/console/file", (req, env, ctx, url) => serverconsole.fileIn(req, env, ctx, url)],
+  ["DELETE", "/api/plugin/console/file", (req, env, ctx, url) => serverconsole.fileDone(req, env, ctx, url)],
   ["GET", "/api/plugin/console/ws", (req, env) => serverconsole.agentConnect(req, env)],
   ["POST", "/api/plugin/console/pair", (req, env) => serverconsole.pair(req, env)],
   ["GET", "/api/plugin/console/file", (req, env, ctx, url) => serverconsole.file(req, env, ctx, url)],
@@ -677,7 +680,8 @@ export default {
       ctx.waitUntil(ensureSchema(env).then(() => import("./routes/playerevents.js")).then((m) => m.tick(env)).catch((e) => console.error("player events failed", e)));
       ctx.waitUntil(ensureSchema(env).then(() => import("./routes/leagues.js")).then((m) => m.tick(env)).catch((e) => console.error("leagues failed", e)));
       ctx.waitUntil(ensureSchema(env).then(() => import("./routes/fishing.js")).then((m) => m.tick(env)).catch((e) => console.error("fishing tournaments failed", e)));
-    } else ctx.waitUntil(notifyRoutes.daily(env, event.cron).catch((e) => console.error("daily notifications failed", e)));
+    } else ctx.waitUntil(serverconsole.cleanUp(env).catch((e) => console.error("console clean-up failed", e)));
+    if (event.cron !== "*/5 * * * *") ctx.waitUntil(notifyRoutes.daily(env, event.cron).catch((e) => console.error("daily notifications failed", e)));
   },
 
   async fetch(request, env, ctx) {

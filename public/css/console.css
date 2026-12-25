@@ -52,6 +52,17 @@
 .cn-list li > div { min-width: 0; overflow-wrap: anywhere; }
 .cn-list img { width: 28px; height: 28px; border-radius: 6px; image-rendering: pixelated; flex: none; }
 .cn-list .cn-who { display: flex; align-items: center; gap: 8px; }
+.cn-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; color: var(--text-3); }
+.cn-crumbs button { min-height: 36px; padding: 0 6px; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.cn-crumbs button[aria-current] { color: var(--text); }
+.cn-files li { padding: 2px 4px 2px 2px; }
+.cn-file { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cn-file[disabled] { cursor: default; opacity: .6; }
+.cn-file .ic { flex: none; width: 22px; color: var(--accent-text); }
+.cn-file b, .cn-file small { display: block; overflow-wrap: anywhere; }
+.cn-file small { color: var(--text-3); font-size: .8rem; }
+dialog.cn-editor { width: min(960px, calc(100vw - 24px)); max-width: none; }
+textarea.input.cn-edit { width: 100%; height: 55vh; resize: vertical; font: 13px/1.55 var(--mono); white-space: pre; overflow: auto; tab-size: 2; }
 .cn-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 
 .cn-job pre { max-height: 220px; overflow: auto; margin: 10px 0 0; padding: 10px; border-radius: 8px; background: #070914; color: #d5d9ee; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -69,8 +80,7 @@
 }
 @media (max-width: 520px) {
   .cn-page .panel:not(.cn-term) { padding: 14px; }
-  .cn-tabs { gap: 4px; }
-  .cn-tabs button { flex: 1 0 auto; padding: 0 9px; font-size: .88rem; }
+  .cn-tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
   .cn-meters { gap: 10px; }
   .cn-meter { font-size: .78rem; }
   .cn-log { font-size: 12px; padding: 8px; height: 50vh; }

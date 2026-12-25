@@ -106,7 +106,7 @@ export class ServerConsole extends DurableObject {
       });
       this.waiting.delete(id);
       if (!answer) return reply({ ok: false, error: "The server didn't answer. It may still be doing it, so check the log before you try again." }, 504);
-      return answer.ok ? reply({ ok: true, job: answer.job || null }) : reply({ ok: false, error: answer.message || "That didn't work." }, 409);
+      return answer.ok ? reply({ ok: true, job: answer.job || null, data: answer.data || null }) : reply({ ok: false, error: answer.message || "That didn't work." }, 409);
     }
     return reply({ ok: false, error: "Not found." }, 404);
   }

@@ -31,6 +31,8 @@
 - `/console` (also console.galaxymc.us), owner only: `public/js/console.js`, `src/routes/serverconsole.js`, Durable Object `src/console/hub.js`.
   It talks to a helper on the game server's machine (`public/console-agent/agent.py`, service `galaxysmp-console`, runs as root), not to the
   plugin, so it works while the game is off. The helper only does the actions in its `ACTIONS` list: never add a general shell.
+- Files (the Files tab, replaced File Browser, which is archived): `agent.py fs` runs as the game's user, only inside the server folder, never
+  through links. Deleting goes to `/srv/galaxysmp/trash` for 7 days. The world and `*.db` files can't be changed while the game is on.
 - Changed the helper? Raise `VERSION` in agent.py and `LATEST_HELPER` in console.js: the console then shows "Update the helper" under Tools.
 - The helper runs the `gsmp-*` tools from `server-setup/setup.sh` and looks for lines they print ("Done.", "Server started."), so keep those.
 

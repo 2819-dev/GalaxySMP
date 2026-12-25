@@ -8,10 +8,10 @@ the website: no port is opened here.
 It is NOT a remote shell. The website can only ask for the actions in ACTIONS below, and every value is checked here
 again. The only free text is a Minecraft server command, which is written to the game's console as one line.
 """
-import asyncio, collections, json, os, re, shlex, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.request, zipfile
+import asyncio, collections, hashlib, json, os, re, secrets, shlex, shutil, stat, subprocess, sys, tempfile, time, urllib.error, urllib.request, zipfile
 from pathlib import Path
 
-VERSION = 1
+VERSION = 2
 SITE = os.environ.get("GSMP_SITE", "https://galaxymc.us")
 BASE = Path(os.environ.get("GSMP_BASE", "/srv/galaxysmp"))
 SERVER = BASE / "server"
@@ -21,6 +21,29 @@ SVC_USER = "galaxysmp"
 GAME, XBOX = "galaxysmp", "galaxysmp-xbox"
 UA = f"GalaxySMP-Console/{VERSION}"
 MAX_FILE = 95 * 1024 * 1024
+PART, FILE_MAX = 32 * 1024 * 1024, 2 * 1024 ** 3
+FILES_UNIT = Path(os.environ.get("GSMP_UNITS", "/etc/systemd/system")) / "galaxysmp-files.service"
+
+# Caddy is only removed when it serves nothing but files.galaxymc.us. SSH and the Minecraft ports aren't touched.
+OLD_FILES = """
+systemctl disable --now galaxysmp-files 2>/dev/null
+rm -f /etc/systemd/system/galaxysmp-files.service /srv/galaxysmp/filebrowser.db /root/galaxysmp-files-password.txt
+rm -f "$(command -v filebrowser || echo /usr/local/bin/filebrowser)"
+systemctl daemon-reload
+echo "The old Files program is removed."
+if [ -f /etc/caddy/Caddyfile ] && [ "$(grep -cE '^[^[:space:]#}].*[{]' /etc/caddy/Caddyfile)" = 1 ] && grep -q '^files.galaxymc.us [{]' /etc/caddy/Caddyfile; then
+  systemctl disable --now caddy 2>/dev/null
+  DEBIAN_FRONTEND=noninteractive apt-get -y -q purge caddy >/dev/null 2>&1 </dev/null
+  rm -f /etc/apt/sources.list.d/caddy-stable.list /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  ufw delete allow 80/tcp >/dev/null 2>&1; ufw delete allow 443/tcp >/dev/null 2>&1
+  echo "Its web server is removed and its ports are closed."
+fi
+true
+"""
+
+
+def old_files():
+    return FILES_UNIT.exists()
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[@-Z\\-_]")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -110,7 +133,7 @@ def details():
     return {"plugins": [{"name": f.name, "size": f.stat().st_size, "at": int(f.stat().st_mtime * 1000)} for f in sorted((SERVER / "plugins").glob("*.whl"))],
             "oldPlugins": [f.name for f in sorted((BASE / "plugins-old").glob("*.whl"), key=lambda f: -f.stat().st_mtime) if not (SERVER / "plugins" / f.name).exists()][:6],
             "copies": economy_copies(), "badCopies": len(list((BASE / "db-hourly" / "bad").glob("*.db"))),
-            "endstone": endstone.name.split("-")[1] if endstone else None}
+            "oldFiles": old_files(), "endstone": endstone.name.split("-")[1] if endstone else None}
 
 
 # ---------- jobs: one at a time for the game server, and one for the Xbox sign-in ----------
@@ -118,12 +141,264 @@ class Job:
     def __init__(self, kind, title):
         self.id, self.kind, self.title = os.urandom(6).hex(), kind, title
         self.state, self.lines, self.note, self.link, self.code = "running", [], "", None, None
-        self.cancelable, self.cancel = False, asyncio.Event()
+        self.cancelable, self.cancel, self.file = False, asyncio.Event(), None
         self.at = int(time.time() * 1000)
 
     def out(self):
         return {"id": self.id, "kind": self.kind, "title": self.title, "state": self.state, "lines": self.lines[-200:], "note": self.note,
-                "link": self.link, "code": self.code, "cancelable": self.cancelable, "at": self.at}
+                "link": self.link, "code": self.code, "cancelable": self.cancelable, "file": self.file, "at": self.at}
+
+
+# ---------- files ----------
+# Everything here runs in a separate process as the game's own user ("agent.py fs"), never as root, and only inside the
+# server folder: no "..", and nothing that goes through a link.
+TEXT_MAX = 400_000
+TRASH_DAYS = 7
+IN_USE = re.compile(r"worlds/[^/]+/(db(/.*)?|level\.dat.*)|(.*/)?[^/]+\.db(-wal|-shm|-journal)?|bedrock_server[^/]*")
+
+
+def fs_path(rel, exists=True):
+    rel = str(rel or "").strip("/")
+    parts = rel.split("/") if rel else []
+    if any(p in ("", ".", "..") or len(p.encode()) > 255 or CONTROL.search(p) for p in parts):
+        raise Refused("That name can't be used.")
+    root = SERVER.resolve()
+    path = root.joinpath(*parts)
+    here = path if exists else path.parent
+    if here.resolve() != here or path.is_symlink():
+        raise Refused("That's a link to somewhere else, so it can't be opened here.")
+    if exists and not path.exists():
+        raise Refused("That isn't there any more. Refresh the list.")
+    if not exists and not path.parent.is_dir():
+        raise Refused("That folder doesn't exist.")
+    return path
+
+
+def fs_rel(path):
+    return path.relative_to(SERVER.resolve()).as_posix()
+
+
+def fs_in_use(path):
+    """Is this (or anything inside it) a file the running game writes to?"""
+    if IN_USE.fullmatch(fs_rel(path)):
+        return True
+    if path.is_dir():
+        for d, dirs, files in os.walk(path):
+            if any(IN_USE.fullmatch(fs_rel(Path(d) / n)) for n in dirs + files):
+                return True
+    return False
+
+
+def fs_guard(a, *paths):
+    if a.get("on") and any(p != SERVER.resolve() and fs_in_use(p) for p in paths):
+        raise Refused("The running server is using this, so changing it now would damage it. Stop the server first.")
+
+
+def fs_read(path):
+    with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise Refused("That isn't a file.")
+        if st.st_size > TEXT_MAX:
+            raise Refused("That file is too big to edit here. Download it instead.")
+        return f.read(TEXT_MAX + 1)
+
+
+def fs_place(tmp, path):
+    if path.exists():
+        shutil.copymode(path, tmp)
+    else:
+        os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def fs_trash(path):
+    """Moves something to the trash, where it can be put back for a week."""
+    slot = BASE / "trash" / f"{int(time.time())}-{os.urandom(4).hex()}"
+    slot.mkdir(parents=True, mode=0o700)
+    (slot / "info.json").write_text(json.dumps({"path": fs_rel(path), "at": int(time.time() * 1000), "dir": path.is_dir()}))
+    os.rename(path, slot / "item")
+
+
+def fs_trash_list():
+    out = []
+    for info in (BASE / "trash").glob("*/info.json"):
+        try:
+            d = json.loads(info.read_text())
+        except (OSError, ValueError):
+            continue
+        if time.time() * 1000 - d["at"] > TRASH_DAYS * 86400e3:
+            shutil.rmtree(info.parent, ignore_errors=True)
+        else:
+            out.append({"id": info.parent.name, **d})
+    return sorted(out, key=lambda d: -d["at"])
+
+
+def fs_list(a):
+    path = fs_path(a.get("path"))
+    if not path.is_dir():
+        raise Refused("That isn't a folder.")
+    items = []
+    for e in os.scandir(path):
+        try:
+            st = e.stat(follow_symlinks=False)
+        except OSError:
+            continue
+        items.append({"name": e.name, "dir": e.is_dir(follow_symlinks=False), "link": e.is_symlink(), "size": st.st_size, "at": int(st.st_mtime * 1000)})
+    items.sort(key=lambda i: (not i["dir"], i["name"].lower()))
+    return {"path": fs_rel(path) if path != SERVER.resolve() else "", "items": items[:1500], "more": max(0, len(items) - 1500), "trash": fs_trash_list()[:50]}
+
+
+def fs_open(a):
+    path = fs_path(a.get("path"))
+    data = fs_read(path)
+    try:
+        if b"\0" in data:
+            raise ValueError
+        text = data.decode("utf-8")
+    except ValueError:
+        raise Refused("That isn't a text file, so it can't be edited here. Download it instead.")
+    return {"text": text, "hash": hashlib.sha256(data).hexdigest(), "inUse": fs_in_use(path)}
+
+
+def fs_write(a):
+    data = str(a.get("text") if a.get("text") is not None else "").encode()
+    if len(data) > TEXT_MAX:
+        raise Refused("That's too much text to save here.")
+    new = a.get("new") is True
+    path = fs_path(a.get("path"), exists=not new)
+    if new and path.exists():
+        raise Refused("There's already something with that name.")
+    fs_guard(a, path)
+    if not new and hashlib.sha256(fs_read(path)).hexdigest() != a.get("hash"):
+        raise Refused("This file changed on the server after you opened it. Copy your changes, then open it again.")
+    tmp = path.with_name(f".{os.urandom(6).hex()}.part")
+    try:
+        with open(tmp, "xb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        fs_place(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return {"hash": hashlib.sha256(data).hexdigest()}
+
+
+def fs_mkdir(a):
+    path = fs_path(a.get("path"), exists=False)
+    if path.exists():
+        raise Refused("There's already something with that name.")
+    path.mkdir()
+    return {}
+
+
+def fs_move(a):
+    path, to = fs_path(a.get("path")), fs_path(a.get("to"), exists=False)
+    if path == SERVER.resolve():
+        raise Refused("That can't be moved.")
+    if to.exists():
+        raise Refused("There's already something with that name.")
+    if path in to.parents:
+        raise Refused("A folder can't be moved into itself.")
+    fs_guard(a, path, to)
+    os.rename(path, to)
+    return {}
+
+
+def fs_delete(a):
+    path = fs_path(a.get("path"))
+    if path == SERVER.resolve():
+        raise Refused("That can't be deleted.")
+    fs_guard(a, path)
+    fs_trash(path)
+    return {}
+
+
+def fs_restore(a):
+    slot = BASE / "trash" / str(a.get("id") or "-")
+    if not re.fullmatch(r"\d+-[0-9a-f]{8}", str(a.get("id"))) or not (slot / "info.json").is_file():
+        raise Refused("That isn't in the trash any more.")
+    rel = json.loads((slot / "info.json").read_text())["path"]
+    path = fs_path(rel, exists=False)
+    if path.exists():
+        raise Refused(f"There's already something at {rel}. Rename or delete that first.")
+    fs_guard(a, path)
+    os.rename(slot / "item", path)
+    shutil.rmtree(slot, ignore_errors=True)
+    return {"path": rel}
+
+
+def fs_put(a, stream):
+    """Saves an upload that arrives on stdin. It only replaces the old file once it's complete."""
+    size = int(a.get("size") or 0)
+    path = fs_path(a.get("path"), exists=False)
+    if path.is_dir():
+        raise Refused("There's a folder with that name.")
+    if path.exists() and a.get("replace") is not True:
+        raise Refused("There's already a file with that name.")
+    fs_guard(a, path)
+    if shutil.disk_usage(path.parent).free < size + 500 * 1024 * 1024:
+        raise Refused("There isn't enough free disk space for that file.")
+    tmp = path.with_name(f".{os.urandom(6).hex()}.part")
+    try:
+        got = 0
+        with open(tmp, "xb") as f:
+            while chunk := stream.read(1 << 20):
+                got += len(chunk)
+                f.write(chunk)
+            f.flush()
+            os.fsync(f.fileno())
+        if got != size:
+            raise Refused("The file didn't arrive complete. Try again.")
+        fs_place(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return {}
+
+
+def fs_cat(a):
+    """Checks a file for a download and sends it to stdout."""
+    path = fs_path(a.get("path"))
+    with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise Refused("That isn't a file.")
+        shutil.copyfileobj(f, sys.stdout.buffer, 1 << 20)
+
+
+FS = {"file_list": fs_list, "file_open": fs_open, "file_write": fs_write, "file_mkdir": fs_mkdir, "file_move": fs_move,
+      "file_delete": fs_delete, "file_restore": fs_restore}
+
+
+def fs_main():
+    """agent.py fs: one request (a line of JSON) on stdin, the answer as JSON on stdout (or the file itself, for a download)."""
+    a = json.loads(sys.stdin.buffer.readline())
+    try:
+        if a["do"] == "cat":
+            return fs_cat(a)
+        r = fs_put(a, sys.stdin.buffer) if a["do"] == "put" else FS[a["do"]](a)
+        print(json.dumps({"ok": True, **r}))
+    except Refused as e:
+        print(json.dumps({"ok": False, "message": str(e)}), file=sys.stderr if a["do"] == "cat" else sys.stdout)
+        sys.exit(3)
+    except OSError as e:
+        why = "The game's user isn't allowed to change that." if isinstance(e, PermissionError) else f"That didn't work ({e.strerror or 'the disk has a problem'})."
+        print(json.dumps({"ok": False, "message": why}), file=sys.stderr if a["do"] == "cat" else sys.stdout)
+        sys.exit(3)
+
+
+FS_CMD = ["runuser", "-u", SVC_USER, "--", sys.executable, "-I", os.path.abspath(__file__), "fs"]
+
+
+def fs_ask(a):
+    r = subprocess.run(FS_CMD, input=json.dumps(a).encode() + b"\n", capture_output=True, timeout=60, cwd="/")
+    try:
+        d = json.loads(r.stdout)
+    except ValueError:
+        print("files:", r.stderr.decode("utf-8", "replace")[-500:], flush=True)
+        raise Refused("That didn't work on the server.")
+    if not d.pop("ok"):
+        raise Refused(d["message"])
+    return d
 
 
 class Cancelled(Refused):
@@ -602,9 +877,128 @@ class Agent:
         subprocess.Popen(["systemd-run", "--collect", "--unit=galaxysmp-console-update", "bash", "-c",
                           f"set -euo pipefail; f=$(mktemp); curl -fsSL https://galaxymc.us/console/install -o \"$f\"; bash \"$f\"; rm -f \"$f\""], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+    # ----- files -----
+    async def file_args(self, a, do):
+        """The game counts as on while it's running, starting or being worked on (so nothing changes under it)."""
+        game = self.jobs.get("game")
+        on = (await asyncio.to_thread(unit, GAME))["state"] not in ("inactive", "failed") or bool(game and game.state == "running")
+        return {**{k: a.get(k) for k in ("path", "to", "text", "hash", "new", "id", "size", "replace")}, "do": do, "on": on}
+
+    def file_action(do):
+        async def go(self, a):
+            return await asyncio.to_thread(fs_ask, await self.file_args(a, do))
+        return go
+
+    def request(self, method, path, data=None):
+        return urllib.request.Request(SITE + path, data=data, method=method, headers={
+            "Authorization": f"Bearer {self.token}", "User-Agent": UA, "Content-Type": "application/octet-stream"})
+
+    async def do_file_put(self, a):
+        fid, parts, size = str(a.get("file") or ""), a.get("parts"), a.get("size")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", fid) or not isinstance(parts, int) or not 1 <= parts <= 200 or not isinstance(size, int):
+            raise Refused("That upload can't be found.")
+        args = await self.file_args(a, "put")
+
+        def move(job, loop):
+            p = subprocess.Popen(FS_CMD, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd="/")
+            try:
+                p.stdin.write(json.dumps(args).encode() + b"\n")
+                for n in range(parts):
+                    with urllib.request.urlopen(self.request("GET", f"/api/plugin/console/file?id={fid}&part={n}"), timeout=120) as r:
+                        while chunk := r.read(1 << 20):
+                            p.stdin.write(chunk)
+                    if parts > 1:
+                        job.lines = [f"{round(100 * (n + 1) / parts)}% saved on the server."]
+                        asyncio.run_coroutine_threadsafe(self.send_job(job), loop)
+            except BrokenPipeError:
+                pass                                     # it was refused: the reason is on stdout
+            except (urllib.error.URLError, OSError) as e:
+                p.communicate(timeout=60)                # it arrives too short, so the old file stays as it is
+                raise Refused(f"The file couldn't be fetched from the website ({e}).")
+            try:
+                out, err = p.communicate(timeout=300)
+            except BrokenPipeError:
+                out, err = p.stdout.read(), b""
+            try:
+                d = json.loads(out)
+            except ValueError:
+                print("files:", err.decode("utf-8", "replace")[-500:], flush=True)
+                raise Refused("The file couldn't be saved.")
+            if not d["ok"]:
+                raise Refused(d["message"])
+
+        async def work(job):
+            await asyncio.to_thread(move, job, asyncio.get_running_loop())
+            try:
+                await asyncio.to_thread(lambda: urllib.request.urlopen(self.request("DELETE", f"/api/plugin/console/file?id={fid}"), timeout=60).close())
+            except OSError:
+                pass                                     # the website clears it later by itself
+            job.lines = [f"{a.get('path')} is saved."]
+        return self.begin("files", "file_put", "Uploading a file", work)
+
+    async def do_file_get(self, a):
+        args = await self.file_args(a, "cat")
+        fid = secrets.token_urlsafe(24)
+        name = str(a.get("path") or "").rsplit("/", 1)[-1]
+
+        def move(job, loop):
+            with tempfile.TemporaryFile() as err:
+                p = subprocess.Popen(FS_CMD, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, cwd="/")
+                p.stdin.write(json.dumps(args).encode() + b"\n")
+                p.stdin.close()
+                n = total = 0
+                try:
+                    while True:
+                        chunk = p.stdout.read(PART)
+                        if not chunk and n:
+                            break
+                        if not chunk and p.wait():
+                            break
+                        total += len(chunk)
+                        if total > FILE_MAX:
+                            raise Refused("That file is too big to download here (2 GB at most).")
+                        with urllib.request.urlopen(self.request("PUT", f"/api/plugin/console/file?id={fid}&part={n}", chunk), timeout=300):
+                            pass
+                        n += 1
+                        if len(chunk) < PART:
+                            break
+                        job.lines = [f"{total >> 20} MB ready."]
+                        asyncio.run_coroutine_threadsafe(self.send_job(job), loop)
+                except (urllib.error.URLError, OSError) as e:
+                    raise Refused(f"The file couldn't be sent to the website ({e}).")
+                finally:
+                    p.stdout.close()
+                    if p.poll() is None:
+                        try:
+                            p.wait(5)
+                        except subprocess.TimeoutExpired:
+                            p.kill()
+                    p.wait()
+                if p.returncode:
+                    err.seek(0)
+                    try:
+                        raise Refused(json.loads(err.read())["message"])
+                    except ValueError:
+                        raise Refused("The file couldn't be read.")
+            return n
+
+        async def work(job):
+            parts = await asyncio.to_thread(move, job, asyncio.get_running_loop())
+            job.lines, job.file = [], {"id": fid, "name": name, "parts": parts}
+        return self.begin("files", "file_get", f"Getting {name[:80]}", work)
+
+    async def do_old_files_remove(self, a):
+        """Removes File Browser (files.galaxymc.us) and the web server that was only there for it. Your files stay."""
+        async def work(job):
+            await self.tool(job, "bash", "-c", OLD_FILES, timeout=600)
+            if old_files():
+                raise Refused("The old Files site is still there. The details are below.")
+        return self.begin("game", "old_files", "Removing the old Files site", work)
+
     ACTIONS = {"cmd": do_cmd, "start": do_start, "restart": do_restart, "stop": do_stop, "cancel": do_cancel, "check": do_check,
                "plugin": do_plugin, "plugin_back": do_plugin_back, "addon": do_addon, "db_save": do_db_save, "db_restore": do_db_restore,
-               "db_fix": do_db_fix, "endstone": do_endstone, "tools": do_tools, "xbox": do_xbox, "xbox_power": do_xbox_power, "self_update": do_self_update}
+               "db_fix": do_db_fix, "endstone": do_endstone, "tools": do_tools, "xbox": do_xbox, "xbox_power": do_xbox_power, "self_update": do_self_update,
+               "file_put": do_file_put, "file_get": do_file_get, "old_files_remove": do_old_files_remove}
 
     # ----- the connection to the website -----
     async def handle(self, msg):
@@ -630,7 +1024,8 @@ class Agent:
                 if not action:
                     raise Refused("This server's helper doesn't know that button yet. Update the helper first.")
                 args = msg.get("args")
-                reply["job"] = await action(self, args if isinstance(args, dict) else {})
+                r = await action(self, args if isinstance(args, dict) else {})
+                reply["data" if isinstance(r, dict) else "job"] = r
             except Refused as e:
                 reply.update(ok=False, message=str(e))
             except Exception as e:
@@ -646,7 +1041,7 @@ class Agent:
         while True:
             try:
                 async with websockets.connect(url, extra_headers={"Authorization": f"Bearer {self.token}", "User-Agent": UA},
-                                              max_size=1 << 20, ping_interval=25, ping_timeout=25, open_timeout=20) as ws:
+                                              max_size=1 << 22, ping_interval=25, ping_timeout=25, open_timeout=20) as ws:
                     print("connected to", SITE, flush=True)
                     self.ws, wait = ws, 2
                     await self.send({"type": "hello", "version": VERSION})
@@ -675,6 +1070,9 @@ class Agent:
         await asyncio.gather(self.follow_log(), self.flush_log(), self.watch_status(), self.connect())
 
 
+Agent.ACTIONS.update({k: Agent.file_action(k) for k in FS})
+
+
 def pair(code):
     req = urllib.request.Request(f"{SITE}/api/plugin/console/pair", data=json.dumps({"code": code}).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "User-Agent": UA})
@@ -692,7 +1090,9 @@ def pair(code):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "pair":
+    if sys.argv[1:] == ["fs"]:
+        fs_main()
+    elif len(sys.argv) == 3 and sys.argv[1] == "pair":
         pair(sys.argv[2])
     else:
         WORK.mkdir(parents=True, exist_ok=True)
