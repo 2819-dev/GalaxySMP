@@ -3,7 +3,7 @@
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { toast, copyText, iconEl } from "/js/site.js";
 
-const LATEST_HELPER = 2;                 // VERSION in /console-agent/agent.py
+const LATEST_HELPER = 3;                 // VERSION in /console-agent/agent.py
 const KEEP = 2000;
 const root = document.getElementById("console-root");
 const nice = (t) => new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });

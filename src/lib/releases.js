@@ -2458,6 +2458,11 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
     title: "Safer server files",
     body: `Behind the scenes, the way we manage the server's files moved into our own website. It replaces an outside tool that no longer gets security fixes. Nothing changes for you in the game.`,
   },
+  {
+    id: "2026-12-25-server-health-report",
+    title: "Quicker fixes for server problems",
+    body: `Behind the scenes, the game server now sends us a short private health report every few minutes, so problems can be noticed and fixed sooner. Your chat messages are not part of it. Nothing changes for you in the game.`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 

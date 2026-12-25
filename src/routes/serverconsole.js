@@ -4,6 +4,7 @@
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";
 import { randomToken } from "../lib/crypto.js";
+import { buildReport } from "../lib/serverreport.js";
 import { requireOwner } from "./servercontrol.js";
 
 const stub = (env) => env.CONSOLE.get(env.CONSOLE.idFromName("main"));
@@ -85,6 +86,14 @@ export async function cleanUp(env) {
   const old = await env.RECORDINGS.list({ prefix: PREFIX });
   const keys = old.objects.filter((o) => Date.now() - o.uploaded.getTime() > 6 * 3600e3).map((o) => o.key);
   if (keys.length) await env.RECORDINGS.delete(keys);
+}
+
+// Every 5 minutes: the private server report (one row, no public page shows it). Nothing is saved until a server is linked.
+export async function saveReport(env) {
+  const { link: l, snap } = await (await ask(env, "/report")).json();
+  if (!l.linked) return;
+  const report = JSON.stringify(buildReport(l, snap));
+  await getDb(env)`INSERT INTO server_report (id, at, report) VALUES (1, now(), ${report}::jsonb) ON CONFLICT (id) DO UPDATE SET at = now(), report = EXCLUDED.report`;
 }
 
 // PUT /api/console/upload?id=&part= (raw bytes) -> { file }. The first part has no id and gets one.

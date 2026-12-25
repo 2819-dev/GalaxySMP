@@ -94,6 +94,16 @@ export class ServerConsole extends DurableObject {
       this.toViewers(await this.state());
       return reply({ ok: true });
     }
+    if (path === "/report") {      // a read-only look for the private server report (src/lib/serverreport.js)
+      const agent = this.agent(), id = `report-${randomToken(9)}`;
+      const snap = agent && await new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(null), 10_000);
+        this.waiting.set(id, (m) => { clearTimeout(timer); resolve(m); });
+        this.send(agent, { type: "snapshot", to: id });
+      });
+      this.waiting.delete(id);
+      return reply({ ok: true, link: await this.state(), snap: snap || null });
+    }
     if (path === "/do") {
       const agent = this.agent();
       if (!agent) return reply({ ok: false, error: "The server isn't connected to the website right now." }, 409);
@@ -116,6 +126,7 @@ export class ServerConsole extends DurableObject {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (m.type === "reply") this.waiting.get(m.id)?.(m);
+    else if (m.type === "snapshot" && this.waiting.has(m.to)) this.waiting.get(m.to)(m);
     else if (m.type === "snapshot") {
       const viewer = this.viewers().find((v) => v.deserializeAttachment()?.id === m.to);
       if (viewer) this.send(viewer, m);

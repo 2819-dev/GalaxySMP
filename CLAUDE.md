@@ -33,6 +33,10 @@
   plugin, so it works while the game is off. The helper only does the actions in its `ACTIONS` list: never add a general shell.
 - Files (the Files tab, replaced File Browser, which is archived): `agent.py fs` runs as the game's user, only inside the server folder, never
   through links. Deleting goes to `/srv/galaxysmp/trash` for 7 days. The world and `*.db` files can't be changed while the game is on.
+- Checking on the server without asking the owner: every 5 minutes a private report is saved in Neon, project GalaxySMP:
+  `SELECT at, report FROM server_report` (state, versions, errors since the last start, economy copies, recent jobs; `src/lib/serverreport.js`).
+  Past button presses: `audit_log` where action LIKE 'console.%'. Reading only: starting, stopping, restoring, installing and commands stay with
+  the owner. Never put chat, addresses or secrets in the report, and never show it on a public page.
 - Changed the helper? Raise `VERSION` in agent.py and `LATEST_HELPER` in console.js: the console then shows "Update the helper" under Tools.
 - The helper runs the `gsmp-*` tools from `server-setup/setup.sh` and looks for lines they print ("Done.", "Server started."), so keep those.
 

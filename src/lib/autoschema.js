@@ -1390,6 +1390,10 @@ export const PENDING = [
     "CREATE INDEX IF NOT EXISTS bank_contracts_build ON bank_contracts (build_job_id, stage) WHERE build_job_id IS NOT NULL",
     "INSERT INTO schema_migrations (version) VALUES ('0175_build_jobs') ON CONFLICT DO NOTHING",
   ]],
+  ["0176_server_report", [
+    "CREATE TABLE IF NOT EXISTS server_report (id integer PRIMARY KEY CHECK (id = 1), at timestamptz NOT NULL DEFAULT now(), report jsonb NOT NULL)",
+    "INSERT INTO schema_migrations (version) VALUES ('0176_server_report') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

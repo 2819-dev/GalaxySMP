@@ -11,7 +11,7 @@ again. The only free text is a Minecraft server command, which is written to the
 import asyncio, collections, hashlib, json, os, re, secrets, shlex, shutil, stat, subprocess, sys, tempfile, time, urllib.error, urllib.request, zipfile
 from pathlib import Path
 
-VERSION = 2
+VERSION = 3
 SITE = os.environ.get("GSMP_SITE", "https://galaxymc.us")
 BASE = Path(os.environ.get("GSMP_BASE", "/srv/galaxysmp"))
 SERVER = BASE / "server"
@@ -127,13 +127,34 @@ def economy_copies():
     return sorted(out, key=lambda c: -c["at"])
 
 
+def packs():
+    """The add-on packs the world loads, with their versions."""
+    out = []
+    for f in (SERVER / "worlds").glob("*/*_packs/*/manifest.json"):
+        try:
+            h = json.loads(f.read_text("utf-8-sig"))["header"]
+            out.append({"name": clean(str(h.get("name", f.parent.name)), 80), "version": ".".join(str(v) for v in h["version"]), "world": f.parents[2].name})
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return sorted(out, key=lambda p: p["name"])[:40]
+
+
+def xbox_query():
+    """Does Xbox Broadcast ask the game server for its player count? (It should be off: it crashed the old server.)"""
+    try:
+        m = re.search(r"^\s*query-server:\s*(true|false)", (BASE / "xbox" / "config.yml").read_text(), re.M)
+        return m.group(1) == "true" if m else None
+    except OSError:
+        return None
+
+
 def details():
     """Things that change rarely (read every 30 seconds while someone is watching)."""
     endstone = next(iter((BASE / "venv").glob("lib/python*/site-packages/endstone-*.dist-info")), None)
     return {"plugins": [{"name": f.name, "size": f.stat().st_size, "at": int(f.stat().st_mtime * 1000)} for f in sorted((SERVER / "plugins").glob("*.whl"))],
             "oldPlugins": [f.name for f in sorted((BASE / "plugins-old").glob("*.whl"), key=lambda f: -f.stat().st_mtime) if not (SERVER / "plugins" / f.name).exists()][:6],
             "copies": economy_copies(), "badCopies": len(list((BASE / "db-hourly" / "bad").glob("*.db"))),
-            "oldFiles": old_files(), "endstone": endstone.name.split("-")[1] if endstone else None}
+            "packs": packs(), "xboxQuery": xbox_query(), "oldFiles": old_files(), "endstone": endstone.name.split("-")[1] if endstone else None}
 
 
 # ---------- jobs: one at a time for the game server, and one for the Xbox sign-in ----------

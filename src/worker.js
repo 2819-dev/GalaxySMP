@@ -674,6 +674,7 @@ export default {
     // Local testing only (DEBUG_PUSH is set in .dev.vars, never on the live site): post the recap now.
     if (env.DEBUG_PUSH && event.cron === "recap-test") return ctx.waitUntil(import("./routes/recap.js").then((m) => m.weeklyRecap(env, true)));
     if (event.cron === "*/5 * * * *") {
+      ctx.waitUntil(ensureSchema(env).then(() => serverconsole.saveReport(env)).catch((e) => console.error("server report failed", e)));
       ctx.waitUntil(ensureSchema(env).then(() => features.tick(env)).then(() => bizCron(env)).catch((e) => console.error("5-minute jobs failed", e)));
       ctx.waitUntil(ensureSchema(env).then(() => import("./routes/towns.js")).then((m) => m.tick(env)).catch((e) => console.error("town elections failed", e)));
       ctx.waitUntil(ensureSchema(env).then(() => import("./routes/newspaper.js")).then((m) => m.tick(env)).catch((e) => console.error("newspaper failed", e)));
