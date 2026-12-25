@@ -20,11 +20,13 @@ const TYPES = {
   ".webp": "image/webp",
   ".ico": "image/x-icon",
   ".txt": "text/plain; charset=utf-8",
+  ".py": "text/plain; charset=utf-8",
+  ".sh": "text/plain; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".wav": "audio/wav",
   ".woff2": "font/woff2",
 };
-const TEXT = new Set([".html", ".css", ".js", ".json", ".svg", ".txt", ".webmanifest"]);
+const TEXT = new Set([".html", ".css", ".js", ".json", ".svg", ".txt", ".py", ".sh", ".webmanifest"]);
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {

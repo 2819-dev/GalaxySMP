@@ -26,6 +26,14 @@
   Most Active this week, trivia nights, looking for group, weekly lottery, death chests (keep inventory is on),
   duels, weekly quests, rules quiz, top messages of the week, community achievements in the Achievements list, clips (30-second moments from podcasts/videos), /inbox in game, economy overview in the Control Panel, Spleef minigame, fishing contests, map time-lapse, team territories on the map, event servers appearing on the Main Menu automatically from the Events calendar, requiring two-step sign-in for staff, opening the website automatically at the lock-screen countdown time (the owner unlocks it by hand), Family Mode (parent accounts with play-time and spending limits), daily rotation bonus (one activity pays double each day), server-wide shared goals, meteor showers (random world events are OK, just not that), emotes/gestures, rating towns and shops, website mini games (daily trivia or prediction games). The owner wants the site to be mainly chat plus tools (Biz, Bank). Add to this list whenever the owner says no.
 
+## Server console
+
+- `/console` (also console.galaxymc.us), owner only: `public/js/console.js`, `src/routes/serverconsole.js`, Durable Object `src/console/hub.js`.
+  It talks to a helper on the game server's machine (`public/console-agent/agent.py`, service `galaxysmp-console`, runs as root), not to the
+  plugin, so it works while the game is off. The helper only does the actions in its `ACTIONS` list: never add a general shell.
+- Changed the helper? Raise `VERSION` in agent.py and `LATEST_HELPER` in console.js: the console then shows "Update the helper" under Tools.
+- The helper runs the `gsmp-*` tools from `server-setup/setup.sh` and looks for lines they print ("Done.", "Server started."), so keep those.
+
 ## Partner kit (Network Servers)
 
 - `/partner` page + Control Panel > Join requests > Partners (`src/routes/partners.js`). Replies to applicants always show as "Staff".

@@ -63,6 +63,7 @@ import * as b2b from "./routes/b2b.js";
 import * as joinreq from "./routes/joinrequests.js";
 import * as partners from "./routes/partners.js";
 import * as serverctl from "./routes/servercontrol.js";
+import * as serverconsole from "./routes/serverconsole.js";
 import * as feed from "./routes/feed.js";
 import * as team from "./routes/team.js";
 import * as helpcenter from "./routes/helpcenter.js";
@@ -82,6 +83,7 @@ export { CommunityHub } from "./chat/hub.js";
 export { VoiceHub } from "./voice/hub.js";
 export { CallHub } from "./calls/hub.js";
 export { StreamRoom } from "./streams/room.js";
+export { ServerConsole } from "./console/hub.js";
 
 // Each entry: [method, path, handler]. A path segment like ":id" matches any value.
 const routes = [
@@ -191,6 +193,14 @@ const routes = [
   ["GET", "/api/feed/:id/comments", feed.listComments],
   ["POST", "/api/feed/:id/comments", feed.addComment],
   ["POST", "/api/feed/:id/delete", feed.deletePost],
+  ["GET", "/api/console/ws", (req, env, ctx, url) => serverconsole.watch(req, env, ctx, url)],
+  ["POST", "/api/console/link", (req, env) => serverconsole.link(req, env)],
+  ["POST", "/api/console/unlink", (req, env) => serverconsole.unlink(req, env)],
+  ["POST", "/api/console/action", (req, env) => serverconsole.action(req, env)],
+  ["PUT", "/api/console/upload", (req, env, ctx, url) => serverconsole.upload(req, env, ctx, url)],
+  ["GET", "/api/plugin/console/ws", (req, env) => serverconsole.agentConnect(req, env)],
+  ["POST", "/api/plugin/console/pair", (req, env) => serverconsole.pair(req, env)],
+  ["GET", "/api/plugin/console/file", (req, env, ctx, url) => serverconsole.file(req, env, ctx, url)],
   ["GET", "/api/panel/server-control", (req, env) => serverctl.getServerControl(req, env)],
   ["GET", "/api/panel/potm", (req, env, ctx, url) => import("./routes/potm.js").then((m) => m.getPotm(req, env, ctx, url))],
   ["POST", "/api/panel/potm", (req, env) => import("./routes/potm.js").then((m) => m.savePotmPanel(req, env))],
@@ -681,6 +691,13 @@ export default {
     // cube.galaxymc.us (the address in the Galaxy Cube's manual) opens the Cube page on the main site, where you're signed in
     if (url.hostname.startsWith("cube.") && !url.pathname.startsWith("/api/")) {
       return Response.redirect(`https://galaxymc.us/cube${url.search}`, 302);
+    }
+    // console.galaxymc.us opens the server console on the main site, where you're signed in. It also serves the small helper
+    // that runs on the game server (also while the website is locked).
+    if (url.hostname === "console.galaxymc.us") {
+      const file = { "/install": "/console-agent/install.sh", "/agent.py": "/console-agent/agent.py" }[url.pathname];
+      if (file) return serveStatic(new Request(new URL(file, url), request));
+      return Response.redirect("https://galaxymc.us/console", 302);
     }
     // Share links for companies show a preview, then open the app
     if (/^\/share\/\d{1,12}$/.test(url.pathname)) return (await import("./routes/bizshare.js")).sharePage(request, env, url);

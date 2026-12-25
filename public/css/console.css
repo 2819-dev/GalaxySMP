@@ -1,0 +1,79 @@
+/* Server console (galaxymc.us/console, owner only) */
+.cn-page { max-width: 1240px; padding-top: 24px; padding-bottom: 40px; }
+.cn-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.cn-title h1 { margin: 0; font-size: 1.6rem; }
+.cn-stack { display: grid; gap: 14px; }
+.cn-stack > * { min-width: 0; }
+.cn-page .panel { margin: 0; padding: 18px; }
+.cn-page .panel h2 { margin: 0 0 6px; font-size: 1.1rem; }
+.cn-page .panel p { margin: 0; }
+.cn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cn-page .panel > .cn-row, .cn-page .panel > .cn-list { margin-top: 12px; }
+
+.cn-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; }
+.cn-state { display: flex; align-items: center; gap: 12px; }
+.cn-state b { display: block; font-size: 1.25rem; line-height: 1.25; }
+.cn-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--text-3); }
+.cn-dot.on { background: var(--ok); }
+.cn-dot.busy { background: var(--warn); }
+.cn-dot.off { background: var(--bad); }
+.cn-meters { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.cn-meter { font-size: .86rem; color: var(--text-2); }
+.cn-meter div { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cn-meter b { color: var(--text); font-variant-numeric: tabular-nums; }
+.cn-meter i { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.cn-meter i::after { content: ""; display: block; height: 100%; width: var(--v, 0%); background: var(--accent); }
+.cn-meter.high i::after { background: var(--bad); }
+
+.cn-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.cn-tabs button { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; }
+.cn-tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.cn-live { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; align-items: start; }
+.cn-page .cn-term { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.cn-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border-bottom: 1px solid var(--border); }
+.cn-bar .input { flex: 1 1 150px; min-width: 0; }
+.cn-bar select.input { flex: 0 1 170px; }
+.cn-logwrap { position: relative; }
+.cn-log { height: clamp(280px, 46vh, 640px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px; background: #070914; color: #d5d9ee; font: 13px/1.55 var(--mono); }
+.cn-line { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 10px; }
+.cn-line time { color: #8186ad; font-variant-numeric: tabular-nums; }
+.cn-line span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cn-line.warn span { color: #ffd479; }
+.cn-line.error span { color: #ff8b9e; }
+.cn-line.typed span { color: #7fd8ff; }
+.cn-new { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); }
+.cn-send { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
+.cn-send .input { flex: 1; min-width: 0; font-family: var(--mono); }
+.cn-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
+
+.cn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cn-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
+.cn-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.cn-list img { width: 28px; height: 28px; border-radius: 6px; image-rendering: pixelated; flex: none; }
+.cn-list .cn-who { display: flex; align-items: center; gap: 8px; }
+.cn-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+
+.cn-job pre { max-height: 220px; overflow: auto; margin: 10px 0 0; padding: 10px; border-radius: 8px; background: #070914; color: #d5d9ee; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cn-job .cn-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cn-job .cn-head h2 { margin: 0; }
+.cn-code { font: 700 1.7rem/1.2 var(--mono); letter-spacing: .08em; }
+.cn-page .cn-job .cn-signin { margin-top: 12px; display: grid; gap: 10px; justify-items: start; }
+.cn-cmd { display: block; margin: 12px 0; padding: 14px; border-radius: 10px; background: #070914; color: #d5d9ee; font: 14px/1.6 var(--mono); overflow-wrap: anywhere; user-select: all; }
+.cn-steps { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 8px; }
+
+@media (max-width: 860px) {
+  .cn-live, .cn-two { grid-template-columns: minmax(0, 1fr); }
+  .cn-top { grid-template-columns: minmax(0, 1fr); }
+  .cn-top .btn { flex: 1; }
+}
+@media (max-width: 520px) {
+  .cn-page .panel:not(.cn-term) { padding: 14px; }
+  .cn-tabs { gap: 4px; }
+  .cn-tabs button { flex: 1 0 auto; padding: 0 9px; font-size: .88rem; }
+  .cn-meters { gap: 10px; }
+  .cn-meter { font-size: .78rem; }
+  .cn-log { font-size: 12px; padding: 8px; height: 50vh; }
+  .cn-line { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 4px; }
+  .cn-line time { font-size: 11px; }
+}

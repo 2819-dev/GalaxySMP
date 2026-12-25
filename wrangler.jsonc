@@ -15,7 +15,8 @@
     { "pattern": "cube.galaxymc.us", "custom_domain": true },
     { "pattern": "biz.galaxymc.us", "custom_domain": true },
     { "pattern": "bank.galaxymc.us", "custom_domain": true },
-    { "pattern": "gov.galaxymc.us", "custom_domain": true }
+    { "pattern": "gov.galaxymc.us", "custom_domain": true },
+    { "pattern": "console.galaxymc.us", "custom_domain": true }
   ],
   "preview_urls": false,
 
@@ -39,7 +40,8 @@
       { "name": "HUB", "class_name": "CommunityHub" },
       { "name": "VOICE", "class_name": "VoiceHub" },
       { "name": "STREAMS", "class_name": "StreamRoom" },
-      { "name": "CALLS", "class_name": "CallHub" }
+      { "name": "CALLS", "class_name": "CallHub" },
+      { "name": "CONSOLE", "class_name": "ServerConsole" }
     ]
   },
   // Stage recordings (Cloudflare R2, capped at 9.5 GB in src/routes/recordings.js to stay free)
@@ -48,7 +50,8 @@
     { "tag": "v1", "new_sqlite_classes": ["CommunityHub"] },
     { "tag": "v2", "new_sqlite_classes": ["VoiceHub"] },
     { "tag": "v3", "new_sqlite_classes": ["StreamRoom"] },
-    { "tag": "v4", "new_sqlite_classes": ["CallHub"] }
+    { "tag": "v4", "new_sqlite_classes": ["CallHub"] },
+    { "tag": "v5", "new_sqlite_classes": ["ServerConsole"] }
   ],
 
   // Free built-in rate limiters (per visitor IP) for sign-in and code requests.

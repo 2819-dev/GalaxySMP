@@ -15,9 +15,15 @@ export function setupServerControl({ loaders, toast }) {
   loaders.serverctl = async () => {
     let d;
     try { d = await getJson("/api/panel/server-control"); } catch (e) { box.replaceChildren(h("p", { class: "text-3", text: e.message })); return; }
-    box.replaceChildren(lockdownPanel(d), h("div", { class: "sc-potm-slot" }), allowlistPanel(), goalPanel(), botPanel(), qotdPanel(), maintenancePanel(d), restartPanel(d), backupPanel(), kitPanel(d));
+    box.replaceChildren(consolePanel(), lockdownPanel(d), h("div", { class: "sc-potm-slot" }), allowlistPanel(), goalPanel(), botPanel(), qotdPanel(), maintenancePanel(d), restartPanel(d), backupPanel(), kitPanel(d));
     box.querySelector(".sc-potm-slot")?.replaceWith(potmPanel());
   };
+
+  // ---------- the server console (its own page) ----------
+  function consolePanel() {
+    return h("section", { class: "panel sc-card" }, h("div", { class: "sc-head" }, h("h2", { text: "Server console" }), h("a", { class: "btn btn-primary btn-sm", href: "/console", text: "Open the console" })),
+      h("p", { class: "text-2", text: "See the live log, type commands, start, stop and restart the server, and install updates. It works even when the server is off." }));
+  }
 
   // ---------- World backups ----------
   function backupPanel() {
@@ -36,7 +42,7 @@ export function setupServerControl({ loaders, toast }) {
           h("div", {}, h("b", { text: nice(b.at) }), h("span", { class: "text-3 small", text: ` · ${mb(b.size)}` })),
           h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "Restore", onclick: () => openDialog({
             title: "Put this backup back?",
-            body: h("p", { class: "text-2", style: "margin:0", text: `The world will go back to how it was on ${nice(b.at)}. The server downloads it now and swaps it in the next time it restarts (schedule a restart below, or restart from BisectHosting). The current world is kept as a copy, so nothing is lost for good.` }),
+            body: h("p", { class: "text-2", style: "margin:0", text: `The world will go back to how it was on ${nice(b.at)}. The server downloads it now and swaps it in the next time it restarts (schedule a restart below, or restart now in the server console). The current world is kept as a copy, so nothing is lost for good.` }),
             actions: [{ label: "Cancel" }, { label: "Restore", kind: "danger", onClick: () => send({ action: "restore", key: b.key }) }] }) }))))
           : h("p", { class: "text-3", text: "No backups yet. The first one is made tonight, or press Back up now." })].filter(Boolean));
     }
@@ -248,8 +254,7 @@ export function setupServerControl({ loaders, toast }) {
         h("div", {}, h("button", { class: "btn btn-primary", type: "button", text: "Schedule restart", onclick: () => save({ action: "restart", at: new Date(at.value).toISOString(), reason: reason.value }).catch((e) => toast(e.message)) }))];
     return h("section", { class: "panel sc-card" },
       h("div", { class: "sc-head" }, h("h2", { text: "Scheduled restart" }), d.restart ? h("span", { class: "sg-status planned", text: "Scheduled" }) : null),
-      h("p", { class: "text-2", text: "Players get warnings in chat and on screen 10, 5, 2 and 1 minute before, then a 10-second countdown. Then everyone is moved out and the server stops. The website shows a banner during the last 24 hours." }),
-      h("p", { class: "note warn small", text: "Your host doesn't start the server again by itself, so start it from your host after it stops." }),
+      h("p", { class: "text-2", text: "Players get warnings in chat and on screen 10, 5, 2 and 1 minute before, then a 10-second countdown. Then everyone is moved out and the server restarts. The website shows a banner during the last 24 hours." }),
       ...body);
   }
 

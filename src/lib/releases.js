@@ -2436,6 +2436,13 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
 - **No more chat-only answers:** Town, Clubs, Leagues, Warps, the Airport, Trades, the Traveling Merchant and Fishing now show a page when there's nothing yet, with what to do next.
 - **Needs the update:** **GalaxyLink 2.194.0** (the icons pack stays 1.86.0).`,
   },
+  {
+    id: "2026-12-25-server-console",
+    title: "Quicker server updates and restarts",
+    body: `Behind the scenes, the server is now run from a new console on the website.
+- **Restarts with a warning:** you see a countdown in chat before the server restarts, so you can get somewhere safe.
+- **Less waiting:** updates and fixes can be installed faster, and the server can be started again right away if something goes wrong.`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 
