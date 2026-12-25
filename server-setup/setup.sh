@@ -595,7 +595,8 @@ if [ -z "${1:-}" ]; then
 fi
 F="$1"; [ -f "$F" ] || F="$D/$1"; [ -f "$F" ] || F="$D/hourly/$1"
 [ -f "$F" ] || { echo "Not found: $1 (run gsmp dbrestore to see the list)"; exit 1; }
-[ "$(sqlite3 "file:$F?mode=ro" 'PRAGMA integrity_check' 2>&1 | head -1)" = ok ] || { echo "That copy doesn't pass its check. Pick another."; exit 1; }
+C="$(mktemp -d)"; cp -a "$F"* "$C"/ 2>/dev/null; FCHK="$(sqlite3 "$C/$(basename "$F")" 'PRAGMA integrity_check' 2>&1 | head -1)"; rm -rf -- "$C"
+[ "$FCHK" = ok ] || { echo "That copy doesn't pass its check. Pick another."; exit 1; }
 DB="$(find "$S/plugins" -name economy.db 2>/dev/null | head -1)"
 [ -n "$DB" ] || DB="$S/plugins/galaxylink/economy.db"
 echo "Restore $F"
@@ -607,7 +608,8 @@ systemctl stop galaxysmp
 for i in $(seq 1 60); do pgrep -u "$SVC_USER" -x bedrock_server >/dev/null || break; sleep 1; done
 BK="$BASE/db-backup-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$BK"; cp -a "$DB"* "$BK"/ 2>/dev/null
 rm -f -- "$DB-wal" "$DB-shm"
-cp -- "$F" "$DB"; chown "$SVC_USER:$SVC_USER" "$DB"
+R="$(mktemp -d)"; cp -a "$F"* "$R"/ 2>/dev/null; sqlite3 "$R/$(basename "$F")" ".backup '$R/restore.db'" || { echo "Couldn't read that copy. Nothing else changed; starting the server."; systemctl start galaxysmp; exit 1; }
+cp -- "$R/restore.db" "$DB"; rm -rf -- "$R"; chown "$SVC_USER:$SVC_USER" "$DB"
 echo "In place: $(sqlite3 "file:$DB?mode=ro" 'PRAGMA integrity_check' 2>&1 | head -1). The old file is kept in $BK."
 systemctl start galaxysmp && echo "Server started."
 EOF
@@ -722,7 +724,9 @@ if [ ! -f "$FB_DB" ]; then
   filebrowser config init -d "$FB_DB" >/dev/null 2>&1
   filebrowser config set -d "$FB_DB" --address 127.0.0.1 --port 8080 --root "$SERVER" --branding.name "GalaxySMP files" >/dev/null 2>&1
 fi
+FB_NEW=0
 if [ ! -s "$FB_PASS_FILE" ]; then
+  FB_NEW=1
   FB_PASS="$(python3 -c 'import secrets; a="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"; print("".join(secrets.choice(a) for _ in range(16)))')"
   if filebrowser users find owner -d "$FB_DB" >/dev/null 2>&1; then
     filebrowser users update owner --password "$FB_PASS" -d "$FB_DB" >/dev/null 2>&1
@@ -791,21 +795,32 @@ else
 fi
 
 IP="$(curl -fsS4 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
+if [ "$FB_NEW" = 1 ]; then
+  FILES_LOGIN="owner / $(cat "$FB_PASS_FILE")
+  WRITE DOWN THE FILES PASSWORD NOW. It's only shown this once (also saved in $FB_PASS_FILE)."
+else
+  FILES_LOGIN="owner / (unchanged; it's in $FB_PASS_FILE: sudo cat $FB_PASS_FILE)"
+fi
+if ls "$SERVER/plugins"/endstone_galaxylink-*.whl >/dev/null 2>&1; then
+  NEXT="GalaxyLink: $(ls "$SERVER/plugins"/endstone_galaxylink-*.whl | xargs -n1 basename | tr '\n' ' ')
+  To update it: upload the new .whl to "plugins" in Files, delete the old one, then: gsmp restart
+  Check everything with: gsmp check"
+else
+  NEXT="The server is downloading Bedrock now (about a minute).
+  Wait until the old server closes before you upload the GalaxyLink .whl
+  into the "plugins" folder: both servers would report to galaxymc.us.
+  Then restart with: gsmp restart"
+fi
 cat <<EOF
 
 =====================================================================
   GalaxySMP setup is done.
 
-  Server address : $IP   port 19132   (play.galaxymc.us once the DNS is set)
-  Files          : https://$FILES_DOMAIN   (http://$IP is NOT used)
-  Files login    : owner / $(cat "$FB_PASS_FILE")
+  Server address : $IP   port 19132   (play.galaxymc.us)
+  Files          : https://$FILES_DOMAIN
+  Files login    : $FILES_LOGIN
 
-  WRITE DOWN THE FILES PASSWORD NOW. It's also saved in $FB_PASS_FILE.
-
-  The server is downloading Bedrock now (about a minute).
-  Wait until the old server closes before you upload the GalaxyLink .whl
-  into the "plugins" folder: both servers would report to galaxymc.us.
-  Then restart with: gsmp restart
+  $NEXT
 =====================================================================
 EOF
 }
