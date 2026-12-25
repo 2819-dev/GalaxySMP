@@ -8,9 +8,9 @@
 #   - Endstone (Bedrock Dedicated Server + plugins) in /srv/galaxysmp, running all the time as the
 #     "galaxysmp" service: it starts when the VPS boots and comes back by itself if it crashes or is stopped
 #     from the website.
-#   - File Browser at https://files.galaxymc.us (behind Caddy, which gets the HTTPS certificate) so the
-#     owner can upload the GalaxyLink plugin and edit files from a phone, like the BisectHosting file manager.
-#   - A firewall (SSH, web, Bedrock 19132/19133 UDP and TCP), 2 GB of swap on small plans, automatic security updates.
+#   - Files and plugin/add-on installs go through https://galaxymc.us/console (its helper runs these gsmp tools).
+#     The old File Browser + Caddy site (files.galaxymc.us) is only kept up to date where it's still installed.
+#   - A firewall (SSH, Bedrock 19132/19133 UDP and TCP; web 80/443 only with the old file site), 2 GB of swap on small plans, automatic security updates.
 #   - The "gsmp" command: gsmp cmd <command> | log | restart | update | status | import [--test] | check
 #     (gsmp import copies the whole old BisectHosting server here over SFTP; gsmp check shows what arrived;
 #      gsmp xbox sets up Xbox Broadcast so console players can join from the Friends tab)
@@ -18,7 +18,7 @@
 # World backups are already made every night by the GalaxyLink plugin and kept on galaxymc.us,
 # so restoring the old world is done from Control Panel > Server control > Backups.
 #
-# Safe to run again: it keeps the world, settings, plugins and the File Browser password.
+# Safe to run again: it keeps the world, settings, plugins (and the old file site's password, where it still exists).
 set -Eeuo pipefail
 trap 'rc=$?; printf "\n\033[1;31mSetup stopped at line %s: %s (exit code %s).\nSend this to Claude. Running the same command again is safe.\033[0m\n" "$LINENO" "$BASH_COMMAND" "$rc" >&2' ERR
 
@@ -399,14 +399,14 @@ chmod 755 /usr/local/bin/gsmp-xbox
 # gsmp addon: installs a GalaxySMP .mcaddon (new version of the blocks / icons packs) into the world.
 cat > /usr/local/bin/gsmp-addon <<'EOF'
 #!/usr/bin/env bash
-# Installs an add-on: upload the .mcaddon (or .mcpack) at files.galaxymc.us (the top folder), then run: gsmp addon
+# Installs an add-on: upload the .mcaddon (or .mcpack) in galaxymc.us/console > Install (or Files, top folder), then run: gsmp addon
 # Each pack replaces the older copy of the same pack (same id), the world is told to load the new version,
 # and the server restarts. Players download the new pack automatically when they join.
 set -uo pipefail
 S=/srv/galaxysmp/server; SVC_USER=galaxysmp
 [ "$(id -u)" = 0 ] || { echo "Run it as: gsmp addon"; exit 1; }
 FILE="${1:-$(ls -t "$S"/*.mcaddon "$S"/*.mcpack "$S"/BDS-Addons/*.mcaddon 2>/dev/null | head -1)}"
-[ -f "$FILE" ] || { echo "No .mcaddon found. Upload it at files.galaxymc.us (the top folder), then run gsmp addon again."; exit 1; }
+[ -f "$FILE" ] || { echo "No .mcaddon found. Upload it in galaxymc.us/console > Install (or Files, top folder), then run gsmp addon again."; exit 1; }
 LEVEL="$(grep '^level-name=' "$S/server.properties" | cut -d= -f2- | tr -d '\r')"
 echo "Installing $(basename "$FILE") into the world \"$LEVEL\"..."
 systemctl stop galaxysmp
@@ -717,18 +717,22 @@ echo "economy copies : $(ls -1 /srv/galaxysmp/db-hourly/hourly/economy-*.db 2>/d
 EOF
 chmod 755 /usr/local/bin/gsmp-check
 
+# The old file manager (File Browser + Caddy at files.galaxymc.us) is kept only where it's already installed, as a fallback
+# until "Remove the old site" is pressed in galaxymc.us/console. New servers and removed ones never get it back:
+# files and add-ons go through galaxymc.us/console > Files and Install.
+OLD_SITE=0; [ -f /etc/systemd/system/galaxysmp-files.service ] && OLD_SITE=1
+FB_NEW=0; FB_PASS_FILE=/root/galaxysmp-files-password.txt
+if [ "$OLD_SITE" = 1 ]; then
 say "Installing File Browser ($FILES_DOMAIN)"
 if ! command -v filebrowser >/dev/null; then
   curl -fsSL https://raw.githubusercontent.com/filebrowser/get/master/get.sh | bash
 fi
 FB_DB="$BASE/filebrowser.db"
-FB_PASS_FILE=/root/galaxysmp-files-password.txt
 systemctl stop galaxysmp-files 2>/dev/null || true   # File Browser locks its database while it runs
 if [ ! -f "$FB_DB" ]; then
   filebrowser config init -d "$FB_DB" >/dev/null 2>&1
   filebrowser config set -d "$FB_DB" --address 127.0.0.1 --port 8080 --root "$SERVER" --branding.name "GalaxySMP files" >/dev/null 2>&1
 fi
-FB_NEW=0
 if [ ! -s "$FB_PASS_FILE" ]; then
   FB_NEW=1
   FB_PASS="$(python3 -c 'import secrets; a="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"; print("".join(secrets.choice(a) for _ in range(16)))')"
@@ -770,10 +774,11 @@ $FILES_DOMAIN {
 }
 EOF
 
+fi
+
 say "Opening the firewall for SSH, the website files and Bedrock"
 ufw allow OpenSSH >/dev/null
-ufw allow 80/tcp >/dev/null
-ufw allow 443/tcp >/dev/null
+if [ "$OLD_SITE" = 1 ]; then ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; fi
 ufw allow 19132/udp >/dev/null
 ufw allow 19133/udp >/dev/null
 # Bedrock 1.26+ (NetherNet) does its first handshake over TCP on the same port: without these, joins fail with "Terracotta".
@@ -783,8 +788,10 @@ ufw --force enable >/dev/null
 
 say "Starting everything"
 systemctl daemon-reload
-systemctl enable --now galaxysmp-files >/dev/null
-systemctl enable caddy >/dev/null && systemctl restart caddy
+if [ "$OLD_SITE" = 1 ]; then
+  systemctl enable --now galaxysmp-files >/dev/null
+  systemctl enable caddy >/dev/null && systemctl restart caddy
+fi
 systemctl enable --now galaxysmp-dbsave.timer >/dev/null
 systemctl start --no-block galaxysmp-dbsave.service || true   # first copy right away
 # Older setups stopped the server the hard way: stop a running one cleanly (Ctrl+C) before it restarts with the new service.
@@ -799,7 +806,9 @@ else
 fi
 
 IP="$(curl -fsS4 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
-if [ "$FB_NEW" = 1 ]; then
+FILES_LOGIN=""
+if [ "$OLD_SITE" = 0 ]; then :
+elif [ "$FB_NEW" = 1 ]; then
   FILES_LOGIN="owner / $(cat "$FB_PASS_FILE")
   WRITE DOWN THE FILES PASSWORD NOW. It's only shown this once (also saved in $FB_PASS_FILE)."
 else
@@ -807,13 +816,12 @@ else
 fi
 if ls "$SERVER/plugins"/endstone_galaxylink-*.whl >/dev/null 2>&1; then
   NEXT="GalaxyLink: $(ls "$SERVER/plugins"/endstone_galaxylink-*.whl | xargs -n1 basename | tr '\n' ' ')
-  To update it: upload the new .whl to "plugins" in Files, delete the old one, then: gsmp restart
-  Check everything with: gsmp check"
+  To update it: galaxymc.us/console > Install (or Files: upload the new .whl to "plugins", delete the old one, restart)
+  Check everything with: gsmp check (or the console's Check button)"
 else
   NEXT="The server is downloading Bedrock now (about a minute).
   Wait until the old server closes before you upload the GalaxyLink .whl
-  into the "plugins" folder: both servers would report to galaxymc.us.
-  Then restart with: gsmp restart"
+  (galaxymc.us/console > Install): both servers would report to galaxymc.us."
 fi
 cat <<EOF
 
@@ -821,8 +829,8 @@ cat <<EOF
   GalaxySMP setup is done.
 
   Server address : $IP   port 19132   (play.galaxymc.us)
-  Files          : https://$FILES_DOMAIN
-  Files login    : $FILES_LOGIN
+  Console        : https://galaxymc.us/console   (Files, Install, Check)
+$( [ -n "$FILES_LOGIN" ] && printf '  Old file site  : https://%s   login %s\n' "$FILES_DOMAIN" "$FILES_LOGIN")
 
   $NEXT
 =====================================================================
