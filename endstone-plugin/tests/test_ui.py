@@ -33,7 +33,9 @@ class FakePlayer:
 
 
 def test_title_and_intro():
-    assert ui.title("Pets", "pets") == "§l§fPets§p§h§0§p§w§3"   # 2.193: every menu is a page of the phone
+    assert ui.title("Pets", "pets") == "§l§fPets"   # 2.195: only the phone opens the phone
+    assert ui.app_title("shop", "Shop") == "§l§fShop" and ui.app_title("elevator", "Lift") == "§l§fLift"
+    assert ui.app_title("bank", "Bank").startswith("§l§fBank§p§h§b")
     assert ui.plain_title("X") == "§l§fX"
     assert strip(ui.intro("Hello")) == "Hello\n"
     assert ui.intro("Hello", divider=False) == "§7Hello§r"

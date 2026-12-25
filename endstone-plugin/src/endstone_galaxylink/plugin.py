@@ -56,7 +56,7 @@ from endstone_galaxylink.voice import VoiceLink
 from endstone_galaxylink.winter import Winter
 from endstone_galaxylink.holidays import Holidays
 
-VERSION = "2.194.0"
+VERSION = "2.195.0"
 
 
 def _cmd(description, usage, perm, aliases=None):
@@ -1053,10 +1053,6 @@ class GalaxyLink(Plugin):
             return
         if event.has_item and self.pvp.on_use(event):  # the PvP hotbar and the pearl cooldown
             return
-        if event.has_item and self.welcome.on_use(event):  # an old Menu compass: turns into the phone
-            return
-        if event.has_item and self.phone.on_use(event):  # the Phone
-            return
         if event.has_item and self.hotels.on_use(event):  # a hotel's Key Card
             return
         if event.has_item and self.portals.on_interact(event):  # the Portal Axe
@@ -1112,6 +1108,12 @@ class GalaxyLink(Plugin):
         if self.potm.on_interact(event):  # Voting Computers (Player of the Month)
             return
         if self.minigames.on_interact(event):  # Minigame Computer
+            return
+        # 2.195: the Phone and an old Menu compass come after the blocks above, so tapping an elevator button, a shop
+        # chest or a register with the phone in hand uses that block instead of opening the phone
+        if event.has_item and self.welcome.on_use(event):  # an old Menu compass: turns into the phone
+            return
+        if event.has_item and self.phone.on_use(event):  # the Phone
             return
         self.plots.on_interact(event)
         room = self.hotels.check(event)  # hotel rooms: only the guest (and staff) get in

@@ -68,7 +68,7 @@ class Warps:
     def menu(self, player):
         warps = self.all()
         if not warps:
-            return ui.empty_page(self.plugin, player, "phone", "Warps", "Places players made",
+            return ui.empty_page(self.plugin, player, "menu", "Warps", "Places players made",
                                  ["§fNo warps yet.", "§7Galaxy Pro+ members can make one", "§7where they stand with /setwarp."])
         form = ActionForm(title=ui.title("Warps", "social"), content=ui.intro(f"{len(warps)} public place{'s' if len(warps) != 1 else ''} made by players. Tap one to go there.", divider=False))
         for w in warps[:60]:

@@ -2443,6 +2443,16 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
 - **Restarts with a warning:** you see a countdown in chat before the server restarts, so you can get somewhere safe.
 - **Less waiting:** updates and fixes can be installed faster, and the server can be started again right away if something goes wrong.`,
   },
+  {
+    id: "2026-12-25-only-the-phone-opens-the-phone",
+    title: "Menus are normal menus again",
+    body: `Only your phone opens the phone screen now. Fixes:
+- **Shops, elevators, registers, hotels, cars and every other menu** you open from a block, a person or a command open as normal menus again, not on the phone.
+- **Close** closes the menu. It no longer sends you to your phone.
+- **Holding the phone** no longer gets in the way: tapping an elevator button, a shop chest or a register with the phone in your hand uses that block.
+- The phone's own apps (Bank, Biz, Community, Delivery, Government, GPS, Camera, Notes and Search) still open on the phone.
+- **Needs the update:** **GalaxyLink 2.195.0** (the icons pack stays 1.86.0).`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 

@@ -177,7 +177,7 @@ class WorldEvents:
     def merchant(self, player):
         ev = self.active()
         if not ev or ev["kind"] != "merchant":
-            return ui.empty_page(self.plugin, player, "phone", "Traveling Merchant", "Rare things, for a short time",
+            return ui.empty_page(self.plugin, player, "menu", "Traveling Merchant", "Rare things, for a short time",
                                  ["§fThe Merchant isn't in town right now.", "§7It comes with world events: you'll", "§7see a message when it's here."])
         mine = set(ev.get("bought", {}).get(str(player.xuid), []))
         lines = [ui.intro(f"Rare goods below Shop prices, one of each per visitor. Leaves in {ui.countdown(int(ev['until'] - time.time()))}.")]

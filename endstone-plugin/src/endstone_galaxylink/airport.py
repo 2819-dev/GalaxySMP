@@ -141,7 +141,7 @@ class Airports:
     # ---------- the departures board ----------
     def open(self, player):
         if not self.ports:
-            return ui.empty_page(self.plugin, player, "phone", "Airport", "Flights between cities",
+            return ui.empty_page(self.plugin, player, "menu", "Airport", "Flights between cities",
                                  ["§fThere are no airports yet.", "§7When staff open one, you can book", "§7flights there."])
         code = self.here(player)
         if code is None and not player.is_op:

@@ -318,7 +318,7 @@ class Trades:
         incoming = [self.row(r[0]) for r in self.db.execute("SELECT id FROM trades WHERE status = 'held' AND buyer = ? ORDER BY id", (xuid,)).fetchall()]
         outgoing = [self.row(r[0]) for r in self.db.execute("SELECT id FROM trades WHERE status = 'held' AND seller = ? ORDER BY id", (xuid,)).fetchall()]
         if not incoming and not outgoing:
-            return ui.empty_page(self.plugin, player, "phone", "Trades", "Swap items with other players",
+            return ui.empty_page(self.plugin, player, "menu", "Trades", "Swap items with other players",
                                  ["§fNo trades right now.", "§7Offer an item to another player", "§7at galaxymc.us/trades while you're", "§7online in game."])
         form = ActionForm(title=ui.title("Trades", "money"), content=ui.intro("Offers to you, and your offers waiting for an answer."))
         for t in incoming:

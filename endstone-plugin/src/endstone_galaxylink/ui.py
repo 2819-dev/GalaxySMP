@@ -35,8 +35,10 @@ def plain_title(text):
 def title(text, feature="home"):
     """A form title: bold white (2.116: one calm colour everywhere, like the website; `feature` is kept for callers).
     2.193: every menu opens in the phone, as a page of the phone's own (app "phone", the website's look), so all of
-    them look like the apps. Menus of an app of their own use app_title instead."""
-    return f"§l§f{text}{APP_MARK}§{APPS['phone']}{APP_LOOK}§{LOOKS['site']}"
+    them look like the apps. Menus of an app of their own use app_title instead.
+    2.195: only the phone opens the phone (Hillel): every other menu (shops, elevators, blocks, NPCs, commands) is the
+    normal window again, with its own Close button."""
+    return plain_title(text)
 
 
 # 2.188: phone apps get their own screen: a phone on the screen in the app's own look (resource pack:
@@ -58,10 +60,15 @@ ROW = "§p§r§"                             # which row of the home screen an i
 TOP = "§p§v"                               # above the quick actions
 
 
+# 2.195: the apps that open in the phone frame. The rest (shop, jobs, cars, hotels, elevators...) open as normal menus,
+# also when a block, an NPC or a command opens them.
+PHONE_APPS = {"bank", "biz", "community", "delivery", "gov", "gps", "camera", "notes", "search", "start", "home", "phone"}
+
+
 def app_title(app, text, feature="home"):
-    """A title that opens the form as `app` on the phone (see APPS). Unknown apps get a plain title."""
+    """A title that opens the form as `app` on the phone (see APPS). Other apps get a plain title."""
     code = APPS.get(app)
-    if not code:
+    if not code or app not in PHONE_APPS:
         return title(text, feature)
     lk = app if app in LOOKS else "site"
     return plain_title(text) + f"{APP_MARK}§{code}{APP_LOOK}§{LOOKS[lk]}"
@@ -149,8 +156,10 @@ def empty_page(plugin, player, app, name, sub, lines, actions=()):
         else:
             page.row(text, "textures/ui/gsmp_mi_add", on_click)
     phone = getattr(plugin, "phone", None)
-    if phone is not None:
+    if phone is not None and APP_MARK in str(form.title):
         page.row("Phone home", "textures/ui/gsmp_mi_phone", phone.home)
+    else:
+        close(form)
     player.send_form(form)
 
 

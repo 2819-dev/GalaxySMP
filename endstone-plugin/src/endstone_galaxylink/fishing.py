@@ -209,10 +209,10 @@ class Fishing:
         if t is None:
             nxt = self.upcoming()
             if nxt is None:
-                return ui.empty_page(self.plugin, sender, "phone", "Fishing", "Fishing tournaments",
+                return ui.empty_page(self.plugin, sender, "menu", "Fishing", "Fishing tournaments",
                                      ["§fNo tournament is planned right now.", "§7Watch Community > Events > Fishing", "§7on galaxymc.us."])
             prizes = self.prize_text(nxt)
-            return ui.empty_page(self.plugin, sender, "phone", "Fishing", "The next fishing tournament",
+            return ui.empty_page(self.plugin, sender, "menu", "Fishing", "The next fishing tournament",
                                  [f"§f{nxt['title']}", f"§7Starts in §f{ui.countdown(nxt['start'] - time.time())}"] + ([f"§7Prizes: §f{prizes}"] if prizes else []))
 
         def show(p, status, data):
