@@ -304,7 +304,9 @@ session:
   remote-address: 127.0.0.1
   remote-port: 19132
   update-interval: 30
-  query-server: true
+  # Off: the broadcaster doesn't ping the game server for its player count (on Bisect that ping crashed the server).
+  # The Friends tab then shows the fixed numbers below instead of the live count. Joining works the same.
+  query-server: false
   config-fallback: true
   session-info:
     host-name: GalaxySMP
@@ -331,6 +333,8 @@ suppress-session-update-message: true
 config-version: 9
 CFG
 fi
+# existing setups: turn the server query off too (Hillel 2026-12-25: it's what stopped the crashes on Bisect)
+sed -i 's/^\(  query-server:\) true/\1 false/' "$DIR/config.yml"
 [ "${1:-}" = signin ] && rm -rf -- "$DIR/cache"
 chown -R "$SVC_USER:$SVC_USER" "$DIR"
 cat > /etc/systemd/system/galaxysmp-xbox.service <<UNIT
