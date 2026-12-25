@@ -9,18 +9,19 @@ import { requireOwner } from "./servercontrol.js";
 
 const stub = (env) => env.CONSOLE.get(env.CONSOLE.idFromName("main"));
 const ask = (env, path, body) => stub(env).fetch(`https://console${path}`, { method: "POST", body: JSON.stringify(body || {}) });
+export const askConsole = async (env, path, body) => (await ask(env, path, body)).json();
 const PREFIX = "console/";       // uploads wait here (private bucket) until the server has fetched them
 const MAX_UPLOAD = 95 * 1024 * 1024;
 const ID = /^[A-Za-z0-9_-]{20,64}$/;
 
 // The helper checks everything again; this list keeps anything else from being passed on.
 const ACTIONS = new Set(["cmd", "start", "stop", "restart", "cancel", "check", "plugin", "plugin_back", "addon", "db_save", "db_restore",
-  "db_fix", "endstone", "tools", "xbox", "xbox_power", "self_update", "old_files_remove",
+  "db_fix", "endstone", "tools", "xbox", "xbox_power", "xbox_quiet", "self_update", "old_files_remove",
   "file_list", "file_open", "file_write", "file_mkdir", "file_move", "file_delete", "file_restore", "file_put", "file_get"]);
 const QUIET = new Set(["file_list"]);          // looking around isn't recorded
 
 // Only our own page may do this (files.galaxymc.us and other addresses share the site's domain, so cookies alone aren't enough).
-function sameSite(request, url) {
+export function sameSite(request, url) {
   if (request.headers.get("Origin") !== url.origin) throw new HttpError(403, "Open the console at galaxymc.us/console.");
 }
 const log = (sql, user, action, details = {}) => sql`INSERT INTO audit_log (actor_id, action, details) VALUES (${user.id}, ${`console.${action}`}, ${JSON.stringify(details)}::jsonb)`;

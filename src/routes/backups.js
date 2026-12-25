@@ -1,6 +1,6 @@
 // World backups. The plugin makes a backup every night (and on "Back up now"), keeps 3 on the server and uploads the
 // newest here in parts (R2 multipart upload, private bucket, prefix backups/). We keep the newest 3 too.
-// The owner can restore one from Control Panel > Server control > Backups: the plugin downloads it and the world is
+// The owner can restore one from the server console > Backups: the plugin downloads it and the world is
 // swapped on the next server start.
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";

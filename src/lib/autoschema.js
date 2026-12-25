@@ -1394,6 +1394,10 @@ export const PENDING = [
     "CREATE TABLE IF NOT EXISTS server_report (id integer PRIMARY KEY CHECK (id = 1), at timestamptz NOT NULL DEFAULT now(), report jsonb NOT NULL)",
     "INSERT INTO schema_migrations (version) VALUES ('0176_server_report') ON CONFLICT DO NOTHING",
   ]],
+  ["0177_server_schedules", [
+    "CREATE TABLE IF NOT EXISTS server_schedules (id serial PRIMARY KEY, kind text NOT NULL, text text NOT NULL DEFAULT '', days int[] NOT NULL, times text[] NOT NULL, enabled boolean NOT NULL DEFAULT true, changed_at timestamptz NOT NULL DEFAULT now(), last_at timestamptz, last_result text)",
+    "INSERT INTO schema_migrations (version) VALUES ('0177_server_schedules') ON CONFLICT DO NOTHING",
+  ]],
 ];
 
 let ready = null;

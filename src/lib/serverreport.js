@@ -38,7 +38,7 @@ export function buildReport(link, snap) {
   const s = snap.status || {};
   return {
     online: true, linked: true, helper: s.version, game: s.game, xbox: { ...s.xbox, query: s.xboxQuery ?? null }, machine: s.machine, endstone: s.endstone?.replace(/\.dist$/, ""), oldFilesSite: s.oldFiles,
-    plugins: (s.plugins || []).map((p) => ({ name: p.name, at: p.at })), packs: s.packs || null,
+    plugins: (s.plugins || []).map((p) => ({ name: p.name, at: p.at })), packs: s.packs || null, worldCopies: s.worldCopies || null,
     economyCopies: { count: (s.copies || []).length, newest: s.copies?.[0] || null, failedChecks: s.badCopies ?? null },
     log: logSummary(snap.lines),
     jobs: (snap.jobs || []).map((j) => ({ kind: j.kind, title: mask(j.title), state: j.state, at: j.at, note: mask(j.note), lines: SHOW_LINES.has(j.kind) ? (j.lines || []).slice(-40).map(mask) : [] })),

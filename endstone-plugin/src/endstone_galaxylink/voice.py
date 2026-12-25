@@ -406,7 +406,7 @@ class VoiceLink:
             self.plugin.server.scheduler.run_task(self.plugin, self._apply_icons)
 
     def _allowlist(self, msg):
-        """The server's allowlist from the website (join requests and Control Panel > Server control).
+        """The server's allowlist from the website (join requests and the server console).
         action: add (default), remove, add_many, list. Always answers."""
         import json as _json
         from pathlib import Path

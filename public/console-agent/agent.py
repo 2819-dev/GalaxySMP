@@ -11,7 +11,7 @@ again. The only free text is a Minecraft server command, which is written to the
 import asyncio, collections, hashlib, json, os, re, secrets, shlex, shutil, stat, subprocess, sys, tempfile, time, urllib.error, urllib.request, zipfile
 from pathlib import Path
 
-VERSION = 3
+VERSION = 4
 SITE = os.environ.get("GSMP_SITE", "https://galaxymc.us")
 BASE = Path(os.environ.get("GSMP_BASE", "/srv/galaxysmp"))
 SERVER = BASE / "server"
@@ -148,13 +148,19 @@ def xbox_query():
         return None
 
 
+def world_copies():
+    """The nightly world copies GalaxyLink keeps on this server."""
+    out = [{"name": f.name, "at": int(f.stat().st_mtime * 1000), "size": f.stat().st_size} for f in (SERVER / "backups").glob("*.zip") if not f.name.startswith("restore")]
+    return sorted(out, key=lambda x: -x["at"])[:5]
+
+
 def details():
     """Things that change rarely (read every 30 seconds while someone is watching)."""
     endstone = next(iter((BASE / "venv").glob("lib/python*/site-packages/endstone-*.dist-info")), None)
     return {"plugins": [{"name": f.name, "size": f.stat().st_size, "at": int(f.stat().st_mtime * 1000)} for f in sorted((SERVER / "plugins").glob("*.whl"))],
             "oldPlugins": [f.name for f in sorted((BASE / "plugins-old").glob("*.whl"), key=lambda f: -f.stat().st_mtime) if not (SERVER / "plugins" / f.name).exists()][:6],
             "copies": economy_copies(), "badCopies": len(list((BASE / "db-hourly" / "bad").glob("*.db"))),
-            "packs": packs(), "xboxQuery": xbox_query(), "oldFiles": old_files(), "endstone": endstone.name[len("endstone-"):-len(".dist-info")] if endstone else None}
+            "worldCopies": world_copies(), "packs": packs(), "xboxQuery": xbox_query(), "oldFiles": old_files(), "endstone": endstone.name[len("endstone-"):-len(".dist-info")] if endstone else None}
 
 
 # ---------- jobs: one at a time for the game server, and one for the Xbox sign-in ----------
@@ -891,6 +897,20 @@ class Agent:
             self.say(job, "Xbox Broadcast is on." if on else "Xbox Broadcast is off.")
         return self.begin("xbox", "xbox_power", "Turning Xbox Broadcast " + ("on" if on else "off"), work)
 
+    async def do_xbox_quiet(self, a):
+        async def work(job):
+            conf = BASE / "xbox" / "config.yml"
+            if not conf.is_file():
+                raise Refused("Set up Xbox Broadcast first.")
+            text = conf.read_text()
+            new = re.sub(r"^(\s*query-server:\s*)true\b", r"\g<1>false", text, flags=re.M)
+            if new != text:
+                conf.write_text(new)         # the same file, so its owner and rights stay
+                if unit(XBOX)["state"] == "active":
+                    await self.systemctl("restart", XBOX)
+            self.say(job, "Xbox Broadcast doesn't ask the game server for its player count any more.")
+        return self.begin("xbox", "xbox_quiet", "Fixing the Xbox Broadcast setting", work)
+
     async def do_self_update(self, a):
         if any(j.state == "running" for j in self.jobs.values()):
             raise Refused("Wait until the current job is done.")
@@ -1018,7 +1038,7 @@ class Agent:
 
     ACTIONS = {"cmd": do_cmd, "start": do_start, "restart": do_restart, "stop": do_stop, "cancel": do_cancel, "check": do_check,
                "plugin": do_plugin, "plugin_back": do_plugin_back, "addon": do_addon, "db_save": do_db_save, "db_restore": do_db_restore,
-               "db_fix": do_db_fix, "endstone": do_endstone, "tools": do_tools, "xbox": do_xbox, "xbox_power": do_xbox_power, "self_update": do_self_update,
+               "db_fix": do_db_fix, "endstone": do_endstone, "tools": do_tools, "xbox": do_xbox, "xbox_power": do_xbox_power, "xbox_quiet": do_xbox_quiet, "self_update": do_self_update,
                "file_put": do_file_put, "file_get": do_file_get, "old_files_remove": do_old_files_remove}
 
     # ----- the connection to the website -----

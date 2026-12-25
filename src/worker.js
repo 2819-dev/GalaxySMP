@@ -63,6 +63,7 @@ import * as b2b from "./routes/b2b.js";
 import * as joinreq from "./routes/joinrequests.js";
 import * as partners from "./routes/partners.js";
 import * as serverctl from "./routes/servercontrol.js";
+import * as consoletabs from "./routes/consoletabs.js";
 import * as serverconsole from "./routes/serverconsole.js";
 import * as feed from "./routes/feed.js";
 import * as team from "./routes/team.js";
@@ -197,6 +198,14 @@ const routes = [
   ["POST", "/api/console/link", (req, env) => serverconsole.link(req, env)],
   ["POST", "/api/console/unlink", (req, env) => serverconsole.unlink(req, env)],
   ["POST", "/api/console/action", (req, env) => serverconsole.action(req, env)],
+  ["GET", "/api/console/users", (req, env) => consoletabs.users(req, env)],
+  ["GET", "/api/console/visits", (req, env, ctx, url) => consoletabs.visitsOf(req, env, ctx, url)],
+  ["GET", "/api/console/activity", (req, env, ctx, url) => consoletabs.activity(req, env, ctx, url)],
+  ["GET", "/api/console/graph", (req, env, ctx, url) => consoletabs.graph(req, env, ctx, url)],
+  ["GET", "/api/console/problems", (req, env) => consoletabs.problems(req, env)],
+  ["POST", "/api/console/problems", (req, env) => consoletabs.fixProblem(req, env)],
+  ["GET", "/api/console/schedules", (req, env) => consoletabs.schedules(req, env)],
+  ["POST", "/api/console/schedules", (req, env) => consoletabs.saveSchedule(req, env)],
   ["PUT", "/api/console/upload", (req, env, ctx, url) => serverconsole.upload(req, env, ctx, url)],
   ["GET", "/api/console/download", (req, env, ctx, url) => serverconsole.download(req, env, ctx, url)],
   ["PUT", "/api/plugin/console/file", (req, env, ctx, url) => serverconsole.fileIn(req, env, ctx, url)],
@@ -675,6 +684,7 @@ export default {
     if (env.DEBUG_PUSH && event.cron === "recap-test") return ctx.waitUntil(import("./routes/recap.js").then((m) => m.weeklyRecap(env, true)));
     if (event.cron === "*/5 * * * *") {
       ctx.waitUntil(ensureSchema(env).then(() => serverconsole.saveReport(env)).catch((e) => console.error("server report failed", e)));
+      ctx.waitUntil(ensureSchema(env).then(() => consoletabs.runSchedules(env, event.scheduledTime)).catch((e) => console.error("server schedules failed", e)));
       ctx.waitUntil(ensureSchema(env).then(() => features.tick(env)).then(() => bizCron(env)).catch((e) => console.error("5-minute jobs failed", e)));
       ctx.waitUntil(ensureSchema(env).then(() => import("./routes/towns.js")).then((m) => m.tick(env)).catch((e) => console.error("town elections failed", e)));
       ctx.waitUntil(ensureSchema(env).then(() => import("./routes/newspaper.js")).then((m) => m.tick(env)).catch((e) => console.error("newspaper failed", e)));

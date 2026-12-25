@@ -2,7 +2,7 @@
 //  - One switch opens or closes voting on every Voting Computer (staff in game, or the owner in Control Panel).
 //  - Players pick anyone who has ever joined the server (not banned, not themselves). One vote per round; voting
 //    again while it's open replaces the old vote.
-//  - Votes are secret: only the owner sees the totals and who voted for who (Control Panel > Server control).
+//  - Votes are secret: only the owner sees the totals and who voted for who (Control Panel > Community tools).
 //  - "New round" starts a fresh count for next month (old rounds are kept). Badges are given by hand.
 import { getDb } from "../lib/db.js";
 import { json, readJson, HttpError } from "../lib/http.js";

@@ -1,4 +1,4 @@
-// Website lockdown (Control Panel > Server control, owner only): every page shows one screen (a night-sky teaser with the
+// Website lockdown (the server console, owner only): every page shows one screen (a night-sky teaser with the
 // owner's title and message and, if set, a countdown), and the API is closed. Only the owners can still use the site (and sign in
 // at /community?owner). The Minecraft server is closed to players at the same time (maintenance mode).
 import { getDb } from "./db.js";

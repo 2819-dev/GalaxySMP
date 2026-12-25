@@ -1,4 +1,4 @@
-// Control Panel > Server control (owner only): maintenance mode with a website banner, a one-time scheduled
+// the server console (owner only): maintenance mode with a website banner, a one-time scheduled
 // restart (countdown in game, then the server stops), and the welcome kit for brand-new players.
 // Saved in economy_config and sent to the plugin (also every time it connects).
 import { getDb } from "../lib/db.js";

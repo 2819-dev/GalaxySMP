@@ -38,7 +38,7 @@ export async function buildStatus(env) {
       checkedAt: new Date().toISOString(),
     };
   }
-  // Maintenance mode (Control Panel > Server control): amber, with the owner's message.
+  // Maintenance mode (the server console): amber, with the owner's message.
   if (env && env.DATABASE_URL) {
     try {
       const { maintenance } = await loadServerControl(getDb(env));

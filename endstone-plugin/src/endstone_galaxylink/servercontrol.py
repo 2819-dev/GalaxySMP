@@ -1,4 +1,4 @@
-"""Server control from the website (Control Panel > Server control, owner only).
+"""Server control from the website (the server console, owner only).
 
 Maintenance mode: only the owner can join; everyone else is kept out with the owner's message, and anyone online
                   when it's switched on is moved out. It's saved here too, so it stays on if the website is away.

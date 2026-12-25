@@ -47,7 +47,7 @@ fetch("/api/leaderboards?board=playtime").then((r) => r.json()).then((d) => {
   if (online.textContent === "–") show(online, d.totals.online.toLocaleString());
 }).catch(() => {});
 
-// The server-wide goal (Control Panel > Server control), with a progress bar.
+// The server-wide goal (Control Panel > Community tools), with a progress bar.
 fetch("/api/goals/current", { credentials: "same-origin" }).then((r) => r.json()).then((d) => {
   const g = d.goal;
   const box = document.getElementById("home-goal");

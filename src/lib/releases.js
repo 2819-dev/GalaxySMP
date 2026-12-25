@@ -2863,6 +2863,11 @@ Your 2026 Wrapped and your past recaps all have the new design. Watch them at ga
 - **Console players (Xbox, PlayStation, Switch):** joining from the Friends tab isn't set up on the new server yet. We'll post here as soon as it is.
 - The old address (galaxymc.smp.live) no longer works.`,
   },
+  {
+    id: "2026-12-25-server-care",
+    title: "Behind the scenes: looking after the server",
+    body: "Our team has new tools for running the server: a clearer view of how it performs, faster help for players, and restarts that can be planned ahead with a warning in game. Nothing changes in how you play.",
+  },
 ];
 
 // Official posts come from the GalaxySMP member account (or the owner, if it doesn't exist yet).
@@ -2884,7 +2889,7 @@ async function postOfficialSuggestions(sql, author) {
 }
 
 // Posts any release note that hasn't been posted yet (oldest first). Safe to call often.
-// While the website is locked (Control Panel > Server control) nothing is announced: the notes wait and go out after unlocking.
+// While the website is locked (the server console) nothing is announced: the notes wait and go out after unlocking.
 export async function postReleases(env, sql) {
   try { if ((await (await import("./lockdown.js")).lockdownState(env)).on) return; } catch { /* no answer: carry on */ }
   const keys = RELEASES.map((r) => `release:${r.id}`);

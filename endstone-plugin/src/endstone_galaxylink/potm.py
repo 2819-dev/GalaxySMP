@@ -6,7 +6,7 @@ on any computer (or /votecomputer), and the owner can also do it in the Control 
   - Closed: tapping a computer shows "Voting Closed".
   - Open: "Start Voting" lets a player pick anyone who has ever joined (not banned, not themselves). One vote
     each per round; voting again while it's open changes the vote.
-The votes are kept on the website and are secret: only the owner sees them (Control Panel > Server control).
+The votes are kept on the website and are secret: only the owner sees them (Control Panel > Community tools).
 """
 
 import json

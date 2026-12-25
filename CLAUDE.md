@@ -35,6 +35,11 @@
   (`checks()` in console.js): a new thing that can go wrong gets a row there with a button that fixes it. No emoji, no gradients, no terminal words.
 - Files (the Files tab, replaced File Browser, which is archived): `agent.py fs` runs as the game's user, only inside the server folder, never
   through links. Deleting goes to `/srv/galaxysmp/trash` for 7 days. The world and `*.db` files can't be changed while the game is on.
+- Laid out like BisectHosting's panel (the owner's wish), tabs in groups: Overview, Console, Users, Activity, Install, Files, Backups, Schedules, Settings, Xbox, Tools
+  (`GROUPS`/`TABS` in console.js; on a phone the ones in `MAIN` are at the bottom, the rest under More). Users, Activity, Schedules, Settings and the charts are in
+  `public/js/console-tabs.js`, their data in `src/routes/consoletabs.js`. Everything about running the game server goes here; the Control Panel's
+  "Community tools" tab (was Server control) only has Player of the Month, the server goal, posting as GalaxySMP and the Question of the Day.
+- Schedules (table `server_schedules`, New York time) are run by the website's 5-minute cron: `runSchedules`, with `dueAt` in `src/lib/schedules.js`.
 - Checking on the server without asking the owner: every 5 minutes a private report is saved in Neon, project GalaxySMP:
   `SELECT at, report FROM server_report` (state, versions, errors since the last start, economy copies, recent jobs; `src/lib/serverreport.js`).
   Past button presses: `audit_log` where action LIKE 'console.%'. Reading only: starting, stopping, restoring, installing and commands stay with

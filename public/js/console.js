@@ -2,9 +2,11 @@
 // the game server's machine; every button is a normal request, checked by the website and again by the helper.
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { toast, copyText, iconEl } from "/js/site.js";
+import { usersTab, schedulesTab, settingsTab, activityTab, charts, problemsDialog } from "/js/console-tabs.js";
 
-const LATEST_HELPER = 3;                 // VERSION in /console-agent/agent.py
+const LATEST_HELPER = 4;                 // VERSION in /console-agent/agent.py
 const KEEP = 2000;
+const ADDRESS = "play.galaxymc.us", PORT = "19132";
 const root = document.getElementById("console-root");
 const nice = (t) => new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
@@ -146,27 +148,31 @@ const QUICK = [["megaphone", "Say something", askThen("Say something in game", "
   ["sun", "Make it day", plain("time set day", "It's day now.")], ["cloud", "Clear weather", plain("weather clear", "The weather is clear.")]];
 
 // The first page: is everything alright, who is playing, and the buttons used most.
+let known = null, seenAt = Number(localStorage.getItem("cn-seen")) || 0;   // problems GalaxyLink wrote down, and when "Mark all as seen" was pressed
 let worlds = null;                       // the newest world backup: undefined = couldn't look, 0 = none yet
 function homeTab() {
   ui.verdict = h("div", { class: "cn-verdict", role: "status" });
   ui.checks = h("ul", { class: "cn-checks" });
   ui.players = h("section", { class: "cn-card" });
-  ui.meters = h("section", { class: "cn-card cn-meters" });
+  ui.charts = charts(c);
   ui.quick = h("div", { class: "cn-quick" }, ...QUICK.map(([icon, text, fn]) => h("button", { type: "button", onclick: fn }, iconEl(icon), h("span", { text }))));
-  return h("div", { class: "cn-home" }, h("div", {}, h("section", { class: "cn-card cn-health" }, ui.verdict, ui.checks), ui.meters),
+  return h("div", { class: "cn-home" }, h("div", {}, h("section", { class: "cn-card cn-health" }, ui.verdict, ui.checks), ui.charts.box),
     h("div", {}, ui.players, card("Quick actions", "", ui.quick)));
 }
-async function lookAtWorlds() {
+async function look() {
   try { const at = (await getJson("/api/panel/backups")).backups.map((b) => new Date(b.at).getTime()); worlds = at.length ? Math.max(...at) : 0; } catch { worlds = undefined; }
+  known = await getJson("/api/console/problems").then((d) => d.problems, () => null);
   drawChecks();
 }
+const showProblems = () => problemsDialog(c, () => { seenAt = Date.now(); localStorage.setItem("cn-seen", seenAt); look(); });
 const LAUNCH = /^Started galaxysmp\.service/, LOADED = /^Loading galaxylink v([\w.+]+)/i;
 function checks() {
   const g = status.game, on = g?.state === "active", out = [], open = (label, key) => [label, () => pickTab(key)];
   const add = (icon, name, text, tone = "ok", action = null) => out.push({ icon, name, text, tone, action });
   let from = lines.length - 1;
   while (from > 0 && !LAUNCH.test(lines[from].text)) from -= 1;
-  const run = lines.slice(Math.max(0, from)), errors = run.filter((l) => l.kind === "error").length;
+  const run = lines.slice(Math.max(0, from)), errors = run.filter((l) => l.kind === "error" && l.at > seenAt).length;
+  const noted = known?.filter((p) => on && p.last > Date.now() - (g.uptime || 0) * 1000).length || 0;
   const has = (status.plugins || []).map((p) => plugin(p.name)).filter((p) => p.key === "galaxylink").sort(newer)[0];
   const running = on && run.map((l) => l.from.toLowerCase() === "galaxylink" && LOADED.exec(l.text)?.[1]).filter(Boolean).pop();
   const twice = doubles();
@@ -174,16 +180,24 @@ function checks() {
   if (!has) add("box", "GalaxyLink", "It isn't in the plugins folder, so the game can't talk to the website.", "bad", open("Install", "installs"));
   else if (running && running !== has.version && !twice.length) add("box", "GalaxyLink", `${has.version} is ready. The server still runs ${running} until you restart it.`, "warn", ["Restart", () => powerDialog("restart")]);
   else if (!twice.length) add("box", "GalaxyLink", `Version ${has.version}${running ? " is running" : " is installed"}`);
-  if (on) add("terminal", "Problems", errors ? `${errors} error${errors === 1 ? "" : "s"} since the server started` : "None since the server started", errors ? "warn" : "ok",
-    errors ? ["Show", () => { showOnly("problems"); pickTab("console"); }] : null);
+  if (on) add("terminal", "Problems", noted ? `${noted} problem${noted === 1 ? "" : "s"} since the server started` : errors ? `${errors} error${errors === 1 ? "" : "s"} in the console` : "None since the server started", noted || errors ? "warn" : "ok",
+    noted ? ["Show", showProblems] : errors ? ["Show", () => { showOnly("problems"); pickTab("console"); }] : null);
   else if (g?.state === "failed") add("terminal", "The server crashed", "The console shows what happened right before it.", "bad", ["Show", () => pickTab("console")]);
   const c = status.copies?.[0];
   add("coins", "Economy copy", status.badCopies ? "Some copies didn't pass their check." : c ? `Saved ${ago(c.at)}` : "No copies yet", status.badCopies ? "bad" : !c || (on && Date.now() - c.at > 2.5 * 3600e3) ? "warn" : "ok",
     status.badCopies ? ["Check it", () => pickTab("tools")] : !c ? open("Backups", "backups") : null);
-  if (worlds !== null && worlds !== undefined) add("map", "World backup", worlds ? `Saved ${ago(worlds)}` : "None yet. The first one is made at 4 AM New York time.", worlds ? (Date.now() - worlds > 50 * 3600e3 ? "warn" : "ok") : "idle", worlds ? null : open("Backups", "backups"));
-  const x = status.xbox || {};
-  add("users", "Xbox Broadcast", x.state === "active" ? "On, so friends can join from Xbox and PlayStation" : x.exists ? "Off" : "Not set up yet", x.state === "active" ? "ok" : "idle", x.state === "active" ? null : ["Open", () => pickTab("tools", "cn-xbox")]);
-  if (status.version < LATEST_HELPER) add("restart", "Console update", "A small update for this page's helper is ready. The game keeps running.", "idle", ["Update", updateHelper]);
+  const here = status.worldCopies?.[0]?.at;            // the copies on the server's own disk
+  if (typeof worlds === "number") {
+    if (worlds) add("map", "World backup", `Saved ${ago(worlds)}`, Date.now() - worlds > 50 * 3600e3 ? "warn" : "ok");
+    else if (here) add("map", "World backup", `Saved ${ago(here)}, but only on the server's own disk. No copy has reached the website yet.`, "warn", open("Backups", "backups"));
+    else add("map", "World backup", "No copy has reached the website yet.", "warn", open("Backups", "backups"));
+  }
+  const x = status.xbox || {}, old = status.version < LATEST_HELPER, risky = x.exists && status.xboxQuery === true;
+  if (risky) add("users", "Xbox Broadcast", `A setting in it can crash the game.${old ? " Update the console first, then you can fix it here." : ""}`, "warn", old ? ["Update", updateHelper] : ["Fix it", () => tryAct("xbox_quiet")]);
+  else add("users", "Xbox Broadcast", x.state === "active" ? "On, so friends can join from Xbox and PlayStation" : x.exists ? "Off" : "Not set up yet", x.state === "active" ? "ok" : "idle", x.state === "active" ? null : open("Open", "xbox"));
+  const m = status.machine;
+  if (m?.diskTotal && m.diskUsed / m.diskTotal > .9) add("folder", "Disk", `Almost full: ${ofTotal(m.diskUsed, m.diskTotal)} used.`, "bad", open("Files", "files"));
+  if (old && !risky) add("restart", "Console update", "A small update for this page's helper is ready. The game keeps running.", "idle", ["Update", updateHelper]);
   return out;
 }
 function drawChecks() {
@@ -226,13 +240,22 @@ function consoleTab() {
     if (/^\/?stop$/i.test(text)) { cmd.value = ""; powerDialog("stop"); return; }
     try { await send(text); past.push(text); at = past.length; cmd.value = ""; } catch (err) { toast(err.message); }
   });
-  return h("section", { class: "cn-card cn-term" }, h("div", { class: "cn-bar" }, ui.filter, ui.find), h("div", { class: "cn-logwrap" }, ui.log, ui.jump), form);
+  ui.facts = h("dl", { class: "cn-facts" }); ui.meters = h("div", { class: "cn-meters" });
+  return h("div", { class: "cn-withside cn-live" }, h("section", { class: "cn-card cn-term" }, h("div", { class: "cn-bar" }, ui.filter, ui.find), h("div", { class: "cn-logwrap" }, ui.log, ui.jump), form),
+    h("section", { class: "cn-card" }, h("h2", { text: "Right now" }), ui.facts, ui.meters));
 }
 
+let playing = 0;
+function drawFacts() {
+  const g = status?.game, on = link?.online && g?.state === "active";
+  const facts = [["Players", on ? String(playing) : "0"], ["On for", on ? howLong(g.uptime || 0) : "Off"], ["Address", ADDRESS], ["Port", PORT], ["Endstone", (status?.endstone || "").replace(/\.dist$/, "") || "Not known"]];
+  redraw("facts", facts, () => ui.facts.replaceChildren(...facts.map(([k, v]) => h("div", {}, h("dt", { text: k }), h("dd", { text: v })))));
+}
 async function drawPlayers() {
   if (!ui.players) return;
   const d = await getJson("/api/online").catch(() => null);
   const list = d?.players || [];
+  playing = list.length; drawFacts();
   const on = status?.game?.state === "active";
   redraw("players", [on, list.map((p) => p.name)], () => ui.players.replaceChildren(h("div", { class: "cn-cardhead cn-split" }, h("h2", { text: "Playing now" }), on ? h("span", { class: "cn-count", text: String(list.length) }) : null), on && list.length
     ? h("ul", { class: "cn-list cn-people" }, ...list.map((p) => h("li", {}, h("div", { class: "cn-who" }, h("img", { src: p.head, alt: "" }), h("span", { text: p.name })),
@@ -241,7 +264,7 @@ async function drawPlayers() {
         openDialog({ title: `Kick ${p.name}?`, body: h("div", {}, para("They're moved out of the server and can join again."), h("div", { style: "margin-top:12px" }, field("Reason they see", why))),
           actions: [{ label: "Cancel" }, { label: "Kick", kind: "danger", onClick: async () => { await act("cmd", { text: `kick "${p.name}" ${why.value.replace(/\n/g, " ").trim()}`.trim() }); } }] });
       }, "ghost"))))
-    : empty(on ? "users" : "power", on ? "Nobody is on right now." : "The server is off.")));
+    : empty(on ? "users" : "power", on ? "Nobody is on right now." : "The server is off."), btn("All players", () => pickTab("users"))));
 }
 
 // A box to drop a file on, or press to pick one.
@@ -282,19 +305,20 @@ async function drawWorlds() {
   let d;
   try { d = await getJson("/api/panel/backups"); } catch (e) { ui.worlds.replaceChildren(head(e.message)); return; }
   const send = async (body) => { const r = await postJson("/api/panel/backups", body); toast(r.message); drawWorlds(); };
-  ui.worlds.replaceChildren(head("The map and everyone's inventories. A copy is saved every night at 4 AM New York time."),
+  ui.worlds.replaceChildren(head("The map and everyone's inventories. A copy is saved every night at 4 AM New York time, on the server and on this website."),
     h("div", { class: "cn-row" }, btn("Back up now", () => send({ action: "now" }).catch((e) => toast(e.message)), "primary")),
     d.backups.length ? h("ul", { class: "cn-list" }, ...d.backups.map((b) => saved(b.at, b.size,
       () => openDialog({ title: "Put this world back?", body: para(`The world goes back to how it was on ${nice(b.at)}. The server downloads it first; then press Restart to finish. The world you have now is kept as a copy.`),
         actions: [{ label: "Cancel" }, { label: "Restore", kind: "danger", onClick: () => send({ action: "restore", key: b.key }) }] }))))
-      : empty("archive", "No copies yet. The first one is made tonight."));
+      : empty("archive", "No copy has reached the website yet."),
+    ...(status?.worldCopies?.length ? [h("details", { open: !d.backups.length }, h("summary", { text: `Also on the server's own disk (${status.worldCopies.length})` }),
+      h("ul", { class: "cn-list" }, ...status.worldCopies.map((w) => h("li", {}, h("div", {}, h("b", { text: nice(w.at) }), h("small", { text: `${ago(w.at)}, ${size(w.size)}` }))))))] : []));
 }
 
 const updateHelper = () => act("self_update").then(() => toast("Updating. The console reconnects in a few seconds.")).catch((e) => toast(e.message));
 function toolsTab() {
   ui.helper = h("p");
   ui.helperBtn = btn("Update the helper", updateHelper, "primary");
-  ui.xbox = h("section", { class: "cn-card", id: "cn-xbox" });
   const tool = (icon, title, text, ...buttons) => h("li", {}, iconEl(icon), h("div", {}, h("b", { text: title }), typeof text === "string" ? h("p", { text }) : text), h("div", { class: "cn-row" }, ...buttons));
   return h("div", { class: "cn-stack" },
     h("section", { class: "cn-card" }, h("ul", { class: "cn-tools" },
@@ -304,13 +328,21 @@ function toolsTab() {
       tool("restart", "Update the server tools", "Gets fixes for the server's own tools and Ubuntu updates. It keeps your world, plugins and settings.",
         btn("Update the tools", () => confirmAct("Update the server tools?", "The server restarts, so everyone is moved out for a minute or two.", "Update", "tools", {}, "primary"))),
       tool("link", "Link to this website", ui.helper, ui.helperBtn, btn("Unlink", () => openDialog({ title: "Unlink the server?", body: para("The game keeps running, but this page can't control it until you run a new command on the server."),
-        actions: [{ label: "Cancel" }, { label: "Unlink", kind: "danger", onClick: async () => { const r = await postJson("/api/console/unlink"); toast(r.message); } }] }), "ghost")))),
-    ui.xbox,
-    h("p", { class: "cn-more" }, h("a", { href: "/staff#serverctl", text: "More settings in Server control" })));
+        actions: [{ label: "Cancel" }, { label: "Unlink", kind: "danger", onClick: async () => { const r = await postJson("/api/console/unlink"); toast(r.message); } }] }), "ghost")))));
 }
 
-const TABS = { home: ["Overview", "home", homeTab], console: ["Console", "terminal", consoleTab], installs: ["Install", "box", installsTab], files: ["Files", "folder", filesTab],
-  backups: ["Backups", "archive", backupsTab], tools: ["Tools", "tools", toolsTab] };
+const xboxTab = () => (ui.xbox = h("section", { class: "cn-card" }));
+
+// What the other tabs' file (console-tabs.js) needs from here.
+const c = { btn, ibtn, card, empty, para, nice, ago, howLong, redraw: (...a) => redraw(...a), act: (...a) => act(...a), ask: (...a) => ask(...a), powerDialog, status: () => status, online: () => link?.online && status };
+const made = {};                         // the tabs from console-tabs.js: { box, load }
+const from = (key, make) => () => (made[key] = make(c)).box;
+// In groups, like a hosting panel. The tabs in MAIN are at the bottom of a phone; the rest are under More.
+const MAIN = ["home", "console", "users", "files"];
+const GROUPS = [["Server", ["home", "console", "users", "activity"]], ["Manage", ["installs", "files", "backups", "schedules"]], ["Setup", ["settings", "xbox", "tools"]]];
+const TABS = { home: ["Overview", "home", homeTab], console: ["Console", "terminal", consoleTab], users: ["Users", "users", from("users", usersTab)], activity: ["Activity", "clock", from("activity", activityTab)],
+  installs: ["Install", "box", installsTab], files: ["Files", "folder", filesTab], backups: ["Backups", "archive", backupsTab], schedules: ["Schedules", "calendar", from("schedules", schedulesTab)],
+  settings: ["Settings", "sliders", from("settings", settingsTab)], xbox: ["Xbox", "gamepad", xboxTab], tools: ["Tools", "tools", toolsTab] };
 
 function build() {
   built = true;
@@ -318,31 +350,41 @@ function build() {
   ui.start = ibtn("power", "Start", () => tryAct("start"), "primary", false);
   ui.restart = ibtn("restart", "Restart", () => powerDialog("restart"), "secondary", false);
   ui.stop = ibtn("power", "Stop", () => powerDialog("stop"), "danger", false);
-  ui.top = h("header", { class: "cn-top" }, h("div", {}, ui.title, h("p", { class: "cn-state", role: "status" }, ui.dot, ui.state, ui.sub)), h("div", { class: "cn-power" }, ui.start, ui.restart, ui.stop));
+  const address = h("button", { type: "button", class: "cn-address", title: "Copy the address", onclick: () => copyText(ADDRESS) }, iconEl("copy"), h("span", { text: ADDRESS }), h("small", { text: `port ${PORT}` }));
+  ui.top = h("header", { class: "cn-top" }, h("div", {}, ui.title, h("p", { class: "cn-state", role: "status" }, ui.dot, ui.state, ui.sub)), address, h("div", { class: "cn-power" }, ui.start, ui.restart, ui.stop));
   ui.jobs = h("div", { class: "cn-stack", hidden: true });
   ui.tabs = h("div", { class: "cn-tabs", role: "tablist", "aria-label": "Console sections" });
   ui.panels = {};
   const body = h("div");
-  for (const [key, [name, icon, make]] of Object.entries(TABS)) {
-    ui.tabs.append(h("button", { type: "button", role: "tab", "data-key": key, id: `cn-tab-${key}`, "aria-controls": `cn-${key}`, onclick: () => pickTab(key) }, iconEl(icon), h("span", { text: name })));
+  for (const [group, keys] of GROUPS) ui.tabs.append(h("div", { class: "cn-group", role: "presentation" }, h("p", { class: "cn-brand", "aria-hidden": "true", text: group }), ...keys.map((key) => h("button", { type: "button", role: "tab", class: MAIN.includes(key) ? "main" : "",
+    "data-key": key, id: `cn-tab-${key}`, "aria-controls": `cn-${key}`, onclick: () => pickTab(key) }, iconEl(TABS[key][1]), h("span", { text: TABS[key][0] })))));
+  ui.more = h("button", { type: "button", class: "main cn-morebtn", onclick: moreTabs }, iconEl("menu"), h("span", { text: "More" }));
+  for (const [key, [,, make]] of Object.entries(TABS)) {
     body.append(ui.panels[key] = h("div", { role: "tabpanel", id: `cn-${key}`, "aria-labelledby": `cn-tab-${key}` }, make()));
   }
-  root.replaceChildren(h("div", { class: "cn-shell" }, h("aside", { class: "cn-side" }, h("p", { class: "cn-brand", text: "Server" }), ui.tabs), h("div", { class: "cn-body" }, ui.top, ui.jobs, body)));
+  root.replaceChildren(h("div", { class: "cn-shell" }, h("aside", { class: "cn-side" }, ui.tabs, ui.more), h("div", { class: "cn-body" }, ui.top, ui.jobs, body)));
   const wanted = location.hash.slice(1);
-  if (wanted === "xbox") pickTab("tools", "cn-xbox"); else pickTab(TABS[wanted] ? wanted : tab);
-  drawLog(); drawPlayers(); lookAtWorlds();
+  pickTab(TABS[wanted] ? wanted : tab);
+  drawLog(); drawPlayers(); look();
 }
-function pickTab(key, part) {
+function moreTabs() {
+  const dlg = openDialog({ title: "More", body: h("div", { class: "cn-morelist" }, ...Object.entries(TABS).filter(([k]) => !MAIN.includes(k)).map(([k, [name, icon]]) =>
+    h("button", { type: "button", "aria-current": k === tab ? "page" : null, onclick: () => { dlg.close(); pickTab(k); } }, iconEl(icon), h("span", { text: name })))) });
+}
+function pickTab(key) {
   const moved = key !== tab;
   tab = key;
   history.replaceState(null, "", key === "home" ? location.pathname : `#${key}`);
   ui.title.textContent = TABS[key][0];
-  for (const b of ui.tabs.children) b.setAttribute("aria-selected", String(b.dataset.key === key));
+  ui.more.setAttribute("aria-selected", String(!MAIN.includes(key)));
+  for (const b of ui.tabs.querySelectorAll("[data-key]")) b.setAttribute("aria-selected", String(b.dataset.key === key));
   for (const [k, p] of Object.entries(ui.panels)) p.hidden = k !== key;
   if (key === "backups") drawWorlds();
   if (key === "files") openFolder(folder);
   if (key === "console") toEnd();
-  if (part) document.getElementById(part).scrollIntoView({ block: "center" }); else if (moved) window.scrollTo({ top: 0 });
+  if (key === "home") ui.charts.load();
+  made[key]?.load();
+  if (moved) window.scrollTo({ top: 0 });
 }
 
 // ---------- drawing what the server says ----------
@@ -377,7 +419,8 @@ function drawStatus() {
   const m = online && status?.machine;
   ui.meters.hidden = !m;
   ui.panels.home.classList.toggle("cn-away", !online);
-  if (m) ui.meters.replaceChildren(h("div", { class: "cn-cardhead" }, h("h2", { text: "Machine" })), meter("Processor", m.cpu || 0, 100, m.cpu == null ? "…" : `${m.cpu}%`), meter("Memory", m.memUsed, m.memTotal, ofTotal(m.memUsed, m.memTotal)),
+  drawFacts();
+  if (m) ui.meters.replaceChildren(meter("Processor", m.cpu || 0, 100, m.cpu == null ? "…" : `${m.cpu}%`), meter("Memory", m.memUsed, m.memTotal, ofTotal(m.memUsed, m.memTotal)),
     meter("Disk", m.diskUsed, m.diskTotal, ofTotal(m.diskUsed, m.diskTotal)));
   if (!status) return;
   drawChecks();
@@ -396,15 +439,18 @@ function drawStatus() {
       c.length > 5 ? h("details", {}, h("summary", { text: `Older copies (${c.length - 5})` }), h("ul", { class: "cn-list" }, ...c.slice(5).map(item))) : null].filter(Boolean));
   });
   ui.endstone.textContent = status.endstone ? `The server runs on Endstone ${status.endstone.replace(/\.dist$/, "")}. Update it when Minecraft updated and players can't join.` : "Update it when Minecraft updated and players can't join.";
-  redraw("xbox", [status.xbox?.exists, status.xbox?.state], () => {
+  redraw("ready", true, () => made[tab]?.load());      // a tab that was opened before the server answered
+  redraw("xbox", [status.xbox?.exists, status.xbox?.state, status.xboxQuery, status.version], () => {
     const x = status.xbox || {}, xOn = x.state === "active";
-    ui.xbox.replaceChildren(h("div", { class: "cn-cardhead" }, h("div", { class: "cn-split" }, h("h2", { text: "Xbox Broadcast" }),
+    ui.xbox.replaceChildren(...[h("div", { class: "cn-cardhead" }, h("div", { class: "cn-split" }, h("h2", { text: "Xbox Broadcast" }),
       h("span", { class: `sg-status ${xOn ? "done" : "open"}`, text: xOn ? "On" : x.exists ? "Off" : "Not set up" })),
     h("p", { text: "Players add the server's Xbox account as a friend and join from the Friends tab. It works on Xbox, PlayStation, Switch and phones." })),
+    x.exists && status.xboxQuery ? h("div", { class: "cn-alert" }, iconEl("alert"), h("div", {}, h("b", { text: "A setting in it can crash the game" }), h("p", { text: "It keeps asking the game server for its player count, the likely cause of the crashes on Bisect. Friends can still join when it's off." })),
+      status.version < 4 ? btn("Update the console first", updateHelper, "primary") : btn("Fix it", () => tryAct("xbox_quiet"), "primary")) : null,
     h("div", { class: "cn-row" }, x.exists ? null : btn("Set it up", () => tryAct("xbox"), "primary"),
       x.exists ? btn(xOn ? "Turn off" : "Turn on", () => tryAct("xbox_power", { on: !xOn }), xOn ? "secondary" : "primary") : null,
       x.exists ? btn("Update and restart it", () => tryAct("xbox")) : null,
-      x.exists ? btn("Use another account", () => confirmAct("Sign in with another account?", "The account it uses now is forgotten, and you get a code to sign in with a different one.", "Continue", "xbox", { fresh: true }, "primary"), "ghost") : null));
+      x.exists ? btn("Use another account", () => confirmAct("Sign in with another account?", "The account it uses now is forgotten, and you get a code to sign in with a different one.", "Continue", "xbox", { fresh: true }, "primary"), "ghost") : null)].filter(Boolean));
   });
   redraw("oldfiles", [status.version, status.oldFiles], () => {
     ui.oldFiles.hidden = !status.oldFiles;
@@ -679,6 +725,7 @@ const lane = (j) => (j.kind.startsWith("xbox") ? "xbox" : j.kind.startsWith("fil
     return;
   }
   connect();
-  setInterval(() => { if (built && !document.hidden) { drawPlayers(); drawChecks(); } }, 20_000);
-  setInterval(() => { if (built && !document.hidden) lookAtWorlds(); }, 10 * 60e3);
+  setInterval(() => { if (built && !document.hidden) { drawPlayers(); drawChecks(); if (tab === "users") made.users.load(); } }, 20_000);
+  setInterval(() => { if (built && !document.hidden && tab === "home") ui.charts.load(); }, 60_000);
+  setInterval(() => { if (built && !document.hidden) look(); }, 10 * 60e3);
 })();

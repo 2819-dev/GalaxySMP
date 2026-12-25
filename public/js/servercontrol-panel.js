@@ -1,5 +1,6 @@
-// Control Panel > Server > Server control (owner only): maintenance mode, a one-time scheduled restart,
-// and the welcome kit for brand-new players.
+// Control Panel > Server > Community tools (owner only): Player of the Month, the server goal, posting as GalaxySMP and the
+// Question of the Day. The parts about the game server itself (maintenance, locking the website, a one-time restart, the
+// welcome kit) are drawn by the server console (console-tabs.js), which passes its own box and the parts it wants.
 import { h, openDialog, postJson, getJson, field } from "/js/dialog.js";
 import { iconEl } from "/js/site.js";
 
@@ -8,46 +9,21 @@ const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.g
 const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor"/></svg>';
 const nice = (iso) => new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export function setupServerControl({ loaders, toast }) {
-  const box = document.getElementById("serverctl-box");
+export function setupServerControl({ loaders, toast, box = document.getElementById("serverctl-box"), parts = null }) {
   const save = async (body) => { const r = await postJson("/api/panel/server-control", body); toast(r.message); loaders.serverctl(); };
 
   loaders.serverctl = async () => {
+    if (!parts) { box.replaceChildren(consolePanel(), potmPanel(), goalPanel(), botPanel(), qotdPanel()); return; }
     let d;
     try { d = await getJson("/api/panel/server-control"); } catch (e) { box.replaceChildren(h("p", { class: "text-3", text: e.message })); return; }
-    box.replaceChildren(consolePanel(), lockdownPanel(d), h("div", { class: "sc-potm-slot" }), allowlistPanel(), goalPanel(), botPanel(), qotdPanel(), maintenancePanel(d), restartPanel(d), backupPanel(), kitPanel(d));
-    box.querySelector(".sc-potm-slot")?.replaceWith(potmPanel());
+    const make = { maintenance: maintenancePanel, lockdown: lockdownPanel, restart: restartPanel, kit: kitPanel };
+    box.replaceChildren(...parts.map((k) => make[k](d)));
   };
 
   // ---------- the server console (its own page) ----------
   function consolePanel() {
     return h("section", { class: "panel sc-card" }, h("div", { class: "sc-head" }, h("h2", { text: "Server console" }), h("a", { class: "btn btn-primary btn-sm", href: "/console", text: "Open the console" })),
-      h("p", { class: "text-2", text: "See the live log, type commands, start, stop and restart the server, and install updates. It works even when the server is off." }));
-  }
-
-  // ---------- World backups ----------
-  function backupPanel() {
-    const wrap = h("section", { class: "panel sc-card" }, h("div", { class: "sc-head" }, h("h2", { text: "World backups" })), h("p", { class: "text-3", text: "Loading…" }));
-    const mb = (n) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1048576))} MB`);
-    const send = async (body) => { try { const r = await postJson("/api/panel/backups", body); toast(r.message); draw(); } catch (e) { toast(e.message); } };
-    async function draw() {
-      let d;
-      try { d = await getJson("/api/panel/backups"); } catch (e) { wrap.replaceChildren(h("p", { class: "text-3", text: e.message })); return; }
-      wrap.replaceChildren(...[
-        h("div", { class: "sc-head" }, h("h2", { text: "World backups" }),
-          h("button", { class: "btn btn-secondary btn-sm", type: "button", text: "Back up now", onclick: () => send({ action: "now" }) })),
-        h("p", { class: "text-2", text: "The server saves a copy of the world every night at 4 AM (New York time). The last 3 stay on the server and the last 3 are kept here, safe even if the server's disk fails." }),
-        d.restore ? h("p", { class: "text-3 small", text: `Restore asked for ${nice(d.restore.at)} by ${d.restore.by}: it's put back the next time the server restarts.` }) : null,
-        d.backups.length ? h("ul", { class: "bk-list" }, ...d.backups.map((b) => h("li", {},
-          h("div", {}, h("b", { text: nice(b.at) }), h("span", { class: "text-3 small", text: ` · ${mb(b.size)}` })),
-          h("button", { class: "btn btn-ghost btn-sm", type: "button", text: "Restore", onclick: () => openDialog({
-            title: "Put this backup back?",
-            body: h("p", { class: "text-2", style: "margin:0", text: `The world will go back to how it was on ${nice(b.at)}. The server downloads it now and swaps it in the next time it restarts (schedule a restart below, or restart now in the server console). The current world is kept as a copy, so nothing is lost for good.` }),
-            actions: [{ label: "Cancel" }, { label: "Restore", kind: "danger", onClick: () => send({ action: "restore", key: b.key }) }] }) }))))
-          : h("p", { class: "text-3", text: "No backups yet. The first one is made tonight, or press Back up now." })].filter(Boolean));
-    }
-    draw();
-    return wrap;
+      h("p", { class: "text-2", text: "Everything about the game server is there: users, the allowlist, restarts, backups, maintenance mode, locking the website and the welcome kit." }));
   }
 
   // ---------- Player of the Month (Voting Computers in game) ----------
@@ -184,36 +160,6 @@ export function setupServerControl({ loaders, toast }) {
       field("Opens at (optional)", opens),
       h("p", { class: "text-3 small", style: "margin:-6px 0 12px", text: "Shows a countdown on the lock screen. The site stays locked until you unlock it here." }),
       h("div", { class: "cx-row" }, btn, update, preview));
-  }
-
-  // ---------- allowlist (who can join the Minecraft server) ----------
-  function allowlistPanel() {
-    const list = h("div", { class: "al-list" }, h("p", { class: "text-3", text: "Asking the server…" }));
-    const name = h("input", { class: "input", id: "al-name", maxlength: 16, placeholder: "Gamertag, e.g. Steve1234" });
-    const add = h("button", { class: "btn btn-primary btn-sm", type: "submit", text: "Add" });
-    const form = h("form", { class: "al-add" }, name, add);
-    const extra = h("div", { class: "cx-row" });
-    const call = async (body) => { try { const r = await postJson("/api/panel/allowlist", body); toast(r.message); draw(); } catch (e) { toast(e.message); } };
-    form.addEventListener("submit", (e) => { e.preventDefault(); if (name.value.trim()) { call({ action: "add", name: name.value }); name.value = ""; } });
-    async function draw() {
-      let d;
-      try { d = await getJson("/api/panel/allowlist"); } catch (e) { list.replaceChildren(h("p", { class: "text-3", text: e.message })); return; }
-      if (!d.connected) { list.replaceChildren(h("p", { class: "note warn small", text: `${d.message} The list shows when the server is online.` })); extra.replaceChildren(); return; }
-      list.replaceChildren(...(d.names.length ? d.names.map((n) => h("span", { class: "al-chip" }, h("span", { text: n }),
-        h("button", { type: "button", "aria-label": `Remove ${n}`, title: `Remove ${n}`, onclick: () => openDialog({
-          title: `Remove ${n} from the allowlist?`, body: h("p", { class: "text-2", text: "They won't be able to join until you add them again." }),
-          actions: [{ label: "Cancel" }, { label: "Remove", kind: "danger", onClick: () => call({ action: "remove", name: n }) }],
-        }) }, "×")))
-        : [h("p", { class: "text-3", text: "Nobody is on the allowlist yet." })]));
-      extra.replaceChildren(d.missing.length
-        ? h("button", { class: "btn btn-secondary btn-sm", type: "button", text: `Add everyone who has played (${d.missing.length})`, onclick: () => call({ action: "add_played" }) })
-        : h("span", { class: "text-3 small", text: "Everyone who has played is on the allowlist." }));
-    }
-    draw();
-    return h("section", { class: "panel sc-card" },
-      h("div", { class: "sc-head" }, h("h2", { text: "Allowlist" })),
-      h("p", { class: "text-2", text: "Who can join the Minecraft server (when allow-list is on in server.properties). Approving a join request adds them here too." }),
-      form, list, extra);
   }
 
   // ---------- maintenance ----------

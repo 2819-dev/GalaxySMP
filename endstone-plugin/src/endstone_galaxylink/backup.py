@@ -9,7 +9,7 @@ Every night (4 AM New York time), and when staff press "Back up now" on the webs
   3. The last 3 zips stay on the server (and never more than MAX_TOTAL_MB, or while the disk is nearly full); the newest
      is uploaded to the website's private storage, which also keeps 3.
 
-Restoring (Control Panel > Server control > Backups > Restore): the plugin downloads that backup and the world is
+Restoring (server console > Backups > Restore): the plugin downloads that backup and the world is
 swapped on the next server start, before Minecraft opens it (the current world is kept as <world>-before-restore-<date>,
 the 2 newest of those are kept). The swap only happens when the world isn't open (its LevelDB lock is free), so a
 running world is never touched, and the old world is only moved away once the new one is completely unpacked.
@@ -36,6 +36,7 @@ try:
 except Exception:   # no time zone data: UTC
     TZ = None
 
+AGENT = "GalaxyLink-Endstone"  # Cloudflare refuses Python's own name (403, error 1010)
 KEEP = 3
 KEEP_OLD_WORLDS = 2            # "<world>-before-restore-<date>" copies of replaced worlds
 HOUR = 4                       # 4 AM New York time
@@ -423,7 +424,7 @@ class Backups:
     # ---------- website copy ----------
     def _http(self, method, path, data=None, headers=None, timeout=120):
         req = urllib.request.Request(settings.WEBSITE + path, data=data, method=method,
-                                     headers={"Authorization": f"Bearer {settings.SECRET}", **(headers or {})})
+                                     headers={"Authorization": f"Bearer {settings.SECRET}", "User-Agent": AGENT, **(headers or {})})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read()
 
@@ -470,7 +471,7 @@ class Backups:
         dest = backup_dir() / "restore.zip"
         try:
             req = urllib.request.Request(settings.WEBSITE + "/api/plugin/backup/download?key=" + urllib.parse.quote(key),
-                                         headers={"Authorization": f"Bearer {settings.SECRET}"})
+                                         headers={"Authorization": f"Bearer {settings.SECRET}", "User-Agent": AGENT})
             with urllib.request.urlopen(req, timeout=600) as r:
                 try:   # the download must fit on the disk (a full disk gets the whole server killed by the host)
                     size = int(r.headers.get("Content-Length") or 0) // MB
