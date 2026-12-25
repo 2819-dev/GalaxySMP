@@ -11,13 +11,42 @@ const clock = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minut
 const size = (n) => (n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n >= 2 ** 20 ? `${Math.round(n / 2 ** 20)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const para = (text) => h("p", { class: "text-2", style: "margin:0", text });
 const btn = (text, onclick, kind = "secondary", small = true) => h("button", { class: `btn btn-${kind}${small ? " btn-sm" : ""}`, type: "button", text, onclick });
+const ibtn = (icon, text, onclick, kind = "secondary", small = true) => { const b = btn("", onclick, kind, small); b.append(iconEl(icon), h("span", { text })); return b; };
+// A card: a title, one plain sentence, then whatever belongs to it.
+const card = (title, text, ...rest) => h("section", { class: "cn-card" }, h("div", { class: "cn-cardhead" }, h("h2", { text: title }), text ? h("p", { text }) : null), ...rest);
+const empty = (icon, text) => h("div", { class: "cn-empty" }, iconEl(icon), h("p", { text }));
 const ofTotal = (a, b) => `${(a / 2 ** 30).toFixed(1)} of ${Math.round(b / 2 ** 30)} GB`;
 function howLong(s) {
   const d = Math.floor(s / 86400), hr = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
-  return d ? `${d} d ${hr} h` : hr ? `${hr} h ${m} min` : m ? `${m} min` : `${s} s`;
+  return d ? `${d} d ${hr} h` : hr ? `${hr} h ${m} min` : m ? `${m} min` : "under a minute";
+}
+const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : s < 172800 ? "1 day ago" : `${Math.floor(s / 86400)} days ago`; };
+
+// A plugin file's name in plain words: "endstone_galaxylink-2.195.0-py3-none-any.whl" is GalaxyLink 2.195.0.
+const NAMES = { galaxylink: "GalaxyLink", galaxysmp: "GalaxySMP" };
+function plugin(file) {
+  const m = /^(?:endstone_)?([\w.]+?)-(\d[\w.+!]*)(?:-.*)?\.whl$/i.exec(file);
+  return { file, key: (m?.[1] || file).toLowerCase(), name: m ? NAMES[m[1].toLowerCase()] || m[1].replace(/_/g, " ") : file, version: m?.[2] || "" };
+}
+const newer = (a, b) => b.version.localeCompare(a.version, "en", { numeric: true });
+// Two files of one plugin clash when the server starts: [{ keep, extra: [...] }]
+function doubles() {
+  const by = {};
+  for (const p of (status?.plugins || []).map((x) => plugin(x.name))) (by[p.key] ||= []).push(p);
+  return Object.values(by).filter((l) => l.length > 1).map((l) => { const [keep, ...extra] = l.sort(newer); return { keep, extra }; });
+}
+function fixDoubles({ keep, extra }) {
+  const on = status?.game?.state === "active", old = extra.map((p) => p.version || p.file).join(" and ");
+  openDialog({ title: `Keep only ${keep.name} ${keep.version}?`,
+    body: para(`${old} goes to the trash in Files, where you can put it back for 7 days.${on ? " Then the server restarts: players get a 1 minute warning first." : ""}`),
+    actions: [{ label: "Cancel" }, { label: on ? "Fix and restart" : "Fix it", kind: "primary", onClick: async () => {
+      if (busy()) throw new Error("Wait until the server is done with what it's doing now.");
+      for (const p of extra) if (doubles().some((d) => d.extra.some((x) => x.file === p.file))) await ask("file_delete", { path: `plugins/${p.file}` });
+      if (on) await act("restart", { warn: 60 }); else toast("Fixed. It loads the right one when you start it.");
+    } }] });
 }
 
-let link = null, status = null, lines = [], jobs = {}, seen = new Set(), tab = "console", built = false;
+let link = null, status = null, lines = [], jobs = {}, seen = new Set(), tab = "home", built = false;
 const ui = {};
 
 // ---------- asking the server ----------
@@ -42,9 +71,8 @@ function powerDialog(what) {
   });
 }
 
-async function uploadAndRun(input, action, pattern, wrong) {
-  const f = input.files[0];
-  input.value = "";
+async function uploadAndRun(f, clear, action, pattern, wrong) {
+  clear();
   if (!f) return;
   if (!pattern.test(f.name)) { toast(wrong); return; }
   openDialog({
@@ -65,22 +93,27 @@ function parse([, at, text]) {
   const m = /^\[[\d\-/:., T]+\s+(TRACE|DEBUG|INFO|WARN|WARNING|ERROR|CRITICAL|FATAL)\]\s*/i.exec(text);
   const level = (m?.[1] || "").toUpperCase();
   const kind = /ERROR|CRITICAL|FATAL/.test(level) || (!m && /^(Traceback|\w*Error:)/.test(text)) ? "error" : level.startsWith("WARN") ? "warn" : "";
-  return { at, text: m ? text.slice(m[0].length) : text, kind };
+  let rest = m ? text.slice(m[0].length).replace(/^:\s*/, "") : text;
+  const from = m && /^\[([\w .-]{1,30})\]\s+/.exec(rest), chat = m && !from && /^<([^<>]{1,32})>\s/.exec(rest);
+  if (from || chat) rest = rest.slice((from || chat)[0].length);
+  return { at, text: rest, kind: kind || (chat ? "said" : ""), from: (from || chat)?.[1] || "" };
 }
-const shown = (l) => (ui.level.value !== "problems" || l.kind === "error" || l.kind === "warn")
-  && (!ui.find.value.trim() || l.text.toLowerCase().includes(ui.find.value.trim().toLowerCase()));
-const row = (l) => h("div", { class: `cn-line ${l.kind}` }, h("time", { text: clock(l.at) }), h("span", { text: l.text }));
+const problem = (l) => l.kind === "error" || l.kind === "warn";
+const shown = (l) => (ui.show === "all" || (ui.show === "chat" ? l.kind === "said" : problem(l)))
+  && (!ui.find.value.trim() || `${l.from || ""} ${l.text}`.toLowerCase().includes(ui.find.value.trim().toLowerCase()));
+const row = (l) => { const t = clock(l.at); return h("div", { class: `cn-line ${l.kind}` }, h("time", {}, t.slice(0, 5), h("i", { text: t.slice(5) })), h("span", {}, l.from ? h("b", { text: NAMES[l.from.toLowerCase()] || l.from }) : null, l.text)); };
 const atEnd = () => ui.log.scrollHeight - ui.log.scrollTop - ui.log.clientHeight < 60;
 const toEnd = () => { ui.log.scrollTop = ui.log.scrollHeight; ui.jump.hidden = true; };
 
 function drawLog() {
   const rows = lines.filter(shown).map(row);
-  ui.log.replaceChildren(...(rows.length ? rows : [h("p", { class: "text-3", text: lines.length ? "Nothing matches." : "The log shows up here." })]));
+  ui.log.replaceChildren(...(rows.length ? rows : [h("p", { class: "text-3", text: !lines.length ? "The log shows up here." : ui.show === "problems" ? "No problems in the log." : "Nothing matches." })]));
   toEnd();
 }
 function addLines(more) {
   const follow = atEnd(), wasEmpty = !ui.log.querySelector(".cn-line");
   lines.push(...more);
+  if (more.some((l) => l.kind === "error" || LAUNCH.test(l.text))) drawChecks();
   if (lines.length > KEEP) lines = lines.slice(-KEEP);
   const rows = more.filter(shown).map(row);
   if (!rows.length) return;
@@ -93,9 +126,87 @@ function addLines(more) {
 }
 
 // ---------- tabs ----------
+const send = async (text) => {
+  await act("cmd", { text });
+  addLines([{ at: Date.now(), text, kind: "typed", from: "" }]);
+};
+const askThen = (title, label, placeholder, make) => () => {
+  const input = h("input", { class: "input", id: "cn-ask", maxlength: 200, placeholder });
+  openDialog({ title, body: field(label, input), actions: [{ label: "Cancel" }, { label: "Send", kind: "primary", onClick: async () => {
+    const v = input.value.replace(/["\n]/g, "").trim();
+    if (!v) throw new Error("Fill this in first.");
+    await send(make(v));
+    toast("Sent.");
+  } }] });
+  input.focus();
+};
+const plain = (text, done) => () => send(text).then(() => toast(done)).catch((e) => toast(e.message));
+const QUICK = [["megaphone", "Say something", askThen("Say something in game", "Message", "e.g. Event in 10 minutes!", (v) => `say ${v}`)],
+  ["userPlus", "Allow a player", askThen("Add to the allowlist", "Gamertag", "e.g. Steve1234", (v) => `allowlist add "${v}"`)],
+  ["sun", "Make it day", plain("time set day", "It's day now.")], ["cloud", "Clear weather", plain("weather clear", "The weather is clear.")]];
+
+// The first page: is everything alright, who is playing, and the buttons used most.
+let worlds = null;                       // the newest world backup: undefined = couldn't look, 0 = none yet
+function homeTab() {
+  ui.verdict = h("div", { class: "cn-verdict", role: "status" });
+  ui.checks = h("ul", { class: "cn-checks" });
+  ui.players = h("section", { class: "cn-card" });
+  ui.meters = h("section", { class: "cn-card cn-meters" });
+  ui.quick = h("div", { class: "cn-quick" }, ...QUICK.map(([icon, text, fn]) => h("button", { type: "button", onclick: fn }, iconEl(icon), h("span", { text }))));
+  return h("div", { class: "cn-home" }, h("div", {}, h("section", { class: "cn-card cn-health" }, ui.verdict, ui.checks), ui.meters),
+    h("div", {}, ui.players, card("Quick actions", "", ui.quick)));
+}
+async function lookAtWorlds() {
+  try { const at = (await getJson("/api/panel/backups")).backups.map((b) => new Date(b.at).getTime()); worlds = at.length ? Math.max(...at) : 0; } catch { worlds = undefined; }
+  drawChecks();
+}
+const LAUNCH = /^Started galaxysmp\.service/, LOADED = /^Loading galaxylink v([\w.+]+)/i;
+function checks() {
+  const g = status.game, on = g?.state === "active", out = [], open = (label, key) => [label, () => pickTab(key)];
+  const add = (icon, name, text, tone = "ok", action = null) => out.push({ icon, name, text, tone, action });
+  let from = lines.length - 1;
+  while (from > 0 && !LAUNCH.test(lines[from].text)) from -= 1;
+  const run = lines.slice(Math.max(0, from)), errors = run.filter((l) => l.kind === "error").length;
+  const has = (status.plugins || []).map((p) => plugin(p.name)).filter((p) => p.key === "galaxylink").sort(newer)[0];
+  const running = on && run.map((l) => l.from.toLowerCase() === "galaxylink" && LOADED.exec(l.text)?.[1]).filter(Boolean).pop();
+  const twice = doubles();
+  for (const d of twice) add("alert", `Two copies of ${d.keep.name}`, `${[d.keep, ...d.extra].map((p) => p.version || p.file).join(" and ")} are both in the plugins folder and can clash.`, "bad", ["Fix it", () => fixDoubles(d)]);
+  if (!has) add("box", "GalaxyLink", "It isn't in the plugins folder, so the game can't talk to the website.", "bad", open("Install", "installs"));
+  else if (running && running !== has.version && !twice.length) add("box", "GalaxyLink", `${has.version} is ready. The server still runs ${running} until you restart it.`, "warn", ["Restart", () => powerDialog("restart")]);
+  else if (!twice.length) add("box", "GalaxyLink", `Version ${has.version}${running ? " is running" : " is installed"}`);
+  if (on) add("terminal", "Problems", errors ? `${errors} error${errors === 1 ? "" : "s"} since the server started` : "None since the server started", errors ? "warn" : "ok",
+    errors ? ["Show", () => { showOnly("problems"); pickTab("console"); }] : null);
+  else if (g?.state === "failed") add("terminal", "The server crashed", "The console shows what happened right before it.", "bad", ["Show", () => pickTab("console")]);
+  const c = status.copies?.[0];
+  add("coins", "Economy copy", status.badCopies ? "Some copies didn't pass their check." : c ? `Saved ${ago(c.at)}` : "No copies yet", status.badCopies ? "bad" : !c || (on && Date.now() - c.at > 2.5 * 3600e3) ? "warn" : "ok",
+    status.badCopies ? ["Check it", () => pickTab("tools")] : !c ? open("Backups", "backups") : null);
+  if (worlds !== null && worlds !== undefined) add("map", "World backup", worlds ? `Saved ${ago(worlds)}` : "None yet. The first one is made at 4 AM New York time.", worlds ? (Date.now() - worlds > 50 * 3600e3 ? "warn" : "ok") : "idle", worlds ? null : open("Backups", "backups"));
+  const x = status.xbox || {};
+  add("users", "Xbox Broadcast", x.state === "active" ? "On, so friends can join from Xbox and PlayStation" : x.exists ? "Off" : "Not set up yet", x.state === "active" ? "ok" : "idle", x.state === "active" ? null : ["Open", () => pickTab("tools", "cn-xbox")]);
+  if (status.version < LATEST_HELPER) add("restart", "Console update", "A small update for this page's helper is ready. The game keeps running.", "idle", ["Update", updateHelper]);
+  return out;
+}
+function drawChecks() {
+  if (!ui.checks || !status || !link?.online) return;
+  const list = checks(), g = status.game, on = g?.state === "active", bad = list.filter((c) => c.tone === "bad" || c.tone === "warn").length;
+  redraw("checks", list.map((c) => [c.name, c.text, c.tone]).concat([[on, g?.ready, bad]]), () => {
+    const [tone, title, text] = bad ? ["warn", bad === 1 ? "One thing needs a look" : `${bad} things need a look`, "They're marked below."] : on && !g.ready ? ["idle", "The server is starting", "This takes about a minute."] : on ? ["ok", "Everything looks good", "Nothing needs your attention."] : ["idle", "The server is off", "Players can't join until you press Start."];
+    ui.verdict.className = `cn-verdict ${tone}`;
+    ui.verdict.replaceChildren(iconEl(tone === "ok" ? "check" : tone === "warn" ? "alert" : "power"), h("div", {}, h("h2", { text: title }), h("p", { text })));
+    ui.checks.replaceChildren(...list.map((c) => h("li", { class: c.tone }, iconEl(c.icon), h("div", {}, h("b", { text: c.name }), h("span", { text: c.text })), c.action ? btn(c.action[0], c.action[1], c.tone === "bad" ? "primary" : "secondary") : h("i", { class: "cn-mark" }, c.tone === "ok" ? iconEl("check") : null))));
+  });
+}
+
+function showOnly(what) {
+  ui.show = what;
+  for (const b of ui.filter.children) b.setAttribute("aria-pressed", String(b.dataset.show === what));
+  drawLog();
+}
 function consoleTab() {
-  ui.find = h("input", { class: "input", type: "search", placeholder: "Search the log", "aria-label": "Search the log", oninput: drawLog });
-  ui.level = h("select", { class: "input", "aria-label": "Show", onchange: drawLog }, h("option", { value: "all", text: "Everything" }), h("option", { value: "problems", text: "Only problems" }));
+  ui.show = "all";
+  ui.find = h("input", { class: "input", type: "search", placeholder: "Search", "aria-label": "Search the log", oninput: drawLog });
+  ui.filter = h("div", { class: "cn-seg", role: "group", "aria-label": "Show" }, ...[["all", "Everything"], ["chat", "Chat"], ["problems", "Problems"]].map(([k, text]) =>
+    h("button", { type: "button", "data-show": k, "aria-pressed": String(k === "all"), text, onclick: () => showOnly(k) })));
   ui.log = h("div", { class: "cn-log", role: "log", "aria-live": "off", tabindex: "0", "aria-label": "Server log", onscroll: () => { if (atEnd()) ui.jump.hidden = true; } });
   ui.jump = h("button", { class: "btn btn-primary btn-sm cn-new", type: "button", text: "Newest lines", hidden: true, onclick: toEnd });
   const past = [];
@@ -107,10 +218,6 @@ function consoleTab() {
     at = Math.max(0, Math.min(past.length, at + (e.key === "ArrowUp" ? -1 : 1)));
     cmd.value = past[at] || "";
   });
-  const send = async (text) => {
-    await act("cmd", { text });
-    addLines([{ at: Date.now(), text: `> ${text}`, kind: "typed" }]);
-  };
   const form = h("form", { class: "cn-send" }, cmd, h("button", { class: "btn btn-primary", type: "submit", text: "Send" }));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -119,24 +226,7 @@ function consoleTab() {
     if (/^\/?stop$/i.test(text)) { cmd.value = ""; powerDialog("stop"); return; }
     try { await send(text); past.push(text); at = past.length; cmd.value = ""; } catch (err) { toast(err.message); }
   });
-  const askThen = (title, label, placeholder, make) => () => {
-    const input = h("input", { class: "input", id: "cn-ask", maxlength: 200, placeholder });
-    openDialog({ title, body: field(label, input), actions: [{ label: "Cancel" }, { label: "Send", kind: "primary", onClick: async () => {
-      const v = input.value.replace(/["\n]/g, "").trim();
-      if (!v) throw new Error("Fill this in first.");
-      await send(make(v));
-    } }] });
-    input.focus();
-  };
-  ui.players = h("section", { class: "panel" });
-  const plain = (text) => () => send(text).catch((e) => toast(e.message));
-  return h("div", { class: "cn-live" },
-    h("section", { class: "panel cn-term" }, h("div", { class: "cn-bar" }, ui.find, ui.level), h("div", { class: "cn-logwrap" }, ui.log, ui.jump), form,
-      h("div", { class: "cn-quick" },
-        btn("Say something", askThen("Say something in game", "Message", "e.g. Event in 10 minutes!", (v) => `say ${v}`)),
-        btn("Allow a player", askThen("Add to the allowlist", "Gamertag", "e.g. Steve1234", (v) => `allowlist add "${v}"`)),
-        btn("Make it day", plain("time set day")), btn("Clear weather", plain("weather clear")), btn("Who's on", plain("list")))),
-    ui.players);
+  return h("section", { class: "cn-card cn-term" }, h("div", { class: "cn-bar" }, ui.filter, ui.find), h("div", { class: "cn-logwrap" }, ui.log, ui.jump), form);
 }
 
 async function drawPlayers() {
@@ -144,111 +234,115 @@ async function drawPlayers() {
   const d = await getJson("/api/online").catch(() => null);
   const list = d?.players || [];
   const on = status?.game?.state === "active";
-  ui.players.replaceChildren(h("h2", { text: on && list.length ? `Playing now (${list.length})` : "Playing now" }), on && list.length
-    ? h("ul", { class: "cn-list" }, ...list.map((p) => h("li", {}, h("div", { class: "cn-who" }, h("img", { src: p.head, alt: "" }), h("span", { text: p.name })),
+  redraw("players", [on, list.map((p) => p.name)], () => ui.players.replaceChildren(h("div", { class: "cn-cardhead cn-split" }, h("h2", { text: "Playing now" }), on ? h("span", { class: "cn-count", text: String(list.length) }) : null), on && list.length
+    ? h("ul", { class: "cn-list cn-people" }, ...list.map((p) => h("li", {}, h("div", { class: "cn-who" }, h("img", { src: p.head, alt: "" }), h("span", { text: p.name })),
       btn("Kick", () => {
         const why = h("input", { class: "input", id: "cn-kick", maxlength: 100, placeholder: "Optional" });
         openDialog({ title: `Kick ${p.name}?`, body: h("div", {}, para("They're moved out of the server and can join again."), h("div", { style: "margin-top:12px" }, field("Reason they see", why))),
           actions: [{ label: "Cancel" }, { label: "Kick", kind: "danger", onClick: async () => { await act("cmd", { text: `kick "${p.name}" ${why.value.replace(/\n/g, " ").trim()}`.trim() }); } }] });
       }, "ghost"))))
-    : h("p", { class: "text-3", text: on ? "Nobody is on right now." : "The server is off." }));
+    : empty(on ? "users" : "power", on ? "Nobody is on right now." : "The server is off.")));
 }
 
+// A box to drop a file on, or press to pick one.
+function dropBox(title, text, run) {
+  const input = h("input", { type: "file", hidden: true });
+  input.addEventListener("change", () => run(input.files[0], () => { input.value = ""; }));
+  const box = h("button", { type: "button", class: "cn-drop", onclick: () => input.click() }, iconEl("upload"), h("span", {}, h("b", { text: title }), h("small", { text })));
+  box.addEventListener("dragover", (e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); box.classList.add("over"); } });
+  box.addEventListener("dragleave", () => box.classList.remove("over"));
+  box.addEventListener("drop", (e) => { e.preventDefault(); box.classList.remove("over"); if (e.dataTransfer.files[0]) run(e.dataTransfer.files[0], () => {}); });
+  return h("div", {}, box, input);
+}
 function installsTab() {
-  const pick = (accept, fn) => {
-    const input = h("input", { type: "file", accept, hidden: true });
-    input.addEventListener("change", () => fn(input));
-    return input;
-  };
   // phones often don't know these file types, so every file can be picked and the name is checked here
-  const plug = pick("", (i) => uploadAndRun(i, "plugin", /^endstone_[\w.+!-]+\.whl$/i, "Choose the plugin file: it starts with endstone_ and ends with .whl."));
-  const pack = pick("", (i) => uploadAndRun(i, "addon", /\.(mcaddon|mcpack)$/i, "Choose a .mcaddon or .mcpack file."));
+  const plug = dropBox("Upload a plugin", "The .whl file, such as a new GalaxyLink", (f, clear) => uploadAndRun(f, clear, "plugin", /^endstone_[\w.+!-]+\.whl$/i, "Choose the plugin file: it starts with endstone_ and ends with .whl."));
+  const pack = dropBox("Upload an add-on", "GalaxySMP.mcaddon", (f, clear) => uploadAndRun(f, clear, "addon", /\.(mcaddon|mcpack)$/i, "Choose a .mcaddon or .mcpack file."));
+  ui.doubles = h("div", { class: "cn-stack" });
   ui.plugins = h("ul", { class: "cn-list" });
   ui.old = h("div");
-  ui.endstone = h("p", { class: "text-2" });
+  ui.endstone = h("p");
   return h("div", { class: "cn-two" },
-    h("section", { class: "panel" }, h("h2", { text: "Plugins" }), para("Upload a new GalaxyLink (.whl). The old version is swapped out and kept, so you can go back."),
-      h("div", { class: "cn-row" }, btn("Upload a plugin", () => plug.click(), "primary"), plug), ui.plugins, ui.old),
+    card("Plugins", "The old version is swapped out for you and kept, so you can go back.", ui.doubles, plug, ui.plugins, ui.old),
     h("div", { class: "cn-stack" },
-      h("section", { class: "panel" }, h("h2", { text: "Add-ons" }), para("Upload GalaxySMP.mcaddon. Players download the new blocks and icons when they join."),
-        h("div", { class: "cn-row" }, btn("Upload an add-on", () => pack.click(), "primary"), pack)),
-      h("section", { class: "panel" }, h("h2", { text: "Minecraft version" }), ui.endstone,
-        h("div", { class: "cn-row" }, btn("Update", () => confirmAct("Update Minecraft and Endstone?", "This installs the newest version and restarts the server. Do it when Minecraft updated and players can't join any more. There's no button to go back to the version before.", "Update", "endstone")))),
-      h("section", { class: "panel" }, h("h2", { text: "Something else?" }), para("Settings, worlds and everything else on the server are under Files."),
-        h("div", { class: "cn-row" }, btn("Open Files", () => pickTab("files"))))));
+      card("Add-ons", "New blocks and icons. Players download them when they join.", pack),
+      card("Minecraft version", "", ui.endstone, h("div", { class: "cn-row" }, btn("Update Minecraft", () => confirmAct("Update Minecraft and Endstone?", "This installs the newest version and restarts the server. Do it when Minecraft updated and players can't join any more. There's no button to go back to the version before.", "Update", "endstone"))))));
 }
 
 function backupsTab() {
   ui.copies = h("div");
-  ui.worlds = h("section", { class: "panel" }, h("h2", { text: "World" }), h("p", { class: "text-3", text: "Loading…" }));
+  ui.worlds = h("section", { class: "cn-card" }, h("div", { class: "cn-cardhead" }, h("h2", { text: "World" }), h("p", { text: "Loading…" })));
   return h("div", { class: "cn-two" }, ui.worlds,
-    h("section", { class: "panel" }, h("h2", { text: "Economy" }), para("Money, plots, homes, shops and cars. A checked copy is saved every hour."),
+    card("Economy", "Money, plots, homes, shops and cars. A checked copy is saved every hour.",
       h("div", { class: "cn-row" }, btn("Save a copy now", () => tryAct("db_save"), "primary")), ui.copies));
 }
+const saved = (at, bytes, onclick) => h("li", {}, h("div", {}, h("b", { text: nice(at) }), h("small", { text: `${ago(new Date(at).getTime())}, ${size(bytes)}` })), btn("Restore", onclick, "ghost"));
 async function drawWorlds() {
+  const head = (text) => h("div", { class: "cn-cardhead" }, h("h2", { text: "World" }), h("p", { text }));
   let d;
-  try { d = await getJson("/api/panel/backups"); } catch (e) { ui.worlds.replaceChildren(h("h2", { text: "World" }), h("p", { class: "text-3", text: e.message })); return; }
+  try { d = await getJson("/api/panel/backups"); } catch (e) { ui.worlds.replaceChildren(head(e.message)); return; }
   const send = async (body) => { const r = await postJson("/api/panel/backups", body); toast(r.message); drawWorlds(); };
-  ui.worlds.replaceChildren(h("h2", { text: "World" }), para("The map and everyone's inventories. A copy is saved every night at 4 AM New York time."),
+  ui.worlds.replaceChildren(head("The map and everyone's inventories. A copy is saved every night at 4 AM New York time."),
     h("div", { class: "cn-row" }, btn("Back up now", () => send({ action: "now" }).catch((e) => toast(e.message)), "primary")),
-    d.backups.length ? h("ul", { class: "cn-list" }, ...d.backups.map((b) => h("li", {}, h("div", {}, h("b", { text: nice(b.at) }), h("span", { class: "text-3 small", text: ` · ${size(b.size)}` })),
-      btn("Restore", () => openDialog({ title: "Put this world back?", body: para(`The world goes back to how it was on ${nice(b.at)}. The server downloads it first; then press Restart to finish. The world you have now is kept as a copy.`),
-        actions: [{ label: "Cancel" }, { label: "Restore", kind: "danger", onClick: () => send({ action: "restore", key: b.key }) }] }), "ghost"))))
-      : h("p", { class: "text-3", style: "margin-top:12px", text: "No copies yet. The first one is made tonight." }));
+    d.backups.length ? h("ul", { class: "cn-list" }, ...d.backups.map((b) => saved(b.at, b.size,
+      () => openDialog({ title: "Put this world back?", body: para(`The world goes back to how it was on ${nice(b.at)}. The server downloads it first; then press Restart to finish. The world you have now is kept as a copy.`),
+        actions: [{ label: "Cancel" }, { label: "Restore", kind: "danger", onClick: () => send({ action: "restore", key: b.key }) }] }))))
+      : empty("archive", "No copies yet. The first one is made tonight."));
 }
 
-function xboxTab() {
-  ui.xbox = h("section", { class: "panel" });
-  return ui.xbox;
-}
-
+const updateHelper = () => act("self_update").then(() => toast("Updating. The console reconnects in a few seconds.")).catch((e) => toast(e.message));
 function toolsTab() {
-  ui.helper = h("p", { class: "text-2" });
-  ui.helperBtn = btn("Update the helper", () => act("self_update").then(() => toast("Updating. The console reconnects in a few seconds.")).catch((e) => toast(e.message)), "primary");
-  return h("div", { class: "cn-two" },
-    h("section", { class: "panel" }, h("h2", { text: "Health check" }), para("Looks at the world, plugins, economy file and settings. It changes nothing."),
-      h("div", { class: "cn-row" }, btn("Check now", () => tryAct("check"), "primary"))),
-    h("section", { class: "panel" }, h("h2", { text: "Repair the economy file" }), para("Only when the health check says economy.db isn't ok. The server stops for a few minutes, and the old file is kept."),
-      h("div", { class: "cn-row" }, btn("Repair", () => confirmAct("Repair the economy file?", "The server stops for a few minutes while the file is rebuilt. If it can't be repaired, nothing is changed.", "Repair", "db_fix")))),
-    h("section", { class: "panel" }, h("h2", { text: "Update the server tools" }), para("Runs the setup again to get fixes for the server's own tools and Ubuntu updates. It keeps your world, plugins and settings."),
-      h("div", { class: "cn-row" }, btn("Update the tools", () => confirmAct("Update the server tools?", "The server restarts, so everyone is moved out for a minute or two.", "Update", "tools", {}, "primary")))),
-    h("section", { class: "panel" }, h("h2", { text: "Link to this website" }), ui.helper,
-      h("div", { class: "cn-row" }, ui.helperBtn, btn("Unlink", () => openDialog({ title: "Unlink the server?", body: para("The game keeps running, but this page can't control it until you run a new command on the server."),
-        actions: [{ label: "Cancel" }, { label: "Unlink", kind: "danger", onClick: async () => { const r = await postJson("/api/console/unlink"); toast(r.message); } }] }), "ghost"))));
+  ui.helper = h("p");
+  ui.helperBtn = btn("Update the helper", updateHelper, "primary");
+  ui.xbox = h("section", { class: "cn-card", id: "cn-xbox" });
+  const tool = (icon, title, text, ...buttons) => h("li", {}, iconEl(icon), h("div", {}, h("b", { text: title }), typeof text === "string" ? h("p", { text }) : text), h("div", { class: "cn-row" }, ...buttons));
+  return h("div", { class: "cn-stack" },
+    h("section", { class: "cn-card" }, h("ul", { class: "cn-tools" },
+      tool("shield", "Health check", "Looks at the world, plugins, economy file and settings. It changes nothing.", btn("Check now", () => tryAct("check"), "primary")),
+      tool("tools", "Repair the economy file", "Only when the health check says economy.db isn't ok. The server stops for a few minutes, and the old file is kept.",
+        btn("Repair", () => confirmAct("Repair the economy file?", "The server stops for a few minutes while the file is rebuilt. If it can't be repaired, nothing is changed.", "Repair", "db_fix"))),
+      tool("restart", "Update the server tools", "Gets fixes for the server's own tools and Ubuntu updates. It keeps your world, plugins and settings.",
+        btn("Update the tools", () => confirmAct("Update the server tools?", "The server restarts, so everyone is moved out for a minute or two.", "Update", "tools", {}, "primary"))),
+      tool("link", "Link to this website", ui.helper, ui.helperBtn, btn("Unlink", () => openDialog({ title: "Unlink the server?", body: para("The game keeps running, but this page can't control it until you run a new command on the server."),
+        actions: [{ label: "Cancel" }, { label: "Unlink", kind: "danger", onClick: async () => { const r = await postJson("/api/console/unlink"); toast(r.message); } }] }), "ghost")))),
+    ui.xbox,
+    h("p", { class: "cn-more" }, h("a", { href: "/staff#serverctl", text: "More settings in Server control" })));
 }
 
-const TABS = { console: ["Console", consoleTab], installs: ["Install", installsTab], files: ["Files", filesTab], backups: ["Backups", backupsTab], xbox: ["Xbox", xboxTab], tools: ["Tools", toolsTab] };
+const TABS = { home: ["Overview", "home", homeTab], console: ["Console", "terminal", consoleTab], installs: ["Install", "box", installsTab], files: ["Files", "folder", filesTab],
+  backups: ["Backups", "archive", backupsTab], tools: ["Tools", "tools", toolsTab] };
 
 function build() {
   built = true;
-  ui.top = h("section", { class: "panel cn-top" });
-  ui.dot = h("span", { class: "cn-dot" }); ui.state = h("b"); ui.sub = h("span", { class: "text-3 small" });
-  ui.start = btn("Start", () => tryAct("start"), "primary", false);
-  ui.restart = btn("Restart", () => powerDialog("restart"), "secondary", false);
-  ui.stop = btn("Stop", () => powerDialog("stop"), "danger", false);
-  ui.meters = h("div", { class: "cn-meters" });
-  ui.top.append(h("div", { class: "cn-state", role: "status" }, ui.dot, h("div", {}, ui.state, ui.sub)), h("div", { class: "cn-row" }, ui.start, ui.restart, ui.stop), ui.meters);
+  ui.title = h("h1"); ui.dot = h("span", { class: "cn-dot" }); ui.state = h("b"); ui.sub = h("span");
+  ui.start = ibtn("power", "Start", () => tryAct("start"), "primary", false);
+  ui.restart = ibtn("restart", "Restart", () => powerDialog("restart"), "secondary", false);
+  ui.stop = ibtn("power", "Stop", () => powerDialog("stop"), "danger", false);
+  ui.top = h("header", { class: "cn-top" }, h("div", {}, ui.title, h("p", { class: "cn-state", role: "status" }, ui.dot, ui.state, ui.sub)), h("div", { class: "cn-power" }, ui.start, ui.restart, ui.stop));
   ui.jobs = h("div", { class: "cn-stack", hidden: true });
   ui.tabs = h("div", { class: "cn-tabs", role: "tablist", "aria-label": "Console sections" });
   ui.panels = {};
   const body = h("div");
-  for (const [key, [name, make]] of Object.entries(TABS)) {
-    ui.tabs.append(h("button", { type: "button", role: "tab", "data-key": key, id: `cn-tab-${key}`, "aria-controls": `cn-${key}`, text: name, onclick: () => pickTab(key) }));
+  for (const [key, [name, icon, make]] of Object.entries(TABS)) {
+    ui.tabs.append(h("button", { type: "button", role: "tab", "data-key": key, id: `cn-tab-${key}`, "aria-controls": `cn-${key}`, onclick: () => pickTab(key) }, iconEl(icon), h("span", { text: name })));
     body.append(ui.panels[key] = h("div", { role: "tabpanel", id: `cn-${key}`, "aria-labelledby": `cn-tab-${key}` }, make()));
   }
-  root.replaceChildren(h("div", { class: "cn-stack" }, ui.top, ui.jobs, ui.tabs, body));
+  root.replaceChildren(h("div", { class: "cn-shell" }, h("aside", { class: "cn-side" }, h("p", { class: "cn-brand", text: "Server" }), ui.tabs), h("div", { class: "cn-body" }, ui.top, ui.jobs, body)));
   const wanted = location.hash.slice(1);
-  pickTab(TABS[wanted] ? wanted : tab);
-  drawLog(); drawPlayers();
+  if (wanted === "xbox") pickTab("tools", "cn-xbox"); else pickTab(TABS[wanted] ? wanted : tab);
+  drawLog(); drawPlayers(); lookAtWorlds();
 }
-function pickTab(key) {
+function pickTab(key, part) {
+  const moved = key !== tab;
   tab = key;
-  history.replaceState(null, "", key === "console" ? location.pathname : `#${key}`);
+  history.replaceState(null, "", key === "home" ? location.pathname : `#${key}`);
+  ui.title.textContent = TABS[key][0];
   for (const b of ui.tabs.children) b.setAttribute("aria-selected", String(b.dataset.key === key));
   for (const [k, p] of Object.entries(ui.panels)) p.hidden = k !== key;
   if (key === "backups") drawWorlds();
   if (key === "files") openFolder(folder);
   if (key === "console") toEnd();
+  if (part) document.getElementById(part).scrollIntoView({ block: "center" }); else if (moved) window.scrollTo({ top: 0 });
 }
 
 // ---------- drawing what the server says ----------
@@ -275,36 +369,38 @@ function drawStatus() {
   ui.dot.className = `cn-dot ${dot}`;
   ui.state.textContent = title;
   ui.sub.textContent = !online ? `The server's helper isn't answering${link?.lastSeen ? ` (last seen ${nice(link.lastSeen)})` : ""}. The machine may be off or restarting.`
-    : on ? `For ${howLong(g.uptime || 0)}` : g?.state === "activating" ? "It stopped and is starting again by itself" : g ? "Players can't join" : "";
+    : on ? ((g.uptime || 0) < 60 ? "since just now" : `for ${howLong(g.uptime)}`) : g?.state === "activating" ? "by itself, after it stopped" : g ? "players can't join" : "";
   ui.start.hidden = !online || !g || on || g.state === "activating";
   ui.restart.hidden = !on;
   ui.stop.hidden = !online || !g || (!on && g.state !== "activating");
   for (const b of [ui.start, ui.restart, ui.stop]) b.disabled = busy();
   const m = online && status?.machine;
   ui.meters.hidden = !m;
-  if (m) ui.meters.replaceChildren(meter("Processor", m.cpu || 0, 100, m.cpu == null ? "…" : `${m.cpu}%`), meter("Memory", m.memUsed, m.memTotal, ofTotal(m.memUsed, m.memTotal)),
+  ui.panels.home.classList.toggle("cn-away", !online);
+  if (m) ui.meters.replaceChildren(h("div", { class: "cn-cardhead" }, h("h2", { text: "Machine" })), meter("Processor", m.cpu || 0, 100, m.cpu == null ? "…" : `${m.cpu}%`), meter("Memory", m.memUsed, m.memTotal, ofTotal(m.memUsed, m.memTotal)),
     meter("Disk", m.diskUsed, m.diskTotal, ofTotal(m.diskUsed, m.diskTotal)));
   if (!status) return;
+  drawChecks();
   redraw("plugins", [status.plugins, status.oldPlugins], () => {
-    ui.plugins.replaceChildren(...(status.plugins || []).map((p) => h("li", {}, h("div", {}, h("b", { text: p.name }), h("div", { class: "text-3 small", text: `Installed ${nice(p.at)}` })))));
-    ui.old.replaceChildren(...(status.oldPlugins?.length ? [h("details", { style: "margin-top:12px" }, h("summary", { text: "Older versions" }), h("ul", { class: "cn-list", style: "margin-top:8px" },
-      ...status.oldPlugins.map((n) => h("li", {}, h("div", { text: n }), btn("Go back", () => confirmAct("Go back to this version?", `${n} replaces the version you have now, and the server restarts.`, "Go back", "plugin_back", { name: n }, "primary"), "ghost")))))] : []));
+    ui.doubles.replaceChildren(...doubles().map((d) => h("div", { class: "cn-alert" }, iconEl("alert"), h("div", {}, h("b", { text: `Two copies of ${d.keep.name}` }), h("p", { text: `Keep ${d.keep.version} and remove ${d.extra.map((p) => p.version || p.file).join(" and ")}, or they can clash.` })), btn("Fix it", () => fixDoubles(d), "primary"))));
+    ui.plugins.replaceChildren(...(status.plugins || []).map((f) => { const p = plugin(f.name); return h("li", {}, h("div", { class: "cn-who" }, iconEl("box"), h("div", { title: f.name }, h("b", { text: p.name }), h("small", { text: `Installed ${nice(f.at)}` }))), h("span", { class: "cn-ver", text: p.version })); }));
+    ui.old.replaceChildren(...(status.oldPlugins?.length ? [h("details", {}, h("summary", { text: "Older versions" }), h("ul", { class: "cn-list" },
+      ...status.oldPlugins.map((n) => h("li", {}, h("div", { title: n, text: `${plugin(n).name} ${plugin(n).version}` }), btn("Go back", () => confirmAct("Go back to this version?", `${plugin(n).name} ${plugin(n).version} replaces the version you have now, and the server restarts.`, "Go back", "plugin_back", { name: n }, "primary"), "ghost")))))] : []));
   });
   redraw("copies", [status.copies, status.badCopies], () => {
     const c = status.copies || [];
-    const item = (x) => h("li", {}, h("div", {}, h("b", { text: nice(x.at) }), h("span", { class: "text-3 small", text: ` · ${size(x.size)}` })),
-      btn("Restore", () => confirmAct("Put this economy copy back?", `Money, plots, homes and shops go back to how they were on ${nice(x.at)}. Everything players earned or bought since then is lost. The server restarts, and the file you have now is kept.`, "Restore", "db_restore", { name: x.name }), "ghost"));
+    const item = (x) => saved(x.at, x.size, () => confirmAct("Put this economy copy back?", `Money, plots, homes and shops go back to how they were on ${nice(x.at)}. Everything players earned or bought since then is lost. The server restarts, and the file you have now is kept.`, "Restore", "db_restore", { name: x.name }));
     ui.copies.replaceChildren(...[
-      status.badCopies ? h("p", { class: "note warn small", style: "margin-top:12px", text: "Some copies didn't pass their check. Run the health check in Tools." }) : null,
-      c.length ? h("ul", { class: "cn-list", style: "margin-top:12px" }, ...c.slice(0, 5).map(item)) : h("p", { class: "text-3", style: "margin-top:12px", text: "No copies yet." }),
-      c.length > 5 ? h("details", { style: "margin-top:10px" }, h("summary", { text: `Older copies (${c.length - 5})` }), h("ul", { class: "cn-list", style: "margin-top:8px" }, ...c.slice(5).map(item))) : null].filter(Boolean));
+      status.badCopies ? h("p", { class: "note warn small", text: "Some copies didn't pass their check. Run the health check in Tools." }) : null,
+      c.length ? h("ul", { class: "cn-list" }, ...c.slice(0, 5).map(item)) : empty("archive", "No copies yet."),
+      c.length > 5 ? h("details", {}, h("summary", { text: `Older copies (${c.length - 5})` }), h("ul", { class: "cn-list" }, ...c.slice(5).map(item))) : null].filter(Boolean));
   });
-  ui.endstone.textContent = status.endstone ? `Endstone ${status.endstone} is installed.` : "";
+  ui.endstone.textContent = status.endstone ? `The server runs on Endstone ${status.endstone.replace(/\.dist$/, "")}. Update it when Minecraft updated and players can't join.` : "Update it when Minecraft updated and players can't join.";
   redraw("xbox", [status.xbox?.exists, status.xbox?.state], () => {
     const x = status.xbox || {}, xOn = x.state === "active";
-    ui.xbox.replaceChildren(h("div", { class: "cn-row", style: "margin:0 0 6px;justify-content:space-between" }, h("h2", { style: "margin:0", text: "Xbox Broadcast" }),
-      h("span", { class: `sg-status ${xOn ? "done" : "declined"}`, text: xOn ? "On" : x.exists ? "Off" : "Not set up" })),
-    para("Players add the server's Xbox account as a friend and join from the Friends tab. It works on Xbox, PlayStation, Switch and phones."),
+    ui.xbox.replaceChildren(h("div", { class: "cn-cardhead" }, h("div", { class: "cn-split" }, h("h2", { text: "Xbox Broadcast" }),
+      h("span", { class: `sg-status ${xOn ? "done" : "open"}`, text: xOn ? "On" : x.exists ? "Off" : "Not set up" })),
+    h("p", { text: "Players add the server's Xbox account as a friend and join from the Friends tab. It works on Xbox, PlayStation, Switch and phones." })),
     h("div", { class: "cn-row" }, x.exists ? null : btn("Set it up", () => tryAct("xbox"), "primary"),
       x.exists ? btn(xOn ? "Turn off" : "Turn on", () => tryAct("xbox_power", { on: !xOn }), xOn ? "secondary" : "primary") : null,
       x.exists ? btn("Update and restart it", () => tryAct("xbox")) : null,
@@ -319,25 +415,28 @@ function drawStatus() {
   ui.helperBtn.hidden = !old;
 }
 
+const details = new Map();              // job id -> did the owner open or close its details
 function drawJobs() {
   const list = Object.values(jobs).filter((j) => !seen.has(j.id));
   ui.jobs.hidden = !list.length;
   const label = { running: ["planned", "Working"], done: ["done", "Done"], failed: ["declined", "Didn't work"], cancelled: ["open", "Cancelled"] };
   ui.jobs.replaceChildren(...list.map((j) => {
-    const [cls, text] = label[j.state];
+    const [cls, text] = label[j.state], going = j.state === "running", latest = j.lines.at(-1);
     const out = h("pre", { tabindex: "0", text: j.lines.join("\n") });
+    const more = h("details", { open: details.get(j.id) ?? (j.state === "failed" || j.kind === "check") }, h("summary", { text: j.kind === "check" ? "Results" : "Details" }), out);
+    more.addEventListener("toggle", () => { details.set(j.id, more.open); out.scrollTop = out.scrollHeight; });
     requestAnimationFrame(() => { out.scrollTop = out.scrollHeight; });
-    return h("section", { class: "panel cn-job", role: "status" },
-      h("div", { class: "cn-head" }, h("h2", { text: j.title }), h("div", { class: "cn-row" }, h("span", { class: `sg-status ${cls}`, text }),
-        j.cancelable ? btn("Cancel", () => tryAct("cancel")) : null,
-        j.state !== "running" ? btn("Close", () => { seen.add(j.id); drawJobs(); }, "ghost") : null)),
-      j.note ? h("p", { class: j.state === "failed" ? "note warn" : "text-2", style: "margin-top:10px", text: j.note }) : null,
+    return h("section", { class: `cn-card cn-job ${j.state}`, role: "status" },
+      h("div", { class: "cn-head" }, h("span", { class: "cn-spin" }, going ? null : iconEl(j.state === "done" ? "check" : j.state === "failed" ? "alert" : "x")),
+        h("div", {}, h("h2", { text: j.title }), h("p", { text: j.note || (going && latest) || (going ? "One moment…" : "") })), h("div", { class: "cn-row" }, h("span", { class: `sg-status ${cls}`, text }),
+          j.cancelable ? btn("Cancel", () => tryAct("cancel")) : null,
+          going ? null : btn("Close", () => { seen.add(j.id); drawJobs(); }, "ghost"))),
       j.link || j.code ? h("div", { class: "cn-signin" }, para("Sign in to the Xbox account the server should use, with its email and password. Enter this code:"),
         j.code ? h("span", { class: "cn-code", text: j.code }) : null,
         h("div", { class: "cn-row" }, h("a", { class: "btn btn-primary", href: /^https:\/\//.test(j.link || "") ? j.link : "https://www.microsoft.com/link", target: "_blank", rel: "noopener", text: "Open the sign-in page" }),
           j.code ? btn("Copy the code", () => copyText(j.code), "secondary", false) : null)) : null,
-      j.file ? h("div", { class: "cn-row", style: "margin-top:12px" }, h("a", { class: "btn btn-primary btn-sm", href: fileUrl(j.file), download: j.file.name, text: "Save the file" })) : null,
-      j.lines.length ? out : null);
+      j.file ? h("div", { class: "cn-row" }, h("a", { class: "btn btn-primary btn-sm", href: fileUrl(j.file), download: j.file.name, text: "Save the file" })) : null,
+      j.lines.length ? more : null);
   }));
 }
 
@@ -353,9 +452,9 @@ function linkPage() {
         h("li", { text: "Come back here. This page opens by itself." })));
     } catch (e) { toast(e.message); }
   }, "primary", false);
-  box.append(h("div", { class: "cn-row", style: "margin-top:14px" }, get));
-  root.replaceChildren(h("section", { class: "panel" }, h("h2", { text: "Link your server" }),
-    para("One last command connects your server to this page. After that you can start, stop, update and back it up from here. The game keeps running while you do this."), box));
+  box.append(h("div", { class: "cn-row" }, get));
+  root.replaceChildren(h("div", { class: "cn-solo" }, h("h1", { text: "Link your server" }), h("section", { class: "cn-card" },
+    para("One last command connects your server to this page. After that you can start, stop, update and back it up from here. The game keeps running while you do this."), box)));
 }
 
 function drawAll() {
@@ -379,11 +478,11 @@ function filesTab() {
   ui.crumbs = h("nav", { class: "cn-crumbs", "aria-label": "Folder" });
   ui.files = h("ul", { class: "cn-list cn-files" });
   ui.sending = h("p", { class: "text-2", role: "status", hidden: true });
-  ui.fileTools = h("div", { class: "cn-row" }, btn("Upload", () => pick.click(), "primary"), pick, btn("New folder", newFolder), btn("New file", () => editor(null)), btn("Trash", trashDialog, "ghost"));
-  ui.oldFiles = h("section", { class: "panel", hidden: true }, h("h2", { text: "Remove the old Files site" }),
-    para("files.galaxymc.us isn't getting security fixes any more, and this page replaces it. Try an upload and a download here first. Your own files stay."),
+  ui.fileTools = h("div", { class: "cn-row" }, ibtn("upload", "Upload", () => pick.click(), "primary"), pick, btn("New folder", newFolder), btn("New file", () => editor(null)), btn("Trash", trashDialog, "ghost"));
+  ui.oldFiles = card("Remove the old Files site", "files.galaxymc.us isn't getting security fixes any more, and this page replaces it. Try an upload and a download here first. Your own files stay.",
     h("div", { class: "cn-row" }, btn("Remove the old site", () => confirmAct("Remove the old Files site?", "files.galaxymc.us stops working and its program is removed from the server. The game keeps running and none of your files are deleted.", "Remove", "old_files_remove"))));
-  const box = h("section", { class: "panel" }, ui.crumbs, ui.fileTools, ui.sending, ui.files);
+  ui.oldFiles.hidden = true;
+  const box = h("section", { class: "cn-card" }, ui.crumbs, ui.fileTools, ui.sending, ui.files);
   box.addEventListener("dragover", (e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); });
   box.addEventListener("drop", (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); sendFiles([...e.dataTransfer.files]); } });
   return h("div", { class: "cn-stack" }, box, ui.oldFiles);
@@ -574,11 +673,12 @@ const lane = (j) => (j.kind.startsWith("xbox") ? "xbox" : j.kind.startsWith("fil
 (async () => {
   const me = await getJson("/api/me").catch(() => null);
   if (!me?.user?.owner) {
-    root.replaceChildren(h("section", { class: "panel" }, h("h2", { text: me?.user ? "Owner only" : "Sign in first" }),
+    root.replaceChildren(h("div", { class: "cn-solo" }, h("h1", { text: me?.user ? "Owner only" : "Sign in first" }), h("section", { class: "cn-card" },
       para(me?.user ? "Only the owner of GalaxySMP can use the server console." : "The server console is for the owner of GalaxySMP. Sign in, then open this page again."),
-      h("div", { class: "cn-row" }, h("a", { class: "btn btn-primary", href: "/community", text: me?.user ? "Back to the community" : "Sign in" }))));
+      h("div", { class: "cn-row" }, h("a", { class: "btn btn-primary", href: "/community", text: me?.user ? "Back to the community" : "Sign in" })))));
     return;
   }
   connect();
-  setInterval(() => { if (built && !document.hidden) drawPlayers(); }, 20_000);
+  setInterval(() => { if (built && !document.hidden) { drawPlayers(); drawChecks(); } }, 20_000);
+  setInterval(() => { if (built && !document.hidden) lookAtWorlds(); }, 10 * 60e3);
 })();

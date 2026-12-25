@@ -24,6 +24,7 @@ export function logSummary(lines) {
     const m = LEVEL.exec(text), level = (m?.[1] || "").toUpperCase(), rest = m ? text.slice(m[0].length) : text;
     const life = LIFE.test(rest) && !/<[^>]+>/.test(rest);
     if (/^Started galaxysmp\.service/.test(rest)) { errors = warnings = 0; start = at; }
+    if (/^:?\s*Contents of /.test(rest)) continue;          // the whole settings file
     const bad = /^(ERROR|CRITICAL|FATAL)$/.test(level) || (!m && /^Traceback/.test(text)), warn = level.startsWith("WARN");
     if (bad) { errors += 1; inError = 40; } else if (warn) { warnings += 1; inError = 0; } else if (m || life) inError = 0;
     else if (inError) inError -= 1;                     // the rest of an error (a traceback) has no level of its own
@@ -36,7 +37,7 @@ export function buildReport(link, snap) {
   if (!snap) return { online: false, linked: Boolean(link.linked), lastSeen: link.lastSeen };
   const s = snap.status || {};
   return {
-    online: true, linked: true, helper: s.version, game: s.game, xbox: { ...s.xbox, query: s.xboxQuery ?? null }, machine: s.machine, endstone: s.endstone, oldFilesSite: s.oldFiles,
+    online: true, linked: true, helper: s.version, game: s.game, xbox: { ...s.xbox, query: s.xboxQuery ?? null }, machine: s.machine, endstone: s.endstone?.replace(/\.dist$/, ""), oldFilesSite: s.oldFiles,
     plugins: (s.plugins || []).map((p) => ({ name: p.name, at: p.at })), packs: s.packs || null,
     economyCopies: { count: (s.copies || []).length, newest: s.copies?.[0] || null, failedChecks: s.badCopies ?? null },
     log: logSummary(snap.lines),

@@ -2463,6 +2463,11 @@ The guide is in Community > #Support > Help Center: Build jobs and construction 
     title: "Quicker fixes for server problems",
     body: `Behind the scenes, the game server now sends us a short private health report every few minutes, so problems can be noticed and fixed sooner. Your chat messages are not part of it. Nothing changes for you in the game.`,
   },
+  {
+    id: "2026-12-25-console-new-look",
+    title: "A clearer view of the server for the owner",
+    body: `The private page we use to run the server has a new design. It shows at a glance if everything is running well and points out problems with a button to fix them. Nothing changes for you in the game.`,
+  },
   // New release notes go right above this line. (The list below is NOT for release notes and never posts anything.)
 ];
 

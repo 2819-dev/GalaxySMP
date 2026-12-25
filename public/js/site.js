@@ -140,6 +140,12 @@ const ICONS = {
   ghost: '<path d="M5 21V10a7 7 0 0 1 14 0v11l-2.5-2-2.3 2-2.2-2-2.2 2-2.3-2z"/><circle cx="9.5" cy="10" r="1"/><circle cx="14.5" cy="10" r="1"/>',
   more: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
   clover: '<path d="M12 12c-4-1-6-4-4-6s5 0 4 6c1-6 4-8 6-6s0 5-6 6c6-1 8 2 6 4s-5 0-6-4c1 4-2 6-4 4s0-5 4-6z"/><path d="M12 12c1 4 2 7 4 9"/>',
+  terminal: '<path d="m5 8 4 4-4 4M12 17h7"/>',
+  box: '<path d="M21 8v8a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.7l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>',
+  archive: '<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+  power: '<path d="M12 3v9M7 6.3a8 8 0 1 0 10 0"/>',
+  restart: '<path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/>',
 };
 
 // The same icon as an element: <span class="ic">svg</span>

@@ -31,6 +31,8 @@
 - `/console` (also console.galaxymc.us), owner only: `public/js/console.js`, `src/routes/serverconsole.js`, Durable Object `src/console/hub.js`.
   It talks to a helper on the game server's machine (`public/console-agent/agent.py`, service `galaxysmp-console`, runs as root), not to the
   plugin, so it works while the game is off. The helper only does the actions in its `ACTIONS` list: never add a general shell.
+- Look: flat navy with one blue, own colors in `public/css/console.css` (only on `body.cn`). The Overview tab answers "is everything alright?" in plain words
+  (`checks()` in console.js): a new thing that can go wrong gets a row there with a button that fixes it. No emoji, no gradients, no terminal words.
 - Files (the Files tab, replaced File Browser, which is archived): `agent.py fs` runs as the game's user, only inside the server folder, never
   through links. Deleting goes to `/srv/galaxysmp/trash` for 7 days. The world and `*.db` files can't be changed while the game is on.
 - Checking on the server without asking the owner: every 5 minutes a private report is saved in Neon, project GalaxySMP:

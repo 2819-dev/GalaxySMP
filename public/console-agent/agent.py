@@ -154,7 +154,7 @@ def details():
     return {"plugins": [{"name": f.name, "size": f.stat().st_size, "at": int(f.stat().st_mtime * 1000)} for f in sorted((SERVER / "plugins").glob("*.whl"))],
             "oldPlugins": [f.name for f in sorted((BASE / "plugins-old").glob("*.whl"), key=lambda f: -f.stat().st_mtime) if not (SERVER / "plugins" / f.name).exists()][:6],
             "copies": economy_copies(), "badCopies": len(list((BASE / "db-hourly" / "bad").glob("*.db"))),
-            "packs": packs(), "xboxQuery": xbox_query(), "oldFiles": old_files(), "endstone": endstone.name.split("-")[1] if endstone else None}
+            "packs": packs(), "xboxQuery": xbox_query(), "oldFiles": old_files(), "endstone": endstone.name[len("endstone-"):-len(".dist-info")] if endstone else None}
 
 
 # ---------- jobs: one at a time for the game server, and one for the Xbox sign-in ----------
