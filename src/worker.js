@@ -692,13 +692,11 @@ export default {
     if (url.hostname.startsWith("cube.") && !url.pathname.startsWith("/api/")) {
       return Response.redirect(`https://galaxymc.us/cube${url.search}`, 302);
     }
-    // console.galaxymc.us opens the server console on the main site, where you're signed in. It also serves the small helper
-    // that runs on the game server (also while the website is locked).
-    if (url.hostname === "console.galaxymc.us") {
-      const file = { "/install": "/console-agent/install.sh", "/agent.py": "/console-agent/agent.py" }[url.pathname];
-      if (file) return serveStatic(new Request(new URL(file, url), request));
-      return Response.redirect("https://galaxymc.us/console", 302);
-    }
+    // The small helper that runs on the game server, for the server console (also reachable while the website is locked)
+    { const file = { "/console/install": "install.sh", "/console/agent.py": "agent.py" }[url.pathname];
+      if (file) return serveStatic(new Request(new URL(`/console-agent/${file}`, url), request)); }
+    // console.galaxymc.us opens the console on the main site, where you're signed in
+    if (url.hostname === "console.galaxymc.us") return Response.redirect("https://galaxymc.us/console", 302);
     // Share links for companies show a preview, then open the app
     if (/^\/share\/\d{1,12}$/.test(url.pathname)) return (await import("./routes/bizshare.js")).sharePage(request, env, url);
     // Shared weekly company report cards: the plain public page lives under the API path

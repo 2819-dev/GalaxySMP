@@ -36,7 +36,7 @@ export async function link(request, env) {
   const user = await requireOwner(request, env);
   const r = await (await ask(env, "/link")).json();
   await log(getDb(env), user, "link");
-  return json({ ok: true, until: r.until, command: `curl -fsSL https://console.galaxymc.us/install | sudo bash -s -- ${r.code}` });
+  return json({ ok: true, until: r.until, command: `curl -fsSL https://galaxymc.us/console/install | sudo bash -s -- ${r.code}` });
 }
 
 // POST /api/console/unlink

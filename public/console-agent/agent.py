@@ -13,7 +13,6 @@ from pathlib import Path
 
 VERSION = 1
 SITE = os.environ.get("GSMP_SITE", "https://galaxymc.us")
-SOURCE = "https://console.galaxymc.us"
 BASE = Path(os.environ.get("GSMP_BASE", "/srv/galaxysmp"))
 SERVER = BASE / "server"
 CONFIG = Path(os.environ.get("GSMP_CONSOLE_CONFIG", "/etc/galaxysmp-console.json"))
@@ -601,7 +600,7 @@ class Agent:
             raise Refused("Wait until the current job is done.")
         # in its own unit, because the installer restarts this service
         subprocess.Popen(["systemd-run", "--collect", "--unit=galaxysmp-console-update", "bash", "-c",
-                          f"set -euo pipefail; f=$(mktemp); curl -fsSL {SOURCE}/install -o \"$f\"; bash \"$f\"; rm -f \"$f\""], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                          f"set -euo pipefail; f=$(mktemp); curl -fsSL https://galaxymc.us/console/install -o \"$f\"; bash \"$f\"; rm -f \"$f\""], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     ACTIONS = {"cmd": do_cmd, "start": do_start, "restart": do_restart, "stop": do_stop, "cancel": do_cancel, "check": do_check,
                "plugin": do_plugin, "plugin_back": do_plugin_back, "addon": do_addon, "db_save": do_db_save, "db_restore": do_db_restore,

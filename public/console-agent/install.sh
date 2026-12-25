@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Links this server to the console page at https://galaxymc.us/console (or updates the helper, when run without a code).
-#   curl -fsSL https://console.galaxymc.us/install | sudo bash -s -- CODE
+#   curl -fsSL https://galaxymc.us/console/install | sudo bash -s -- CODE
 # Installs one small service (galaxysmp-console) that connects out to the website. It opens no port, doesn't touch the
 # game server and doesn't restart it. Safe to run again.
 set -Eeuo pipefail
@@ -18,7 +18,7 @@ main() {
     apt-get update -q >/dev/null && apt-get -y -q install python3-websockets >/dev/null </dev/null || die "Installing python3-websockets didn't work. Try again in a minute."
   fi
   TMP="$(mktemp)"
-  curl -fsSL https://console.galaxymc.us/agent.py -o "$TMP" || die "The download didn't work. Try again in a minute."
+  curl -fsSL https://galaxymc.us/console/agent.py -o "$TMP" || die "The download didn't work. Try again in a minute."
   /usr/bin/python3 -c 'import sys; compile(open(sys.argv[1]).read(), "agent.py", "exec")' "$TMP" || die "The download was incomplete. Try again."
   mkdir -p "$DIR"
   install -o root -g root -m 755 "$TMP" "$DIR/agent.py"; rm -f "$TMP"
